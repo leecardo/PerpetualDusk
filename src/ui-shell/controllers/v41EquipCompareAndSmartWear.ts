@@ -58,8 +58,8 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   SUNDER_RELIC_LIMIT_EXCEEDED: '最多同时佩挂 2 枚不同元素的破免契石',
   RELIC_FAMILY_CAP_EXCEEDED: '同类圣物已达携带上限，请先取下旧圣物',
   RELIC_NOT_OWNED: '未持有该圣物，请先在征战中取得',
-  TWO_HAND_OFFHAND_CONFLICT: '双手武器与当前副手装备冲突，请先腾出背包空位以自动卸下副手',
-  UNARMED_SHIELD_UNAUTHORIZED: '当前流派不支持空主手单持盾牌，请保持主手装备武器',
+  TWO_HAND_OFFHAND_CONFLICT: '双手武器与副手装备冲突，请先换单手武器或腾出背包空位',
+  UNARMED_SHIELD_UNAUTHORIZED: '当前流派不支持空主手单持盾牌，请先在主手装备单手武器',
   DUAL_CROSSBOW_UNAUTHORIZED: '仅逐风游侠「穿云箭术」流派支持双持手弩',
   ILLEGAL_DUAL_THROWING_PAIR: '双持投掷武器须为同类型双飞刀或双飞斧',
   DUPLICATE_UNIQUE_FACET_FAMILY: '同系独特彩虹刻面宝珠全身限嵌 1 颗',
@@ -87,6 +87,61 @@ export function translateV41ErrorCodeZh(code?: string): string {
 
 export function computeTrueEffectiveReqLevelV41(item: EquipmentInstanceV41): number {
   return computeItemEffectiveReqsAndPermV41(item, FORMAL_CATALOG_V41).effectiveReqLevel;
+}
+
+export function describeHeroEquipBlockReasonZhV41(
+  v41: V41LiveSession,
+  item: EquipmentInstanceV41,
+  targetSlot: HeroEquipSlotV41,
+  existingPlan?: ReturnType<V41LiveSession['dryRunIntent']>,
+): { readonly message: string; readonly badge: string } | null {
+  const sess = v41.getSession();
+  const plan = existingPlan ?? v41.dryRunIntent({
+    kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: item.itemUid, targetSlot,
+  });
+  if (!plan.candidateSession) {
+    if (plan.errorCode === 'TWO_HAND_OFFHAND_CONFLICT' && targetSlot === 'offHand' && sess.equippedBySlot.mainHand) {
+      const mhName = formatEquipmentDisplayNameV41(sess.equippedBySlot.mainHand, FORMAL_CATALOG_V41);
+      return {
+        message: `主手当前装备双手武器【${mhName}】，无法同时穿戴副手，请先在主手换上单手武器`,
+        badge: '不可穿戴：主手为双手武器，需先换单手武器',
+      };
+    }
+    if (plan.errorCode === 'UNARMED_SHIELD_UNAUTHORIZED') {
+      return {
+        message: '当前流派不支持空主手单持盾牌，请先在主手装备单手武器',
+        badge: '不可穿戴：空主手不可持盾，需先装单手武器',
+      };
+    }
+    const msg = translateV41ErrorCodeZh(plan.errorCode);
+    return { message: msg, badge: `不可穿戴：${msg}` };
+  }
+  const candDiag = plan.compiledLoadout.heroWear.bySlot[targetSlot];
+  if (candDiag?.status === 'disabled_unmet_req') {
+    const reasons: string[] = [];
+    const shortParts: string[] = [];
+    if (candDiag.missingLevel > 0) {
+      reasons.push(`需等级 ${candDiag.effectiveReqLevel} (当前 Lv.${sess.build.level})`);
+      shortParts.push(`需Lv.${candDiag.effectiveReqLevel}`);
+    }
+    for (const [k, label] of [['str', '力量'], ['dex', '敏捷'], ['vit', '体力'], ['ene', '精力']] as const) {
+      if (candDiag.missingStats[k] > 0) {
+        reasons.push(`还差${label} ${candDiag.missingStats[k]}`);
+        shortParts.push(`差${label}${candDiag.missingStats[k]}`);
+      }
+    }
+    const gap = shortParts.length > 0 ? `（${shortParts.join(' · ')}）` : '';
+    return { message: `暂未满足穿戴条件：${reasons.join('，')}`, badge: `未达属性要求${gap}` };
+  }
+  const disabled = plan.newlyDisabledSlots ?? [];
+  if (disabled.length > 0) {
+    const slotsZh = disabled.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、');
+    return {
+      message: `换装后【${slotsZh}】将因属性不足而失效`,
+      badge: `不可穿戴：换装会导致${slotsZh}失效`,
+    };
+  }
+  return null;
 }
 
 function sumVec(v: readonly number[], start = 0, end = v.length - 1): number {
@@ -222,10 +277,15 @@ export function renderEquippedComparisonHtmlV41(params: {
   const beforeSnap = v41.getCompiledLoadout();
   const slotsToShow = compact ? [base.allowedHeroSlots[0]] : base.allowedHeroSlots;
 
+  let firstBlockReason: string | null = null;
   const rowsHtml = slotsToShow.map((slot) => {
     const curEq = sess.equippedBySlot[slot];
     const plan = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: item.itemUid, targetSlot: slot });
-    if (!plan.candidateSession) return `<div class="text-amber-300">${escHtmlV41(translateV41ErrorCodeZh(plan.errorCode))}</div>`;
+    if (!plan.candidateSession) {
+      const reason = describeHeroEquipBlockReasonZhV41(v41, item, slot, plan)?.message ?? translateV41ErrorCodeZh(plan.errorCode);
+      if (!firstBlockReason) firstBlockReason = reason;
+      return `<div class="text-amber-300">${escHtmlV41(reason)}</div>`;
+    }
     const afterSnap = plan.compiledLoadout;
     const next = plan.candidateSession.equippedBySlot;
     const displacedExtraSlot = (['mainHand', 'offHand'] as const).find((s) => sess.equippedBySlot[s] && !next[s]);
@@ -249,6 +309,7 @@ export function renderEquippedComparisonHtmlV41(params: {
       : current;
 
     if (isUnmet) {
+      if (!firstBlockReason) firstBlockReason = `暂未达穿戴门槛：${unmetParts.join(' · ')}`;
       return `<div class="p-2 rounded bg-red-950/30 border border-red-700/50 space-y-1">
         <div class="text-[11px] text-stone-300">对比在身【${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[slot])}】：${curLabel}</div>
         <div class="text-[11px] text-red-300 font-semibold">⚠ 暂未达穿戴门槛：${escHtmlV41(unmetParts.join(' · '))}</div>
@@ -257,6 +318,9 @@ export function renderEquippedComparisonHtmlV41(params: {
 
     const deltas = collectSnapshotDeltas(beforeSnap, afterSnap, sess.build.primaryClassId, sess.build.level);
     const newlyDis = afterSnap.heroWear.disabledSlots.filter((s) => s !== slot && !beforeSnap.heroWear.disabledSlots.includes(s));
+    if (newlyDis.length > 0 && !firstBlockReason) {
+      firstBlockReason = `卸下旧装属性后将导致【${newlyDis.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}】属性不足失活`;
+    }
     const disWarn = newlyDis.length > 0
       ? `<div class="text-[10px] text-amber-300">⚠ 卸下旧装属性后将导致【${newlyDis.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}】属性不足失活</div>`
       : '';
@@ -268,11 +332,13 @@ export function renderEquippedComparisonHtmlV41(params: {
     </div>`;
   }).join('');
 
+  const evalRes = getEquipmentEvaluatorForSessionV41(v41)(item);
+  const summaryLine = evalRes.wearable
+    ? `<div class="text-[11px] text-emerald-200">构筑估算：输出 ${evalRes.damageGainPct >= 0 ? '+' : ''}${evalRes.damageGainPct.toFixed(1)}% · 生存 ${evalRes.survivalGainPct >= 0 ? '+' : ''}${evalRes.survivalGainPct.toFixed(1)}%（择优槽位，非实战 DPS）</div>`
+    : `<div class="text-[11px] text-amber-300 font-semibold">⚠ ${escHtmlV41(firstBlockReason ?? '当前属性或配装限制下不可穿戴')}</div>`;
+
   return `<div class="mt-2 pt-2 border-t border-stone-800 text-left space-y-1.5">
-    <div class="text-[11px] text-emerald-200">${(() => {
-      const e = getEquipmentEvaluatorForSessionV41(v41)(item);
-      return e.wearable ? `构筑估算：输出 ${e.damageGainPct >= 0 ? '+' : ''}${e.damageGainPct.toFixed(1)}% · 生存 ${e.survivalGainPct >= 0 ? '+' : ''}${e.survivalGainPct.toFixed(1)}%（择优槽位，非实战 DPS）` : '当前属性或配装限制下不可穿戴';
-    })()}</div>
+    ${summaryLine}
     <details data-detail-key="compare:${escHtmlV41(item.itemUid)}:${params.actor ?? 'hero'}"><summary class="cursor-pointer text-[11px] text-stone-400">展开详细构筑收益与属性差值</summary>
     <div class="text-[11px] font-bold text-amber-200/90">⚖ 与当前在身装备属性对比</div>
     ${rowsHtml}
@@ -288,19 +354,18 @@ export async function executeSmartHeroEquipV41(
   const sess = v41.getSession();
   const intent = { kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid, targetSlot } as const;
   const plan = v41.dryRunIntent(intent);
+  const item = sess.inventory.find((x) => x.itemUid === itemUid) ?? (sess.stash ?? []).find((x) => x.itemUid === itemUid);
   if (!plan.candidateSession) {
-    showToast(translateV41ErrorCodeZh(plan.errorCode), 'warn');
+    const reason = item
+      ? describeHeroEquipBlockReasonZhV41(v41, item, targetSlot, plan)?.message
+      : undefined;
+    showToast(reason ?? translateV41ErrorCodeZh(plan.errorCode), 'warn');
     return false;
   }
   const candDiag = plan.compiledLoadout.heroWear.bySlot[targetSlot];
   if (candDiag?.status === 'disabled_unmet_req') {
-    const reasons: string[] = [];
-    if (candDiag.missingLevel > 0) reasons.push(`需等级 ${candDiag.effectiveReqLevel} (当前 Lv.${sess.build.level})`);
-    if (candDiag.missingStats.str > 0) reasons.push(`还差力量 ${candDiag.missingStats.str}`);
-    if (candDiag.missingStats.dex > 0) reasons.push(`还差敏捷 ${candDiag.missingStats.dex}`);
-    if (candDiag.missingStats.vit > 0) reasons.push(`还差体力 ${candDiag.missingStats.vit}`);
-    if (candDiag.missingStats.ene > 0) reasons.push(`还差精力 ${candDiag.missingStats.ene}`);
-    showToast(`暂未满足穿戴条件：${reasons.join('，')}`, 'warn');
+    const reason = item ? describeHeroEquipBlockReasonZhV41(v41, item, targetSlot, plan)?.message : undefined;
+    showToast(reason ?? '暂未满足穿戴条件', 'warn');
     return false;
   }
 

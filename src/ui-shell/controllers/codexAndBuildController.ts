@@ -385,18 +385,27 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
     }
 
-    const strTot = st.total_strength || (25 + b.str);
-    const dexTot = st.total_dexterity || (25 + b.dex);
-    const vitTot = st.total_vitality || (30 + b.vit);
-    const eneTot = st.total_energy || (25 + b.ene);
+    const v41AttrBase = typeof st.v41_attr_base === 'number' ? st.v41_attr_base : null;
+    const baseStr = v41AttrBase ?? 25;
+    const baseDex = v41AttrBase ?? 25;
+    const baseVit = v41AttrBase ?? 30;
+    const baseEne = v41AttrBase ?? 25;
+    const allocStr = st.v41_alloc_attrs ? st.v41_alloc_attrs.str : b.str;
+    const allocDex = st.v41_alloc_attrs ? st.v41_alloc_attrs.dex : b.dex;
+    const allocVit = st.v41_alloc_attrs ? st.v41_alloc_attrs.vit : b.vit;
+    const allocEne = st.v41_alloc_attrs ? st.v41_alloc_attrs.ene : b.ene;
+    const strTot = st.total_strength ?? (baseStr + allocStr);
+    const dexTot = st.total_dexterity ?? (baseDex + allocDex);
+    const vitTot = st.total_vitality ?? (baseVit + allocVit);
+    const eneTot = st.total_energy ?? (baseEne + allocEne);
     const attrRows = [
-      { key: 'str', ascKey: 'str_156', icon: '⚔', accent: 'text-amber-300', barCls: 'bg-amber-500', name: '力量 STR', base: 25, add: b.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: '156力·君主重装统御 (+4%物免/+8%全抗/+5%CB)', sub: `+${(Math.max(0, strTot - 25) * 0.9).toFixed(0)}% 近战ED · +${Math.round(Math.max(0, strTot - 25) * 2.5)} 护甲` },
-      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: 25, add: b.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+10%IAS/+6%CB/1.62×暴伤)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% (随等级动态折算) · +${Math.min(28, Math.floor(Math.max(0, dexTot - 25) * 0.11))}% 暴击` },
-      { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: 30, add: b.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(Math.max(0, vitTot - 30) / 14)}% 打击恢复` },
-      { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: 25, add: b.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+6%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同急速与法伤` }
+      { key: 'str', ascKey: 'str_156', icon: '⚔', accent: 'text-amber-300', barCls: 'bg-amber-500', name: '力量 STR', base: baseStr, add: allocStr, gear: st.v41_gear_attrs?.str, total: strTot, goal: 156, unlocked: st.monarch_156_unlocked, milestone: '156力·君主重装统御 (+4%物免/+8%全抗/+5%CB)', sub: `+${(Math.max(0, strTot - baseStr) * 0.9).toFixed(0)}% 近战ED · +${Math.round(Math.max(0, strTot - baseStr) * 2.5)} 护甲` },
+      { key: 'dex', ascKey: 'dex_136', icon: '🗡', accent: 'text-cyan-300', barCls: 'bg-cyan-400', name: '敏捷 DEX', base: baseDex, add: allocDex, gear: st.v41_gear_attrs?.dex, total: dexTot, goal: 136, unlocked: st.dex_136_unlocked, milestone: '136敏·幻化剑圣极意 (+10%IAS/+6%CB/1.62×暴伤)', sub: `${bp.defAvoidLabel} ${bp.defAvoidVal}%/${bp.defAvoidCap}% (随等级动态折算) · +${Math.min(28, Math.floor(Math.max(0, dexTot - baseDex) * 0.11))}% 暴击` },
+      { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: baseVit, add: allocVit, gear: st.v41_gear_attrs?.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(Math.max(0, vitTot - baseVit) / 14)}% 打击恢复` },
+      { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: baseEne, add: allocEne, gear: st.v41_gear_attrs?.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+6%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同急速与法伤` }
     ];
     document.getElementById('charAttributesList').innerHTML = attrRows.map(r => {
-      const gearAdd = Math.max(0, r.total - r.base - r.add);
+      const gearAdd = typeof r.gear === 'number' ? r.gear : Math.max(0, r.total - r.base - r.add);
       const pct = Math.min(100, Math.round((r.total / r.goal) * 100));
       const freshGlow = r.ascKey && isFreshAsc(r.ascKey) ? 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.25)]' : (r.unlocked ? 'border-amber-600/60' : 'border-[#2c251d]');
       return `
@@ -1781,7 +1790,7 @@ ${v3PriProf.twoLineStory[1]}`
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
                   <div class="lg:col-span-6 space-y-2">
-                    <div class="text-xs font-bold text-[#ebd5a7]">◈ 四维属性目标阈值与专精收益拆解 <span class="text-[10px] font-normal text-[#9c8e7a]">(底值 力25/敏25/体30/精25 · 含装备与任务加成达标即可)</span></div>
+                    <div class="text-xs font-bold text-[#ebd5a7]">◈ 四维属性目标阈值与专精收益拆解 <span class="text-[10px] font-normal text-[#9c8e7a]">(底值 四维均为 10 · 含装备与圣物永久加成达标即可)</span></div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div class="p-2.5 bg-[#0e0c0a] border border-[#33281c] space-y-1">
                         <div class="flex items-center justify-between"><span class="font-bold text-amber-300">⚔ 力量 STR</span><span class="px-1.5 py-0.2 mono-num text-[11px] bg-amber-950/80 border border-amber-600/60 text-amber-200 font-bold">${ap.strTargetLabel}</span></div>

@@ -315,8 +315,13 @@ function applyIntentToClonedSession(
       );
       if ((mh?.twoHanded && !compatible) || badThrow) {
         const extra = intent.targetSlot === 'mainHand' ? 'offHand' : 'mainHand';
-        remaining.push(equippedBySlot[extra]!);
-        delete equippedBySlot[extra];
+        // Non-5B masteries cannot hold a shield unarmed; preserve mainHand so validation reports TWO_HAND_OFFHAND_CONFLICT.
+        const wouldLeaveUnarmedShield =
+          extra === 'mainHand' && oh?.actionBaseKind === 'B' && cur.build.primaryMasteryId !== '5B';
+        if (!wouldLeaveUnarmedShield) {
+          remaining.push(equippedBySlot[extra]!);
+          delete equippedBySlot[extra];
+        }
       }
     }
     const capacity = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
