@@ -30,7 +30,8 @@ export function useBeltPotionV4(c: any, who: string, requested: string, automati
   c.belt[kind] -= 1;
   if (restoresHp) {
     const ratio = kind === 'rejuv' ? 0.65 : automatic && who === 'hero' ? 0.48 : 0.45;
-    target.hp = Math.min(target.maxHp, Math.round(target.hp + target.maxHp * ratio));
+    const poisonPenalty = who === 'hero' && (c?.enemyStatusV42?.dots?.poison?.remainingFrames ?? 0) > 0 ? 0.65 : 1;
+    target.hp = Math.min(target.maxHp, Math.round(target.hp + target.maxHp * ratio * poisonPenalty));
     target.healingPotionTick = tick;
   }
   if (restoresMana) {

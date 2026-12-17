@@ -2,6 +2,8 @@
  * PerpetualDusk V4 / V4.1 · Live Combat Defense, Potion Automation & DPS Window Helpers (Pure Zero-DOM)
  */
 
+import type { Vec6 } from '../contracts/index.js';
+import { createRngStreamsV4 } from '../foundation/rng.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { pushLog } from '../../ports.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
@@ -9,6 +11,23 @@ import { Game } from '../../state.js';
 import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { applyV41HeroIncomingHitDefenseV4 } from './v41SingleSourceBridgeV4.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
+import {
+  applyEnemyHitEffectsV42,
+  calcEffectiveMonsterRegenPctV42,
+  computeHeroStatusModifiersV42,
+  createEnemyStatusRuntimeStateV42,
+  getActiveEnemyAurasV42,
+  getActiveEnemyConvictionStripV42,
+  resolveBloodManaOnSpendV42,
+  resolveElectricThornsOnHeroMeleeHitV42,
+  stepEnemyStatusFrameV42,
+  type ActiveEnemyAurasV42,
+  type AntiAffixGambitConfigV42,
+  type EnemyStatusRuntimeStateV42,
+  type HeroStatusDefenseInputV42,
+  type HeroStatusModifiersV42,
+  type LiveEnemyStatusUnitV42,
+} from './enemyAffixAndCurseRuntimeV42.js';
 
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { resolveDefenseReactionV4 } from '../runtime/frameCombatResolution.js';
@@ -108,23 +127,225 @@ function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any,
   if (damage > 0) updateLiveDpsWindowV4(c, damage, 0);
 }
 
-export function incomingDamage(e: any, st: any, posture = 1, branchDr = 0): number {
-  const d = (e.atkDmg || 4) * posture;
+function buildHeroDefenseInputV42(st: any, branchDr = 0): HeroStatusDefenseInputV42 {
+  const res = st?.v41Res ?? [0, 0, 0, 0, 0, 0];
+  const uncapped: Vec6 = typeof st?.uncapped_fire_resist === 'number'
+    ? [
+        res[0] ?? 0,
+        st.uncapped_fire_resist,
+        st.uncapped_cold_resist ?? res[2] ?? 0,
+        st.uncapped_lightning_resist ?? res[3] ?? 0,
+        st.uncapped_poison_resist ?? res[4] ?? 0,
+        st.magic_resist ?? res[5] ?? 0,
+      ]
+    : [res[0] ?? 0, res[1] ?? 0, res[2] ?? 0, res[3] ?? 0, res[4] ?? 0, res[5] ?? 0];
+  const maxResCaps: Vec6 = [
+    75,
+    Number(st?.max_fire_resist_cap ?? 95),
+    Number(st?.max_cold_resist_cap ?? 95),
+    Number(st?.max_lightning_resist_cap ?? 95),
+    Number(st?.max_poison_resist_cap ?? 95),
+    Number(st?.max_magic_resist_cap ?? 95),
+  ];
+  return {
+    uncappedResistances: uncapped,
+    maxResCaps,
+    armor: st?.totalDefense ?? st?.defense ?? 0,
+    physDr: st?.v41PhysDr ?? (st?.damage_reduced_pct || 0) / 100,
+    genericDr: branchDr / 100,
+    basePhysVuln: st?.v41PhysVuln ?? 0,
+  };
+}
+
+function toLiveStatusUnitV42(e: any): LiveEnemyStatusUnitV42 {
+  const affixIds = Array.isArray(e?.affixIds) ? e.affixIds : Array.isArray(e?.affixes) ? e.affixes : undefined;
+  return {
+    id: String(e?.id ?? e?.uid ?? ''),
+    hp: Number(e?.hp ?? 0),
+    lvl: e?.lvl,
+    atkDmg: Number(e?.atkDmg ?? 0),
+    isUber: Boolean(e?.isUber),
+    isUberMephisto: Boolean(e?.isUberMephisto),
+    convictionStrip: e?.convictionStrip,
+    affixIds,
+    cursePool: e?.cursePool,
+    curseChance: e?.curseChance,
+    dotKind: e?.dotKind,
+    altDotKind: e?.altDotKind,
+    dotChance: e?.dotChance,
+    electricThorns: e?.electricThorns,
+    manaBurnPct: e?.manaBurnPct,
+  };
+}
+
+function hasV42StatusContext(c: any, alive: any[]): boolean {
+  if (c?.enemyStatusV42) return true;
+  for (const e of alive) {
+    if (!e) continue;
+    if (
+      (e.affixIds?.length ?? 0) > 0 || (e.affixes?.length ?? 0) > 0 || (e.cursePool?.length ?? 0) > 0 ||
+      Boolean(e.dotKind) || (e.manaBurnPct ?? 0) > 0 || Boolean(e.electricThorns) ||
+      (e.regenPctPerSec ?? 0) > 0 || Boolean(e.isUber) || (e.convictionStrip ?? 0) > 0 ||
+      Boolean(e.pierceAllies) || (e.snipeProb ?? 0) > 0
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function readAntiAffixGambitV42(): AntiAffixGambitConfigV42 | undefined {
+  const gambits = Array.isArray(Game.gambits) ? Game.gambits : [];
+  const rule = gambits.find((g: any) => g && g.kind === 'anti_affix_ward');
+  if (!rule) return undefined;
+  return { enabled: rule.enabled !== false, thresholdPct: Number(rule.threshold ?? 72) };
+}
+
+function syncStatusMirrorFieldsV42(c: any, state: EnemyStatusRuntimeStateV42, mods: HeroStatusModifiersV42): void {
+  c.enemyStatusV42 = state;
+  c.heroStatusModifiersV42 = mods;
+  c.arcaneWardTicks = state.arcaneWardTicks;
+  c.heroAmplifyTicks = state.curses.amplify;
+}
+
+function stepEnemyRegenV42(c: any, w?: SimBattleWorldV4): void {
+  for (const e of c.enemies) {
+    if (!e || e.hp <= 0 || e.hp >= e.maxHp || !(e.regenPctPerSec > 0)) continue;
+    const simE = w?.enemies.find((t) => t.id === e.id);
+    const hasPoison = (e.poisonDotTicks ?? 0) > 0 || Boolean(simE?.ailments?.some((a: any) => a?.element === 'poison'));
+    const hasBleed = (e.bleedDotTicks ?? 0) > 0 || Boolean(simE?.ailments?.some((a: any) => a?.element === 'phys' || a?.kind === 'bleed'));
+    const effPct = calcEffectiveMonsterRegenPctV42(e.regenPctPerSec, hasPoison, hasBleed);
+    if (effPct <= 0) continue;
+    const heal = (e.maxHp * (effPct / 100)) / 25;
+    e.hp = Math.min(e.maxHp, e.hp + heal);
+    if (simE) simE.life = e.hp;
+  }
+}
+
+export function applyHeroMeleeElectricThornsV42(
+  c: any,
+  heroSt: any,
+  enemy: any,
+  alive: any[],
+  branchDr = 0,
+): { readonly triggered: boolean; readonly damage: number; readonly reason: string } {
+  const state: EnemyStatusRuntimeStateV42 = c.enemyStatusV42 ?? createEnemyStatusRuntimeStateV42(c.tick ?? 0);
+  const res = resolveElectricThornsOnHeroMeleeHitV42({
+    state,
+    isMeleeHit: true,
+    heroHp: c.hero.hp,
+    heroDefense: buildHeroDefenseInputV42(heroSt, branchDr),
+    enemy: toLiveStatusUnitV42(enemy),
+    aliveEnemies: alive.map(toLiveStatusUnitV42),
+  });
+  c.enemyStatusV42 = res.state;
+  if (res.triggered) c.hero.hp = res.nextHeroHp;
+  return { triggered: res.triggered, damage: res.damage, reason: res.reason };
+}
+
+export function applyBloodManaOnHeroSpendV42(
+  c: any,
+  actualManaSpent: number,
+): { readonly hpLost: number; readonly nextHp: number } {
+  const state: EnemyStatusRuntimeStateV42 | undefined = c?.enemyStatusV42;
+  if (!state) return { hpLost: 0, nextHp: c?.hero?.hp ?? 0 };
+  const res = resolveBloodManaOnSpendV42(state, c.hero.hp, actualManaSpent);
+  c.hero.hp = res.nextHp;
+  return res;
+}
+
+export function getLiveEnemyConvictionStripV42(c: any): number {
+  const enemies = Array.isArray(c?.enemies) ? c.enemies : [];
+  return getActiveEnemyConvictionStripV42(enemies.map(toLiveStatusUnitV42));
+}
+
+export function incomingDamage(
+  e: any,
+  st: any,
+  posture = 1,
+  branchDr = 0,
+  statusMods?: HeroStatusModifiersV42,
+  auras?: ActiveEnemyAurasV42,
+): number {
   const type = e.attackElement ?? 'phys';
-  const dr = st.v41PhysDr ?? (st.damage_reduced_pct || 0) / 100;
+  const fanatMult = type === 'phys' && (auras?.fanaticismPhysMult ?? 1) > 1 ? auras!.fanaticismPhysMult : 1;
+  const d = (e.atkDmg || 4) * posture * fanatMult;
+  const dr = statusMods ? statusMods.physDr : (st.v41PhysDr ?? (st.damage_reduced_pct || 0) / 100);
+  const res = statusMods ? statusMods.effectiveResistances : (st.v41Res ?? [0, 0, 0, 0, 0, 0]);
+  const physVuln = statusMods ? statusMods.physVulnerability : (st.v41PhysVuln ?? 0);
   const result = resolveResistancesAndArmorV4({
     attackerLevel: e.lvl ?? 1,
     preMitByElement: [type === 'phys' ? d : 0, type === 'fire' ? d : 0, type === 'cold' ? d : 0,
       type === 'light' ? d : 0, type === 'poison' ? d : 0, type === 'magic' ? d : 0],
     target: {
-      isMonster: false, resistances: st.v41Res ?? [0, 0, 0, 0, 0, 0],
+      isMonster: false, resistances: res,
       // Already capped by the wearer's own projection, including maximum-resistance bonuses.
-      playerMaxResCaps: [75, 95, 95, 95, 95, 95], armor: st.totalDefense ?? st.defense ?? 0,
-      physDr: dr, genericDr: branchDr / 100, vulnerabilityByElement: [st.v41PhysVuln ?? 0, 0, 0, 0, 0, 0],
+      playerMaxResCaps: [75, 95, 95, 95, 95, 95], armor: e.bypassDef ? 0 : (st.totalDefense ?? st.defense ?? 0),
+      physDr: dr, genericDr: branchDr / 100, vulnerabilityByElement: [physVuln, 0, 0, 0, 0, 0],
       currentLife: 0, currentShield: 0, currentMana: 0,
     },
   });
   return Math.max(1, Math.round(result.totalMitigatedDamage));
+}
+
+interface CounterStatusCtxV42 {
+  readonly enabled: boolean;
+  readonly heroDefense: HeroStatusDefenseInputV42;
+  readonly liveUnits: readonly LiveEnemyStatusUnitV42[];
+  readonly auras?: ActiveEnemyAurasV42;
+  heroMods?: HeroStatusModifiersV42;
+}
+
+function initCounterStatusCtxV42(c: any, heroSt: any, alive: any[], brDr: number): CounterStatusCtxV42 {
+  const heroDefense = buildHeroDefenseInputV42(heroSt, brDr);
+  if (!hasV42StatusContext(c, alive)) {
+    return { enabled: false, heroDefense, liveUnits: [] };
+  }
+  const liveUnits = alive.map(toLiveStatusUnitV42);
+  const curState: EnemyStatusRuntimeStateV42 = c.enemyStatusV42 ?? createEnemyStatusRuntimeStateV42(c.tick ?? 0);
+  const stepRes = stepEnemyStatusFrameV42({
+    state: curState,
+    heroHp: c.hero.hp,
+    heroMaxHp: c.hero.maxHp,
+    heroDefense,
+    aliveEnemies: liveUnits,
+    antiAffixGambit: readAntiAffixGambitV42(),
+  });
+  c.hero.hp = stepRes.heroHp;
+  const heroMods = computeHeroStatusModifiersV42(stepRes.state, heroDefense, liveUnits);
+  syncStatusMirrorFieldsV42(c, stepRes.state, heroMods);
+  return { enabled: true, heroDefense, liveUnits, auras: getActiveEnemyAurasV42(liveUnits), heroMods };
+}
+
+function applyEnemyHitToHeroV42(
+  c: any,
+  e: any,
+  defense: any,
+  heroSt: any,
+  postureTakenMult: number,
+  brDr: number,
+  w: SimBattleWorldV4 | undefined,
+  statusCtx: CounterStatusCtxV42,
+): void {
+  const dmg = incomingDamage(e, heroSt, postureTakenMult, brDr, statusCtx.heroMods, statusCtx.auras);
+  const hit = applyV41HeroIncomingHitDefenseV4(
+    c, defense, dmg, w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0),
+  );
+  if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
+  if (!statusCtx.enabled || hit.avoided) return;
+  const streams = w?.rng ?? c.statusRngV42 ?? createRngStreamsV4(4206);
+  const effectOut = applyEnemyHitEffectsV42({
+    state: c.enemyStatusV42 ?? createEnemyStatusRuntimeStateV42(c.tick ?? 0),
+    streams,
+    enemy: toLiveStatusUnitV42(e),
+    currentMana: c.hero.mana ?? 0,
+    manaTacticalFloor: w?.hero.manaTacticalFloor ?? 0,
+  });
+  if (w?.rng) w.rng = effectOut.streams;
+  else c.statusRngV42 = effectOut.streams;
+  c.hero.mana = c.hero.mp = effectOut.nextMana;
+  statusCtx.heroMods = computeHeroStatusModifiersV42(effectOut.state, statusCtx.heroDefense, statusCtx.liveUnits);
+  syncStatusMirrorFieldsV42(c, effectOut.state, statusCtx.heroMods);
 }
 
 export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], w?: SimBattleWorldV4): boolean {
@@ -139,29 +360,33 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   const defense = { ...effectiveHeroSt };
   if (w && c.stormShieldTicks > 0) defense.v41_mana_shield_ratio = Math.max(w.hero.manaShieldRatio, c.stormShieldRatio || 0, Number(heroSt.v41_mana_shield_ratio || 0));
   if (w && c.holyShieldBuffTicks > 0) defense.shield_block_pct = Math.max(Number(heroSt.shield_block_pct || 0), w.hero.shieldBlockChance * 100);
+  const statusCtx = initCounterStatusCtxV42(c, heroSt, alive, brDr);
+  if (statusCtx.enabled) stepEnemyRegenV42(c, w);
   if ((c.mercLeashCd || 0) > 0) c.mercLeashCd -= 1;
   stepMercLeashV4(c);
   stepTacticalPotionsV4(c, postureNow);
+  const speedAuraMult = statusCtx.auras?.fanaticismSpeedMult ?? 1;
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
     const enemy = w?.enemies.find(t => t.id === e.id);
-    e.elapsed = (e.elapsed || 0) + (w && (enemy?.chilledUntil ?? 0) > w.frame ? 0.8 : 1);
+    const chillMult = w && (enemy?.chilledUntil ?? 0) > w.frame ? 0.8 : 1;
+    e.elapsed = (e.elapsed || 0) + chillMult * speedAuraMult;
     if (e.elapsed >= e.totalF) {
       e.elapsed = 0;
-      const hitMerc = c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && (nextDetUint32V4() % 100) < 72;
+      const mercTargetPct = e.snipeProb > 0 ? Math.max(10, Math.round(72 * (1 - e.snipeProb))) : 72;
+      const hitMerc = c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && (nextDetUint32V4() % 100) < mercTargetPct;
       if (hitMerc) {
         const mBlk = Math.min(75, Math.max(0, Number(mercSt?.v41BlockPct || 0)));
         if (mBlk > 0 && (nextDetUint32V4() % 100) < mBlk) {
           c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + (mercSt.v41BlockHeal ?? 0));
           continue;
         }
-        const mHit = incomingDamage(e, mercSt);
+        const mHit = incomingDamage(e, mercSt, 1, 0, undefined, statusCtx.auras);
         c.merc.hp = Math.max(0, c.merc.hp - mHit);
         if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
+        if (e.pierceAllies) applyEnemyHitToHeroV42(c, e, defense, heroSt, postureTakenMult, brDr, w, statusCtx);
       } else {
-        const { event } = applyV41HeroIncomingHitDefenseV4(c, defense, incomingDamage(e, heroSt, postureTakenMult, brDr),
-          w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0));
-        if (w && event) applyLiveReaction(c, w, e, event);
+        applyEnemyHitToHeroV42(c, e, defense, heroSt, postureTakenMult, brDr, w, statusCtx);
       }
       stepMercLeashV4(c);
       stepTacticalPotionsV4(c, postureNow);
