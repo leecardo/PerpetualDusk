@@ -150,6 +150,8 @@ async function openCdpTab(cdp, url, viewport = { width: 1280, height: 800, mobil
   };
   return {
     targetId, sessionId, bfcacheEvents, pageErrors, evalJs, waitFor,
+    lifecycle: (state) => cdp.send('Page.setWebLifecycleState', { state }, sessionId),
+    bringToFront: () => cdp.send('Page.bringToFront', {}, sessionId),
     navigate: (nextUrl) => cdp.send('Page.navigate', { url: nextUrl }, sessionId),
     crash: () => Promise.race([
       cdp.send('Page.crash', {}, sessionId).catch(() => {}),
@@ -201,7 +203,10 @@ export async function launchChromiumCdp(userDataDir) {
     async close() {
       try { await cdp.send('Browser.close'); } catch { /* ignore */ }
       try { ws.close(); } catch { /* ignore */ }
-      proc.kill('SIGTERM');
+      if (proc.exitCode !== null || proc.signalCode !== null) return;
+      const timer = setTimeout(() => proc.kill('SIGKILL'), 5000);
+      await new Promise(resolve => proc.once('exit', resolve));
+      clearTimeout(timer);
     },
   };
 }

@@ -1600,7 +1600,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           if (ChronicleRuntime.v3Session) {
             ChronicleRuntime.v3Session.recordHeartbeat(Date.now());
           } else {
-            ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+            ChronicleRuntime.beginOfflineInterval(Date.now());
           }
           ChronicleRuntime.flushToIdb(true);
         }

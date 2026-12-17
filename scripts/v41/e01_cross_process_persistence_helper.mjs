@@ -5,6 +5,39 @@
  */
 
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { launchChromiumBrowser, startStaticDistServer } from './cdp_browser_harness.mjs';
+
+export async function runE01E02CrossProcessPersistenceTest(m) {
+  const bundle = await build({ entryPoints: ['src/storage-adapter/index.ts'], bundle: true, globalName: 'storage', write: false });
+  const server = await startStaticDistServer('dist');
+  let browser, tab;
+  const call = (method, ...args) => tab.cdp.evalAsync(`return ${method}(...${JSON.stringify(args)})`);
+  async function openColdAdapter() {
+    if (tab) tab.cdp.close();
+    browser = browser ? await browser.restart() : await launchChromiumBrowser();
+    tab = await browser.openTab(`${server.origin}/empty-idb-test`);
+    await tab.cdp.waitFor(`location.origin === '${server.origin}' && document.readyState === 'complete'`);
+    await tab.cdp.evalAsync(`${bundle.outputFiles[0].text}\n
+      window.gear = new storage.IndexedDbV41StorageAdapter();
+      window.host = storage.createV4BackedPlatformStorageAdapter(new storage.IndexedDbV4StorageAdapter(), { accountId: 'e01_persist' });`);
+    return {
+      adapterKind: 'indexeddb',
+      loadSlot: (...args) => call('gear.loadSlot', ...args),
+      commitSlotCas: (...args) => call('gear.commitSlotCas', ...args),
+    };
+  }
+  try {
+    return await verifyPersistence(m, openColdAdapter, {
+      saveRollingBuffer: (...args) => call('host.saveRollingBuffer', ...args),
+      loadRollingBuffer: (...args) => call('host.loadRollingBuffer', ...args),
+    });
+  } finally {
+    tab?.cdp.close();
+    await browser?.shutdown();
+    await server.close();
+  }
+}
 
 function buildGearInstance(m, entry, uid) {
   const base = m.FORMAL_CATALOG_V41.getBaseById(entry.baseId);
@@ -84,9 +117,8 @@ async function createAndColdReloadSession(m, v41Adapter, baseSeedSession) {
 }
 
 async function verifyFiveSignatureUniquesPersistence(m, idbHostV41, idbHostV4, build2B, byLabel) {
-  const v41Adapter1 = new m.IndexedDbV41StorageAdapter(idbHostV41.createBackend());
-  const v4Adapter1 = new m.IndexedDbV4StorageAdapter(idbHostV4.createBackend('PerpetualDuskChronicleDB_v4'));
-  const hostPlatform1 = m.createV4BackedPlatformStorageAdapter(v4Adapter1, { accountId: 'e01_persist' });
+  const v41Adapter1 = await idbHostV41();
+  const hostPlatform1 = idbHostV4;
   const sigLabels = ['枯萎触须护手', '蝮蛇影袭短匕', '蚀日星环腰带', '星云坍缩指环', '远星追猎指环'];
   const slotMap = { 枯萎触须护手: 'gloves', 蝮蛇影袭短匕: 'mainHand', 蚀日星环腰带: 'belt', 星云坍缩指环: 'ringLeft', 远星追猎指环: 'ringRight' };
   const seedSession = m.createFreshPioneerSessionV41({
@@ -113,11 +145,8 @@ async function verifyFiveSignatureUniquesPersistence(m, idbHostV41, idbHostV4, b
   );
   assert.ok(preReloadEquipped.incomingPhysDmg <= baseline.incomingPhysDmg);
 
-  const hostPlatform2 = m.createV4BackedPlatformStorageAdapter(
-    new m.IndexedDbV4StorageAdapter(idbHostV4.createBackend('PerpetualDuskChronicleDB_v4')), { accountId: 'e01_persist' },
-  );
-  assert.equal((await hostPlatform2.loadRollingBuffer('A'))?.marker, 'equipped_5_sigs');
-  const sess2 = await createAndColdReloadSession(m, new m.IndexedDbV41StorageAdapter(idbHostV41.createBackend()), seedSession);
+  const sess2 = await createAndColdReloadSession(m, await idbHostV41(), seedSession);
+  assert.equal((await hostPlatform1.loadRollingBuffer('A'))?.marker, 'equipped_5_sigs');
   assert.deepEqual(measureExtendedCombatAndDefense(m, sess2), preReloadEquipped);
   sess2.stepCombatFrames(50);
   assert.ok(Number.isFinite(sess2.getLiveWorld().hero.life) && sess2.getLiveWorld().frame >= 50);
@@ -125,7 +154,7 @@ async function verifyFiveSignatureUniquesPersistence(m, idbHostV41, idbHostV4, b
   for (const lbl of sigLabels) {
     assert.equal((await sess2.commitIntent({ kind: 'unequip_hero_slot', expectedRev: sess2.getSession().rev, slot: slotMap[lbl] })).ok, true);
   }
-  const sess3 = await createAndColdReloadSession(m, new m.IndexedDbV41StorageAdapter(idbHostV41.createBackend()), seedSession);
+  const sess3 = await createAndColdReloadSession(m, await idbHostV41(), seedSession);
   assert.deepEqual(measureExtendedCombatAndDefense(m, sess3), baseline);
   return { baseline, preReloadEquipped };
 }
@@ -141,7 +170,7 @@ async function verifySetAndSixthSignaturePersistence(m, idbHostV41, build2B, ent
   const twinXbow = buildGearInstance(m, byLabel('双子掠影连弩'), 'sig_xbow');
   const sessSet1 = new m.V41LiveSession({
     initialSession: { ...setSeed, inventory: [...setItems, twinXbow] },
-    catalog: m.FORMAL_CATALOG_V41, gateway: makeGateway(new m.IndexedDbV41StorageAdapter(idbHostV41.createBackend())),
+    catalog: m.FORMAL_CATALOG_V41, gateway: makeGateway(await idbHostV41()),
   });
   for (let i = 0; i < setWithE01.pieces.length; i++) {
     assert.equal((await sessSet1.commitIntent({
@@ -149,21 +178,19 @@ async function verifySetAndSixthSignaturePersistence(m, idbHostV41, build2B, ent
     })).ok, true);
   }
   const preSetSnap = { ...sessSet1.getCompiledLoadout().combatEffects };
-  const sessSet2 = await createAndColdReloadSession(m, new m.IndexedDbV41StorageAdapter(idbHostV41.createBackend()), setSeed);
+  const sessSet2 = await createAndColdReloadSession(m, await idbHostV41(), setSeed);
   assert.deepEqual(sessSet2.getCompiledLoadout().combatEffects, preSetSnap);
   assert.equal((await sessSet2.commitIntent({
     kind: 'equip_hero_item', expectedRev: sessSet2.getSession().rev, itemUid: 'sig_xbow', targetSlot: 'mainHand', smartSwap: true,
   })).ok, true);
   const preXbowTravel = sessSet2.getCompiledLoadout().combatEffects.projectileSpeedPct;
   assert.ok(preXbowTravel > 0);
-  const sessSet3 = await createAndColdReloadSession(m, new m.IndexedDbV41StorageAdapter(idbHostV41.createBackend()), setSeed);
+  const sessSet3 = await createAndColdReloadSession(m, await idbHostV41(), setSeed);
   assert.equal(sessSet3.getCompiledLoadout().combatEffects.projectileSpeedPct, preXbowTravel);
   return setWithE01.setId;
 }
 
-export async function runE01E02CrossProcessPersistenceTest(m) {
-  const idbHostV41 = m.createSimulatedIdbHostV41();
-  const idbHostV4 = m.createSimulatedIdbHostV4();
+async function verifyPersistence(m, idbHostV41, idbHostV4) {
   const build2B = {
     level: 99, normalMilestonesCleared: 5, primaryClassId: 'c2_necromancer', primaryMasteryId: '2B',
     primaryPoints: { P: 20, Q: 15, T: 5, U: 5 }, branchChoice: 'L',

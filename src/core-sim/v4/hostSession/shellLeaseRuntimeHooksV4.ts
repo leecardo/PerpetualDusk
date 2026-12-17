@@ -164,6 +164,7 @@ async function executeSingleHostFlushV4(cr: any, silent: boolean): Promise<boole
     checksumCrc32,
     savedAt: nextLogicalClockMsV4(),
     unclaimedOfflineSeconds: Math.max(0, Math.floor(cr.unclaimedOfflineSeconds || 0)),
+    offlineAck: cr.offlineAck,
     schemaVersion: 4,
   };
   const adapter = cr.getStorageAdapter();
@@ -216,10 +217,15 @@ export async function runChronicleInitWithLeaseV4(
     cr.lastCrc32 = restored.bundle.checksumCrc32;
     cr.activeBufferTag = restored.bundle.bufferTag === 'A' ? 'B' : 'A';
     cr.unclaimedOfflineSeconds = Math.max(0, Number((restored.bundle as any).unclaimedOfflineSeconds || 0));
+    cr.offlineAck = (restored.bundle as any).offlineAck ?? {};
+    cr.lastLiveHeartbeatAtMs = 0;
   } else if (restored.status === 'READ_ERROR' || restored.status === 'CORRUPT') {
     cr.initialized = false;
     return { ok: false, status: restored.status, errorCode: restored.errorCode };
   } else {
+    cr.offlineAck = {};
+    cr.unclaimedOfflineSeconds = 0;
+    cr.lastLiveHeartbeatAtMs = 0;
     cr.slots = [];
     cr.realms = {};
     cr.itemsLedger = {};

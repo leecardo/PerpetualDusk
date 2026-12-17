@@ -145,7 +145,7 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
     unitLifeSurvivalBonus: out.unit_life_survive ?? 0,
     pressureMitigationBonus: Math.min(0.18, (out.pressure_mitigation ?? 0) / 100),
     chargeRetainBonus: Math.min(0.15, (out.charge_retain_rate ?? 0) / 100),
-    limitedChainBonus: Math.min(2, Math.floor(out.limited_chain_bonus ?? 0)),
+    limitedChainBonus: Math.min(2, dag.discreteOutputs.limited_chain_bonus ?? 0),
     fieldPeriodSpeedBonus: Math.min(0.25, (out.field_period_speed ?? 0) / 100),
     stage3ConversionEdges,
   };

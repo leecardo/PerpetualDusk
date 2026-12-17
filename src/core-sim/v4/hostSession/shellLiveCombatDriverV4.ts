@@ -12,7 +12,8 @@ import {
 import { Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
-import { calcXpRequiredForLevelV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
+import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
+import { creditWaveXpV4, recordClearedWaveV4, waveXpV4 } from './waveProgressionV4.js';
 import {
   applySkillHitResourceTransitionV4,
   decayClassBuffTimersV4,
@@ -197,18 +198,9 @@ function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
   const { zoneLvl: mlvl, dropLvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
-  const xpGain = Math.round((48 + mlvl * 26) * (curr?.type === 'boss' ? 2.4 : 1.0));
-  sl.xp = Math.max(0, Number(sl.xp || 0)) + xpGain;
-
-  let leveled = false;
-  while (sl.level < 99) {
-    const req = calcXpRequiredForLevelV4(sl.level);
-    if (req <= 0 || sl.xp < req) break;
-    sl.xp -= req;
-    sl.level += 1;
-    leveled = true;
-  }
-  if (leveled) {
+  const xpGain = waveXpV4(mlvl, curr?.type === 'boss');
+  recordClearedWaveV4(sl, mlvl, dropLvl, curr?.type === 'boss', Game.playersCount || 1);
+  if (creditWaveXpV4(sl, xpGain)) {
     sess.advanceLiveLevel(sl.level);
     void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
@@ -385,7 +377,6 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     ItemProcRuntime.totalProcTriggers = stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
     return;
   }
-
   const sl = chronicle.getActiveSlot();
   if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
   const activeV41 = getRegisteredV41SessionForHostV4();
@@ -436,6 +427,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   if (!Array.isArray(c.enemies) || !c.enemies.some((e: any) => e && e.hp > 0)) {
     spawnZoneWaveV4(chronicle, sess);
   }
+  sl.waveTicks = (sl.waveTicks || 0) + 1;
   sess.syncLoadoutToLiveWorld();
   const heroSt = getHeroAggregatedStats();
   const mercSt = getMercAggregatedStats();

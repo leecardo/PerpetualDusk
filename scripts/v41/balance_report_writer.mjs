@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.1.0.19 · Quantitative Balance Report Formatter (Markdown)
- * Generates docs/v4.1/V41_019_BALANCE_REPORT.md from the 360-scene matrix & 19-B audit JSON.
+ * PerpetualDusk V4.1.0.20 · Quantitative Balance Report Formatter (Markdown)
+ * Generates docs/v4.1/V41_020_BALANCE_REPORT.md from the 360-scene matrix & 19-B audit JSON.
  */
 
 function fmtPct(v) {
@@ -84,6 +84,7 @@ function buildExtendedSection(ext) {
     '',
     '### 4.1 56 有向双职 + 8 本职精研',
     `- 编译合法且实战通过：**${ext.dualAndExpertise.passedCount}/${ext.dualAndExpertise.totalCount}**（56 双职 + 8 精研），死链 **${ext.dualAndExpertise.deadChainCount}**，乘法溢出 **${ext.dualAndExpertise.overflowCount}**，最高单跳伤害 **${ext.dualAndExpertise.maxSingleHitAcrossAll}**，基石实测触发 **${ext.dualAndExpertise.keystoneTriggeredCount}/${ext.dualAndExpertise.totalCount}**。`,
+    `- 同种子移除共鸣投入、移除传承后战斗状态出现差异：共鸣 ${ext.dualAndExpertise.resonanceCount}/64、传承 ${ext.dualAndExpertise.inheritanceCount}/64。移除转化通道后被动结算值变化 ${ext.dualAndExpertise.transmutationCount}/64（统御 40，7A 投入 7 点达到首个连锁阈值；不等同于每种场景均有额外命中）。`,
     '',
     '### 4.2 三战术模式定量对照（6 代表路线 × 3 种子）',
     '| 战术模式 | 平均清波时间(s) | 平均有效DPS | 药耗(/100s) | 佣兵存活率 |',
@@ -104,8 +105,8 @@ function buildExtendedSection(ext) {
     '| 统计口径 | 经验/h | 金币/h | 粉尘/h | 保留装备/h | 预期满仓500件(h) | 暗金/套装/特绿产出(件) |',
     '| --- | ---: | ---: | ---: | ---: | ---: | --- |',
     `| 在线连续100波 (${lo.liveStats.elapsedSec}s) | ${lo.liveStats.xpPerHour} | ${lo.liveStats.goldPerHour} | ${lo.liveStats.dustPerHour} | ${lo.liveStats.keptPerHour} | ${lo.liveStats.expectedHoursToFullStash500 ?? 'N/A'} | ${lo.liveStats.rarityCounts.unique}/${lo.liveStats.rarityCounts.set}/${lo.liveStats.rarityCounts.monster_infrequent} |`,
-    ...lo.offlineStats.map((o) => `| 离线 ${o.label} (${o.bundlesSettled}批) | ${o.xpPerHour} | ${o.goldPerHour} | ${o.dustPerHour} | ${o.keptPerHour} | ${o.expectedHoursToFullStash500 ?? 'N/A'} | ${o.rarityCounts.unique}/${o.rarityCounts.set}/${o.rarityCounts.monster_infrequent} |`),
-    `- 离线无套利检验（离线效率 <= 在线效率）：**${lo.noArbitrageExploit ? '✅ 通过（无套利漏洞）' : '⚠️ 需关注'}**。`,
+    ...lo.offlineStats.map((o) => `| 离线 ${o.label} (${o.bundlesSettled}批 / ${o.waves}波 / 剩余${o.remainingSec}s) | ${o.xpPerHour} | ${o.goldPerHour} | ${o.dustPerHour} | ${o.keptPerHour} | ${o.expectedHoursToFullStash500 ?? 'N/A'} | ${o.rarityCounts.unique}/${o.rarityCounts.set}/${o.rarityCounts.monster_infrequent} |`),
+    `- 本样本金钱、角色经验、尘和留存装备小时产出不高于在线：**${lo.withinSampleRates ? '通过' : '需关注'}**。按在线实测波速 50% 取整，逐波核对经验，金币小时比允许 ±3 个百分点。满仓截断后仅按已结算秒数计算。同一初始构筑，逐帧战斗与统一领奖入口，内存存储；经验按角色槽净增，不把模拟世界计数当已入账经验。此比较不证明全局无套利。`,
   ];
   return lines.join('\n');
 }
@@ -113,7 +114,7 @@ function buildExtendedSection(ext) {
 export function formatBalanceMarkdownReport(report) {
   const { meta, bounds, boundViolations, tierSummaries, scenarios, economyByTier, extended, tuningNotes } = report;
   const sections = [
-    '# V4.1.0.19｜全职业平衡矩阵与定量评测报告',
+    '# V4.1.0.20｜全职业平衡矩阵与定量评测报告',
     '',
     `> **生成时间**：${meta.generatedAt} ｜ **基线提交**：\`${meta.gitHead}\` ｜ **Node**：\`${meta.nodeVersion}\``,
     `> **矩阵规模**：${meta.totalBaseScenarios} 基础场景（18 主专精 × 2 分支 × 2 战斗形态 × 5 装备档位）× ${meta.seeds.length} 固定种子（\`${meta.seeds.map((s) => '0x' + s.toString(16)).join(', ')}\`）= **${meta.totalBaseScenarios * meta.seeds.length} 次实战模拟**，耗时 **${meta.elapsedSec}s**。`,
@@ -157,7 +158,7 @@ export function formatBalanceMarkdownReport(report) {
     '',
     buildExtendedSection(extended),
     '',
-    '> 完整 360 场景 × 5 档位原始指标已同步归档至 [V41_019_BALANCE_METRICS.json](V41_019_BALANCE_METRICS.json)。',
+    '> 完整 360 场景 × 5 档位原始指标已同步归档至 [V41_020_BALANCE_METRICS.json](V41_020_BALANCE_METRICS.json)。',
     '',
   ];
   return sections.join('\n');

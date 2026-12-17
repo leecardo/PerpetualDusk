@@ -99,19 +99,22 @@ function main() {
   const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
 
   const summary = {
-    version: 'v4.1.0.19',
+    version: 'v4.1.0.20',
     generatedAt: new Date().toISOString(),
     gitHead: getGitHead(),
+    workingTreeDirty: Boolean(execSync('git status --porcelain -- src scripts package.json package-lock.json', { cwd: ROOT, encoding: 'utf8' }).trim()),
     nodeVersion: process.version,
     elapsedSec,
     totalChecks: results.length,
     passed,
     failed,
     pendingMerge: pending,
-    l4ReleaseReady: failed === 0 && pending === 0,
+    automatedChecksPassed: failed === 0 && pending === 0,
+    l4ReleaseReady: false,
+    releaseNote: 'Automation only; manual sign-off and device coverage are not inferred from green gates.',
     results,
   };
-  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_019_RELEASE_AUDIT.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_RELEASE_AUDIT.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
 
   console.log(`\n[V4.1 Release Audit] passed=${passed}/${results.length}, failed=${failed}, pendingMerge=${pending}, elapsed=${elapsedSec}s, l4ReleaseReady=${summary.l4ReleaseReady}`);
   if (!reportOnly && (failed > 0 || pending > 0)) {

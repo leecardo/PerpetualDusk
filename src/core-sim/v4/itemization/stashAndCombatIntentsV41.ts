@@ -18,6 +18,7 @@ import {
   type RuneIdV41,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
+import { settleTimedWavesV41 } from './waveRewardsV41.js';
 import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
@@ -86,6 +87,7 @@ export type StashAndCombatIntentV41 =
     }
   | {
       readonly kind: 'settle_wave_loot_v41';
+      readonly offlinePlan?: V41SessionState['offlinePlan'];
       readonly expectedRev: number;
       readonly claimId: number;
       readonly areaLevel: number;
@@ -268,8 +270,9 @@ function applySettleWaveLoot(
   cur: V41SessionState,
   intent: Extract<StashAndCombatIntentV41, { readonly kind: 'settle_wave_loot_v41' }>,
   magicFind: number,
+  ordinal = 0,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  if (!Number.isSafeInteger(intent.claimId) || intent.claimId <= cur.claimWatermark) {
+  if (!ordinal && (!Number.isSafeInteger(intent.claimId) || intent.claimId <= cur.claimWatermark)) {
     return { errorCode: 'DUPLICATE_OR_STALE_CLAIM_WATERMARK' };
   }
   if (isEquipmentStorageFullV41(cur)) return { errorCode: 'STASH_CAPACITY_FULL' };
@@ -324,7 +327,7 @@ function applySettleWaveLoot(
     rng = valDraw.streams;
     const alvl = Math.max(1, Math.min(96, Math.floor(intent.areaLevel)));
     const endgame = cur.difficulty === 'hell' || cur.difficulty === 'torment';
-    const uid = `v41_drop_${cur.slotId}_${intent.claimId}`;
+    const uid = ordinal ? `v41_drop_${cur.slotId}_${intent.offlinePlan!.firstClaimId}_${ordinal}` : `v41_drop_${cur.slotId}_${intent.claimId}`;
     if (kindDraw.value < 0.22) {
       const eligibleRuneCount = ALL_24_RUNES_V41.filter((r) => r.reqLevel <= alvl + 2).length;
       const maxRuneOrd = Math.min(RUNE_IDS_V41.length, Math.max(1, eligibleRuneCount));
@@ -379,6 +382,7 @@ function applySettleWaveLoot(
       lootProgress: nextLootProg,
       grail: nextGrail,
       claimWatermark: intent.claimId,
+      ...(intent.offlinePlan && { offlinePlan: intent.offlinePlan }),
     },
   };
 }
@@ -502,6 +506,7 @@ export function applyStashOrCombatIntentV41(
     return { next: { ...cur, inventory: [...cur.inventory, prev], mercEquippedBySlot: nextMerc } };
   }
 
+  if (intent.offlinePlan?.pace) return settleTimedWavesV41(cur, intent, magicFind, applySettleWaveLoot);
   return applySettleWaveLoot(cur, intent, magicFind);
 }
 

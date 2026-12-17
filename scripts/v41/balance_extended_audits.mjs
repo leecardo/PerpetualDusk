@@ -10,16 +10,44 @@
 import {
   buildCanonicalHeroBuild,
   buildTierLoadoutForMastery,
-  getMasteryUiMeta,
 } from './balance_loadout_presets.mjs';
 import {
   BALANCE_SEEDS,
+  createScenarioFixture,
   runMultiSeedScenario,
   runSingleCombatSeed,
 } from './balance_sim_core.mjs';
 
+function checkSecondaryEffects(m, buildSpec, createWorld) {
+  const passive = m.evaluateSecondaryResonanceAndTransmuteV4(buildSpec, 40);
+  const hasResonance = passive.activeResonanceId === buildSpec.secondary.resonanceChoiceId && passive.resonanceIncDamage > 0;
+  const withoutTransmute = m.evaluateSecondaryResonanceAndTransmuteV4({
+    ...buildSpec, secondary: { ...buildSpec.secondary, transmutationChannels: [] },
+  }, 40);
+  const transCount = Number(JSON.stringify(passive) !== JSON.stringify(withoutTransmute));
+  const effects = w => JSON.stringify([w.hero, w.triggers, w.companions, w.persistentObjects, w.enemies, w.activeAction?.routeMultiplier]);
+  function changesCombat(controlBuild) {
+    const reference = createWorld(buildSpec);
+    const control = createWorld(controlBuild);
+    for (let i = 0; i < 300; i++) {
+      m.stepFrameV4(reference, { emitStageProjection: false });
+      m.stepFrameV4(control, { emitStageProjection: false });
+      if (effects(reference) !== effects(control)) return true;
+    }
+    return false;
+  }
+  const hasInheritance = changesCombat({ ...buildSpec, secondary: { ...buildSpec.secondary, inheritanceChoiceId: undefined } });
+  const resonanceEffective = changesCombat({ ...buildSpec, secondaryPoints: { ...buildSpec.secondaryPoints, r: 0 } });
+  return { hasResonance, resonanceEffective, hasInheritance, transCount };
+}
+
 function runArchetypeProbe(m, card, seed) {
   const buildSpec = m.constructCanonicalBuildForCardV4(card);
+  // The first whole extra chain needs 2 pierces × 7 points × 0.08 >= 1.
+  if (buildSpec.secondary.secondaryMasteryId === '7A') {
+    buildSpec.secondaryPoints = { r: 1, t: 7, inh: 5, k: 3 };
+    buildSpec.secondary.transmutationChannels[0].points = 7;
+  }
   const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === card.primaryMasteryId);
   const preset = buildTierLoadoutForMastery(m, pm, 'rare', buildSpec);
   const compiled = m.compileLoadoutToBattleWorldV4({
@@ -37,8 +65,9 @@ function runArchetypeProbe(m, card, seed) {
   const illegalIssues = (check.diagnostics ?? []).filter((i) => i.severity === 'illegal');
 
   const startHp = 40000;
-  const world = m.createInitialBattleWorldV4({
-    build: buildSpec,
+  const createWorld = build => m.createInitialBattleWorldV4({
+    build,
+    commandPerm: 40,
     rng: m.createRngStreamsV4(seed),
     weaponMainPhys: compiled.mainHandCarrier?.effectivePhys ?? 60,
     weaponOffPhys: compiled.offHandCarrier?.effectivePhys ?? 0,
@@ -51,6 +80,7 @@ function runArchetypeProbe(m, card, seed) {
       attackIntervalFrames: 20, nextAttackFrame: 20, deathSettled: false,
     }],
   });
+  const world = createWorld(buildSpec);
   world.hero.shieldBlockChance = Math.max(world.hero.shieldBlockChance || 0, 0.35);
   world.hero.dodgeChance = Math.max(world.hero.dodgeChance || 0, 0.25);
 
@@ -70,9 +100,7 @@ function runArchetypeProbe(m, card, seed) {
   }
 
   const dealt = Math.round(startHp - world.enemies[0].life);
-  const hasResonance = Boolean(buildSpec.secondary.resonanceChoiceId && buildSpec.secondaryPoints.r > 0);
-  const transCount = buildSpec.secondary.transmutationChannels.length;
-  const hasInheritance = Boolean(buildSpec.secondary.inheritanceChoiceId && buildSpec.secondaryPoints.inh > 0);
+  const { hasResonance, resonanceEffective, hasInheritance, transCount } = checkSecondaryEffects(m, buildSpec, createWorld);
   const keystoneFired = world.keystoneState.firedCount;
 
   return {
@@ -86,12 +114,13 @@ function runArchetypeProbe(m, card, seed) {
     dealt300F: dealt,
     totalHits,
     maxSingleHit: Math.round(maxSingleHit),
-    hasResonance,
+    hasResonance: hasResonance && resonanceEffective,
     transmutationChannelCount: transCount,
     hasInheritance,
     keystoneFired,
     overflowDetected,
-    ok: check.readiness === 'runnable' && illegalIssues.length === 0 && dealt > 0 && !overflowDetected,
+    ok: check.readiness === 'runnable' && illegalIssues.length === 0 && dealt > 0 && !overflowDetected &&
+      keystoneFired > 0 && hasResonance && resonanceEffective && transCount > 0 && hasInheritance,
   };
 }
 
@@ -129,6 +158,9 @@ export function auditDualAndExpertiseMatrix(m) {
     maxSingleHitAcrossAll: Math.max(...all.map((r) => r.maxSingleHit)),
     dualResults,
     expertiseResults,
+    resonanceCount: all.filter(r => r.hasResonance).length,
+    transmutationCount: all.filter(r => r.transmutationChannelCount > 0).length,
+    inheritanceCount: all.filter(r => r.hasInheritance).length,
     deadChains,
   };
 }
@@ -322,113 +354,70 @@ export function auditDifficultiesAndHardcore(m) {
   };
 }
 
-async function measureOfflineDuration(m, liveInit, areaLevel, dur) {
-  const offV41 = new m.V41LiveSession({
-    initialSession: JSON.parse(JSON.stringify(liveInit)),
-    catalog: m.FORMAL_CATALOG_V41,
-  });
-  m.registerActiveV41SessionForHostV4(offV41);
-  m.bindV41SessionAccessorForLiveWorldV4(() => offV41);
-  m.Game.filter = { ignoreWhite: true, salvageWhite: true, autoStashValuableBases: true };
-  m.Game.autoSortOnDeposit = false;
-  const mockChron = {
-    getActiveSlot: () => ({ level: 75, difficulty: 'nightmare' }),
-    getCurrentDagNode: () => ({ act: 3, depth: 9, lvl: areaLevel, type: 'combat' }),
-    isTerrorZoneUnlockedForSlot: () => false,
-  };
-  await m.settleOfflineSecondsIntoV41V4(dur.seconds, mockChron);
-  const s = offV41.getSession();
-  const allItems = [...s.inventory, ...(s.stash ?? [])];
-  const rc = { normal: 0, magic: 0, rare: 0, unique: 0, set: 0, monster_infrequent: 0 };
-  for (const it of allItems) if (it.rarity in rc) rc[it.rarity] += 1;
-  const hrs = dur.seconds / 3600;
-  const estOfflineXp = Math.round(dur.seconds * 8);
-  const estHostGold = Math.round(dur.seconds * 4.5);
-  const totalGold = s.wallet.gold + estHostGold;
-  const keptPerHr = allItems.length / hrs;
+function measureDelta(before, after, seconds, xpTotal) {
+  const hours = seconds / 3600;
+  const goldTotal = after.wallet.gold - before.wallet.gold;
+  const dustTotal = after.wallet.arcaneDust - before.wallet.arcaneDust;
+  const rarityCounts = { normal: 0, magic: 0, rare: 0, unique: 0, set: 0, monster_infrequent: 0 };
+  const items = s => [...s.inventory, ...(s.stash ?? [])];
+  const prior = new Set(items(before).map(i => i.itemUid));
+  const kept = items(after).filter(i => !prior.has(i.itemUid));
+  for (const item of kept) rarityCounts[item.rarity]++;
   return {
-    label: dur.label,
-    seconds: dur.seconds,
-    bundlesSettled: s.claimWatermark,
-    xpTotal: estOfflineXp,
-    xpPerHour: Math.round(estOfflineXp / hrs),
-    v41WalletGold: s.wallet.gold,
-    hostBonusGold: estHostGold,
-    goldPerHour: Math.round(totalGold / hrs),
-    dustPerHour: Number(((s.wallet.arcaneDust ?? 0) / hrs).toFixed(2)),
-    keptItems: allItems.length,
-    keptPerHour: Number(keptPerHr.toFixed(2)),
-    expectedHoursToFullStash500: keptPerHr > 0 ? Number((500 / keptPerHr).toFixed(1)) : null,
-    rarityCounts: rc,
+    elapsedSec: seconds, xpTotal, xpPerHour: Math.round(xpTotal / hours),
+    goldTotal, goldPerHour: Math.round(goldTotal / hours), dustTotal, dustPerHour: Math.round(dustTotal / hours),
+    keptItems: kept.length, keptPerHour: Number((kept.length / hours).toFixed(2)), rarityCounts,
+    expectedHoursToFullStash500: kept.length ? Number((500 * hours / kept.length).toFixed(2)) : null,
   };
 }
 
 export async function auditLiveVsOfflineEconomy(m) {
-  const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === '1A');
-  const buildSpec = buildCanonicalHeroBuild(m, pm, 'L', 75);
-  const preset = buildTierLoadoutForMastery(m, pm, 'unique', buildSpec);
-  const areaLevel = 55;
-
-  const liveInit = {
-    ...m.createFreshPioneerSessionV41({
-      accountId: 'live_vs_off', slotId: 'live_100', domain: 'normal', heroName: '在线百波', build: buildSpec,
-    }),
-    difficulty: 'nightmare',
-    equippedBySlot: preset.equippedBySlot,
-    relicSatchel: preset.relicSatchel,
-  };
-  const liveV41 = new m.V41LiveSession({ initialSession: liveInit, catalog: m.FORMAL_CATALOG_V41 });
-  const liveCombat = runSingleCombatSeed(m, {
-    pm, branch: 'L', tier: 'unique', mode: 'waves', targetWaves: 100, maxFrames: 40000,
-    level: 75, monsterLevel: areaLevel, difficulty: 'nightmare', seed: BALANCE_SEEDS[0],
-  });
-  const liveRarity = { normal: 0, magic: 0, rare: 0, unique: 0, set: 0, monster_infrequent: 0 };
-  const liveFilter = { salvageWhite: true, autoStashValuableBases: true, autoSortStash: false, salvageMagic: false, salvageRare: false };
-  let liveState = liveV41.getSession();
-  const mfPct = 50 + Math.round(liveV41.getCompiledLoadout().magicFindPct);
-  let liveXp = 0;
-  let liveKept = 0;
-  for (let i = 1; i <= 100; i++) {
-    const isBoss = i % 10 === 0;
-    liveXp += Math.round((48 + areaLevel * 26) * (isBoss ? 2.4 : 1.0));
-    const before = liveState.inventory.length + (liveState.stash ?? []).length;
-    const res = m.applyStashOrCombatIntentV41(liveState, {
-      kind: 'settle_wave_loot_v41', claimId: i, areaLevel,
-      goldGain: 140 + areaLevel * 22, dustGain: 4, shardGain: 2,
-      rollEquipmentDrop: true, rollMaterialDrop: i % 2 === 0,
-      isBossEncounter: isBoss, lootFilter: liveFilter,
-    }, mfPct);
-    liveState = res.next;
-    const after = liveState.inventory.length + (liveState.stash ?? []).length;
-    if (after > before) {
-      liveKept += (after - before);
-      const latest = (liveState.stash ?? []).at(-1) ?? liveState.inventory.at(-1);
-      if (latest && latest.rarity in liveRarity) liveRarity[latest.rarity] += 1;
-    }
+  await m.waitForV41SettlementDrainV4();
+  const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(x => x.masteryId === '1A');
+  const fresh = () => createScenarioFixture(m, { pm, branch: 'L', tier: 'unique', mode: 'waves', seed: BALANCE_SEEDS[0] });
+  const live = fresh();
+  const before = live.v41.getSession();
+  const initialXp = live.slot.xp ?? 0;
+  const initialLevel = live.slot.level;
+  let frames = 0;
+  while (live.v41.getSession().claimWatermark - before.claimWatermark < 100 && frames < 40000) {
+    const xp = live.slot.xp;
+    m.stepLiveCombatTickV4(live.chronicle, live.runtime);
+    frames++;
+    if (xp !== live.slot.xp) await m.waitForV41SettlementDrainV4();
   }
-  const liveHours = Math.max(0.001, liveCombat.seconds / 3600);
-  const liveStats = {
-    waves: liveCombat.wavesCleared, elapsedSec: liveCombat.seconds, avgWaveSec: liveCombat.avgWaveSec,
-    xpTotal: liveXp, xpPerHour: Math.round(liveXp / liveHours),
-    goldTotal: liveState.wallet.gold, goldPerHour: Math.round(liveState.wallet.gold / liveHours),
-    dustPerHour: Math.round((liveState.wallet.arcaneDust ?? 0) / liveHours),
-    keptItems: liveKept, keptPerHour: Number((liveKept / liveHours).toFixed(2)),
-    expectedHoursToFullStash500: liveKept > 0 ? Number((500 / (liveKept / liveHours)).toFixed(2)) : null,
-    rarityCounts: liveRarity,
-  };
-
-  const offlineDurations = [
-    { label: '2h', seconds: 7200 },
-    { label: '8h', seconds: 28800 },
-    { label: '24h', seconds: 86400 },
-  ];
+  await m.waitForV41SettlementDrainV4();
+  const after = live.v41.getSession();
+  const waves = after.claimWatermark - before.claimWatermark;
+  if (waves !== 100) throw Error(`Only ${waves}/100 waves committed`);
+  let xpTotal = live.slot.xp - initialXp;
+  for (let lv = initialLevel; lv < live.slot.level; lv++) xpTotal += m.calcXpRequiredForLevelV4(lv);
+  const liveStats = { waves, ...measureDelta(before, after, frames / 25, xpTotal) };
   const offlineStats = [];
-  for (const dur of offlineDurations) {
-    offlineStats.push(await measureOfflineDuration(m, liveInit, areaLevel, dur));
+  for (const hours of [2, 8, 24]) {
+    const { v41, runtime, chronicle, slot } = fresh();
+    const start = v41.getSession();
+    const xp = slot.xp ?? 0;
+    slot.waveSample = structuredClone(live.slot.waveSample);
+    Object.assign(chronicle, {
+      v4Session: runtime, unclaimedOfflineSeconds: hours * 3600,
+      getUnclaimedOfflineSeconds() { return this.unclaimedOfflineSeconds; },
+      flushToIdb: async () => true,
+    });
+    const receipt = await m.claimRealOfflineRewardsUnifiedV4({ chronicle });
+    if ((!receipt.ok && receipt.stopReason !== 'stash_full') || receipt.settledSec <= 0 ||
+        receipt.remainingSec + receipt.settledSec !== hours * 3600) throw Error(JSON.stringify(receipt));
+    const end = v41.getSession();
+    if (end.claimWatermark - start.claimWatermark !== receipt.settledBatches) throw Error('offline batch mismatch');
+    const expected = Math.floor(receipt.settledSec * 25 * waves / (2 * frames));
+    if (!end.offlinePlan.pace.sampled || end.offlinePlan.waves !== expected) throw Error(JSON.stringify({ expected, frames, plan: end.offlinePlan, sample: live.slot.waveSample }));
+    let earned = slot.xp - xp;
+    for (let lv = initialLevel; lv < slot.level; lv++) earned += m.calcXpRequiredForLevelV4(lv);
+    if (earned * waves !== xpTotal * expected) throw Error(`XP mismatch: ${earned} for ${expected} waves`);
+    offlineStats.push({ label: `${hours}h`, bundlesSettled: receipt.settledBatches, waves: expected, remainingSec: receipt.remainingSec,
+      ...measureDelta(start, end, receipt.settledSec, earned) });
   }
-
-  const noArbitrageExploit = offlineStats.every(
-    (o) => o.goldPerHour <= liveStats.goldPerHour && o.xpPerHour <= liveStats.xpPerHour && o.keptPerHour <= liveStats.keptPerHour,
-  );
-  return { liveStats, offlineStats, noArbitrageExploit };
+  const withinSampleRates = offlineStats.every(o => ['goldPerHour', 'xpPerHour', 'dustPerHour', 'keptPerHour']
+    .every(key => o[key] > 0 && o[key] <= liveStats[key]) && Math.abs(o.goldPerHour / liveStats.goldPerHour - 0.5) < 0.03);
+  return { liveStats, offlineStats, withinSampleRates };
 }

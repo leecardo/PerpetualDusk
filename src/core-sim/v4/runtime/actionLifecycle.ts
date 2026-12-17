@@ -40,6 +40,7 @@ export interface ActiveActionInstanceV4 {
   readonly effectiveness: number;
   readonly segmentWeight: number;
   readonly spawnsProjectile?: boolean;
+  readonly limitedChainBonus?: number;
   readonly projectileConfig?: {
     readonly count: number;
     readonly pierce: number;
@@ -80,6 +81,7 @@ export interface CreateActionParamsV4 {
   readonly effectiveness?: number;
   readonly segmentWeight?: number;
   readonly spawnsProjectile?: boolean;
+  readonly limitedChainBonus?: number;
   readonly projectileConfig?: ActiveActionInstanceV4['projectileConfig'];
   readonly spawnsPersistentKind?: ActiveActionInstanceV4['spawnsPersistentKind'];
 }
@@ -120,6 +122,7 @@ export function createCommittedActionV4(p: CreateActionParamsV4): ActiveActionIn
     effectiveness: p.effectiveness ?? 1.0,
     segmentWeight: p.segmentWeight ?? (1 / totalSegs),
     spawnsProjectile: p.spawnsProjectile,
+    limitedChainBonus: p.limitedChainBonus,
     projectileConfig: p.projectileConfig,
     spawnsPersistentKind: p.spawnsPersistentKind,
   };

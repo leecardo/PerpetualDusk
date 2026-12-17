@@ -258,6 +258,8 @@ export async function executeWipeAllOnChronicleV4(cr: any): Promise<boolean> {
   cr.armedDeleteSlotId = null;
   cr.armedPureReset = false;
   cr.unclaimedOfflineSeconds = 0;
+  cr.offlineAck = {};
+  cr.lastLiveHeartbeatAtMs = 0;
   cr.slots = [];
   cr.realms = {};
   cr.itemsLedger = {};

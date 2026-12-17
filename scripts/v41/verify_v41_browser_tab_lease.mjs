@@ -75,20 +75,29 @@ async function testMultiTabAndTakeover(browser, url) {
 }
 
 async function testBackgroundOfflineResumeAndHandoff(browser, url, tab2) {
-  const before = await tab2.evalJs(`(async () => {
-    const cr = window.ChronicleRuntime;
-    const v41 = window.PerpetualDuskV41.session;
+  await tab2.bringToFront();
+  const start = await tab2.evalJs(`(() => {
     window.Game.paused = false;
-    cr.lastLiveHeartbeatAtMs = Date.now() - 10 * 60 * 1000;
-    cr.accrueOfflineSecondsFromClockGap(Date.now());
-    const accrued = cr.unclaimedOfflineSeconds;
-    const claimRes = await window.claimRealOfflineRewardsUnifiedV4({ chronicle: cr, stage8: window.Stage8Runtime, source: 'button' });
-    await window.waitForV41SettlementDrainV4();
-    await cr.flushToIdb(true);
-    return { ok: Boolean(claimRes?.ok && claimRes?.claimed), accrued, unclaimedAfter: cr.unclaimedOfflineSeconds, v41Rev: v41.getSession().rev, gold: v41.getSession().wallet.gold };
+    window.__events = [];
+    for (const name of ['freeze','resume','visibilitychange']) document.addEventListener(name, () => window.__events.push(name));
+    return window.PerpetualDuskV41.session.getSession().claimWatermark;
   })()`);
-  assert.equal(before.ok, true, 'unified offline claim must succeed');
-  assert.ok(before.accrued >= 590, `accrued >= 590 (got ${before.accrued})`);
+  await new Promise(r => setTimeout(r, 6100));
+  assert.equal(await tab2.evalJs(`!document.hidden && window.ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now()) === 0`), true);
+  const cover = await browser.openTab('about:blank');
+  await cover.bringToFront();
+  await tab2.lifecycle('frozen');
+  await new Promise(r => setTimeout(r, 6100));
+  await tab2.lifecycle('active');
+  await tab2.bringToFront();
+  await cover.close();
+  const before = await tab2.waitFor(`(() => {
+    const s = window.PerpetualDuskV41.session.getSession();
+    return s.claimWatermark === ${start + 1} && !window.ChronicleRuntime.unclaimedOfflineSeconds && {
+      events: window.__events, accrued: s.offlinePlan?.seconds, unclaimedAfter: window.ChronicleRuntime.unclaimedOfflineSeconds, v41Rev: s.rev, gold: s.wallet.gold };
+  })()`, 8000);
+  assert.ok(before.events.includes('freeze') && before.events.includes('resume'));
+  assert.ok(before.accrued >= 5 && before.accrued < 12);
   assert.equal(before.unclaimedAfter, 0);
 
   const tab3 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
@@ -161,6 +170,21 @@ async function testHardCrashRecovery(browser, url, activeTab) {
     return { ok: r.ok, rev: v41.getSession().rev, gold: v41.getSession().wallet.gold };
   })()`);
   assert.equal(preCrash.ok, true);
+  await activeTab.evalJs(`(async () => {
+    const cr = window.ChronicleRuntime, live = window.PerpetualDuskV41.session;
+    cr.unclaimedOfflineSeconds = 7200;
+    if (!await cr.flushToIdb(true)) throw Error('seed failed');
+    const commit = live.commitIntent.bind(live);
+    live.commitIntent = intent => {
+      if (intent.offlinePlan?.done !== 4) return commit(intent);
+      window.__blocked = true;
+      return new Promise(() => {});
+    };
+    void window.claimRealOfflineRewardsUnifiedV4({ chronicle: cr });
+  })()`);
+  await activeTab.waitFor('window.__blocked');
+  const partial = await activeTab.evalJs(`window.PerpetualDuskV41.session.getSession()`);
+  assert.equal(partial.offlinePlan.done, 3);
   await activeTab.crash();
   await new Promise((r) => setTimeout(r, 400));
 
@@ -171,7 +195,11 @@ async function testHardCrashRecovery(browser, url, activeTab) {
     const v41 = window.PerpetualDuskV41.session.getSession();
     return { heroName: sl?.heroName, rev: v41.rev, gold: v41.wallet.gold };
   })()`);
-  assert.deepEqual(postCrash, { heroName: '真机单活先驱', rev: preCrash.rev, gold: preCrash.gold });
+  assert.deepEqual(postCrash, { heroName: '真机单活先驱', rev: partial.rev, gold: partial.wallet.gold });
+  const retry = await tab5.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
+  assert.equal(retry.settledBatches, 3);
+  assert.equal(retry.remainingSec, 0);
+  assert.equal(await tab5.evalJs('window.PerpetualDuskV41.session.getSession().claimWatermark'), partial.claimWatermark + 3);
   await activeTab.close();
   return { tab5, preCrash, postCrash };
 }
@@ -260,5 +288,5 @@ try {
   await browser.close();
   preview.close();
   away.close();
-  fs.rmSync(tmpProfile, { recursive: true, force: true });
+  fs.rmSync(tmpProfile, { recursive: true, force: true, maxRetries: 5 });
 }

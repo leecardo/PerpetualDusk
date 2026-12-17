@@ -68,6 +68,7 @@ export interface V41SessionState {
   readonly equipmentCooldownEndFrames: Readonly<Record<string, number>>;
   readonly expertPermadeathFrozen: boolean;
   readonly claimWatermark: number;
+  readonly offlinePlan?: ChronicleSaveEnvelopeV41['offlinePlan'];
 }
 
 export type IntentV41 =
@@ -149,6 +150,7 @@ export function toEnvelopeDraftV41(session: V41SessionState, nextRev: number): E
     grail: session.grail, lootProgress: session.lootProgress,
     itemSequence: session.itemSequence, equipmentCooldownEndFrames: session.equipmentCooldownEndFrames,
     expertPermadeathFrozen: session.expertPermadeathFrozen, claimWatermark: session.claimWatermark,
+    ...(session.offlinePlan && { offlinePlan: session.offlinePlan }),
   };
 }
 

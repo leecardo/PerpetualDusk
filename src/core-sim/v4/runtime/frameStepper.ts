@@ -120,7 +120,7 @@ function runPhase3And4ActionsAndProjectiles(
           speedPerFrame: 2.5 * (1 + (w.hero.combatEffects?.projectileSpeedPct ?? 0) / 100),
           count: act.projectileConfig?.count ?? 1,
           routeMultiplier: act.routeMultiplier,
-          pierce: act.projectileConfig?.pierce, chain: act.projectileConfig?.chain,
+          pierce: act.projectileConfig?.pierce, chain: (act.projectileConfig?.chain ?? 0) + (act.limitedChainBonus ?? 0),
           split: act.projectileConfig?.split, returnFlight: act.projectileConfig?.returnFlight,
           isThrowingAxe: act.projectileConfig?.isThrowingAxe,
           allowScatterFocusExtraHit: act.projectileConfig?.allowScatterFocusExtraHit,

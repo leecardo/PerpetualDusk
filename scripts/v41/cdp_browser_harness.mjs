@@ -134,8 +134,11 @@ class CdpSession {
 }
 
 export async function launchChromiumBrowser() {
+  return startProfile(fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v41-e2e-chrome-')));
+}
+
+async function startProfile(userDataDir) {
   const chromeBin = findLocalChromiumBinary();
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v41-e2e-chrome-'));
   const proc = spawn(chromeBin, [
     '--headless=new',
     '--no-sandbox',
@@ -192,17 +195,28 @@ export async function launchChromiumBrowser() {
     await fetch(`http://127.0.0.1:${port}/json/close/${targetId}`).catch(() => {});
   }
 
-  async function shutdown() {
+  async function stop() {
+    if (proc.exitCode !== null || proc.signalCode !== null) return;
+    const exited = new Promise(resolve => proc.once('exit', resolve));
     proc.kill('SIGTERM');
-    await new Promise((r) => setTimeout(r, 300));
-    if (!proc.killed) proc.kill('SIGKILL');
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    const timer = setTimeout(() => proc.kill('SIGKILL'), 5000);
+    await exited;
+    clearTimeout(timer);
+  }
+
+  async function shutdown() {
+    await stop();
+    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5 });
   }
 
   return {
     browserVersion: versionInfo.Browser || 'Chromium',
     openTab,
     closeTab,
+    async restart() {
+      await stop();
+      return startProfile(userDataDir);
+    },
     shutdown,
   };
 }

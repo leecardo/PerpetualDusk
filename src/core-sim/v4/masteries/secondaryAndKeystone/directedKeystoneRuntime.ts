@@ -228,7 +228,9 @@ export function applyDirectedKeystoneOnActionV4(
     actualPaidAmount: draft.committedStartupPaid,
     hasValidTarget: Boolean(target),
     currentMana: world.hero.mana,
-    primaryZoneActive: world.persistentObjects.some((o) => o.terminationReason === null) || world.projectiles.length > 0 || Boolean(draft.spawnsProjectile),
+    // Twin Blade's sustained parry stance has no projectile or field object.
+    primaryZoneActive: (priMastery === '4A' && world.hero.weaponParryChance > 0) ||
+      world.persistentObjects.some((o) => o.terminationReason === null) || world.projectiles.length > 0 || Boolean(draft.spawnsProjectile),
     secondaryZoneActive,
     hasActiveAliveSynergyUnit: activeSynergyAllies.length > 0,
     transformChargeReady: chargeReady,
