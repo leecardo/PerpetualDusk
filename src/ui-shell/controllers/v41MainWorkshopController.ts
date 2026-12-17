@@ -1,3 +1,4 @@
+import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 /**
  * PerpetualDusk V4.1 · Single-Source Main Horadric Altar Ten-Craft Workbench (`#view-workshop`)
  * Drives `#workshopSubNav` and `#workshopContentArea` directly against V4.1 `W01..W10` & 36 Runewords.
@@ -451,7 +452,7 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   const cardBox = document.getElementById('v41WsSelectedItemCard');
   if (cardBox) {
     cardBox.innerHTML = selectedItem
-      ? renderFullItemTooltipHtmlV41(selectedItem, v41.getCompiledLoadout().activeSetCounts)
+      ? renderFullItemTooltipHtmlV41(selectedItem, v41.getCompiledLoadout().activeSetCounts, getItemWearDiagnosticV41(v41, selectedItem))
       : '<div class="py-4 text-center text-xs text-[#9c8d78]">当前未选中目标装备。若需进行宝石或符文合成（W07），可直接选择工艺与材料执行。</div>';
   }
 

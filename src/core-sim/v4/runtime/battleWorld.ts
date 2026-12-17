@@ -11,6 +11,7 @@ import type {
   SelfBurnHysteresisStateV4,
   Vec6,
 } from '../contracts/index.js';
+import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
@@ -52,6 +53,7 @@ export interface SimBattleWorldV4 {
   nextRootSeq: number;
   rng: RngFourStreamsStateV4;
   build: CharacterBuildSpecV4;
+  equipmentLoadout?: EquipmentLoadoutV4;
   hero: {
     life: number;
     maxLife: number;
@@ -152,6 +154,7 @@ export interface SimBattleWorldV4 {
 
 export interface CreateInitialBattleWorldParamsV4 {
   readonly build: CharacterBuildSpecV4;
+  readonly equipmentLoadout?: EquipmentLoadoutV4;
   readonly rng: RngFourStreamsStateV4;
   readonly enemies: SimEnemyEntityV4[];
   readonly weaponMainPhys?: number;
@@ -204,7 +207,7 @@ function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBa
 export function createInitialBattleWorldV4(params: CreateInitialBattleWorldParamsV4): SimBattleWorldV4 {
   const world: SimBattleWorldV4 = {
     schemaVersion: '4.0.0', frame: 0, nextEventSeq: 1, nextRootSeq: 1,
-    rng: params.rng, build: params.build, hero: createInitialHeroState(params),
+    rng: params.rng, build: params.build, equipmentLoadout: params.equipmentLoadout, hero: createInitialHeroState(params),
     cooldownEndFrames: {}, activeAction: null, companions: [], corpses: [],
     projectiles: [], projectileBatches: {}, persistentObjects: [], terminationsLog: [],
     triggers: [...(params.triggers ?? [])], triggerBook: createTriggerBookkeepingV4(),

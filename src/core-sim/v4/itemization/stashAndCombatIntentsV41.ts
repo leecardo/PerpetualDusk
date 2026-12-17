@@ -524,13 +524,9 @@ export function applyEquipMercItemIntentV41(
   const extraPrev = displacedExtraSlot ? cur.mercEquippedBySlot[displacedExtraSlot] : undefined;
   const remaining = source.filter((x) => x.itemUid !== itemUid);
   if (prevEq) remaining.push(prevEq);
-  if (extraPrev) {
-    const cap = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
-    if (remaining.length >= cap) return { errorCode: 'TWO_HAND_OFFHAND_CONFLICT' };
-    remaining.push(extraPrev);
-  }
+  if (extraPrev) remaining.push(extraPrev);
   const capAfter = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
-  if (remaining.length > capAfter) return { errorCode: fromStash ? 'STASH_CAPACITY_FULL' : 'BAG_CAPACITY_FULL' };
+  if (remaining.length > Math.max(capAfter, source.length)) return { errorCode: fromStash ? 'STASH_CAPACITY_FULL' : 'BAG_CAPACITY_FULL' };
   return {
     next: {
       ...cur,

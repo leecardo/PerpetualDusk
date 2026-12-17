@@ -1,3 +1,4 @@
+import { replaceHtmlPreservingDetails } from './detailsState';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
 import { channelText, pairEffect } from './masteryCopy';
 import { V4_POINT_BUDGET as points } from '../../core-sim/v4/contracts/ids';
@@ -106,7 +107,7 @@ function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
         <span class="text-[11px] mono-num text-emerald-300">专属套已点亮 ${litCnt}/3</span>
       </div>
       <p>${escHtmlV41(route.style)}</p>
-      <details><summary class="cursor-pointer text-sky-200">查看技能和分支</summary>${route.lines.map(line => `<p class="mt-1">${escHtmlV41(line)}</p>`).join('')}</details>
+      <details data-detail-key="mastery:${s.primaryMasteryId}"><summary class="cursor-pointer text-sky-200">查看技能和分支</summary>${route.lines.map(line => `<p class="mt-1">${escHtmlV41(line)}</p>`).join('')}</details>
       <div class="text-emerald-200 font-semibold">本命三件套：【${escHtmlV41(s.setLabel)}】</div>
       <div class="text-[11px] text-[#cbb894]">2件：${escHtmlV41(formatPayloadLinesZhV41(s.twoPieceBonus).join(' · '))}</div>
       <div class="text-[11px] text-amber-200/90">3件：${escHtmlV41(formatPayloadLinesZhV41(s.threePieceBonus).join(' · '))}</div>
@@ -356,7 +357,7 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
 
   const lvl = v41.getSession().build.level;
   if (tab === 'walkthrough') box.innerHTML = renderWalkthroughHtml(lvl);
-  else if (tab === 'build_master_guide') box.innerHTML = renderBuildMasterGuideHtml(v41);
+  else if (tab === 'build_master_guide') replaceHtmlPreservingDetails(box, renderBuildMasterGuideHtml(v41));
   else if (tab === 'runewords') box.innerHTML = renderRunewordsChapterHtml(v41);
   else if (tab === 'class_sets') box.innerHTML = renderClassSetsChapterHtml(v41);
   else if (tab === 'mechanics') box.innerHTML = renderMechanicsAndWorkshopHtml();

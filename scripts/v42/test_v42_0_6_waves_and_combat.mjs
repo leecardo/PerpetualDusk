@@ -126,7 +126,7 @@ function testM14FiveWaveLoopAndDeterminism(api) {
 
   const travFinal = api.spawnWaypointWaveV42({ waypointId: 'wp_a3_travincal', difficulty: 'hell', tormentTier: 2, heroLevel: 90, waveNumber: 5, streams });
   const priest = travFinal.uiEnemies.find((u) => u.bossId === 'boss_mini_high_priest');
-  assert.equal(priest.spriteKey, 'mob_a3_council_zealot');
+  assert.equal(priest.spriteKey, 'boss_council_high_priest');
   assert.equal(priest.isBoss, true);
   assert.equal(priest.namedMiCatalogId, 'v41_mi_5A_cantor_scepter');
 

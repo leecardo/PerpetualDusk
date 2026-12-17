@@ -78,6 +78,7 @@ import {
 } from '../../core-sim';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import { InventoryWorkspace, type AltarCraftKind } from './inventoryWorkspaceController';
+import { getV41SpriteIconUriByKey, renderV41InlineMiniIconHtml } from './v41IconRenderer';
 
 export interface WorkshopUiDeps {
   showToast: (msg: string, tone?: string) => void;
@@ -150,13 +151,16 @@ function getLocLabel(loc: string, tag?: string): string {
   return tag || '宝库';
 }
 
+function materialIcon(id: string): string {
+  return renderV41InlineMiniIconHtml(getV41SpriteIconUriByKey(`mat_${id}`));
+}
 function renderQuoteTableHtml(rows: WorkshopCostQuoteRow[], extraLimitNotes: string[] = []): string {
   if (rows.length === 0 && extraLimitNotes.length === 0) return '';
   const trs = rows
     .map(
       r => `
       <tr>
-        <td class="font-semibold text-[#E6CF9E]">${escapeHtml(r.label)}</td>
+        <td class="font-semibold text-[#E6CF9E]">${materialIcon(r.id)}${escapeHtml(r.label)}</td>
         <td class="is-num mono-num">${r.need.toLocaleString()}${r.unit ? escapeHtml(r.unit) : ''}</td>
         <td class="is-num mono-num">${r.owned.toLocaleString()}${r.unit ? escapeHtml(r.unit) : ''}</td>
         <td class="is-num mono-num font-bold ${r.ok ? 'text-[#86B47A]' : 'text-[#D16B61]'}">
@@ -3178,7 +3182,7 @@ export const WorkshopWorkspace = {
               <div class="pd-ws-section-title">四魔王精华 · 合成【赦免徽章】</div>
               <div class="pd-ws-helper-text">地狱各幕守关首领掉落四色精华（恐怖地带必掉），集齐各 1 枚即可合成赦免徽章用于角色面板重塑属性与专精配点。</div>
             </div>
-            <span class="pd-ws-res-chip mono-num">当前持有徽章：<strong class="text-[#E6CF9E]">${Stage7Runtime.absolutionTokens || 0} 枚</strong></span>
+            <span class="pd-ws-res-chip mono-num">${materialIcon('absolution_token')}当前持有徽章：<strong class="text-[#E6CF9E]">${Stage7Runtime.absolutionTokens || 0} 枚</strong></span>
           </div>
           ${renderQuoteTableHtml(essQuote.rows)}
           ${!essQuote.allOk ? `<div class="pd-ws-disable-reason">缺少四色魔王精华：${escapeHtml(essQuote.rows.filter(r => !r.ok).map(r => r.label).join('、'))}</div>` : ''}

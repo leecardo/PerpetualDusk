@@ -324,6 +324,15 @@ function tickFixture(mod, c, camp = false, overrides = {}) {
   enemies(c, 0, 1); c.enemies[0].totalF = 999999;
   return () => mod.stepLiveCombatTickV4(chronicle, sess);
 }
+test('M01 live combat does not replenish depleted belt stock', () => {
+  const { mod, c } = fresh();
+  c.hero.hp = c.hero.maxHp; c.merc.hp = c.merc.maxHp;
+  Object.assign(c.belt, { heal: 0, mana: 2, rejuv: 0 });
+  mod.Game.gambits = [{ kind: 'self_heal', enabled: false }, { kind: 'merc_heal', enabled: false }];
+  const tick = tickFixture(mod, c);
+  for (let i = 0; i < 5; i++) tick();
+  assert.deepEqual({ ...c.belt }, { heal: 0, mana: 2, rejuv: 0 });
+});
 test('M03 free countdown revives exactly once, including zero countdown', () => {
   const { mod, c } = fresh();
   c.merc.hp = 0; c.merc.reviveTicks = 2;
@@ -399,6 +408,12 @@ test('M03 level-up during buyback retains progression and one wave reward', asyn
   const live = liveFixture(mod, 20000, { adapterKind: 'test', commitEnvelopeCas: async draft => {
     drafts.push(draft); await gate; return { status: 'COMMITTED' };
   } });
+  const waveIntents = [];
+  const commit = live.commitIntent.bind(live);
+  live.commitIntent = intent => {
+    if (intent.kind === 'settle_wave_loot_v41') waveIntents.push(intent);
+    return commit(intent);
+  };
   c.merc.hp = 0; c.merc.reviveTicks = 1;
   const tick = tickFixture(mod, c, false, { xp: 14000, battleTrackMode: 'waypoint' });
   c.enemies[0].hp = 1;
@@ -415,8 +430,9 @@ test('M03 level-up during buyback retains progression and one wave reward', asyn
   assert.ok(!mod.HeadlessEventLog.logs.some(x => x.msg.includes('结算未完成')), mod.HeadlessEventLog.logs.map(x => x.msg).join('; '));
   assert.ok(live.getSession().build.level > 12, 'concurrent buyback must not discard the level-up');
   assert.equal(live.getSession().claimWatermark, 1);
-  // Kernel hits no longer consume the Shell damage/crit rolls before the seeded loot roll.
-  assert.equal(live.getSession().wallet.gold, 17840 + 171, 'exactly one seeded wave reward');
+  assert.equal(waveIntents.length, 1, 'exactly one wave reward intent');
+  assert.ok(waveIntents[0].goldGain > 0);
+  assert.equal(live.getSession().wallet.gold, 17840 + waveIntents[0].goldGain, 'concurrent buyback retains the whole wave reward');
 });
 for (const mode of ['stocked', 'empty', 'disabled', 'oneShot', 'burst']) {
   test(`M03 endurance ${mode}`, () => {

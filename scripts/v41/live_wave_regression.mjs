@@ -1,3 +1,4 @@
+import { withActionTestLoadout } from './action_test_loadout.mjs';
 import assert from 'node:assert/strict';
 import { registerRoutes } from './live_route_matrix.mjs';
 
@@ -6,6 +7,8 @@ export function registerWaveCases(test, fresh, liveFixture) {
 function combatFixture(level = 1, primaryMasteryId = '6A', primaryClassId = 'c6_assassin', primaryMastery = 'shadow_assassin', branchChoice = 'none') {
   const { mod, c } = fresh();
   const live = liveFixture(mod, 0, null, { level, primaryClassId, primaryMasteryId });
+  const getSnapshot = live.getCompiledLoadout.bind(live);
+  live.getCompiledLoadout = () => withActionTestLoadout(getSnapshot(), primaryMasteryId);
   const slot = { level, primaryMastery, realm: 'normal', gambitPreset: 'survival' };
   if (level === 70) {
     const doctrine = primaryMasteryId[1];
@@ -130,7 +133,8 @@ test('C05 instant mine detonation keeps the kernel blast exactly once', () => {
   const loss = 100000 - c.enemies[0].hp;
   const blast = w.terminationsLog.at(-1).lossyDetonationDamage;
   const level = mod.evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveSlotLevels.Q;
-  assert.ok(blast > 0 && Math.abs(loss - blast * (1 + level * 0.04)) < 1e-6);
+  const expected = blast * (1 + level * 0.04) * (1 - w.enemies[0].resistances[1] / 100);
+  assert.ok(blast > 0 && Math.abs(loss - expected) < 1e-6, `blast after fire resistance: ${loss} vs ${expected}`);
   assert.equal(c.enemies[1].hp, 100000);
   assert.ok(Math.abs(loss - c.recentDmgWindow.at(-1).heroDmg) < 1e-6);
 });
@@ -357,6 +361,10 @@ test('C01 summon kill capped to HP, no repeated credit or phantom merc', () => {
 });
 for (const mode of ['independent', 'no mana', 'primary', 'pierce']) test(`C01 projectile: ${mode}`, () => {
   const { live, mod, c, w, sess, tick } = combatFixture();
+  if (mode === 'pierce') {
+    w.enemies[1].x = 4.7; w.enemies[1].y = 0;
+    for (const e of w.enemies.slice(2)) e.y = 10;
+  }
   const batch = mod.spawnProjectileBatchV4({ batchId: 'test', rootId: 'independent', ownerId: 'hero',
     origin: { x: 0, y: 0 }, targetPos: w.enemies[0], count: 1, pierce: mode === 'pierce' ? 1 : 0, speedPerFrame: 3.3, effectiveSkillLevel: 1 });
   w.projectiles.push(...batch.projectiles); w.projectileBatches.test = batch.tracker;

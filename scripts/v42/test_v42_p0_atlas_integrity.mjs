@@ -19,9 +19,9 @@ for (const [bank, entries] of Object.entries(banks)) {
   }
 }
 rows.sort((a, b) => a.relPath < b.relPath ? -1 : 1);
-assert.equal(rows.length, 564);
+assert.equal(rows.length, 668);
 assert.equal(manifest.totalSprites, rows.length);
-assert.equal(manifest.totalBinaryBytes, 2977980);
+assert.equal(manifest.totalBinaryBytes, 3456512);
 
 for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
   const base = join(root, dir);
@@ -39,7 +39,7 @@ for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
     hash.update(JSON.stringify([relPath, w, h, bytes, isStage])).update(image);
   }
   assert.equal(total, manifest.totalBinaryBytes);
-  // a491025: 500 unchanged entries from ad7c04d plus the 64 approved WebPs.
-  assert.equal(hash.digest('hex'), '2072a33a081b75cf574aa2c32786bf1b4f7d6359ca8cd968b1f30057a2d29b4f', dir);
+  // Previous 564 sprites plus 52 HD/FC pairs.
+  assert.equal(hash.digest('hex'), '90d1d0dddd595485b0bb922a3c6b1b40c9aa0d3efeaf2d193cdab2e0c1d2df61', dir);
   console.log(`M01 ${dir}: ${rows.length} WebP, ${total} B`);
 }

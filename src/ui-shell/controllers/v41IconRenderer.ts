@@ -145,15 +145,15 @@ export const V41_RELIC_ICON_MAP: Readonly<Record<string, string>> = Object.freez
   v41_relic_grand_stalker: 'eq_large_charm',
   v41_relic_grand_command: 'eq_charm_torch',
   v41_relic_grand_prismatic: 'eq_anni_soulstone',
-  v41_relic_small_vitality: 'eq_anni_soulstone',
-  v41_relic_small_ward: 'eq_small_charm',
-  v41_relic_small_stride: 'eq_small_charm',
+  v41_relic_small_vitality: 'relic_reaper_casket',
+  v41_relic_small_ward: 'relic_small_ward_talisman',
+  v41_relic_small_stride: 'relic_small_stride_fetish',
   v41_relic_small_meditation: 'eq_keystone_jewel',
-  v41_relic_small_fortune_mf: 'cur_gold_coins',
+  v41_relic_small_fortune_mf: 'relic_small_fortune_coin',
   v41_relic_small_tri_elem: 'eq_jewel_facet',
   v41_relic_small_venom_arcane: 'gem_emerald_g3',
-  v41_relic_small_dual_haste: 'eq_small_charm',
-  v41_relic_small_crimson_edge: 'gem_ruby_g3',
+  v41_relic_small_dual_haste: 'relic_small_haste_gear',
+  v41_relic_small_crimson_edge: 'relic_small_crimson_fang',
 });
 
 export const V41_CURRENCY_ICON_MAP: Readonly<Record<string, string>> = Object.freeze({

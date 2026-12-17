@@ -1,3 +1,4 @@
+import { withActionTestLoadout } from './action_test_loadout.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
@@ -117,7 +118,7 @@ function world(mid, label) {
   const enemies = [{ id: 'target', x: 30, y: 0, life: 100000, maxLife: 100000, resistances: [0,0,0,0,0,0], ailments: [], deathSettled: false }];
   const w = m.createInitialBattleWorldV4({ build, rng: m.createRngStreamsV4(42), enemies, hasMercenaryRecruited: false });
   const snap = label ? compile({ [catalog.getBaseById(d.baseId).allowedHeroSlots[0]]: gear(d) }, build) : empty;
-  m.syncEquipmentEffectsV41(w, snap);
+  m.syncEquipmentEffectsV41(w, withActionTestLoadout(snap, mid));
   return w;
 }
 function step(w, slot) {

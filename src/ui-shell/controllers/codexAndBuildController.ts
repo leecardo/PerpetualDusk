@@ -1,3 +1,4 @@
+import { replaceHtmlPreservingDetails } from './detailsState';
 import { V4_POINT_BUDGET as limits } from '../../core-sim/v4/contracts/ids';
 import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skillPools';
 import { V4_STATIC_REGISTRY_BUNDLE as registry } from '../../core-sim/v4/masteries/registry';
@@ -543,7 +544,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { slot: 'U', idx: mainIndex + 1, spec: curPriDocV2.slots.single, role: '[8] 终极' },
     ] as const;
     syncSlotCharBuildV2(sl);
-    document.getElementById('primarySkillTreeGrid').innerHTML = priEntries.map(({ slot, idx, spec, role }) => {
+    replaceHtmlPreservingDetails(document.getElementById('primarySkillTreeGrid'), priEntries.map(({ slot, idx, spec, role }) => {
       const extra = curDoc === 'C' && (slot === 'Q' || slot === 'U');
       const baseRk = extra ? Number(sl.charBuildV2?.priRanks?.[spec.id]) || 0 : b.priSkills[idx] || 0;
       const maxCap = limits.slotCaps[slot];
@@ -552,7 +553,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const bonus = gearBonus + Math.max(0, Math.floor(Number(st.v41_slot_soft?.[slot] || 0)));
       const effRk = Math.min(limits.maxEffectiveSkillLevel, 1 + baseRk + bonus);
       const growth = (level: number) => `${Number((skillLevelGrowthMultiplierV4(level) * 100).toFixed(1))}%`;
-      const skEmblem = StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc);
+      const skEmblem = StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc, activeBrProf?.branch ?? 'none', b.priSkills);
       const isPixEmb = StageBridge.tier === 'fc_8bit';
       const name = activeBrProf?.skillNames[slot] ?? spec.name;
       const disablePriBtn = sl.allocationReview || !unlocked || pools.unspentPrimary < 1 || baseRk >= maxCap;
@@ -572,7 +573,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <p class="text-[11px] text-[#b8a586]">魔力 ${spec.manaCost}${spec.cooldownTicks ? ` · 基础冷却 ${spec.cooldownTicks / 25} 秒` : ''} · 已投入 ${baseRk}/${maxCap}</p>
             ${unlocked ? `<div class="text-[11px] text-emerald-300">技能等级 ${effRk}${bonus ? `（装备 +${bonus}，最高 ${limits.maxEffectiveSkillLevel} 级）` : ''}</div>
               <p class="text-[11px] text-[#cbb894]">等级倍率 ${growth(effRk)}${effRk >= limits.maxEffectiveSkillLevel ? '（已达等级上限）' : baseRk < maxCap ? ` → 再投 1 点 ${growth(effRk + 1)}` : '（投入已满）'}</p>
-              <details class="text-[11px] text-[#b8a586]"><summary class="cursor-pointer">查看技能倍率与属性</summary>
+              <details data-detail-key="skill:${spec.id}" class="text-[11px] text-[#b8a586]"><summary class="cursor-pointer">查看技能倍率与属性</summary>
               ${Object.keys(spec.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join(' / ')} · 基础动作 ${spec.baseFrames} 帧<br>
               倍率以 1 级为准，不是最终伤害，也不代表冷却或持续时间按比例变化。<br>
               ${priSum < limits.slotUnlockHardPoints.Q ? `先给起手技能加点，主专精累计 ${limits.slotUnlockHardPoints.Q} 点可用主攻。` : `常用${name}时再考虑追加投入。${guide.style}`}</details>` : ''}
@@ -586,7 +587,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           </div>
         </div>
       `;
-    }).join('');
+    }).join(''));
 
     const isExpertiseMode = b.secMode === 'class_expertise';
     const allSecDocCodes = Object.keys(secPlugV2.secDoctrines);
@@ -1227,10 +1228,10 @@ ${v3PriProf.twoLineStory[1]}`
         : null;
       if (v3Pair && !('ok' in v3Pair && v3Pair.ok === false)) {
         const p = v3Pair as any;
-        ksBox.innerHTML = `
+        replaceHtmlPreservingDetails(ksBox, `
           <div class="font-bold text-xs text-[#FFD18A]">双职阶位：${p.dualClassTitle}（主修 ${p.primaryName} · 副修 ${p.secondaryName}）</div>
           <div class="text-xs text-[#D8CEB6]/85">${p.coreMechanicOneLiner}</div>
-          <details class="pt-1 text-[11px] text-[#D8CEB6]/70">
+          <details data-detail-key="camp:${this.campfirePri}:${effSecId}" class="pt-1 text-[11px] text-[#D8CEB6]/70">
             <summary class="cursor-pointer text-[#C6A46A]">展开主副专精点池与元素转化流派预览（完整数值可进游戏查阅【圣典】）</summary>
             <div class="pt-1 space-y-0.5">
               <div>· 主专精上限 ${p.pointPoolsAndThresholdsDetail.primaryMaxHardPoints} 点 / 副专精上限 ${p.pointPoolsAndThresholdsDetail.secondaryMaxHardPoints} 点</div>
@@ -1239,7 +1240,7 @@ ${v3PriProf.twoLineStory[1]}`
               <div>· ${p.pointPoolsAndThresholdsDetail.transmutationBranchB}</div>
             </div>
           </details>
-        `;
+        `);
       } else {
         const secPlugCamp = getMasteryPluginV2(effSecId);
         ksBox.innerHTML = `<div class="font-bold text-xs text-[#FFD18A]">双职阶位：${getDualClassTitle(this.campfirePri, effSecId)}（主修 ${priPlugCamp.name} · 副修 ${secPlugCamp.name}）</div>`;

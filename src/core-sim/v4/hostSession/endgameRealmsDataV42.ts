@@ -104,10 +104,10 @@ export const ENDGAME_REALM_SPECS_V42: readonly EndgameRealmSpecV42[] = Object.fr
     allowOffline: false,
     ticket: Object.freeze({ kind: 'keys', amount: 1, label: '恐惧/憎恨/毁灭三钥各 1' }),
     altTicket: null,
-    bossSpriteKeys: Object.freeze(['boss_uber_lilith', 'boss_act2_duriel', 'boss_uber_izual']),
+    bossSpriteKeys: Object.freeze(['boss_uber_lilith', 'boss_frost_duriel', 'boss_uber_izual']),
     organRotation: Object.freeze([
       Object.freeze({ organ: 'horn', portalId: 'matrons_den', bossId: 'boss_uber_lilith', bossName: '主母莉莉丝', spriteKey: 'boss_uber_lilith' }),
-      Object.freeze({ organ: 'eye', portalId: 'forgotten_sands', bossId: 'boss_act2_duriel', bossName: '寒冰督瑞尔', spriteKey: 'boss_act2_duriel' }),
+      Object.freeze({ organ: 'eye', portalId: 'forgotten_sands', bossId: 'boss_act2_duriel', bossName: '寒冰督瑞尔', spriteKey: 'boss_frost_duriel' }),
       Object.freeze({ organ: 'brain', portalId: 'furnace_of_pain', bossId: 'boss_uber_izual', bossName: '熔炉衣卒尔', spriteKey: 'boss_uber_izual' }),
     ]),
     clearSummary: '100% 必掉 1 枚当前最缺的魔神器官（角 → 眼 → 脑缺口补齐）',

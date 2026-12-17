@@ -15,6 +15,7 @@ import {
   computeCastFramesV4,
   computeDeployFramesV4,
 } from '../foundation/breakpoints.js';
+import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { decorateActionWithDirectedKeystoneV4, stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
@@ -170,6 +171,7 @@ function commitHeroChosenSlotAction(
 
   const replacement = chosenSlot === 'T' ? inheritedTactic(w) : undefined;
   const tags = replacement ? ['inherited_tactic'] : sk.components[0].tags;
+  if (w.equipmentLoadout && !replacement && sk.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return;
   let resolvedCorpseUid = targetCorpseUid;
   if (!resolvedCorpseUid && needsCorpseV4(w, tags, pools)) {
     resolvedCorpseUid = availableCorpseV4(w, lockTable)?.corpseUid ?? null;
@@ -260,6 +262,7 @@ function decideAndCommitPhase7Hero(
   const isSlotReady = (s: PrimarySlotIdV4): boolean => {
     if (!pools.slotUnlocked[s]) return false;
     const sk = pm.slots[s];
+    if (w.equipmentLoadout && !(s === 'T' && inheritedTactic(w)) && sk.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return false;
     if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
     if (s === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) return false;
     if (choose && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
@@ -303,6 +306,7 @@ function decideAndCommitPhase7Hero(
     commitHeroChosenSlotAction(w, dec.chosenSlot, dec.targetEnemyId, dec.targetCorpseUid, lockTable, events);
   } else if (dec.chosenSlot === 'basic_fallback' && dec.targetEnemyId) {
     const pComp = pm.slots.P.components[0];
+    if (w.equipmentLoadout && checkActionBaseLoadoutReadyV4(pComp.baseKind, pComp.tags, w.equipmentLoadout)) return;
     const fbFrames = computeAttackFramesV4(12, w.hero.globalIasPct ?? 0);
     const rootId = `root_${w.nextRootSeq++}`;
     w.activeAction = createCommittedActionV4({

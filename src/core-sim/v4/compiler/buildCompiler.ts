@@ -178,7 +178,7 @@ function collectSecondaryTransmuteAndInh(
 
 function buildSlotConversionPreviews(
   resolvedSlots: Readonly<Record<PrimarySlotIdV4, ResolvedSlotActionV4>> | undefined,
-  pUnlocked: boolean,
+  unlocked: Readonly<Record<PrimarySlotIdV4, boolean>>,
   loadout: EquipmentLoadoutV4,
   allEdges: readonly ConversionEdgeSpecV4[],
   diagnostics: BuildCompilerDiagnosticV4[],
@@ -187,10 +187,10 @@ function buildSlotConversionPreviews(
   const out = {} as Record<PrimarySlotIdV4, ThreeStageConversionLedgerV4>;
   for (const s of ['P', 'Q', 'T', 'U'] as const) {
     const comp = resolvedSlots[s].skill.components[0];
-    if (s === 'P' && pUnlocked) {
-      const baseIssue = checkActionBaseLoadoutReadyV4(comp.baseKind, comp.tags, loadout);
-      if (baseIssue) {
-        diagnostics.push({ severity: baseIssue.severity, slotOrField: baseIssue.slot, code: baseIssue.code, remediation: baseIssue.remediation });
+    if (unlocked[s]) {
+      for (const component of resolvedSlots[s].skill.components) {
+        const baseIssue = checkActionBaseLoadoutReadyV4(component.baseKind, component.tags, loadout);
+        if (baseIssue) diagnostics.push({ severity: baseIssue.severity, slotOrField: s, code: baseIssue.code, remediation: baseIssue.remediation });
       }
     }
     const previewVec: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
@@ -278,7 +278,7 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
 
   const conversionPreviewBySlot = buildSlotConversionPreviews(
     slotRes?.ok ? slotRes.resolvedSlots : undefined,
-    pools.slotUnlocked.P,
+    pools.slotUnlocked,
     loadout,
     [...(input.stage1And2Conversions ?? []), ...stage3Edges],
     diagnostics,
