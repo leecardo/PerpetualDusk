@@ -319,6 +319,7 @@ export function createMaterializedHeroSlotV4(
     readonly startMode: string;
     readonly initialDoc: string;
     readonly seq: number;
+    readonly restore?: { slotId: string; seed: number };
   },
   registerItem: (item: any, realmKey: string, ownerScope: string) => void,
 ): { readonly slot: any; readonly realmKey: string; readonly isPioneer: boolean } {
@@ -330,11 +331,10 @@ export function createMaterializedHeroSlotV4(
   const isPioneer = params.startMode !== 'lv88_endgame';
   const seasonId = isPioneer ? 'pioneer_s1' : 'standard';
   const rKey = `${cleanRealm}:${seasonId}`;
-  const suffix = `${params.seq.toString(36)}_${(nextDetUint32V4() % 46656).toString(36)}`;
-  const slotId = `slot_${cleanRealm === 'hardcore' ? 'hc' : 'sc'}_${suffix}`;
+  const slotId = params.restore?.slotId ?? `slot_${cleanRealm === 'hardcore' ? 'hc' : 'sc'}_${params.seq.toString(36)}_${(nextDetUint32V4() % 46656).toString(36)}`;
   const doc = params.initialDoc === 'C' || params.initialDoc === 'B' ? params.initialDoc : 'A';
 
-  if (isPioneer) {
+  if (isPioneer && !params.restore) {
     const starter = createRouteStarterWeaponV4(validPri, doc);
     const rusticArm = createSocketedBase('quilted_armor', 2, 'normal', false);
     rusticArm.ilvl = 1;
@@ -348,7 +348,7 @@ export function createMaterializedHeroSlotV4(
     if (starter.companionOffhand) {
       registerItem(starter.companionOffhand, rKey, `char:${slotId}:equipped:shield`);
     }
-  } else {
+  } else if (!isPioneer) {
     provisionEndgameSlotGearV4(slotId, rKey, validPri, registerItem);
   }
 
@@ -396,7 +396,7 @@ export function createMaterializedHeroSlotV4(
           ],
           akaraAllStats: 10, bonusSkillPts: 4, bonusBaseLife: 40, anyaAllRes: 20, larzukVouchers: 1,
         },
-    dagNodes: generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff),
+    dagNodes: generate15LayerDagV4(params.restore?.seed ?? (nextDetUint32V4() & 0x7fffffff), diff),
     currentNodeId: 'd0_camp',
     battleTrackMode: 'expedition',
   };

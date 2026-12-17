@@ -191,7 +191,7 @@ async function exerciseMainAltarWorkshopTenCraftsUi(uiMod, doc, idbAdapter) {
 }
 
 async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdapter) {
-  const { V41LiveSession, createFreshPioneerSessionV41, FORMAL_CATALOG_V41, Game } = uiMod;
+  const { Game } = uiMod;
   const sPre = globalThis.PerpetualDuskV41.session;
   await sPre.commitIntent({
     kind: 'town_update_build', expectedRev: sPre.getSession().rev,
@@ -246,8 +246,46 @@ async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdap
 
   doc.getElementById('txtV41ArchiveCode').value = validCode;
   await doc.getElementById('btnV41ImportArchiveCode').triggerAsync('click');
-  assert.ok(doc.getElementById('v41ArchiveStatusBanner').textContent.includes('导入成功'));
+  await exerciseConfirmedRestore(uiMod, doc, idbAdapter);
+  await checkColdRestore(uiMod, doc, idbAdapter);
+}
 
+async function exerciseConfirmedRestore(uiMod, doc, idbAdapter) {
+  const status = () => doc.getElementById('v41ArchiveStatusBanner').textContent;
+  assert.match(status(), /租约/);
+  const cr = uiMod.ChronicleRuntime;
+  const prior = Object.getOwnPropertyDescriptors(cr);
+  const session = globalThis.PerpetualDuskV41.session.getSession();
+  const { slot, realmKey } = uiMod.createMaterializedHeroSlotV4({ heroName: session.heroMeta.heroName,
+    realm: 'softcore', pri: 'valkyrie_ranger', sec: 'zealot_penitent', initialDoc: 'B', seq: 1,
+    startMode: 'pure_zero_legacy_lv1', restore: { slotId: 'slot_sc_1_1', seed: 1 } }, () => assert.fail());
+  slot._v41CreatedLogicalMs = session.heroMeta.createdLogicalMs;
+  const core = { slots: [slot], realms: { [realmKey]: uiMod.buildPureZeroLegacyRealmV4('softcore') }, itemsLedger: {}, activeSlotId: slot.slotId };
+  const checksumCrc32 = uiMod.crc32HexV4(JSON.stringify(core));
+  const banks = { A: structuredClone({ ...core, checksumCrc32, bufferTag: 'A', savedAt: 10 }) };
+  const host = uiMod.createV4BackedPlatformStorageAdapter({ adapterKind: 'indexeddb',
+    readRollingBankV4: async (_, tag) => JSON.stringify(banks[tag]),
+    writeRollingBankV4: async (_, tag, data) => { banks[tag] = JSON.parse(data); return true; },
+  }, { receipts: idbAdapter });
+  Object.assign(cr, core, { initialized: true, activeBufferTag: 'B', lastCrc32: checksumCrc32,
+    getStorageAdapter: () => host, captureLiveGameIntoActiveSlot() {} });
+  uiMod.bindShellLeaseHooksV4({ captureWriteValidityCheck: () => () => true, isActiveForNewWork: () => true });
+  try {
+    window.confirm = () => false;
+    await doc.getElementById('btnV41ImportArchiveCode').triggerAsync('click');
+    assert.match(status(), /取消/);
+    assert.equal(banks.B, undefined);
+    window.confirm = () => true;
+    await doc.getElementById('btnV41ImportArchiveCode').triggerAsync('click');
+    assert.match(status(), /导入成功/);
+    assert.equal((await host.loadRollingBuffer('B')).savedAt, 11);
+  } finally {
+    uiMod.bindShellLeaseHooksV4(null);
+    Object.defineProperties(cr, prior);
+  }
+}
+
+async function checkColdRestore({ V41LiveSession, createFreshPioneerSessionV41, FORMAL_CATALOG_V41 }, doc, idbAdapter) {
   const coldBoot = new V41LiveSession({
     initialSession: createFreshPioneerSessionV41({
       accountId: 'local_pioneer', domain: 'normal', slotId: 'v41_normal_slot_1',
@@ -337,7 +375,7 @@ export async function verifyDistStaticHttpZero404(rootDir) {
   }
 }
 
-export async function assertDesktopAndMobileUiClosure(uiMod, rootDir) {
+export async function assertDesktopAndMobileUiClosure(uiMod) {
   await runSingleViewportUiWorkflow(uiMod, 1280, 800);
   await runSingleViewportUiWorkflow(uiMod, 390, 844);
   return { desktopViewport: '1280x800', mobileViewport: '390x844', passed: true };

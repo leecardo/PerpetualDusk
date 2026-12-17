@@ -62,7 +62,7 @@ export function sealEnvelopeV41(draft: ChronicleEnvelopeDraftV41): ChronicleSave
 
 export function parseAndVerifyBankJsonV41(
   rawJson: string | null,
-  coord: V41SlotCoordinate,
+  coord?: V41SlotCoordinate,
 ): {
   readonly ok: boolean;
   readonly isUnsupportedSchema?: boolean;
