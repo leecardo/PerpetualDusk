@@ -273,11 +273,11 @@ export function settleOfflineTwoHoursIntoV41V4(chronicle?: any): Promise<boolean
 
 function buildOfflineSettlementReportHtmlV41(
   receipt: OfflineSettlementReceiptV41,
-  settledFrames: { readonly framesSettled: number; readonly xpGained: number; readonly lootDropsCount: number } | null,
+  settledFrames: { readonly framesSettled: number; readonly wavesSettled?: number; readonly xpGained: number; readonly lootDropsCount: number } | null,
   remainingSec: number,
 ): string {
   const hrs = (receipt.settledSec / 3600).toFixed(2);
-  const waves = Math.max(1, Math.round(receipt.settledSec / 6.5));
+  const waves = settledFrames?.wavesSettled ?? Math.max(1, Math.round(receipt.settledSec / 6.5));
   if (receipt.stopReason === 'completed' && settledFrames) {
     return `<div class="p-3 rounded bg-stone-950 border border-amber-700/60 text-xs mono-num space-y-1">
       <div class="font-bold text-amber-200">🎁 V4.1 真实离线同核结算（${hrs} 小时 · ${waves} 波 · ${receipt.settledBatches}/${receipt.totalBatches} 批）</div>
@@ -321,7 +321,8 @@ function reconcileOfflinePlan(cr: any, v41: V41LiveSession) {
   const prefix = (sec: number) => Math.floor(plan.frames * sec / plan.seconds);
   const frames = prefix(to) - prefix(from);
   const settled = cr.v4Session?.settleOfflineFrames?.(frames);
-  const xpGained = ((plan.waves ?? 0) - (prior?.waves ?? 0)) * (plan.pace?.xp ?? 0);
+  const wavesSettled = Math.max(0, (plan.waves ?? 0) - (prior?.waves ?? 0));
+  const xpGained = wavesSettled * (plan.pace?.xp ?? 0);
   const slot = cr.getActiveSlot?.();
   if (slot && xpGained && creditWaveXpV4(slot, xpGained)) {
     cr.v4Session?.advanceLiveLevel?.(slot.level);
@@ -329,7 +330,7 @@ function reconcileOfflinePlan(cr: any, v41: V41LiveSession) {
   }
   cr.unclaimedOfflineSeconds = Math.max(cr.getUnclaimedOfflineSeconds(), plan.seconds - from) - (to - from);
   cr.offlineAck = { ...cr.offlineAck, [key]: { firstClaimId: plan.firstClaimId, done: plan.done, elapsed: to, waves: plan.waves } };
-  return { framesSettled: frames, lootDropsCount: 0, ...settled, xpGained };
+  return { framesSettled: frames, lootDropsCount: 0, ...settled, wavesSettled, xpGained };
 }
 async function applySettledReceiptToHostV41(
   cr: any,
@@ -337,7 +338,7 @@ async function applySettledReceiptToHostV41(
   v41: V41LiveSession | null,
   receipt: OfflineSettlementReceiptV41,
 ): Promise<{ readonly remainingSec: number; readonly hostSaved: boolean }> {
-  let settledFrames: { readonly framesSettled: number; readonly xpGained: number; readonly lootDropsCount: number } | null = null;
+  let settledFrames: ReturnType<typeof reconcileOfflinePlan> = null;
   let hostSaved = false;
 
   if (receipt.settledSec > 0 && cr && v41 && v41 === getRegisteredV41SessionForHostV4()) {

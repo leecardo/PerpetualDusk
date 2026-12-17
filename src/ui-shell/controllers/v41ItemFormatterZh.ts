@@ -142,7 +142,7 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   if (p.manaLeechPct) lines.push(`攻击伤害法力偷取 +${Number(p.manaLeechPct.toFixed(1))}%`);
   if (p.flatMaxLife) lines.push(`最大生命 +${Math.round(p.flatMaxLife)}`);
   if (p.flatMaxMana) lines.push(`最大法力 +${Math.round(p.flatMaxMana)}`);
-  if (p.incMaxManaPct) lines.push(`最大法力上限 +${Math.round(p.incMaxManaPct * 100)}%`);
+  if (p.incMaxManaPct) lines.push(`最大法力上限 ${p.incMaxManaPct > 0 ? '+' : ''}${Math.round(p.incMaxManaPct * 100)}%`);
   if (p.lifeRegenPerSec) lines.push(`每秒生命回复 +${p.lifeRegenPerSec.toFixed(1)}`);
   if (p.manaRegenPerSec) lines.push(`每秒法力回复 +${p.manaRegenPerSec.toFixed(1)}`);
   if (p.flatArmor) lines.push(`护甲值 +${Math.round(p.flatArmor)}`);

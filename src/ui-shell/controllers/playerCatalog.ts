@@ -1,4 +1,4 @@
-import { ALL_24_RUNES_V41, ALL_36_RUNEWORDS_V41, ALL_64_AFFIX_FAMILIES_V41, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41 } from '../../core-sim';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_64_AFFIX_FAMILIES_V41, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41 } from '../../core-sim';
 import { formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 export function dropText(source: string) {
@@ -30,6 +30,24 @@ export function playerCatalog(filter: Parameters<typeof queryCodexEntriesV41>[0]
       const word = ALL_36_RUNEWORDS_V41.find(w => w.runewordId === row.entryId)!;
       summaryText = summaryText.replace(/R\d{2}/g, id => ALL_24_RUNES_V41.find(r => r.runeId === id)?.label ?? id);
       summaryText += `。效果示例：${formatPayloadLinesZhV41(word.buildPayload(word.rollableRange.min)).join(' · ')}`;
+    }
+    if (row.section === 'relic' || row.section === 'facet') {
+      const def = row.section === 'relic'
+        ? ALL_RELIC_DEFINITIONS_V41.find(r => r.relicDefId === row.entryId)
+        : ALL_18_UNIQUE_FACET_JEWELS_V41.find(f => f.facetDefId === row.entryId);
+      if (def) summaryText += ` ${formatPayloadLinesZhV41(def.payload).join(' · ')}`;
+    }
+    if (row.section === 'gem' || row.section === 'rune') {
+      const def = row.section === 'gem'
+        ? ALL_24_GEMS_V41.find(g => g.gemId === row.entryId)
+        : ALL_24_RUNES_V41.find(r => r.runeId === row.entryId);
+      if (def) {
+        const hosts = { W_weapon: '武器', S_caster: '法器', B_shield: '盾', K_boot: '靴', A_armor_jewelry: '护甲/首饰' };
+        for (const key of Object.keys(hosts) as (keyof typeof hosts)[]) {
+          const lines = formatPayloadLinesZhV41(def.byHost[key]);
+          if (lines.length) summaryText += `｜${hosts[key]}：${lines.join(' · ')}`;
+        }
+      }
     }
     if (keyword && !searchText(`${row.entryId} ${row.title} ${row.subtitle} ${row.summaryText} ${summaryText}`).includes(keyword)) return [];
     return [{ ...row, summaryText }];

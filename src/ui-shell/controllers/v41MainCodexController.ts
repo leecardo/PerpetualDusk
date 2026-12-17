@@ -25,6 +25,8 @@ import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { dropText, playerCatalog, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
+const sunderCost = '元素与秘法破免契石使自身对应抗性降低 35%（秘法另降 8% 最大法力），物理破免契石使受到的物理伤害增加 12%。';
+
 const CHAPTER_BREADCRUMBS_ZH: Readonly<Record<string, string>> = {
   walkthrough: '新手指南 / 新手入门',
   build_master_guide: '新手指南 / 职业与流派',
@@ -55,7 +57,7 @@ function renderWalkthroughHtml(heroLevel: number): string {
       lv: 'Lv.59 – Lv.82',
       active: heroLevel >= 59 && heroLevel <= 82,
       title: '地狱 · 遇到免疫怎么办？',
-      body: '全抗性降低 100%。如果敌人免疫你的主攻伤害，尝试其他伤害类型，或在圣物匣放入对应的破免契石。每枚占 2 格，也会让你自己的对应抗性降低 70%，记得用装备补足。',
+      body: '全抗性降低 100%。如果敌人免疫你的主攻伤害，尝试其他伤害类型，或在圣物匣放入对应的破免契石。每枚占 2 格。' + sunderCost,
     },
     {
       lv: 'Lv.83 – Lv.99',
@@ -276,7 +278,7 @@ function renderDualMasteryWikiHtml(): string {
 
 const combatQuestions = [
   { title: '加了攻速，为什么出手还是一样快？', summaryText: '攻击速度和施法速度影响不同动作。游戏每秒有 25 帧，动作只能缩短整帧。比如施法从 10 帧降到 9 帧，耗时就从 0.40 秒降到 0.36 秒。刚好省下一帧的速度叫「断点」。' },
-  { title: '打不动免疫敌人，怎么破免？', summaryText: '敌人抗性达到 100% 时免疫对应伤害。可以换一种伤害，或在圣物匣放入对应的破免契石。破免后敌人仍有 95% 抗性，穿透只按五分之一生效，你自己的对应抗性也会降低 70%。' },
+  { title: '打不动免疫敌人，怎么破免？', summaryText: '敌人抗性达到 100% 时免疫对应伤害。可以换一种伤害，或在圣物匣放入对应的破免契石。破免后敌人仍有 95% 抗性，穿透只按五分之一生效。' + sunderCost },
   { title: '生命偷取和击中回复有什么不同？', summaryText: '生命偷取按攻击造成的伤害回血，击中回复则每次命中恢复固定数值。攻击频繁但单次伤害低时，可以优先试试击中回复。' },
   { title: '法力不够用，选什么属性？', summaryText: '每秒法力回复不需要攻击，法力偷取要靠攻击造成伤害。如果连一次技能都放不出来，先检查可用法力和技能消耗，再考虑提高最大法力。' },
 ];

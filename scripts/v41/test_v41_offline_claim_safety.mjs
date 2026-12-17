@@ -224,6 +224,8 @@ async function testScenario2MidBatchFailureAndExactRetryParity(mod) {
   assert.equal(baseRes.stopReason, 'completed');
   assert.equal(baseRes.settledBatches, 6);
   assert.equal(baseRes.settledSec, 7200);
+  assert.equal(baseH.live.getSession().offlinePlan.waves, 6);
+  assert.match(CoreSim.Stage8Runtime.lastReportHtml, /· 6 波 ·/);
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0);
   const baselineSnap = snapshotSessionRewards(mod, baseH.live);
 
@@ -250,6 +252,7 @@ async function testScenario2MidBatchFailureAndExactRetryParity(mod) {
   assert.equal(retryRes.settledBatches, 3);
   assert.equal(retryRes.totalBatches, 3);
   assert.equal(retryRes.settledSec, 3600);
+  assert.match(CoreSim.Stage8Runtime.lastReportHtml, /· 3 波 ·/, 'retry shows only newly settled waves');
   assert.equal(retryRes.remainingSec, 0);
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0);
   assert.deepEqual(snapshotSessionRewards(mod, faultH.live), baselineSnap, 'Scenario 2: retry total output must match no-fault baseline identically');

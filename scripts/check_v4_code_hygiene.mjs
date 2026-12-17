@@ -294,7 +294,7 @@ export function auditSourceText(source, relPath, options = {}) {
     enforceV41Isolation = false,
   } = options;
   const violations = [];
-  const bytes = Buffer.byteLength(source, 'utf8');
+  const bytes = Buffer.byteLength(source.replace(/\r\n/g, '\n'), 'utf8');
   const lines = source.split(/\r?\n/).length;
 
   const maxLines = isTestScript ? HYGIENE_LIMITS.maxScriptLines : HYGIENE_LIMITS.maxSourceLines;
