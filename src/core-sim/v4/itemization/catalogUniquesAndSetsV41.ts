@@ -226,7 +226,7 @@ function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
     rows.push({
       entryId: rel.relicDefId, section: 'relic', title: rel.label, subtitle: `占格 ${rel.size} · Lv.${rel.reqLevel}`,
       masteryIds: [], actionBaseKinds: ALL_KINDS,
-      summaryText: rel.isSunderRelic ? '放入圣物袋，用来对付免疫对应伤害的敌人。' : '放入圣物袋后生效。',
+      summaryText: rel.isSunderRelic ? '破免契石：放入圣物袋，用来对付免疫对应伤害的敌人。' : '放入圣物袋后生效。',
     });
   }
   for (const r of ALL_24_RUNES_V41) {
