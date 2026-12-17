@@ -190,7 +190,7 @@ function validateEquipmentContainers(draft: ChronicleEnvelopeDraftV41, seenUids:
 
 export function validateEnvelopeStructureV41(
   rawObj: unknown,
-  coord: V41SlotCoordinate,
+  coord?: V41SlotCoordinate,
 ): EnvelopeValidationOutcomeV41 {
   if (!isPlainObj(rawObj)) return { ok: false, errorCode: 'INVALID_OBJECT' };
   if (rawObj.magic !== V41_ENVELOPE_MAGIC || rawObj.schemaVersion !== V41_SCHEMA_VERSION) {
@@ -198,7 +198,7 @@ export function validateEnvelopeStructureV41(
   }
   // SAFETY: Only narrow the schema here; validate containers and UID ownership below before accepting the envelope.
   const d = rawObj as unknown as ChronicleSaveEnvelopeV41;
-  if (d.accountId !== coord.accountId || d.domain !== coord.domain || d.slotId !== coord.slotId) {
+  if (coord && (d.accountId !== coord.accountId || d.domain !== coord.domain || d.slotId !== coord.slotId)) {
     return { ok: false, errorCode: 'COORD_DOMAIN_MISMATCH' };
   }
   if (!isNonNegSafeInt(d.rev) || d.rev < 1) return { ok: false, errorCode: 'INVALID_REV' };
@@ -208,9 +208,40 @@ export function validateEnvelopeStructureV41(
   if (!isPlainObj(d.runtime) || d.runtime.schemaVersion !== V41_SCHEMA_VERSION) {
     return { ok: false, isUnsupportedSchema: true, errorCode: 'UNSUPPORTED_SAVE_SCHEMA' };
   }
-  if (!isFiniteNonNeg(d.runtime.life) || !isFiniteNonNeg(d.runtime.maxLife) || !isFiniteNonNeg(d.runtime.mana)) {
-    return { ok: false, errorCode: 'NON_FINITE_RUNTIME_VITALS' };
+  if (![d.runtime.life, d.runtime.maxLife, d.runtime.mana, d.runtime.maxMana, d.runtime.reservedMana, d.runtime.shield].every(isFiniteNonNeg) ||
+      !isNonNegSafeInt(d.runtime.frame) || !['INACTIVE', 'ACTIVE', 'PAUSED'].includes(d.runtime.selfBurnState) ||
+      ![d.runtime.skillCooldownEndFrames, d.runtime.triggerIcdEndFrames, d.runtime.potionCooldownEndFrames,
+        d.runtime.downedEntityReviveEndFrames, d.equipmentCooldownEndFrames].every(v => isPlainObj(v) && Object.values(v).every(isNonNegSafeInt)) ||
+      !Array.isArray(d.runtime.triggerWindowFrames) || !d.runtime.triggerWindowFrames.every(isNonNegSafeInt)) {
+    return { ok: false, errorCode: 'INVALID_RUNTIME_STATE' };
   }
+  if (!isPlainObj(d.heroMeta) || typeof d.heroMeta.heroName !== 'string' || !d.heroMeta.heroName.trim() ||
+      !isNonNegSafeInt(d.heroMeta.createdLogicalMs) || typeof d.heroMeta.starterProvisionClaimed !== 'boolean' ||
+      typeof d.expertPermadeathFrozen !== 'boolean' || typeof d.inExpedition !== 'boolean' ||
+      !['normal', 'nightmare', 'hell', 'torment'].includes(d.difficulty)) return { ok: false, errorCode: 'INVALID_HERO_META' };
+  if (!isPlainObj(d.build) || !isNonNegSafeInt(d.build.level) || d.build.level < 1 ||
+      !isPlainObj(d.build.primaryPoints) || !isPlainObj(d.build.secondaryPoints) || !isPlainObj(d.build.secondary) ||
+      !isPlainObj(d.build.allocatedAttributes) || !Array.isArray(d.build.activeSlotReplacements) ||
+      !isPlainObj(d.grail) || d.grail.domain !== d.domain || !Array.isArray(d.grail.discoveredCatalogIds) ||
+      !d.grail.discoveredCatalogIds.every(id => typeof id === 'string') || !isNonNegSafeInt(d.grail.discoveredNaturalT0Count) ||
+      !isPlainObj(d.progression) || !isPlainObj(d.lootProgress) || !isPlainObj(d.equipmentCooldownEndFrames) ||
+      !isPlainObj(d.runtime.rng) || ![d.runtime.rng.combatHitAndCrit, d.runtime.rng.triggerAndProc,
+        d.runtime.rng.lootAndForge, d.runtime.rng.encounterSpawn].every(isNonNegSafeInt)) {
+    return { ok: false, errorCode: 'INVALID_BUILD_OR_LEDGER' };
+  }
+  if (typeof d.accountId !== 'string' || !d.accountId || typeof d.slotId !== 'string' || !d.slotId ||
+      !['normal', 'expert'].includes(d.domain) || typeof d.build.primaryClassId !== 'string' || typeof d.build.primaryMasteryId !== 'string' ||
+      !isNonNegSafeInt(d.build.normalMilestonesCleared) || !['none', 'L', 'R'].includes(d.build.branchChoice) ||
+      ![d.build.primaryPoints.P, d.build.primaryPoints.Q, d.build.primaryPoints.T, d.build.primaryPoints.U,
+        d.build.secondaryPoints.r, d.build.secondaryPoints.t, d.build.secondaryPoints.inh, d.build.secondaryPoints.k,
+        d.build.allocatedAttributes.str, d.build.allocatedAttributes.dex, d.build.allocatedAttributes.vit, d.build.allocatedAttributes.ene].every(isNonNegSafeInt) ||
+      !['none', 'dual_class', 'class_expertise'].includes(d.build.secondary.kind) || !Array.isArray(d.build.secondary.transmutationChannels) ||
+      !d.build.secondary.transmutationChannels.every(c => isPlainObj(c) && typeof c.channelId === 'string' && isNonNegSafeInt(c.points)) ||
+      !d.build.activeSlotReplacements.every(id => typeof id === 'string') ||
+      ![d.progression.nightmareCleared, d.progression.hellCleared, d.progression.tormentCleared].every(v => typeof v === 'boolean') ||
+      ![d.lootProgress.normalUniqueMissCount, d.lootProgress.highRuneMissCount].every(isNonNegSafeInt)) return { ok: false, errorCode: 'INVALID_BUILD_OR_LEDGER' };
+  if (d.offlinePlan && (!isPlainObj(d.offlinePlan) || ![d.offlinePlan.firstClaimId, d.offlinePlan.seconds, d.offlinePlan.batches,
+      d.offlinePlan.done, d.offlinePlan.areaLevel, d.offlinePlan.frames].every(isNonNegSafeInt))) return { ok: false, errorCode: 'INVALID_OFFLINE_PLAN' };
 
   const seenUids = new Set<string>();
   const walletErr = validateWalletV41(d.wallet, seenUids);

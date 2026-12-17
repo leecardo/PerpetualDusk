@@ -32,6 +32,8 @@ import {
   type IV41StorageAdapter,
   type TabLeaseHandoffSummaryV41,
 } from '../../storage-adapter';
+import { importSingleV42, mappedSlotV42 } from './singleArchiveV42';
+import { runExclusiveHostSaveV42, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAll, showToast } from './hudAndViewsController';
 import { bindV41MainGrailEvents, renderV41MainGrailSanctuary } from './v41MainGrailController';
@@ -218,14 +220,14 @@ function attachDomainVaultSync(live: V41LiveSession): V41LiveSession {
 }
 
 function getGlobalV41Storage(): IV41StorageAdapter | null {
-  const g = globalThis as Record<string, any>;
+  const g = globalThis as { PerpetualDuskV41?: Record<string, unknown> };
   return (g.PerpetualDuskV41?.storageAdapter as IV41StorageAdapter | undefined) ?? null;
 }
 
 function setGlobalV41Session(next: V41LiveSession): void {
   attachDomainVaultSync(next);
   recordDomainVaultFromSession(next);
-  const g = globalThis as Record<string, any>;
+  const g = globalThis as { PerpetualDuskV41?: Record<string, unknown> };
   if (g.PerpetualDuskV41) {
     g.PerpetualDuskV41.session = next;
   }
@@ -251,13 +253,7 @@ export function resolveV41SlotIdForHostSlot(domain: SaveDomainV4, hostSlotId?: s
   if (!hostSlotId || typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) {
     return primarySlotId;
   }
-  const sameDomainSlots = ChronicleRuntime.slots.filter(
-    (s: any) => s && !s.isStandbyPreview && (s.realm === 'hardcore' ? 'expert' : 'normal') === domain,
-  );
-  if (sameDomainSlots.length <= 1 || sameDomainSlots[0]?.slotId === hostSlotId) {
-    return primarySlotId;
-  }
-  return `v41_${domain}_${String(hostSlotId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  return mappedSlotV42(ChronicleRuntime.slots, domain, hostSlotId);
 }
 
 function countOtherSameDomainHostSlots(domain: SaveDomainV4, excludeHostSlotId?: string): number {
@@ -511,6 +507,10 @@ export async function syncV41SessionFromHostHero(heroName: string, realm: string
       adapter,
     });
     resetV41MainInventoryUiState();
+    if (committedRev && activeHostSlot) {
+      Object.assign(activeHostSlot, { _v41SlotId: slotId, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs });
+      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) void ChronicleRuntime.flushToIdb?.(true);
+    }
     setGlobalV41Session(nextLive);
     closeV41CampfireOverlay();
     refreshAllV41Dom();
@@ -574,6 +574,8 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
           return;
         }
         hydratedSession = seeded;
+        Object.assign(sl, { _v41SlotId: targetSlotId, _v41CreatedLogicalMs: seeded.heroMeta.createdLogicalMs });
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) void ChronicleRuntime.flushToIdb?.(true);
         targetRev = cas.committedRev ?? 1;
       }
     } else if (shared) {
@@ -788,7 +790,7 @@ export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<
 }
 
 function exposeGlobalV41Hooks(): void {
-  const g = globalThis as Record<string, any>;
+  const g = globalThis as { PerpetualDuskV41?: Record<string, unknown> };
   if (g.PerpetualDuskV41) {
     g.PerpetualDuskV41.syncHostHeroFromV41 = (forceCreate = false, closeToTown = false) =>
       syncHostHeroFromV41Session(Boolean(forceCreate), Boolean(closeToTown));
@@ -1197,6 +1199,13 @@ export function bindV41SanctuaryUiEvents(): void {
       adapter,
     });
     resetV41MainInventoryUiState();
+    if (committedRev && createdHostSlotId) {
+      const slot = ChronicleRuntime.slots.find((s: { slotId: string }) => s.slotId === createdHostSlotId);
+      if (slot) {
+        Object.assign(slot, { _v41SlotId: slotId, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs });
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) void ChronicleRuntime.flushToIdb?.(true);
+      }
+    }
     setGlobalV41Session(nextLive);
     closeV41CampfireOverlay();
     document.getElementById('newSlotModal')?.classList.add('hidden');
@@ -1224,13 +1233,12 @@ export function bindV41SanctuaryUiEvents(): void {
   document.getElementById('btnV41ImportArchiveCode')?.addEventListener('click', async () => {
     const v41 = getActiveV41LiveSession();
     if (!v41) return;
+    if (isV41SanctuaryMutationInFlight()) return;
     _uninterruptibleMutationDepth += 1;
     try {
       const raw = ((document.getElementById('txtV41ArchiveCode') as HTMLTextAreaElement | null)?.value || '').trim();
       const banner = document.getElementById('v41ArchiveStatusBanner');
-      const curSess = v41.getSession();
-      const coord = { accountId: curSess.accountId, domain: curSess.domain, slotId: curSess.slotId };
-      const decoded = decodeArchiveCodeToEnvelopeV41(raw, coord);
+      const decoded = decodeArchiveCodeToEnvelopeV41(raw);
       if (!decoded.ok || !decoded.envelope) {
         const msg = decoded.isUnsupportedSchema
           ? `[UNSUPPORTED_SAVE_SCHEMA] V4.1 全新开档：拒绝导入旧版本或非 V4.1 存档（原会话零改动）`
@@ -1240,33 +1248,30 @@ export function bindV41SanctuaryUiEvents(): void {
         return;
       }
       const adapter = getGlobalV41Storage();
-      let targetRev = decoded.envelope.rev;
-      if (adapter) {
-        const existing = await adapter.loadSlot(coord);
-        const expRev = existing.envelope?.rev ?? 0;
-        targetRev = expRev + 1;
-        const cas = await adapter.commitSlotCas(
-          coord,
-          toEnvelopeDraftV41(sessionFromEnvelopeV41(decoded.envelope), targetRev),
-          { expectedRev: expRev },
-        );
-        if (cas.status !== 'COMMITTED') {
-          if (banner) banner.textContent = `[${cas.errorCode ?? cas.status}] 存档落盘被拒绝`;
-          return;
-        }
-      }
-      const nextLive = createBoundV41LiveSession({
-        initialSession: { ...sessionFromEnvelopeV41(decoded.envelope), rev: targetRev },
-        adapter,
+      const hooks = getShellLeaseHooksV4();
+      const lease = hooks?.captureWriteValidityCheck?.();
+      if (!adapter || !ChronicleRuntime.initialized || !lease || !hooks?.isActiveForNewWork?.()) throw new Error('请在持有租约的活跃页面恢复');
+      const env = decoded.envelope;
+      await waitForV41SettlementDrainV4();
+      await runExclusiveHostSaveV42(async () => {
+        const valid = () => lease() && Boolean(hooks.isActiveForNewWork?.()) && getActiveV41LiveSession() === v41;
+        if (!valid()) throw new Error('租约失效或当前角色已切换');
+        ChronicleRuntime.captureLiveGameIntoActiveSlot();
+        const next = await importSingleV42(ChronicleRuntime, adapter, env, MASTERY_TO_HOST[env.build.primaryMasteryId],
+          valid, message => window.confirm(message), _domainVaultByDomain[env.domain]);
+        resetV41MainInventoryUiState();
+        const live = createBoundV41LiveSession({ initialSession: sessionFromEnvelopeV41(next), adapter });
+        setGlobalV41Session(live);
+        ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
+        projectV41LoadoutToHostGameV4(live);
+        refreshAllV41Dom();
+        if (banner) banner.textContent = `导入成功：${next.heroMeta.heroName} · ${next.domain}/${next.slotId} (#${next.rev})`;
       });
-      setGlobalV41Session(nextLive);
-      syncHostHeroFromV41Session(false, false);
-      recordDomainVaultFromSession(nextLive);
-      refreshAllV41Dom();
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
-        await ChronicleRuntime.flushToIdb?.(true);
-      }
-      if (banner) banner.textContent = `导入成功：已恢复 ${decoded.envelope.heroMeta.heroName} (版本 #${targetRev})`;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : '存档导入失败';
+      const banner = document.getElementById('v41ArchiveStatusBanner');
+      if (banner) banner.textContent = msg;
+      showToast(msg, 'warn');
     } finally {
       _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
     }

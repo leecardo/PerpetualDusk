@@ -26,7 +26,7 @@ export interface StoragePartitionMirror {
 
 export type RollingBufferLoadOutcome =
   | { readonly status: 'OK'; readonly bundle: RollingBufferBundle }
-  | { readonly status: 'EMPTY' }
+  | { readonly status: 'EMPTY'; readonly pendingHash?: string }
   | { readonly status: 'CORRUPT'; readonly errorCode: string }
   | { readonly status: 'READ_ERROR'; readonly errorCode: string };
 

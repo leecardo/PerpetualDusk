@@ -63,7 +63,6 @@ import {
   summonPhantomFromCode,
   triggerTacticalManeuver,
 } from './shellLiveActionsV4.js';
-import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 import {
   AutoCruiseCore,
   bindStageFacadeHostBridgeV4,
@@ -126,8 +125,8 @@ export const ChronicleRuntime: any = {
   smiteCounter: 0,
   trapOverloadCharges: 0,
   corpsesOnStage: 0,
-  realms: {} as Record<string, any>,
-  itemsLedger: {} as Record<string, any>,
+  realms: {} as Record<string, unknown>,
+  itemsLedger: {} as Record<string, unknown>,
   slots: [] as any[],
 
   get v4Session(): V4LiveRuntimeSession { return _liveV4Session; },
@@ -316,7 +315,6 @@ export const ChronicleRuntime: any = {
   exportArchiveString(): string {
     this.captureLiveGameIntoActiveSlot();
     const encoded = encodeChronicleArchiveStringV4({ slots: this.slots, realms: this.realms, itemsLedger: this.itemsLedger, activeSlotId: this.activeSlotId });
-    this.lastCrc32 = encoded.crc;
     return encoded.code;
   },
   importArchiveString(rawStr: string): Promise<boolean> { return executeImportArchiveOnChronicleV4(this, rawStr); },

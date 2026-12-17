@@ -455,7 +455,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
             <div id="campfireArchiveManageBody" className="space-y-2.5 text-[#D8CEB6]/85 leading-relaxed">
               <p className="text-[11px] text-[#D8CEB6]/75">
-                存档保存在当前浏览器，普通和专家模式的仓库互不相通。换设备或清除浏览器数据前，请先导出全部存档并妥善保存。
+                此处仅导出角色进度与地图。装备、通货、仓库与圣杯请在 V4.1 面板逐角色另存，确认可用前勿清除原设备数据。
               </p>
               <textarea
                 id="txtCampfireArchiveCode"

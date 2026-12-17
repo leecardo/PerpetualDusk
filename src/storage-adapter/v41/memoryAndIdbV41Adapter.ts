@@ -2,6 +2,7 @@
  * PerpetualDusk V4.1 · In-Memory & Browser IndexedDB (PerpetualDuskChronicleDB_v41) CAS Adapters
  */
 
+import { applyIntentV42, readReceiptV42, type CrossIntentV42 } from './crossStoreV42.js';
 import { decodeArchiveCodeToEnvelopeV41, encodeEnvelopeToArchiveCodeV41 } from './archiveCodecV41.js';
 import {
   evaluateBackupRestoreV41,
@@ -62,6 +63,11 @@ export async function runImportArchiveCodeOnAdapterV41(
 export class MemoryV41StorageAdapter implements IV41StorageAdapter {
   public readonly adapterKind = 'memory' as const;
   private readonly store = new Map<string, DualBankSlotRecordV41>();
+
+  public async readReceipt(id: string) { return readReceiptV42(this.store, id); }
+  public async applyIntent(intent: CrossIntentV42, publish: boolean, valid: () => boolean) {
+    return applyIntentV42(this.store, intent, publish, valid);
+  }
 
   public inspectRawRecord(coord: V41SlotCoordinate): DualBankSlotRecordV41 | undefined {
     return this.store.get(formatSlotStorageKeyV41(coord));
@@ -180,7 +186,7 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
           map.set(String(cur.key), cur.value as DualBankSlotRecordV41);
           cur.continue();
         } else {
-          resolve(fn(map));
+          try { resolve(fn(map)); } catch (error) { reject(error); }
         }
       };
       cursorReq.onerror = () => reject(cursorReq.error);
@@ -206,7 +212,7 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
           map.set(k, cur.value as DualBankSlotRecordV41);
           cur.continue();
         } else {
-          out = fn(map);
+          try { out = fn(map); } catch (error) { tx.abort(); reject(error); return; }
           for (const oldK of initialKeys) {
             if (!map.has(oldK)) st.delete(oldK);
           }
@@ -253,6 +259,13 @@ export function createSimulatedIdbHostV41(): {
 export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
   public readonly adapterKind = 'indexeddb' as const;
   private readonly backend: MinimalIdbBackendV41;
+
+  public readReceipt(id: string) {
+    return this.backend.runRead(V41_IDB_STORE_NAME, map => readReceiptV42(map, id));
+  }
+  public applyIntent(intent: CrossIntentV42, publish: boolean, valid: () => boolean) {
+    return this.backend.runReadWrite(V41_IDB_STORE_NAME, map => applyIntentV42(map, intent, publish, valid));
+  }
 
   public constructor(backend?: MinimalIdbBackendV41) {
     if (backend && backend.dbName !== V41_IDB_DATABASE_NAME) {

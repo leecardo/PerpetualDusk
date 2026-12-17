@@ -35,7 +35,7 @@ export function encodeEnvelopeToArchiveCodeV41(envelope: ChronicleSaveEnvelopeV4
 
 export function decodeArchiveCodeToEnvelopeV41(
   rawCode: string,
-  coord: V41SlotCoordinate,
+  coord?: V41SlotCoordinate,
 ): ArchiveDecodeResultV41 {
   const clean = (rawCode || '').trim();
   if (!clean.startsWith(V41_ARCHIVE_CODE_PREFIX)) {

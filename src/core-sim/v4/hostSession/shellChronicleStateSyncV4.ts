@@ -255,6 +255,7 @@ export async function executeWipeAllOnChronicleV4(cr: any): Promise<boolean> {
     showToast('清空存档被拒绝或写入失败，已保留原现场', 'error');
     return false;
   }
+  cr.lastCrc32 = '';
   cr.armedDeleteSlotId = null;
   cr.armedPureReset = false;
   cr.unclaimedOfflineSeconds = 0;
