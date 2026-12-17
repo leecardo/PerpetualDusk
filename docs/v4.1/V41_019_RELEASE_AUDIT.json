@@ -1,0 +1,203 @@
+{
+  "version": "v4.1.0.19",
+  "generatedAt": "2026-12-17T00:30:15.729Z",
+  "gitHead": "e5dc229",
+  "nodeVersion": "v26.13.1",
+  "elapsedSec": 300.3,
+  "totalChecks": 27,
+  "passed": 27,
+  "failed": 0,
+  "pendingMerge": 0,
+  "l4ReleaseReady": true,
+  "results": [
+    {
+      "id": "typecheck",
+      "source": "core",
+      "cmd": "npm run typecheck",
+      "status": "PASS",
+      "durationMs": 7943
+    },
+    {
+      "id": "hygiene",
+      "source": "core",
+      "cmd": "npm run check:v4-hygiene",
+      "status": "PASS",
+      "durationMs": 505
+    },
+    {
+      "id": "build_web",
+      "source": "core",
+      "cmd": "npm run build",
+      "status": "PASS",
+      "durationMs": 7329
+    },
+    {
+      "id": "build_singlefile",
+      "source": "core",
+      "cmd": "npm run build:singlefile",
+      "status": "PASS",
+      "durationMs": 8131
+    },
+    {
+      "id": "v4_p3a",
+      "source": "v4",
+      "cmd": "npm run test:v4-p3a",
+      "status": "PASS",
+      "durationMs": 5582
+    },
+    {
+      "id": "v4_roadmap05",
+      "source": "v4.1.0.17",
+      "cmd": "npm run test:v4-roadmap05",
+      "status": "PASS",
+      "durationMs": 1063
+    },
+    {
+      "id": "v41_live_build",
+      "source": "v4.1.0.13",
+      "cmd": "node scripts/v41/live_build_regression.mjs",
+      "status": "PASS",
+      "durationMs": 273
+    },
+    {
+      "id": "v41_m0",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-m0",
+      "status": "PASS",
+      "durationMs": 855
+    },
+    {
+      "id": "v41_m1",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-m1",
+      "status": "PASS",
+      "durationMs": 2455
+    },
+    {
+      "id": "v41_m2",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-m2",
+      "status": "PASS",
+      "durationMs": 770
+    },
+    {
+      "id": "v41_m3",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-m3",
+      "status": "PASS",
+      "durationMs": 1081
+    },
+    {
+      "id": "v41_m4",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-m4",
+      "status": "PASS",
+      "durationMs": 39777
+    },
+    {
+      "id": "v41_p0_bridge",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-p0-bridge",
+      "status": "PASS",
+      "durationMs": 1131
+    },
+    {
+      "id": "v41_p2_affixes",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-p2-affixes",
+      "status": "PASS",
+      "durationMs": 589
+    },
+    {
+      "id": "v41_p3_uniques_relics_merc",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-p3-uniques-relics-merc",
+      "status": "PASS",
+      "durationMs": 497
+    },
+    {
+      "id": "v41_live_rescue",
+      "source": "v4.1.0.12",
+      "cmd": "npm run test:v41-live-rescue",
+      "status": "PASS",
+      "durationMs": 16643
+    },
+    {
+      "id": "v41_gear_effects",
+      "source": "v4.1.0.14",
+      "cmd": "npm run test:v41-gear-effects",
+      "status": "PASS",
+      "durationMs": 559
+    },
+    {
+      "id": "v41_live_loot",
+      "source": "v4.1.0.15",
+      "cmd": "npm run test:v41-live-loot",
+      "status": "PASS",
+      "durationMs": 595
+    },
+    {
+      "id": "v41_regression",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-regression",
+      "status": "PASS",
+      "durationMs": 12738
+    },
+    {
+      "id": "v41_ui_integrity",
+      "source": "v4.1",
+      "cmd": "npm run test:v41-ui-integrity",
+      "status": "PASS",
+      "durationMs": 21040
+    },
+    {
+      "id": "v41_tab_lease",
+      "source": "v4.1.0.16",
+      "cmd": "npm run test:v41-tab-lease",
+      "status": "PASS",
+      "durationMs": 3866
+    },
+    {
+      "id": "v41_offline_claim",
+      "source": "v4.1.0.17",
+      "cmd": "npm run test:v41-offline-claim",
+      "status": "PASS",
+      "durationMs": 2505
+    },
+    {
+      "id": "v41_mf_economy",
+      "source": "v4.1.0.18",
+      "cmd": "npm run test:v41-mf-economy",
+      "status": "PASS",
+      "durationMs": 64668
+    },
+    {
+      "id": "v41_jewel_relic_lifecycle",
+      "source": "v4.1.0.18",
+      "cmd": "npm run test:v41-jewel-relic-lifecycle",
+      "status": "PASS",
+      "durationMs": 1808
+    },
+    {
+      "id": "v41_browser_lease",
+      "source": "v4.1.0.18",
+      "cmd": "npm run test:v41-browser-lease",
+      "status": "PASS",
+      "durationMs": 19806
+    },
+    {
+      "id": "v41_balance",
+      "source": "v4.1.0.19",
+      "cmd": "npm run audit:v41-balance",
+      "status": "PASS",
+      "durationMs": 42229
+    },
+    {
+      "id": "v41_browser_e2e",
+      "source": "v4.1.0.19",
+      "cmd": "npm run test:v41-browser-e2e",
+      "status": "PASS",
+      "durationMs": 35860
+    }
+  ]
+}

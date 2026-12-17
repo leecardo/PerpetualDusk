@@ -57,7 +57,10 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     if (slot === 'P') {
       const kind = isMineR ? 'mine' : 'sentry';
-      const baseScalar = (22 + world.build.level * 1.2 + pools.effectiveSlotLevels.P * 3.6 + (isMineR ? 6 : 0)) * awkMult * uBoost;
+      const elemIdx = isMineR ? 1 : 3;
+      const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
+      const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
+      const baseScalar = (26 + world.build.level * 1.5 + pools.effectiveSlotLevels.P * 4.4 + (isMineR ? 8 : 0) + elemFlat * 0.65) * elemInc * awkMult * uBoost;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
@@ -65,6 +68,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
         element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
         radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
+        sourcePenetration: world.hero.sourcePenetration,
       }, !isMineR, world.terminationsLog); // Sentries maintain in-place without cap_eviction!
       return 'handled_instant';
     }
