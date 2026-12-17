@@ -15,7 +15,10 @@ import {
   type ItemBaseCategoryV41,
   type ItemRarityV41,
   type MercEquipSlotV41,
+  type WaveLootContextV42,
 } from '../contracts/index.js';
+import type { IV41StorageAdapter } from '../../../storage-adapter/v41/typesV41.js';
+import { getTzLevelCapV42, resolveWaypointLevelsV42 } from './waypointAndRealmCatalogV42.js';
 import { ALL_36_RUNEWORDS_V41 } from '../itemization/runewordsV41.js';
 import {
   BAG_CAPACITY_V41,
@@ -44,6 +47,7 @@ import {
 import { bindV41SessionAccessorForLiveWorldV4 } from './v4LiveSession.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
+let _registeredV41StorageAdapter: IV41StorageAdapter | null = null;
 
 export {
   BAG_CAPACITY_V41,
@@ -118,6 +122,14 @@ export function registerActiveV41SessionForHostV4(session: V41LiveSession | null
 
 export function getRegisteredV41SessionForHostV4(): V41LiveSession | null {
   return _registeredV41Session;
+}
+
+export function registerActiveV41StorageAdapterForHostV4(adapter: IV41StorageAdapter | null): void {
+  _registeredV41StorageAdapter = adapter;
+}
+
+export function getRegisteredV41StorageAdapterForHostV4(): IV41StorageAdapter | null {
+  return _registeredV41StorageAdapter;
 }
 
 export function formatEquipmentDisplayNameV41(
@@ -342,18 +354,35 @@ export function readActiveLootFilterV41() {
   };
 }
 
-export function resolveEffectiveZoneAndDropLevelsV4(chronicle: any, sl: any, curr: any): { readonly zoneLvl: number; readonly dropLvl: number } {
+export function resolveEffectiveZoneAndDropLevelsV4(
+  chronicle: any,
+  sl: any,
+  curr: any,
+): { readonly zoneLvl: number; readonly dropLvl: number; readonly isTz: boolean } {
+  const tzUnlocked = Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl));
+  if (sl?.battleTrackMode === 'waypoint' || curr?.isDirectWaypoint) {
+    const res = resolveWaypointLevelsV42({
+      waypointId: String(curr?.waypointId || sl?.activeWaypointId || 'wp_a1_crypt'),
+      difficulty: sl?.difficulty || 'normal',
+      tormentTier: sl?.hellTormentTier || 0,
+      heroLevel: sl?.level || 1,
+      tzUnlocked,
+      activeTerrorAct: chronicle?.activeTerrorAct,
+    });
+    return { zoneLvl: res.effectiveLevel, dropLvl: res.dropLevel, isTz: res.isTz };
+  }
   const heroLvl = Math.max(1, Math.floor(Number(sl?.level || 1)));
   const rawZone = Math.max(1, Math.floor(Number(curr?.lvl || heroLvl)));
-  const tzUnlocked = Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl));
   const inTz = tzUnlocked && (curr?.depth || 0) > 0 && ((curr?.act || 1) === chronicle?.activeTerrorAct || curr?.type === 'tz');
   const diffId = String(sl?.difficulty || 'normal');
-  const tzCap = diffId === 'hell' ? Number(chronicle?.getActiveHellTormentSpec?.()?.tzCap || 96) : diffId === 'nightmare' ? 74 : 45;
+  const tzCap = diffId === 'hell'
+    ? Number(chronicle?.getActiveHellTormentSpec?.(sl)?.tzCap || getTzLevelCapV42(diffId, sl?.hellTormentTier))
+    : getTzLevelCapV42(diffId, 0);
   const zoneLvl = inTz ? Math.min(tzCap, Math.max(rawZone, heroLvl + 2)) : rawZone;
   const dropLvl = !inTz && (diffId === 'normal' || diffId === 'nightmare') && zoneLvl > heroLvl + 2
     ? Math.max(1, heroLvl + 2)
     : zoneLvl;
-  return { zoneLvl, dropLvl };
+  return { zoneLvl, dropLvl, isTz: inTz };
 }
 
 function announceNewlySettledEquipment(
@@ -397,12 +426,89 @@ function announceNewlySettledEquipment(
   }
 }
 
-import { waveRewardsV41 } from '../itemization/waveRewardsV41.js';
+import { buildSingleWaveLootIntentV42 } from '../itemization/waveRewardsV41.js';
+
+export function announceCommittedWaveDropsV42(
+  v41: V41LiveSession,
+  before: ReturnType<V41LiveSession['getSession']>,
+  after: ReturnType<V41LiveSession['getSession']>,
+  goldGain: number,
+): void {
+  const prevInvUids = new Set(before.inventory.map((x) => x.itemUid));
+  const prevStashUids = new Set((before.stash ?? []).map((x) => x.itemUid));
+  const prevGrailIds = new Set(before.grail.discoveredCatalogIds);
+  for (const item of after.inventory) {
+    if (!prevInvUids.has(item.itemUid)) {
+      const lit = Boolean(item.catalogRefId && !prevGrailIds.has(item.catalogRefId) && after.grail.discoveredCatalogIds.includes(item.catalogRefId));
+      announceNewlySettledEquipment(v41, item, false, lit, goldGain);
+    }
+  }
+  for (const item of after.stash ?? []) {
+    if (!prevStashUids.has(item.itemUid)) {
+      const lit = Boolean(item.catalogRefId && !prevGrailIds.has(item.catalogRefId) && after.grail.discoveredCatalogIds.includes(item.catalogRefId));
+      announceNewlySettledEquipment(v41, item, true, lit, goldGain);
+    }
+  }
+  for (const [rid, cnt] of Object.entries(after.wallet.runes)) {
+    const delta = cnt - (before.wallet.runes[rid] ?? 0);
+    if (delta > 0) {
+      const rLabel = getFormalRuneByIdV41(rid as any)?.label ?? rid;
+      SoundFx.runeDrop();
+      StageBridge.spawnLootBeam({
+        tier: 'rune', label: rLabel, subTag: '赫拉迪姆符文', itemUid: null, isT0: Number(rid.slice(1)) >= 19,
+      });
+      pushLog(`◈ 符文掉落：拾获【${rLabel}】×${delta} · 金币 +${goldGain}`, 'q-rune font-bold');
+    }
+  }
+  for (const [gid, cnt] of Object.entries(after.wallet.gems)) {
+    const delta = cnt - (before.wallet.gems[gid] ?? 0);
+    if (delta > 0) {
+      pushLog(`❖ 宝石掉落：拾获【${getFormalGemByIdV41(gid as any)?.label ?? gid}】×${delta}`, 'text-sky-300');
+    }
+  }
+  const prevRelicUids = new Set((before.wallet.relics ?? []).map((r) => r.relicUid));
+  for (const relic of after.wallet.relics ?? []) {
+    if (prevRelicUids.has(relic.relicUid)) continue;
+    SoundFx.uniqueDrop();
+    StageBridge.spawnLootBeam({
+      tier: relic.isSunderRelic ? 'keystone' : 'unique',
+      label: relic.label,
+      subTag: relic.isSunderRelic ? '破免契石' : '赫拉迪姆圣物',
+      itemUid: relic.relicUid,
+      isT0: Boolean(relic.isSunderRelic),
+    });
+    pushLog(
+      `✦ 圣物掉落：拾获【${relic.label}】(${relic.isSunderRelic ? '破免契石' : '赫拉迪姆圣物'})`,
+      relic.isSunderRelic ? 'q-unique font-bold' : 'text-amber-300 font-semibold',
+    );
+  }
+  const prevJewelUids = new Set(before.wallet.jewels.map((j) => j.jewelUid));
+  for (const jewel of after.wallet.jewels) {
+    if (prevJewelUids.has(jewel.jewelUid)) continue;
+    const isUnique = jewel.rarity === 'unique';
+    if (isUnique) SoundFx.uniqueDrop();
+    StageBridge.spawnLootBeam({
+      tier: isUnique ? 'unique' : 'rare',
+      label: jewel.label,
+      subTag: isUnique ? '暗金刻面宝珠' : '稀有亮金宝珠',
+      itemUid: jewel.jewelUid,
+      isT0: isUnique,
+    });
+    pushLog(
+      `◈ 宝珠掉落：拾获【${jewel.label}】(${isUnique ? '暗金刻面宝珠' : '稀有亮金宝珠'})`,
+      isUnique ? 'q-unique font-bold' : 'q-rare',
+    );
+  }
+}
+
 export function settleWaveLootIntoV41SessionV4(params: {
   readonly areaLevel: number;
   readonly isBoss: boolean;
   readonly playersCount: number;
   readonly rollByte: number;
+  readonly lootContextV42?: WaveLootContextV42;
+  readonly guaranteedFixedEmbers?: number;
+  readonly afterCommitted?: (after: ReturnType<V41LiveSession['getSession']>) => void;
 }): boolean {
   const v41 = _registeredV41Session;
   if (!v41) return false;
@@ -413,54 +519,25 @@ export function settleWaveLootIntoV41SessionV4(params: {
 async function commitWave(v41: V41LiveSession, params: Parameters<typeof settleWaveLootIntoV41SessionV4>[0]): Promise<void> {
   const before = v41.getSession();
   if (isEquipmentStorageFullV41(before)) return;
-  const mlvl = Math.max(1, Math.floor(params.areaLevel));
-  const rewards = waveRewardsV41(mlvl, params.isBoss, params.playersCount, params.rollByte);
-  const { goldGain } = rewards;
-  const prevInvUids = new Set(before.inventory.map((x) => x.itemUid));
-  const prevStashUids = new Set((before.stash ?? []).map((x) => x.itemUid));
-  const prevGrailCnt = before.grail.discoveredCatalogIds.length;
-  const prevRunes = before.wallet.runes;
-  const prevGems = before.wallet.gems;
-
-  await v41
-    .commitIntent({
-      kind: 'settle_wave_loot_v41',
-      expectedRev: before.rev,
-      claimId: before.claimWatermark + 1,
-      areaLevel: mlvl,
-      ...rewards,
-      isBossEncounter: params.isBoss,
-      lootFilter: readActiveLootFilterV41(),
-    })
-    .then((res) => {
-      if (!res.ok) throw new Error(res.errorCode ?? res.status);
-      if (v41 !== _registeredV41Session) return;
-      const after = v41.getSession();
-      projectV41LoadoutToHostGameV4(v41);
-      const newGrailLit = after.grail.discoveredCatalogIds.length > prevGrailCnt;
-      const newInvItem = after.inventory.find((x) => !prevInvUids.has(x.itemUid));
-      const newStashItem = (after.stash ?? []).find((x) => !prevStashUids.has(x.itemUid));
-      if (newInvItem) {
-        announceNewlySettledEquipment(v41, newInvItem, false, newGrailLit, goldGain);
-      } else if (newStashItem) {
-        announceNewlySettledEquipment(v41, newStashItem, true, newGrailLit, goldGain);
-      }
-      for (const [rid, cnt] of Object.entries(after.wallet.runes)) {
-        if (cnt > (prevRunes[rid] ?? 0)) {
-          const rLabel = getFormalRuneByIdV41(rid as any)?.label ?? rid;
-          SoundFx.runeDrop();
-          StageBridge.spawnLootBeam({
-            tier: 'rune', label: rLabel, subTag: '赫拉迪姆符文', itemUid: null, isT0: Number(rid.slice(1)) >= 19,
-          });
-          pushLog(`◈ 符文掉落：拾获【${rLabel}】×1 · 金币 +${goldGain}`, 'q-rune font-bold');
-        }
-      }
-      for (const [gid, cnt] of Object.entries(after.wallet.gems)) {
-        if (cnt > (prevGems[gid] ?? 0)) {
-          pushLog(`❖ 宝石掉落：拾获【${getFormalGemByIdV41(gid as any)?.label ?? gid}】×1`, 'text-sky-300');
-        }
-      }
-      getUiHooks().renderHud?.();
-      getUiHooks().renderBattleDynamic?.();
-    });
+  const intent = buildSingleWaveLootIntentV42({
+    areaLevel: params.areaLevel,
+    isBoss: params.isBoss,
+    playersCount: params.playersCount,
+    rollByte: params.rollByte,
+    lootContextV42: params.lootContextV42,
+    guaranteedFixedEmbers: params.guaranteedFixedEmbers,
+    expectedRev: before.rev,
+    claimId: before.claimWatermark + 1,
+    lootFilter: readActiveLootFilterV41(),
+  });
+  const res = await v41.commitIntent(intent);
+  if (!res.ok) throw new Error(res.errorCode ?? res.status);
+  if (v41 !== _registeredV41Session) return;
+  const after = v41.getSession();
+  projectV41LoadoutToHostGameV4(v41);
+  const actualGoldGain = Math.max(0, after.wallet.gold - before.wallet.gold);
+  announceCommittedWaveDropsV42(v41, before, after, actualGoldGain || intent.goldGain);
+  params.afterCommitted?.(after);
+  getUiHooks().renderHud?.();
+  getUiHooks().renderBattleDynamic?.();
 }

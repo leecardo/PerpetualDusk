@@ -15,7 +15,19 @@ import {
 } from '../../formulas/statsAndPierce.js';
 import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, renderAll, showToast } from '../../ports.js';
-import { depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
+import {
+  depositAllUnlockedToV41StashFromHostV4,
+  getRegisteredV41SessionForHostV4,
+  isEquipmentStorageFullV41,
+  resolveEffectiveZoneAndDropLevelsV4,
+  syncV41HeroProgressionFromHostSlotV4,
+} from './v41SingleSourceBridgeV4.js';
+import {
+  isTerrorZoneUnlockedForSlotV42,
+  isWaypointUnlockedForSlotV42,
+  resolveUnlockedActsForSlotV42,
+  WAYPOINT_HUNT_ZONES_V42,
+} from './waypointAndRealmCatalogV42.js';
 import { bindOfflineClaimHostBridgeV4 } from './v41OfflineClaimCoordinatorV4.js';
 import { Game } from '../../state.js';
 import {
@@ -352,7 +364,8 @@ export const ChronicleRuntime: any = {
   calcLevelXpEfficiency(cLvl: number, mLvl: number) { return calcLevelXpEfficiencyV4(cLvl, mLvl); },
   getZoneOverlevelXpInfo(slotArg?: any) {
     const sl = slotArg || this.getActiveSlot();
-    const effMlvl = Number(this.getCurrentDagNode()?.lvl || 1);
+    const curr = this.getCurrentDagNode();
+    const effMlvl = resolveEffectiveZoneAndDropLevelsV4(this, sl, curr).zoneLvl;
     const eff = calcLevelXpEfficiencyV4(sl?.level || 1, effMlvl);
     const zoneXpPct = Math.round(eff * 100);
     const levelGap = (sl?.level || 1) - effMlvl;
@@ -367,6 +380,8 @@ export const ChronicleRuntime: any = {
     const sl = this.getActiveSlot();
     if (!sl || (sl.difficulty || 'normal') !== 'hell') { showToast('地狱深渊誓约仅在晋升至【地狱难度】后方可缔结！', 'warn'); return; }
     sl.hellTormentTier = (Number(sl.hellTormentTier || 0) + 1) % HELL_TORMENT_OATHS_V4.length;
+    sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
+    void syncV41HeroProgressionFromHostSlotV4(sl);
     spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
   },
   cyclePlayersDifficulty() {
@@ -379,8 +394,7 @@ export const ChronicleRuntime: any = {
     showToast(`已切换为 /players ${nextPp} (${nextPp}PP) 难度模拟`, 'gold'); renderAll();
   },
   isTerrorZoneUnlockedForSlot(slotArg?: any) {
-    const s = slotArg || this.getActiveSlot();
-    return Boolean(s && (s.clearedDifficulties || []).includes(s?.difficulty || 'normal'));
+    return isTerrorZoneUnlockedForSlotV42(slotArg || this.getActiveSlot());
   },
   rotateTerrorZoneAct(manual = true) {
     if (manual && !this.isTerrorZoneUnlockedForSlot()) { showToast('需先击败当前难度 D15【毁灭之王·巴尔】方可解锁恐怖地带轮换！', 'warn'); return; }
@@ -430,10 +444,48 @@ export const ChronicleRuntime: any = {
   depositBagToSharedStash() { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(); },
   extractAtWaypointOrCamp() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); sl._manualCampHold = true; sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   triggerEmergencyTownPortal() { this.extractAtWaypointOrCamp(); },
-  advanceToDagNode(nodeId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
-  selectDirectWaypoint(wpId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'waypoint'; sl.activeWaypointId = wpId; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
-  setBattleTrackMode(mode: 'expedition' | 'waypoint') { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.battleTrackMode = mode; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
-  switchSlotDifficulty(diff: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.difficulty = diff; void syncV41HeroProgressionFromHostSlotV4(sl); sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff); sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  advanceToDagNode(nodeId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  selectDirectWaypoint(wpId: string): boolean {
+    const sl = this.getActiveSlot();
+    if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
+    const unlock = isWaypointUnlockedForSlotV42(sl, wpId, sl.difficulty);
+    if (!unlock.unlocked) { showToast(unlock.reason, 'warn'); return false; }
+    sl._manualCampHold = false; sl.battleTrackMode = 'waypoint'; sl.activeWaypointId = wpId;
+    sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; sl.waveTicks = 0;
+    AutoCruiseCore.wavesClearedInCurrentNode = 0;
+    this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
+    return true;
+  },
+  setBattleTrackMode(mode: 'expedition' | 'waypoint'): boolean {
+    const sl = this.getActiveSlot();
+    if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
+    if (mode === 'waypoint') {
+      const curId = String(sl.activeWaypointId || '');
+      let targetId = isWaypointUnlockedForSlotV42(sl, curId, sl.difficulty).unlocked ? curId : '';
+      if (!targetId) {
+        const acts = resolveUnlockedActsForSlotV42(sl, sl.difficulty);
+        targetId = WAYPOINT_HUNT_ZONES_V42.find((w) => acts.includes(w.act))?.waypointId || '';
+      }
+      if (!targetId) { showToast('当前难度尚未解锁任何古路点，请先击败首幕守关魔神。', 'warn'); return false; }
+      sl.activeWaypointId = targetId; sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1;
+    }
+    sl.battleTrackMode = mode; sl.waveTicks = 0; AutoCruiseCore.wavesClearedInCurrentNode = 0;
+    this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
+    return true;
+  },
+  switchSlotDifficulty(diff: string) {
+    const sl = this.getActiveSlot();
+    if (sl && !sl.isStandbyPreview) {
+      sl.difficulty = diff; sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
+      if (sl.battleTrackMode === 'waypoint' && !isWaypointUnlockedForSlotV42(sl, String(sl.activeWaypointId || ''), diff).unlocked) {
+        sl.battleTrackMode = 'expedition';
+      }
+      void syncV41HeroProgressionFromHostSlotV4(sl);
+      sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff);
+      sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); this.syncLedgerScopesAndSave();
+    }
+    renderAll();
+  },
   settleDefeat(killerName = '深渊精英重击') {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;

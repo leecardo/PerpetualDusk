@@ -10,6 +10,7 @@ export * from './zoneEcologyAndRealmsV42.js';
 export * from './materialLedgerAndDropsV42.js';
 export * from './paymentQuotesAndEmbersV42.js';
 export * from './materialCrossStoreTxV42.js';
+export * from './onlineWaveSettlementV42.js';
 export * from './shellChronicleStateSyncV4.js';
 export * from './shellLiveActionsV4.js';
 export * from './shellStage7And8FacadeV4.js';

@@ -20,6 +20,9 @@ import {
   getUsedSocketCount,
   isItemIndestructible,
 } from '../../items/itemFactory.js';
+import {
+  getLiveEnemyConvictionStripV42,
+} from './shellLiveDefenseAndPotionsV4.js';
 import { getUiHooks, pushLog, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 
@@ -90,7 +93,7 @@ export const Stage7Runtime: any = {
     this.initStage7();
   },
   applyHeroStatusModifiers() {},
-  getActiveEnemyConvictionStrip() { return 0; },
+  getActiveEnemyConvictionStrip() { return getLiveEnemyConvictionStripV42(Game.combat); },
   canOpenSecretCowLevel() {
     const cr = _hostBridge.getChronicle();
     const sl = cr?.getActiveSlot?.();

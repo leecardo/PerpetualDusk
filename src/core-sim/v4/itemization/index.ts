@@ -8,6 +8,7 @@ export * from './gemsAndJewelsV41.js';
 export * from './relicSatchelAndSunderV41.js';
 export * from './socketAndRelicIntentsV41.js';
 export * from './stashAndCombatIntentsV41.js';
+export * from './waveRewardsV41.js';
 export * from './runesV41.js';
 export * from './runewordsV41.js';
 export * from './uniquesC1ToC4V41.js';

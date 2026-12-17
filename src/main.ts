@@ -84,6 +84,7 @@ const v41LiveSession = new CoreSim.V41LiveSession({
   },
 });
 CoreSim.registerActiveV41SessionForHostV4(v41LiveSession);
+CoreSim.registerActiveV41StorageAdapterForHostV4(platformV41Storage);
 
 UiShell.wireFourLayerPorts();
 
