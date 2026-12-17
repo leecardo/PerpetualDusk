@@ -371,10 +371,38 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   console.log('[M13] Live counterattack curses, DoTs, auras, thorns, mana burn, regen, cleanse, checkpoint & wave cleanup OK');
 }
 
+function testCampaignPacingCompatibility(api) {
+  const streams = api.createRngStreamsV4(420610);
+  for (const difficulty of ['normal', 'nightmare', 'hell']) {
+    const wave = api.spawnExpeditionWaveV42({ act: 3, depth: 9, areaLevel: 55, isBossNode: true, difficulty, streams });
+    const baseHp = 38 + 55 * 22 + Math.pow(55, 1.52) * 3.6;
+    const baseAtk = 2 + 55 * 1.25 + Math.pow(55, 1.18) * 0.35;
+    for (const [i, unit] of wave.uiEnemies.entries()) {
+      const tpl = api.getMonsterTemplateByIdV42(unit.monsterId);
+      assert.equal(unit.maxHp, Math.round(baseHp * (unit.isBoss ? 3.2 : 1)), 'Campaign HP must retain its pre-ecology rank baseline');
+      const frames = unit.isBoss ? Math.min(tpl.baseF, 20) : tpl.baseF;
+      const targetChance = tpl.snipeProb ? 1 - 0.72 * (1 - tpl.snipeProb) : 0.28;
+      const legacyFrames = unit.isBoss ? 24 : 29 + (i % 3) * 2;
+      const expectedAtk = Math.round(baseAtk * tpl.dmgM * (unit.isBoss ? 1.65 : 1) * frames / legacyFrames * 0.28 / targetChance * 0.8);
+      assert.equal(unit.atkDmg, expectedAtk, 'Campaign ecology cadence and sniping must share the legacy pressure budget');
+      assert.equal(unit.totalF, frames, 'Do not slow down ecology attacks to hide pressure regressions');
+      assert.equal(wave.v4Enemies[i].attackDamage, unit.atkDmg);
+    }
+    const boss = wave.uiEnemies[0];
+    assert.equal(boss.resProfile.light, difficulty === 'hell' ? 75 : 38, 'Campaign positive boss resistances scale before Hell');
+    const waypoint = api.spawnWaypointWaveV42({ waypointId: 'wp_a3_mephisto', difficulty, heroLevel: 55, waveNumber: 5, streams });
+    const waypointBoss = waypoint.uiEnemies.find(u => u.isBoss);
+    assert.equal(waypointBoss.resProfile.light, difficulty === 'normal' ? 70 : 75, 'Waypoint resistance profile must not change');
+  }
+  const andy = api.spawnExpeditionWaveV42({ act: 1, depth: 3, areaLevel: 10, isBossNode: true, difficulty: 'normal', streams });
+  assert.equal(andy.uiEnemies[0].resProfile.fire, -50, 'Campaign scaling must preserve boss weaknesses');
+  console.log('[Campaign] Legacy HP/pressure budget, ecology cadence and difficulty-scaled boss profiles OK');
+}
 try {
   const api = loadBundle();
   testM14FiveWaveLoopAndDeterminism(api);
   testM04ImmunityAndPureSingleElementCampaign(api);
+  testCampaignPacingCompatibility(api);
   testM07XpAndTormentScaling(api);
   testM13LiveDefenseCounterStatusIntegration(api);
   console.log('=== v4.2.0.6 Five-Wave Loop & Combat Suite PASSED (M04/M07/M13/M14) ===');

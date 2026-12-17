@@ -374,17 +374,17 @@ function measureDelta(before, after, seconds, xpTotal) {
 export async function auditLiveVsOfflineEconomy(m) {
   await m.waitForV41SettlementDrainV4();
   const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(x => x.masteryId === '1A');
-  const fresh = () => createScenarioFixture(m, { pm, branch: 'L', tier: 'unique', mode: 'waves', seed: BALANCE_SEEDS[0] });
+  const fresh = () => createScenarioFixture(m, { pm, branch: 'L', tier: 'unique', mode: 'waves', seed: BALANCE_SEEDS[0], level: 55 });
   const live = fresh();
   const before = live.v41.getSession();
   const initialXp = live.slot.xp ?? 0;
   const initialLevel = live.slot.level;
   let frames = 0;
   while (live.v41.getSession().claimWatermark - before.claimWatermark < 100 && frames < 40000) {
-    const xp = live.slot.xp;
     m.stepLiveCombatTickV4(live.chronicle, live.runtime);
     frames++;
-    if (xp !== live.slot.xp) await m.waitForV41SettlementDrainV4();
+    // M07 can award zero XP; drain every frame so committed-wave sampling cannot overshoot.
+    await m.waitForV41SettlementDrainV4();
   }
   await m.waitForV41SettlementDrainV4();
   const after = live.v41.getSession();

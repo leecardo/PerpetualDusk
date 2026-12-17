@@ -208,9 +208,14 @@ function buildSingleWaveUnitV42(params: {
     affixSpeedMult *= def.speed;
   }
 
-  const hp = Math.max(1, Math.round(params.baseHp * tpl.hpM * (bp.isBoss ? 3.2 : bp.isElite ? 1.75 : 1.0)));
-  const atk = Math.max(1, Math.round(params.baseAtk * tpl.dmgM * (bp.isBoss ? 1.65 : bp.isElite ? 1.25 : 1.0) * affixPhysMult));
-  const totalF = calcMonsterAttackFramesV42(bp.isBoss ? Math.min(tpl.baseF, 20) : tpl.baseF, params.oath.speedBonus, affixSpeedMult);
+  const hp = Math.max(1, Math.round(params.baseHp * (params.sourceKind === 'waypoint' ? tpl.hpM : 1) * (bp.isBoss ? 3.2 : bp.isElite ? 1.75 : 1.0)));
+  const baseFrames = bp.isBoss ? Math.min(tpl.baseF, 20) : tpl.baseF;
+  const legacyFrames = bp.isBoss ? 24 : bp.isElite ? 26 : 29 + (i % 3) * 2;
+  const heroTargetChance = tpl.snipeProb ? 1 - 0.72 * (1 - tpl.snipeProb) : 0.28;
+  // Normalize campaign cadence/targeting; reserve 20% of the legacy hit budget for new affixes and DoTs.
+  const campaignDamageScale = params.sourceKind === 'expedition' ? baseFrames / legacyFrames * 0.28 / heroTargetChance * 0.8 : 1;
+  const atk = Math.max(1, Math.round(params.baseAtk * tpl.dmgM * (bp.isBoss ? 1.65 : bp.isElite ? 1.25 : 1.0) * affixPhysMult * campaignDamageScale));
+  const totalF = calcMonsterAttackFramesV42(baseFrames, params.oath.speedBonus, affixSpeedMult);
   const uid = `mob_w${params.waveSeq}_${i}`;
   const lvl = bp.isBoss ? params.mlvl + 2 : bp.isElite ? params.mlvl + 1 : params.mlvl;
   const roleOffset = bp.isBoss ? 0 : (MONSTER_ROLE_META_V42[tpl.role]?.stageXOffset ?? 0);

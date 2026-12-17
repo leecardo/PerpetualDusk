@@ -305,7 +305,10 @@ export function resolveMonsterResistancesV42(input: ResolveMonsterResistancesInp
     const cap = input.difficulty === 'normal' ? 70 : 88;
     const eliteBonus = input.identity === 'normal' ? 0 : 10;
     const vals = V4_ELEMENTS.map((el) => {
-      const baseVal = input.bossBaseOverrides?.[el] ?? (base + (input.resDelta[el] ?? 0) + eliteBonus);
+      const override = input.bossBaseOverrides?.[el];
+      // Campaign bosses reserve their full positive resistance profile for Hell.
+      const bossResistance = override !== undefined && override > 0 && input.sourceKind === 'expedition' ? Math.round(override * 0.5) : override;
+      const baseVal = bossResistance ?? (base + (input.resDelta[el] ?? 0) + eliteBonus);
       return clampNumV42(baseVal + affixRes[el] + (dynRes[el] ?? 0), -50, cap);
     });
     return buildResistanceResultV42(vals, Object.freeze([]), input.streams);

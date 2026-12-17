@@ -153,6 +153,8 @@ export function createScenarioFixture(m, cfg) {
   m.bindV41SessionAccessorForLiveWorldV4(() => v41);
 
   const slot = buildShellSlotForMastery(m, pm, branch, level, difficulty, gambitPreset, realm);
+  // Synthetic benchmark nodes have no waypoint ID; do not silently benchmark the default Crypt.
+  slot.battleTrackMode = 'expedition';
   const gambits = m.buildDefaultGambitsForMastery(meta.primaryMastery);
   const c = createFreshCombatState(m, gambits, gambitPreset);
 
