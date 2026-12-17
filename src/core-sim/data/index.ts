@@ -23,6 +23,7 @@ import {
 } from './v41ItemizationCompatExports';
 import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
 import { getDualClassTitleV4 } from '../v4/hostSession/shellMasteryProjectionV4';
+import { WAYPOINT_HUNT_ZONES_V42 } from '../v4/hostSession/waypointAndRealmCatalogV42';
 import { DUAL_CLASS_TITLES, KEYSTONE_MAP, MASTERY_DEFS } from './v4MasteryCompatExports';
 
 export const BASES: Record<string, any> = basesJson.BASES;
@@ -312,7 +313,7 @@ export const STAT_LABELS: Record<string, string> = affixesJson.STAT_LABELS;
 export const AFFIX_POOL: any[] = affixesJson.AFFIX_POOL;
 export const ATLAS_NODES: any[] = affixesJson.ATLAS_NODES;
 export const DIFFICULTY_TIERS: Record<string, any> = affixesJson.DIFFICULTY_TIERS;
-export const WAYPOINT_HUNT_ZONES: any[] = affixesJson.WAYPOINT_HUNT_ZONES;
+export const WAYPOINT_HUNT_ZONES: any[] = WAYPOINT_HUNT_ZONES_V42 as unknown as any[];
 
 export const MERC_ARCHETYPES: Record<string, any> = mercenariesJson;
 

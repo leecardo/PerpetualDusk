@@ -3,7 +3,13 @@
  * Deterministic seed generator & logical clock (zero Math.random / Date.now / DOM).
  */
 
-import { DIFFICULTY_TIERS, MASTERY_DEFS, WAYPOINT_HUNT_ZONES } from '../../data/index.js';
+import { DIFFICULTY_TIERS, MASTERY_DEFS } from '../../data/index.js';
+import {
+  getWaypointBaseLevelV42,
+  getWaypointByIdV42,
+  normalizeWaypointDifficultyV42,
+  WAYPOINT_HUNT_ZONES_V42,
+} from './waypointAndRealmCatalogV42.js';
 import {
   buildDefaultGambitsForMastery,
   ensureSlotDifficultyFields,
@@ -449,17 +455,24 @@ export function calcLevelXpEfficiencyV4(cLvl: number, mLvl: number): number {
 export function buildVirtualWaypointNodeV4(sl: any): any {
   const diffSpec = ensureSlotDifficultyFields(sl);
   const wpInfo = ensureSlotWaypointFields(sl);
-  const wp = WAYPOINT_HUNT_ZONES.find((w) => w.id === sl.activeWaypointId)
-    || WAYPOINT_HUNT_ZONES.find((w) => wpInfo.unlockedActs.includes(w.act))
-    || WAYPOINT_HUNT_ZONES[0];
-  const lvl = Math.max(1, Math.round(diffSpec.lvlBase + wp.depth * diffSpec.lvlStep));
+  const wp = getWaypointByIdV42(sl?.activeWaypointId)
+    || WAYPOINT_HUNT_ZONES_V42.find((w) => wpInfo.unlockedActs.includes(w.act))
+    || WAYPOINT_HUNT_ZONES_V42[0];
+  const diff = normalizeWaypointDifficultyV42(diffSpec?.id ?? sl?.difficulty);
+  const lvl = getWaypointBaseLevelV42(wp, diff);
   return {
-    nodeId: wp.id,
+    nodeId: wp.waypointId,
+    waypointId: wp.waypointId,
     depth: wp.depth,
     act: wp.act,
-    type: wp.type || 'waypoint',
-    name: wp.name,
+    type: wp.type,
+    name: wp.label,
     lvl,
+    stageKey: wp.stageKey,
+    noImmuneElements: wp.noImmuneElements,
+    monsterIds: wp.monsterIds,
+    namedMiCatalogIds: wp.namedMiCatalogIds,
+    xpMult: wp.xpMult,
     mod: wp.mod,
     nextNodeIds: [],
     cleared: true,

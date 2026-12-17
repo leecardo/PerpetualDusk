@@ -4,6 +4,7 @@ export * from './shellMasteryProjectionV4.js';
 export * from './shellArchiveCodecV4.js';
 export * from './shellLeaseRuntimeHooksV4.js';
 export * from './shellDagAndSlotsV4.js';
+export * from './waypointAndRealmCatalogV42.js';
 export * from './shellChronicleStateSyncV4.js';
 export * from './shellLiveActionsV4.js';
 export * from './shellStage7And8FacadeV4.js';
