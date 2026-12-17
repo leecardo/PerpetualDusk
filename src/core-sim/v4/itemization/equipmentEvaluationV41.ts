@@ -1,6 +1,7 @@
 /** Read-only, build-aware equipment comparison using the shared wear and combat math. */
 import type { EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
+import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/actionBases.js';
 import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
@@ -76,6 +77,7 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     const resolved = plan.resolvedSlots?.[slot];
     if (!resolved || !pools.slotUnlocked[slot]) continue;
     const skill = resolved.skill;
+    if (skill.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) continue;
     const components = skill.components.map((c) => ({ ...c, nativeSpellElement: c.nativeElement,
       effectiveSkillLevel: pools.effectiveSlotLevels[slot],
       addedFlatDamage: c.baseKind === 'S' ? snap.spellAddedFlat : undefined,
@@ -146,7 +148,9 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       const gain = (Math.sqrt(Math.max(1, after.damagePerSecond) / Math.max(1, before.damagePerSecond)
         * after.effectiveLife / Math.max(1, before.effectiveLife)) - 1) * 100;
       if (gain > best.gain) best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct,
-        upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 };
+        upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 &&
+          compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+            hasCompanionOrMercenaryConfigured: true }).readiness === 'runnable' };
     }
     cache.set(item, best);
     return best;

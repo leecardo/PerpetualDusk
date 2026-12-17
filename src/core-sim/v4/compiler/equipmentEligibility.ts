@@ -197,5 +197,9 @@ export function checkActionBaseLoadoutReadyV4(
   if (actionTags.includes('throwing') && !THROWING_CATEGORIES.has(loadout.mainHand.category)) {
     return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_THROWING_WEAPON', remediation: '投掷动作需要投枪/飞刀/飞斧底材（长矛近战不可替代投枪弹体；见 N-ACQ-THROWING-SET）' };
   }
+  if (actionTags.includes('ranged') && !actionTags.includes('throwing') &&
+      !['bow', 'heavy_crossbow', 'hand_crossbow'].includes(loadout.mainHand.category)) {
+    return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_BOW_OR_CROSSBOW', remediation: '箭术动作需要主手装备弓、重弩或手弩；可穿戴其他武器，但不能用其释放箭术技能' };
+  }
   return null;
 }

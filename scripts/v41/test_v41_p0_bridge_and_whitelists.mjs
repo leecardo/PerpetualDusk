@@ -4,6 +4,7 @@
  * 6-Element Independent Penetration, Defense/Summon/Construct Mechanisms & Class Skill Whitelists.
  */
 
+import { withActionTestLoadout } from './action_test_loadout.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -271,7 +272,7 @@ async function verifyElementMatrix(url) {
       for (const [spec, edges] of [[build, []], [build, [gear]], [dual, []], [dual, [gear]]]) {
         const hit = (mod, inc) => mod.computeV41AwareHeroSkillHitV4({ sess:{ build:spec }, sl:null, heroSt:{},
           kit:{ isCaster:!isSpell }, skKey, targetEnemy:{ rawLightRes:0 }, isAoe:false,
-          snap:{ ...snap, stage2Conversions:edges, globalIncByElement:elements.map(e => Number(e === inc)) } });
+          snap:{ ...withActionTestLoadout(snap, m.masteryId), stage2Conversions:edges, globalIncByElement:elements.map(e => Number(e === inc)) } });
         const plain = hit(base);
         const deltas = elements.map((e, i) => hit(boosts[i], e) - plain);
         const total = deltas.reduce((a, b) => a + b, 0);

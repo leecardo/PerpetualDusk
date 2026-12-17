@@ -79,11 +79,11 @@ export function escHtmlV41(raw: unknown): string {
 }
 
 export function rarityTextClassV41(rarity: string): string {
-  if (rarity === 'unique') return 'q-unique text-amber-300';
+  if (rarity === 'unique') return 'q-unique';
   if (rarity === 'set' || rarity === 'monster_infrequent') return 'q-set text-emerald-300';
   if (rarity === 'runeword') return 'text-amber-400';
   if (rarity === 'crafted') return 'text-orange-300';
-  if (rarity === 'rare') return 'q-rare text-yellow-200';
+  if (rarity === 'rare') return 'q-rare';
   if (rarity === 'magic') return 'q-magic text-sky-300';
   return 'text-stone-200';
 }
@@ -231,6 +231,11 @@ export function formatSocketSummaryZhV41(sockets: readonly SocketSlotStateV41[],
   return `${sockets.length}/${maxSockets}孔 [${parts.join(' · ')}]`;
 }
 
+const WEAPON_TYPES_ZH: Readonly<Record<string, string>> = {
+  one_hand_sword: '剑', one_hand_axe: '斧', one_hand_mace: '锤', scepter: '权杖', dagger: '匕首', claw: '拳爪', wand: '法杖',
+  two_hand_sword: '巨剑', two_hand_axe: '巨斧', two_hand_mace: '战槌', polearm: '长柄', spear_melee: '长矛', staff: '长杖',
+  bow: '弓', heavy_crossbow: '重弩', hand_crossbow: '手弩', javelin: '投枪', throwing_knife: '飞刀', throwing_axe: '飞斧',
+};
 export function formatCompactItemSubtitleZhV41(it: EquipmentInstanceV41): string {
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const rar = RARITY_LABELS_ZH_V41[it.rarity] ?? it.rarity;
@@ -242,22 +247,26 @@ export function formatCompactItemSubtitleZhV41(it: EquipmentInstanceV41): string
       : '装备';
   const effReqLv = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41).effectiveReqLevel;
   const fp = it.corrupted ? '瓦尔封死' : `潜能 ${it.remainingFp}/${it.maxInitialFp}`;
-  return `${rar} · ${tier}${slotZh} · 需Lv.${effReqLv} · ${fp}`;
+  const weapon = base?.actionBaseKind === 'W'
+    ? ` · ${base.twoHanded ? '双手' : '单手'}${WEAPON_TYPES_ZH[base.category] ?? base.label}${base.category === 'bow' || base.category === 'heavy_crossbow' ? '（可配箭袋）' : ''}` : '';
+  return `${rar} · ${tier}${slotZh}${weapon} · 需Lv.${effReqLv} · ${fp}`;
 }
 
 export function renderFullItemTooltipHtmlV41(
   it: EquipmentInstanceV41,
   activeSetCounts: Readonly<Record<string, number>> = {},
+  wear?: import('../../core-sim').SlotWearDiagnosticV41<string>,
 ): string {
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const catEntry = getEndgameCatalogEntryByIdV41(it.catalogRefId);
   const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41);
-  const { effectiveReqStats: req } = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41);
-  const reqParts = [`物品等级 ${it.itemLevel}`];
-  if (req.str) reqParts.push(`需力量 ${req.str}`);
-  if (req.dex) reqParts.push(`需敏捷 ${req.dex}`);
-  if (req.vit) reqParts.push(`需体力 ${req.vit}`);
-  if (req.ene) reqParts.push(`需精力 ${req.ene}`);
+  const { effectiveReqStats: req, effectiveReqLevel } = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41);
+  const requirement = (label: string, need: number, missing = 0) =>
+    `<span class="${missing > 0 ? 'text-red-300 font-semibold' : 'text-stone-400'}">${label} ${need}${missing > 0 ? `（还差 ${missing}）` : ''}</span>`;
+  const reqParts = [escHtmlV41(`物品等级 ${it.itemLevel}`), requirement('需等级', effectiveReqLevel, wear?.missingLevel)];
+  for (const [key, label] of [['str', '力量'], ['dex', '敏捷'], ['vit', '体力'], ['ene', '精力']] as const) {
+    if (req[key]) reqParts.push(requirement(`需${label}`, req[key], wear?.missingStats[key]));
+  }
 
   const baseCarrierLines: string[] = [];
   if (base && base.basePhys > 0) baseCarrierLines.push(`基础物理伤害：${base.basePhys} (${base.baseFrames} 帧动作基底)`);
@@ -320,7 +329,7 @@ export function renderFullItemTooltipHtmlV41(
       <div class="min-w-0 flex-1 space-y-0.5">
         <div class="font-bold text-sm ${rarityTextClassV41(it.rarity)}">${it.locked ? '🔒 ' : ''}${escHtmlV41(title)}</div>
         <div class="text-[11px] text-[#b8a78c]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
-        <div class="text-[11px] text-stone-400">${escHtmlV41(reqParts.join(' · '))}</div>
+        <div class="text-[11px] text-stone-400">${reqParts.join(' · ')}</div>
       </div>
     </div>
     ${baseCarrierLines.length > 0 ? `<div class="text-[#e6d5b8]">${baseCarrierLines.map(escHtmlV41).join(' ｜ ')}</div>` : ''}

@@ -16,6 +16,7 @@ import {
   type V41SessionState,
 } from '../itemization/index.js';
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
+import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
@@ -362,7 +363,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const plan = compileBuildV4({ build: syncedBuild, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
   const components = plan.resolvedSlots?.[slot].skill.components;
-  if (!components?.length) return 0;
+  if (!components?.length || components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) return 0;
   const convertedVec: MutableVec6 = [0, 0, 0, 0, 0, 0];
   for (const component of components) {
     const base = buildIsolatedCarrierVectorV41(snap, component, lvl);

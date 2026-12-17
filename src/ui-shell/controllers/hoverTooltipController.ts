@@ -1,3 +1,4 @@
+import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 /**
  * Global Diablo II Floating Detail Hover Tooltip (`src/ui-shell/controllers/hoverTooltipController.ts`)
  * Renders viewport-clamped floating item/relic/charm/jewel/rune/runeword detail cards across:
@@ -616,7 +617,7 @@ function buildV41OwnedItemTooltipHtml(itemUid: string): string {
       <span>位置：${escHtmlV41(locBadge)}</span>
       <span>物等 Lv.${item.itemLevel} · 点击卡片可在左侧操作</span>
     </div>
-    ${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts)}
+    ${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, location === 'merc' ? 'merc' : 'hero'))}
     ${cmpHtml}
   </div>`;
 }

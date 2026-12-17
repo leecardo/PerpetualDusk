@@ -15,9 +15,9 @@
   --ruin-bone: #ece3d3;
   --ruin-ash: #b6aa97;
   /* 战利品掉落专属高辨识品质色（平时克制，出货惊艳） */
-  --d2-unique: #cbb474;
+  --d2-unique: #c48c62;
   --d2-set: #28c766;
-  --d2-rare: #e0c35a;
+  --d2-rare: #ffe34d;
   --d2-magic: #6e98dc;
   --d2-craft: #e87e35;
   --d2-eth: #9da3ae;
@@ -179,7 +179,7 @@ html[data-ui-theme="text_gothic"] {
   --ruin-slate: #121216;
   --ruin-iron: #2b2930;
   --ruin-bone: #dedad2;
-  --d2-unique: #C7B377;
+  --d2-unique: #c48c62;
 }
 html[data-ui-theme="text_gothic"] body {
   background-color: #0B0B0D;
@@ -215,7 +215,7 @@ html[data-ui-theme="fc_8bit"] {
   --ruin-slate: #06060c;
   --ruin-iron: #f0f0e8;
   --ruin-bone: #f8f8f2;
-  --d2-unique: #ffd84d;
+  --d2-unique: #e0a070;
   --d2-set: #38ff6c;
   --d2-rare: #fff033;
   --d2-magic: #58adff;
@@ -297,7 +297,7 @@ html[data-ui-theme="hd2d_diorama"] {
   --ruin-slate: #19130e;
   --ruin-iron: #463727;
   --ruin-bone: #eae0cc;
-  --d2-unique: #dfbe78;
+  --d2-unique: #c48c62;
 }
 html[data-ui-theme="hd2d_diorama"] body {
   background-color: #100c09;

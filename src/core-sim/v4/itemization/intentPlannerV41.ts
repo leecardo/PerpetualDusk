@@ -35,6 +35,7 @@ import {
 import {
   applyBuyVendorBaseIntentV41,
   BAG_CAPACITY_V41,
+  STASH_CAPACITY_V41,
   applyClaimExpeditionDropIntentV41,
   applyEquipMercItemIntentV41,
   applyStashOrCombatIntentV41,
@@ -318,7 +319,8 @@ function applyIntentToClonedSession(
         delete equippedBySlot[extra];
       }
     }
-    if (!fromStash && remaining.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
+    const capacity = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
+    if (remaining.length > Math.max(capacity, source.length)) return { errorCode: fromStash ? 'STASH_CAPACITY_FULL' : 'BAG_CAPACITY_FULL' };
     const container = fromStash ? { stash: remaining } : { inventory: remaining };
     return { next: { ...cur, ...container, equippedBySlot } };
   }

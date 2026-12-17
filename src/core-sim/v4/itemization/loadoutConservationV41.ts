@@ -8,6 +8,7 @@ import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { tacticalFloorV41 } from './combatEffectsV41.js';
 
 export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: CompiledLoadoutSnapshotV41): void {
+  world.equipmentLoadout = snapshot.compilerLoadout;
   const h = world.hero;
   h.combatEffects = snapshot.combatEffects;
   h.manaTacticalFloor = Math.max(h.skillManaFloor ?? 0, tacticalFloorV41(Math.max(0, h.maxMana - h.reservedMana), h.combatEffects));

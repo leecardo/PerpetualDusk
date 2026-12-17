@@ -24,6 +24,44 @@ async function checkStage(display, mobile, inject) {
     await new Promise(r => setTimeout(r, 25));
   }
   for (const g of groups) check(Object.keys(cache[g]).length === Object.keys(raws[g]).length, `missing ${g}`);
+  const heroes = ['storm_sorcery', 'zealot_penitent', 'holy_crusader', 'valkyrie_ranger',
+    'necrotic_artifice', 'shadow_assassin', 'horadric_arcanist', 'primal_druid',
+    'druid_werebear', 'druid_werewolf', 'druid_beastmaster_8c', 'assassin_martial_6b',
+    'valkyrie_javazon', 'crusader_zeal_sword', 'zealot_berserker_2h', 'zealot_colossus_4c'];
+  for (const [bank, fc] of [['hd2d_units', false], ['fc8_units', true]]) {
+    for (const key of heroes) {
+      check(raws[bank][key], `missing hero source ${bank}/${key}`);
+      const sprite = s.getUnitSprite({ team: 'hero', spriteKey: key }, fc);
+      check(sprite === cache[bank][key], `hero ready ${bank}/${key}`);
+      const corrected = bank === 'hd2d_units' && key === 'primal_druid';
+      check((sprite.img instanceof HTMLCanvasElement) === corrected, `source facing ${bank}/${key}`);
+      let rendered = false;
+      const drawHero = ctx.drawImage.bind(ctx);
+      ctx.drawImage = (image, ...args) => { if (image === sprite.img) rendered = true; drawHero(image, ...args); };
+      const unit = { id: 'sorc', kind: 'sorc', team: 'ally', spriteKey: key, phase: 'idle', scale: 1, hideOverheadBars: true, x: 3, lane: 1 };
+      s.tier = fc ? 'fc_8bit' : 'hd2d_diorama';
+      s.drawPaperStandee(ctx, unit, { sx: 100, sy: 120, sc: 1 });
+      check(rendered, `actual hero sprite drawn ${bank}/${key}`);
+      if (!fc) {
+        rendered = false;
+        s.frameLights = [];
+        s.drawHd2dLitUnit(ctx, ctx, unit, { sx: 100, sy: 120, sc: 1 });
+        check(rendered, `lit hero sprite drawn ${bank}/${key}`);
+      }
+      ctx.drawImage = drawHero;
+    }
+  }
+  const original = await new Promise((resolve, reject) => {
+    const img = new Image(); img.onload = () => resolve(img); img.onerror = reject;
+    img.src = raws.hd2d_units.primal_druid.uri;
+  });
+  const probe = document.createElement('canvas');
+  probe.width = original.naturalWidth; probe.height = original.naturalHeight;
+  const pixels = probe.getContext('2d');
+  pixels.translate(probe.width, 0); pixels.scale(-1, 1); pixels.drawImage(original, 0, 0);
+  const expected = pixels.getImageData(0, 0, probe.width, probe.height).data;
+  const actual = cache.hd2d_units.primal_druid.img.getContext('2d').getImageData(0, 0, probe.width, probe.height).data;
+  check(actual.length === expected.length && actual.every((v, i) => v === expected[i]), 'druid exact horizontal flip');
   const node = Game.mapNodes[Game.currentNodeIndex || 0] = { act: 2, stageKey: display.stageKey };
   const draw = ctx.drawImage.bind(ctx);
   let drawn, drawArgs;
@@ -128,6 +166,8 @@ async function checkStage(display, mobile, inject) {
         const session = PerpetualDuskV4.session;
         session.syncFromShellSlot({ primaryMastery: fc ? 'zealot_penitent' : 'storm_sorcery', level: 30 });
         const world = session.getLiveWorld();
+        // This stage-only fixture has synthetic carriers rather than owned equipment.
+        if (fc) world.equipmentLoadout = { mainHand: { itemId: 'stage-test-sword', slotKind: 'weapon', category: 'one_hand_sword' } };
         const far = Game.combat.enemies.at(-1);
         world.enemies = Game.combat.enemies.map(({ id }, i) => ({
           id, x: 3.2 + Math.floor(i / 3) * 0.55 + (i % 3) * 0.12, y: i % 3,

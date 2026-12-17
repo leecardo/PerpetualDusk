@@ -77,6 +77,8 @@ import {
   renderV41InlineMiniIconHtml,
 } from './v41IconRenderer';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+import { replaceHtmlPreservingDetails } from './detailsState';
+import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 
 type RightPaneV41 = 'bag' | 'stash' | 'charms' | 'materials';
 type ActorPaneV41 = 'hero' | 'merc';
@@ -430,8 +432,9 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
     compact: false,
   });
 
-  box.innerHTML = `<div class="text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts)}${compareHtml}</div>
-    <div class="pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${actions.join('')}</div>`;
+  const actor = location === 'merc' ? 'merc' : location === 'hero' ? 'hero' : uiState.actor;
+  replaceHtmlPreservingDetails(box, `<div class="text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, actor))}${compareHtml}</div>
+    <div class="pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${actions.join('')}</div>`);
 }
 
 function renderBagOrStashGrid(v41: V41LiveSession): void {
@@ -562,8 +565,8 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                   <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${chkHtml}${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
                   <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
-                <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span>${evaluation.wearable ? '✓ 可穿戴' : '✕ 未达属性或配装要求'}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
-                <details><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>
+                <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span class="${evaluation.wearable ? 'text-stone-400' : 'text-red-300'}">${evaluation.wearable ? '✓ 可穿戴' : '✕ 未达属性或配装要求'}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
+                <details data-detail-key="craft:${escHtmlV41(it.itemUid)}"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>
                   <div class="text-[11px] text-[#b5a388]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
                   <div class="text-[10px] text-amber-200/80">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))} · 剩余锻造潜力 ${it.remainingFp}</div>
                 ${detailAffixes}
@@ -584,7 +587,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
               </div>`;
             })
             .join('');
-    grid.innerHTML = starterBar + cards;
+    replaceHtmlPreservingDetails(grid, starterBar + cards);
   }
 
   const sumStrip = document.getElementById('vaultTrophySummaryStrip');

@@ -53,7 +53,7 @@ function roleSprite(role) {
 }
 
 function imageReady(img) {
-  return img?.complete && img.naturalWidth > 0;
+  return (img?.complete && img.naturalWidth > 0) || (typeof img?.getContext === 'function' && img.width > 0);
 }
 
 function enemySlot(e, idx, count) {
@@ -430,7 +430,23 @@ export const RealStageBridge: any = {
       const srcMap = this.nanoBananaRaw[grp] || {};
       for (const [k, meta] of Object.entries<any>(srcMap)) {
         if (meta && meta.uri) {
-          tasks.push(loadOne(meta.uri, im => { this.imgCache[grp][k] = { img: im, w: meta.w, h: meta.h }; }));
+          tasks.push(loadOne(meta.uri, im => {
+            let img: HTMLImageElement | HTMLCanvasElement = im;
+            // HD 德鲁伊人形原图朝左；加载时统一为朝右，不改战斗与特效方向。
+            if (grp === 'hd2d_units' && k === 'primal_druid') {
+              const canvas = document.createElement('canvas');
+              canvas.width = im.naturalWidth;
+              canvas.height = im.naturalHeight;
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(im, 0, 0);
+                img = canvas;
+              }
+            }
+            this.imgCache[grp][k] = { img, w: meta.w, h: meta.h };
+          }));
         }
       }
     }
@@ -2448,7 +2464,7 @@ export const RealStageBridge: any = {
 
     const useFc8InCamp = (u.hideOverheadBars && this.tier === 'fc_8bit') || this.hd2dSpriteStyle === 'octopath_pixel';
     const sp = this.getUnitSprite(u, useFc8InCamp);
-    if (sp && sp.img && sp.img.complete && sp.img.naturalWidth > 0) {
+    if (imageReady(sp?.img)) {
       const isColossalBoss = !u.hideOverheadBars && Boolean(u.isPrimeBoss || u.isUber);
       const baseTall = u.hideOverheadBars ? (useFc8InCamp ? 54 : 66) : (isColossalBoss ? 114 : (u.isElite ? 82 : 72));
       const maxTallCap = isColossalBoss ? 136 : 104;
@@ -4688,7 +4704,7 @@ export const RealStageBridge: any = {
 
     const useOctoPixel = (this.hd2dSpriteStyle === 'octopath_pixel') || (u.hideOverheadBars && this.tier === 'fc_8bit');
     const sp = this.getUnitSprite(u, useOctoPixel);
-    if (!sp || !sp.img || !sp.img.complete || !sp.img.naturalWidth) {
+    if (!imageReady(sp?.img)) {
       this.drawPaperStandee(sCtx, u, p);
       return null;
     }

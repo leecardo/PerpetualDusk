@@ -47,7 +47,7 @@ const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBas
 };
 
 const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
-  BAG_CAPACITY_FULL: `随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先点击「全部入库」或清理杂物`,
+  BAG_CAPACITY_FULL: `本次操作需要额外背包空位（容量 ${BAG_CAPACITY_V41} 件），请先点击「全部入库」或清理杂物`,
   STASH_CAPACITY_FULL: '共享仓库已达500件，请先清理仓库后继续；已有装备不会自动删除',
   INSUFFICIENT_WALLET: '通货或材料不足，无法执行该操作',
   INSUFFICIENT_GOLD: '金币不足',
@@ -273,7 +273,7 @@ export function renderEquippedComparisonHtmlV41(params: {
       const e = getEquipmentEvaluatorForSessionV41(v41)(item);
       return e.wearable ? `构筑估算：输出 ${e.damageGainPct >= 0 ? '+' : ''}${e.damageGainPct.toFixed(1)}% · 生存 ${e.survivalGainPct >= 0 ? '+' : ''}${e.survivalGainPct.toFixed(1)}%（择优槽位，非实战 DPS）` : '当前属性或配装限制下不可穿戴';
     })()}</div>
-    <details><summary class="cursor-pointer text-[11px] text-stone-400">展开详细构筑收益与属性差值</summary>
+    <details data-detail-key="compare:${escHtmlV41(item.itemUid)}:${params.actor ?? 'hero'}"><summary class="cursor-pointer text-[11px] text-stone-400">展开详细构筑收益与属性差值</summary>
     <div class="text-[11px] font-bold text-amber-200/90">⚖ 与当前在身装备属性对比</div>
     ${rowsHtml}
     <div class="text-[10px] text-stone-500">固定目标估算，非实战 DPS；未模拟完整战术循环、召唤与触发覆盖率。</div></details>
@@ -354,7 +354,8 @@ export async function autoEquipBestFromV41BagSmart(v41: V41LiveSession): Promise
         bestPick = { uid: item.itemUid, slot: result.bestSlot, gain: result.gain };
       }
     }
-    if (!bestPick || !await executeSmartHeroEquipV41(v41, bestPick.uid, bestPick.slot)) break;
+    if (!bestPick) break;
+    if (!await executeSmartHeroEquipV41(v41, bestPick.uid, bestPick.slot)) return equippedCount;
     equippedCount++;
   }
   showToast(equippedCount > 0 ? `⚡ 已按当前构筑攻防收益换装 ${equippedCount} 件（保留锁定装备及符语底材）！`
