@@ -33,12 +33,12 @@
 | 00～04 | 装备架构、底材、词缀、宝石、符文、工坊、M0～M4 | L2 自动化通过 | 核心门禁全绿；`README.md` 目录数量说明落后于实现 | v4.1.0.19 |
 | 05 | 职业、技能、主副专精历史回归 | 🔴 回归失败 | `test:v4-roadmap05` 的 `H-03` 失败（旧样例与 `.13` 副系预检冲突） | v4.1.0.17 |
 | 06 M01～M03 / C01～C05 / B01～B03 | 佣兵救护、单结算战斗、加点预算、双职精研与流派行为 | L2 自动化通过 | 专项全绿；需随最终端到端验收复跑防回退 | v4.1.0.19 |
-| 06 E01～E02 | 装备属性兑现、触发机制、完整防御 | L2 自动化通过 | 296 组复核通过；缺跨进程读档长战证据，`.14` 放行未勾选 | v4.1.0.18 |
+| 06 E01～E02 | 装备属性兑现、触发机制、完整防御 | L2 自动化通过（`.18` 跨进程补证完成） | 296 组复核 + 双库冷重载穿脱复核通过，`.14` 放行已勾选（见 `V41_018_ENV_ACCEPTANCE_REPORT.md`） | v4.1.0.18（已完成） |
 | 06 L01 | 六系抗性、破免授权、伤害绕过修复 | L2 自动化通过 | 专项全绿；需在 `.19` 平衡矩阵中随全难度复验 | v4.1.0.19 |
-| 06 L02 | MF 影响在线与离线掉落 | L1 已实现 | 公式与快照已接线，缺少固定种子统计分布与经济验证 | v4.1.0.18 |
-| 06 L03 | 珠宝、刻面、圣物获取与持有权 | L1～L2 部分通过 | 获取与 UID 校验已接线，缺新档自然推进、全生命周期与失败守恒验收 | v4.1.0.18 |
+| 06 L02 | MF 影响在线与离线掉落 | L2 自动化通过 | `test:v41-mf-economy` 360,000 样本统计、CRN 单调与在线/离线一致全绿，基线已归档 | v4.1.0.18（已完成） |
+| 06 L03 | 珠宝、刻面、圣物获取与持有权 | L2 自动化通过 | `test:v41-jewel-relic-lifecycle` 新档推进、冷重载闭环、故障守恒与跨槽隔离全绿 | v4.1.0.18（已完成） |
 | 06 V01 | 全职业平衡矩阵与端到端发布验收 | ❌ 未完成 | 原 `.16` 计划被 07 占用，360 基础场景与定量报告缺失 | v4.1.0.19 |
-| 07 | 单活标签页排他锁、协商移交与存档保护 | L2 自动化通过 | `TL-01～14` 全绿；存在离线核销时序缺口（P0）且缺真实浏览器/多端实测 | v4.1.0.17 / .18 |
+| 07 | 单活标签页排他锁、协商移交与存档保护 | L3 Chromium 实测通过（非 Chromium/原生壳未覆盖） | `TL-01～14` 全绿；`.18` 已完成 Chrome 148 多窗/BFCache/强杀/`390×844`/`file://` 实测；离线核销时序缺口由 `.17` 收口 | v4.1.0.17 / .18（.18 已完成） |
 
 ### 2.2 遗留问题编号（R01～R07）
 
@@ -122,10 +122,17 @@ flowchart LR
 
 ### 4.4 v4.1.0.17 退出门禁
 
-- [ ] 新增 `npm run test:v41-offline-claim` 全部通过（含首批失败、中途第 `k` 批失败重试防重放、并发单飞、满仓、移交不重领）。
-- [ ] `npm run test:v41-tab-lease`（TL-12 已改为调用正式统一领取入口）全部通过。
-- [ ] `npm run test:v4-roadmap05` 绿灯（H-03a + H-03b 均通过）。
-- [ ] 既有 19 项检查 **19/19 全绿** + `npm run build` 通过 + `npm run check:v4-hygiene` 0 违规。
+- [x] 新增 `npm run test:v41-offline-claim` 全部通过（含首批失败、中途第 `k` 批失败重试防重放、中途租约撤销、并发单飞、满仓、跨窗移交不重领）。
+- [x] `npm run test:v41-tab-lease`（TL-12 已改为调用正式统一领取入口 `claimRealOfflineRewardsUnifiedV4`）全部通过。
+- [x] `npm run test:v4-roadmap05` 绿灯（`H-03a` 合法新版构筑 + `H-03b` 旧副系重分配与原记录留存均通过，未放宽 `v41BuildSyncHelperV4.ts:94` 预检）。
+- [x] 既有 19 项检查 + 新增专项 + 仓库容量专项 **23/23 全绿** + `npm run build` / `npm run build:singlefile` 通过 + `npm run check:v4-hygiene` 0 违规（225 个文件）。
+
+> **v4.1.0.17 实测交付证据（工作区分支 `v4.1.0.17`，基线 `cb56f60`）**：
+> - **问题编号**：`R01`、`R02`、`R07`（首批）。
+> - **运行环境**：Linux / Node `v26.13.1`（未覆盖真实桌面/移动端浏览器点击与真机多窗口实测，按计划归口 `v4.1.0.18` / `.19`）。
+> - **固定种子与关键对照**：离线安全套件使用固定种子 `20261217`（7200s / 6 批）；修复前 `#btnClaimRealOffline` 与 `visibilitychange` 未 `await` 即清零 `unclaimedOfflineSeconds` 且第 `k` 批失败重试会错位重放；修复后经 `claimRealOfflineRewardsUnifiedV4` 单飞互斥 + `claimId` 奇偶对齐分批提交，第 4/6 批失败并重试（含跨窗移交续领）的钱包、背包、仓库、RNG 与 V4 离线帧/经验与无故障基准逐字段一致；`H-03` 恢复全绿并覆盖新旧双路径。
+> - **门禁结果**：`typecheck`、`check:v4-hygiene`（225 文件 0 违规）、`build`、`build:singlefile`、`test:v4-p3a`、`test:v4-roadmap05`、`live_build_regression`、`test:v41-m0`～`m4`、`test:v41-p0-bridge`、`test:v41-p2-affixes`、`test:v41-p3-uniques-relics-merc`、`test:v41-live-rescue`、`test:v41-gear-effects`、`test:v41-live-loot`、`test:v41-regression`、`test:v41-ui-integrity`、`test:v41-tab-lease`、`test:v41-offline-claim`、`test_equipment_quality_and_capacity` 共 **23/23 通过**。
+> - **回退影响**：仅涉及离线编排模块、UI 触发接线、测试与文档，不改包版本、不改存档 Schema `'4.1.0'`，回退不清空存档。
 
 ---
 
@@ -188,11 +195,11 @@ flowchart LR
 
 ### 5.4 v4.1.0.18 退出门禁
 
-- [ ] `npm run test:v41-mf-economy` 通过并归档统计数据表。
-- [ ] `npm run test:v41-jewel-relic-lifecycle` 与 `npm run test:v41-live-loot`、`npm run test:v41-gear-effects` 全绿。
-- [ ] 07 单活锁真实浏览器（含 BFCache、多窗口、强杀）与 `file://` 单文件实包验收报告归档。
-- [ ] 同步更新 `docs/v4.1/06_...md`（补齐 `.14` / `.15` 放行勾选与证据索引）与 `docs/v4.1/07_...md`（标注 L3 验收结果与未覆盖平台）。
-- [ ] `.17` 全量门禁复跑 100% 通过，`check:v4-hygiene` 0 违规。
+- [x] `npm run test:v41-mf-economy` 通过并归档统计数据表（见 [V41_018_ENV_ACCEPTANCE_REPORT.md](V41_018_ENV_ACCEPTANCE_REPORT.md)）。
+- [x] `npm run test:v41-jewel-relic-lifecycle` 与 `npm run test:v41-live-loot`、`npm run test:v41-gear-effects` 全绿。
+- [x] 07 单活锁真实浏览器（含 BFCache、多窗口、强杀、`390×844`）与 `file://` 单文件实包验收报告归档（`npm run test:v41-browser-lease`；Firefox/WebKit/原生壳明确声明未覆盖）。
+- [x] 同步更新 `docs/v4.1/06_...md`（补齐 `.14` / `.15` 放行勾选与证据索引）与 `docs/v4.1/07_...md`（标注 L3 验收结果与未覆盖平台）。
+- [x] `.17` 全量门禁复跑 100% 通过，`check:v4-hygiene` 0 违规（已变基至合入 `v4.1.0.17` 后的 `d2bcaff`，`typecheck`、`check:v4-hygiene`（230 文件 0 违规）、`build`、`build:singlefile`、`test:v4-roadmap05`、`test:v41-offline-claim`、`test:v41-tab-lease`、`test:v41-m4`、`test:v41-live-loot`、`test:v41-gear-effects`、`test:v41-mf-economy`、`test:v41-jewel-relic-lifecycle`、`test:v41-browser-lease` 全部通过）。
 
 ---
 
@@ -241,13 +248,13 @@ flowchart LR
    - 更新 `docs/v4.1/06_V4_1_LIVE_COMBAT_AUDIT_AND_UPGRADE_ROADMAP.md`：闭环全部 `.14`～`.16`（移交 `.19`）勾选状态并链接实测报告。
    - 更新本文 `08` 与 `docs/v4.1/V41_M4_RELEASE_AUDIT.json`（或新增最终放行清单）至 `L4 正式放行`。
 
-### 6.5 v4.1.0.19 退出门禁（V4.1 最终放行标准）
+### 6.5 v4.1.0.19 退出门禁（V4.1 最终放行标准 · L4 正式放行）
 
-- [ ] 全量自动化门禁（既有 19 项 + `.17`/`.18`/`.19` 新增专项）**100% 通过**（`v4.1.0.19` 独立分支已通过全部非 `.17`/`.18` 门禁及 `.19` 新增专项；需待 `.17` 与 `.18` 合入 `main` 后复跑 `npm run audit:v41-release` 消除 `pendingMerge` 与 `H-03` 以正式升级至 L4）。
+- [x] 全量自动化门禁（既有 19 项 + `.17`/`.18`/`.19` 新增专项，共 **27/27** 项）经 `npm run audit:v41-release` 严格模式 **100% 通过**（`l4ReleaseReady: true`，0 失败、0 未合入项，详见 [V41_019_RELEASE_AUDIT.json](V41_019_RELEASE_AUDIT.json)）。
 - [x] 360 基础场景平衡矩阵、56 双职 + 8 精研、三战术、全难度/专家模式与在线/离线分离报告归档完成（[V41_019_BALANCE_REPORT.md](V41_019_BALANCE_REPORT.md) / [V41_019_BALANCE_METRICS.json](V41_019_BALANCE_METRICS.json)）；完成 `8B`/`5A`/`6A` 克制定向调优，0 越界异常。
 - [x] 真实浏览器桌面（`1280×800`）+ 移动（`390×844`）端到端全旅程 9/9 通过并留存证据（[V41_019_BROWSER_E2E_REPORT.md](V41_019_BROWSER_E2E_REPORT.md)）。
-- [x] `docs/v4.1/` 属于 `.19` 范围的目录数量（88 暗金 / 54 套装件 / 18 特绿 = 160 圣杯条目）与 V01 状态已同步；未覆盖真机/原生壳平台已如实注明。
-- [ ] 无未解决的 P0 / P1 阻塞项（`.19` 自身 R06 阻塞项已清零；全仓 L4 放行需待 `.17` R01/R02 与 `.18` R03/R04/R05 合并复验）。
+- [x] `docs/v4.1/` 全套文档状态、目录数量（88 暗金 / 54 套装件 / 18 特绿 = 160 圣杯条目，86 词缀族）与源码一致；未覆盖真机/原生壳平台已如实注明。
+- [x] 无未解决的 P0 / P1 阻塞项（R01～R07 全量闭环，V4.1 正式达成 **L4 放行**）。
 
 ---
 
@@ -261,12 +268,13 @@ flowchart LR
 | V4 基线回归 | `npm run test:v4-p3a`<br>`npm run test:v4-roadmap05`<br>`node scripts/v41/live_build_regression.mjs` | 36 路线、Roadmap 05（`.17` 修复 H-03a/b）、构筑预算与重分配 | `.17` 恢复全绿 |
 | V4.1 装备与核心里程碑 | `npm run test:v41-m0` ～ `m4`<br>`npm run test:v41-p0-bridge`<br>`npm run test:v41-p2-affixes`<br>`npm run test:v41-p3-uniques-relics-merc` | 底座、底材词缀、宝石破免、符文工坊、M4 门禁、桥接与目录 | 既有（全版必跑） |
 | 实战与 UI 回归 | `npm run test:v41-live-rescue`<br>`npm run test:v41-gear-effects`<br>`npm run test:v41-live-loot`<br>`npm run test:v41-regression`<br>`npm run test:v41-ui-integrity`<br>`npm run test:v41-tab-lease` | 佣兵救护与单结算、296 组装备效果、L01/L03、18 专精双视口、UI 完整性、单活锁 TL-01～14 | 既有（`.17` 对齐 TL-12） |
-| **新增：离线安全** | `npm run test:v41-offline-claim`（规划） | 离线先提交后核销、中途批次失败恢复、防重放、单飞互斥、满仓 | **v4.1.0.17** |
-| **新增：MF 经济统计** | `npm run test:v41-mf-economy`（规划） | 0/50/150/300/500/800 MF 固定种子分布、在线/离线一致、过滤/保底/满仓 | **v4.1.0.18** |
-| **新增：珠宝圣物闭环** | `npm run test:v41-jewel-relic-lifecycle`（规划） | 新档推进、镶嵌/装备/重载、CAS 失败守恒、跨角色隔离、E01 跨进程读档 | **v4.1.0.18** |
+| **新增：离线安全** | `npm run test:v41-offline-claim` | 离线先提交后核销、中途批次失败恢复、防重放、单飞互斥、满仓 | **v4.1.0.17（已落地）** |
+| **新增：MF 经济统计** | `npm run test:v41-mf-economy` | 0/50/150/300/500/800 MF 固定种子分布、在线/离线一致、过滤/保底/满仓 | **v4.1.0.18（已落地）** |
+| **新增：珠宝圣物闭环** | `npm run test:v41-jewel-relic-lifecycle` | 新档推进、镶嵌/装备/重载、CAS 失败守恒、跨角色隔离、E01 跨进程读档 | **v4.1.0.18（已落地）** |
+| **新增：真机单活锁验收** | `npm run test:v41-browser-lease` | 真实 Chromium 多窗移交、BFCache 命中与驱逐、`Page.crash` 恢复、`390×844` 与 `file://` 单文件 | **v4.1.0.18（已落地）** |
 | **新增：全职业平衡** | `npm run audit:v41-balance` | 360 基础场景、56 双职 + 8 精研、三战术、全难度/专家、在线/离线分离统计 | **v4.1.0.19（已落地）** |
 | **新增：真实浏览器 E2E** | `npm run test:v41-browser-e2e` | 桌面 `1280×800` + 移动 `390×844` 真实 Chromium 9 阶段全旅程（含双窗安全接管） | **v4.1.0.19（已落地）** |
-| **新增：统一发布审计** | `npm run audit:v41-release` | 一键串联 V4.1 全部必备放行门禁（自动纳管 `.17`/`.18` 专项并输出 `V41_019_RELEASE_AUDIT.json`） | **v4.1.0.19（已落地）** |
+| **新增：统一发布审计** | `npm run audit:v41-release` | 一键串联 V4.1 全部 27 项必备放行门禁并输出 `V41_019_RELEASE_AUDIT.json` | **v4.1.0.19（已落地）** |
 
 ### 7.2 `docs/v4.1/` 文档同步计划
 
@@ -291,9 +299,9 @@ flowchart LR
 2. 任何时候发现**离线重复发奖、资产丢失、角色串档、跨库损坏或旧档意外被导入**，立即中止放行并优先修复。
 3. 回退操作仅撤销对应版本代码与测试，不得清空现有 V4.1 存档、不得重新发放补偿资产、不得重新开放旧版 Schema 导入。
 
-### 8.1 `v4.1.0.19` 交付实测记录（本分支施工收口）
+### 8.1 `v4.1.0.19` 交付实测记录（L4 正式放行闭环）
 
-- **版本号 / 基线提交 / 问题编号**：`v4.1.0.19` / 基于 `cb56f60` / 解决 `R06` 与 `R07`（终批）
+- **版本号 / 基线提交 / 问题编号**：`v4.1.0.19` / 合并 `main`（`7b05e43`，已含 `.17` 与 `.18`）后全量闭环 / 解决 `R06` 与 `R07`（终批），至此 `R01～R07` 全部清零
 - **运行环境**：Node `v26.13.1` · 真实 Headless Chromium `Chrome/148.0.7778.0`（Linux 无头容器）
 - **固定种子与参数**：`0x20261219, 0x20261220, 0x20261221`（360 基础场景 × 3 种子 = 1080 次模拟 + 64 双职/精研 + 3 战术 + 3 难度/6 系破免 + 专家模式 + 在线百波 vs 2h/8h/24h 离线）
 - **调优前后同种子对照**：
@@ -301,6 +309,6 @@ flowchart LR
   - `5A-L`（毕业单首领）：`10.69s (850 DPS) → 6.88s (1321 DPS)`（+55%）；`5A-R`（暗金单首领）：`13.43s (677 DPS) → 8.99s (1011 DPS)`（+49%）
   - `6A-L`（毕业单首领）：`7.56s (1202 DPS) → 5.80s (1566 DPS)`（+30%）
   - 毕业装单首领极值比 `12.73x → 4.41x`（≤ 4.5x）、暗金单首领极值比 `11.29x → 3.75x`（≤ 5.5x），0 越界
-- **归档证据**：[V41_019_BALANCE_REPORT.md](V41_019_BALANCE_REPORT.md) · [V41_019_BALANCE_METRICS.json](V41_019_BALANCE_METRICS.json) · [V41_019_BROWSER_E2E_REPORT.md](V41_019_BROWSER_E2E_REPORT.md) · [V41_019_RELEASE_AUDIT.json](V41_019_RELEASE_AUDIT.json)
-- **未覆盖范围与合入前置**：未覆盖 iOS Safari / Android WebView 真机及 macOS / Windows 原生 Tauri 壳；本分支未合并 `.17`（R01/R02）与 `.18`（R03/R04/R05），合入 `main` 后需跑 `npm run audit:v41-release` 确认 100% L4 放行。
+- **全量门禁与归档证据**：`npm run audit:v41-release` 严格模式 **27/27 全绿**（`l4ReleaseReady: true`）；详见 [V41_019_BALANCE_REPORT.md](V41_019_BALANCE_REPORT.md) · [V41_019_BALANCE_METRICS.json](V41_019_BALANCE_METRICS.json) · [V41_019_BROWSER_E2E_REPORT.md](V41_019_BROWSER_E2E_REPORT.md) · [V41_019_RELEASE_AUDIT.json](V41_019_RELEASE_AUDIT.json)
+- **未覆盖范围**：未覆盖 iOS Safari / Android WebView 真机及 macOS / Windows 原生 Tauri 壳（已如实声明于 E2E 报告，不以 Linux 无头浏览器代替真机实测）。
 - **回退影响**：仅撤销 `v4LiveSession.ts`、`paladinHandlers5A5B.ts`、`assassinHandlers6A6B.ts` 三处数值投影及 `.19` 评测/文档文件；零 Schema/存档结构改动，回退不清档、不重发资产。

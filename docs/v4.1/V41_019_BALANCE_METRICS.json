@@ -1,8 +1,8 @@
 {
   "meta": {
     "version": "v4.1.0.19",
-    "generatedAt": "2026-12-16T15:44:48.292Z",
-    "gitHead": "cb56f60",
+    "generatedAt": "2026-12-17T00:29:39.760Z",
+    "gitHead": "e5dc229",
     "nodeVersion": "v26.13.1",
     "seeds": [
       539365913,
@@ -10,7 +10,7 @@
       539365921
     ],
     "totalBaseScenarios": 360,
-    "elapsedSec": 44.12
+    "elapsedSec": 41.93
   },
   "bounds": {
     "limits": {

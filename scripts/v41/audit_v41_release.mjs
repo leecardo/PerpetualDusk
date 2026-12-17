@@ -38,6 +38,7 @@ const MANDATORY_STEPS = [
   { id: 'v41_offline_claim', scriptKey: 'test:v41-offline-claim', cmd: 'npm run test:v41-offline-claim', source: 'v4.1.0.17' },
   { id: 'v41_mf_economy', scriptKey: 'test:v41-mf-economy', cmd: 'npm run test:v41-mf-economy', source: 'v4.1.0.18' },
   { id: 'v41_jewel_relic_lifecycle', scriptKey: 'test:v41-jewel-relic-lifecycle', cmd: 'npm run test:v41-jewel-relic-lifecycle', source: 'v4.1.0.18' },
+  { id: 'v41_browser_lease', scriptKey: 'test:v41-browser-lease', cmd: 'npm run test:v41-browser-lease', source: 'v4.1.0.18' },
   { id: 'v41_balance', cmd: 'npm run audit:v41-balance', source: 'v4.1.0.19' },
   { id: 'v41_browser_e2e', cmd: 'npm run test:v41-browser-e2e', source: 'v4.1.0.19' },
 ];

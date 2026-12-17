@@ -221,21 +221,20 @@ async function runRescueAndPersistenceStages(cdp, stages) {
       const v41 = window.getRegisteredV41SessionForHostV4() || window.PerpetualDuskV41.session;
       const goldBefore = v41.getSession().wallet.gold;
       cr.unclaimedOfflineSeconds = 3600;
-      const okSettle = await window.settleOfflineSecondsIntoV41V4(3600, cr);
-      const claimRes = window.Stage8Runtime.claimRealOfflineRewards();
-      const secondClaim = window.Stage8Runtime.claimRealOfflineRewards();
+      const claimRes = await window.Stage8Runtime.claimRealOfflineRewards();
+      const secondClaim = await window.Stage8Runtime.claimRealOfflineRewards();
       return {
-        okSettle, claimed: claimRes.claimed, secondClaimed: secondClaim.claimed,
+        claimed: claimRes?.claimed,
+        secondClaimed: secondClaim?.claimed,
         unclaimedLeft: cr.getUnclaimedOfflineSeconds(),
         goldDelta: v41.getSession().wallet.gold - goldBefore,
       };
     `);
-    assert.equal(res.okSettle, true);
-    assert.equal(res.claimed, true);
-    assert.equal(res.secondClaimed, false);
+    assert.equal(res.claimed, true, JSON.stringify(res));
+    assert.equal(res.secondClaimed, false, JSON.stringify(res));
     assert.equal(res.unclaimedLeft, 0);
     assert.ok(res.goldDelta > 0);
-    return `1h 离线单次领奖成功（金币 +${res.goldDelta}，二次领取被拒）`;
+    return `1h 离线统一入口单次领奖成功（金币 +${res.goldDelta}，二次领取被拒）`;
   });
 }
 

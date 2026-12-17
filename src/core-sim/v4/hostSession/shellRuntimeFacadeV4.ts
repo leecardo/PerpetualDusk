@@ -16,6 +16,7 @@ import {
 import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, renderAll, showToast } from '../../ports.js';
 import { depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
+import { bindOfflineClaimHostBridgeV4 } from './v41OfflineClaimCoordinatorV4.js';
 import { Game } from '../../state.js';
 import {
   encodeChronicleArchiveStringV4,
@@ -460,4 +461,8 @@ bindStageFacadeHostBridgeV4({
   getChronicle: () => ChronicleRuntime,
   stepTick: () => stepSingleTick(),
   spawnWave: () => spawnWaveForCurrentNode(),
+});
+bindOfflineClaimHostBridgeV4({
+  getChronicle: () => ChronicleRuntime,
+  getStage8: () => Stage8Runtime,
 });
