@@ -85,18 +85,23 @@ function projectAttributesAndResistancesV41(
   snap: CompiledLoadoutSnapshotV41,
 ): void {
   const alloc = sess.build.allocatedAttributes;
-  const gearStr = Math.max(0, snap.heroWear.finalPermStats.str - (10 + alloc.str));
-  const gearDex = Math.max(0, snap.heroWear.finalPermStats.dex - (10 + alloc.dex));
-  const gearVit = Math.max(0, snap.heroWear.finalPermStats.vit - (10 + alloc.vit));
-  const gearEne = Math.max(0, snap.heroWear.finalPermStats.ene - (10 + alloc.ene));
+  const perm = snap.heroWear.finalPermStats;
+  const gearStr = Math.max(0, perm.str - (10 + alloc.str));
+  const gearDex = Math.max(0, perm.dex - (10 + alloc.dex));
+  const gearVit = Math.max(0, perm.vit - (10 + alloc.vit));
+  const gearEne = Math.max(0, perm.ene - (10 + alloc.ene));
 
-  if (typeof st.total_strength === 'number') st.total_strength += gearStr;
-  if (typeof st.total_dexterity === 'number') st.total_dexterity += gearDex;
-  if (typeof st.total_vitality === 'number') st.total_vitality += gearVit;
-  if (typeof st.total_energy === 'number') st.total_energy += gearEne;
-  st.monarch_156_unlocked = Number(st.total_strength || 0) >= 156;
-  st.dex_136_unlocked = Number(st.total_dexterity || 0) >= 136;
-  st.ene_120_unlocked = Number(st.total_energy || 0) >= 120;
+  // V4.1 permanent stats (base 10 + allocated + active gear/relics) are the single source of truth.
+  st.v41_attr_base = 10;
+  st.v41_alloc_attrs = { ...alloc };
+  st.v41_gear_attrs = { str: gearStr, dex: gearDex, vit: gearVit, ene: gearEne };
+  st.total_strength = perm.str;
+  st.total_dexterity = perm.dex;
+  st.total_vitality = perm.vit;
+  st.total_energy = perm.ene;
+  st.monarch_156_unlocked = perm.str >= 156;
+  st.dex_136_unlocked = perm.dex >= 136;
+  st.ene_120_unlocked = perm.ene >= 120;
 
   const diffPen =
     sess.difficulty === 'torment' ? -120 :
@@ -375,8 +380,9 @@ export function computeV41AwareHeroSkillHitV4(params: {
     for (let i = 0; i < 6; i++) convertedVec[i] += bPrime[i];
   }
 
-  const attrPhysPct = Math.max(0, Number(heroSt.total_strength || 25) - 25) * 0.009 +
-    (mCode.startsWith('7') ? Math.max(0, Number(heroSt.total_dexterity || 25) - 25) * 0.01 : 0);
+  const attrBase = Number(heroSt.v41_attr_base ?? 25);
+  const attrPhysPct = Math.max(0, Number(heroSt.total_strength || attrBase) - attrBase) * 0.009 +
+    (mCode.startsWith('7') ? Math.max(0, Number(heroSt.total_dexterity || attrBase) - attrBase) * 0.01 : 0);
   const attrCasterPct = Math.max(0, Number(heroSt.v2_caster_ene_inc_pct || 0)) / 100;
   const pierceMap = heroSt.pierce_by_elem ?? { phys: 0, fire: 0, cold: 0, light: 0, poison: 0, magic: 0 };
   const triAll = Number(heroSt.pierce_all_elem || 0);

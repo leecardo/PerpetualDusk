@@ -58,6 +58,7 @@ import {
 import {
   autoEquipBestFromV41BagSmart,
   computeTrueEffectiveReqLevelV41,
+  describeHeroEquipBlockReasonZhV41,
   executeSmartHeroEquipV41,
   renderOwnedRelicOptionsV41,
   getProgressiveVendorBasesForHeroV41,
@@ -559,13 +560,18 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
 
               const effReqLv = computeTrueEffectiveReqLevelV41(it);
               const reqUnmet = sess.build.level < effReqLv;
+              const blockBadge = evaluation.wearable
+                ? ''
+                : base && base.allowedHeroSlots.length > 0
+                  ? (describeHeroEquipBlockReasonZhV41(v41, it, hSlot)?.badge ?? '未达属性或配装要求')
+                  : '仅随从可穿戴';
               const cardIcon = renderV41IconBoxHtml(getV41EquipmentIconUri(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
               return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${chkHtml}${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
                   <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
-                <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span class="${evaluation.wearable ? 'text-stone-400' : 'text-red-300'}">${evaluation.wearable ? '✓ 可穿戴' : '✕ 未达属性或配装要求'}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
+                <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span class="${evaluation.wearable ? 'text-stone-400' : 'text-red-300'}">${evaluation.wearable ? '✓ 可穿戴' : `✕ ${escHtmlV41(blockBadge)}`}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
                 <details data-detail-key="craft:${escHtmlV41(it.itemUid)}"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>
                   <div class="text-[11px] text-[#b5a388]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
                   <div class="text-[10px] text-amber-200/80">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))} · 剩余锻造潜力 ${it.remainingFp}</div>

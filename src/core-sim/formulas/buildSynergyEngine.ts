@@ -189,12 +189,12 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
 
   let archetypeTitle = '';
   let strTarget = 156;
-  let dexTarget = 25;
-  let eneTarget = 25;
+  let dexTarget = 10;
+  let eneTarget = 10;
   let strTargetLabel = '面板 156';
-  let dexTargetLabel = '不加 (底25)';
+  let dexTargetLabel = '不加 (底10)';
   let vitTargetLabel = '其余全灌 (260+)';
-  let eneTargetLabel = '不加 (底25)';
+  let eneTargetLabel = '不加 (底10)';
   let strReason = '';
   let dexReason = '';
   let vitReason = '';
@@ -206,11 +206,11 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     archetypeTitle = dA === 'B' ? '雷霆裂变标枪 · 高敏满穿+冥思续航流' : '满穿物理排箭 · 高敏远程增伤流';
     strTarget = 156;
     dexTarget = 185;
-    eneTarget = needEne ? 120 : 25;
+    eneTarget = needEne ? 120 : 10;
     strTargetLabel = '面板 156';
     dexTargetLabel = isHardcore ? '面板 185 (满穿线)' : '主力 185 → 240+';
     vitTargetLabel = isHardcore ? '专家全灌 (260+)' : '面板 220+ (45%余点)';
-    eneTargetLabel = needEne ? '面板 120' : '不加 (底25)';
+    eneTargetLabel = needEne ? '面板 120' : '不加 (底10)';
     strReason = '穿风之力/精神盾/重甲，激活 156【君主统御】+4%物免/+8%全抗/+5%压碎，顺享 +0.9%/点武器ED';
     dexReason = '游侠专属核心：183 敏裸装满 100% 穿刺，每点额外转化 +1.6% 远程ED、暴击及双弩格挡/22%身法闪避';
     vitReason = isHardcore ? '专家模式达 185 敏满穿后全部灌体防暴毙' : '保底 220+ 体力吃副手 CTA 乘算，防远程齐射与电鬼秒杀';
@@ -221,11 +221,11 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     archetypeTitle = '撒卡兰姆剑盾 / RATA铁壁满格挡流';
     strTarget = 156;
     dexTarget = 148;
-    eneTarget = needEne ? 120 : 25;
+    eneTarget = needEne ? 120 : 10;
     strTargetLabel = '面板 156';
     dexTargetLabel = '面板 148 (75%满挡)';
     vitTargetLabel = '其余全灌 (280+)';
-    eneTargetLabel = needEne ? '面板 120' : '不加 (底25)';
+    eneTargetLabel = needEne ? '面板 120' : '不加 (底10)';
     strReason = '激活 156【君主统御】+4%物免/+8%全抗/+5%CB，提供近战ED并提高 RATA 护甲折算点伤';
     dexReason = '越过 136【幻化剑圣极意】(+10%IAS/+6%CB/1.65×暴伤)，配合本命神圣之盾锁死 75% 满盾格挡与 RATA 点伤';
     vitReason = '全部剩余点灌入体力，配合 75% 满格挡与 85% 高抗上限构筑红门正面硬刚血池';
@@ -236,11 +236,11 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     archetypeTitle = isAsnB ? '十字双爪凤凰 · 敏力双规避武学流' : '亚瑞特双持旋风 · 力敏重装破甲流';
     strTarget = 156;
     dexTarget = hasElemOverloadLive ? 136 : (isAsnB ? 152 : 140);
-    eneTarget = 25;
+    eneTarget = 10;
     strTargetLabel = '面板 156';
     dexTargetLabel = `面板 ${dexTarget}`;
     vitTargetLabel = '其余全灌 (270+)';
-    eneTargetLabel = '不加 (底25)';
+    eneTargetLabel = '不加 (底10)';
     strReason = '穿巨神之刃/重甲并激活 156【君主统御】+4%物免/+8%全抗/+5%CB，每点提供 +0.9% 近战ED';
     dexReason = hasElemOverloadLive
       ? `够穿幻化之刃/神爪并激活 136【剑圣极意】+10%IAS/+6%CB（当前已镶元素超载锁0暴击，无需再堆额外暴击敏）`
@@ -253,11 +253,11 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     archetypeTitle = isDruB ? '太古狼熊巨兽 · 橡木高体压碎流' : '沸血双手重武 · 高体狂暴裂斩流';
     strTarget = 165;
     dexTarget = hasElemOverloadLive ? 105 : 136;
-    eneTarget = 25;
+    eneTarget = 10;
     strTargetLabel = '面板 165';
     dexTargetLabel = `面板 ${dexTarget}`;
     vitTargetLabel = '其余全灌 (300~420+)';
-    eneTargetLabel = '不加 (底25)';
+    eneTargetLabel = '不加 (底10)';
     strReason = '稳拿一切双手重槌/原初雷霆长戟，激活 156【君主统御】减伤全抗CB并转化 +0.9%/点近战ED';
     dexReason = hasElemOverloadLive
       ? '已镶元素超载锁 0 暴击，仅需满足武器敏捷门槛并蹭取无盾身法闪避'
@@ -308,7 +308,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
       strTarget = 156;
       if (isMatchingLive && !hasLiveBlockShield) {
         archetypeTitle = '圣盾双防法坦 · 待佩盾牌激活满格挡';
-        dexTarget = hasElemOverloadLive ? 25 : 136;
+        dexTarget = hasElemOverloadLive ? 10 : 136;
         eneTarget = 130;
         dexTargetLabel = hasElemOverloadLive ? '未持盾·0投入(佩盾后反算满挡)' : '未持盾·136敏基石(佩盾后反算75%满挡)';
         dexReason = '当前副手未佩戴可格挡盾牌，暂不透支敏捷；换上盾牌后洗点重配将按盾基底与等级精准反算 75% 满格挡';
@@ -349,7 +349,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
     } else {
       archetypeTitle = hasElemOverloadLive ? '★元素超载(0敏) · 冥思高精法皇流' : '赫拉迪姆冥思 · 0敏精体双修法皇流';
       strTarget = 156;
-      dexTarget = 25;
+      dexTarget = 10;
       eneTarget = isHardcore ? 135 : 175;
       strTargetLabel = '面板 156';
       dexTargetLabel = '不加 (0投入)';
@@ -1178,8 +1178,8 @@ export const BuildSynergyCore: any = {
     if (!sl || sl.isFallenHardcore) return;
     const b = this.ensureBuild(sl);
     const pools = this.getPointPools(sl);
-    if (sl.allocationReview || !['str','dex','vit','ene'].includes(attrKey) || !Number.isInteger(amount) || amount > pools.unspentStat) return showToast('请确认旧档重分配或检查属性点余额', 'warn');
-    const add = amount;
+    if (sl.allocationReview || !['str','dex','vit','ene'].includes(attrKey) || !Number.isInteger(amount) || amount <= 0) return showToast('请确认旧档重分配或检查属性点余额', 'warn');
+    const add = Math.min(amount, pools.unspentStat);
     if (add <= 0) {
       showToast('当前没有剩余可分配的属性点，刷怪升级后每级可获 +5 点', 'info');
       return;
@@ -1206,11 +1206,12 @@ export const BuildSynergyCore: any = {
       return;
     }
     const stNow = getHeroAggregatedStats();
+    const attrBase = stNow.v41_attr_base ?? 25;
     let addedPrimary = 0;
     let rem = pools.unspentStat;
     let label = '力量';
     if (mode === 'dex136') {
-      const curDex = stNow.total_dexterity || (25 + b.dex);
+      const curDex = stNow.total_dexterity ?? (attrBase + b.dex);
       const needDex = Math.max(0, 136 - curDex);
       addedPrimary = Math.min(needDex, rem);
       b.dex += addedPrimary;
@@ -1218,7 +1219,7 @@ export const BuildSynergyCore: any = {
       b.vit += rem;
       label = '敏捷';
     } else if (mode === 'ene120') {
-      const curEne = stNow.total_energy || (25 + b.ene);
+      const curEne = stNow.total_energy ?? (attrBase + b.ene);
       const needEne = Math.max(0, 120 - curEne);
       addedPrimary = Math.min(needEne, rem);
       b.ene += addedPrimary;
@@ -1226,7 +1227,7 @@ export const BuildSynergyCore: any = {
       b.vit += rem;
       label = '精力';
     } else {
-      const curStr = stNow.total_strength || (25 + b.str);
+      const curStr = stNow.total_strength ?? (attrBase + b.str);
       const needStr = Math.max(0, 156 - curStr);
       addedPrimary = Math.min(needStr, rem);
       b.str += addedPrimary;
@@ -1322,14 +1323,16 @@ export const BuildSynergyCore: any = {
     let addedStr = 0, addedDex = 0, addedVit = 0, addedEne = 0;
     if (availStat > 0) {
       const stNow = getHeroAggregatedStats();
-      let curStr = stNow.total_strength || (25 + (b.str || 0));
-      let curDex = stNow.total_dexterity || (25 + (b.dex || 0));
-      let curVit = stNow.total_vitality || (30 + (b.vit || 0));
-      let curEne = stNow.total_energy || (25 + (b.ene || 0));
+      const attrBase = stNow.v41_attr_base ?? 25;
+      const vitBase = stNow.v41_attr_base ?? 30;
+      let curStr = stNow.total_strength ?? (attrBase + (b.str || 0));
+      let curDex = stNow.total_dexterity ?? (attrBase + (b.dex || 0));
+      let curVit = stNow.total_vitality ?? (vitBase + (b.vit || 0));
+      let curEne = stNow.total_energy ?? (attrBase + (b.ene || 0));
       let rem = availStat;
 
       // 1) 开荒安全血线兜底（Lv.<72 时优先保证基础体力随等级平稳增长，杜绝低等级全点力量脆皮）
-      const minSafeVit = (sl.level || 1) < 72 ? (30 + Math.floor((sl.level || 1) * 1.15)) : 30;
+      const minSafeVit = (sl.level || 1) < 72 ? (vitBase + Math.floor((sl.level || 1) * 1.15)) : vitBase;
       if (curVit < minSafeVit && rem > 0) {
         const put = Math.min(rem, minSafeVit - curVit);
         b.vit += put; addedVit += put; curVit += put; rem -= put;
