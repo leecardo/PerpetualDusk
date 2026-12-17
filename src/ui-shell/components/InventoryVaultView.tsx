@@ -192,7 +192,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     id="stashRealmTag"
                     className="hidden text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-emerald-300 mono-num"
                   >
-                    [软核SC同域共享]
+                    [普通模式仓库]
                   </span>
                   <button
                     id="btnIdentifyAll"

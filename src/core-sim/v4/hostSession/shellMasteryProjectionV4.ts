@@ -261,7 +261,7 @@ function buildSecondaryDoctrineView(code: string, sm: SecondaryMasteryDefinition
     inheritanceChoices: inhList.map((x) => ({
       id: x.choiceId,
       label: x.label,
-      desc: x.replacesSlot ? `替代并重塑 [${x.replacesSlot}] 槽战术技能` : x.requiresCompanionOrMercenary ? '与随从/召唤物协同触发战阵支援' : '副修满 6 点觉醒，随主攻周期触发跨职秘技',
+      desc: x.replacesSlot ? '会替换原有技能，请留意技能栏变化。' : x.requiresCompanionOrMercenary ? '需要随从或召唤物一起作战。' : '在传承栏投入第 1 点解锁。',
     })),
     passiveNodes: [0, 1, 2].map((idx) => {
       const rc = sm.resonanceChoices[idx];

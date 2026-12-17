@@ -213,8 +213,8 @@ async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdap
   doc.getElementById('chkV41WsConfirmDisableRisk').checked = true;
   await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.disabledSlots.includes('mainHand'), true);
-  assert.ok(doc.getElementById('equippedSlotsGrid').textContent.includes('失活(零贡献)'));
-  assert.ok(doc.getElementById('v41CharExpeditionGateBadge').textContent.includes('阻断'));
+  assert.ok(doc.getElementById('equippedSlotsGrid').textContent.includes('未生效：还差'));
+  assert.ok(doc.getElementById('v41CharExpeditionGateBadge').textContent.includes('暂时无法出征'));
 
   // Main 144 Holy Grail Sanctuary (#view-grail)
   Game.activeTab = 'grail';

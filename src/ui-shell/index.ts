@@ -302,7 +302,7 @@ async function runLockedBrowserGameBootOnce(
   HoradricDevInspector.runInvariantAudit(true);
   const activeStorageLabel = ChronicleRuntime.getStorageAdapter().displayLabel;
   pushLog(
-    `V4 双域隔离账本已就绪（${activeStorageLabel}）：可随时点击顶栏【🔥 选人厅】开启 Lv.1 纯净先驱开荒，在【角色加点】分配属性与主副专精技能，或查阅【圣典[W]】！`,
+    `存档方式：${activeStorageLabel}。在【选人厅】创建或切换角色，在【角色加点】分配属性和技能点。按 W 打开圣典查看玩法。`,
     'q-unique'
   );
   renderAll();

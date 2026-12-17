@@ -30,7 +30,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
                 <span id="charHeaderDualClassLine">双职称号 · 主专精 / 副专精</span>
                 <span>·</span>
                 <span id="charSheetSeasonTag" className="mono-num text-[#C8BBA5]">
-                  标准域
+                  普通模式
                 </span>
               </div>
             </div>
@@ -281,7 +281,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
                 </span>
               </button>
             </div>
-            <span className="text-xs text-[#9C907E]">首次投入基础点后独立锁定对应专精路线（装备软点不计入协同门槛）</span>
+            <span className="text-xs text-[#9C907E]">主、副专精分别锁定。投入第一点后，换路线需要洗点。装备增加的等级不计入解锁条件。</span>
           </div>
 
           {/* 主专精面板 */}
@@ -295,7 +295,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           <div id="charSecondaryTreeContainer" className="hidden space-y-3">
             <div id="secModeSwitchBar"></div>
             <p id="secKeystoneAwakenHint" className="text-xs text-[#9C907E]">
-              6 点一阶觉醒 → 18 点二阶显化 → 24 点上限（仅基础投入点解锁契印与转伤）
+              选择副专精后，可查看基石解锁进度。
             </p>
             <div id="secDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             <div id="secManifestStatusCard" className="p-2.5 bg-[#1B1814] border border-[#332C23] text-xs"></div>
@@ -313,19 +313,19 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         >
           <div id="charBreakpointAscensionBanner" className="hidden p-2.5 bg-[#1B1814] border border-[#D6AC61]/60 text-xs mono-num"></div>
           <div className="flex items-center justify-between border-b border-[#332C23] pb-2">
-            <span className="gothic-title text-sm font-bold text-[#E9D8B7]">战斗详情 · 攻防续航、抗性上限、档位断点与转伤协同</span>
+            <span className="gothic-title text-sm font-bold text-[#E9D8B7]">战斗详情 · 伤害、防御、抗性与速度</span>
             <button
               id="btnCharJumpCodexConversionGap"
               type="button"
               className="min-h-[36px] px-2.5 py-1 ruin-btn text-[11px] text-[#D6AC61]"
             >
-              前往圣典反查转伤/断点缺口 →
+              去圣典了解战斗属性 →
             </button>
           </div>
           <div id="charDerivedMetricsGrid" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs mono-num"></div>
           <details className="rounded bg-[#110E0B] border border-[#332C23] text-xs">
             <summary className="cursor-pointer select-none px-3 py-2 font-semibold text-[#C8B79B] hover:text-amber-200">
-              高阶伤害转译与边际收益推演账本（点击展开）
+              查看伤害转化和加点收益
             </summary>
             <div className="p-2 border-t border-[#2A231B]">
               <V4BuildTelemetryPanel />
@@ -343,7 +343,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="gothic-title text-sm font-bold text-[#E9D8B7]">自动战术与构筑方案</span>
+              <span className="gothic-title text-sm font-bold text-[#E9D8B7]">自动战术与配装方案</span>
               <div id="gambitPresetBtnGroup" className="inline-flex flex-wrap items-center gap-1.5 text-xs">
                 <button type="button" data-gambit-preset="speed" className="min-h-[38px] ruin-btn px-2.5 py-1 text-xs">
                   速刷清场
@@ -379,7 +379,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             id="gambitActivePostureReadout"
             className="text-xs text-[#C8BBA5] mono-num bg-[#1B1814] border border-[#332C23] px-3 py-2"
           >
-            当前战术姿态：维持专精增益起手，多敌范围清场、单首领切高倍率主攻（血量 ≤25% 触发紧急饮药）
+            选择一种战术，决定自动战斗时优先清怪、攻击首领还是保护自己。
           </p>
 
           {/* 第五主动跨职技能槽 */}
@@ -388,15 +388,15 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
               <div className="font-bold text-amber-200">⚡ 速刷清场（推荐普通/日常割草）</div>
-              <div className="text-[#9C907E]">降低攒能门槛提前释放范围主攻，压缩增益前摇，血线 ≤35% 再饮药。</div>
+              <div className="text-[#9C907E]">更早使用范围攻击清怪，较晚喝药。</div>
             </div>
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
               <div className="font-bold text-[#E9D8B7]">⚖ 均衡推进（开荒默认免操心）</div>
-              <div className="text-[#9C907E]">自动维持护体增益、建势满层释放核心技能，血线 ≤48% 自动饮药。</div>
+              <div className="text-[#9C907E]">兼顾防护和攻击，先积攒力量，再释放主攻技能。</div>
             </div>
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
               <div className="font-bold text-emerald-300">🛡 稳健保命（推荐首领攻坚/专家模式）</div>
-              <div className="text-[#9C907E]">优先提前续满护盾与减伤战术技，血线 ≤65% 提前饮药防暴毙。</div>
+              <div className="text-[#9C907E]">优先维持护盾和减伤，更早喝药，降低阵亡风险。</div>
             </div>
           </div>
 
@@ -406,7 +406,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             className="p-3 bg-[#1B1814] border border-[#332C23] text-xs space-y-2.5 rounded"
           >
             <summary className="cursor-pointer font-semibold text-[#E9D8B7] flex flex-wrap items-center justify-between gap-2">
-              <span>进阶：多套构筑方案保存与流派分享码（噩梦解锁全部 6 槽）</span>
+              <span>保存或分享流派方案（噩梦解锁全部 6 个位置）</span>
               <span className="text-[11px] mono-num text-[#D6AC61]">点击展开 / 收起 ▾</span>
             </summary>
             <div className="pt-2.5 space-y-2.5">

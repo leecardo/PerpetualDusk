@@ -2,7 +2,7 @@ import type { IStorageAdapter, RollingBufferBundle, StoragePartitionMirror } fro
 
 export class MemoryStorageAdapter implements IStorageAdapter {
   readonly kind = 'memory' as const;
-  readonly displayLabel = '内存事务库';
+  readonly displayLabel = '临时存档，关闭后会丢失';
   private buffers = new Map<'A' | 'B', RollingBufferBundle>();
   private slots = new Map<string, any>();
 

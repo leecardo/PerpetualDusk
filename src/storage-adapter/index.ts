@@ -120,7 +120,7 @@ export function createV4BackedPlatformStorageAdapter(
   return {
     kind,
     isPersistentBackend: isPersistent,
-    displayLabel: `${v4Adapter.adapterKind}(PerpetualDuskChronicleDB_v4:${acct})`,
+    displayLabel: { memory: '临时存档，关闭后会丢失', indexeddb: '浏览器本地存档', tauri_fs: '本机存档', minigame_kv: '小游戏本地存档' }[v4Adapter.adapterKind],
     async init(): Promise<boolean> {
       let hadReadError = false;
       for (const tag of ['A', 'B'] as const) {

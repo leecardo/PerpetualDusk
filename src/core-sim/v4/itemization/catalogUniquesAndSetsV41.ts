@@ -154,6 +154,19 @@ export interface CodexIndexRowV41 {
   readonly summaryText: string;
 }
 
+const categoryNames: Record<string, string> = {
+  one_hand_sword: '单手剑', one_hand_axe: '单手斧', scepter: '权杖', claw: '爪', dagger: '匕首',
+  two_hand_sword: '双手剑', two_hand_mace: '双手锤', polearm: '长柄武器', bow: '弓', heavy_crossbow: '重弩',
+  hand_crossbow: '手弩', quiver: '箭袋', javelin: '标枪', throwing_knife: '飞刀', throwing_axe: '飞斧',
+  wand: '短杖', staff: '长杖', caster_focus: '施法副手', light_shield: '轻盾', round_shield: '圆盾', tower_shield: '塔盾',
+  light_boot: '轻靴', iron_boot: '铁靴', heavy_helm: '重盔', spirit_crown: '灵冠', body_armor: '胸甲',
+  gloves: '手套', belt: '腰带', amulet: '护身符', ring: '戒指',
+};
+const slotNames: Record<string, string> = {
+  mainHand: '主手', offHand: '副手', boots: '脚部', helm: '头部', bodyArmor: '身体', gloves: '手部',
+  belt: '腰部', amulet: '颈部', ringLeft: '左戒指', ringRight: '右戒指',
+};
+const categoriesZh = (ids: readonly string[]) => ids.map(id => categoryNames[id] ?? id).join('、');
 function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
   const rows: CodexIndexRowV41[] = [];
   for (const it of ALL_144_ENDGAME_CATALOG_ITEMS_V41) {
@@ -162,7 +175,7 @@ function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
     if (it.mechanismPayload.clawBodyScale || it.mechanismPayload.clawBodyFlat) ab.push('C');
     rows.push({
       entryId: it.catalogId, section: it.rarity, title: it.label,
-      subtitle: `${b?.label ?? it.baseId} · ${it.minDifficulty}`, classId: it.classId,
+      subtitle: `${b?.label ?? it.baseId} · ${({normal:'普通', nightmare:'噩梦', hell:'地狱'})[it.minDifficulty]}难度起`, classId: it.classId,
       masteryIds: it.targetMasteries, actionBaseKinds: ab, minDifficulty: it.minDifficulty,
       summaryText: `${it.mechanismLabel}｜获取：${it.acquisitionSource}`,
     });
@@ -174,46 +187,46 @@ function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
     rows.push({
       entryId: rw.runewordId, section: 'runeword', title: rw.label,
       subtitle: `${rw.sequence.join('+')} · Lv.${rw.reqLevel}`, masteryIds: [], actionBaseKinds: ab,
-      summaryText: `适用底材：${rw.allowedCategories.join('/')}｜组别：${rw.group}`,
+      summaryText: `按顺序镶入：${rw.sequence.join(' → ')}。适用底材：${categoriesZh(rw.allowedCategories)}`,
     });
   }
   for (const b of ALL_90_ITEM_BASES_V41) {
     rows.push({
       entryId: b.baseId, section: 'base', title: b.label,
-      subtitle: `${b.tier} · Lv.${b.reqLevel} · ${b.maxSockets}孔`, masteryIds: [],
-      actionBaseKinds: [b.actionBaseKind], summaryText: `类别：${b.category}｜槽位：${b.allowedHeroSlots.join('/')}`,
+      subtitle: `${({normal:'普通', exceptional:'扩展', elite:'精英'})[b.tier]}底材 · Lv.${b.reqLevel} · 最多 ${b.maxSockets} 孔`, masteryIds: [],
+      actionBaseKinds: [b.actionBaseKind], summaryText: `${categoryNames[b.category]} · 可装备在：${b.allowedHeroSlots.map(s => slotNames[s]).join('、')}`,
     });
   }
   for (const af of ALL_64_AFFIX_FAMILIES_V41) {
     rows.push({
       entryId: af.affixId, section: 'affix', title: af.label,
-      subtitle: `${af.slotType} · ${af.scope}`, masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'C', 'armor'],
-      summaryText: `互斥组：${af.mutexGroup}｜部位：${af.allowedCategories.slice(0, 4).join('/')}`,
+      subtitle: af.slotType === 'prefix' ? '前缀' : '后缀', masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'C', 'armor'],
+      summaryText: `可出现于：${categoriesZh(af.allowedCategories)}`,
     });
   }
   for (const g of ALL_24_GEMS_V41) {
     rows.push({
       entryId: g.gemId, section: 'gem', title: g.label, subtitle: `G${g.grade} · Lv.${g.reqLevel}`,
-      masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'armor'], summaryText: `五维宿主静态宝石 (${g.color})`,
+      masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'armor'], summaryText: '镶入装备后生效，效果取决于装备部位。',
     });
   }
   for (const f of ALL_18_UNIQUE_FACET_JEWELS_V41) {
     rows.push({
       entryId: f.facetDefId, section: 'facet', title: f.label, subtitle: `独特刻面 · Lv.${f.reqLevel}`,
-      masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'C', 'armor'], summaryText: `家族唯一键：${f.uniqueJewelFamilyId}`,
+      masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'C', 'armor'], summaryText: '镶入装备后生效，同类刻面有镶嵌限制。',
     });
   }
   for (const rel of ALL_RELIC_DEFINITIONS_V41) {
     rows.push({
       entryId: rel.relicDefId, section: 'relic', title: rel.label, subtitle: `占格 ${rel.size} · Lv.${rel.reqLevel}`,
       masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'C', 'armor'],
-      summaryText: rel.isSunderRelic ? `破免契石 (${rel.payload.sunderElement})` : `圣物家族：${rel.relicFamilyId}`,
+      summaryText: rel.isSunderRelic ? '放入圣物袋，用来对付免疫对应伤害的敌人。' : '放入圣物袋后生效。',
     });
   }
   for (const r of ALL_24_RUNES_V41) {
     rows.push({
-      entryId: r.runeId, section: 'rune', title: `${r.runeId} · ${r.label}`, subtitle: `${r.tierBand} · Lv.${r.reqLevel}`,
-      masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'armor'], summaryText: '五维宿主自适应符文与零随机升阶材料',
+      entryId: r.runeId, section: 'rune', title: `${r.runeId} · ${r.label}`, subtitle: `${({low:'低阶', mid:'中阶', high:'高阶'})[r.tierBand]} · Lv.${r.reqLevel}`,
+      masteryIds: [], actionBaseKinds: ['W', 'S', 'B', 'K', 'armor'], summaryText: '可镶入装备，也可按配方制作符文之语。',
     });
   }
   return Object.freeze(rows);

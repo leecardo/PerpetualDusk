@@ -351,7 +351,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const inp = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
     if (meta) {
       const dualTitle = getDualClassTitle(target.primaryMastery, target.secondaryMastery);
-      meta.textContent = `当前档案：Lv.${target.level || 1} ${target.heroName} · 【${dualTitle}】(${target.realm === 'hardcore' ? '专家HC' : '软核SC'})`;
+      meta.textContent = `当前档案：Lv.${target.level || 1} ${target.heroName} · 【${dualTitle}】(${target.realm === 'hardcore' ? '专家模式' : '普通模式'})`;
     }
     if (inp) {
       inp.value = target.heroName || '';
@@ -498,7 +498,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const stashRealmTag = document.getElementById('stashRealmTag');
     if (stashRealmTag) {
       const isPure = (sl.seasonId || 'standard').startsWith('pioneer');
-      stashRealmTag.textContent = `${isPure ? '[纯净零遗产开荒域 · ' : '['}${sl.realm === 'hardcore' ? '专家HC隔离]' : '软核SC共享]'}`;
+      stashRealmTag.textContent = `[${isPure ? '纯净开荒 · ' : ''}${sl.realm === 'hardcore' ? '专家模式仓库' : '普通模式仓库'}]`;
       stashRealmTag.className = sl.realm === 'hardcore' ? 'text-[10px] text-red-300 font-bold' : (isPure ? 'text-[10px] text-[#e3c678] font-bold' : 'text-[10px] text-emerald-300');
     }
 
@@ -845,11 +845,8 @@ export function attachStageAndChronicleUiExtensions(): void {
   renderArchiveModalBody() {
     const line = document.getElementById('archiveTelemetryLine');
     if (line) {
-      const adapterLabel = this.getStorageAdapter ? this.getStorageAdapter().displayLabel : '沙箱内存回退驱动';
-      const v3RevNote = this.v3Session
-        ? ` · V3域Rev(普通/专家): ${this.v3Session.getDomainSnapshot('normal').rev}/${this.v3Session.getDomainSnapshot('expert').rev}`
-        : '';
-      line.textContent = `存储后端: ${adapterLabel}${v3RevNote} · 最近写入槽: ${this.activeBufferTag === 'A' ? 'B' : 'A'} · CRC32: ${this.lastCrc32} · 账本唯一装备总数: ${Object.keys(this.itemsLedger).length} 件`;
+      const adapterLabel = this.getStorageAdapter ? this.getStorageAdapter().displayLabel : '临时存档，关闭后会丢失';
+      line.textContent = `保存位置：${adapterLabel} · 共 ${Object.keys(this.itemsLedger).length} 件装备。清除浏览器数据前请先导出存档。`;
     }
     const tbl = document.getElementById('archiveSlotsTable');
     if (tbl) {
@@ -861,7 +858,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         return `
           <div class="p-2.5 rounded-lg bg-stone-900 border ${isCur ? 'border-amber-400' : 'border-stone-800'} flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span class="font-bold ${s.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">[${s.realm === 'hardcore' ? '专家HC' : '软核SC'}]</span>
+              <span class="font-bold ${s.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">[${s.realm === 'hardcore' ? '专家模式' : '普通模式'}]</span>
               <span class="font-bold text-amber-100 ml-1">#${idx + 1} ${s.heroName}</span>
               <span class="text-stone-400 ml-1">Lv.${s.level} · 【${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}】(${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} / ${MASTERY_DEFS[s.secondaryMastery].name})</span>
               ${s.isFallenHardcore ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-950 text-red-300 text-[10px] font-bold">已陨落封存</span>' : ''}
@@ -1166,7 +1163,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const code = this.exportArchiveString();
       { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = code; }
       copyTextSafe(code);
-      showToast('已生成带 CRC32 校验头的全库存档码并复制到剪贴板！', 'gold');
+      showToast('已复制全部角色的存档码，请粘贴到安全的地方保存。', 'gold');
     });
     document.getElementById('btnImportChronicle').addEventListener('click', () => {
       const raw = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode')?.value || '';
