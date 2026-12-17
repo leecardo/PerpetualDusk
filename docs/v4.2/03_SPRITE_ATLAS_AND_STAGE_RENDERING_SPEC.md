@@ -1,6 +1,6 @@
 # 03｜v4.2 图集资产入库与舞台渲染改造规格
 
-**状态**：设计规格冻结。本文基于对 `PerpetualDusk-v4.2-NanoBanana-MonstersAndStages-32x2.zip`（68 文件）和 [stageBridge.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/render-stage/stageBridge.ts) 的实测审计编写，冻结资产入库流程、完整键名映射与渲染层改造规范。
+**状态**：设计规格冻结。本文基于对 `PerpetualDusk-v4.2-NanoBanana-MonstersAndStages-32x2.zip`（68 文件）和 [stageBridge.ts](../../src/render-stage/stageBridge.ts) 的实测审计编写，冻结资产入库流程、完整键名映射与渲染层改造规范。
 
 ---
 
@@ -89,22 +89,28 @@ ZIP 根目录结构与仓库磁盘布局**不直接等同**，严禁 `unzip` 到
 
 ## 4. `src/render-stage/stageBridge.ts` 精确改造规范
 
-1. **单位渲染字段透传（[stageBridge.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/render-stage/stageBridge.ts#L1926)）**：
+1. **单位渲染字段透传（[stageBridge.ts](../../src/render-stage/stageBridge.ts#L1926)）**：
    - 将 `e.spriteKey` 与 `e.isNamedMiElite` 透传到 `units.push({ ..., spriteKey: e.spriteKey || null, isNamedMiElite: Boolean(e.isNamedMiElite) })`。
-2. **`resolveUnitAssetKey(u)` 改造（[stageBridge.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/render-stage/stageBridge.ts#L864-L878)）**：
+2. **`resolveUnitAssetKey(u)` 改造（[stageBridge.ts](../../src/render-stage/stageBridge.ts#L864-L878)）**：
    - 优先级顺序冻结为：
-     1. 若 `u.spriteKey` 非空且在 `nanoBananaRaw.hd2d_units` 中存在，**直接返回 `u.spriteKey`**；
+     1. 若 `u.spriteKey` 非空且在当前画质的单位 bank 中存在，**直接返回 `u.spriteKey`**；
      2. 精确首领键匹配：`boss_cow_king → 'boss_cow_king'`、`matrons_den / boss_uber_lilith → 'boss_uber_lilith'`、`wt3_pinnacle_malthael / boss_pinnacle_reaper → 'boss_pinnacle_reaper'`、`furnace_of_pain → 'boss_uber_izual'`、`boss_mini_countess / boss_mini_summoner / boss_mini_nihlathak` 同名直出；
      3. 兼容数字与字符串 `actBossId`（`1 | 'act_1_andariel'` → `'boss_act1_andariel'`，至 `5 | 'act_5_baal'` → `'boss_act5_baal'`）；
      4. 奶牛兜底（`u.isCow → 'mob_hell_cow'`）与 5 类职责兜底（`ranged_archer / ranged_caster / hexer_curser / dot_inflictor / melee_bruiser`）。
-3. **语义化舞台键解析与背景绘制（[stageBridge.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/render-stage/stageBridge.ts#L416-L426,L1345-L1359)）**：
+3. **语义化舞台键解析与背景绘制（[stageBridge.ts](../../src/render-stage/stageBridge.ts#L416-L426)）**：
    - 新增 `getActiveStageKey(forceAct = null): string`：
      - 若传入 `forceAct`，返回 `String(forceAct)`；
      - 若 `Stage7Runtime.activeSpecialEncounter?.stageKey` 存在且在图集中，返回该 `stageKey`；
      - 否则若当前节点 `curr?.stageKey` 存在且在图集中，返回 `curr.stageKey`；
      - 否则回退 `String(this.getActiveSceneActNum())`。
    - `drawStageBackdropImage` 先查 `imgCache[grp][stageKey]`，未加载或不存在时优雅回退 `imgCache[grp][actNum]`；`drawCultArchitecturalOverlay` 与纸娃娃远景窗通过 `stageDecorActMap[stageKey] ?? actNum` 决定环境雨雪/火光氛围。
-4. **高密度波次（6～10 怪）双列防叠模站位（[stageBridge.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/render-stage/stageBridge.ts#L1913-L1920)）**：
+4. **高密度波次（6～10 怪）三战道交错纵深防叠模站位（[stageBridge.ts](../../src/render-stage/stageBridge.ts#L1913-L1920)）**：
    - 当 `c.enemies.length <= 5` 时维持现有单纵深排布；
    - 当 `c.enemies.length >= 6`（如剥皮腐沼 6 只鬼娃海、奶牛关 8 只奶牛集群）时，按 `row = Math.floor(idx / 3)` 与 `col = idx % 3`（三战道 `lane = [1, 0, 2][col]`）交错排布：`baseX = 7.25 + row * 1.15 + (col === 1 ? 0.28 : col === 2 ? 0.52 : 0)`，并上限约束在 `11.10`，彻底消除 `idx >= 7` 叠在 `x=11.18` 的重叠问题。
    - 同步核对 `v4Enemies` 逻辑坐标：高密度波次按 `x = 3.2 + Math.floor(i / 3) * 0.55 + (i % 3) * 0.12` 分布，确保全部近战/范围技能都在有效命中射程内。
+
+## 5. 待校准与待验收
+
+- 坐标和地平线是初值。桌面与 390px、两种画质分别检查 6/8/9/10 怪、8 牛、三魔神、双精英和宽体单位。除坐标外，还须实际选中并命中最远目标；轮廓、血条、异常图标及选中标记不能被完全遮住，飘字不遮挡持续操作。
+- 冠名首领保留专属立绘，仅叠加冠名标记。切换画质重新解析单位与背景；未知键、延迟或加载失败时用本画质职责图与原幕背景，再失败保留占位和可操作战场，禁止逐帧重试。加载恢复后替换占位，不改战斗状态。
+- Web 与 SingleFile 各注入一次单位和背景加载失败，验证无白屏、死循环或战斗阻塞；故障注入与正常构建零缺图检查分开记录。

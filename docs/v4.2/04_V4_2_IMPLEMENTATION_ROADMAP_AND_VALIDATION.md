@@ -1,108 +1,106 @@
-# 04｜V4.2 分阶段实施路线图、验证向量与发布门禁
+# 04｜V4.2 实施路线图与验收矩阵
 
-**状态**：实施规格冻结。V4.2 按 `P0`～`P4` 五个里程碑顺序落地，每阶段必须满足独立自动化与构建准出条件，**绝不允许带卫生红灯、旧门禁失败或仅静态检查通过就标为完成**。
+**状态：开发计划，尚未实施验收。** `v4.2.0.1` 起按下表开工。P0～P4 表示验收范围，不再要求整个前一阶段完成才能开始下一阶段。`scripts/v42/` 为计划交付的测试入口。静态素材已在准备工作区导入，合并后仍须从干净检出验证，不能把本地文件当成已进入 `main` 的证据。
 
----
+## 1. 并行开发路线图
 
-## 1. 五阶段实施路线图
+### 1.1 开工规则
 
-```mermaid
-flowchart LR
-  P0["P0 卫生归零与 64 图集纯净入库"] --> P1["P1 渲染桥接：5魔神+24单位+8舞台+防叠模"]
-  P1 --> P2["P2 20路点单一源 + 22生态怪 + 词缀/诅咒/苦痛/经验"]
-  P2 --> P3["P3 定向特产 + 18冠名特绿 + G4/钥匙/播报"]
-  P3 --> P4["P4 四大秘境状态机 + 工坊UI统一 + 离线对齐 + 全量验收"]
+- 起点是包含九份规格、64 张新增 WebP 与双索引的 `main` 实际合并提交，记录 SHA。开发片使用独立分支和 worktree，如 `v4.2.0.2`。下表 `.2` 即 `v4.2.0.2`，编号是工作包，不是发布顺序；只有“前置”列决定能否开工。不要逐片改包版本、锁文件、运行时版本或存档 schema。
+- 同批从相同的已验收基线分出，建议最多四片并行。下一批可在所需前置合入集成分支并通过对应检查后提前开工，不等无关分片。记录实际起点 SHA、依赖提交、改动文件、测试命令与结果。禁止依赖另一 worktree 的未提交文件或原始 ZIP。
+- 每片只写自己负责的模块和独立测试，消费方用 `.1` 的固定样例开发。缺少字段先由契约负责人补齐并更新样例，消费方同步后再接入；不在各片复制类型或维护第二份地图表。样例通过只算单片通过，真实链路通过才关闭 M/F 向量。
+
+### 1.2 分片表
+
+| 批次 / 版本尾号 | 前置 | 独占范围与交付 | 最小验收（详见 §2、05 §3） |
+| --- | --- | --- | --- |
+| 起点 `.1` 基线与契约 | 合并后的 `main` | 核对图集、交付 M01 脚本；复测并处理 F01、F03、F05、F06，核对 F08 基线。冻结路点/波次、战斗展示、`WaveLootContextV42`、事务回执和离线样本的最小字段与可重放样例，不接新玩法 | M01、P0 旧门禁基线及四流快照；记录已复现的 F02，交 `.2` 关闭 |
+| A `.2` 存档安全 | `.1` | 单角导入、信封、租约及跨库恢复；独占 `v41SanctuaryController.ts`、存储适配与恢复协议 | F02 单角、M11 故障注入、M18 旧档；关闭 P0 |
+| A `.3` 舞台渲染 | `.1` | `stageBridge.ts` 与渲染层；用样例校准双画质、站位、回退，不改刷怪器和图集索引 | M02、F04；真机校准可与玩法片并行 |
+| A `.4` 路点目录 | `.1` | `waypointAndRealmCatalogV42.ts`、虚拟节点和解锁；统一 20 图、特殊场景、等级及来源查询，不改 UI 或掉落管线 | M03 数据部分，20 图 × 三难度及 TZ 边界 |
+| A `.5` 怪物与状态 | `.1` | `monsters.json`、`enemyAffixAndCurseRuntimeV42.ts`；22 怪、抗性、禁免、词缀及状态轨迹，不写波次驱动 | M04、M13 固定样例，含纯单系保护 |
+| B `.6` 五波与战斗 | `.4 .5` | `zoneEcologyAndRealmsV42.ts` 常规部分、刷怪、反击、`waveProgressionV4.ts`、WT 与经验；分场景更新旧免疫测试 | M04、M07、M13、M14；不接支付和发奖 |
+| B `.7` 物品掉落 | `.4` | `targetedLootResolverV42.ts`、`stashAndCombatIntentsV41.ts`、`lootPipelineV41.ts`；两处掉落等级上限、18 件保底、特产、G4 与特殊奖励计算 | M05、M06，缺省上下文不改变原池和随机消费 |
+| B `.8` 材料与支付 | `.2 .4` | 宿主材料账本、补钥、圣印、事件进度、支付报价和余烬来源规则；用 `.2` 回执验证幂等，不改物品池或工坊页面 | M11、M12 进度、M16 钱包差额与等级边界 |
+| B `.9` 路点与圣典界面 | `.4` | `ceremonyAndStageUiController`、圣典与战况展示；删除 UI 等级副本，按只读样例显示来源和资格，不实现收益计算 | M03、M20 选图、18 件定位和取消路径 |
+| 集成 `.10` 在线闭环 | `.2 .3 .6 .7 .8 .9` | 接入宿主驱动、`commitWave`、桥接和奖励过滤；真实选图→五波→掉落→落盘→展示，冻结可供离线复用的逐波结算入口 | P0～P3 门禁，M01～M07、M11～M14 在线部分、M19、M20；不提前开放秘境 |
+| C `.11` 秘境与事件 | `.10` | `shellStage7And8FacadeV4.ts`、`zoneEcologyAndRealmsV42.ts` 特殊部分；四秘境、事件竞争、检查点、终态与持久权益；调用已有支付与奖励入口 | M08、M09、M11、M12、M17、F07 |
+| C `.12` 离线结算 | `.10` | `waveSample`、`offlinePlan`、`v41OfflineClaimCoordinatorV4.ts`、`waveRewardsV41.ts` 的批次循环；只调用在线规则，不再定义奖励 | M10、M15、M19，验证 3 轮解锁、1 轮复验及特殊遭遇隔离 |
+| C `.13` 双库整档 | `.10` | 选人厅、整包编解码与一致快照发布；用契约样例覆盖遭遇、待领和离线水位，不改各业务状态机 | F02 整包、M11、M18，失租及中断不混档 |
+| C `.14` 终局交互 | `.10` | 工坊、门票确认、恢复、首通自选与离线提示；用报价和回执样例验证界面，不自行扣票或写档 | M17、M20，桌面与 390px，重复点击、仓满、取消 |
+| 集成 `.15` 全链路与校准 | `.11 .12 .13 .14` | 接上真实工坊、状态恢复与离线入口，整档跨场景往返；统一调整经济参数，不在四片分别调倍率 | P4-A/B，M08～M20 全链路；M16 分位数、失败成本与独立种子复验 |
+| 发布 `.16` 候选版 | `.15` | 收口 F08～F10、版本来源、阶段总入口和发布报告；只在发布授权后统一升版 | P4-C，M01～M20、F01～F10 全量复核及 §3 发布证据 |
+
+### 1.3 防冲突与合入规则
+
+- **共享入口单写**：`shellRuntimeFacadeV4.ts`、`shellLiveCombatDriverV4.ts`、`v41SingleSourceBridgeV4.ts`、全局入口与阶段聚合测试仅由 `.10`、`.15`、`.16` 按顺序接线；各片提交自身模块和调用样例。`.10` 负责 `waveRewardsV41.ts` 在线路径，`.12` 接手离线路径。`.6` → `.11`、`.9` → `.14`、`.2` → `.13` 均在前一版合入后交接，不并写。
+- **先验收再合入**：每片跑独立测试、受影响的旧门禁、卫生与类型检查。按依赖逐片合入，每合一片重跑相关测试；同一文件被两片认领则先划分归属，不靠最后一次合并覆盖。阶段关闭时补齐对应向量与双构建。`.2` 的 F02 单角保护与 M11 恢复测试未过不得合入真实跨库写入；`.10` 未过不得基于模拟掉落启动经济验收。
+- **并行示例**：`.1` 完成后同时开 `.2/.3/.4/.5`。若 `.4` 先完成，可提前开 `.7` 或 `.9`；`.3` 的画面校准不会阻塞它们。只有两名开发者时优先 `.4 + .2`，随后 `.5 + .7`，再安排 `.6 + .8` 和 `.3 + .9`。集成失败先隔离失败片及其下游，不改其他片的预期来换取通过。
+
+## 1.4 阶段验收清单（按范围归档，不是串行排期）
+
+### V4.2-P0｜合并基线、前置修复和纯净入库
+
+- 依 [05](05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md) 复测 F01 破免检索、F02 旧前缀及跨槽导入止血、F05 自损文案、F06 真实波数；存在回归再修。F03 复用已拆出的审计模块，仅处理剩余临界文件、LF/CRLF 归一及 `.gitattributes`。F08 复核包与运行时版本均为 `4.1.0-21`，不借此阶段擅升版本。
+- F02 在 P0 即验证单角导入的跨库保护（07 §3）：跨模式定位空槽、同角确认及旧版回档警告；异角占槽、归属不明、死亡回滚、失租或确认后版本变化均拒绝，核对两库原档不被替换。整包导入留到 P4-B。
+- 按 [03 §2](03_SPRITE_ATLAS_AND_STAGE_RENDERING_SPEC.md) 白名单同步 64 张 WebP 和双 JSON，排除预览 PNG。交付 `scripts/v42/test_v42_p0_atlas_integrity.mjs`（M01）。
+- 在通用门禁之外运行 `npm run test:v41-m4`、`npm run test:v41-offline-claim`、模拟 CRLF 和上述 P0 用例。记录实际单文件体积；不以历史红灯或现有 LF 绿灯代替复测。
+
+### V4.2-P1｜舞台渲染与异常回退
+
+`stageBridge.ts` 透传 `spriteKey`、冠名标记与 `stageKey`，修复数字/字符串魔神映射、特殊首领、五职责、背景装饰和三战道交错纵深。执行 M02/F04、`npm run test:v41-m4` 和既有 UI 完整性测试。逐张校准 8 张背景地平线、24 组单位朝向与透明边缘，记录两种画质与双构建体积。
+
+### V4.2-P2｜地图与战斗
+
+- **P2-A**：落地 `waypointAndRealmCatalogV42.ts`、`buildVirtualWaypointNodeV4` 与 `ceremonyAndStageUiController` 共用的矩阵，移除 `hellAlvl85IdsUi`；两处掉落等级钳制由 96 升至 99。接入解锁、五波循环、选图及详情，验证 M03、M14 与 M20 选图部分。
+- **P2-B**：按 [01](01_WAYPOINTS_ECOLOGY_AND_COMBAT_SPEC.md) 补全 `monsters.json`、修正 `poison_enchanted`，在 `spawnZoneWaveV4`、`stepEnemyCounterAndPotionsV4`、`waveProgressionV4.ts` 接入场景抗性、词缀、诅咒、DoT、反伤、燃蓝、净化、WT、经验与战况。验证 M04、M07、M13，重跑 M14。
+- `scripts/v42/test_v42_p2_waypoints_and_ecology.mjs` 覆盖本阶段向量；运行 `npm run test:v41-live-loot`、`npm run test:v41-m4` 和 `node scripts/v41/benchmark_v41_balance_matrix.mjs`。保留地狱常规怪 `<100`，六系免疫覆盖采用允许免疫的路点场景，不能删除断言。对照 18 主专精生存与通关结果，单列纯单系主线样本。
+
+### V4.2-P3｜掉落与经济
+
+- **P3-A**：在 `stashAndCombatIntentsV41.ts`、`lootPipelineV41.ts` 接入纯数据 `lootContextV42` 与 `targetedLootResolverV42.ts`，落地 18 件独立保底、特产、G4、`commitWave` 播报及圣典定位。验证 M05、M06、M20 来源部分。
+- **P3-B**：接入三钥、精华、圣印、指定补钥与世界事件进度。首个跨库写入前先实现 [07 §3](07_ECONOMY_OFFLINE_AND_TRANSACTION_SPEC.md) 的恢复协议，完成 M11 材料路径、M12 进度部分及 M16 初测；未完成遭遇状态机前不得提前发保底。
+- 交付 `scripts/v42/test_v42_p3_targeted_loot.mjs`。运行 `npm run test:v41-jewel-relic-lifecycle` 与 `npm run test:v41-mf-economy`；缺省上下文须保持原池、MF 基线与随机消费顺序，不在 `itemization/` 引入宿主依赖。
+
+### V4.2-P4｜特殊遭遇、离线、整档与发布
+
+- **P4-A**：按 [02 §4](02_TARGETED_LOOT_AND_ENDGAME_REALMS_SPEC.md) 改造 `shellStage7And8FacadeV4.ts`、`zoneEcologyAndRealmsV42.ts` 和工坊入口，完成逐场确认、支付分支、四秘境、独立事件、检查点、持久自选权及终态恢复。执行 M08、M09、M11、M12、M17、F07。
+- **P4-B**：接入 `waveSample`、`offlinePlan`、`v41OfflineClaimCoordinatorV4.ts` 和 `waveRewardsV41.ts`，落实首次三轮、复验一轮及逐波常规收益；按 [06](06_WAYPOINT_AND_ENDGAME_UI_UX_SPEC.md) 收口交互并完成 F02 双库整档。执行 M10、M15、M18～M20，重跑 M11、M16、M17。
+- **P4-C**：完成 F08～F10 发布脚本、版本元数据、职业译名与测试环境加固。运行 `scripts/v42/test_v42_p4_endgame_realms.mjs` 及全部阶段入口、全部 `test:v41-*`（含 tab-lease、offline-claim、browser-lease）、`npm run check:v4-hygiene`。输出 `V42_RELEASE_AUDIT.json`，最后按发布规范执行干净的 Web 构建。
+
+## 2. 验收向量（全部待验收）
+
+| 编号 | 场景 | 必须观察到的结果 |
+| --- | --- | --- |
+| `V4.2-M01` | 图集 | 双 JSON 的 banks 与磁盘 564 张逐项匹配，合计 2,977,980 B，原 500 条不变，`public/` 和产物无预览 PNG |
+| `V4.2-M02` | 渲染 | 5 魔神两种 ID、24 组新增单位、8 舞台在双画质精确命中；按 03 §5 验证高密度站位、选择命中与故障回退 |
+| `V4.2-M03` | 路点 | 20 图 × 三难度的解锁、基础等级、动态等级与 UI 一致；85 图实算 85，满级 WT3 TZ 可达 99 |
+| `V4.2-M04` | 免疫 | 22 怪六系齐全；按 01 §3.1 逐只验证普通、噩梦零免及地狱路点各 WT 免疫数，合法样本覆盖六系。地狱 WT0 主线常规/精英/魔神上限分别 90/95/85%，六系单系样本均可推进；遍历各图禁免系，含词缀、动态增益及双免后仍不免疫 |
+| `V4.2-M05` | 定向 MI | 12 图 18 件在各自最低难度可实掉，含普通 2A Lv.9、4A Lv.15、8A Lv.21。测试分支值 0.8499 与 0.85、回落同款、双计数、无资格与重试；不把最终同款率断言为 85% |
+| `V4.2-M06` | 特产 | 女伯爵独立双抽且附加抽不越 R18；剥皮腐沼地狱可掉 G4，低难度不越级；星界断层刻面权重按配置归一化；圣物与宝珠日志、光柱按提交只出现一次 |
+| `V4.2-M07` | 经验与 WT | 角色 40 对怪 9 得 0；核对等级差 +5/+6/+12/+13、−5/−6/−10/−11 与角色 74/75/84/85/99。王座倍率 1.55 在舍入前应用；WT3 生命 ×2.85、速度参数 1.2，帧数按 01 §4 取整封底 |
+| `V4.2-M08` | 红门 | 开门只扣票；三缺口轮换各发一个器官；三器官换一次挑战，首通自选、后续随机补缺、全齐转技能圣板，每场胜利另给 3 余烬 |
+| `V4.2-M09` | 奶牛与死神 | 15,000 金币换 3 波各 8 个单位，末波含奶牛王，底材权重 ×3；死神两波，分别核对 3 圣印返 5 与代付净扣 6，两条路径均保底天然 ★T0 和暗金刻面珠各一 |
+| `V4.2-M10` | 离线权益 | 14 波未达标、连续 15 波达标；阵亡/放弃打断。换装后旧样本停用，复验 4 波仍无效、5 波刷新；正常升级不重置。逐项验证 07 §2 的合法常规收益等效，非法门槛零产出；特殊遭遇零采样、零自动扣票和保底 |
+| `V4.2-M11` | 跨库故障 | 对补钥、开门、清波、末波、领取及整档逐边界中断，重复恢复后两库一致；失租停止写入，不能出现半扣、半发或混档 |
+| `V4.2-M12` | 世界事件 | 进度封顶，离线不触发；上线安全边界与强召竞争只开一场，不覆盖秘境；失败按配置处理，胜利只清零和发奖一次 |
+| `V4.2-M13` | 战斗状态 | 固定帧轨迹验证 01 §3.2 首跳、持续、刷新、叠加、净化、光环、反伤 ICD、燃蓝保底与换波清理；恢复前后轨迹相同 |
+| `V4.2-M14` | 波次 | 遍历各图合法难度及 WT，关底全目标必出并自动循环，召唤者与大主教各有对应资格；WT3 前四波精英数 1/1/1/2，关底及秘境不另追加 |
+| `V4.2-M15` | 收益快照 | 第 3 波后离线按 4→5→1→2→3 核对耗时、首领和掉落资格；领取前切图、切 WT、换装、TZ 变化、升级、仓满、分批续领、重载均不改历史来源；分批与一次结算一致 |
+| `V4.2-M16` | 经济 | 依 07 §1 报告指定款与六系收集分位数、三钥直刷和兑换耗时；地狱 WT3 路点按有效等级 84/85/TZ 抬升至 90、99 验圣印资格，特殊遭遇零产出。实测钱包：圣坛 +5 或 −6、混沌与事件各 +3、巴尔固定 +1 不重复，保底不乘倍率 |
+| `V4.2-M17` | 满仓与中断 | 首通待选时自然掉落再通关，按实时缺口补缺；原权益唯一，全齐转职业技能圣板，领取不再发余烬。关窗、仓满、重试不丢权益或物品；重载不回血、不重抽、不重扣。主动放弃、阵亡不退票，硬核死亡不可回滚 |
+| `V4.2-M18` | 旧档 | 缺新增字段可读可推进，不伪造离线资格或遭遇；正常/专家及次槽往返不串档，坏哈希或坐标冲突拒绝且原档不变 |
+| `V4.2-M19` | 确定性 | 相同起点、种子和操作重放，核对波次、掉落 UID、四流位置、计数、水位与终态；失败预检零 RNG 消耗 |
+| `V4.2-M20` | 交互 | 按 06 §5 在桌面与 390px 走通路径；18 件定位、地图等级、分项掉落来源、离线失效原因与复验进度、门票与奖励和内核一致，浏览与取消无副作用 |
+
+## 3. 验证与发布证据
+
+每个大阶段通用门禁：
+
+```sh
+node scripts/check_v4_code_hygiene.mjs && npx tsc --noEmit && npm run build && npm run build:singlefile
 ```
 
-### V4.2-P0：`.21` 前置止血、卫生归零与素材包纯净入库
-
-- **任务清单**：
-  1. **卫生红灯归零（`F-03`）**：拆分 [catalogUniquesAndSetsV41.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/itemization/catalogUniquesAndSetsV41.ts)（`24,639 B → < 20 KB`），并同步瘦身 `frameStepper.ts`（`24,521 B → < 22 KB`）与 `sets18ThreePieceV41.ts`（`24,433 B → < 22 KB`）；在 `check_v4_code_hygiene.mjs:297` 按 `\r\n → \n` 归一化字节体积并增补 `.gitattributes`。
-  2. **`.21` 高危回归止血（`F-01 / F-02(止血) / F-05 / F-06 / F-08(版本基线)`）**：详见 [05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md](05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md)——恢复《破界奥术契石》“破免”检索并补全 `playerCatalog.ts` 属性展开；关闭 `shellArchiveCodecV4.ts` 旧 V2 前缀、修正备份 FAQ 并解除 `v41SanctuaryController.ts` 跨模式/次槽导入硬卡死；修正圣典破免自损 `-70% → -35%`；离线战报改用 `reconcileOfflinePlan` 真实 `wavesSettled`；对齐 `package.json#version` 与 `src/releaseVersion.ts`。
-  3. **64 图集纯净入库**：编写资产同步校验脚本，按 `03 §2` 将 ZIP 中 64 张 `.webp` 写入 `public/assets/sprites/<bank>/`，覆盖 `public/assets/atlas-manifest.json` 与 `src/render-stage/assets/spriteAtlasMeta.json`，严格跳过两张 `preview_*.png`，新增 `scripts/v42/test_v42_p0_atlas_integrity.mjs`。
-- **准出门禁**：
-  - `node scripts/check_v4_code_hygiene.mjs`（LF 与模拟 CRLF）输出 `0 violations`；
-  - `npx tsc --noEmit`、`npm run test:v41-m4`、`npm run test:v41-offline-claim` 与 `V4.2-M01 / F01 / F02(止血) / F03 / F05 / F06` 全绿；
-  - `npm run build` 与 `npm run build:singlefile` 零缺图通过，并记录 SingleFile 实测体积。
-
-### V4.2-P1：舞台渲染桥接与全图集激活
-
-- **任务清单**：
-  1. 改造 [stageBridge.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/render-stage/stageBridge.ts)：`resolveUnitAssetKey` 优先读 `u.spriteKey`，兼容数字/字符串 `actBossId` 修复 5 大魔神立绘，解除 `boss_cow_king` / `matrons_den` / `wt3_pinnacle_malthael` 旧硬编码。
-  2. 实现 `getActiveStageKey` 与语义化舞台背景绘制 + `stageHorMap` + `stageDecorActMap`；修复 6～10 怪双列防叠模站位；对齐 `MonsterEcologyRuntime.ROLE_META` 为 5 类职责。
-  3. 浏览器实机目视核对 8 张新背景地平线比例与 24 组新单位抠图边缘。
-- **准出门禁**：
-  - 5 大魔神、24 组新单位键、8 张语义化舞台键在 HD-2D 与 FC 8-Bit 双画质下均可精确解析且无控制台 404/异常；
-  - `npm run test:v41-m4` 及既有 UI 完整性测试全绿。
-
-### V4.2-P2：20 张古路点单一源 + 22 怪六系生态 + 苦痛与越级经验
-
-- **任务清单**：
-  1. 新建 `waypointAndRealmCatalogV42.ts`，按 `01 §1.2` 冻结 20 张古路点（含修正后的三难度显式等级、`noImmuneElements`、`stageKey`、`namedMiCatalogIds`）与 4 秘境定义；令 `buildVirtualWaypointNodeV4` 与 `ceremonyAndStageUiController` 共读同一源，移除 `hellAlvl85IdsUi` 硬编码。
-  2. 扩展 [monsters.json](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/data/monsters.json) 为 22 怪全 6 系（补齐 `poison` + 新增 `a1_fallen_imp` / `a1_goatman_brute`）；修正 `AFFIX_DEFS.poison_enchanted` 为 `{ poison: 75 }`。
-  3. 新建 `zoneEcologyAndRealmsV42.ts` 与 `enemyAffixAndCurseRuntimeV42.ts`，接入 `spawnZoneWaveV4` 与 `stepEnemyCounterAndPotionsV4`：六系生态抗性（常规怪地狱 `≤ 90%`、精英单免、WT2~3 双免且严格遵守无免窗口）、四大诅咒、三类 DoT、电反伤、电鬼燃蓝、`anti_affix_ward` 净化、苦痛誓约倍率与 `calcLevelXpEfficiencyV4` 越级折减。
-  4. 将 `lootPipelineV41.ts:268` 与 `stashAndCombatIntentsV41.ts:328` 的 `alvl` 钳制从 `96` 升至 `99`。
-- **准出门禁**：
-  - `scripts/v42/test_v42_p2_waypoints_and_ecology.mjs` 全绿（覆盖 `V4.2-M01`～`M04`）；
-  - 既有 `test:v41-live-loot`、`test:v41-m4` 与 `benchmark_v41_balance_matrix.mjs` 全绿（确保新机制未造成地狱开荒断崖崩盘）。
-
-### V4.2-P3：定向掉落偏置、18 冠名特绿、G4 宝石与播报闭环
-
-- **任务清单**：
-  1. 新建 `src/core-sim/v4/itemization/targetedLootResolverV42.ts`（严守 V4.1 跨代隔离），在 `stashAndCombatIntentsV41.ts` 与 `lootPipelineV41.ts` 中接入可选 `lootContextV42`：冠名精英非首领 MI 掉落权（85% 定向当前路点 MI）、20 张路点特产偏置、G4 完美宝石地狱 80+/腐沼直掉。
-  2. 在 `zoneEcologyAndRealmsV42.ts` 接入地狱三钥、四精华、WT3 绝望圣印与世界事件进度实战掉落。
-  3. 在 [v41SingleSourceBridgeV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L448-L462) `commitWave` 补齐圣物与宝珠的战斗日志和舞台光柱播报。
-- **准出门禁**：
-  - `scripts/v42/test_v42_p3_targeted_loot.mjs` 全绿（覆盖 `V4.2-M05`～`M07`，含全部 18 件 MI 在各自 `minDifficulty` 路点的实测可掉落证明）；
-  - 既有 `test:v41-jewel-relic-lifecycle` 与 `test:v41-mf-economy` 全绿（证明未破坏既有掉落分布与资产守恒）。
-
-### V4.2-P4：四大终局秘境状态机、工坊 UI 统一、双库整档与工程收口
-
-- **任务清单**：
-  1. 重写 [shellStage7And8FacadeV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/shellStage7And8FacadeV4.ts#L99-L174) 秘境入口与 `zoneEcologyAndRealmsV42.ts` 清关状态机（按 `02 §4`：开门只扣票、按波次刷奶牛/三魔窟/三魔神/玛瑟伊尔、清关后才发器官/破免契石/`★T0`/刻面珠并清空 `activeSpecialEncounter`、撤退/重载自动清态）。
-  2. 同步更新 [workshopWorkspaceController.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/ui-shell/controllers/workshopWorkspaceController.ts#L2969-L3125) 全部秘境门票、波数、等级与奖励文案，消除与内核的每一处冲突。
-  3. 对齐 [waveProgressionV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/waveProgressionV4.ts) 与 [v41OfflineClaimCoordinatorV4.ts](file:///home/ubuntu/projects/PerpetualDusk-worktrees/v4.1.0.22/src/core-sim/v4/hostSession/v41OfflineClaimCoordinatorV4.ts)：常规路点离线携带 `waypointId` 偏置与经验折减，秘境状态严格禁入离线采样。
-  4. **收口 [05](05_V4_1_0_21_AUDIT_AND_PRE_V42_FIX_SPEC.md) 剩余 P0/P1/P2 工程项（`F-02(整档码) / F-07 / F-08 / F-09 / F-10`）**：上线 `PD-CHRONICLE-V41-BUNDLE-` 双库整档备份/导入；加固 `tabLeaseWriteGuardV41.ts` 的 `SAVING` 阶段上下文隔离；4 个发布/平衡脚本动态取版本号并给 `git status` 补 `try/catch`；统一 `tauri.conf.json`、`CHANGELOG.md`、`build_targets.mjs` 动态图集数与 8 职业译名；补齐 `engines.node >= 22`、`--no-proxy-server`、`retryDelay` 与 `test_fonts.mjs` 缺参提示。
-  5. 完整运行全量回归矩阵、Chromium 桌面 + `390px` 移动端实机验证与双端构建，输出 `V42_RELEASE_AUDIT.json`。
-- **准出门禁**：
-  - `scripts/v42/test_v42_p4_endgame_realms.mjs` 全绿（覆盖 `V4.2-M08`～`M10` 与 `V4.2-F02 / F07 / F08 / F09 / F10`）；
-  - 既有 `test:v41-tab-lease`、`test:v41-offline-claim`、`test:v41-browser-lease`、全量 `test:v41-*` 与 `check:v4-hygiene` 全绿；
-  - 浏览器实机验证无控制台错误、无 404、双端构建后记得按发布规范执行干净的 `rm -rf dist && npm run build`。
-
----
-
-## 2. V4.2 精确验收向量（`V4.2-M01` ～ `V4.2-M10`）
-
-| 向量 ID | 验证场景 | 精确断言 |
-| --- | --- | --- |
-| `V4.2-M01` | 564 图集一致性与纯净度 | `spriteAtlasMeta.json` 与 `atlas-manifest.json` 564 条目 1:1 相等，全部磁盘 `.webp` 字节精确匹配，`public/` 无 `preview_*.png` |
-| `V4.2-M02` | 渲染键映射与 5 魔神修复 | `act_1_andariel..act_5_baal`（字符串与数字）均命中 `boss_act1..5`；24 组新单位键与 8 张 `stage_*` 键在 HD-2D/FC8 均命中；8 怪站位无 `x` 坐标完全重合 |
-| `V4.2-M03` | 20 路点等级单一源与 UI 一致 | `buildVirtualWaypointNodeV4` 与 UI 渲染出的 20 路点三难度等级 100% 相等；地狱 85 级图实算 `zoneLvl === 85`；TZ WT3 满级角色 `alvl` 可达 `99` |
-| `V4.2-M04` | 22 怪六系抗性与无免窗口 | 全 22 怪含完整 6 系 `resDelta`；地狱常规怪全抗 `≤ 90`；古代通道地狱精英/WT3 双免均**永不出现** `cold` 或 `phys` 免疫；泰摩地穴永不出现 `light/poison/phys` 免疫 |
-| `V4.2-M05` | 18 冠名特绿全员可掉落 | 全部 18 件 MI 在各自 `minDifficulty` 绑定路点（重点验证普通难度 `2A@wp_a1_crypt Lv.9`、`4A@wp_a2_sun_arena Lv.15`、`8A@wp_a3_flayer_mire Lv.21`）固定种子可真实掉出，且定向命中率 `≈ 85%` |
-| `V4.2-M06` | 路点特产偏置与 G4 宝石 | 固定种子 1,000 波统计：女伯爵符文产率显著高于荒野基线且含双抽；剥皮腐沼地狱可产出 `gem_*_g4`；星界断层暗金刻面珠掉率约为基线 `~2.6×`；掉落圣物/宝珠均产生日志与光柱 |
-| `V4.2-M07` | 越级经验折减与苦痛誓约 | `Lv.40` 刷普通 `Lv.9` 路点经验严格为 `0`；`wp_a5_worldstone` 同级经验为标准图的 `1.55×`；WT3 誓约下怪物血量 `2.85×`、攻速 `1.2×`、每波刷 2 名精英 |
-| `V4.2-M08` | 次级红门与混沌崔斯特瑞姆闭环 | 开次级红门仅扣三钥、不发器官；击杀关底莉莉丝/督瑞尔/衣卒尔后按缺口轮换必掉 `horn / eye / brain` 并清空 `activeSpecialEncounter`；通关混沌崔斯特瑞姆必掉未拥有破免契石（6 枚集齐后转技能圣板 + 余烬×3）且不卡死重入锁 |
-| `V4.2-M09` | 秘密奶牛关与 WT3 死神圣坛闭环 | 奶牛关扣 `15,000` 金币、3 波共出现 `mob_hell_cow` 与关底 `boss_cow_king`、灰白多孔底材比例显著抬升；WT3 死神扣 3 枚绝望圣印、2 波击杀 `boss_pinnacle_reaper` 后必掉天然 `★T0` + 暗金刻面宝珠 + 余烬×5 并清态 |
-| `V4.2-M10` | 离线公平性与秘境隔离 | 路点离线结算保留 `waypointId` 偏置与经验折减；处于 `activeSpecialEncounter` 时触发离线结算与采样均跳过秘境、零发放秘境保底奖励 |
-
----
-
-## 3. 与既有 V4.1 回归门禁的兼容性矩阵
-
-| 既有门禁脚本 | 潜在受影响点 | V4.2 兼容保障策略 |
-| --- | --- | --- |
-| `scripts/check_v4_code_hygiene.mjs` | `catalogUniquesAndSetsV41.ts` 已超标；新增文件字节与 V4.1 隔离 | `P0` 优先拆清既有超标；`targetedLootResolverV42.ts` 纯数据零宿主引用 |
-| `scripts/v41/test_v41_live_loot.mjs` | L93 断言地狱常规怪 `< 100`，L99 断言覆盖全 6 系免疫 | 冻结「常规怪地狱 `≤ 90`、精英单免覆盖全 6 系」规则，100% 兼容 |
-| `scripts/v41/test_v41_jewel_relic_lifecycle.mjs` | 依赖 `settle_wave_loot_v41` 无 `lootContextV42` 时的原掉落池与边界 | `lootContextV42` 缺省时严格走既有 V4.1 原逻辑，0 破坏 |
-| `scripts/v41/test_v41_mf_economy_stats.mjs` | 固定种子 36 万次抽样统计 MF 收益区间 | 仅在传入 `lootContextV42` 时应用路点偏置，无上下文基线抽样零漂移 |
-| `scripts/v41/test_v41_offline_claim_safety.mjs` | CAS 批次提交、仓满保留与续跑一致性 | `offlinePlan` 新增字段保持可选兼容，不改动水位/回滚不变量 |
-| `scripts/v41/benchmark_v41_balance_matrix.mjs` | 18 职业地狱/终局跑分与生存指标 | `P2` 接入诅咒/DoT/精英词缀后必须重跑基线对比，发现暴毙立即调优系数 |
-
----
-
-## 4. 尚未在设计阶段验证的风险项（实施期必查）
-
-1. **8 张新背景的实际地平线位置**：`03 §3.2` 给出的 `0.690～0.740` 为初估值，必须在 `P1` 浏览器实机渲染中逐张目视校准，避免角色站位悬浮或遮挡建筑。
-2. **24 组新单位立绘抠图边缘与朝向**：本设计阶段仅校验了 WebP 尺寸、字节与 Alpha 通道存在性，未目视检查 `preview_units_24x2_dark_verify.png` 与 48 张单位图的实际朝向（敌方应统一面朝左，若存在面朝右素材需在渲染层按 key 翻转）及深色背景白边残留。
-3. **敌方机制全开后的实战数值冲击**：诅咒、DoT、电鬼燃蓝、12 精英词缀与 WT1~3 自愈同时启用后，须以 `benchmark_v41_balance_matrix.mjs` 与真实浏览器 5 分钟挂机压测验证硬核模式（Hardcore）不会因单帧连击不可控暴毙。
+- 各阶段测试入口以 `node <脚本路径>` 执行；F01～F10 精确断言见 05 §3。发布报告列出基线、环境、完整命令、向量、实测结果、失败及未运行项，未运行不计通过。
+- 逻辑边界用可控随机输入；分布试验预先登记种子、样本量、置信区间与容差。稀有事件按目标概率选样本量，不以固定 1,000 波替代。先按 07 §1 校准收益与时间容差，再用独立种子验收；未经校准不得宣称达到 60 分钟或 20～40 小时目标。
+- Chromium 桌面与 390px 实机记录双画质截图、地平线、遮挡、网络及控制台。正常路径零 404、零未处理异常。硬核模式至少实测 5 分钟挂机并记录死亡前帧序列；不可预警连击、射程死锁或无法推进须定位并复测。
