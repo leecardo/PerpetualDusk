@@ -1,10 +1,30 @@
+import type { WaveLootContextV42 } from '../contracts/index.js';
 import type { V41SessionState } from './intentPlannerV41.js';
-import type { StashAndCombatIntentV41 } from './stashAndCombatIntentsV41.js';
+import type { StashAndCombatIntentV41, WaveLootFilterSpecV41 } from './stashAndCombatIntentsV41.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
 
 type Wave = Extract<StashAndCombatIntentV41, { kind: 'settle_wave_loot_v41' }>;
 type Result = { next?: V41SessionState; errorCode?: string };
-export function waveRewardsV41(level: number, boss: boolean, players: number, roll: number) {
+
+export interface WaveRewardsResultV41 {
+  readonly goldGain: number;
+  readonly dustGain: number;
+  readonly shardGain: number;
+  readonly emberGain: number;
+  readonly rollEquipmentDrop: boolean;
+  readonly rollMaterialDrop: boolean;
+}
+
+export interface SingleWaveRewardParamsV42 {
+  readonly areaLevel: number;
+  readonly isBoss: boolean;
+  readonly playersCount: number;
+  readonly rollByte: number;
+  readonly lootContextV42?: WaveLootContextV42;
+  readonly guaranteedFixedEmbers?: number;
+}
+
+export function waveRewardsV41(level: number, boss: boolean, players: number, roll: number): WaveRewardsResultV41 {
   return {
     goldGain: Math.round((20 + level * 12 + (roll % 25)) * (1 + (Math.max(1, players) - 1) * 0.25)),
     dustGain: boss ? 4 : roll % 3 === 0 ? 1 : 0,
@@ -12,6 +32,40 @@ export function waveRewardsV41(level: number, boss: boolean, players: number, ro
     emberGain: boss && level >= 45 ? 1 : 0,
     rollEquipmentDrop: roll % 100 < (boss ? 42 : 20),
     rollMaterialDrop: boss ? roll % 100 < 55 : roll % 100 >= 92,
+  };
+}
+
+// Frozen single-wave reward entry point shared by online (v4.2.0.10) and offline (v4.2.0.12) settlement.
+export function waveRewardsForContextV42(params: SingleWaveRewardParamsV42): WaveRewardsResultV41 {
+  const level = Math.max(1, Math.floor(params.areaLevel));
+  const base = waveRewardsV41(level, params.isBoss, params.playersCount, params.rollByte);
+  const ctx = params.lootContextV42;
+  if (!ctx) return base;
+  if (ctx.sourceKind === 'realm') {
+    return { ...base, emberGain: 0 };
+  }
+  const fixedGuarantee = Math.max(0, Math.floor(Number(params.guaranteedFixedEmbers) || 0));
+  // 07 §1: Merge waypoint fixed ember (e.g. Baal +1) with boss >= 45 base +1 into one share.
+  const emberGain = fixedGuarantee > 0 ? Math.max(base.emberGain, fixedGuarantee) : base.emberGain;
+  return { ...base, emberGain };
+}
+
+export function buildSingleWaveLootIntentV42(params: SingleWaveRewardParamsV42 & {
+  readonly expectedRev: number;
+  readonly claimId: number;
+  readonly lootFilter?: WaveLootFilterSpecV41;
+}): Wave {
+  const areaLevel = Math.max(1, Math.floor(params.areaLevel));
+  const rewards = waveRewardsForContextV42(params);
+  return {
+    kind: 'settle_wave_loot_v41',
+    expectedRev: params.expectedRev,
+    claimId: params.claimId,
+    areaLevel,
+    ...rewards,
+    isBossEncounter: params.isBoss,
+    ...(params.lootFilter ? { lootFilter: params.lootFilter } : {}),
+    ...(params.lootContextV42 ? { lootContextV42: params.lootContextV42 } : {}),
   };
 }
 

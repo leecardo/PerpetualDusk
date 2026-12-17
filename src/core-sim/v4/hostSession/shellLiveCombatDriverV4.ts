@@ -12,23 +12,43 @@ import {
 import { Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
-import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
-import { creditWaveXpV4, recordClearedWaveV4, waveXpV4 } from './waveProgressionV4.js';
+import { drawUint32V4 } from '../foundation/rng.js';
+import { creditWaveXpV4, recordClearedWaveV4 } from './waveProgressionV4.js';
 import {
   applySkillHitResourceTransitionV4,
   decayClassBuffTimersV4,
 } from './shellClassCombatLoopsV4.js';
-import { AutoCruiseCore, ItemProcRuntime } from './shellStage7And8FacadeV4.js';
+import { AutoCruiseCore, ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import {
   BAG_CAPACITY_V41,
   getRegisteredV41SessionForHostV4,
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
   resolveEffectiveZoneAndDropLevelsV4,
-  settleWaveLootIntoV41SessionV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
-import { stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
+import {
+  applyBloodManaOnHeroSpendV42,
+  applyHeroMeleeElectricThornsV42,
+  stepEnemyCounterAndPotionsV4,
+  updateLiveDpsWindowV4,
+} from './shellLiveDefenseAndPotionsV4.js';
+import {
+  applySpawnedWaveToCombatHostV42,
+  calcHeroEffectiveLeechHealV42,
+  normalizeWaypointWaveNumberV42,
+  spawnExpeditionWaveV42,
+  spawnWaypointWaveV42,
+  WAYPOINT_WAVE_COUNT_V42,
+} from './zoneEcologyAndRealmsV42.js';
+import {
+  buildOnlineWaveInputFromCombatV42,
+  planSingleWaveSettlementV42,
+} from './onlineWaveSettlementV42.js';
+import {
+  dispatchOnlineWaveSettlementV42,
+  recordActUnlockOnBossClearV42,
+} from './onlineWaveDispatchV42.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { V4_ELEMENTS } from '../contracts/elements.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../runtime/frameCombatResolution.js';
@@ -40,27 +60,11 @@ import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
 
 export function monsterResistancesV4(difficulty: string, affinity: number, elite: boolean) {
   const base = difficulty === 'hell' ? 45 : difficulty === 'nightmare' ? 22 : 8;
-  // Rotate one strong and one weak element by monster template, without spending another RNG draw.
   return V4_ELEMENTS.map((_, i) => base + (elite ? 15 : 0) +
     (i === affinity ? (difficulty === 'hell' ? 45 : 15) : i === (affinity + 3) % 6 ? -8 : 0));
 }
-const ACT_MONSTER_ROSTER: Readonly<Record<number, readonly string[]>> = {
-  1: ['沉沦魔斥候', '腐化荒野行尸', '鲜血荒地硬毛鼠', '黑暗修道院猎手'],
-  2: ['沙丘剧毒秃鹫', '干涸高地骸骨弓手', '碎骨木乃伊卫士', '古墓圣甲虫'],
-  3: ['剥皮丛林吹箭手', '库拉斯特狂信徒', '崔凡克堕落长老', '冥河焦骨怨灵'],
-  4: ['绝望平原深渊骑士', '火焰之河厄运魔', '混沌遗忘法师', '炼狱剧毒领主'],
-  5: ['血腥丘陵狂暴督军', '冰河冥河女妖', '世界之石灵魂行者', '毁灭王座恐魔'],
-};
 
-const ACT_BOSS_META: Readonly<Record<number, { readonly name: string; readonly bossId: string }>> = {
-  1: { name: '痛楚女王·安达利尔', bossId: 'act_1_andariel' },
-  2: { name: '痛苦之王·督瑞尔', bossId: 'act_2_duriel' },
-  3: { name: '憎恨之王·墨菲斯托', bossId: 'act_3_mephisto' },
-  4: { name: '恐惧之王·迪亚波罗', bossId: 'act_4_diablo' },
-  5: { name: '毁灭之王·巴尔', bossId: 'act_5_baal' },
-};
-
-const ROLES = ['melee_bruiser', 'ranged_archer', 'ranged_caster', 'hexer_curser'] as const;
+const MELEE_ACTION_BASES_V42 = new Set<string>(['W', 'B', 'K', 'C']);
 
 let _campMusterTicks = 0;
 let _waveSeq = 0;
@@ -108,6 +112,10 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     syncHeroVitals(c, sess.getLiveWorld());
     c.belt = { rejuv: 4, heal: 4, mana: 4 };
     c.enemies = [];
+    c.waypointWaveNumber = 1;
+    c.activeWaveV42 = null;
+    c.activeDisplayV42 = null;
+    c.activeSpawnedWaveV42 = null;
     c.hero.state = 'idle';
     c.hero.skillName = '营地整备';
     c.hero.elapsed = 0;
@@ -119,88 +127,69 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     return;
   }
 
+  const w = sess.getLiveWorld();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
-  syncHeroVitals(c, sess.getLiveWorld());
+  syncHeroVitals(c, w);
   _waveSeq += 1;
-  const act = Math.max(1, Math.min(5, Number(curr?.act || Math.ceil((curr?.depth || 1) / 3) || 1)));
-  const mlvl = Math.max(1, Number(curr?.lvl || sl?.level || 1));
-  const ppHpMult = 1 + ((Game.playersCount || 1) - 1) * 0.45;
-  const baseHp = Math.round((38 + mlvl * 22 + Math.pow(mlvl, 1.52) * 3.6) * ppHpMult);
-  const baseAtk = Math.max(2, Math.round(2 + mlvl * 1.25 + Math.pow(mlvl, 1.18) * 0.35));
-  const isBossNode = curr?.type === 'boss';
-  const roster = ACT_MONSTER_ROSTER[act] || ACT_MONSTER_ROSTER[1];
-  const count = isBossNode ? 3 : 4;
-
-  const uiEnemies: any[] = [];
-  const v4Enemies: any[] = [];
-  for (let i = 0; i < count; i++) {
-    const isBoss = isBossNode && i === 0;
-    const isElite = !isBoss && i === count - 1;
-    const hp = Math.round(baseHp * (isBoss ? 3.2 : isElite ? 1.75 : 1.0));
-    const atk = Math.round(baseAtk * (isBoss ? 1.65 : isElite ? 1.25 : 1.0));
-    const bossMeta = ACT_BOSS_META[act] || ACT_BOSS_META[1];
-    const template = (nextDetUint32V4() + i) % roster.length;
-    const baseName = roster[template];
-    const name = isBoss ? bossMeta.name : isElite ? `★ 精英·${baseName}` : baseName;
-    const uid = `mob_w${_waveSeq}_${i}`;
-    const affinity = (act + (isBoss ? 4 : template)) % 6;
-    const resistances = monsterResistancesV4(sl?.difficulty, affinity, isElite);
-    const totalF = isBoss ? 24 : isElite ? 26 : 29 + (i % 3) * 2;
-    uiEnemies.push({
-      uid, id: uid, name, lvl: isBoss ? mlvl + 2 : isElite ? mlvl + 1 : mlvl,
-      hp, maxHp: hp, isBoss, isElite, isUber: false,
-      actBossId: isBoss ? bossMeta.bossId : null,
-      bossId: isBoss ? bossMeta.bossId : null,
-      combatRole: ROLES[i % ROLES.length],
-      attackElement: i === 2 ? ['fire', 'cold', 'light', 'poison', 'magic'][act - 1] : i === 3 ? 'magic' : 'phys',
-      rawLightRes: resistances[3], resistances,
-      resProfile: Object.fromEntries(V4_ELEMENTS.map((el, j) => [el, resistances[j]])),
-      lowerResistTicks: 0, poisonDotTicks: 0, bleedDotTicks: 0,
-      elapsed: i * 4, totalF, atkDmg: atk, _hitFlashFrames: 0,
+  const isWaypoint = Boolean(sl?.battleTrackMode === 'waypoint' || curr?.isDirectWaypoint);
+  if (isWaypoint) {
+    const wpId = String(curr?.waypointId || sl?.activeWaypointId || 'wp_a1_crypt');
+    const waveNumber = normalizeWaypointWaveNumberV42(sl?.waypointWaveNumber ?? 1);
+    const cycleIndex = Math.max(1, Math.floor(Number(sl?.waypointCycleIndex || 1)));
+    const spawned = spawnWaypointWaveV42({
+      waypointId: wpId,
+      difficulty: sl?.difficulty || 'normal',
+      tormentTier: sl?.hellTormentTier ?? 0,
+      heroLevel: sl?.level ?? 1,
+      waveNumber,
+      cycleIndex,
+      playersCount: Game.playersCount || 1,
+      tzUnlocked: Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl)),
+      activeTerrorAct: chronicle?.activeTerrorAct,
+      streams: w.rng,
+      waveSeq: _waveSeq,
     });
-    v4Enemies.push({
-      id: uid, x: 3.3 + i * 0.45, y: i % 3, life: hp, maxLife: hp,
-      isEliteOrBoss: isBoss || isElite,
-      resistances,
-      ailments: [], attackDamage: atk, attackIntervalFrames: totalF, deathSettled: false,
+    applySpawnedWaveToCombatHostV42(c, w, spawned);
+    c.waypointWaveNumber = spawned.waveMeta.waveNumber;
+    c.waypointCycleIndex = cycleIndex;
+    c.activeSpawnedWaveV42 = spawned;
+  } else {
+    const { zoneLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
+    const act = Math.max(1, Math.min(5, Number(curr?.act || Math.ceil((curr?.depth || 1) / 3) || 1)));
+    const spawned = spawnExpeditionWaveV42({
+      act,
+      depth: Number(curr?.depth || 1),
+      areaLevel: zoneLvl,
+      nodeId: curr?.nodeId,
+      isBossNode: curr?.type === 'boss',
+      difficulty: sl?.difficulty || 'normal',
+      tormentTier: sl?.hellTormentTier ?? 0,
+      playersCount: Game.playersCount || 1,
+      isTz,
+      streams: w.rng,
+      waveSeq: _waveSeq,
     });
+    applySpawnedWaveToCombatHostV42(c, w, spawned);
+    c.waypointWaveNumber = 1;
+    c.activeSpawnedWaveV42 = spawned;
   }
-  c.enemies = uiEnemies;
-  sess.getLiveWorld().enemies = v4Enemies;
-}
-
-function grantLootOnWaveClear(sl: any, curr: any, mlvl: number): void {
-  const isBoss = curr?.type === 'boss';
-  const roll = nextDetUint32V4() % 100;
-  settleWaveLootIntoV41SessionV4({
-    areaLevel: mlvl,
-    isBoss,
-    playersCount: Game.playersCount || 1,
-    rollByte: roll,
-  });
-  if (isBoss && curr?.act) {
-    const actNum = Math.max(1, Math.min(5, Number(curr.act)));
-    const diffKey = sl?.difficulty === 'hell' ? 'hell' : sl?.difficulty === 'nightmare' ? 'nightmare' : 'normal';
-    if (!sl.unlockedActsByDiff || typeof sl.unlockedActsByDiff !== 'object') {
-      sl.unlockedActsByDiff = { normal: [], nightmare: [], hell: [] };
-    }
-    if (!Array.isArray(sl.unlockedActsByDiff[diffKey])) sl.unlockedActsByDiff[diffKey] = [];
-    if (!sl.unlockedActsByDiff[diffKey].includes(actNum)) {
-      sl.unlockedActsByDiff[diffKey].push(actNum);
-      sl.unlockedActsByDiff[diffKey].sort((a: number, b: number) => a - b);
-    }
-    if (!Array.isArray(sl.unlockedWaypointActs)) sl.unlockedWaypointActs = [];
-    if (!sl.unlockedWaypointActs.includes(actNum)) {
-      sl.unlockedWaypointActs.push(actNum);
-    }
-  }
+  Stage7Runtime.heroAmplifyTicks = 0;
+  Stage7Runtime.arcaneWardTicks = 0;
 }
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
-  const { zoneLvl: mlvl, dropLvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
-  const xpGain = waveXpV4(mlvl, curr?.type === 'boss');
-  recordClearedWaveV4(sl, mlvl, dropLvl, curr?.type === 'boss', Game.playersCount || 1);
-  if (creditWaveXpV4(sl, xpGain)) {
+  const { zoneLvl: mlvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
+  const rollDraw = drawUint32V4(sess.getLiveWorld().rng, 'lootAndForge');
+  sess.getLiveWorld().rng = rollDraw.streams;
+  const rollByte = rollDraw.value % 100;
+  const waveInput = buildOnlineWaveInputFromCombatV42({
+    sl, curr, combat: Game.combat, zoneLevel: mlvl, dropLevel: dropLvl,
+    isTz, playersCount: Game.playersCount || 1, rollByte,
+  });
+  const plan = planSingleWaveSettlementV42(waveInput);
+  recordClearedWaveV4(sl, mlvl, dropLvl, waveInput.isBossWave, waveInput.playersCount);
+
+  if (creditWaveXpV4(sl, plan.xpGain)) {
     sess.advanceLiveLevel(sl.level);
     void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
@@ -208,55 +197,83 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     SoundFx.levelUpChime();
     pushLog(`★ 等级提升！${sl.heroName} 晋升至 Lv.${sl.level}（+5 属性点 / +1 技能点，生命法力全满）！`, 'q-unique font-bold');
   }
+  recordActUnlockOnBossClearV42(sl, curr, waveInput.isBossWave);
 
-  grantLootOnWaveClear(sl, curr, dropLvl);
-  AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
-  const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
-  pushLog(`⚔ 清剿【${curr?.name || '荒野'}】第 ${AutoCruiseCore.wavesClearedInCurrentNode}/${minWaves} 波敌群，经验 +${xpGain}。`, 'text-emerald-300');
-
-  if (sl.battleTrackMode !== 'waypoint' && AutoCruiseCore.wavesClearedInCurrentNode >= minWaves) {
-    curr.cleared = true;
-    sl.expeditionStreak = (sl.expeditionStreak || 0) + 1;
-    if (curr.depth === 15) {
-      const curDiff = sl.difficulty || 'normal';
-      if (!Array.isArray(sl.clearedDifficulties)) sl.clearedDifficulties = [];
-      if (!sl.clearedDifficulties.includes(curDiff)) sl.clearedDifficulties.push(curDiff);
-      const nextDiff = curDiff === 'normal' ? 'nightmare' : curDiff === 'nightmare' ? 'hell' : null;
-      if (nextDiff && Array.isArray(sl.unlockedDifficulties) && !sl.unlockedDifficulties.includes(nextDiff)) {
-        sl.unlockedDifficulties.push(nextDiff);
-      }
-      void syncV41HeroProgressionFromHostSlotV4(sl);
-      pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
-    }
-    const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
-    const activeV41 = getRegisteredV41SessionForHostV4();
-    const curBagLen = activeV41 ? activeV41.getSession().inventory.length : Game.bag.length;
-    const bagCap = activeV41 ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48);
-    const canAutoStep =
-      AutoCruiseCore.cruiseMode !== 'manual' &&
-      curBagLen < bagCap &&
-      nextIds.length > 0 &&
-      (nextIds.length === 1 || AutoCruiseCore.cruiseMode === 'full_auto' || AutoCruiseCore.cruiseMode === 'elite_snipe');
-
-    if (canAutoStep) {
-      sl.currentNodeId = nextIds[0];
-      AutoCruiseCore.wavesClearedInCurrentNode = 0;
-      chronicle.syncDagToLegacyMapNodes();
-      const nextNode = chronicle.getCurrentDagNode();
-      pushLog(`🧭 自动推进至 D${nextNode?.depth}【${nextNode?.name}】(Lv.${nextNode?.lvl})`, 'text-amber-200 font-semibold');
-    }
+  if (waveInput.sourceKind === 'waypoint') {
+    sl.waypointWaveNumber = plan.nextWaypointWaveNumber;
+    sl.waypointCycleIndex = plan.nextWaypointCycleIndex;
+    AutoCruiseCore.wavesClearedInCurrentNode = waveInput.isFinalWave ? 0 : waveInput.waveNumber;
+    pushLog(
+      `⚔ 清剿【${curr?.name || '古路点'}】第 ${waveInput.waveNumber}/${WAYPOINT_WAVE_COUNT_V42} 波敌群，经验 +${plan.xpGain}。`,
+      'text-emerald-300',
+    );
+  } else {
+    AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
+    const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
+    pushLog(`⚔ 清剿【${curr?.name || '荒野'}】第 ${AutoCruiseCore.wavesClearedInCurrentNode}/${minWaves} 波敌群，经验 +${plan.xpGain}。`, 'text-emerald-300');
+    advanceExpeditionNodeIfCleared(chronicle, sl, curr, minWaves);
   }
-  chronicle.syncLedgerScopesAndSave?.();
+
+  dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan);
   spawnZoneWaveV4(chronicle, sess);
   renderAll();
 }
 
-export function applyHeroHitSustainV4(c: any, heroSt: any, brFeel: any, hitCount: number, heroDmgSum: number): void {
+function advanceExpeditionNodeIfCleared(chronicle: any, sl: any, curr: any, minWaves: number): void {
+  if (AutoCruiseCore.wavesClearedInCurrentNode < minWaves) return;
+  curr.cleared = true;
+  sl.expeditionStreak = (sl.expeditionStreak || 0) + 1;
+  if (curr.depth === 15) {
+    const curDiff = sl.difficulty || 'normal';
+    if (!Array.isArray(sl.clearedDifficulties)) sl.clearedDifficulties = [];
+    if (!sl.clearedDifficulties.includes(curDiff)) sl.clearedDifficulties.push(curDiff);
+    const nextDiff = curDiff === 'normal' ? 'nightmare' : curDiff === 'nightmare' ? 'hell' : null;
+    if (nextDiff && Array.isArray(sl.unlockedDifficulties) && !sl.unlockedDifficulties.includes(nextDiff)) {
+      sl.unlockedDifficulties.push(nextDiff);
+    }
+    void syncV41HeroProgressionFromHostSlotV4(sl);
+    pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
+  }
+  const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
+  const activeV41 = getRegisteredV41SessionForHostV4();
+  const curBagLen = activeV41 ? activeV41.getSession().inventory.length : Game.bag.length;
+  const bagCap = activeV41 ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48);
+  const canAutoStep =
+    AutoCruiseCore.cruiseMode !== 'manual' &&
+    curBagLen < bagCap &&
+    nextIds.length > 0 &&
+    (nextIds.length === 1 || AutoCruiseCore.cruiseMode === 'full_auto' || AutoCruiseCore.cruiseMode === 'elite_snipe');
+  if (canAutoStep) {
+    sl.currentNodeId = nextIds[0];
+    AutoCruiseCore.wavesClearedInCurrentNode = 0;
+    chronicle.syncDagToLegacyMapNodes();
+    const nextNode = chronicle.getCurrentDagNode();
+    pushLog(`🧭 自动推进至 D${nextNode?.depth}【${nextNode?.name}】(Lv.${nextNode?.lvl})`, 'text-amber-200 font-semibold');
+  }
+}
+
+export function applyHeroHitSustainV4(
+  c: any,
+  heroSt: any,
+  brFeel: any,
+  hitCount: number,
+  heroDmgSum: number,
+  sl?: any,
+): void {
   if (heroDmgSum <= 0) return;
   const lifeLeech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0) + (brFeel?.leechBonusPct ?? 0));
-  const loh = Math.max(0, Number(heroSt.v41_life_on_hit || 0)) * Math.max(1, hitCount);
+  const loh = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
   if (lifeLeech > 0 || loh > 0) {
-    c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + heroDmgSum * (lifeLeech / 100) * 0.35 + loh);
+    const heal = calcHeroEffectiveLeechHealV42({
+      damageDealt: heroDmgSum,
+      lifeLeechPct: lifeLeech,
+      lifeOnHit: loh,
+      hitCount: Math.max(1, hitCount),
+      difficulty: sl?.difficulty || 'normal',
+      tormentTier: sl?.hellTormentTier ?? 0,
+      healEfficiencyMult: c.heroStatusModifiersV42?.healEfficiencyMult ?? 1,
+    });
+    c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + heal);
   }
   const manaLeech = Math.max(0, Number(heroSt.mana_leech_pct || 0));
   if (manaLeech > 0) {
@@ -265,7 +282,7 @@ export function applyHeroHitSustainV4(c: any, heroSt: any, brFeel: any, hitCount
   }
 }
 
-function projectHeroHits(c: any, heroSt: any, brFeel: any, world: ReturnType<V4LiveRuntimeSession['getLiveWorld']>, effects?: IndependentEffectsV4): number {
+function projectHeroHits(c: any, sl: any, heroSt: any, brFeel: any, world: ReturnType<V4LiveRuntimeSession['getLiveWorld']>, effects?: IndependentEffectsV4): number {
   let total = 0;
   for (const enemy of world.enemies) {
     const host = c.enemies.find((e: { id: string }) => e.id === enemy.id);
@@ -275,7 +292,7 @@ function projectHeroHits(c: any, heroSt: any, brFeel: any, world: ReturnType<V4L
     host.hp = enemy.life;
   }
   for (const hit of effects?.hits ?? []) {
-    if (c.hero.hp > 0 && hit.source === 'action' && hit.damage > 0) applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage);
+    if (c.hero.hp > 0 && hit.source === 'action' && hit.damage > 0) applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage, sl);
   }
   return total;
 }
@@ -305,6 +322,14 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     const damage = hits.reduce((sum, hit) => sum + hit.damage, 0);
     if (skKey === 'curse_lr') {
       for (const tgt of hitTargets) if (hits.some(h => h.targetId === tgt.id)) tgt.lowerResistTicks = 150;
+    }
+    const isMeleeCast = MELEE_ACTION_BASES_V42.has(String(cast.world.activeAction?.baseKind ?? ''));
+    if (isMeleeCast && damage > 0) {
+      for (const tgt of hitTargets) {
+        if (tgt.electricThorns && hits.some(h => h.targetId === tgt.id && h.damage > 0)) {
+          applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0);
+        }
+      }
     }
     const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, damage);
     const v4Cue =
@@ -368,6 +393,33 @@ function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld
   w.hero.shield = c.hero.absorbShield ?? 0;
 }
 
+function stepSafeCampTickV4(c: any, chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
+  c.tick = (c.tick || 0) + 1;
+  const heroStCamp = getHeroAggregatedStats();
+  syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
+  syncHeroVitals(c, sess.getLiveWorld());
+  c.enemies = [];
+  c.recentDmgWindow = [];
+  c.liveTotalDps = 0;
+  c.liveHeroDps = 0;
+  c.liveMercDps = 0;
+  if (!sl._manualCampHold && AutoCruiseCore.cruiseMode !== 'manual') {
+    _campMusterTicks += 1;
+    const musterReq = Math.max(4, 8 - Math.floor(Number(heroStCamp.faster_run_walk || 0) / 20));
+    const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];
+    if (_campMusterTicks >= musterReq && nextIds.length > 0) {
+      _campMusterTicks = 0;
+      sl.currentNodeId = nextIds[0];
+      AutoCruiseCore.wavesClearedInCurrentNode = 0;
+      chronicle.syncDagToLegacyMapNodes();
+      const dest = chronicle.getCurrentDagNode();
+      pushLog(`⚔ 先驱「${sl.heroName}」拔营出征，踏入 D${dest?.depth}【${dest?.name}】(Lv.${dest?.lvl})！`, 'text-amber-200 font-semibold');
+      spawnZoneWaveV4(chronicle, sess);
+      renderAll();
+    }
+  }
+}
+
 export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession): void {
   const c = Game.combat;
   if (!c) return;
@@ -395,32 +447,8 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     return;
   }
   const curr = chronicle.getCurrentDagNode();
-
   if (isSafeCampNode(sl, curr)) {
-    c.tick = (c.tick || 0) + 1;
-    const heroStCamp = getHeroAggregatedStats();
-    syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
-    syncHeroVitals(c, sess.getLiveWorld());
-    c.enemies = [];
-    c.recentDmgWindow = [];
-    c.liveTotalDps = 0;
-    c.liveHeroDps = 0;
-    c.liveMercDps = 0;
-    if (!sl._manualCampHold && AutoCruiseCore.cruiseMode !== 'manual') {
-      _campMusterTicks += 1;
-      const musterReq = Math.max(4, 8 - Math.floor(Number(heroStCamp.faster_run_walk || 0) / 20));
-      const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];
-      if (_campMusterTicks >= musterReq && nextIds.length > 0) {
-        _campMusterTicks = 0;
-        sl.currentNodeId = nextIds[0];
-        AutoCruiseCore.wavesClearedInCurrentNode = 0;
-        chronicle.syncDagToLegacyMapNodes();
-        const dest = chronicle.getCurrentDagNode();
-        pushLog(`⚔ 先驱「${sl.heroName}」拔营出征，踏入 D${dest?.depth}【${dest?.name}】(Lv.${dest?.lvl})！`, 'text-amber-200 font-semibold');
-        spawnZoneWaveV4(chronicle, sess);
-        renderAll();
-      }
-    }
+    stepSafeCampTickV4(c, chronicle, sess, sl, curr);
     return;
   }
 
@@ -434,14 +462,20 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
   decayClassBuffTimersV4(c);
   const kit = getActiveMasteryKit();
+  const manaBeforeCast = c.hero.mana;
   const cast = stepCommittedActionV4(sess, c, chronicle, sl, heroSt, kit);
   const w = sess.getLiveWorld();
+  if (c.heroStatusModifiersV42?.bloodManaActive && manaBeforeCast - c.hero.mana > 0.01) {
+    applyBloodManaOnHeroSpendV42(c, manaBeforeCast - c.hero.mana);
+  }
   projectClassResources(c, chronicle, w);
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
-  const independentDamage = projectHeroHits(c, heroSt, cast.brFeel, w, cast.stepped.effects);
+  const independentDamage = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
   const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive, w);
+  Stage7Runtime.heroAmplifyTicks = c.heroAmplifyTicks ?? 0;
+  Stage7Runtime.arcaneWardTicks = c.arcaneWardTicks ?? 0;
   ItemProcRuntime.totalProcTriggers = exportTriggerTelemetryV4(w.triggerBook).reduce((s, x) => s + x.actualExecuted, 0);
   for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
 

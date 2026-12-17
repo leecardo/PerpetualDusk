@@ -14,6 +14,7 @@ import type {
   RngFourStreamsStateV4,
   RolledAffixInstanceV41,
   SocketSlotStateV41,
+  WaveLootContextV42,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
 import type { AffixFamilyDefinitionV41 } from './affixesLocalAndCoreV41.js';
@@ -56,7 +57,31 @@ function makeEmptySockets(count: number): readonly SocketSlotStateV41[] {
   return Array.from({ length: Math.max(0, count) }, () => ({ kind: 'empty' as const }));
 }
 
-function selectEligibleBases(difficulty: DifficultyTierV4, alvl: number): readonly ItemBaseDefinitionV41[] {
+const PREFER_CATEGORY_GROUPS_V42: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  armor: ['body_armor'],
+  shield: ['light_shield', 'round_shield', 'tower_shield'],
+  boots: ['light_boot', 'iron_boot'],
+  helm: ['heavy_helm', 'spirit_crown'],
+  crossbow: ['heavy_crossbow', 'hand_crossbow'],
+  throwing: ['javelin', 'throwing_knife', 'throwing_axe'],
+  jewelry: ['ring', 'amulet'],
+});
+
+export function matchesPreferredCategoryV42(
+  base: ItemBaseDefinitionV41 | undefined,
+  preferCategories?: readonly string[],
+): boolean {
+  if (!base || !preferCategories || preferCategories.length === 0) return false;
+  for (const pref of preferCategories) {
+    if (pref === base.category) return true;
+    if (pref === 'two_handed' && base.twoHanded) return true;
+    if (pref === 'weapon' && (base.actionBaseKind === 'W' || base.actionBaseKind === 'S')) return true;
+    if (PREFER_CATEGORY_GROUPS_V42[pref]?.includes(base.category)) return true;
+  }
+  return false;
+}
+
+export function selectEligibleBasesV41(difficulty: DifficultyTierV4, alvl: number): readonly ItemBaseDefinitionV41[] {
   const rank = DIFF_RANK[difficulty];
   const filtered = ALL_90_ITEM_BASES_V41.filter((b) => {
     if (b.reqLevel > alvl) return false;
@@ -71,8 +96,10 @@ function pickLevelWeightedBase(
   difficulty: DifficultyTierV4,
   alvl: number,
   sample01: number,
+  bias?: WaveLootContextV42['specialtyBias'],
 ): ItemBaseDefinitionV41 {
   const rank = DIFF_RANK[difficulty];
+  const socketMult = bias?.baseSocketedWeightMult && bias.baseSocketedWeightMult > 1 ? bias.baseSocketedWeightMult : 1;
   const weights = bases.map((b) => {
     let tierW = 1.0;
     if (rank >= 3) {
@@ -84,7 +111,10 @@ function pickLevelWeightedBase(
     }
     const gap = Math.max(0, alvl - b.reqLevel);
     const proximityW = 1 / (1 + gap * 0.065);
-    return Math.max(0.05, tierW * proximityW);
+    let w = Math.max(0.05, tierW * proximityW);
+    if (socketMult > 1 && b.maxSockets >= 2) w *= socketMult;
+    if (matchesPreferredCategoryV42(b, bias?.preferCategories)) w *= 2.2;
+    return w;
   });
   const totalW = weights.reduce((a, w) => a + w, 0);
   let cursor = sample01 * totalW;
@@ -109,7 +139,7 @@ function pickWeightedAffix(
   return pool[pool.length - 1] ?? null;
 }
 
-function rollScopedAffixes(params: {
+export function rollScopedAffixesV41(params: {
   readonly base: ItemBaseDefinitionV41;
   readonly alvl: number;
   readonly maxPrefixes: number;
@@ -216,13 +246,19 @@ function pickGrailWeightedCatalogEntry(
   pool: readonly UnifiedEndgameCatalogEntryV41[],
   discoveredSet: ReadonlySet<string>,
   sample01: number,
+  preferCategories?: readonly string[],
 ): UnifiedEndgameCatalogEntryV41 | undefined {
   if (pool.length === 0) return undefined;
+  const entryW = (c: UnifiedEndgameCatalogEntryV41): number => {
+    const baseW = discoveredSet.has(c.catalogId) ? 1 : 3;
+    if (!preferCategories || preferCategories.length === 0) return baseW;
+    return matchesPreferredCategoryV42(getFormalBaseByIdV41(c.baseId), preferCategories) ? baseW * 2.4 : baseW;
+  };
   let totalW = 0;
-  for (const c of pool) totalW += discoveredSet.has(c.catalogId) ? 1 : 3;
+  for (const c of pool) totalW += entryW(c);
   let cur = sample01 * totalW;
   for (const c of pool) {
-    cur -= discoveredSet.has(c.catalogId) ? 1 : 3;
+    cur -= entryW(c);
     if (cur <= 0) return c;
   }
   return pool[pool.length - 1];
@@ -243,6 +279,124 @@ function isCatalogEntryEligibleAtAreaLevel(
   return true;
 }
 
+function rollOpenSocketCountV41(
+  allowedSockets: number,
+  rarity: ItemRarityV41,
+  catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined,
+  pull: () => number,
+  socketBiasMult?: number,
+): number {
+  if (rarity === 'unique' || rarity === 'set') {
+    return Math.min(allowedSockets, catalogEntry?.initialSockets ?? 0);
+  }
+  const u = pull();
+  if (rarity !== 'normal' || !socketBiasMult || socketBiasMult <= 1 || allowedSockets < 2) {
+    return Math.floor(u * (allowedSockets + 1));
+  }
+  const weights: number[] = [];
+  let totalW = 0;
+  for (let s = 0; s <= allowedSockets; s++) {
+    const w = s >= 2 ? socketBiasMult : 1;
+    weights.push(w);
+    totalW += w;
+  }
+  let cur = u * totalW;
+  for (let s = 0; s <= allowedSockets; s++) {
+    cur -= weights[s];
+    if (cur <= 0) return s;
+  }
+  return allowedSockets;
+}
+
+export function instantiateEquipmentDropV41(params: {
+  readonly difficulty: DifficultyTierV4;
+  readonly alvl: number;
+  readonly seq: number;
+  readonly rarity: ItemRarityV41;
+  readonly base: ItemBaseDefinitionV41;
+  readonly catalogEntry?: UnifiedEndgameCatalogEntryV41;
+  readonly pull: () => number;
+  readonly socketBiasMult?: number;
+}): EquipmentInstanceV41 {
+  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult } = params;
+  const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
+  const openSocketCount = rollOpenSocketCountV41(allowedSockets, rarity, catalogEntry, pull, socketBiasMult);
+
+  let rawAffixes: RolledAffixInstanceV41[] = [];
+  if (rarity === 'unique' || rarity === 'set') {
+    rawAffixes = rollScopedAffixesV41({
+      base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 3, maxSuffixes: 3,
+      targetTotal: catalogEntry?.fixedAffixIds.length ?? 2, seededAffixIds: catalogEntry?.fixedAffixIds, pull,
+    });
+  } else if (rarity === 'monster_infrequent') {
+    rawAffixes = rollScopedAffixesV41({
+      base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 2, maxSuffixes: 2,
+      targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds, pull,
+    });
+  } else if (rarity === 'rare') {
+    rawAffixes = rollScopedAffixesV41({
+      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 3 + Math.floor(pull() * 2), pull,
+    });
+  } else if (rarity === 'magic') {
+    rawAffixes = rollScopedAffixesV41({
+      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), pull,
+    });
+  }
+
+  const t0Promoted = maybePromoteSingleTormentNaturalT0(difficulty, rarity, alvl, rawAffixes, pull);
+  const [fpMin, fpMax] = catalogEntry?.miFpRange ?? [base.initialFpMin, base.initialFpMax];
+  const fp = fpMin + Math.floor(pull() * (fpMax - fpMin + 1));
+  const dropSalvageGold = Math.max(10, Math.round(base.vendorBuyGold * 0.18) + t0Promoted.affixes.length * 6);
+  const dropSalvageDust =
+    rarity === 'normal' ? 0 : Math.max(1, t0Promoted.affixes.length + (rarity === 'unique' || rarity === 'set' ? 3 : 0));
+
+  return Object.freeze({
+    itemUid: `v41_drop_${seq}`,
+    baseId: base.baseId,
+    tier: base.tier,
+    rarity,
+    itemLevel: alvl,
+    maxSockets: base.maxSockets,
+    sockets: makeEmptySockets(openSocketCount),
+    activeRunewordId: null,
+    remainingFp: fp,
+    maxInitialFp: fp,
+    corrupted: false,
+    isNaturalT0: t0Promoted.isNaturalT0,
+    naturalT0AffixId: t0Promoted.naturalT0AffixId,
+    locked: false,
+    affixes: t0Promoted.affixes,
+    totalGoldInvested: 0,
+    totalDustInvested: 0,
+    dropSalvageGold,
+    dropSalvageDust,
+    catalogRefId: catalogEntry?.catalogId,
+    setId: catalogEntry?.setId,
+    setPieceId: catalogEntry?.setPieceId,
+  });
+}
+
+function resolveNonCatalogRarityV41(
+  alvl: number,
+  qSample: number,
+  bias?: WaveLootContextV42['specialtyBias'],
+): ItemRarityV41 {
+  let rareCutoff = alvl < 8 ? 0.18 : 0.32;
+  let magicCutoff = alvl < 8 ? 0.64 : 0.72;
+  if (bias?.suppressMagicRareToBase) {
+    rareCutoff *= 0.35;
+    magicCutoff = rareCutoff + (magicCutoff - rareCutoff) * 0.35;
+  } else if (bias?.baseSocketedWeightMult && bias.baseSocketedWeightMult > 1) {
+    const rareW = rareCutoff;
+    const magicW = magicCutoff - rareCutoff;
+    const normalW = (1 - magicCutoff) * bias.baseSocketedWeightMult;
+    const totalW = rareW + magicW + normalW;
+    rareCutoff = rareW / totalW;
+    magicCutoff = (rareW + magicW) / totalW;
+  }
+  return qSample < rareCutoff ? 'rare' : qSample < magicCutoff ? 'magic' : 'normal';
+}
+
 export function rollExpeditionLootV41(params: {
   readonly rngStreams: RngFourStreamsStateV4;
   readonly difficulty: DifficultyTierV4;
@@ -252,6 +406,7 @@ export function rollExpeditionLootV41(params: {
   readonly grail: GrailDomainLedgerV41;
   readonly magicFind?: number;
   readonly isBossEncounter?: boolean;
+  readonly lootContextV42?: WaveLootContextV42;
 }): {
   readonly item: EquipmentInstanceV41;
   readonly nextRng: RngFourStreamsStateV4;
@@ -265,14 +420,19 @@ export function rollExpeditionLootV41(params: {
     rng = d.streams;
     return d.value;
   };
-  const alvl = Math.max(1, Math.min(96, Math.floor(params.areaLevel)));
+  const alvl = Math.max(1, Math.min(99, Math.floor(params.areaLevel)));
   const seq = Math.max(1, Math.floor(params.nextItemSequence));
   const rank = DIFF_RANK[params.difficulty];
   const isBoss = params.isBossEncounter === true;
+  const bias = params.lootContextV42?.specialtyBias;
   const bossBoost = isBoss ? 2.2 : 1.0;
   const earlyScale = alvl < 9 ? 0 : rank === 1 ? (alvl < 16 ? 0.35 : alvl < 26 ? 0.65 : 1.0) : 1.0;
-  const baseUniqueChance = (rank === 4 ? 0.024 : rank === 3 ? 0.016 : rank === 2 ? 0.010 : 0.0045) * earlyScale * bossBoost;
-  const setOrMiSpan = (rank >= 3 ? 0.016 : rank === 2 ? 0.010 : 0.005) * earlyScale * bossBoost;
+  const uMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
+  const rawUniqueChance = (rank === 4 ? 0.024 : rank === 3 ? 0.016 : rank === 2 ? 0.010 : 0.0045) * earlyScale * bossBoost * uMult;
+  const rawSetOrMiSpan = (rank >= 3 ? 0.016 : rank === 2 ? 0.010 : 0.005) * earlyScale * bossBoost * uMult;
+  const capScale = rawUniqueChance + rawSetOrMiSpan > 0.85 ? 0.85 / (rawUniqueChance + rawSetOrMiSpan) : 1;
+  const baseUniqueChance = rawUniqueChance * capScale;
+  const setOrMiSpan = rawSetOrMiSpan * capScale;
   const maxBaseReq = Math.max(1, alvl + 2);
 
   const eligibleUniques = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
@@ -299,79 +459,29 @@ export function rollExpeditionLootV41(params: {
   let catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined;
 
   if (hitUnique) {
-    catalogEntry = pickGrailWeightedCatalogEntry(eligibleUniques, discoveredSet, pull())!;
+    catalogEntry = pickGrailWeightedCatalogEntry(eligibleUniques, discoveredSet, pull(), bias?.preferCategories)!;
     rarity = 'unique';
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else if (hitSetOrMi) {
-    catalogEntry = pickGrailWeightedCatalogEntry(eligibleSetsOrMis, discoveredSet, pull())!;
+    catalogEntry = pickGrailWeightedCatalogEntry(eligibleSetsOrMis, discoveredSet, pull(), bias?.preferCategories)!;
     rarity = catalogEntry.rarity;
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {
-    const bases = selectEligibleBases(params.difficulty, alvl);
-    base = pickLevelWeightedBase(bases, params.difficulty, alvl, pull());
-    const rareCutoff = alvl < 8 ? 0.18 : 0.32;
-    const magicCutoff = alvl < 8 ? 0.64 : 0.72;
-    rarity = qSample < rareCutoff ? 'rare' : qSample < magicCutoff ? 'magic' : 'normal';
+    const bases = selectEligibleBasesV41(params.difficulty, alvl);
+    base = pickLevelWeightedBase(bases, params.difficulty, alvl, pull(), bias);
+    rarity = resolveNonCatalogRarityV41(alvl, qSample, bias);
   }
 
-  const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
-  const openSocketCount =
-    rarity === 'unique' || rarity === 'set'
-      ? Math.min(allowedSockets, catalogEntry?.initialSockets ?? 0)
-      : Math.floor(pull() * (allowedSockets + 1));
-
-  let rawAffixes: RolledAffixInstanceV41[] = [];
-  if (rarity === 'unique' || rarity === 'set') {
-    rawAffixes = rollScopedAffixes({
-      base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 3, maxSuffixes: 3,
-      targetTotal: catalogEntry?.fixedAffixIds.length ?? 2, seededAffixIds: catalogEntry?.fixedAffixIds, pull,
-    });
-  } else if (rarity === 'monster_infrequent') {
-    rawAffixes = rollScopedAffixes({
-      base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 2, maxSuffixes: 2,
-      targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds, pull,
-    });
-  } else if (rarity === 'rare') {
-    rawAffixes = rollScopedAffixes({
-      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 3 + Math.floor(pull() * 2), pull,
-    });
-  } else if (rarity === 'magic') {
-    rawAffixes = rollScopedAffixes({
-      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), pull,
-    });
-  }
-
-  const t0Promoted = maybePromoteSingleTormentNaturalT0(params.difficulty, rarity, alvl, rawAffixes, pull);
-  const [fpMin, fpMax] = catalogEntry?.miFpRange ?? [base.initialFpMin, base.initialFpMax];
-  const fp = fpMin + Math.floor(pull() * (fpMax - fpMin + 1));
-  const dropSalvageGold = Math.max(10, Math.round(base.vendorBuyGold * 0.18) + t0Promoted.affixes.length * 6);
-  const dropSalvageDust =
-    rarity === 'normal' ? 0 : Math.max(1, t0Promoted.affixes.length + (rarity === 'unique' || rarity === 'set' ? 3 : 0));
-
-  const item: EquipmentInstanceV41 = Object.freeze({
-    itemUid: `v41_drop_${seq}`,
-    baseId: base.baseId,
-    tier: base.tier,
-    rarity,
-    itemLevel: alvl,
-    maxSockets: base.maxSockets,
-    sockets: makeEmptySockets(openSocketCount),
-    activeRunewordId: null,
-    remainingFp: fp,
-    maxInitialFp: fp,
-    corrupted: false,
-    isNaturalT0: t0Promoted.isNaturalT0,
-    naturalT0AffixId: t0Promoted.naturalT0AffixId,
-    locked: false,
-    affixes: t0Promoted.affixes,
-    totalGoldInvested: 0,
-    totalDustInvested: 0,
-    dropSalvageGold,
-    dropSalvageDust,
-    catalogRefId: catalogEntry?.catalogId,
-    setId: catalogEntry?.setId,
-    setPieceId: catalogEntry?.setPieceId,
+  const item = instantiateEquipmentDropV41({
+    difficulty: params.difficulty, alvl, seq, rarity, base, catalogEntry, pull,
+    socketBiasMult: bias?.baseSocketedWeightMult,
   });
+
+  const prevMiMiss = params.lootProgress.miMissCounts;
+  const nextMiMiss =
+    rarity === 'monster_infrequent' && catalogEntry && prevMiMiss && (prevMiMiss[catalogEntry.catalogId] ?? 0) > 0
+      ? { ...prevMiMiss, [catalogEntry.catalogId]: 0 }
+      : prevMiMiss;
 
   const nextLootProgress: LootPityProgressV41 = {
     normalUniqueMissCount:
@@ -381,6 +491,8 @@ export function rollExpeditionLootV41(params: {
           ? params.lootProgress.normalUniqueMissCount + 1
           : params.lootProgress.normalUniqueMissCount,
     highRuneMissCount: params.lootProgress.highRuneMissCount,
+    ...(nextMiMiss ? { miMissCounts: nextMiMiss } : {}),
+    ...(params.lootProgress.collectedSunderElements ? { collectedSunderElements: params.lootProgress.collectedSunderElements } : {}),
   };
 
   return {

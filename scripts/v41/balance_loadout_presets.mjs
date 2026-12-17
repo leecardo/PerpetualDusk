@@ -139,7 +139,7 @@ function makeWhiteItem(m, baseId, uid) {
 
 function makeAffix(m, affixId, tier, ratio = 0.72) {
   const fam = m.getAffixFamilyByIdV41(affixId);
-  if (!fam) return null;
+  if (!fam) throw new Error(`Unknown benchmark affixId: ${affixId}`);
   const idx = Math.max(0, Math.min(fam.tierRanges.length - 1, tier - 1));
   const [lo, hi] = fam.tierRanges[idx];
   const scalar = m.quantizeAffixScalarV41(lo + (hi - lo) * ratio, fam);
@@ -224,28 +224,28 @@ function buildRareSuite(m, pm, tierSuffix, affixTier, itemLevel, uidPfx) {
   const isWeaponMain = ['4A', '4B', '4C', '5B', '6B', '7A', '7B'].includes(pm.masteryId);
   const wepAff = isWeaponMain
     ? ['v41_aff_local_wep_ed', 'v41_aff_local_wep_flat_phys', 'v41_aff_local_wep_ias', 'v41_aff_local_wep_crit']
-    : ['v41_aff_loop_global_fcr', 'v41_aff_core_mana_regen', 'v41_aff_core_max_mana', 'v41_aff_core_res_all'];
+    : ['v41_aff_loop_global_fcr', 'v41_aff_core_mana_regen', 'v41_aff_core_max_mana', 'v41_aff_core_res_all_elem'];
   const ohAff = pm.masteryId === '5B' || pm.masteryId === '5A'
-    ? ['v41_aff_local_shield_ed', 'v41_aff_local_shield_flat_phys', 'v41_aff_local_shield_block', 'v41_aff_core_res_all']
+    ? ['v41_aff_local_shield_ed', 'v41_aff_local_shield_flat_phys', 'v41_aff_local_shield_block', 'v41_aff_core_res_all_elem']
     : isWeaponMain && tpl.oh && !tpl.oh.includes('quiver')
       ? wepAff
-      : ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_max_mana'];
+      : ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_max_mana'];
   const eq = {
     mainHand: makeRareItem(m, `${tpl.mh}_${tierSuffix}`, `${uidPfx}_mh`, wepAff, affixTier, itemLevel),
     helm: makeRareItem(m, `${tpl.helm}_${tierSuffix}`, `${uidPfx}_helm`, pm.masteryId === '8B'
-      ? ['v41_aff_body_claw_scale', 'v41_aff_body_claw_flat_phys', 'v41_aff_core_max_life', 'v41_aff_core_res_all']
-      : ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_sum_command_perm', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
-    bodyArmor: makeRareItem(m, `v41_base_26_body_armor_${tierSuffix}`, `${uidPfx}_body`, ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_phys_dr', 'v41_aff_core_armor_flat'], affixTier, itemLevel),
+      ? ['v41_aff_body_claw_scale', 'v41_aff_body_claw_flat_phys', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
+      : ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_sum_command_perm', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
+    bodyArmor: makeRareItem(m, `v41_base_26_body_armor_${tierSuffix}`, `${uidPfx}_body`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_loop_phys_dr', 'v41_aff_core_flat_armor'], affixTier, itemLevel),
     gloves: makeRareItem(m, `v41_base_27_gloves_${tierSuffix}`, `${uidPfx}_glv`, isWeaponMain
-      ? ['v41_aff_loop_global_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all']
-      : ['v41_aff_loop_global_fcr', 'v41_aff_core_max_life', 'v41_aff_core_res_all'], affixTier, itemLevel),
+      ? ['v41_aff_chase_global_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
+      : ['v41_aff_loop_global_fcr', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem'], affixTier, itemLevel),
     boots: makeRareItem(m, `${tpl.boots}_${tierSuffix}`, `${uidPfx}_bt`, pm.masteryId === '6B'
-      ? ['v41_aff_local_boot_ed', 'v41_aff_local_boot_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all']
-      : ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_dodge'], affixTier, itemLevel),
-    belt: makeRareItem(m, `v41_base_28_belt_${tierSuffix}`, `${uidPfx}_belt`, ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_life_regen'], affixTier, itemLevel),
-    amulet: makeRareItem(m, `v41_base_29_amulet_${tierSuffix}`, `${uidPfx}_amu`, ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
-    ringL: makeRareItem(m, `v41_base_30_ring_${tierSuffix}`, `${uidPfx}_rl`, ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
-    ringR: makeRareItem(m, `v41_base_30_ring_${tierSuffix}`, `${uidPfx}_rr`, ['v41_aff_core_max_life', 'v41_aff_core_res_all', 'v41_aff_core_life_regen'], affixTier, itemLevel),
+      ? ['v41_aff_local_boot_ed', 'v41_aff_local_boot_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
+      : ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_loop_dodge'], affixTier, itemLevel),
+    belt: makeRareItem(m, `v41_base_28_belt_${tierSuffix}`, `${uidPfx}_belt`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_life_regen'], affixTier, itemLevel),
+    amulet: makeRareItem(m, `v41_base_29_amulet_${tierSuffix}`, `${uidPfx}_amu`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
+    ringL: makeRareItem(m, `v41_base_30_ring_${tierSuffix}`, `${uidPfx}_rl`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
+    ringR: makeRareItem(m, `v41_base_30_ring_${tierSuffix}`, `${uidPfx}_rr`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_life_regen'], affixTier, itemLevel),
   };
   if (tpl.oh) eq.offHand = makeRareItem(m, `${tpl.oh}_${tierSuffix}`, `${uidPfx}_oh`, ohAff, affixTier, itemLevel);
   return eq;

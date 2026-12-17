@@ -31,7 +31,8 @@ import {
 import { switchMainTabUi as switchMainTab } from './eventRouter';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
-import { getActiveRealmContextInfo, hasAmbiguousInventoryUids } from '../../core-sim';
+import { getActiveRealmContextInfo, getWaypointByIdV42, hasAmbiguousInventoryUids, resolveWaypointLevelsV42, WAYPOINT_WAVE_COUNT_V42 } from '../../core-sim';
+import { formatDiffAndWtLabelV42, formatNoImmuneLabelV42, formatWorldEventStatusBadgeV42 } from './waypointAndCodexUiV42';
 
 export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   vaultPage: 'all',
@@ -60,20 +61,34 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       : '';
 
     if (sl.battleTrackMode === 'waypoint') {
-      const isTzNow = ChronicleRuntime.isTerrorZoneUnlockedForSlot(sl) && (curr.act === ChronicleRuntime.activeTerrorAct);
+      const wpDef = getWaypointByIdV42(sl.activeWaypointId);
+      const oathWp = ChronicleRuntime.getActiveHellTormentSpec?.(sl);
+      const tzUnlockedWp = ChronicleRuntime.isTerrorZoneUnlockedForSlot(sl);
+      const lvlWp = resolveWaypointLevelsV42({
+        waypointId: wpDef?.waypointId ?? sl.activeWaypointId ?? 'wp_a1_countess',
+        difficulty: sl.difficulty || 'normal',
+        tormentTier: oathWp?.tier ?? 0,
+        heroLevel: Number(sl.level || 1),
+        tzUnlocked: tzUnlockedWp,
+        activeTerrorAct: Number(ChronicleRuntime.activeTerrorAct || 1),
+      });
+      const waveInCycle = Math.max(1, Math.min(WAYPOINT_WAVE_COUNT_V42, Number((Game.combat as any)?.waypointWaveNumber || ((this.wavesClearedInCurrentNode % WAYPOINT_WAVE_COUNT_V42) + 1))));
+      const diffWtLbl = formatDiffAndWtLabelV42(sl.difficulty || 'normal', oathWp?.tier ?? 0);
+      const weBadge = formatWorldEventStatusBadgeV42(sl.difficulty || 'normal', typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.worldEventPct || 0 : 0);
       const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
       const autoBankCap = Math.min(18, maxCapWp);
       box.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-sky-950 border border-sky-400/70 text-sky-200 font-bold">✦ 古路点无限速刷</span>
-            <span class="text-[#ead9bc] font-semibold">第${curr.act}幕 · ${curr.name}</span>
-            <span class="text-[#b8a27e]">(${curr.tag || '定向掉落'})</span>
-            ${isTzNow ? '<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-400 text-purple-200 font-bold">⚡恐怖地带生效(+45%经验)</span>' : ''}
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded bg-sky-950 border border-sky-400/70 text-sky-200 font-bold">✦ 古路点 · 第 ${waveInCycle}/${WAYPOINT_WAVE_COUNT_V42} 波</span>
+            <span class="text-[#ead9bc] font-semibold">第 ${lvlWp.act} 幕 · ${wpDef?.label ?? curr.name} Lv.${lvlWp.effectiveLevel} · ${diffWtLbl}</span>
+            ${wpDef ? `<span class="text-emerald-200 text-[11px]">${formatNoImmuneLabelV42(wpDef.noImmuneElements)}</span>` : ''}
+            ${lvlWp.isTz ? `<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-400 text-purple-200 font-bold">⚡TZ 生效(基础Lv.${lvlWp.baseLevel})</span>` : ''}
+            ${weBadge}
             ${overlevelBadgeHtml}
           </div>
           <div class="flex items-center gap-2 text-[11px] text-stone-400">
-            <span>已连刷 <strong class="text-sky-300">${this.wavesClearedInCurrentNode}</strong> 波 · 满 ${autoBankCap} 件 (${Game.bag.length}/${maxCapWp}) 自动零损入库</span>
+            <span>已清 <strong class="text-sky-300">${this.wavesClearedInCurrentNode}</strong> 波 · 满 ${autoBankCap} 件 (${Game.bag.length}/${maxCapWp}) 自动入库</span>
             ${Game.bag.length > 0 ? `<button type="button" data-guide-act="extract_now" class="px-2 py-0.5 rounded bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-400/70 text-emerald-100 font-semibold">立即入库(${Game.bag.length})</button>` : ''}
           </div>
         </div>

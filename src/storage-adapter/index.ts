@@ -12,6 +12,8 @@ import type {
 } from './types';
 import { createPlatformV4StorageAdapter, type IV4StorageAdapter } from './v4';
 import type { TabLeaseWriteGateV41 } from './v41/tabLeaseWriteGuardV41';
+import { resolveHostV42, type StagedHostV42 } from './v41/crossStoreV42';
+import type { IV41StorageAdapter } from './v41/typesV41';
 
 export * from './types';
 export { MemoryStorageAdapter } from './memoryAdapter';
@@ -82,7 +84,7 @@ export function createGuardedV4StorageAdapter(
 
 export function createV4BackedPlatformStorageAdapter(
   v4Adapter: IV4StorageAdapter,
-  options: { readonly accountId?: string; readonly writeGate?: TabLeaseWriteGateV41 } = {},
+  options: { readonly accountId?: string; readonly writeGate?: TabLeaseWriteGateV41; readonly receipts?: IV41StorageAdapter } = {},
 ): IStorageAdapter {
   const slotsMem = new Map<string, any>();
   const buffersMem = new Map<'A' | 'B', RollingBufferBundle>();
@@ -106,15 +108,26 @@ export function createV4BackedPlatformStorageAdapter(
       }
       if (!raw) return { status: 'EMPTY' };
       try {
-        const parsed = JSON.parse(raw) as RollingBufferBundle;
-        buffersMem.set(tag, parsed);
-        return { status: 'OK', bundle: parsed };
+        const parsed = JSON.parse(raw) as StagedHostV42;
+        try {
+          const visible = await resolveHostV42(parsed, options.receipts);
+          if (!visible) return { status: 'EMPTY', pendingHash: parsed.pendingV42?.receipt.payloadHash };
+          return { status: 'OK', bundle: visible };
+        } catch {
+          return { status: 'READ_ERROR', errorCode: 'CROSS_STORE_RECOVERY_FAILED' };
+        }
       } catch {
         return { status: 'CORRUPT', errorCode: 'ROLLING_JSON_CORRUPT' };
       }
     }
-    const mem = buffersMem.get(tag) ?? null;
-    return mem ? { status: 'OK', bundle: mem } : { status: 'EMPTY' };
+    const stored: StagedHostV42 | undefined = buffersMem.get(tag);
+    if (!stored) return { status: 'EMPTY' };
+    try {
+      const mem = await resolveHostV42(stored, options.receipts);
+      return mem ? { status: 'OK', bundle: mem } : { status: 'EMPTY', pendingHash: stored.pendingV42?.receipt.payloadHash };
+    } catch {
+      return { status: 'READ_ERROR', errorCode: 'CROSS_STORE_RECOVERY_FAILED' };
+    }
   }
 
   return {
@@ -182,7 +195,7 @@ export function createV4BackedPlatformStorageAdapter(
         // Non-memory backend without a real write method must NOT fake persistence success.
         return false;
       }
-      buffersMem.set(tag, bundle);
+      buffersMem.set(tag, structuredClone(bundle));
       if (partitions?.slots) {
         slotsMem.clear();
         for (const sl of partitions.slots) {

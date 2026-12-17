@@ -24,6 +24,7 @@ import {
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { dropText, playerCatalog, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
+import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
 
 const sunderCost = '元素与秘法破免契石使自身对应抗性降低 35%（秘法另降 8% 最大法力），物理破免契石使受到的物理伤害增加 12%。';
 
@@ -289,7 +290,7 @@ const commonQuestions = [
   { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次。' },
   { title: '符文之语没生效，怎么检查？', summaryText: '对照配方核对底材（用来镶嵌的装备）、孔数和符文顺序。不要急着清孔：清孔会毁掉已经镶入的符文。' },
   { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库、通货和圣杯进度。先确认两个角色是否在同一模式。' },
-  { title: '换设备前怎么备份存档？', summaryText: '先在选人厅导出全部存档，把完整存档码保存到新设备也能打开的地方。确认备份可用前，不要清除原设备的数据。' },
+  { title: '换设备前怎么备份存档？', summaryText: '选人厅导出角色进度与地图；装备、通货、仓库与圣杯需在 V4.1 面板逐角色导出。两种码都要保存，目前不能合并恢复。确认备份可用前，不要清除原设备的数据。' },
 ];
 
 function renderCoreTheoryChapterHtml(tab: string): string {
@@ -329,12 +330,16 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
         : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
             ${matches
               .slice(0, 48)
-              .map(
-                (m) => `<div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] space-y-1">
+              .map((m) => {
+                const entryId = 'entryId' in m ? String(m.entryId) : '';
+                const isMi = 'section' in m && m.section === 'monster_infrequent';
+                const isReturned = entryId && getWaypointUiStateV42().lastReturnedMiId === entryId;
+                return `<div ${entryId ? `data-codex-entry-id="${escHtmlV41(entryId)}"` : ''} class="p-2.5 rounded bg-[#15110d] border ${isReturned ? 'border-amber-400 ring-1 ring-amber-400/70' : 'border-[#3a2f22]'} space-y-1">
                   <div class="font-bold text-amber-200">${escHtmlV41(m.title)}</div>
                   <div class="text-[11px] text-[#cbb894]">${escHtmlV41(m.summaryText)}</div>
-                </div>`,
-              )
+                  ${isMi ? renderCodexMiSourceButtonHtmlV42(entryId) : ''}
+                </div>`;
+              })
               .join('')}
           </div>`;
     return true;

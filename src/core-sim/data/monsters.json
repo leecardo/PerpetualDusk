@@ -80,9 +80,54 @@
   "BESTIARY": {
     "1": [
       {
+        "id": "a1_fallen_imp",
+        "name": "沉沦魔斥候",
+        "role": "melee_bruiser",
+        "spriteKey": "mob_a1_fallen_imp",
+        "atkElem": "fire",
+        "atkLabel": "高速冲锋·灼烧",
+        "hpM": 0.88,
+        "dmgM": 0.98,
+        "baseF": 13,
+        "resDelta": {
+          "phys": -5,
+          "fire": 45,
+          "cold": -10,
+          "light": 0,
+          "poison": 0,
+          "magic": 0
+        },
+        "dotKind": "burn",
+        "dotChance": 0.32,
+        "projColor": "#fb923c"
+      },
+      {
+        "id": "a1_goatman_brute",
+        "name": "羊头人狂徒",
+        "role": "melee_bruiser",
+        "spriteKey": "mob_a1_goatman_brute",
+        "atkElem": "phys",
+        "atkLabel": "重斧顺劈·撕裂流血",
+        "hpM": 1.18,
+        "dmgM": 1.08,
+        "baseF": 17,
+        "resDelta": {
+          "phys": 18,
+          "fire": 35,
+          "cold": 0,
+          "light": -10,
+          "poison": -5,
+          "magic": 0
+        },
+        "dotKind": "bleed",
+        "dotChance": 0.4,
+        "projColor": "#ef4444"
+      },
+      {
         "id": "a1_spear_rogue",
         "name": "堕落罗格长矛手",
         "role": "melee_bruiser",
+        "spriteKey": "mob_melee_bruiser",
         "atkElem": "phys",
         "atkLabel": "穿甲突刺·撕裂",
         "hpM": 1.05,
@@ -90,9 +135,10 @@
         "baseF": 16,
         "resDelta": {
           "phys": 10,
-          "light": 0,
           "fire": -5,
           "cold": 15,
+          "light": 0,
+          "poison": 10,
           "magic": 0
         },
         "dotKind": "bleed",
@@ -103,6 +149,7 @@
         "id": "a1_corrupt_archer",
         "name": "腐化罗格神射手",
         "role": "ranged_archer",
+        "spriteKey": "mob_ranged_archer",
         "atkElem": "cold",
         "atkLabel": "霜火穿刺排箭",
         "hpM": 0.82,
@@ -110,9 +157,10 @@
         "baseF": 15,
         "resDelta": {
           "phys": -10,
-          "light": 5,
           "fire": 20,
           "cold": 35,
+          "light": 5,
+          "poison": 10,
           "magic": 0
         },
         "snipeProb": 0.45,
@@ -123,6 +171,7 @@
         "id": "a1_plague_ghoul",
         "name": "腐尸剧毒食尸鬼",
         "role": "dot_inflictor",
+        "spriteKey": "mob_dot_inflictor",
         "atkElem": "poison",
         "atkLabel": "尸毒腐爪(剧毒DoT)",
         "hpM": 1.12,
@@ -130,9 +179,10 @@
         "baseF": 18,
         "resDelta": {
           "phys": 5,
-          "light": 0,
           "fire": -20,
           "cold": 25,
+          "light": 0,
+          "poison": 48,
           "magic": 15
         },
         "dotKind": "poison",
@@ -143,6 +193,7 @@
         "id": "a1_abbey_hexer",
         "name": "修道院暗影巫师",
         "role": "hexer_curser",
+        "spriteKey": "mob_hexer_curser",
         "atkElem": "fire",
         "atkLabel": "暗影火弹+伤害加深",
         "hpM": 0.86,
@@ -150,9 +201,10 @@
         "baseF": 17,
         "resDelta": {
           "phys": -5,
-          "light": 20,
           "fire": 25,
           "cold": 10,
+          "light": 20,
+          "poison": 35,
           "magic": 35
         },
         "cursePool": [
@@ -169,6 +221,7 @@
         "id": "a2_scarab_vanguard",
         "name": "死亡圣甲虫重卫",
         "role": "melee_bruiser",
+        "spriteKey": "mob_a2_scarab_vanguard",
         "atkElem": "light",
         "atkLabel": "雷霆颚击·电火花",
         "hpM": 1.14,
@@ -176,9 +229,10 @@
         "baseF": 16,
         "resDelta": {
           "phys": 22,
-          "light": 45,
           "fire": 0,
           "cold": -10,
+          "light": 45,
+          "poison": 25,
           "magic": 10
         },
         "electricThorns": true,
@@ -188,6 +242,7 @@
         "id": "a2_slinger_cat",
         "name": "剧毒投矛猫人猎手",
         "role": "ranged_archer",
+        "spriteKey": "mob_a2_slinger_cat",
         "atkElem": "poison",
         "atkLabel": "淬毒飞矛(绕前排+毒DoT)",
         "hpM": 0.84,
@@ -195,9 +250,10 @@
         "baseF": 14,
         "resDelta": {
           "phys": -8,
-          "light": 10,
           "fire": 15,
           "cold": 0,
+          "light": 10,
+          "poison": 35,
           "magic": 0
         },
         "snipeProb": 0.48,
@@ -210,6 +266,7 @@
         "id": "a2_unraveler_mage",
         "name": "赫拉迪姆复苏古尸",
         "role": "hexer_curser",
+        "spriteKey": "mob_a2_unraveler_mage",
         "atkElem": "magic",
         "atkLabel": "冥火骨魂+衰老诅咒",
         "hpM": 1.08,
@@ -217,9 +274,10 @@
         "baseF": 18,
         "resDelta": {
           "phys": 15,
-          "light": 15,
           "fire": 15,
           "cold": 25,
+          "light": 15,
+          "poison": 40,
           "magic": 55
         },
         "cursePool": [
@@ -234,6 +292,7 @@
         "id": "a2_claw_viper",
         "name": "利爪蝮蛇督军",
         "role": "dot_inflictor",
+        "spriteKey": "mob_a2_claw_viper",
         "atkElem": "cold",
         "atkLabel": "极寒突进+撕裂毒牙",
         "hpM": 0.96,
@@ -241,9 +300,10 @@
         "baseF": 14,
         "resDelta": {
           "phys": 10,
-          "light": 0,
           "fire": 5,
           "cold": 40,
+          "light": 0,
+          "poison": 10,
           "magic": 10
         },
         "dotKind": "poison",
@@ -256,6 +316,7 @@
         "id": "a3_blowgun_fetish",
         "name": "冥河吹箭巫医鬼娃",
         "role": "ranged_archer",
+        "spriteKey": "mob_a3_blowgun_fetish",
         "atkElem": "poison",
         "atkLabel": "极速吹箭(12帧连射+毒针)",
         "hpM": 0.68,
@@ -263,9 +324,10 @@
         "baseF": 12,
         "resDelta": {
           "phys": -12,
-          "light": 15,
           "fire": 0,
           "cold": 10,
+          "light": 15,
+          "poison": 45,
           "magic": 20
         },
         "snipeProb": 0.52,
@@ -278,6 +340,7 @@
         "id": "a3_council_zealot",
         "name": "崔凡克议会高阶祭司",
         "role": "ranged_caster",
+        "spriteKey": "mob_a3_council_zealot",
         "atkElem": "fire",
         "atkLabel": "九头海德拉火海(灼烧DoT)",
         "hpM": 1.15,
@@ -285,9 +348,10 @@
         "baseF": 16,
         "resDelta": {
           "phys": 12,
-          "light": 30,
           "fire": 42,
           "cold": -5,
+          "light": 30,
+          "poison": 20,
           "magic": 15
         },
         "bypassDef": true,
@@ -300,6 +364,7 @@
         "id": "a3_zakarum_hierophant",
         "name": "库拉斯特血祭大巫医",
         "role": "hexer_curser",
+        "spriteKey": "mob_a3_zakarum_hierophant",
         "atkElem": "light",
         "atkLabel": "神殿落雷+降低抵抗诅咒",
         "hpM": 0.9,
@@ -307,9 +372,10 @@
         "baseF": 17,
         "resDelta": {
           "phys": 0,
-          "light": 35,
           "fire": 20,
           "cold": 25,
+          "light": 35,
+          "poison": 20,
           "magic": 20
         },
         "bypassDef": true,
@@ -324,6 +390,7 @@
         "id": "a3_stygian_mauler",
         "name": "神庙狂信重锤卫",
         "role": "melee_bruiser",
+        "spriteKey": "mob_a3_stygian_mauler",
         "atkElem": "phys",
         "atkLabel": "碎颅重锤·眩晕撕裂",
         "hpM": 1.24,
@@ -331,9 +398,10 @@
         "baseF": 18,
         "resDelta": {
           "phys": 28,
-          "light": 10,
           "fire": 10,
           "cold": 0,
+          "light": 10,
+          "poison": 5,
           "magic": 0
         },
         "dotKind": "bleed",
@@ -346,6 +414,7 @@
         "id": "a4_burning_soul",
         "name": "平原燃烧灵魂(电鬼)",
         "role": "ranged_caster",
+        "spriteKey": "mob_a4_burning_soul",
         "atkElem": "light",
         "atkLabel": "贯通幽冥电束(穿排+燃蓝)",
         "hpM": 0.8,
@@ -353,9 +422,10 @@
         "baseF": 15,
         "resDelta": {
           "phys": 30,
-          "light": 55,
           "fire": 0,
           "cold": 15,
+          "light": 55,
+          "poison": 30,
           "magic": 25
         },
         "bypassDef": true,
@@ -368,6 +438,7 @@
         "id": "a4_oblivion_knight",
         "name": "混沌遗忘骑士",
         "role": "hexer_curser",
+        "spriteKey": "mob_a4_oblivion_knight",
         "atkElem": "cold",
         "atkLabel": "元素骨魂+三咒轮转",
         "hpM": 1,
@@ -375,9 +446,10 @@
         "baseF": 16,
         "resDelta": {
           "phys": 15,
-          "light": 25,
           "fire": 25,
           "cold": 42,
+          "light": 25,
+          "poison": 20,
           "magic": 30
         },
         "bypassDef": true,
@@ -394,6 +466,7 @@
         "id": "a4_venom_pitlord",
         "name": "深渊剧毒炎魔领主",
         "role": "dot_inflictor",
+        "spriteKey": "mob_a4_venom_pitlord",
         "atkElem": "fire",
         "atkLabel": "地狱火息(烈焰灼烧+剧毒)",
         "hpM": 1.26,
@@ -401,9 +474,10 @@
         "baseF": 17,
         "resDelta": {
           "phys": 18,
-          "light": 15,
           "fire": 45,
           "cold": -10,
+          "light": 15,
+          "poison": 42,
           "magic": 15
         },
         "dotKind": "burn",
@@ -416,6 +490,7 @@
         "id": "a4_doom_knight",
         "name": "混沌厄运黑骑士",
         "role": "melee_bruiser",
+        "spriteKey": "mob_a4_doom_knight",
         "atkElem": "phys",
         "atkLabel": "暗焰双手重斩(撕裂流血)",
         "hpM": 1.18,
@@ -423,9 +498,10 @@
         "baseF": 15,
         "resDelta": {
           "phys": 25,
-          "light": 10,
           "fire": 35,
           "cold": 0,
+          "light": 10,
+          "poison": 15,
           "magic": 10
         },
         "dotKind": "bleed",
@@ -438,6 +514,7 @@
         "id": "a5_frenzy_minotaur",
         "name": "狂暴死神牛头怪",
         "role": "melee_bruiser",
+        "spriteKey": "mob_a5_frenzy_minotaur",
         "atkElem": "phys",
         "atkLabel": "11帧双斧狂乱(重度流血DoT)",
         "hpM": 1.28,
@@ -445,9 +522,10 @@
         "baseF": 11,
         "resDelta": {
           "phys": 32,
-          "light": 10,
           "fire": 10,
           "cold": 20,
+          "light": 10,
+          "poison": 15,
           "magic": 0
         },
         "dotKind": "bleed",
@@ -458,6 +536,7 @@
         "id": "a5_succubus_siren",
         "name": "世界之石魅魔血巫",
         "role": "hexer_curser",
+        "spriteKey": "mob_a5_succubus_siren",
         "atkElem": "magic",
         "atkLabel": "绯红血星连射+血魔/破甲咒",
         "hpM": 0.85,
@@ -465,9 +544,10 @@
         "baseF": 14,
         "resDelta": {
           "phys": -5,
-          "light": 15,
           "fire": 20,
           "cold": 35,
+          "light": 15,
+          "poison": 30,
           "magic": 40
         },
         "bypassDef": true,
@@ -484,6 +564,7 @@
         "id": "a5_bone_javazon",
         "name": "冰河骸骨投矛魔",
         "role": "ranged_archer",
+        "spriteKey": "mob_a5_bone_javazon",
         "atkElem": "cold",
         "atkLabel": "破甲冰骨标枪(迟缓+流血)",
         "hpM": 0.94,
@@ -491,9 +572,10 @@
         "baseF": 15,
         "resDelta": {
           "phys": 12,
-          "light": 0,
           "fire": -10,
           "cold": 48,
+          "light": 0,
+          "poison": 20,
           "magic": 10
         },
         "snipeProb": 0.46,
@@ -506,6 +588,7 @@
         "id": "a5_hellfire_imp",
         "name": "毁灭王座熔火魔侍",
         "role": "ranged_caster",
+        "spriteKey": "mob_a5_hellfire_imp",
         "atkElem": "fire",
         "atkLabel": "折跃熔火流星(灼烧DoT)",
         "hpM": 0.88,
@@ -513,9 +596,10 @@
         "baseF": 15,
         "resDelta": {
           "phys": 5,
-          "light": 15,
           "fire": 50,
           "cold": -15,
+          "light": 15,
+          "poison": 10,
           "magic": 15
         },
         "bypassDef": true,

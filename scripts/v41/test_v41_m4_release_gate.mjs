@@ -120,6 +120,7 @@ function buildM4Bundles() {
       `export * from ${JSON.stringify(path.join(ROOT, 'src/storage-adapter/index.ts'))};`,
       `export * from ${JSON.stringify(path.join(ROOT, 'src/core-sim/index.ts'))};`,
       `export { renderAppShellSsrHtml, bindV41SanctuaryUiEvents, initOrRestoreV41BrowserSession } from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/index.ts'))};`,
+      ...['shellDagAndSlotsV4', 'shellRuntimeFacadeV4', 'shellLeaseRuntimeHooksV4', 'shellArchiveCodecV4'].map(name => `export * from ${JSON.stringify(path.join(ROOT, `src/core-sim/v4/hostSession/${name}.ts`))};`),
     ].join('\n'),
     'utf8',
   );

@@ -5,7 +5,7 @@
  */
 import {
   BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, SET_FAMILIES, RUNEWORDS,
-  HORADRIC_JEWELS, JEWEL_MAP, ATLAS_NODES, DIFFICULTY_TIERS, WAYPOINT_HUNT_ZONES,
+  HORADRIC_JEWELS, JEWEL_MAP, ATLAS_NODES, DIFFICULTY_TIERS,
   BASE_CLASS_RESTRICTIONS, ITEM_CLASS_RESTRICTION_OVERRIDES, CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS,
   BOW_QUIVER_ONLY_BASE_IDS, QUIVER_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, isOffhandDualWieldEligible,
   MERC_ARCHETYPES, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, MASTERY_SKILL_KITS,
@@ -17,6 +17,11 @@ import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
 import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf, calcHyperbolicEias, calcBowSpeedScore, calcMartialSpeedScore, SHIELD_BASE_BLOCK_MAP, calcD2ShieldBlockPct } from './animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
+import {
+  getWaypointByIdV42,
+  resolveUnlockedActsForSlotV42,
+  WAYPOINT_HUNT_ZONES_V42,
+} from '../v4/hostSession/waypointAndRealmCatalogV42';
 import {
   classifyEquippedElemPierceAndIncV2,
   extractOskillSourcesFromEquippedMapV2,
@@ -238,38 +243,13 @@ export function getGrailBonuses() {
 
 
 export function ensureSlotWaypointFields(sl) {
-  if (!sl) return { unlockedActs: [], mode: 'expedition', wp: WAYPOINT_HUNT_ZONES[0] };
+  if (!sl) return { unlockedActs: [], mode: 'expedition', wp: WAYPOINT_HUNT_ZONES_V42[0] };
   ensureSlotDifficultyFields(sl);
   if (!sl.unlockedActsByDiff || typeof sl.unlockedActsByDiff !== 'object') {
     sl.unlockedActsByDiff = { normal: [], nightmare: [], hell: [] };
   }
-  for (const d of ['normal', 'nightmare', 'hell']) {
-    if (!Array.isArray(sl.unlockedActsByDiff[d])) sl.unlockedActsByDiff[d] = [];
-  }
-  const isEndgameSandbox = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 85) >= 75;
-  if (isEndgameSandbox) {
-    sl.unlockedActsByDiff.normal = [1, 2, 3, 4, 5];
-    sl.unlockedActsByDiff.nightmare = [1, 2, 3, 4, 5];
-    sl.unlockedActsByDiff.hell = [1, 2, 3, 4, 5];
-  }
-  for (const cd of (sl.clearedDifficulties || [])) {
-    if (sl.unlockedActsByDiff[cd]) sl.unlockedActsByDiff[cd] = [1, 2, 3, 4, 5];
-  }
-  const qr = sl.questRewards && Array.isArray(sl.questRewards.completed) ? sl.questRewards.completed : [];
-  for (const d of ['normal', 'nightmare', 'hell']) {
-    const setActs = new Set<number>(sl.unlockedActsByDiff[d]);
-    if (qr.includes(`${d}:d5`)) { setActs.add(1); setActs.add(2); }
-    if (qr.includes(`${d}:d10`)) { setActs.add(1); setActs.add(2); setActs.add(3); }
-    if (qr.includes(`${d}:d15`)) { [1, 2, 3, 4, 5].forEach(a => setActs.add(a)); }
-    if (sl.difficulty === d && Array.isArray(sl.dagNodes)) {
-      for (const n of sl.dagNodes) {
-        if (n.type === 'boss' && n.cleared) {
-          const a = Math.min(5, Math.max(1, n.act || Math.ceil((n.depth || 3) / 3)));
-          for (let k = 1; k <= a; k++) setActs.add(k);
-        }
-      }
-    }
-    sl.unlockedActsByDiff[d] = Array.from(setActs).filter(a => a >= 1 && a <= 5).sort((a, b) => a - b);
+  for (const d of ['normal', 'nightmare', 'hell'] as const) {
+    sl.unlockedActsByDiff[d] = [...resolveUnlockedActsForSlotV42(sl, d)];
   }
   sl.battleTrackMode = sl.battleTrackMode === 'waypoint' ? 'waypoint' : 'expedition';
   sl.activeWaypointId = sl.activeWaypointId || 'wp_a1_countess';
@@ -280,10 +260,10 @@ export function ensureSlotWaypointFields(sl) {
   if (sl.battleTrackMode === 'waypoint' && curActs.length === 0) {
     sl.battleTrackMode = 'expedition';
   }
-  let wpObj = WAYPOINT_HUNT_ZONES.find(w => w.id === sl.activeWaypointId) || WAYPOINT_HUNT_ZONES[0];
-  if (curActs.length > 0 && !curActs.includes(wpObj.act)) {
-    wpObj = WAYPOINT_HUNT_ZONES.find(w => curActs.includes(w.act)) || WAYPOINT_HUNT_ZONES[0];
-    sl.activeWaypointId = wpObj.id;
+  let wpObj = getWaypointByIdV42(sl.activeWaypointId);
+  if (!wpObj || (curActs.length > 0 && !curActs.includes(wpObj.act))) {
+    wpObj = WAYPOINT_HUNT_ZONES_V42.find(w => curActs.includes(w.act)) || WAYPOINT_HUNT_ZONES_V42[0];
+    sl.activeWaypointId = wpObj.waypointId;
   }
   return { unlockedActs: curActs, mode: sl.battleTrackMode, wp: wpObj };
 }

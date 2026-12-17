@@ -3,7 +3,13 @@
  * Deterministic seed generator & logical clock (zero Math.random / Date.now / DOM).
  */
 
-import { DIFFICULTY_TIERS, MASTERY_DEFS, WAYPOINT_HUNT_ZONES } from '../../data/index.js';
+import { DIFFICULTY_TIERS, MASTERY_DEFS } from '../../data/index.js';
+import {
+  getWaypointBaseLevelV42,
+  getWaypointByIdV42,
+  normalizeWaypointDifficultyV42,
+  WAYPOINT_HUNT_ZONES_V42,
+} from './waypointAndRealmCatalogV42.js';
 import {
   buildDefaultGambitsForMastery,
   ensureSlotDifficultyFields,
@@ -319,6 +325,7 @@ export function createMaterializedHeroSlotV4(
     readonly startMode: string;
     readonly initialDoc: string;
     readonly seq: number;
+    readonly restore?: { slotId: string; seed: number };
   },
   registerItem: (item: any, realmKey: string, ownerScope: string) => void,
 ): { readonly slot: any; readonly realmKey: string; readonly isPioneer: boolean } {
@@ -330,11 +337,10 @@ export function createMaterializedHeroSlotV4(
   const isPioneer = params.startMode !== 'lv88_endgame';
   const seasonId = isPioneer ? 'pioneer_s1' : 'standard';
   const rKey = `${cleanRealm}:${seasonId}`;
-  const suffix = `${params.seq.toString(36)}_${(nextDetUint32V4() % 46656).toString(36)}`;
-  const slotId = `slot_${cleanRealm === 'hardcore' ? 'hc' : 'sc'}_${suffix}`;
+  const slotId = params.restore?.slotId ?? `slot_${cleanRealm === 'hardcore' ? 'hc' : 'sc'}_${params.seq.toString(36)}_${(nextDetUint32V4() % 46656).toString(36)}`;
   const doc = params.initialDoc === 'C' || params.initialDoc === 'B' ? params.initialDoc : 'A';
 
-  if (isPioneer) {
+  if (isPioneer && !params.restore) {
     const starter = createRouteStarterWeaponV4(validPri, doc);
     const rusticArm = createSocketedBase('quilted_armor', 2, 'normal', false);
     rusticArm.ilvl = 1;
@@ -348,7 +354,7 @@ export function createMaterializedHeroSlotV4(
     if (starter.companionOffhand) {
       registerItem(starter.companionOffhand, rKey, `char:${slotId}:equipped:shield`);
     }
-  } else {
+  } else if (!isPioneer) {
     provisionEndgameSlotGearV4(slotId, rKey, validPri, registerItem);
   }
 
@@ -396,7 +402,7 @@ export function createMaterializedHeroSlotV4(
           ],
           akaraAllStats: 10, bonusSkillPts: 4, bonusBaseLife: 40, anyaAllRes: 20, larzukVouchers: 1,
         },
-    dagNodes: generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff),
+    dagNodes: generate15LayerDagV4(params.restore?.seed ?? (nextDetUint32V4() & 0x7fffffff), diff),
     currentNodeId: 'd0_camp',
     battleTrackMode: 'expedition',
   };
@@ -449,17 +455,24 @@ export function calcLevelXpEfficiencyV4(cLvl: number, mLvl: number): number {
 export function buildVirtualWaypointNodeV4(sl: any): any {
   const diffSpec = ensureSlotDifficultyFields(sl);
   const wpInfo = ensureSlotWaypointFields(sl);
-  const wp = WAYPOINT_HUNT_ZONES.find((w) => w.id === sl.activeWaypointId)
-    || WAYPOINT_HUNT_ZONES.find((w) => wpInfo.unlockedActs.includes(w.act))
-    || WAYPOINT_HUNT_ZONES[0];
-  const lvl = Math.max(1, Math.round(diffSpec.lvlBase + wp.depth * diffSpec.lvlStep));
+  const wp = getWaypointByIdV42(sl?.activeWaypointId)
+    || WAYPOINT_HUNT_ZONES_V42.find((w) => wpInfo.unlockedActs.includes(w.act))
+    || WAYPOINT_HUNT_ZONES_V42[0];
+  const diff = normalizeWaypointDifficultyV42(diffSpec?.id ?? sl?.difficulty);
+  const lvl = getWaypointBaseLevelV42(wp, diff);
   return {
-    nodeId: wp.id,
+    nodeId: wp.waypointId,
+    waypointId: wp.waypointId,
     depth: wp.depth,
     act: wp.act,
-    type: wp.type || 'waypoint',
-    name: wp.name,
+    type: wp.type,
+    name: wp.label,
     lvl,
+    stageKey: wp.stageKey,
+    noImmuneElements: wp.noImmuneElements,
+    monsterIds: wp.monsterIds,
+    namedMiCatalogIds: wp.namedMiCatalogIds,
+    xpMult: wp.xpMult,
     mod: wp.mod,
     nextNodeIds: [],
     cleared: true,

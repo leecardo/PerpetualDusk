@@ -10,6 +10,7 @@ import {
   type V41LiveSession,
 } from '../../core-sim';
 import { playerCatalog } from './playerCatalog';
+import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
 
 export const V41_MASTERY_LABELS_ZH: Readonly<Record<string, string>> = {
   '1A': '元素法师·雷霆秘术',
@@ -144,18 +145,22 @@ export function renderV41GrailAndCodexDom(): void {
   if (cntEl) cntEl.textContent = `共匹配 ${matches.length} 条图鉴`;
   const grid = document.getElementById('v41CodexResultsGrid');
   if (grid) {
+    const lastReturnedMi = getWaypointUiStateV42().lastReturnedMiId;
     grid.innerHTML = matches.slice(0, 36).map((row) => {
       const secZh = SECTION_OR_RARITY_LABELS_ZH[row.section] ?? row.section;
       const subZh = localizeSubtitle(row.subtitle);
       const basesZh = row.actionBaseKinds.map((b) => ACTION_BASE_LABELS_ZH[b] ?? b).join(' / ');
       const masteriesZh = row.masteryIds.map((m) => V41_MASTERY_LABELS_ZH[m] ?? m).join('、');
-      return `<div class="p-2.5 rounded bg-[#181410] border border-[#3B3125] space-y-1">
+      const miSourceHtml = row.section === 'monster_infrequent' ? renderCodexMiSourceButtonHtmlV42(row.entryId) : '';
+      const isReturned = lastReturnedMi === row.entryId;
+      return `<div data-codex-entry-id="${esc(row.entryId)}" class="p-2.5 rounded bg-[#181410] border ${isReturned ? 'border-amber-400 ring-1 ring-amber-400/70' : 'border-[#3B3125]'} space-y-1">
         <div class="flex flex-wrap items-center justify-between gap-1">
           <span class="text-amber-200 font-semibold break-words">${esc(row.title)}</span>
           <span class="px-1.5 py-0.5 rounded bg-[#0E0C0A] border border-[#3B3125] text-[10px] text-[#D8C6A5]">${esc(secZh)}</span>
         </div>
         <div class="text-[11px] text-sky-200/95 break-words">${esc(subZh)}${basesZh ? ` · 适用类型：${esc(basesZh)}` : ''}${masteriesZh ? ` · 推荐流派：${esc(masteriesZh)}` : ''}</div>
         <div class="text-[11px] text-[#B8AA93] leading-relaxed break-words">${esc(row.summaryText)}</div>
+        ${miSourceHtml}
       </div>`;
     }).join('');
   }

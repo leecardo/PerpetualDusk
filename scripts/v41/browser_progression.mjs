@@ -26,7 +26,8 @@ export async function runProgression(cdp) {
     const stages = [];
     for (const next of ['nightmare','hell']) {
       sl._manualCampHold = false;
-      for (let tick = 0; tick < 90000 && !sl.clearedDifficulties.includes(sl.difficulty); tick++) {
+      // V4.2 level-gap XP attenuation keeps a fresh auto-cruiser underlevelled; allow up to 80 simulated minutes per difficulty.
+      for (let tick = 0; tick < 120000 && !sl.clearedDifficulties.includes(sl.difficulty); tick++) {
         window.stepSingleTick();
         if (tick % 100 === 0) await window.syncV41HeroProgressionFromHostSlotV4(sl);
       }

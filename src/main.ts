@@ -16,9 +16,12 @@ import { APP_VERSION_RAW } from './releaseVersion';
 const tabLeaseWriteGate = new StorageLayer.TabLeaseWriteGateV41();
 const rawPlatformV4Storage = StorageLayer.createPlatformV4StorageAdapter();
 const platformV4Storage = StorageLayer.createGuardedV4StorageAdapter(rawPlatformV4Storage, tabLeaseWriteGate);
+const rawPlatformV41Storage = StorageLayer.createPlatformV41StorageAdapter();
+const platformV41Storage = StorageLayer.createGuardedV41StorageAdapter(rawPlatformV41Storage, tabLeaseWriteGate);
 const platformStorage = StorageLayer.createV4BackedPlatformStorageAdapter(platformV4Storage, {
   accountId: 'local_pioneer',
   writeGate: tabLeaseWriteGate,
+  receipts: platformV41Storage,
 });
 CoreSim.ChronicleRuntime.setStorageAdapter(platformStorage);
 const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
@@ -43,8 +46,6 @@ const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
   { accountId: 'local_pioneer' },
 );
 
-const rawPlatformV41Storage = StorageLayer.createPlatformV41StorageAdapter();
-const platformV41Storage = StorageLayer.createGuardedV41StorageAdapter(rawPlatformV41Storage, tabLeaseWriteGate);
 const v41StarterBuild: CoreSim.CharacterBuildSpecV4 = {
   level: 1,
   normalMilestonesCleared: 0,
@@ -83,6 +84,7 @@ const v41LiveSession = new CoreSim.V41LiveSession({
   },
 });
 CoreSim.registerActiveV41SessionForHostV4(v41LiveSession);
+CoreSim.registerActiveV41StorageAdapterForHostV4(platformV41Storage);
 
 UiShell.wireFourLayerPorts();
 

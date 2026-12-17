@@ -270,6 +270,14 @@ export function createGuardedV41StorageAdapter(
       return inner.adapterKind;
     },
     loadSlot: (coord: V41SlotCoordinate): Promise<V41LoadSlotResult> => inner.loadSlot(coord),
+    readReceipt: inner.readReceipt?.bind(inner),
+    applyIntent: inner.applyIntent && (async (intent, publish, valid) => {
+      const owner = gate.getActiveOwnerScope();
+      const res = await gate.trackWrite('v41.crossStore', () => inner.applyIntent!(intent, publish,
+        () => owner === gate.getActiveOwnerScope() && gate.assertWriteAllowed('v41.crossStore').ok && valid()));
+      if (!res.allowed) throw new Error(res.errorCode);
+      return res.value;
+    }),
     exportWholeSaveJson: (coord: V41SlotCoordinate) => inner.exportWholeSaveJson(coord),
     exportArchiveCode: (coord: V41SlotCoordinate) => inner.exportArchiveCode(coord),
     async commitSlotCas(

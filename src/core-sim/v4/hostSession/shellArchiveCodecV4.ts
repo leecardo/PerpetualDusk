@@ -130,20 +130,20 @@ export function decodeBase64Utf8V4(b64: string): string {
 
 export interface ChronicleArchivePayloadV4 {
   readonly slots: any[];
-  readonly realms: Record<string, any>;
-  readonly itemsLedger: Record<string, any>;
+  readonly realms: Record<string, unknown>;
+  readonly itemsLedger: Record<string, unknown>;
   readonly activeSlotId: string;
   readonly crc: string;
 }
 
-function isPlainRecord(v: unknown): v is Record<string, any> {
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
 
 export function encodeChronicleArchiveStringV4(state: {
   readonly slots: any[];
-  readonly realms: Record<string, any>;
-  readonly itemsLedger: Record<string, any>;
+  readonly realms: Record<string, unknown>;
+  readonly itemsLedger: Record<string, unknown>;
   readonly activeSlotId: string;
 }): { readonly code: string; readonly crc: string } {
   const coreObj = {
@@ -160,19 +160,18 @@ export function encodeChronicleArchiveStringV4(state: {
   };
 }
 
-const ARCHIVE_PREFIXES = ['PD-CHRONICLE-V4-', 'PD-CHRONICLE-V2-', 'D2CHRONICLE-V2-'] as const;
+const ARCHIVE_PREFIX = 'PD-CHRONICLE-V4-';
 
 export function decodeAndValidateChronicleArchiveV4(
   rawStr: string,
 ): { readonly ok: true; readonly data: ChronicleArchivePayloadV4 } | { readonly ok: false; readonly reason: string } {
   const clean = (rawStr || '').trim();
-  const matchedPrefix = ARCHIVE_PREFIXES.find((p) => clean.startsWith(p));
-  if (!matchedPrefix) {
-    return { ok: false, reason: '无效的编年史存档码前缀（需以 PD-CHRONICLE-V4- 或兼容前缀开头）' };
+  if (!clean.startsWith(ARCHIVE_PREFIX)) {
+    return { ok: false, reason: '无效的编年史存档码前缀（需以 PD-CHRONICLE-V4- 开头）' };
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(decodeBase64Utf8V4(clean.slice(matchedPrefix.length)));
+    parsed = JSON.parse(decodeBase64Utf8V4(clean.slice(ARCHIVE_PREFIX.length)));
   } catch (err: any) {
     return { ok: false, reason: '存档码编码损坏：' + (err?.message || '无法解析 JSON') };
   }
@@ -200,7 +199,7 @@ export function decodeAndValidateChronicleArchiveV4(
     activeSlotId: typeof parsed.activeSlotId === 'string' ? parsed.activeSlotId : '',
   });
   const computedCrc = crc32HexV4(coreRaw);
-  if (matchedPrefix === 'PD-CHRONICLE-V4-' && typeof parsed.crc === 'string' && parsed.crc !== computedCrc) {
+  if (parsed.crc !== computedCrc) {
     return { ok: false, reason: `CRC32 校验和不匹配（期望 ${parsed.crc}，实算 ${computedCrc}）` };
   }
   const clonedSlots = JSON.parse(JSON.stringify(parsed.slots)) as any[];
@@ -239,8 +238,14 @@ export async function tryRestoreRollingBuffersV4(
       return { status: 'READ_ERROR', errorCode: err instanceof Error ? err.message : 'ROLLING_READ_ERROR' } as const;
     }
   };
+
   const rA = await loadOne('A');
   const rB = await loadOne('B');
+  for (const bank of [rA, rB]) {
+    if (bank.status === 'READ_ERROR' && bank.errorCode === 'CROSS_STORE_RECOVERY_FAILED') {
+      return { restored: false, status: 'READ_ERROR', errorCode: bank.errorCode };
+    }
+  }
   const verify = (res: Awaited<ReturnType<typeof loadOne>>): RollingBufferBundle | null => {
     if (res.status !== 'OK') return null;
     const b = res.bundle;

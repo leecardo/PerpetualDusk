@@ -112,6 +112,12 @@ export function enqueueTrackedSettlementV4(label: string, work: () => Promise<vo
   return runPromise;
 }
 
+export function runExclusiveHostSaveV42<T>(work: () => Promise<T>): Promise<T> {
+  _pendingHostFlushes += 1;
+  const result = _hostFlushQueue.then(work).finally(() => { _pendingHostFlushes -= 1; });
+  _hostFlushQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
 export function runSerializedHostFlushV4(cr: any, silent = true, opts?: { readonly isFinalSave?: boolean }): Promise<boolean> {
   const hooks = _leaseHooks;
   const isFinal = Boolean(opts?.isFinalSave || hooks?.isFinalSaveActive?.());
@@ -119,8 +125,7 @@ export function runSerializedHostFlushV4(cr: any, silent = true, opts?: { readon
   if (!isFinal && op === null) {
     return Promise.resolve(false);
   }
-  _pendingHostFlushes += 1;
-  const result = _hostFlushQueue.then(async () => {
+  return runExclusiveHostSaveV42(async () => {
     if (op && !op.isScopeValid()) {
       op.complete();
       return false;
@@ -144,14 +149,14 @@ export function runSerializedHostFlushV4(cr: any, silent = true, opts?: { readon
       op?.fail(err);
       return false;
     }
-  }).finally(() => {
-    _pendingHostFlushes = Math.max(0, _pendingHostFlushes - 1);
   });
-  _hostFlushQueue = result.then(() => undefined, () => undefined);
-  return result;
 }
 
 async function executeSingleHostFlushV4(cr: any, silent: boolean): Promise<boolean> {
+  if (cr.lastCrc32) {
+    const saved = await tryRestoreRollingBuffersV4(cr.getStorageAdapter());
+    if (!saved.restored || saved.bundle.checksumCrc32 !== cr.lastCrc32 || saved.bundle.bufferTag === cr.activeBufferTag) return false;
+  }
   cr.captureLiveGameIntoActiveSlot();
   for (const s of cr.slots) syncSlotCharBuildV2(s);
   const payloadObj = { slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId };
@@ -209,6 +214,7 @@ export async function runChronicleInitWithLeaseV4(
   }
   const restored = await tryRestoreRollingBuffersV4(adapter);
   if (restored.restored) {
+    nextLogicalClockMsV4(restored.bundle.savedAt);
     cr.slots = restored.bundle.slots || [];
     for (const s of cr.slots) syncSlotCharBuildV2(s);
     cr.realms = restored.bundle.realms || {};
@@ -223,6 +229,7 @@ export async function runChronicleInitWithLeaseV4(
     cr.initialized = false;
     return { ok: false, status: restored.status, errorCode: restored.errorCode };
   } else {
+    cr.lastCrc32 = '';
     cr.offlineAck = {};
     cr.unclaimedOfflineSeconds = 0;
     cr.lastLiveHeartbeatAtMs = 0;
