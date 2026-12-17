@@ -39,6 +39,11 @@ import { InventoryWorkspace, hasInventoryUiDeps, registerInventoryUiDeps } from 
 import { WorkshopWorkspace, hasWorkshopUiDeps, registerWorkshopUiDeps } from './workshopWorkspaceController';
 import { switchMainTabUi, syncWorkshopTabStyles } from './eventRouter';
 import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
+import {
+  formatCompactWaveSummaryV42,
+  formatEnemyResistanceStatusBadgeV42,
+  formatEnemyTimedStatusesHtmlV42,
+} from './waypointAndCodexUiV42';
 
 export function pushLog(msg, cls = 'text-stone-300') {
   const sec = (Game.combat.tick / 25).toFixed(1);
@@ -461,11 +466,17 @@ export function renderBattleDynamic() {
     `;
   }
   if (cwSum) {
-    const aliveE = (c.enemies || []).filter(e => e.hp > 0);
-    const leadBoss = aliveE.find(e => e.isBoss || e.isUber) || aliveE[0];
-    cwSum.textContent = leadBoss
-      ? `${leadBoss.name.replace(/\s*\(.*?\)/, '')} ${aliveE.length > 1 ? `×${aliveE.length}` : `${Math.max(0, Math.round((leadBoss.hp / Math.max(1, leadBoss.maxHp)) * 100))}%`}`
-      : '清场待刷新';
+    const slWave = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot?.() : null;
+    const currWave = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getCurrentDagNode?.() : null;
+    const oathWave = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveHellTormentSpec?.(slWave) : null;
+    cwSum.textContent = formatCompactWaveSummaryV42({
+      sl: slWave,
+      curr: currWave,
+      combat: c,
+      tormentTier: oathWave?.tier ?? 0,
+      activeSpecialEncounter: typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null,
+      wavesClearedInNode: typeof RuinsUxRuntime !== 'undefined' ? Number(RuinsUxRuntime.wavesClearedInCurrentNode || 0) : 0,
+    });
   }
   const clampedHeroElapsed = Math.max(0, c.hero.elapsed || 0);
   const hFramePct = c.hero.totalF > 0 ? Math.max(0, Math.min(100, Math.round((clampedHeroElapsed / c.hero.totalF) * 100))) : 0;
@@ -678,24 +689,18 @@ export function renderBattleDynamic() {
   document.getElementById('enemiesContainer').innerHTML = c.enemies.map(e => {
     const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / e.maxHp) * 100)));
     const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
-    const eLbl = ri.elemLabel || '电';
-    const rawB = ri.rawBase ?? e.rawLightRes;
-    let resBadge = '';
-    if (ri.immune) {
-      resBadge = `<span class="px-1.5 py-0.5 rounded bg-yellow-950 border border-yellow-600 text-yellow-300 font-bold">${eLbl}免疫 (${ri.res}%)</span>`;
-    } else if (rawB >= 100) {
-      resBadge = `<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-500 text-purple-200">已破${eLbl}免 (${rawB}% → ${ri.res}%)</span>`;
-    } else {
-      resBadge = `<span class="px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">有效${eLbl}抗 ${ri.res}%</span>`;
-    }
-    const lrBadge = e.lowerResistTicks > 0
-      ? `<span class="px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-500 text-indigo-200">降低抵抗 ${(e.lowerResistTicks / 25).toFixed(0)}s</span>`
-      : '';
+    const resBadge = formatEnemyResistanceStatusBadgeV42({
+      immune: ri.immune,
+      res: ri.res,
+      rawBase: ri.rawBase ?? e.rawLightRes,
+      elemLabel: ri.elemLabel || '电',
+    });
+    const timedBadges = formatEnemyTimedStatusesHtmlV42(e);
     return `
       <div class="p-2.5 rounded-lg bg-stone-900/90 border ${e.isBoss ? 'border-red-600/60' : e.isElite ? 'border-amber-700/50' : 'border-stone-800'} space-y-1.5 ${e.hp <= 0 ? 'opacity-40' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
           <span class="font-bold ${e.isUber ? 'text-rose-300' : e.isBoss ? 'text-red-300' : e.isElite ? 'text-amber-300' : 'text-stone-200'}">${e.name} (Lv.${e.lvl})</span>
-          <div class="flex items-center gap-1 text-[11px] mono-num">${e.hp > 0 ? (e.elapsed < 0 ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-950/90 border border-fuchsia-500/70 text-fuchsia-200 font-semibold">✦脱锁追击(${Math.abs(Math.floor(e.elapsed))}f)</span>` : `<span class="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-800 text-stone-400">攻帧 ${Math.floor(e.elapsed)}/${e.totalF}f</span>`) : ''}${lrBadge}${resBadge}</div>
+          <div class="flex flex-wrap items-center gap-1 text-[11px] mono-num">${e.hp > 0 ? (e.elapsed < 0 ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-950/90 border border-fuchsia-500/70 text-fuchsia-200 font-semibold">✦脱锁追击(${Math.abs(Math.floor(e.elapsed))}f)</span>` : `<span class="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-800 text-stone-400">攻帧 ${Math.floor(e.elapsed)}/${e.totalF}f</span>`) : ''}${timedBadges}${resBadge}</div>
         </div>
         ${(typeof MonsterEcologyRuntime !== 'undefined') ? MonsterEcologyRuntime.renderEnemyTacticalMetaHtml(e) : ''}
         ${(typeof Stage7Runtime !== 'undefined') ? Stage7Runtime.renderEnemyAffixRowHtml(e) : ''}

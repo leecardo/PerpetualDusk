@@ -24,6 +24,7 @@ import {
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { dropText, playerCatalog, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
+import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
 
 const sunderCost = '元素与秘法破免契石使自身对应抗性降低 35%（秘法另降 8% 最大法力），物理破免契石使受到的物理伤害增加 12%。';
 
@@ -329,12 +330,16 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
         : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
             ${matches
               .slice(0, 48)
-              .map(
-                (m) => `<div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] space-y-1">
+              .map((m) => {
+                const entryId = 'entryId' in m ? String(m.entryId) : '';
+                const isMi = 'section' in m && m.section === 'monster_infrequent';
+                const isReturned = entryId && getWaypointUiStateV42().lastReturnedMiId === entryId;
+                return `<div ${entryId ? `data-codex-entry-id="${escHtmlV41(entryId)}"` : ''} class="p-2.5 rounded bg-[#15110d] border ${isReturned ? 'border-amber-400 ring-1 ring-amber-400/70' : 'border-[#3a2f22]'} space-y-1">
                   <div class="font-bold text-amber-200">${escHtmlV41(m.title)}</div>
                   <div class="text-[11px] text-[#cbb894]">${escHtmlV41(m.summaryText)}</div>
-                </div>`,
-              )
+                  ${isMi ? renderCodexMiSourceButtonHtmlV42(entryId) : ''}
+                </div>`;
+              })
               .join('')}
           </div>`;
     return true;

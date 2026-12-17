@@ -37,6 +37,18 @@ import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 import { autoEquipBestFromV41BagSmart } from './v41EquipCompareAndSmartWear';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
+import { renderV41GrailAndCodexDom } from './v41SanctuaryDomRender';
+import {
+  cancelWaypointSwitchConfirmV42,
+  closeWaypointPreviewPanelV42,
+  consumeCodexReturnContextV42,
+  getWaypointUiStateV42,
+  openWaypointPreviewFromCodexV42,
+  openWaypointSwitchConfirmV42,
+  selectWaypointPreviewCardV42,
+  setWaypointBrowsingActV42,
+  validateWaypointSwitchCommitV42,
+} from './waypointAndCodexUiV42';
 import {
   sortInventoryContainer,
   applyQualityOrPurposeDropdownValue,
@@ -1478,27 +1490,168 @@ export function bindAllEvents() {
     trackBar.addEventListener('click', e => {
       const mBtn = (e.target as HTMLElement).closest('[data-track-mode]');
       if (!mBtn || typeof ChronicleRuntime === 'undefined') return;
-      ChronicleRuntime.setBattleTrackMode(mBtn.getAttribute('data-track-mode'));
+      const mode = mBtn.getAttribute('data-track-mode');
+      if (mode === 'waypoint') {
+        const sl = ChronicleRuntime.getActiveSlot?.();
+        const wpUi = getWaypointUiStateV42();
+        if (sl?.battleTrackMode === 'waypoint') {
+          wpUi.previewPanelOpen = false;
+        } else {
+          // 06 §1: 浏览不改变战斗；从远征切入先打开只读预览面板，待玩家确认切图后再切换。
+          wpUi.previewPanelOpen = true;
+        }
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+        return;
+      }
+      closeWaypointPreviewPanelV42();
+      const sl = ChronicleRuntime.getActiveSlot?.();
+      if (sl?.battleTrackMode === 'waypoint') {
+        ChronicleRuntime.setBattleTrackMode('expedition');
+      } else {
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+      }
     });
   }
+
+  const restoreWaypointTriggerFocus = (sel: string | null) => {
+    if (!sel) return;
+    const panel = document.getElementById('waypointDirectPanel');
+    const el = panel?.querySelector<HTMLElement>(sel);
+    el?.focus?.();
+  };
 
   const wpDirectPanel = document.getElementById('waypointDirectPanel');
   if (wpDirectPanel) {
     wpDirectPanel.addEventListener('click', e => {
-      const wpBtn = (e.target as HTMLElement).closest('[data-select-waypoint]');
-      if (wpBtn && typeof ChronicleRuntime !== 'undefined') {
-        ChronicleRuntime.selectDirectWaypoint(wpBtn.getAttribute('data-select-waypoint'));
+      const target = e.target as HTMLElement;
+      const actBtn = target.closest('[data-wp-act-tab]');
+      if (actBtn && typeof ChronicleRuntime !== 'undefined') {
+        setWaypointBrowsingActV42(Number(actBtn.getAttribute('data-wp-act-tab') || 1));
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
         return;
       }
-      if ((e.target as HTMLElement).closest('[data-toggle-tz-follow]') && typeof ChronicleRuntime !== 'undefined') {
+      const prevBtn = target.closest('[data-wp-preview]');
+      if (prevBtn && typeof ChronicleRuntime !== 'undefined') {
+        const wpId = prevBtn.getAttribute('data-wp-preview') || '';
+        selectWaypointPreviewCardV42(wpId, null);
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+        return;
+      }
+      const reqBtn = target.closest('[data-wp-request-go]');
+      if (reqBtn && typeof ChronicleRuntime !== 'undefined') {
+        const wpId = reqBtn.getAttribute('data-wp-request-go') || '';
+        const sl = ChronicleRuntime.getActiveSlot?.();
+        const oath = ChronicleRuntime.getActiveHellTormentSpec?.(sl);
+        openWaypointSwitchConfirmV42(wpId, sl?.difficulty || 'normal', oath?.tier ?? 0);
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+        wpDirectPanel.querySelector<HTMLElement>('[data-wp-confirm-go], [data-wp-cancel-go]')?.focus?.();
+        return;
+      }
+      const cancelBtn = target.closest('[data-wp-cancel-go]');
+      if (cancelBtn && typeof ChronicleRuntime !== 'undefined') {
+        const sel = cancelWaypointSwitchConfirmV42();
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+        restoreWaypointTriggerFocus(sel);
+        return;
+      }
+      const confirmBtn = target.closest('[data-wp-confirm-go]');
+      if (confirmBtn && typeof ChronicleRuntime !== 'undefined') {
+        const sl = ChronicleRuntime.getActiveSlot?.();
+        const oath = ChronicleRuntime.getActiveHellTormentSpec?.(sl);
+        const check = validateWaypointSwitchCommitV42({
+          sl,
+          draft: getWaypointUiStateV42().confirmDraft,
+          currentDifficulty: sl?.difficulty || 'normal',
+          currentTormentTier: oath?.tier ?? 0,
+          activeSpecialEncounter: typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null,
+        });
+        const sel = cancelWaypointSwitchConfirmV42();
+        if (!check.ok || !check.waypointId) {
+          showToast(check.reason || '当前无法切换至目标古路点。', 'warn');
+          ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+          restoreWaypointTriggerFocus(sel);
+          return;
+        }
+        closeWaypointPreviewPanelV42();
+        ChronicleRuntime.selectDirectWaypoint(check.waypointId);
+        return;
+      }
+      if (target.closest('[data-wp-close-preview]') && typeof ChronicleRuntime !== 'undefined') {
+        closeWaypointPreviewPanelV42();
+        ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+        return;
+      }
+      if (target.closest('[data-wp-return-codex]')) {
+        const ctx = consumeCodexReturnContextV42();
+        switchMainTab('codex');
+        if (ctx) {
+          SanctuaryBuildAndCodex.codexTab = ctx.codexTab;
+          SanctuaryBuildAndCodex.codexQuery = ctx.globalQuery;
+          const gInp = document.getElementById('inpInGameCodexSearch') as HTMLInputElement | null;
+          if (gInp) gInp.value = ctx.globalQuery;
+          const secEl = document.getElementById('selV41CodexSection') as HTMLSelectElement | null;
+          const masEl = document.getElementById('selV41CodexMastery') as HTMLSelectElement | null;
+          const abEl = document.getElementById('selV41CodexActionBase') as HTMLSelectElement | null;
+          const kwEl = document.getElementById('inpV41CodexKeyword') as HTMLInputElement | null;
+          if (secEl) secEl.value = ctx.section;
+          if (masEl) masEl.value = ctx.mastery;
+          if (abEl) abEl.value = ctx.actionBase;
+          if (kwEl) kwEl.value = ctx.keyword;
+          SanctuaryBuildAndCodex.renderCodexView?.(true);
+          renderV41GrailAndCodexDom();
+          const retCard = document.querySelector<HTMLElement>(`[data-codex-locate-mi="${ctx.miCatalogId}"]`);
+          retCard?.focus?.();
+        }
+        return;
+      }
+      if (target.closest('[data-toggle-tz-follow]') && typeof ChronicleRuntime !== 'undefined') {
         ChronicleRuntime.toggleAutoFollowTzWaypoint();
         return;
       }
-      if ((e.target as HTMLElement).closest('[data-open-cow-level]') && typeof Stage7Runtime !== 'undefined') {
+      if (target.closest('[data-open-cow-level]') && typeof Stage7Runtime !== 'undefined') {
         Stage7Runtime.openSecretCowLevel();
       }
     });
   }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && getWaypointUiStateV42().confirmDraft) {
+      e.preventDefault();
+      const sel = cancelWaypointSwitchConfirmV42();
+      if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+      restoreWaypointTriggerFocus(sel);
+    }
+  });
+
+  const handleCodexLocateMiClick = (e: Event, sourcePane: 'catalog_search' | 'global_search') => {
+    const locBtn = (e.target as HTMLElement)?.closest('[data-codex-locate-mi]');
+    if (!locBtn) return;
+    const miId = locBtn.getAttribute('data-codex-locate-mi') || '';
+    const gInp = document.getElementById('inpInGameCodexSearch') as HTMLInputElement | null;
+    const secEl = document.getElementById('selV41CodexSection') as HTMLSelectElement | null;
+    const masEl = document.getElementById('selV41CodexMastery') as HTMLSelectElement | null;
+    const abEl = document.getElementById('selV41CodexActionBase') as HTMLSelectElement | null;
+    const kwEl = document.getElementById('inpV41CodexKeyword') as HTMLInputElement | null;
+    const res = openWaypointPreviewFromCodexV42(miId, {
+      sourcePane,
+      codexTab: SanctuaryBuildAndCodex.codexTab || (sourcePane === 'catalog_search' ? 'catalog_search' : 'walkthrough'),
+      globalQuery: gInp?.value || SanctuaryBuildAndCodex.codexQuery || '',
+      section: secEl?.value || 'all',
+      mastery: masEl?.value || '',
+      actionBase: abEl?.value || 'all',
+      keyword: kwEl?.value || '',
+      miCatalogId: miId,
+    });
+    if (!res.ok) {
+      showToast('未找到该特绿的路点绑定信息。', 'warn');
+      return;
+    }
+    switchMainTab('battle');
+    if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+    document.getElementById('waypointDirectPanel')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  };
+  document.getElementById('codexContentContainer')?.addEventListener('click', e => handleCodexLocateMiClick(e, 'global_search'));
+  document.getElementById('v41CodexResultsGrid')?.addEventListener('click', e => handleCodexLocateMiClick(e, 'catalog_search'));
 
   const btnCharGambitDrawer = document.getElementById('btnToggleCharGambitDrawer');
   if (btnCharGambitDrawer) {
