@@ -6,6 +6,7 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), contents: `
   export * from './src/core-sim/index.ts';
   export * from './src/core-sim/v4/itemization/stashAndCombatIntentsV41.ts';
   export * from './src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts';
+  export * from './src/core-sim/v4/hostSession/zoneEcologyAndRealmsV42.ts';
   export * from './src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts';
   export * from './src/core-sim/v4/hostSession/v4LiveSession.ts';
   export * from './src/core-sim/v4/hostSession/v41BridgeCombatProjectionV4.ts';
@@ -57,6 +58,32 @@ async function testRelicsAndJewelsLootFlow() {
   return state;
 }
 
+function assertSpawnParityV42(uiList, simList) {
+  assert.equal(uiList.length, simList.length);
+  uiList.forEach((uiE, idx) => {
+    assert.deepEqual(uiE.resistances, simList[idx].resistances);
+    assert.equal(uiE.resistances.length, 6);
+    assert.equal(uiE.rawLightRes, uiE.resistances[3]);
+    assert.ok(new Set(uiE.resistances).size >= 3, `${uiE.monsterId} must have varied 6-element profile`);
+    m.V4_ELEMENTS.forEach((el, eIdx) => assert.equal(uiE.resProfile[el], uiE.resistances[eIdx]));
+  });
+}
+
+function assertWaypointHellUnitRes(uiE, wp, wt, seenHellImmune) {
+  for (const forbidden of wp.noImmuneElements) {
+    const fIdx = m.V4_ELEMENTS.indexOf(forbidden);
+    assert.ok(uiE.resistances[fIdx] < 100, `${wp.waypointId} WT${wt} ${uiE.monsterId} violated noImmune ${forbidden}`);
+  }
+  const immIdxs = uiE.resistances.map((r, i) => (r >= 100 ? i : -1)).filter((i) => i >= 0);
+  if (uiE.isElite) {
+    if (wt <= 1) assert.equal(immIdxs.length, 1, `${wp.waypointId} WT${wt} elite must have exactly 1 immunity`);
+    else assert.ok(immIdxs.length >= 1 && immIdxs.length <= 2, `${wp.waypointId} WT${wt} elite must have 1-2 immunities`);
+    immIdxs.forEach((idx) => seenHellImmune.add(idx));
+  } else if (!uiE.isBoss) {
+    assert.ok(uiE.resistances.every((r) => r <= 90), 'hell normal mob stays <= 90 (< 100)');
+  }
+}
+
 function testFormalWaveSpawnSixElementResistances() {
   const v41 = makeV41(fresh);
   m.registerActiveV41SessionForHostV4(v41);
@@ -66,37 +93,46 @@ function testFormalWaveSpawnSixElementResistances() {
     tick: 1, hero: { hp: 500, maxHp: 500, mana: 200, maxMana: 200, mp: 200, maxMp: 200, state: 'idle', skillName: '', elapsed: 0, totalF: 10 },
     merc: { hp: 500, maxHp: 500, reviveTicks: 0 }, belt: { rejuv: 4, heal: 4, mana: 4 }, enemies: [], recentDmgWindow: [],
   };
-  const seenHellImmune = new Set();
+  let streams = m.createRngStreamsV4(4206);
+  // 1. Expedition WT0: normal/nightmare <100; hell WT0 campaign enforces 90/95/85 caps (zero forced immunity).
   for (const diff of ['normal', 'nightmare', 'hell']) {
     for (let act = 1; act <= 5; act++) {
-      const slot = { difficulty: diff, level: 80, primaryMastery: 'storm_sorcery', battleTrackMode: 'expedition' };
-      const node = { act, depth: act * 3 - 1, lvl: 80, type: 'combat', name: `A${act}` };
-      const chronicle = { hasActiveCharacter: () => true, getActiveSlot: () => slot, getCurrentDagNode: () => node };
-      for (let w = 0; w < 4; w++) {
-        m.spawnZoneWaveV4(chronicle, runtime);
-        const uiList = m.Game.combat.enemies;
-        const simList = runtime.getLiveWorld().enemies;
-        assert.equal(uiList.length, simList.length);
-        uiList.forEach((uiE, idx) => {
-          assert.deepEqual(uiE.resistances, simList[idx].resistances);
-          assert.equal(uiE.resistances.length, 6);
-          assert.equal(uiE.rawLightRes, uiE.resistances[3]);
-          assert.ok(new Set(uiE.resistances).size >= 3, 'formal monster must have varied 6-element profile');
-          m.V4_ELEMENTS.forEach((el, eIdx) => assert.equal(uiE.resProfile[el], uiE.resistances[eIdx]));
-          if (diff !== 'hell') {
-            assert.ok(uiE.resistances.every((r) => r < 100), `${diff} must never force sunder`);
-          } else if (uiE.isElite) {
-            const immIdx = uiE.resistances.findIndex((r) => r >= 100);
-            assert.ok(immIdx >= 0, 'hell elite must reach immune threshold on affinity');
-            seenHellImmune.add(immIdx);
-          } else {
-            assert.ok(uiE.resistances.every((r) => r < 100), 'hell normal mob stays below 100');
-          }
+      for (const isBossNode of [false, true]) {
+        const spawned = m.spawnExpeditionWaveV42({
+          act, depth: isBossNode ? act * 3 : act * 3 - 1, areaLevel: 80,
+          isBossNode, difficulty: diff, tormentTier: 0, streams,
         });
+        streams = spawned.streams;
+        m.applySpawnedWaveToCombatHostV42(m.Game.combat, runtime.getLiveWorld(), spawned);
+        assertSpawnParityV42(m.Game.combat.enemies, runtime.getLiveWorld().enemies);
+        for (const uiE of m.Game.combat.enemies) {
+          const cap = diff === 'normal' ? 70 : diff === 'nightmare' ? 88 : uiE.isBoss ? 85 : uiE.isElite ? 95 : 90;
+          assert.ok(uiE.resistances.every((r) => r <= cap && r < 100), `${diff} WT0 exp ${uiE.monsterId} exceeds ${cap}`);
+        }
       }
     }
   }
-  assert.equal(seenHellImmune.size, 6, 'formal hell spawns must cover all 6 immune elements');
+  // 2. Waypoints across all 20 maps: normal/nightmare <100; hell WT0-1 single immune, WT2-3 1-2 immunities, noImmune respected.
+  const seenHellImmune = new Set();
+  for (const wp of m.WAYPOINT_HUNT_ZONES_V42) {
+    for (const diff of ['normal', 'nightmare']) {
+      const sp = m.spawnWaypointWaveV42({ waypointId: wp.waypointId, difficulty: diff, heroLevel: 60, waveNumber: 4, streams });
+      streams = sp.streams;
+      assert.ok(sp.uiEnemies.every((u) => u.resistances.every((r) => r < 100)), `${wp.waypointId} ${diff} must be < 100`);
+    }
+    for (const wt of [0, 1, 2, 3]) {
+      for (const waveNumber of [2, 4, 5]) {
+        const sp = m.spawnWaypointWaveV42({
+          waypointId: wp.waypointId, difficulty: 'hell', tormentTier: wt, heroLevel: 90, waveNumber, streams,
+        });
+        streams = sp.streams;
+        m.applySpawnedWaveToCombatHostV42(m.Game.combat, runtime.getLiveWorld(), sp);
+        assertSpawnParityV42(m.Game.combat.enemies, runtime.getLiveWorld().enemies);
+        for (const uiE of m.Game.combat.enemies) assertWaypointHellUnitRes(uiE, wp, wt, seenHellImmune);
+      }
+    }
+  }
+  assert.equal(seenHellImmune.size, 6, 'formal hell waypoint spawns must cover all 6 immune elements');
 }
 
 function testSixElementSunderMathAndMixedDamage() {
