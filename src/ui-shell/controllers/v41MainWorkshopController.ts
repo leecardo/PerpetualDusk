@@ -3,6 +3,7 @@
  * Drives `#workshopSubNav` and `#workshopContentArea` directly against V4.1 `W01..W10` & 36 Runewords.
  */
 
+import { clearSocketsWarning, corruptionWarning } from './workshopCopy';
 import {
   ALL_24_GEMS_V41,
   ChronicleRuntime,
@@ -55,7 +56,7 @@ const NAV_TAB_SUB_MODES: Readonly<Record<string, readonly { readonly mode: strin
     { mode: 'W05_RUNE', label: '符文镶嵌' },
     { mode: 'W05_GEM', label: '宝石镶嵌' },
     { mode: 'W05_JEWEL', label: '宝珠镶嵌' },
-    { mode: 'W06', label: '清孔退还' },
+    { mode: 'W06', label: '清空镶孔' },
   ],
   cube_socket: [
     { mode: 'W04', label: '铁匠打孔' },
@@ -63,7 +64,7 @@ const NAV_TAB_SUB_MODES: Readonly<Record<string, readonly { readonly mode: strin
   ],
   fp: [
     { mode: 'W01', label: '附加 / 升阶词缀' },
-    { mode: 'W02', label: '重随词缀数值' },
+    { mode: 'W02', label: '重置词缀数值' },
   ],
   relic_creation: [
     { mode: 'W07_GEM', label: '宝石 3 合 1' },
@@ -88,18 +89,18 @@ const CRAFT_MODE_TO_NAV_TAB: Readonly<Record<string, string>> = {
 };
 
 const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; readonly costRule: string }>> = {
-  W01: { title: '潜能定向附加 / 升阶词缀', costRule: '消耗锻造潜能 (FP) + 金币 + 奥术粉尘 + 1 铁匠碎块；仅列出与当前底材兼容的合法词缀' },
-  W02: { title: '神圣词缀数值重随', costRule: '消耗少量锻造潜能 + 80 金币 + 6 奥术粉尘，在当前词缀阶位区间内重随数值' },
+  W01: { title: '添加或强化词缀', costRule: '消耗锻造潜能、金币、奥术粉尘和 1 个铁匠碎块。下方只列出这件装备可用的词缀。' },
+  W02: { title: '重置词缀数值', costRule: '消耗锻造潜能、80 金币和 6 份奥术粉尘。词缀等级不变，数值重新随机，可能变低。' },
   W03: { title: '赫拉迪姆手工橙装铸造', costRule: '消耗 120 金币 + 25 奥术粉尘 + 对应色系完美宝石 + 符文 R09，重铸为最高 22 潜能橙装' },
   W04: { title: '铁匠定向打孔', costRule: '消耗 100 金币 + 2 铁匠碎块，按底材与品质上限确定性开启指定镶孔（无需赌运气）' },
   W05_RUNE: { title: '符文镶嵌与符文之语激活', costRule: '将符文按序填入灰白有孔底材；最后一枚孔填满且匹配符语序列时即刻激活符文之语' },
   W05_GEM: { title: '六色宝石镶嵌', costRule: '将六色四阶宝石嵌入空孔，按兵刃 / 法器 / 圣盾 / 战靴 / 甲饰五类载体赋予常驻增益' },
   W05_JEWEL: { title: '亮金与刻面宝珠镶嵌', costRule: '嵌入变量宝珠或独特彩虹刻面（同穿戴者同元素系唯一）' },
-  W06: { title: '清孔退还 / 洗白符语底材', costRule: '普通装备耗 40 金币无损退回全部宝石与宝珠；符文之语耗 120 金币 + 1 枚海尔符文还原空白底材' },
+  W06: { title: '清空镶孔', costRule: clearSocketsWarning },
   W07_GEM: { title: '三同阶宝石 3 合 1 升阶', costRule: '消耗 3 颗同色同阶宝石（碎裂→标准→无瑕→完美）100% 确定性升阶' },
   W07_RUNE: { title: '符文向上合成', costRule: '低阶 3 合 1、中阶 3 合 1 + 标准宝石、高阶 2 合 1 + 无瑕宝石 + 奥术粉尘，100% 确定性合成' },
   W08: { title: '装备底材阶梯晋升（普通→扩展→精华）', costRule: '普通→扩展耗 250 金币 + R09 + 完美宝石；扩展→精华耗 600 金币 + R17 + 完美宝石' },
-  W09: { title: '世界之石瓦尔腐化洗礼', costRule: '消耗 150 金币 + 1 世界石余烬：潜能归零封死，随机获得瓦尔异变词缀、孔位强化或词缀重铸' },
+  W09: { title: '瓦尔腐化（不可撤销）', costRule: corruptionWarning },
   W10: { title: '装备拆解与铁匠底材铺', costRule: '拆解装备回收金币与奥术粉尘；或在下方铁匠铺直购灰白符语底材' },
 };
 
@@ -303,7 +304,7 @@ export function renderV41QuotePreviewDom(v41Opt?: V41LiveSession | null): void {
     ` 生命 ${before.maxLife}→${after.maxLife} · 法力 ${before.maxMana}→${after.maxMana}` +
     ` · 主手物理 ${Math.round(before.mainHandCarrier?.effectivePhys ?? 0)}→${Math.round(after.mainHandCarrier?.effectivePhys ?? 0)}` +
     ` · 护甲 ${before.liveArmor}→${after.liveArmor}` +
-    ` · 生效槽位 ${before.heroWear.activeSlots.length}→${after.heroWear.activeSlots.length}/10 · 出征:${dry.canStartExpedition ? '就绪' : '阻断'}`;
+    ` · 生效装备 ${before.heroWear.activeSlots.length}→${after.heroWear.activeSlots.length} 件 · ${dry.canStartExpedition ? '可以出征' : '暂时无法出征，请检查装备要求'}`;
 }
 
 export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): boolean {

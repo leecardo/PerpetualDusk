@@ -133,7 +133,7 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   lines.push(...combatEffectLinesV41(p));
   if (p.globalIasPct) lines.push(`全局攻击速度 +${Math.round(p.globalIasPct)}%`);
   if (p.globalFcrPct) lines.push(`施法速度 +${Math.round(p.globalFcrPct)}%`);
-  if (p.globalFhrPct) lines.push(`快速打击恢复 +${Math.round(p.globalFhrPct)}%`);
+  if (p.globalFhrPct) lines.push(`受击后恢复速度 +${Math.round(p.globalFhrPct)}%`);
   if (p.moveSpeedPct) lines.push(`移动速度 +${Math.round(p.moveSpeedPct)}%`);
   if (p.globalCritChance) lines.push(`全局暴击率 +${(p.globalCritChance * 100).toFixed(1)}%`);
   if (p.globalCritMultiBonus) lines.push(`全局暴击伤害 +${Math.round(p.globalCritMultiBonus * 100)}%`);
@@ -147,7 +147,7 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   if (p.manaRegenPerSec) lines.push(`每秒法力回复 +${p.manaRegenPerSec.toFixed(1)}`);
   if (p.flatArmor) lines.push(`护甲值 +${Math.round(p.flatArmor)}`);
   if (p.physDrPct) lines.push(`物理伤害减免 +${Math.round(p.physDrPct * 100)}%`);
-  if (p.physVuln) lines.push(`承受物理易伤 +${Math.round(p.physVuln * 100)}%`);
+  if (p.physVuln) lines.push(`受到的物理伤害 +${Math.round(p.physVuln * 100)}%`);
   if (p.dodgeChance) lines.push(`闪避率 +${Math.round(p.dodgeChance * 100)}%`);
   if (p.weaponParryChance) lines.push(`兵刃招架率 +${Math.round(p.weaponParryChance * 100)}%`);
   if (p.resistances) {
@@ -193,7 +193,7 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   if (p.summonLifeInc) lines.push(`召唤物最大生命 +${Math.round(p.summonLifeInc * 100)}%`);
   if (p.constructCapBonus) lines.push(`机关构装体上限 +${p.constructCapBonus}`);
   if (p.deploySpeedPct) lines.push(`召唤与布设速度 +${Math.round(p.deploySpeedPct)}%`);
-  if (p.manaShieldRatio) lines.push(`法力护盾承伤分摊 +${Math.round(p.manaShieldRatio * 100)}%`);
+  if (p.manaShieldRatio) lines.push(`法力护盾分担的伤害比例 +${Math.round(p.manaShieldRatio * 100)}%`);
   if (p.manaReservationEfficiency) lines.push(`光环法力保留效率 +${Math.round(p.manaReservationEfficiency * 100)}%`);
   if (p.magicFindPct) lines.push(`更佳魔法装备寻获率 +${Math.round(p.magicFindPct)}%`);
   if (p.permStats) {
@@ -265,7 +265,7 @@ export function renderFullItemTooltipHtmlV41(
   if (base && base.baseBlockChance > 0) baseCarrierLines.push(`基础格挡率：${Math.round(base.baseBlockChance * 100)}%`);
 
   const implicitLines = formatPayloadLinesZhV41(base?.implicitPayload);
-  const mechLines = catEntry ? [catEntry.mechanismLabel, ...formatPayloadLinesZhV41(catEntry.mechanismPayload)] : [];
+  const mechLines = catEntry ? formatPayloadLinesZhV41(catEntry.mechanismPayload) : [];
   const rwDef = it.activeRunewordId ? ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === it.activeRunewordId) : null;
   const rwLines = it.runewordPayload ? formatPayloadLinesZhV41(it.runewordPayload) : [];
   const corruptLines = it.corruptionPayload ? formatPayloadLinesZhV41(it.corruptionPayload) : [];
@@ -287,8 +287,8 @@ export function renderFullItemTooltipHtmlV41(
       const cnt = activeSetCounts[it.setId] ?? 0;
       setHtml = `<div class="pt-1.5 mt-1.5 border-t border-stone-800 text-left space-y-0.5 text-[11px]">
         <div class="text-emerald-300 font-bold">${escHtmlV41(setDef.setLabel)} (已生效 ${cnt}/3 件)</div>
-        <div class="${cnt >= 2 ? 'text-emerald-200' : 'text-stone-500'}">(2件套) ${escHtmlV41(setDef.twoPieceBonusLabel)}</div>
-        <div class="${cnt >= 3 ? 'text-amber-300 font-semibold' : 'text-stone-500'}">(3件套) ${escHtmlV41(setDef.threePieceBonusLabel)}</div>
+        <div class="${cnt >= 2 ? 'text-emerald-200' : 'text-stone-500'}">(2件套) ${escHtmlV41(formatPayloadLinesZhV41(setDef.twoPieceBonus).join(' · '))}</div>
+        <div class="${cnt >= 3 ? 'text-amber-300 font-semibold' : 'text-stone-500'}">(3件套) ${escHtmlV41(formatPayloadLinesZhV41(setDef.threePieceBonus).join(' · '))}</div>
       </div>`;
     }
   }

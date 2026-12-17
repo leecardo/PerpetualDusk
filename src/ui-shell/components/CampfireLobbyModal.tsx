@@ -455,12 +455,12 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
             <div id="campfireArchiveManageBody" className="space-y-2.5 text-[#D8CEB6]/85 leading-relaxed">
               <p className="text-[11px] text-[#D8CEB6]/75">
-                当前 V4 档案独立持久化于 <span className="mono-num text-[#C6A46A]">PerpetualDuskChronicleDB_v4</span>（普通域与专家域物理隔离，含 CRC32 双缓冲校验）。可直接导出全库存档码，或粘贴已有存档码一键恢复名册。
+                存档保存在当前浏览器，普通和专家模式的仓库互不相通。换设备或清除浏览器数据前，请先导出全部存档并妥善保存。
               </p>
               <textarea
                 id="txtCampfireArchiveCode"
                 rows={4}
-                placeholder="在此粘贴 PD-CHRONICLE-V4-...（或兼容 V2）全库存档码以导入恢复，或点击下方「导出当前存档码」生成备份"
+                placeholder="粘贴完整存档码以恢复存档，或点击下方导出按钮生成备份"
                 className="w-full p-2.5 bg-[#050608] border border-[#24282A] focus:border-[#C6A46A] focus:outline-none text-[11px] mono-num text-[#FFD18A] resize-y select-text"
               ></textarea>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

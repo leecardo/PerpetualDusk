@@ -60,7 +60,7 @@ export function V4BuildTelemetryPanel() {
         <div id="v4RemediationHintsBox" className="p-2.5 bg-[#1A1612] border border-[#3B3125] space-y-1">
           <div className="text-[11px] font-semibold text-[#E5CFA6]">配装与技能契合度检查</div>
           <div id="v4RemediationHintsList" className="text-[11px] text-[#B8AA93] space-y-1 mono-num">
-            ✓ 当前武器载体、元素转伤路径与技能槽位配置全部契合，无任何冲突。
+            ✓ 当前武器、伤害转换和技能搭配没有冲突。
           </div>
         </div>
 

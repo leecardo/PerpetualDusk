@@ -47,7 +47,7 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
                 <input
                   id="inpInGameCodexSearch"
                   type="text"
-                  placeholder="搜索装备、配方、职业或机制…"
+                  placeholder="搜技能、搭配、装备或问题，如「回蓝」…"
                   aria-label="全局检索赫拉迪姆圣典"
                   className="w-full bg-[#0b0908] border border-[#403427] pl-3 pr-7 py-1.5 text-xs text-[#e4c99b] placeholder-[#786d5e] rounded focus:outline-none focus:border-[#d5a65c]"
                 />
@@ -67,7 +67,7 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
             <nav
               id="codexSubTabNav"
-              aria-label="赫拉迪姆圣典八章目录"
+              aria-label="赫拉迪姆圣典目录"
               className="hidden lg:flex lg:col-span-3 flex-col gap-3 p-2.5 rounded bg-[#15110e] border border-[#403427] text-xs"
             >
               <div className="space-y-1">
@@ -78,14 +78,14 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
                   aria-current="page"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded font-semibold"
                 >
-                  成长路线
+                  新手入门
                 </button>
                 <button
                   type="button"
                   data-codex-tab="build_master_guide"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
                 >
-                  构筑指南
+                  职业与流派
                 </button>
               </div>
 
@@ -110,14 +110,14 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
                   data-codex-tab="mechanics"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
                 >
-                  方块与挑战
+                  装备打造与圣物
                 </button>
                 <button
                   type="button"
                   data-codex-tab="catalog_search"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
                 >
-                  全图鉴速查
+                  装备与材料图鉴
                 </button>
               </div>
 
@@ -128,28 +128,28 @@ export function HoradricCodexView(_props: HoradricCodexViewProps) {
                   data-codex-tab="masteries"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
                 >
-                  双职矩阵
+                  副专精与职业搭配
                 </button>
                 <button
                   type="button"
                   data-codex-tab="breakpoints"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
                 >
-                  战斗断点
+                  战斗属性
                 </button>
                 <button
                   type="button"
                   data-codex-tab="proprietary_systems"
                   className="codex-tab-btn w-full text-left px-2.5 py-1.5 rounded"
                 >
-                  特有机制
+                  常见问题
                 </button>
               </div>
             </nav>
 
             <div className="lg:col-span-9 min-w-0">
               <div id="codexBreadcrumbBar" className="text-xs text-[#a4937d] mb-2 flex items-center justify-between">
-                <span id="codexActiveBreadcrumbLabel">新手指南 / 成长路线</span>
+                <span id="codexActiveBreadcrumbLabel">新手指南 / 新手入门</span>
                 <span id="codexSearchStatusLive" aria-live="polite" className="mono-num"></span>
               </div>
               <div id="codexContentContainer" className="pd-codex-content"></div>

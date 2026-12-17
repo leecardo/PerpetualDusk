@@ -182,8 +182,8 @@ export function V41CodexBidirectionalPanel() {
           <option value="8B">荒野德鲁伊 · 野性变形</option>
           <option value="8C">荒野德鲁伊 · 野兽统御</option>
         </select>
-        <select id="selV41CodexActionBase" aria-label="装备载体类型" className="min-h-[36px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
-          <option value="all">全部装备与载体类型</option>
+        <select id="selV41CodexActionBase" aria-label="装备类型" className="min-h-[36px] px-2 py-1 rounded bg-[#0B0908] border border-[#403427] text-xs text-amber-100">
+          <option value="all">全部装备类型</option>
           <option value="W">兵刃战技武器</option>
           <option value="S">法术施放法器</option>
           <option value="B">圣盾猛击盾牌</option>

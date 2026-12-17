@@ -3,7 +3,7 @@
  * Pure Zero-DOM module backed strictly by V4_STATIC_REGISTRY_BUNDLE (V4 finalized names & routes).
  */
 
-import type { ClassIdV4 } from '../contracts/index.js';
+import { V4_POINT_BUDGET as points, type ClassIdV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 
 export type LegacyUiMasteryKey =
@@ -180,11 +180,11 @@ export function buildCampfireOrderedPairPreviewV4(primaryMastery: LegacyUiMaster
     primaryName: priProf.displayName,
     secondaryName: secProf.displayName,
     dualClassTitle: title,
-    coreMechanicOneLiner: `主修【${priProf.displayName}】与副修【${secProf.displayName}（${secList.map((s) => s.label.replace(/^副专精·/, '')).join(' / ')}）】协同，激活双职契印【${title}】（完整机制可在游戏内【圣典】查阅）。`,
+    coreMechanicOneLiner: `主修${priProf.displayName}，副修${secProf.displayName}。可选路线：${secList.map(s => s.label.replace(/^副专精·/, '')).join('、')}。在圣典查看【${title}】的基石触发条件。`,
     pointPoolsAndThresholdsDetail: {
-      primaryMaxHardPoints: 80,
-      secondaryMaxHardPoints: 24,
-      keystoneUnlockRequirement: '主专精投入满 20 点开启本职觉醒；副专精满 6 点开启元素转化与双职契印，满 18 点唤醒战场常驻显化',
+      primaryMaxHardPoints: points.maxPrimaryHardPoints,
+      secondaryMaxHardPoints: points.maxSecondaryHardPoints,
+      keystoneUnlockRequirement: `主专精累计 ${points.awakeningUnlockHardPoints} 点开启觉醒。激活基石需要主专精 ${points.keystoneMinPrimaryPoints} 点、副专精 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。`,
       transmutationBranchA: secList[0] ? `${secList[0].label.replace(/^副专精·/, '副修·')}：${secList[0].transmutationChannels.map((c) => c.label).join('、')}` : '副修元素转化方向一',
       transmutationBranchB: secList.slice(1).map((s) => `${s.label.replace(/^副专精·/, '副修·')}：${s.transmutationChannels.map((c) => c.label).join('、')}`).join(' ｜ ') || '副修元素转化方向二',
     },

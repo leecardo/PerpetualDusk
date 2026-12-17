@@ -60,7 +60,7 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
     (doc.getElementById('secInvestedCountBadge')?.textContent || '') +
     (doc.getElementById('secManifestStatusCard')?.textContent || '') +
     (doc.getElementById('secondarySkillTreeGrid')?.textContent || '');
-  assert.ok(secAreaText.includes('共鸣·') && secAreaText.includes('传承·'));
+  for (const label of ['共鸣', '转化', '传承', '基石', '当前传承：']) assert.ok(secAreaText.includes(label), label);
   for (const devTerm of ['焦点：', '联动转译', '显式转译', '24.5BP', '桶3', 'Strike×', 'Barrage×']) {
     assert.equal(secAreaText.includes(devTerm), false, `Secondary Mastery UI must not leak dev jargon: ${devTerm}`);
   }
@@ -69,7 +69,31 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
   assert.ok(wikiJumpBtn, 'Expected 1-click Wiki jump button [data-goto-codex-tab="masteries"] on Secondary Mastery card');
   await wikiJumpBtn.click();
   const codexHtml = doc.getElementById('codexContentContainer')?.textContent || '';
-  assert.ok(codexHtml.includes('副专精百科') && codexHtml.includes('56 种主副双职契印对照表'), 'Codex masteries chapter must render full Dual-Mastery Wiki');
+  assert.equal(codexHtml.split('副专精百科').length - 1, 18);
+  assert.ok(codexHtml.includes('职业搭配与基石触发条件'));
+  assert.equal(codexHtml.split('主修【').length - 1, 8);
+  const pairSection = codexHtml.split('职业搭配与基石触发条件')[1];
+  assert.equal(pairSection.split(' · ').length - 1, 56);
+  assert.doesNotMatch(codexHtml, /undefined|NaN/);
+  const ui = mod.UiShell.SanctuaryBuildAndCodex;
+  const content = doc.getElementById('codexContentContainer');
+  ui.codexTab = 'build_master_guide';
+  ui.renderCodexView(true);
+  assert.equal(content.querySelectorAll('details').length, 18);
+  assert.doesNotMatch(content.textContent, /undefined|NaN/);
+  for (const query of ['破军斩', '单手剑']) {
+    ui.codexQuery = query;
+    ui.renderCodexView(true);
+    assert.ok(content.textContent.includes(query) && !content.textContent.includes('未找到'), query);
+  }
+  for (const [query, expected] of [['回蓝', '每秒法力回复'], ['吸血', '生命偷取'], ['无法出征', '装备栏'], ['符语', '清孔'], ['硬核', '共享仓库']]) {
+    ui.codexQuery = query;
+    ui.renderCodexView(true);
+    assert.ok(content.textContent.includes(expected), query);
+  }
+  ui.codexQuery = '';
+  ui.codexTab = 'masteries';
+  ui.renderCodexView(true);
   assert.equal(/\b[1-8][ABC]\b/.test(codexHtml), false, 'Codex Dual-Mastery Wiki must not show raw 1A..8C route codes');
 }
 

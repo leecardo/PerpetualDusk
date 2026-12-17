@@ -31,6 +31,7 @@ import {
   type MercEquipSlotV41,
   type RuneIdV41,
   type V41LiveSession,
+  missingRequirementsZhV41,
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { switchMainTab } from './eventRouter';
@@ -251,8 +252,8 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
     if (chipsEl) {
       const disCnt = snap.heroWear.disabledSlots.length;
       chipsEl.innerHTML =
-        `<span id="v41ExpeditionGateBadge" class="px-1.5 py-0.5 rounded text-[10px] mono-num border ${plan.canStartExpedition ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200' : 'bg-red-950/70 border-red-600/60 text-red-200'}">出征:${plan.canStartExpedition ? '允许' : '阻断'}</span>` +
-        (disCnt > 0 ? `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-red-950/80 border border-red-500/70 text-red-200">属性不足 · ${disCnt}槽失活</span>` : `<span id="v41DisabledRemediationBox" class="px-1.5 py-0.5 rounded text-[10px] mono-num bg-stone-900 border border-stone-700 text-emerald-300">10槽就绪</span>`);
+        `<span id="v41ExpeditionGateBadge" class="px-1.5 py-0.5 rounded text-[10px] mono-num border ${plan.canStartExpedition ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200' : 'bg-red-950/70 border-red-600/60 text-red-200'}">${plan.canStartExpedition ? '可以出征' : '暂时无法出征'}</span>` +
+        `<span id="v41DisabledRemediationBox" class="text-[10px] ${disCnt ? 'text-red-200' : 'text-emerald-300'}">${disCnt ? `${disCnt} 件装备未生效，请补足要求或换装` : '已穿装备均可用'}</span>`;
     }
   }
 
@@ -276,7 +277,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
           ? 'border-amber-400 bg-[#221b13]'
           : 'border-[#4a3c2a] bg-[#16120d] hover:border-amber-600/60';
       const disHint = isDis
-        ? `<div class="text-[10px] text-red-300">失活(零贡献)：缺 Lv.${diag.missingLevel} 力${diag.missingStats.str} 敏${diag.missingStats.dex}</div>`
+        ? `<div class="text-[10px] text-red-300">${escHtmlV41(missingRequirementsZhV41(diag))}</div>`
         : '';
       const eqIcon = renderV41IconBoxHtml(getV41EquipmentIconUri(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity), isDis ? 'opacity-45 grayscale' : '');
       return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2 rounded-lg border transition cursor-pointer space-y-0.5 ${borderCls}">
@@ -325,7 +326,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
         <div class="flex items-center gap-2 min-w-0">
           ${mIcon}
           <div class="min-w-0">
-            <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}${mDis ? ' <span class="text-red-300 font-bold">· 失活(未达门槛)</span>' : ''}</div>
+            <div class="text-[10px] text-[#a9987e]">${escHtmlV41(msZh)}${mDis ? ' <span class="text-red-300 font-bold">· 未满足穿戴要求</span>' : ''}</div>
             <div class="text-xs font-semibold truncate ${rarityTextClassV41(it.rarity)}">${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</div>
           </div>
         </div>

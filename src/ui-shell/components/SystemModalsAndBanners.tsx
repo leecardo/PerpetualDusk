@@ -171,7 +171,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
       <button id="btnCloseWipeAllModal" type="button" className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 hover:text-stone-200">✕</button>
     </div>
     <p className="text-[#d6c5ae] leading-relaxed">
-      此操作将<strong>彻底抹除</strong>当前浏览器 IndexedDB 双缓冲账本中的<strong>全部存档数据</strong>（区别于仅拆解装备的「一键清空仓库」），恢复至首次打开游戏的纯净零存档状态：
+      此操作会<strong>永久删除当前浏览器中的全部游戏存档</strong>，不只是清空仓库。请先导出备份。将删除：
     </p>
     <div id="wipeAllSummaryBox" className="p-3 rounded-lg bg-[#140d0d] border border-red-900/60 space-y-1.5 mono-num text-[#e6d5c3]"></div>
     <label className="flex items-start gap-2 p-2.5 rounded-lg bg-red-950/45 border border-red-700/70 text-red-100 cursor-pointer select-none">
@@ -217,8 +217,8 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   <div className="d2-card rounded-xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-5 border border-indigo-500/60">
     <div className="flex items-center justify-between border-b border-stone-800 pb-3 mb-3">
       <div>
-        <h2 className="gothic-title text-base font-bold text-amber-200">多角色并行驻守派遣 & 蒙特卡洛离线结算中心</h2>
-        <p className="text-[11px] text-stone-400">软核与专家级收益严格按分区入账 · 专家级(HC)角色内置濒危自动回城零冤死熔断保护</p>
+        <h2 className="gothic-title text-base font-bold text-amber-200">角色派遣与离线收益</h2>
+        <p className="text-[11px] text-stone-400">普通和专家模式的收益分开结算。专家角色濒危时会尝试自动回城，但仍有阵亡风险。</p>
       </div>
       <button id="btnCloseOfflineModal" type="button" className="text-xs px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200">关闭</button>
     </div>
@@ -321,8 +321,8 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   <div className="d2-card rounded-xl max-w-2xl w-full p-5 border border-indigo-500/60 space-y-3.5 max-h-[90vh] overflow-y-auto">
     <div className="flex items-center justify-between border-b border-stone-800 pb-2.5">
       <div>
-        <h2 className="gothic-title text-base font-bold text-indigo-200">V4 双域隔离账本 (PerpetualDuskChronicleDB_v4) · CAS 原子校验与档案管理</h2>
-        <p id="archiveTelemetryLine" className="text-[11px] text-stone-400 mono-num">A/B 双缓冲滚动校验正常</p>
+        <h2 className="gothic-title text-base font-bold text-indigo-200">本地存档与备份</h2>
+        <p id="archiveTelemetryLine" className="text-[11px] text-stone-400 mono-num">正在检查存档…</p>
       </div>
       <button id="btnCloseArchiveModal" type="button" className="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300">关闭</button>
     </div>
@@ -349,7 +349,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
     </div>
     <div className="space-y-2 text-xs border-t border-stone-800 pt-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-indigo-200">全库存档码（含所有角色槽、软硬核公共大箱子与 CRC32 校验头）</span>
+        <span className="font-semibold text-indigo-200">完整存档码（含所有角色，以及普通和专家模式各自的共享仓库）</span>
         <div className="flex items-center gap-1.5">
           <button id="btnExportChronicle" type="button" className="px-2.5 py-1 rounded bg-amber-900/70 hover:bg-amber-800 border border-amber-500/60 text-amber-100 font-semibold">
             导出并复制编年史全库存档码
@@ -359,7 +359,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           </button>
         </div>
       </div>
-      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴 PD_CHRONICLE_V4 全库存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
+      <textarea id="txtChronicleCode" rows="3" placeholder="在此生成或粘贴完整存档码" className="w-full rounded bg-black/80 border border-stone-700 p-2 text-[11px] mono-num text-indigo-200 focus:outline-none focus:border-indigo-500"></textarea>
     </div>
   </div>
 </div>

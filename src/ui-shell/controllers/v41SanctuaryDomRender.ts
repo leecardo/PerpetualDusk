@@ -5,11 +5,11 @@
 
 import {
   getThreePieceSetByIdV41,
-  queryCodexEntriesV41,
   type BaseKindV4,
   type CodexSectionKindV41,
   type V41LiveSession,
 } from '../../core-sim';
+import { playerCatalog } from './playerCatalog';
 
 export const V41_MASTERY_LABELS_ZH: Readonly<Record<string, string>> = {
   '1A': '元素法师·雷霆秘术',
@@ -102,7 +102,7 @@ function renderCharacterAndArchiveBadgesDom(v41: V41LiveSession): void {
   for (const gid of ['v41CharExpeditionGateBadge', 'v41ExpeditionGateBadge']) {
     const gateBadge = document.getElementById(gid);
     if (gateBadge) {
-      gateBadge.textContent = `城镇可保存: ${plan.canSaveInTown ? '是' : '否'} · 出征状态: ${plan.canStartExpedition ? '就绪' : '阻断'}`;
+      gateBadge.textContent = `${plan.canSaveInTown ? '可在城镇保存' : '暂时无法保存'} · ${plan.canStartExpedition ? '可以出征' : '暂时无法出征'}`;
       gateBadge.className = plan.canStartExpedition
         ? 'px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-600/60 text-emerald-200'
         : 'px-2 py-0.5 rounded bg-red-950/60 border border-red-600/60 text-red-200';
@@ -134,7 +134,7 @@ export function renderV41GrailAndCodexDom(): void {
   const mas = (document.getElementById('selV41CodexMastery') as HTMLSelectElement | null)?.value || '';
   const ab = ((document.getElementById('selV41CodexActionBase') as HTMLSelectElement | null)?.value || 'all') as BaseKindV4 | 'armor' | 'all';
   const kw = (document.getElementById('inpV41CodexKeyword') as HTMLSelectElement | null)?.value || '';
-  const matches = queryCodexEntriesV41({
+  const matches = playerCatalog({
     section: sec,
     masteryId: mas || undefined,
     actionBaseKind: ab,
@@ -154,7 +154,7 @@ export function renderV41GrailAndCodexDom(): void {
           <span class="text-amber-200 font-semibold break-words">${esc(row.title)}</span>
           <span class="px-1.5 py-0.5 rounded bg-[#0E0C0A] border border-[#3B3125] text-[10px] text-[#D8C6A5]">${esc(secZh)}</span>
         </div>
-        <div class="text-[11px] text-sky-200/95 break-words">${esc(subZh)}${basesZh ? ` · 适用载体：${esc(basesZh)}` : ''}${masteriesZh ? ` · 推荐流派：${esc(masteriesZh)}` : ''}</div>
+        <div class="text-[11px] text-sky-200/95 break-words">${esc(subZh)}${basesZh ? ` · 适用类型：${esc(basesZh)}` : ''}${masteriesZh ? ` · 推荐流派：${esc(masteriesZh)}` : ''}</div>
         <div class="text-[11px] text-[#B8AA93] leading-relaxed break-words">${esc(row.summaryText)}</div>
       </div>`;
     }).join('');

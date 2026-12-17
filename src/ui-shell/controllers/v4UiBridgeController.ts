@@ -76,7 +76,7 @@ export function renderV4BuildTelemetryDom(): void {
   const hintsList = document.getElementById('v4RemediationHintsList');
   if (hintsList) {
     if (model.conflictRemediationHints.length === 0) {
-      hintsList.innerHTML = '<div class="text-emerald-300">✓ 当前武器载体、元素转伤路径与技能槽位配置全部契合，无任何阻断冲突。</div>';
+      hintsList.textContent = '✓ 当前武器、伤害转换和技能搭配没有冲突。';
     } else {
       hintsList.innerHTML = model.conflictRemediationHints
         .map((d) => `<div class="${d.severity === 'illegal' ? 'text-red-300' : 'text-amber-300'}">${d.remediation}</div>`)

@@ -17,6 +17,7 @@ import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { switchMainTab } from './eventRouter';
 import { getV41EquipmentIconUri, rarityBorderClassV41, renderV41IconBoxHtml } from './v41IconRenderer';
 import { escHtmlV41, formatPayloadLinesZhV41, rarityTextClassV41 } from './v41ItemFormatterZh';
+import { dropText, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
 const DIFF_LABELS_ZH: Readonly<Record<string, string>> = {
@@ -57,14 +58,14 @@ function renderPinnedEntryDetailHtml(entry: UnifiedEndgameCatalogEntryV41, isFou
       </div>
     </div>
     <div class="space-y-1 text-xs">
-      <div class="text-amber-200 font-semibold">核心机制：${escHtmlV41(entry.mechanismLabel)}</div>
+      <div class="text-amber-200 font-semibold">装备效果</div>
       ${mechLines.length > 0 ? `<div class="text-sky-200">${mechLines.map(escHtmlV41).join(' · ')}</div>` : ''}
       <div class="text-[#c9b798]">适配专精：${escHtmlV41(masteriesZh)}</div>
-      <div class="text-stone-300">获取途径：${escHtmlV41(entry.acquisitionSource)}</div>
+      <div class="text-stone-300">获取途径：${escHtmlV41(dropText(entry.acquisitionSource))}</div>
       ${
         setDef
           ? `<div class="pt-1 border-t border-stone-800 text-emerald-300">
-              所属三件套：【${escHtmlV41(setDef.setLabel)}】 · (2件) ${escHtmlV41(setDef.twoPieceBonusLabel)} ｜ (3件) ${escHtmlV41(setDef.threePieceBonusLabel)}
+              所属套装：【${escHtmlV41(setDef.setLabel)}】 · 2 件：${escHtmlV41(formatPayloadLinesZhV41(setDef.twoPieceBonus).join(' · '))} ｜ 3 件：${escHtmlV41(formatPayloadLinesZhV41(setDef.threePieceBonus).join(' · '))}
             </div>`
           : ''
       }
@@ -204,8 +205,8 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
     if (kw) {
       const baseLbl = FORMAL_CATALOG_V41.getBaseById(e.baseId)?.label ?? '';
       const masLbl = e.targetMasteries.map((m) => V41_MASTERY_LABELS_ZH[m] ?? m).join(' ');
-      const hay = `${e.label} ${baseLbl} ${masLbl} ${e.mechanismLabel} ${e.acquisitionSource}`.toLowerCase();
-      if (!hay.includes(kw)) return false;
+      const hay = searchText(`${e.label} ${baseLbl} ${masLbl} ${e.mechanismLabel} ${formatPayloadLinesZhV41(e.mechanismPayload).join(' ')} ${dropText(e.acquisitionSource)}`);
+      if (!hay.includes(searchText(kw))) return false;
     }
     return true;
   });
@@ -252,9 +253,9 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-black/50 text-[#bda98a] shrink-0">${escHtmlV41(RARITY_LABELS_ZH_V41[e.rarity])}</span>
                 </div>
                 <div class="text-[11px] text-[#b4a389] truncate">${escHtmlV41(base?.label ?? e.baseId)} · ${escHtmlV41(DIFF_LABELS_ZH[e.minDifficulty] ?? e.minDifficulty)}</div>
-                <div class="text-[11px] text-amber-200/90 line-clamp-2">${escHtmlV41(e.mechanismLabel)}</div>
+                <div class="text-[11px] text-amber-200/90 line-clamp-2">${escHtmlV41(formatPayloadLinesZhV41(e.mechanismPayload).join(' · '))}</div>
                 <div class="text-[10px] text-[#8f7f68] truncate">${escHtmlV41(masShort)}</div>
-                <div class="text-[10px] text-stone-400 truncate">掉落：${escHtmlV41(e.acquisitionSource)}</div>
+                <div class="text-[10px] text-stone-400 truncate">掉落：${escHtmlV41(dropText(e.acquisitionSource))}</div>
               </div>`;
             })
             .join('');

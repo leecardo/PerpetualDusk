@@ -40,7 +40,7 @@ import {
   isStashOrCombatIntentV41,
   type StashAndCombatIntentV41,
 } from './stashAndCombatIntentsV41.js';
-import { validateLoadoutHardConstraintsV41, type HardLoadoutErrorV41 } from './wearFixedPointV41.js';
+import { missingRequirementsZhV41, validateLoadoutHardConstraintsV41, type HardLoadoutErrorV41 } from './wearFixedPointV41.js';
 import { applyWorkshopCraftV41, type WorkshopCraftSpecV41 } from './workshopRitualsAndSalvageV41.js';
 
 export type EnvelopeDraftV41 = Omit<ChronicleSaveEnvelopeV41, 'payloadSha256'>;
@@ -199,7 +199,7 @@ export function evaluateSessionCompilationV41(session: V41SessionState, catalog:
             const diag = compiledLoadout.heroWear.bySlot[s]!;
             return {
               severity: 'illegal' as const, slotOrField: `equipped.${s}`, code: 'DISABLED_UNMET_REQ',
-              remediation: `槽位 ${s} 失活（零贡献）：缺 Lv ${diag.missingLevel}，STR ${diag.missingStats.str} / DEX ${diag.missingStats.dex} / VIT ${diag.missingStats.vit} / ENE ${diag.missingStats.ene}`,
+              remediation: `装备${missingRequirementsZhV41(diag)}。请补足要求或换装。`,
             };
           }),
         ],

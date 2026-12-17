@@ -52,7 +52,7 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <button id="navTabGrailBtn" type="button" data-tab="grail" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn text-amber-200" title="快捷键 Alt+5：赫拉迪姆永恒圣杯图鉴殿堂（全圣物收集进度、未收集掉落出处与跨周目永久满变神恩）">
         🏆 圣杯<span id="navGrailPctBadge" className="ml-1 px-1 bg-[#2a2013] border border-[#8c6d32] text-[#f3d796] mono-num pd-tb-mini">0%</span>
       </button>
-      <button id="btnTopOpenCodex" type="button" data-tab="codex" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（实时比对库存符文之语、开荒路线与断点百科）">
+      <button id="btnTopOpenCodex" type="button" data-tab="codex" className="tab-btn pd-tb-btn px-2 xl:px-2.5 py-1 font-semibold ruin-btn text-[#d6be8a]" title="快捷键 W：赫拉迪姆攻略圣典（查技能、职业搭配和符文配方）">
         📖 圣典
       </button>
     </nav>

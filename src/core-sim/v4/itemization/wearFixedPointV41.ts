@@ -45,6 +45,11 @@ export interface SlotWearDiagnosticV41<TSlot extends string> {
   readonly missingStats: FourAttrMapV41;
 }
 
+export function missingRequirementsZhV41({ missingLevel, missingStats: s }: SlotWearDiagnosticV41<string>) {
+  const gaps = [missingLevel && `${missingLevel} 级`, s.str && `${s.str} 点力量`, s.dex && `${s.dex} 点敏捷`,
+    s.vit && `${s.vit} 点体力`, s.ene && `${s.ene} 点精力`].filter(Boolean);
+  return gaps.length ? `未生效：还差 ${gaps.join('、')}` : '未生效：请检查其他装备是否满足穿戴要求';
+}
 export interface FixedPointWearResultV41<TSlot extends string> {
   readonly activeSlots: readonly TSlot[];
   readonly disabledSlots: readonly TSlot[];

@@ -1,9 +1,7 @@
-/**
- * PerpetualDusk V4.1 · Single-Source 8-Chapter Horadric Codex Reader (`#view-codex`)
- * Replaces legacy pre-V4.1 (33-rune / 44-runeword / 10x4 charm / 397-grail) encyclopedia text
- * with 100% truthful V4.1 catalogs, live wallet rune counts, and live 144-Grail lit statuses.
- */
-
+import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
+import { channelText, pairEffect } from './masteryCopy';
+import { V4_POINT_BUDGET as points } from '../../core-sim/v4/contracts/ids';
+import { clearSocketsWarning, corruptionWarning } from './workshopCopy';
 import {
   ALL_18_THREE_PIECE_SETS_V41,
   ALL_18_UNIQUE_FACET_JEWELS_V41,
@@ -11,9 +9,9 @@ import {
   ALL_24_RUNES_V41,
   ALL_36_RUNEWORDS_V41,
   ALL_RELIC_DEFINITIONS_V41,
-  queryCodexEntriesV41,
   sanitizeRouteCodesForPlayerZh,
   V4_STATIC_REGISTRY_BUNDLE,
+  getMasteryDualBranchSpecsV4,
   type V41LiveSession,
 } from '../../core-sim';
 import {
@@ -24,18 +22,19 @@ import {
   renderV41InlineMiniIconHtml,
 } from './v41IconRenderer';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
+import { dropText, playerCatalog, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
 const CHAPTER_BREADCRUMBS_ZH: Readonly<Record<string, string>> = {
-  walkthrough: '新手指南 / V4.1 四阶开荒与破免路线',
-  build_master_guide: '新手指南 / 八大修会 18 流派构筑总览',
-  runewords: '装备与配方 / 36 条符文之语与 24 符文实时核对',
-  class_sets: '装备与配方 / 18 套职业三件套 (54 件) 图谱',
-  mechanics: '装备与配方 / W01..W10 赫拉迪姆十工艺与 3×3 破免圣物匣',
-  catalog_search: '装备与配方 / 全图鉴多条件筛选速查',
-  masteries: '职业与机制 / 双专精百科（18 副修流派、元素转化与 56 双职契印）',
-  breakpoints: '职业与机制 / 25fps 帧率断点与破免减抗公式',
-  proprietary_systems: '职业与机制 / 十槽不动点穿戴、有限潜能与三阶原量转伤',
+  walkthrough: '新手指南 / 新手入门',
+  build_master_guide: '新手指南 / 职业与流派',
+  runewords: '装备与配方 / 符文之语',
+  class_sets: '装备与配方 / 职业套装',
+  mechanics: '装备与配方 / 装备打造与圣物',
+  catalog_search: '装备与配方 / 装备与材料图鉴',
+  masteries: '职业与机制 / 副专精与职业搭配',
+  breakpoints: '职业与机制 / 战斗属性',
+  proprietary_systems: '职业与机制 / 常见问题',
 };
 
 function renderWalkthroughHtml(heroLevel: number): string {
@@ -43,26 +42,26 @@ function renderWalkthroughHtml(heroLevel: number): string {
     {
       lv: 'Lv.1 – Lv.30',
       active: heroLevel <= 30,
-      title: '第一阶段：普通难度开荒 · 铁匠 2 孔底材与入门符文之语',
-      body: '领取营地起始配给后踏入 D1–D15 征战。优先在行囊「通货与底材铺」或祭坛购入 2 孔灰白兵刃、法杖、轻盾、战靴与灵冠，用 R01–R08 低阶符文在赫拉迪姆祭坛（W05）激活全载体 2 孔开荒符语，击败第 5 幕守关魔神晋升噩梦。',
+      title: '普通 · 先学会使用主攻技能',
+      body: '在英雄页选择主专精，先给起手技能加点，再解锁主攻。想做第一件符文之语？在祭坛选一件有两个空孔的灰白装备，查看适用配方，按顺序镶入符文。打败第 5 幕首领后回营。',
     },
     {
       lv: 'Lv.31 – Lv.58',
       active: heroLevel >= 31 && heroLevel <= 58,
-      title: '第二阶段：噩梦难度成型 · W01 定向潜能锻造、W03 橙装与圣物匣 6 格扩容',
-      body: '噩梦首通后 3×3 圣物契石匣由 3 格扩容至 6 格（承受 -40% 全抗惩罚）。利用装备自带锻造潜能（FP）在祭坛执行 W01 定向附加/升阶核心抗性与速度词缀，或用完美宝石 + R09 铸造 W03 手工橙装，收集职业三件套激活 2 件与 3 件核心机制。',
+      title: '噩梦 · 先补抗性，再追求伤害',
+      body: '全抗性降低 40%。如果经常阵亡，先到英雄的战斗详情查看哪一项抗性最低，再到祭坛为装备添加或强化对应词缀。收集同一套装的两件或三件，可以获得额外加成。',
     },
     {
       lv: 'Lv.59 – Lv.82',
       active: heroLevel >= 59 && heroLevel <= 82,
-      title: '第三阶段：地狱难度攻坚 · 圣物匣 9 格满编与六系破免契石抉择',
-      body: '地狱首通后圣物匣满编解锁全部 9 格（承受 -100% 全抗惩罚）。面对免疫精英时，在圣物匣佩挂对应元素的【破免契石】（占 2 格，最多同时佩挂 2 枚异系破免）：将敌人免疫压至 95% 抗性上限，同时承担自身对应抗性 -70% 的真实代价，配合本源穿透与 18 颗独特彩虹刻面宝珠击穿高抗首领。',
+      title: '地狱 · 遇到免疫怎么办？',
+      body: '全抗性降低 100%。如果敌人免疫你的主攻伤害，尝试其他伤害类型，或在圣物匣放入对应的破免契石。每枚占 2 格，也会让你自己的对应抗性降低 70%，记得用装备补足。',
     },
     {
       lv: 'Lv.83 – Lv.99',
       active: heroLevel >= 83,
-      title: '第四阶段：折磨深渊登顶 · 天然 ★T0 太古铭刻、W09 瓦尔腐化与 160 圣杯圆满',
-      body: '进入折磨深渊（-120% 全抗惩罚）追猎单件至多 1 条的天然 ★T0 太古越界词缀，使用 W08 将核心装备底材晋升至精华阶，并以世界石余烬执行 W09 终局瓦尔腐化洗礼，点亮本域全部 160 件终局圣杯典藏（88 暗金 + 54 绿套 + 18 特绿）。',
+      title: '折磨深渊 · 寻找更强的装备',
+      body: '全抗性降低 120%。留意带有太古词缀（★T0）的装备。先完成常规打造，再考虑腐化：腐化可能没有提升，而且会耗尽全部锻造潜能。',
     },
   ];
   return `<div class="space-y-2.5 text-xs">
@@ -71,7 +70,7 @@ function renderWalkthroughHtml(heroLevel: number): string {
         (s) => `<div class="p-3 rounded-lg border ${s.active ? 'border-amber-500/80 bg-[#1e1710]' : 'border-[#3a2f22] bg-[#14100d]'} space-y-1">
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-amber-200">${escHtmlV41(s.title)}</span>
-            <span class="mono-num text-[11px] px-2 py-0.5 rounded ${s.active ? 'bg-amber-900/70 text-amber-100 font-bold' : 'bg-stone-900 text-[#a89880]'}">${s.lv}${s.active ? ' · 当前阶段' : ''}</span>
+            <span class="mono-num text-[11px] px-2 py-0.5 rounded ${s.active ? 'bg-amber-900/70 text-amber-100 font-bold' : 'bg-stone-900 text-[#a89880]'}">${s.lv}${s.active ? ' · 按等级推荐' : ''}</span>
           </div>
           <p class="text-[#d2c3aa] leading-relaxed">${escHtmlV41(s.body)}</p>
         </div>`,
@@ -80,23 +79,38 @@ function renderWalkthroughHtml(heroLevel: number): string {
   </div>`;
 }
 
+const routes = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.map(m => {
+  const guide = skillGuide[m.masteryId];
+  const branches = getMasteryDualBranchSpecsV4(m.masteryId);
+  const skills = Object.values(m.slots).map(s => `${s.label}（${skillRoles[m.masteryId][s.slot]}）：${guide[s.slot]}`);
+  const choices = [branches.L, branches.R].map(b =>
+    `${b.titleZh}：${guide[b.branch]}（${Object.values(b.skillNames).join('、')}）`);
+  return { id: m.masteryId, title: V41_MASTERY_LABELS_ZH[m.masteryId], style: guide.style, lines: [...skills, ...choices] };
+});
+
+function pairEffects(p: typeof V4_STATIC_REGISTRY_BUNDLE.dualPairs[number]) {
+  return p.variants.map(v => `${V41_MASTERY_LABELS_ZH[v.secondaryMasteryId]}：${pairEffect(p.primaryClassId, v.secondaryMasteryId, v.template)}`).join('；');
+}
 function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
   const foundSet = new Set(v41.getSession().grail.discoveredCatalogIds);
   const cards = ALL_18_THREE_PIECE_SETS_V41.map((s) => {
     const masZh = V41_MASTERY_LABELS_ZH[s.primaryMasteryId] ?? s.primaryMasteryId;
+    const route = routes.find(r => r.id === s.primaryMasteryId)!;
     const litCnt = s.pieces.filter((p) => foundSet.has(p.catalogId)).length;
     return `<div class="p-2.5 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1 text-xs">
       <div class="flex items-center justify-between gap-2">
         <span class="font-bold text-amber-200">${escHtmlV41(masZh)}</span>
         <span class="text-[11px] mono-num text-emerald-300">专属套已点亮 ${litCnt}/3</span>
       </div>
+      <p>${escHtmlV41(route.style)}</p>
+      <details><summary class="cursor-pointer text-sky-200">查看技能和分支</summary>${route.lines.map(line => `<p class="mt-1">${escHtmlV41(line)}</p>`).join('')}</details>
       <div class="text-emerald-200 font-semibold">本命三件套：【${escHtmlV41(s.setLabel)}】</div>
-      <div class="text-[11px] text-[#cbb894]">2件：${escHtmlV41(s.twoPieceBonusLabel)}</div>
-      <div class="text-[11px] text-amber-200/90">3件：${escHtmlV41(s.threePieceBonusLabel)}</div>
+      <div class="text-[11px] text-[#cbb894]">2件：${escHtmlV41(formatPayloadLinesZhV41(s.twoPieceBonus).join(' · '))}</div>
+      <div class="text-[11px] text-amber-200/90">3件：${escHtmlV41(formatPayloadLinesZhV41(s.threePieceBonus).join(' · '))}</div>
     </div>`;
   }).join('');
   return `<div class="space-y-2.5">
-    <div class="text-xs text-[#cbb894]">八大修会共 18 条主专精流派（含血誓狂战与荒野德鲁伊第三路线），每条流派均配备专属三件套、4 件机制暗金与 1 件章节首领特绿：</div>
+    <div class="text-xs text-[#cbb894]">先按喜欢的战斗方式选择流派，再找对应套装。点亮代表曾经收集过，只有穿上套装才能获得加成。</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${cards}</div>
   </div>`;
 }
@@ -104,7 +118,7 @@ function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
 function renderRunewordsChapterHtml(v41: V41LiveSession): string {
   const runes = v41.getSession().wallet.runes;
   const rwCards = ALL_36_RUNEWORDS_V41.map((rw) => {
-    const ready = rw.sequence.every((rid) => (runes[rid] ?? 0) > 0);
+    const ready = rw.sequence.every((rid, i) => (runes[rid] ?? 0) >= rw.sequence.slice(0, i + 1).filter(id => id === rid).length);
     const seqHtml = rw.sequence
       .map((rid) => {
         const cnt = runes[rid] ?? 0;
@@ -133,9 +147,9 @@ function renderRunewordsChapterHtml(v41: V41LiveSession): string {
   }).join('');
 
   return `<div class="space-y-3">
-    <div class="text-xs font-bold text-amber-200">36 条全载体符文之语（严格对齐底材孔位上限 · 实时核对当前钱包符文库存）</div>
+    <div class="text-xs font-bold text-amber-200">选择适用的灰白装备，孔数须与配方相同。按从左到右的顺序镶嵌，括号内是你的库存。属性为示例值。</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${rwCards}</div>
-    <div class="pt-2 border-t border-stone-800 text-xs font-bold text-amber-200">R01..R24 二十四枚五维宿主符文名录</div>
+    <div class="pt-2 border-t border-stone-800 text-xs font-bold text-amber-200">符文库存与使用等级</div>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">${runeStrip}</div>
   </div>`;
 }
@@ -153,11 +167,11 @@ function renderClassSetsChapterHtml(v41: V41LiveSession): string {
     return `<div class="p-3 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1.5 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="font-bold text-emerald-300 text-sm">【${escHtmlV41(s.setLabel)}】</span>
-        <span class="text-[11px] text-amber-200">${escHtmlV41(masZh)} · 出处：${escHtmlV41(s.acquisitionSource)}</span>
+        <span class="text-[11px] text-amber-200">${escHtmlV41(masZh)} · 出处：${escHtmlV41(dropText(s.acquisitionSource))}</span>
       </div>
       <div class="flex flex-wrap gap-1.5">${piecesHtml}</div>
-      <div class="text-[11px] text-emerald-200">(2件套) ${escHtmlV41(s.twoPieceBonusLabel)}</div>
-      <div class="text-[11px] text-amber-200 font-semibold">(3件套) ${escHtmlV41(s.threePieceBonusLabel)}</div>
+      <div class="text-[11px] text-emerald-200">(2件套) ${escHtmlV41(formatPayloadLinesZhV41(s.twoPieceBonus).join(' · '))}</div>
+      <div class="text-[11px] text-amber-200 font-semibold">(3件套) ${escHtmlV41(formatPayloadLinesZhV41(s.threePieceBonus).join(' · '))}</div>
     </div>`;
   }).join('');
   return `<div class="space-y-2.5">${cards}</div>`;
@@ -165,29 +179,29 @@ function renderClassSetsChapterHtml(v41: V41LiveSession): string {
 
 function renderMechanicsAndWorkshopHtml(): string {
   const crafts = [
-    ['W01 定向潜能词缀', '消耗 FP + 金币 + 奥术粉尘 + 1 铁匠碎块，定向附加或升阶与底材兼容的合法词缀（最高 T1；★T0 仅折磨自然掉落）'],
-    ['W02 神圣数值重随', '消耗 FP + 80 金币 + 6 奥术粉尘，在词缀当前阶位区间内重随数值'],
-    ['W03 赫拉迪姆橙装', '消耗 120 金币 + 25 奥术粉尘 + 完美宝石 + R09，重铸为最高 22 FP 的手工机制橙装'],
-    ['W04 铁匠定向打孔', '消耗 100 金币 + 2 铁匠碎块，确定性开启指定镶孔数（白材上限 4 孔、黄橙 3 孔、暗金绿套 2 孔）'],
-    ['W05 符文宝石宝珠镶嵌', '填入空孔；灰白底材最后一枚符文填满且匹配 36 符语序列时原子激活符文之语'],
-    ['W06 清孔退还 / R08 洗白', '非符语耗 40 金币无损退回全部宝石与宝珠；符语耗 120 金币 + 1 枚 R08 销毁符文还原空白底材'],
-    ['W07 零随机材料升阶', '同色同阶宝石 3 合 1（碎裂0.35→标准0.60→无瑕0.80→完美1.00）；R01..R24 分段零随机符文合阶'],
-    ['W08 底材阶梯晋升', '普通→扩展（250G + R09 + 完美宝石）；扩展→精华（600G + R17 + 完美宝石），含属性失活风险预演保护'],
-    ['W09 世界石瓦尔腐化', '消耗 150 金币 + 1 世界石余烬：潜能永久归零封死，随机获得瓦尔异变增益、孔位强化或词缀重铸'],
-    ['W10 装备拆解回收', '按掉落价值与历史投入折算回收金币与奥术粉尘；有镶嵌物时强制二次确认防止零金币死锁'],
+    ['添加或强化词缀', '消耗锻造潜能、金币、奥术粉尘和 1 个铁匠碎块。最高可升至 T1，太古词缀只在折磨难度掉落。'],
+    ['重置词缀数值', '消耗锻造潜能、80 金币和 6 份奥术粉尘。词缀等级不变，数值可能变低。'],
+    ['制作橙装', '用 120 金币、25 份奥术粉尘、完美宝石和 R09 重铸装备。'],
+    ['打孔', '花费 100 金币和 2 个铁匠碎块。可打孔数取决于装备类型和品质。'],
+    ['镶嵌', '将符文、宝石或宝珠放入空孔。制作符文之语前先核对装备类型、孔数和符文顺序。'],
+    ['清空镶孔', clearSocketsWarning],
+    ['合成材料', '3 颗同色同级宝石合成 1 颗更高级的宝石。符文合成所需数量请在祭坛查看。'],
+    ['提升底材等级', '普通升扩展需要 250 金币和 R09，扩展升精华需要 600 金币和 R17。每次还需一颗完美宝石，先确认升级后仍能穿戴。'],
+    ['瓦尔腐化', corruptionWarning],
+    ['拆解', '装备会消失，换回金币和奥术粉尘。先检查镶孔，取回需要保留的宝石和宝珠。'],
   ];
   const sunderList = ALL_RELIC_DEFINITIONS_V41.filter((r) => r.isSunderRelic)
     .map((r) => `<div class="p-2 rounded bg-[#181110] border border-rose-800/60 text-[11px] text-rose-200 flex items-center gap-2">${renderV41IconBoxHtml(getV41RelicIconUri(r.relicDefId, true, r.size), 'w-8 h-8', 'w-6 h-6', 'border-rose-500/75')}<div><strong>${escHtmlV41(r.label)}</strong> (占${r.size}格 · Lv.${r.reqLevel})：${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div></div>`)
     .join('');
 
   return `<div class="space-y-3 text-xs">
-    <div class="font-bold text-amber-200">赫拉迪姆祭坛 W01..W10 十工艺速查表（全资产正权重零套利守恒）</div>
+    <div class="font-bold text-amber-200">赫拉迪姆祭坛 · 选择打造方式</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
       ${crafts.map(([t, d]) => `<div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22]"><div class="font-bold text-amber-200">${escHtmlV41(t)}</div><div class="text-[11px] text-[#cbb894] mt-0.5">${escHtmlV41(d)}</div></div>`).join('')}
     </div>
     <div class="pt-2 border-t border-stone-800 font-bold text-rose-200">3×3 圣物匣（3 → 6 → 9 格）与六系破免契石（最多同时佩挂 2 枚异系破免）</div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${sunderList}</div>
-    <div class="text-[11px] text-[#b8a78c]">镶嵌生态总览：共 ${ALL_24_GEMS_V41.length} 种五宿主静态宝石与 ${ALL_18_UNIQUE_FACET_JEWELS_V41.length} 颗独特彩虹刻面宝珠（同穿戴者同系唯一，主角与随从独立计算）。</div>
+    <div class="text-[11px] text-[#b8a78c]">${ALL_24_GEMS_V41.length} 种宝石的效果随镶嵌部位而变。${ALL_18_UNIQUE_FACET_JEWELS_V41.length} 种彩虹刻面宝珠中，同一元素每人只能使用一颗。英雄与随从分开计算。</div>
   </div>`;
 }
 
@@ -209,7 +223,7 @@ function renderDualMasteryWikiHtml(): string {
       const cleanTitle = sanitizeRouteCodesForPlayerZh(sm.label.replace(/^副专精·/, ''));
       const resText = sanitizeRouteCodesForPlayerZh(sm.resonanceChoices.map((r) => r.label).join(' / '));
       const convText = sm.transmutationChannels
-        .map((c) => `${c.label}（${c.kind === 'stage3_conversion' ? '最高转化 50%' : '属性加成转化'}）`)
+        .map((c) => channelText(c))
         .join('、');
       const inhText = sm.inheritanceChoices
         .map((inh) => inh.label)
@@ -219,8 +233,9 @@ function renderDualMasteryWikiHtml(): string {
           <span class="font-bold text-amber-200">${escHtmlV41(clsZh)} · ${escHtmlV41(cleanTitle)}</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-teal-950/70 border border-teal-700/60 text-teal-200">副专精百科</span>
         </div>
+        <p>${escHtmlV41(secondaryGuide[sm.masteryId])}</p>
         <div class="text-[11px] text-[#d5c3a3]"><strong>专精共鸣：</strong>${escHtmlV41(resText)}</div>
-        <div class="text-[11px] text-teal-200/95"><strong>元素转化：</strong>${escHtmlV41(convText)}</div>
+        <div class="text-[11px] text-teal-200/95"><strong>转化方向：</strong>${escHtmlV41(convText)}</div>
         <div class="text-[11px] text-amber-200/90"><strong>传承秘技：</strong>${escHtmlV41(inhText)}</div>
       </div>`;
     })
@@ -233,12 +248,12 @@ function renderDualMasteryWikiHtml(): string {
       const listHtml = pairs
         .map((p) => {
           const secZh = CLASS_LABELS_WIKI_ZH[p.secondaryClassId] ?? p.secondaryClassId;
-          const drivers = sanitizeRouteCodesForPlayerZh(p.variants.map((v) => v.driverSummary).join('；'));
-          return `<div class="text-[11px] text-[#cbb894]">· 辅修<strong>${escHtmlV41(secZh)}</strong> → 契印【<span class="text-amber-200">${escHtmlV41(p.title)}</span>】：${escHtmlV41(drivers)}</div>`;
+          const drivers = pairEffects(p);
+          return `<div class="text-[11px] text-[#cbb894]"><strong>${escHtmlV41(secZh)} · ${escHtmlV41(p.title)}</strong><br>${escHtmlV41(drivers)}</div>`;
         })
         .join('');
       return `<div class="p-2.5 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1">
-        <div class="font-bold text-amber-300 text-xs">主修【${escHtmlV41(clsZh)}】七大双职契印一览</div>
+        <div class="font-bold text-amber-300 text-xs">主修【${escHtmlV41(clsZh)}】的搭配</div>
         ${listHtml}
       </div>`;
     })
@@ -246,33 +261,40 @@ function renderDualMasteryWikiHtml(): string {
 
   return `<div class="space-y-3 text-xs text-[#d6c5a9] leading-relaxed">
     <div class="p-3 rounded-lg bg-[#15110d] border border-amber-700/60 space-y-1.5">
-      <div class="font-bold text-amber-200 text-sm">65% 主专精 + 35% 副专精 · 构筑规则总览</div>
-      <div><strong>1. 主专精（上限 80 点，单技能最高 20 级）：</strong>决定角色的核心武器流派与 4 个主动战技（快捷键 [5] 战术技、[6] 建势主技、[7] 核心主攻、[8] 终极奥义）。其中血誓战士与荒野德鲁伊开放 3 条专精流派，其余修会开放 2 条专精流派；未投入技能点前可自由切换预览，加点后可通过【洗点】随时重选。</div>
-      <div><strong>2. 副专精（总池上限 24 点，单节点最高 12 级）：</strong>不可与主专精同职业，专注于强化主攻循环而非增加额外按键负担。包含 3 个<strong>常驻共鸣被动</strong>与 1 个<strong>自动协同传承秘技</strong>：</div>
-      <div class="pl-2 text-[#cbb894]">· <strong>投入满 6 点：</strong>自动激活<strong>双职协同契印</strong>与<strong>元素伤害转化</strong>（按原始基础伤害单向转化，不会发生二次折算膨胀），并免费觉醒 1 级传承秘技。<br/>· <strong>投入满 18 点：</strong>唤醒该副专精的<strong>二阶战场常驻光环显化</strong>，周期脉动打击周围敌群并提供额外全局增伤。<br/>· <strong>技能协同铁律：</strong>技能之间的互相协同百分比仅按角色亲自投入的基础技能点计算；装备词缀提供的「+技能等级」会直接提升技能实战等级与基础威力。</div>
+      <div class="font-bold text-amber-200 text-sm">技能点怎么分？</div>
+      <div><strong>主专精最多 ${points.maxPrimaryHardPoints} 点。</strong>按解锁顺序，起手、主攻、战术、终极技能分别最多投入 ${points.slotCaps.P}、${points.slotCaps.Q}、${points.slotCaps.T}、${points.slotCaps.U} 点。主专精累计投入 ${points.branchUnlockHardPoints} 点后可选分支。更换已锁定的路线需要洗点。</div>
+      <div><strong>${points.secondaryUnlockLevel} 级开放副专精，最多 ${points.maxSecondaryHardPoints} 点。</strong>可以兼修其他职业，也可以选择本职精研。共鸣、转化、传承、基石每栏最多 ${points.secondaryColumnCap} 点。装备增加的技能等级不计入解锁条件。</div>
+      <div><strong>共鸣</strong>选一种加成。<strong>转化</strong>可以改变伤害类型，或让属性提供额外加成。投入 ${points.dualTransmuteUnlockPoints} 点后，支持两种转化的路线可分配点数给第二种效果。</div>
+      <div><strong>传承</strong>在该栏投入 1、5、10、15 点时解锁各阶段效果。<strong>基石</strong>需要主专精累计 ${points.keystoneMinPrimaryPoints} 点、副专精累计 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。</div>
     </div>
-    <div class="font-bold text-amber-200">八大修会 · 18 条副专精流派完整效果速查</div>
+    <div class="font-bold text-amber-200">副专精可选能力（每项按路线选择，并非同时获得）</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${secCards}</div>
-    <div class="pt-2 border-t border-stone-800 font-bold text-amber-200">56 种主副双职契印对照表（按主修修会分组）</div>
+    <div class="pt-2 border-t border-stone-800 font-bold text-amber-200">职业搭配与基石触发条件（先找你的主职业）</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${pairCards}</div>
   </div>`;
 }
 
+const combatQuestions = [
+  { title: '加了攻速，为什么出手还是一样快？', summaryText: '攻击速度和施法速度影响不同动作。游戏每秒有 25 帧，动作只能缩短整帧。比如施法从 10 帧降到 9 帧，耗时就从 0.40 秒降到 0.36 秒。刚好省下一帧的速度叫「断点」。' },
+  { title: '打不动免疫敌人，怎么破免？', summaryText: '敌人抗性达到 100% 时免疫对应伤害。可以换一种伤害，或在圣物匣放入对应的破免契石。破免后敌人仍有 95% 抗性，穿透只按五分之一生效，你自己的对应抗性也会降低 70%。' },
+  { title: '生命偷取和击中回复有什么不同？', summaryText: '生命偷取按攻击造成的伤害回血，击中回复则每次命中恢复固定数值。攻击频繁但单次伤害低时，可以优先试试击中回复。' },
+  { title: '法力不够用，选什么属性？', summaryText: '每秒法力回复不需要攻击，法力偷取要靠攻击造成伤害。如果连一次技能都放不出来，先检查可用法力和技能消耗，再考虑提高最大法力。' },
+];
+const commonQuestions = [
+  { title: '装备穿上了，为什么没生效、不能出征？', summaryText: '看装备栏里还差多少等级或属性。比如你只有 90 点力量，需要 100 点力量的铠甲就算自带 20 点力量也帮不上忙。两件装备也不能互相凑够要求。先加属性点，或换上能生效的装备。' },
+  { title: '技能等级够了，为什么分支还没解锁？', summaryText: `分支只算亲自投入的技能点，不算装备加的等级。先在主专精累计投入 ${points.branchUnlockHardPoints} 点。` },
+  { title: '副专精的基石怎么激活？', summaryText: `主专精至少投入 ${points.keystoneMinPrimaryPoints} 点，副专精至少投入 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。激活后还要满足触发条件，去「副专精与职业搭配」查你的组合。` },
+  { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次。' },
+  { title: '符文之语没生效，怎么检查？', summaryText: '对照配方核对底材（用来镶嵌的装备）、孔数和符文顺序。不要急着清孔：清孔会毁掉已经镶入的符文。' },
+  { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库、通货和圣杯进度。先确认两个角色是否在同一模式。' },
+  { title: '换设备前怎么备份存档？', summaryText: '先在选人厅导出全部存档，把完整存档码保存到新设备也能打开的地方。确认备份可用前，不要清除原设备的数据。' },
+];
+
 function renderCoreTheoryChapterHtml(tab: string): string {
-  if (tab === 'masteries') {
-    return renderDualMasteryWikiHtml();
-  }
-  if (tab === 'breakpoints') {
-    return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">
-      <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>25fps 整数帧动作步进：</strong>所有兵刃、法术、盾击、踢击与兽爪均以 25 帧/秒整数帧结算冷却、前摇与命中；全局攻速（IAS）与施法速度（FCR）经软上限曲线折算真实帧长缩短。</div>
-      <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>破免与抗性穿透三铁律：</strong>（1）未佩挂对应破免契石时，≥100% 免疫怪物无法被普通减抗破除；（2）佩挂对应破免契石后怪物抗性先封顶压至 95%，随后本源穿透按 1/5 破免后效率生效；（3）穿戴者自身承受对应元素 -70% 真实抗性代价。</div>
-    </div>`;
-  }
-  return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">
-    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>十槽空集起步最小不动点穿戴（零自举死锁）：</strong>从裸装基础四维与圣物匣独立属性出发迭代求解激活槽位，严禁左右戒指或双装备互相提供力量/敏捷自举穿戴；属性不足的槽位自动标记失活（零属性贡献），城镇允许随时保存并在补足属性后自动恢复激活。</div>
-    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>三阶段原量元素转伤（零多跳膨胀）：</strong>严格按「技能内建 1 阶 → 装备词缀 2 阶 → 副专精元素转化 3 阶」单向无环结算，每阶段仅按原始未转余量抽取比例，总转出超过 100% 时按权重等比归一化。</div>
-    <div class="p-3 rounded bg-[#15110d] border border-[#3a2f22]"><strong>独立 V4.1 双域持久化协议：</strong>所有角色、共享仓库、通货与 160 圣杯均采用 SHA-256 校验与 CAS 版本号原子落盘于独立 v41 存储域，普通模式与专家模式严格物理隔离。</div>
-  </div>`;
+  if (tab === 'masteries') return renderDualMasteryWikiHtml();
+  const questions = tab === 'breakpoints' ? combatQuestions : commonQuestions;
+  return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">${questions.map(q =>
+    `<p><strong>${escHtmlV41(q.title)}</strong><br>${escHtmlV41(q.summaryText)}</p>`).join('')}</div>`;
 }
 
 export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolean {
@@ -288,12 +310,20 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
     box.classList.remove('hidden');
     if (catalogPane) catalogPane.classList.add('hidden');
     if (bc) bc.textContent = `全局圣典检索 / 关键词「${q}」`;
-    const matches = queryCodexEntriesV41({ section: 'all', actionBaseKind: 'all', keyword: q });
+    const guides = [
+      ...commonQuestions, ...combatQuestions,
+      ...routes.map(r => ({ title: r.title, summaryText: [r.style, ...r.lines].join(' · ') })),
+      ...V4_STATIC_REGISTRY_BUNDLE.dualPairs.map(p => ({
+        title: `${p.title}（主修${CLASS_LABELS_WIKI_ZH[p.primaryClassId]}，副修${CLASS_LABELS_WIKI_ZH[p.secondaryClassId]}）`,
+        summaryText: `基石效果：${pairEffects(p)}`,
+      })),
+    ].filter(g => searchText(`${g.title} ${g.summaryText}`).includes(searchText(q)));
+    const matches = [...guides, ...playerCatalog({ keyword: q })];
     const live = document.getElementById('codexSearchStatusLive');
-    if (live) live.textContent = `匹配 ${matches.length} 条`;
+    if (live) live.textContent = `匹配 ${matches.length} 条${matches.length > 48 ? '，显示前 48 条，请缩小搜索范围' : ''}`;
     box.innerHTML =
       matches.length === 0
-        ? `<div class="p-6 text-center text-xs text-[#9c8d78]">未找到包含「${escHtmlV41(q)}」的装备、符语或词条。</div>`
+        ? `<div class="p-6 text-center text-xs text-[#9c8d78]">未找到包含「${escHtmlV41(q)}」的条目。试试更短的词，如「回蓝」「破免」「基石」。</div>`
         : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
             ${matches
               .slice(0, 48)
