@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.1.0.19 · Full-Class Balance Matrix & Quantitative Release Audit
+ * PerpetualDusk V4.1.0.20 · Full-Class Balance Matrix & Quantitative Release Audit
  * Executes:
  *  - 19-A: 360 Base Scenarios (18 primary masteries x 2 branches x 2 combat modes x 5 gear tiers) x 3 fixed seeds
  *  - 19-A: Independent Economy Output Benchmark (separated from combat DPS)
  *  - 19-B: 56 Directed Dual-Class + 8 Class Expertise, 3 Tactical Modes, Normal/NM/Hell + Hardcore, Live vs Offline
  *  - 19-C: Locked Acceptance Bounds Verification
- * Outputs docs/v4.1/V41_019_BALANCE_METRICS.json and docs/v4.1/V41_019_BALANCE_REPORT.md
+ * Outputs docs/v4.1/V41_020_BALANCE_METRICS.json and docs/v4.1/V41_020_BALANCE_REPORT.md
  */
 
 import { execSync } from 'node:child_process';
@@ -143,7 +143,10 @@ function evaluateBounds(scenarios, tierSummaries, extended) {
   if (!extended.difficulties.hardcore.allOk) {
     violations.push('专家模式死亡/逃生/持久化断言失败');
   }
-  if (!extended.liveVsOffline.noArbitrageExploit) {
+  if (extended.dualAndExpertise.dualPairCount !== 56 || extended.dualAndExpertise.expertiseCount !== 8) {
+    violations.push('双职/精研验收卡缺失');
+  }
+  if (!extended.liveVsOffline.withinSampleRates) {
     violations.push('离线产出效率高于在线，存在套利风险');
   }
 
@@ -170,21 +173,21 @@ function getGitHead() {
 
 function printConsoleSummary(report, baselineOnly) {
   const { meta, tierSummaries, extended, boundViolations } = report;
-  console.log(`[V4.1.0.19 Balance Matrix] ${meta.totalBaseScenarios} base scenarios x ${BALANCE_SEEDS.length} seeds + 19-B completed in ${meta.elapsedSec}s.`);
+  console.log(`[V4.1.0.20 Balance Matrix] ${meta.totalBaseScenarios} base scenarios x ${BALANCE_SEEDS.length} seeds + 19-B completed in ${meta.elapsedSec}s.`);
   for (const ts of tierSummaries) {
     console.log(`  [${ts.tier.padEnd(10)} ${ts.mode.padEnd(9)}] med=${ts.medianSec}s spread=${ts.ttkSpreadRatio}x (${ts.fastestRoute} ${ts.minSec}s .. ${ts.slowestRoute} ${ts.maxSec}s) medDPS=${ts.medianDps} maxIdle=${ts.maxIdlePct}% heroDeath=${ts.maxHeroDeathRate} mercSurv=${ts.avgMercSurvivalPct}%`);
   }
   console.log(`  [19-B Dual/Exp] ${extended.dualAndExpertise.passedCount}/${extended.dualAndExpertise.totalCount} passed (dead=${extended.dualAndExpertise.deadChainCount}, overflow=${extended.dualAndExpertise.overflowCount}, keystoneFired=${extended.dualAndExpertise.keystoneTriggeredCount})`);
   console.log(`  [19-B Tactics ] speed=${extended.tactics.summary.speed.avgWaveSec}s balanced=${extended.tactics.summary.balanced.avgWaveSec}s survival=${extended.tactics.summary.survival.avgWaveSec}s`);
   console.log(`  [19-B Diff/HC ] normalNoSunder=${extended.difficulties.normalNoSunderRequired} hell6=${extended.difficulties.hellAllSixReachable} hc=${extended.difficulties.hardcore.allOk}`);
-  console.log(`  [19-B Live/Off] liveGold/h=${extended.liveVsOffline.liveStats.goldPerHour} off2hGold/h=${extended.liveVsOffline.offlineStats[0].goldPerHour} noArb=${extended.liveVsOffline.noArbitrageExploit}`);
+  console.log(`  [19-B Live/Off] liveGold/h=${extended.liveVsOffline.liveStats.goldPerHour} off2hGold/h=${extended.liveVsOffline.offlineStats[0].goldPerHour} withinSampleRates=${extended.liveVsOffline.withinSampleRates}`);
 
   if (boundViolations.length > 0) {
-    console.warn(`[V4.1.0.19 Balance Bounds] ${boundViolations.length} violation(s):`);
+    console.warn(`[V4.1.0.20 Balance Bounds] ${boundViolations.length} violation(s):`);
     for (const v of boundViolations) console.warn('  - ' + v);
     if (!baselineOnly) process.exit(1);
   } else {
-    console.log('[V4.1.0.19 Balance Matrix GREEN] All 360 base scenarios + 19-B audits within locked bounds!');
+    console.log('[V4.1.0.20 Balance Matrix GREEN] All 360 base scenarios + 19-B audits within locked bounds!');
   }
 }
 
@@ -233,7 +236,7 @@ async function main() {
   const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
   const report = {
     meta: {
-      version: 'v4.1.0.19', generatedAt: new Date().toISOString(), gitHead: getGitHead(),
+      version: 'v4.1.0.20', generatedAt: new Date().toISOString(), gitHead: getGitHead(),
       nodeVersion: process.version, seeds: BALANCE_SEEDS, totalBaseScenarios: scenarios.length, elapsedSec,
     },
     bounds, boundViolations, tierSummaries, economyByTier, extended, scenarios,
@@ -246,13 +249,13 @@ async function main() {
   };
 
   if (writeDocs) {
-    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_019_BALANCE_METRICS.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
-    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_019_BALANCE_REPORT.md'), formatBalanceMarkdownReport(report), 'utf8');
+    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_BALANCE_METRICS.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_BALANCE_REPORT.md'), formatBalanceMarkdownReport(report), 'utf8');
   }
   printConsoleSummary(report, baselineOnly);
 }
 
 main().catch((err) => {
-  console.error('[V4.1.0.19 Balance Matrix FAILED]', err);
+  console.error('[V4.1.0.20 Balance Matrix FAILED]', err);
   process.exit(1);
 });

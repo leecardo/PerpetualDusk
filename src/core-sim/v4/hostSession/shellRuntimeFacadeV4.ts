@@ -46,7 +46,6 @@ import {
   generate15LayerDagV4,
   HELL_TORMENT_OATHS_V4,
   nextDetUint32V4,
-  nextLogicalClockMsV4,
   rollDeterministicLoreNameV4,
 } from './shellDagAndSlotsV4.js';
 import {
@@ -406,24 +405,20 @@ export const ChronicleRuntime: any = {
     st.lightning_resist += delta; st.fire_resist += delta; st.cold_resist += delta; st.poison_resist += delta;
   },
   applyV3SessionPatchToChronicle() { return false; },
-  accrueOfflineSecondsFromClockGap(nowMs?: number) {
-    const cur = nextLogicalClockMsV4(nowMs);
+  beginOfflineInterval(nowMs: number) {
     const v41 = getRegisteredV41SessionForHostV4();
-    if (v41 && isEquipmentStorageFullV41(v41.getSession())) {
-      this.unclaimedOfflineSeconds = 0;
-      this.lastLiveHeartbeatAtMs = cur;
-      return 0;
-    }
-    if (this.getActiveSlot()?._manualCampHold) {
-      this.unclaimedOfflineSeconds = 0;
-      this.lastLiveHeartbeatAtMs = cur;
-      return 0;
-    }
-    if (this.lastLiveHeartbeatAtMs > 0 && !Game.paused && this.hasActiveCharacter()) {
+    this.lastLiveHeartbeatAtMs = !Game.paused && this.hasActiveCharacter() && !this.getActiveSlot()?._manualCampHold &&
+      !(v41 && isEquipmentStorageFullV41(v41.getSession())) ? nowMs : 0;
+  },
+  accrueOfflineSecondsFromClockGap(nowMs: number) {
+    const cur = nowMs;
+    const v41 = getRegisteredV41SessionForHostV4();
+    if (this.lastLiveHeartbeatAtMs > 0 && !Game.paused && this.hasActiveCharacter() &&
+        !this.getActiveSlot()?._manualCampHold && !(v41 && isEquipmentStorageFullV41(v41.getSession()))) {
       const gap = Math.floor(Math.max(0, cur - this.lastLiveHeartbeatAtMs) / 1000);
       if (gap >= 5) this.unclaimedOfflineSeconds = Math.min(72 * 3600, (this.unclaimedOfflineSeconds || 0) + gap);
     }
-    this.lastLiveHeartbeatAtMs = cur;
+    this.lastLiveHeartbeatAtMs = 0;
     return this.unclaimedOfflineSeconds;
   },
   getUnclaimedOfflineSeconds() { return Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0)); },

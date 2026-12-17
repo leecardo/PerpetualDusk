@@ -4,8 +4,10 @@
  * proportional partial-failure recovery without replay, and stash-full preservation.
  */
 
+import { creditWaveXpV4, waveXpV4 } from './waveProgressionV4.js';
+import type { ChronicleSaveEnvelopeV41 } from '../contracts/itemizationV41.js';
+type Plan = NonNullable<ChronicleSaveEnvelopeV41['offlinePlan']>;
 import { renderAll, showToast } from '../../ports.js';
-import { Game } from '../../state.js';
 import type { V41LiveSession } from '../itemization/index.js';
 import {
   clearV41SettlementFailureV4,
@@ -13,6 +15,7 @@ import {
   getShellLeaseHooksV4,
 } from './shellLeaseRuntimeHooksV4.js';
 import {
+  syncV41HeroProgressionFromHostSlotV4,
   getRegisteredV41SessionForHostV4,
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
@@ -130,6 +133,7 @@ async function runOfflineBatchesLoopV41(
   requestedSec: number,
   totalBatches: number,
   alvl: number,
+  pace: Plan['pace'],
 ): Promise<OfflineBatchLoopResultV41> {
   const hooks = getShellLeaseHooksV4();
   const isLeaseValid = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : null;
@@ -138,7 +142,15 @@ async function runOfflineBatchesLoopV41(
   let stopReason: OfflineSettlementStopReasonV41 = 'completed';
   let errorCode: string | undefined;
 
-  for (let w = 0; w < totalBatches; w++) {
+  const state = v41.getSession();
+  const prev = state.offlinePlan;
+  let plan: Plan = prev && prev.done < prev.batches ? prev : {
+    pace,
+    firstClaimId: state.claimWatermark + 1, seconds: requestedSec, batches: totalBatches,
+    areaLevel: alvl, done: 0, frames: Math.min(180000, requestedSec * 25),
+  };
+  alvl = plan.areaLevel;
+  for (let w = plan.done; w < plan.batches; w++) {
     if (v41 !== getRegisteredV41SessionForHostV4()) {
       stopReason = 'no_session';
       errorCode = 'V41_SESSION_DETACHED';
@@ -157,12 +169,13 @@ async function runOfflineBatchesLoopV41(
     }
     const claimId = cur.claimWatermark + 1;
     const parityIdx = claimId - 1;
-    const batchSec = computeOfflineBatchSliceSecV41(requestedSec, totalBatches, w);
-    const isFinalBatch = w === totalBatches - 1;
+    const batchSec = computeOfflineBatchSliceSecV41(plan.seconds, plan.batches, w);
+    const isFinalBatch = w === plan.batches - 1;
     const result = await v41.commitIntent({
       kind: 'settle_wave_loot_v41',
       expectedRev: cur.rev,
       claimId,
+      offlinePlan: { ...plan, done: w + 1 },
       areaLevel: alvl,
       goldGain: Math.round((140 + alvl * 22) * Math.max(0.5, batchSec / 1200)),
       dustGain: 4,
@@ -179,7 +192,14 @@ async function runOfflineBatchesLoopV41(
       break;
     }
     settledBatches += 1;
-    settledSec += batchSec;
+    const next = v41.getSession().offlinePlan!;
+    settledSec += next.pace ? next.elapsed! - (plan.elapsed ?? 0) : batchSec;
+    plan = next;
+    if (next.done !== w + 1) {
+      stopReason = 'stash_full';
+      errorCode = 'STASH_CAPACITY_FULL';
+      break;
+    }
   }
   if (v41 === getRegisteredV41SessionForHostV4() && settledBatches > 0) {
     projectV41LoadoutToHostGameV4(v41);
@@ -197,7 +217,8 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
   if (!v41 || requestedSec < 5) {
     return { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0, stopReason: 'no_session' };
   }
-  const totalBatches = computeOfflineBatchCountV41(requestedSec);
+  const plan = v41.getSession().offlinePlan;
+  const totalBatches = plan && plan.done < plan.batches ? plan.batches - plan.done : computeOfflineBatchCountV41(requestedSec);
   const leaseCheck = checkLeaseAuthorityBeforeWorkV41();
   if (!leaseCheck.ok) {
     return {
@@ -206,11 +227,20 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
     };
   }
   const sl = chronicle?.getActiveSlot?.() ?? v41.getSession().build;
-  const { dropLvl: alvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, chronicle?.getCurrentDagNode?.());
+  const node = chronicle?.getCurrentDagNode?.();
+  const { zoneLvl, dropLvl: alvl } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, node);
+  const s = sl.waveSample;
+  const sampled = Boolean(s && s.difficulty === sl.difficulty && s.area === alvl && s.zone === zoneLvl &&
+    s.boss === (node?.type === 'boss') && Number.isSafeInteger(s.ticks) && Number.isSafeInteger(s.waves) &&
+    s.waves > 0 && s.ticks >= s.waves && Number.isInteger(s.players) && s.players >= 1 && s.players <= 8);
+  const ticks = sampled ? Math.max(25, 2 * s.ticks / s.waves) : 30000;
+  const carry = plan?.pace?.ticks === ticks ? Math.max(0, (plan.seconds * 25 + plan.pace.carry) - (plan.waves ?? 0) * ticks) : 0;
+  const boss = node?.type === 'boss';
+  const pace = { ticks, carry: carry % ticks, xp: waveXpV4(zoneLvl, boss), boss, players: sampled ? s.players : 1, sampled };
 
   let loopRes: OfflineBatchLoopResultV41 | null = null;
   await enqueueTrackedSettlementV4('settle_offline', async () => {
-    loopRes = await runOfflineBatchesLoopV41(v41, requestedSec, totalBatches, alvl);
+    loopRes = await runOfflineBatchesLoopV41(v41, requestedSec, totalBatches, alvl, pace);
   });
 
   if (!loopRes) {
@@ -278,27 +308,41 @@ function notifyOfflineStopToastV41(receipt: OfflineSettlementReceiptV41, remaini
   }
 }
 
+// The wallet CAS is authoritative. The host acknowledges only the prefix applied to its own snapshot.
+function reconcileOfflinePlan(cr: any, v41: V41LiveSession) {
+  const { offlinePlan: plan, accountId, domain, slotId } = v41.getSession();
+  if (!plan) return null;
+  const key = JSON.stringify([accountId, domain, slotId]);
+  const ack = cr.offlineAck?.[key];
+  const prior = ack?.firstClaimId === plan.firstClaimId ? ack : null;
+  const from = prior?.elapsed ?? Math.floor(plan.seconds * (prior?.done ?? 0) / plan.batches);
+  const to = plan.elapsed ?? Math.floor(plan.seconds * plan.done / plan.batches);
+  if (from >= to) return null;
+  const prefix = (sec: number) => Math.floor(plan.frames * sec / plan.seconds);
+  const frames = prefix(to) - prefix(from);
+  const settled = cr.v4Session?.settleOfflineFrames?.(frames);
+  const xpGained = ((plan.waves ?? 0) - (prior?.waves ?? 0)) * (plan.pace?.xp ?? 0);
+  const slot = cr.getActiveSlot?.();
+  if (slot && xpGained && creditWaveXpV4(slot, xpGained)) {
+    cr.v4Session?.advanceLiveLevel?.(slot.level);
+    void syncV41HeroProgressionFromHostSlotV4(slot);
+  }
+  cr.unclaimedOfflineSeconds = Math.max(cr.getUnclaimedOfflineSeconds(), plan.seconds - from) - (to - from);
+  cr.offlineAck = { ...cr.offlineAck, [key]: { firstClaimId: plan.firstClaimId, done: plan.done, elapsed: to, waves: plan.waves } };
+  return { framesSettled: frames, lootDropsCount: 0, ...settled, xpGained };
+}
 async function applySettledReceiptToHostV41(
   cr: any,
   stage8: any,
   v41: V41LiveSession | null,
   receipt: OfflineSettlementReceiptV41,
 ): Promise<{ readonly remainingSec: number; readonly hostSaved: boolean }> {
-  const beforeUnclaimed = cr?.getUnclaimedOfflineSeconds?.() ?? 0;
   let settledFrames: { readonly framesSettled: number; readonly xpGained: number; readonly lootDropsCount: number } | null = null;
   let hostSaved = false;
 
-  if (receipt.settledSec > 0 && cr) {
-    cr.unclaimedOfflineSeconds = Math.max(0, beforeUnclaimed - receipt.settledSec);
-    const frames = Math.min(180000, receipt.settledSec * 25);
-    settledFrames = cr.v4Session?.settleOfflineFrames
-      ? cr.v4Session.settleOfflineFrames(frames)
-      : { framesSettled: frames, xpGained: Math.round(receipt.settledSec * 8), lootDropsCount: Math.max(1, Math.round(receipt.settledSec / 90)) };
-    if (v41 && v41 === getRegisteredV41SessionForHostV4()) {
-      projectV41LoadoutToHostGameV4(v41);
-    } else {
-      Game.drawer.materials.gold = (Game.drawer.materials.gold || 0) + Math.round(receipt.settledSec * 4.5);
-    }
+  if (receipt.settledSec > 0 && cr && v41 && v41 === getRegisteredV41SessionForHostV4()) {
+    settledFrames = reconcileOfflinePlan(cr, v41);
+    projectV41LoadoutToHostGameV4(v41);
     if (receipt.stopReason !== 'lease_revoked') {
       cr.captureLiveGameIntoActiveSlot?.();
       if (cr.hasActiveCharacter?.()) cr.v4Session?.refreshShellBuild?.(cr.getActiveSlot?.());
@@ -319,6 +363,12 @@ async function applySettledReceiptToHostV41(
 async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): Promise<UnifiedOfflineClaimResultV41> {
   const cr = opts?.chronicle ?? _offlineHostBridge.getChronicle();
   const stage8 = opts?.stage8 ?? _offlineHostBridge.getStage8();
+  const live = getRegisteredV41SessionForHostV4();
+  if (cr && live && checkLeaseAuthorityBeforeWorkV41().ok && reconcileOfflinePlan(cr, live)) {
+    projectV41LoadoutToHostGameV4(live);
+    cr.captureLiveGameIntoActiveSlot?.();
+    await cr.flushToIdb?.(true);
+  }
   const requestedSec = clampOfflineSecondsV41(cr?.getUnclaimedOfflineSeconds?.() ?? 0);
   if (requestedSec < 5) {
     if (opts?.source !== 'visibility_resume') showToast('当前暂无待领取的真实离线挂机时长。', 'info');

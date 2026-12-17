@@ -10,6 +10,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createEventableDomEnv } from './offline_claim_dom.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -51,56 +52,6 @@ function buildBundle() {
     { cwd: ROOT, stdio: 'pipe' },
   );
   return { tmpDir, outMjs };
-}
-
-function createEventableDomEnv() {
-  const docListeners = new Map();
-  const winListeners = new Map();
-  const elementsById = new Map();
-  const makeEl = (id = '') => {
-    const listeners = new Map();
-    const classes = new Set();
-    const el = {
-      id, textContent: '', innerHTML: '', value: '', checked: false, disabled: false,
-      style: { setProperty() {} }, dataset: {}, children: [],
-      classList: {
-        add: (...c) => c.forEach((x) => classes.add(x)),
-        remove: (...c) => c.forEach((x) => classes.delete(x)),
-        toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
-        contains: (c) => classes.has(c),
-      },
-      setAttribute() {}, getAttribute: () => null, removeAttribute() {},
-      appendChild: () => el, replaceChildren() {}, remove() {},
-      addEventListener(type, fn) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type).add(fn);
-      },
-      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
-      dispatch(type, ev) { for (const fn of [...(listeners.get(type) ?? [])]) fn(ev); },
-      querySelector: () => el, querySelectorAll: () => [], closest: () => null, contains: () => false,
-      getContext: () => null, focus() {}, select() {},
-    };
-    if (id) elementsById.set(id, el);
-    return el;
-  };
-  const dummy = makeEl('dummy');
-  const doc = {
-    hidden: false, visibilityState: 'visible', documentElement: dummy, body: dummy,
-    getElementById: (id) => elementsById.get(id) ?? makeEl(id),
-    querySelector: () => dummy, querySelectorAll: () => [],
-    addEventListener(type, fn) { if (!docListeners.has(type)) docListeners.set(type, new Set()); docListeners.get(type).add(fn); },
-    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
-    dispatch(type, ev = {}) { for (const fn of [...(docListeners.get(type) ?? [])]) fn(ev); },
-    createElement: () => makeEl(),
-  };
-  const win = {
-    addEventListener(type, fn) { if (!winListeners.has(type)) winListeners.set(type, new Set()); winListeners.get(type).add(fn); },
-    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
-    location: { reload() {} },
-  };
-  globalThis.document = doc;
-  globalThis.window = win;
-  return { doc, win };
 }
 
 function makeFreshBuild(spec) {
@@ -303,6 +254,29 @@ async function testScenario2MidBatchFailureAndExactRetryParity(mod) {
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0);
   assert.deepEqual(snapshotSessionRewards(mod, faultH.live), baselineSnap, 'Scenario 2: retry total output must match no-fault baseline identically');
 
+  for (const seconds of [28800, 28807]) {
+    const run = async (fail) => {
+      const h = await setupOfflineHarness(mod);
+      const cr = CoreSim.ChronicleRuntime;
+      const sl = cr.getActiveSlot();
+      const node = cr.getCurrentDagNode();
+      const { zoneLvl, dropLvl } = CoreSim.resolveEffectiveZoneAndDropLevelsV4(cr, sl, node);
+      sl.waveSample = { zone: zoneLvl, area: dropLvl, difficulty: sl.difficulty, boss: node?.type === 'boss', players: 1, waves: 1, ticks: 750 };
+      cr.unclaimedOfflineSeconds = seconds;
+      const startFrame = cr.v4Session.liveWorld.frame;
+      if (fail) {
+        h.faultController.staleOnCall = 4;
+        assert.equal((await CoreSim.claimRealOfflineRewardsUnifiedV4()).settledBatches, 3);
+      }
+      const r = await CoreSim.claimRealOfflineRewardsUnifiedV4();
+      assert.equal(r.remainingSec, 0);
+      assert.equal(h.live.getSession().claimWatermark, 12);
+      assert.equal(cr.v4Session.liveWorld.frame - startFrame, 180000);
+      assert.equal(h.live.getSession().offlinePlan.waves, 480);
+      return { rewards: snapshotSessionRewards(mod, h.live), level: sl.level, xp: sl.xp };
+    };
+    assert.deepEqual(await run(true), await run(false));
+  }
   // Verify newly accrued seconds during async settlement are NOT swallowed
   const accrueH = await setupOfflineHarness(mod);
   CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 2400;
@@ -319,7 +293,7 @@ async function testScenario2MidBatchFailureAndExactRetryParity(mod) {
 }
 
 async function testScenario3SingleFlightDoubleClickAndVisibility(mod, env) {
-  const { CoreSim, UiShell } = mod;
+  const { CoreSim } = mod;
   const h = await setupOfflineHarness(mod);
   CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 3600; // 3 batches
   CoreSim.ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now();
@@ -381,6 +355,8 @@ async function testScenario4StashCapacityAlreadyFullAndMidway(mod) {
   assert.equal(rMid.settledSec, 1200);
   assert.equal(rMid.remainingSec, 6000);
   assert.equal(hMid.live.getSession().stash.length, 500, '4b: stash hits exactly 500 and halts');
+  CoreSim.ChronicleRuntime.beginOfflineInterval(1000);
+  assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(61000), 6000);
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 6000, '4b: remaining 5 batches preserved');
 
   // Clean stash (salvage/clear 10 items via fresh session view synced to storage) & resume remaining 6000s

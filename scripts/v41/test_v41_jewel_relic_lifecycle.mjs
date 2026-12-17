@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { runE01E02CrossProcessPersistenceTest } from './e01_cross_process_persistence_helper.mjs';
+import { auditProgression } from './browser_progression.mjs';
 
 const bundle = await build({
   stdin: {
@@ -83,7 +84,7 @@ function stepWaves(state, count, areaLevel) {
   return cur;
 }
 
-function testFreshLv1NaturalProgression() {
+function testDropPoolsByDifficulty() {
   let st = m.createFreshPioneerSessionV41({
     accountId: 'l03_natural', domain: 'normal', slotId: 'v41_normal_slot_1', heroName: '新档零起旅人', build: LV1_BUILD, rngSeed: 20261218,
   });
@@ -318,12 +319,13 @@ async function testMultiSlotIsolationAndOfflineRetryDedup(adapter, sess, flags) 
   assert.equal(new Set(allDropUids).size, allDropUids.length);
 }
 
-const hellState = testFreshLv1NaturalProgression();
+console.log('Chromium Lv1 → Hell:', await auditProgression());
+const hellState = testDropPoolsByDifficulty();
 const { idbHost, sess: sessAfterJewel, initCounts } = await testJewelFacetLifecycleWithColdReload(hellState);
 await testRelicLifecycleWithColdReload(idbHost, sessAfterJewel, initCounts);
 const { adapter, sess: faultSess, flags } = await testFailureInjectionConservation(hellState);
 await testMultiSlotIsolationAndOfflineRetryDedup(adapter, faultSess, flags);
 const e01Summary = await runE01E02CrossProcessPersistenceTest(m);
 console.log(
-  `[V4.1 Jewel/Relic/E01 Lifecycle GREEN] Natural Lv1->Hell progression (18 facets, 6 sunders, 24 relics), cold-reload socket/relic combat proofs, fault/CAS/lease conservation, multi-slot/domain isolation, offline retry dedup & E01/E02 cross-process persistence (${e01Summary.verifiedSignatureUniques} sig uniques + set ${e01Summary.verifiedSetId}, poison ${e01Summary.poisonBaselineFrames}f/${e01Summary.poisonBaselineDmg} -> ${e01Summary.poisonEquippedFrames}f/${e01Summary.poisonEquippedDmg}) ALL PASSED.`,
+  `[V4.1 Jewel/Relic/E01 Lifecycle GREEN] Chromium progression + isolated drop pools (18 facets, 6 sunders, 24 relics), cold-reload socket/relic combat proofs, fault/CAS/lease conservation, multi-slot/domain isolation, offline retry dedup & E01/E02 cross-process persistence (${e01Summary.verifiedSignatureUniques} sig uniques + set ${e01Summary.verifiedSetId}, poison ${e01Summary.poisonBaselineFrames}f/${e01Summary.poisonBaselineDmg} -> ${e01Summary.poisonEquippedFrames}f/${e01Summary.poisonEquippedDmg}) ALL PASSED.`,
 );

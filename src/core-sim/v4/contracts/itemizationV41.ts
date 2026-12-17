@@ -372,5 +372,10 @@ export interface ChronicleSaveEnvelopeV41 {
   readonly equipmentCooldownEndFrames: Readonly<Record<string, number>>;
   readonly expertPermadeathFrozen: boolean;
   readonly claimWatermark: number;
+  readonly offlinePlan?: Readonly<{
+    firstClaimId: number; seconds: number; batches: number; done: number; areaLevel: number; frames: number;
+    pace?: Readonly<{ ticks: number; carry: number; xp: number; boss: boolean; players: number; sampled: boolean }>;
+    elapsed?: number; waves?: number;
+  }>;
   readonly payloadSha256: string;
 }

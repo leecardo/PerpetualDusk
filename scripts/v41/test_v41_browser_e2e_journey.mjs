@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.1.0.19 · Real Chromium End-to-End Browser Journey (Desktop 1280x800 + Mobile 390x844)
+ * PerpetualDusk V4.1.0.20 · Real Chromium End-to-End Browser Journey (Desktop 1280x800 + Mobile 390x844)
  * Covers full fresh-save lifecycle:
  *  1. Blank save boot & standby
  *  2. Character creation (fresh Lv.1 hero)
@@ -234,7 +234,7 @@ async function runRescueAndPersistenceStages(cdp, stages) {
     assert.equal(res.secondClaimed, false, JSON.stringify(res));
     assert.equal(res.unclaimedLeft, 0);
     assert.ok(res.goldDelta > 0);
-    return `1h 离线统一入口单次领奖成功（金币 +${res.goldDelta}，二次领取被拒）`;
+    return `注入 1h 待领余额，离线统一入口单次领奖成功（金币 +${res.goldDelta}，二次领取被拒）`;
   });
 }
 
@@ -254,6 +254,7 @@ async function runPersistenceStage(cdp, stages) {
       const hostCode = cr.exportArchiveString();
       const heroName = cr.getActiveSlot().heroName;
       return {
+        hostCode, v41Code, coord, url: location.href, wallet: sess.wallet, watermark: sess.claimWatermark,
         v41Prefix: v41Code.slice(0, 17),
         v41DecodedOk: v41Decoded.ok,
         v41DecodedHasWand: Boolean(v41Decoded.envelope?.equippedBySlot?.mainHand),
@@ -270,25 +271,47 @@ async function runPersistenceStage(cdp, stages) {
     assert.equal(exported.legacyCode, 'UNSUPPORTED_SAVE_SCHEMA');
     assert.ok(exported.hostCodeLen > 100);
 
+    // Close all database connections before clearing this test profile's disposable origin.
+    await cdp.send('Page.navigate', { url: 'about:blank' });
+    await cdp.waitFor(`location.href === 'about:blank'`);
+    await cdp.send('Storage.clearDataForOrigin', { origin: new URL(exported.url).origin, storageTypes: 'indexeddb,local_storage' });
+    await cdp.send('Page.navigate', { url: exported.url });
+    await cdp.waitFor('Boolean(window.ChronicleRuntime?.initialized || document.getElementById("btnTabLeaseTakeover"))');
+    await cdp.evalAsync('document.getElementById("btnTabLeaseTakeover")?.click()');
+    await cdp.waitFor('Boolean(window.ChronicleRuntime?.initialized && window.PerpetualDuskV41?.session)');
+    const imported = await cdp.evalAsync(`
+      const cr = window.ChronicleRuntime, api = window.PerpetualDuskV41;
+      const coord = ${JSON.stringify(exported.coord)};
+      if (cr.hasActiveCharacter() || api.session.getSession().equippedBySlot.mainHand) throw Error('wipe failed');
+      const result = await api.storageAdapter.importArchiveCode(coord, ${JSON.stringify(exported.v41Code)});
+      if (result.errorCode) throw Error(result.errorCode);
+      if (!(await api.session.reloadFromGateway()).ok) throw Error('wallet reload failed');
+      window.beforeRestoreReload = true;
+      return cr.importArchiveString(${JSON.stringify(exported.hostCode)});
+    `);
+    assert.equal(imported, true);
     await cdp.send('Page.reload', { ignoreCache: false });
-    await cdp.waitFor('Boolean(window.ChronicleRuntime && window.ChronicleRuntime.initialized && window.ChronicleRuntime.hasActiveCharacter())');
+    await cdp.waitFor('Boolean(!window.beforeRestoreReload && window.ChronicleRuntime && window.ChronicleRuntime.initialized && window.ChronicleRuntime.hasActiveCharacter())');
     await cdp.waitFor('Boolean((window.getRegisteredV41SessionForHostV4() || window.PerpetualDuskV41.session).getSession().equippedBySlot.mainHand)', 10000);
     const afterReload = await cdp.evalAsync(`
       const v41 = window.getRegisteredV41SessionForHostV4() || window.PerpetualDuskV41.session;
       return {
         heroName: window.ChronicleRuntime.getActiveSlot()?.heroName,
         slots: window.ChronicleRuntime.slots.length,
+        wallet: v41.getSession().wallet, watermark: v41.getSession().claimWatermark,
         hasWand: Boolean(v41.getSession().equippedBySlot.mainHand),
         socketed: v41.getSession().equippedBySlot.mainHand?.sockets?.[0]?.kind,
         relics: v41.getSession().relicSatchel.equippedRelics.length,
       };
     `);
+    assert.deepEqual(afterReload.wallet, exported.wallet);
+    assert.equal(afterReload.watermark, exported.watermark);
     assert.equal(afterReload.heroName, exported.heroName);
     assert.equal(afterReload.slots, 1);
     assert.equal(afterReload.hasWand, true);
     assert.equal(afterReload.socketed, 'jewel');
     assert.equal(afterReload.relics, 1);
-    return `V4.1存档码(${exported.v41Prefix}...)校验+旧档拒绝+IndexedDB硬刷新重载(法杖+刻面+圣物)100%守恒`;
+    return `V4.1存档码(${exported.v41Prefix}...)清空站点存储后双码导入、拒绝旧档，刷新核对钱包、水位及法杖/刻面/圣物`;
   });
 }
 
@@ -316,7 +339,7 @@ async function runDualTabTakeoverStage(browser, origin, tab1Cdp, viewport, stage
       await tab2.cdp.evalAsync(`document.getElementById('btnTabLeaseTakeover').click();`);
       try {
         await tab2.cdp.waitFor('window.PerpetualDuskV41.tabLeaseCoordinator.getSnapshot().subState === "active"', 8000);
-      } catch (err) {
+      } catch {
         const s1 = await tab1Cdp.evalAsync('return window.PerpetualDuskV41.tabLeaseCoordinator.getSnapshot();');
         const s2 = await tab2.cdp.evalAsync('return window.PerpetualDuskV41.tabLeaseCoordinator.getSnapshot();');
         throw new Error(`Takeover timeout! tab1=${JSON.stringify(s1)} tab2=${JSON.stringify(s2)}`);
@@ -357,7 +380,7 @@ async function runViewportJourney(origin, label, viewport) {
 
 function writeBrowserReport(results) {
   const lines = [
-    '# V4.1.0.19｜真实浏览器端到端全旅程验收报告',
+    '# V4.1.0.20｜真实浏览器端到端全旅程验收报告',
     '',
     `> **生成时间**：${new Date().toISOString()} ｜ **运行时**：\`${results[0].browserVersion}\` / Node \`${process.version}\``,
     '> **测试方式**：启动真实本地 HTTP 服务托管 `dist/` 生产产物，驱动真实 Headless Chromium（独立用户目录、真实 IndexedDB / Web Locks / BroadcastChannel / Preact DOM），完整跑通桌面端 `1280×800` 与移动端 `390×844` 两套全旅程。',
@@ -379,7 +402,7 @@ function writeBrowserReport(results) {
     '- 以上真机与多端壳验收仍需在对应目标操作系统设备上按同套流程补跑，不得将 Linux Headless Chromium 结果等同于真机覆盖。',
     '',
   );
-  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_019_BROWSER_E2E_REPORT.md'), lines.join('\n'), 'utf8');
+  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_BROWSER_E2E_REPORT.md'), lines.join('\n'), 'utf8');
 }
 
 async function main() {
@@ -391,13 +414,13 @@ async function main() {
     const desktop = await runViewportJourney(srv.origin, '桌面端', { width: 1280, height: 800, mobile: false });
     const mobile = await runViewportJourney(srv.origin, '移动端', { width: 390, height: 844, mobile: true });
     writeBrowserReport([desktop, mobile]);
-    console.log(`[V4.1.0.19 Real Chromium E2E GREEN] Desktop (9/9) + Mobile (9/9) passed on ${desktop.browserVersion} with 0 page errors.`);
+    console.log(`[V4.1.0.20 Real Chromium E2E GREEN] Desktop (9/9) + Mobile (9/9) passed on ${desktop.browserVersion} with 0 page errors.`);
   } finally {
     await srv.close();
   }
 }
 
 main().catch((err) => {
-  console.error('[V4.1.0.19 Real Chromium E2E FAILED]', err);
+  console.error('[V4.1.0.20 Real Chromium E2E FAILED]', err);
   process.exit(1);
 });

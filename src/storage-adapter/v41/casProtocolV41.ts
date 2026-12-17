@@ -44,6 +44,7 @@ export function extractHashablePayloadV41(draft: ChronicleEnvelopeDraftV41): Chr
     equipmentCooldownEndFrames: draft.equipmentCooldownEndFrames,
     expertPermadeathFrozen: Boolean(draft.expertPermadeathFrozen),
     claimWatermark: draft.claimWatermark,
+    ...(draft.offlinePlan && { offlinePlan: draft.offlinePlan }),
   };
 }
 

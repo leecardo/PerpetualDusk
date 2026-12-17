@@ -122,7 +122,7 @@ function classifyDamageHits(hits, bucket) {
   }
 }
 
-function createScenarioFixture(m, cfg) {
+export function createScenarioFixture(m, cfg) {
   const {
     pm, branch, tier, mode, seed,
     level = 75, monsterLevel = 55, difficulty = 'nightmare',

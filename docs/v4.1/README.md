@@ -13,8 +13,8 @@
 | [04 路线与验收](04_V4_1_IMPLEMENTATION_ROADMAP_AND_VALIDATION.md) | M0～M4分阶段推进、先纵向闭环后扩量、M13～M22精确黄金向量、状态/存储/浏览器门禁、安全退役旧代码 |
 | [05 职业与技能历史审查](05_V4_CLASSES_SKILLS_AUDIT_AND_OPTIMIZATION_ROADMAP.md) | 基线 `94108c2` 的专精、技能与成长曲线审查 |
 | [06 实战审查与升级路线图](06_V4_1_LIVE_COMBAT_AUDIT_AND_UPGRADE_ROADMAP.md) | 基线 `b2d3cda`；v4.1.0.12～v4.1.0.16 佣兵救护、战斗结算、专精构筑、装备、掉落与分版验收 |
-| [07 单活标签页与安全接管](07_single_active_tab_lease_lock_design.md) | A-Lite 单活排他锁、待机与协商移交、存档失败保护与平台降级（**L2 自动化通过**：TL-01～14 与离线安全门禁全绿，待 `.18` 完成 L3 真实浏览器/多端验收） |
-| [08 发布收口与优化路线图](08_V4_1_RELEASE_CLOSURE_AND_OPTIMIZATION_ROADMAP.md) | 基线 `6b1410d`；v4.1.0.17～v4.1.0.19 离线资产安全、H-03 回归修复、MF/珠宝圣物/真机验收及全职业平衡收口 |
+| [07 单活标签页与安全接管](07_single_active_tab_lease_lock_design.md) | A-Lite 单活排他锁、待机与协商移交、存档失败保护与平台降级（L3 Chromium 已验证，真机及原生壳未验；`.20` 暂停 L4 放行，见 08 §6.5） |
+| [08 发布收口与优化路线图](08_V4_1_RELEASE_CLOSURE_AND_OPTIMIZATION_ROADMAP.md) | `.17～.20` 资产安全、单活锁与职业矩阵；[.20 工作树审计](V41_020_RELEASE_AUDIT.json) 自动化 27/27，离线按实测波速 50% 结算，样本见 §6.5，未放行 |
 
 ## 工程红线速查
 

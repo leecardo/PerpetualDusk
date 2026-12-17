@@ -92,6 +92,7 @@ export function decorateActionWithDirectedKeystoneV4(
   );
   const boostedDraft: CreateActionParamsV4 = {
     ...draft,
+    limitedChainBonus: passives.limitedChainBonus,
     routeMultiplier: draft.routeMultiplier * (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)),
   };
   return applyDirectedKeystoneOnActionV4(world, pools, boostedDraft, events);

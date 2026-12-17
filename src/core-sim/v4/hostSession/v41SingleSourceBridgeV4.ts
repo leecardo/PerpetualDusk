@@ -397,6 +397,7 @@ function announceNewlySettledEquipment(
   }
 }
 
+import { waveRewardsV41 } from '../itemization/waveRewardsV41.js';
 export function settleWaveLootIntoV41SessionV4(params: {
   readonly areaLevel: number;
   readonly isBoss: boolean;
@@ -413,13 +414,8 @@ async function commitWave(v41: V41LiveSession, params: Parameters<typeof settleW
   const before = v41.getSession();
   if (isEquipmentStorageFullV41(before)) return;
   const mlvl = Math.max(1, Math.floor(params.areaLevel));
-  const ppMult = 1 + (Math.max(1, params.playersCount) - 1) * 0.25;
-  const goldGain = Math.round((20 + mlvl * 12 + (params.rollByte % 25)) * ppMult);
-  const dustGain = params.isBoss ? 4 : params.rollByte % 3 === 0 ? 1 : 0;
-  const shardGain = params.isBoss ? 2 : params.rollByte % 5 === 0 ? 1 : 0;
-  const emberGain = params.isBoss && mlvl >= 45 ? 1 : 0;
-  const rollEquip = params.isBoss ? (params.rollByte % 100) < 42 : (params.rollByte % 100) < 20;
-  const rollMat = params.isBoss ? (params.rollByte % 100) < 55 : (params.rollByte % 100) >= 92;
+  const rewards = waveRewardsV41(mlvl, params.isBoss, params.playersCount, params.rollByte);
+  const { goldGain } = rewards;
   const prevInvUids = new Set(before.inventory.map((x) => x.itemUid));
   const prevStashUids = new Set((before.stash ?? []).map((x) => x.itemUid));
   const prevGrailCnt = before.grail.discoveredCatalogIds.length;
@@ -432,12 +428,7 @@ async function commitWave(v41: V41LiveSession, params: Parameters<typeof settleW
       expectedRev: before.rev,
       claimId: before.claimWatermark + 1,
       areaLevel: mlvl,
-      goldGain,
-      dustGain,
-      shardGain,
-      emberGain,
-      rollEquipmentDrop: rollEquip,
-      rollMaterialDrop: rollMat,
+      ...rewards,
       isBossEncounter: params.isBoss,
       lootFilter: readActiveLootFilterV41(),
     })

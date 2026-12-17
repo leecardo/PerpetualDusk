@@ -316,9 +316,11 @@ export async function runTL12OfflineAccrualAndNoDoubleClaim(mod) {
   CoreSim.Game.paused = false;
   CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 0;
   CoreSim.ChronicleRuntime.lastLiveHeartbeatAtMs = 0;
-  CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap();
-  const t0 = CoreSim.ChronicleRuntime.lastLiveHeartbeatAtMs;
+  const t0 = 1000;
+  CoreSim.ChronicleRuntime.beginOfflineInterval(t0);
   assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 1800 * 1000), 1800);
+  assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 9000 * 1000), 1800);
+  CoreSim.ChronicleRuntime.beginOfflineInterval(t0 + 1800 * 1000);
   assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 9000 * 1000), 9000);
 
   const claimRes = await CoreSim.claimRealOfflineRewardsUnifiedV4({
