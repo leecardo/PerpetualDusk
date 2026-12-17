@@ -2540,7 +2540,7 @@ ${v3PriProf.twoLineStory[1]}`
         <!-- 第一板块：萌新进游戏3分钟零迷茫 5 步总纲 -->
         <div class="p-3.5 bg-[#17130e] border border-[#7c5d2b] space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332718] pb-2">
-            <div class="text-sm font-bold text-[#ffe39c]">🧭 新玩家进游戏不迷路：3 分钟看懂《庇护所编年史》Build 构建 5 步底层逻辑</div>
+            <div class="text-sm font-bold text-[#ffe39c]">🧭 新玩家进游戏不迷路：3 分钟看懂《永暮》Build 构建 5 步底层逻辑</div>
             <span class="px-2 py-0.5 mono-num text-[11px] bg-[#2a1f10] border border-[#8c6830] text-[#f5d796]">主修定动作(65%) × 辅修凑破抗或保命(35%) × 2+3+华戒双满套</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-5 gap-2 text-[11px] leading-relaxed">

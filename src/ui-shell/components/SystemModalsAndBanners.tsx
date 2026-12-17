@@ -167,7 +167,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
 <div id="wipeAllChronicleModal" className="hidden fixed inset-0 z-[88] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
   <div className="d2-card rounded-xl max-w-lg w-full p-4 sm:p-5 border-2 border-red-600/80 shadow-[0_0_40px_rgba(185,28,28,0.35)] space-y-3.5 text-xs">
     <div className="flex items-center justify-between border-b border-red-950 pb-2">
-      <h3 className="gothic-title text-sm sm:text-base font-bold text-red-200">☠ 彻底清空全部存档 · 重置庇护所编年史</h3>
+      <h3 className="gothic-title text-sm sm:text-base font-bold text-red-200">☠ 彻底清空全部存档 · 重置永暮档案</h3>
       <button id="btnCloseWipeAllModal" type="button" className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 hover:text-stone-200">✕</button>
     </div>
     <p className="text-[#d6c5ae] leading-relaxed">

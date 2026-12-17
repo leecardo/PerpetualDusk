@@ -139,7 +139,7 @@ async function buildStandardWebTarget() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>庇护所编年史：哥特奇幻肉鸽放置纪元</title>
+  <title>永暮（PerpetualDusk）：哥特奇幻肉鸽放置纪元</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./assets/app.css" />
 </head>
@@ -185,7 +185,7 @@ async function buildSingleFileTarget() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>庇护所编年史：哥特奇幻肉鸽放置纪元</title>
+  <title>永暮（PerpetualDusk）：哥特奇幻肉鸽放置纪元</title>
   <style>
 ${cssFile ? await compileTailwind(cssFile.text, path.join(ROOT, 'src/ui-shell/styles/gothicTheme.css')) : ''}
   </style>

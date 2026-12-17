@@ -25,7 +25,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
         {/* 顶栏：仅留低对比题签、设置/静音与版本徽标，置于顶部黑框内不喧宾夺主 */}
         <header className="relative z-20 shrink-0 px-3 sm:px-8 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
           <span className="gothic-title tracking-[0.2em] sm:tracking-[0.26em] text-xs sm:text-sm text-[#D8CEB6]/65 font-semibold shrink-0">
-            PERPETUAL DUSK
+            永暮 · PERPETUAL DUSK
           </span>
           <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
             <button

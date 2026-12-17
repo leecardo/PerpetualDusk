@@ -1,6 +1,6 @@
 const config = {
   appId: 'com.horadric.perpetualdusk',
-  appName: '庇护所编年史',
+  appName: '永暮',
   webDir: 'dist',
   bundledWebRuntime: false,
   server: {
