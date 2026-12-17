@@ -228,3 +228,8 @@ sequenceDiagram
 1. 在 `package.json` 注册新门禁后执行 `npm run test:v41-tab-lease`；另执行 `npm run check:v4-hygiene`、`npx tsc --noEmit`、`npm run test:v41-m4`、`npm run test:v41-regression`、`npm run build`、`npm run build:singlefile`。仓库已有发布门禁仍按原要求执行。
 2. 至少在真实 Chromium 验证多页、锁持有期、慢事务、后台、刷新与崩溃。对承诺支持的 Firefox、WebKit、PWA、离线文件和原生容器分别核对 §7。无法自动化的按表手测；模拟事件不能证明真实冻结或 BFCache 命中。
 3. 留存浏览器版本、运行协议、实际后端、持锁/释锁与提交顺序、恢复前后摘要和失败原因，不记录完整玩家存档。将每项标为通过、失败或未验证；任何共享写入绕过、正常移交丢进度、保存失败仍释锁均阻断发布。
+
+### 9.1 `v4.1.0.18` 真实环境（L3）验收进展
+
+- **当前状态**：`L2` 确定性套件（`npm run test:v41-tab-lease`，`M0 + TL-01～14`）全绿；`L3` 真实 Chromium `148.0.7778.0`（`npm run test:v41-browser-lease`）已完成桌面 `1280×800` 多窗移交、后台离线单次核销交接、真实 BFCache 独享命中（`persisted === true`）与竞争驱逐转待机、CDP `Page.crash` 强杀自动释锁恢复、`390×844` 移动视口及 `file://` 单文件实包建角/导出/导入实测。详细证据见 [V41_018_ENV_ACCEPTANCE_REPORT.md](V41_018_ENV_ACCEPTANCE_REPORT.md)。
+- **未覆盖平台（如实声明）**：Firefox、WebKit/Safari、iOS/Android 真机、Capacitor WebView 与 Tauri 原生壳尚未实测，仍列为未覆盖范围。
