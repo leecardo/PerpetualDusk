@@ -18,7 +18,7 @@ async function checkStage(display, mobile, inject) {
   const stage = 'stage_end_secret_cow';
   const raws = s.nanoBananaRaw;
   const cache = s.imgCache;
-  const groups = ['fc8_units', 'hd2d_units', 'fc8_stages', 'hd2d_stages'];
+  const groups = ['fc8_vfx', 'hd2d_vfx', 'fc8_units', 'hd2d_units', 'fc8_stages', 'hd2d_stages'];
   await s.preloadNanoBananaAssets();
   for (let i = 0; i < 200 && groups.some(g => Object.keys(cache[g]).length !== Object.keys(raws[g]).length); i++) {
     await new Promise(r => setTimeout(r, 25));
@@ -27,7 +27,7 @@ async function checkStage(display, mobile, inject) {
   const heroes = ['storm_sorcery', 'zealot_penitent', 'holy_crusader', 'valkyrie_ranger',
     'necrotic_artifice', 'shadow_assassin', 'horadric_arcanist', 'primal_druid',
     'druid_werebear', 'druid_werewolf', 'druid_beastmaster_8c', 'assassin_martial_6b',
-    'valkyrie_javazon', 'crusader_zeal_sword', 'zealot_berserker_2h', 'zealot_colossus_4c'];
+    'sorceress_icefire_1b', 'necromancer_plague_2b', 'arcanist_singularity_3b', 'ranger_thrower_7b', 'valkyrie_javazon', 'crusader_zeal_sword', 'zealot_berserker_2h', 'zealot_colossus_4c'];
   for (const [bank, fc] of [['hd2d_units', false], ['fc8_units', true]]) {
     for (const key of heroes) {
       check(raws[bank][key], `missing hero source ${bank}/${key}`);
@@ -64,8 +64,8 @@ async function checkStage(display, mobile, inject) {
   check(actual.length === expected.length && actual.every((v, i) => v === expected[i]), 'druid exact horizontal flip');
   const node = Game.mapNodes[Game.currentNodeIndex || 0] = { act: 2, stageKey: display.stageKey };
   const draw = ctx.drawImage.bind(ctx);
-  let drawn, drawArgs;
-  ctx.drawImage = (img, ...args) => { drawn = img; drawArgs = args; draw(img, ...args); };
+  let drawn, drawArgs, drawCount = 0;
+  ctx.drawImage = (img, ...args) => { drawCount++; drawn = img; drawArgs = args; draw(img, ...args); };
   if (inject) {
     const loadPair = async (unitUri, stageUri) => {
       s.nanoBananaRaw = { ...raws, hd2d_units: { [enemy.spriteKey]: { ...raws.hd2d_units[enemy.spriteKey], uri: unitUri } },
@@ -101,6 +101,46 @@ async function checkStage(display, mobile, inject) {
   const shots = [];
   for (const fc of [false, true]) {
     s.tier = fc ? 'fc_8bit' : 'hd2d_diorama';
+    const bank = fc ? 'fc8_vfx' : 'hd2d_vfx';
+    const cast = { id: 'sorc', kind: 'sorc', team: 'ally', x: 2, lane: 1, phase: 'active', prog: 0.7 };
+    const targets = [{ ...enemy, id: 'target', x: 8, lane: 1, isTarget: true }];
+    const proj = (x, lane) => s.projectStagePoint(w, h, x, lane, fc);
+    const seen = new Set();
+    for (const mastery of heroes.slice(0, 8)) {
+      const docs = ['primal_druid', 'zealot_penitent'].includes(mastery) ? 'ABC' : 'AB';
+      for (const doctrine of docs) for (const branchChoice of 'LR') {
+        for (const [i, skillKind] of ['curse_lr', 'static_field', 'chain_light', 'light_bolt'].entries()) {
+          const hero = { ...cast, mastery, doctrine, branchChoice, skillKind, primaryPoints: { P: 7, Q: 5 } };
+          const idx = doctrine === 'B' && i > 1 ? i + 2 : i;
+          const uri = s.getSkillEmblemUri(mastery, idx, doctrine, branchChoice, [0, 7, 0, 0, 5]);
+          const label = `${bank} ${mastery}-${doctrine}-${branchChoice} ${skillKind}`;
+          check(uri, `empty emblem ${label}`);
+          drawn = null;
+          if (!fc) s.renderHd2dVolumetricSkillSpectacle(ctx, ctx, w, h, hero, targets, proj, { doctrine });
+          drawCount = 0;
+          s.drawMasterySkillFx(ctx, hero, targets, proj, { doctrine }, fc);
+          const key = Object.keys(cache[bank]).find(k => cache[bank][k].img === drawn);
+          check(key, `no sprite ${label}`);
+          seen.add(key);
+          if (mastery === 'valkyrie_ranger' && doctrine === 'B' && branchChoice === 'R' && (i === 1 || i === 2)) {
+            check(key === 'vfx_boomerang_axe' && drawCount === i, `returning axes ${label}`);
+          }
+          if (mastery === 'primal_druid' && doctrine === 'A') {
+            check(key === `vfx_${['storm_eye_sigil', 'primal_tornado', 'volcano_fissure', 'hurricane_ward'][i]}`, label);
+            check(uri === raws[bank][key].uri, `emblem ${label}`);
+          }
+          if (mastery === 'storm_sorcery' && doctrine === 'B' && branchChoice === 'R' && i === 1) {
+            check(key === 'vfx_meteor_fireball' && uri === raws[bank][key].uri, label);
+            s.drawMasterySkillFx(ctx, { ...hero, nativeElement: 'cold' }, targets, proj, { doctrine }, fc);
+            check(drawn === cache[bank].vfx_frozen_orb.img, 'committed cold wins');
+            check(s.getSkillEmblemUri(mastery, 4, doctrine, 'R', [0, 8, 0, 0, 5]) === raws[bank].vfx_frozen_orb.uri, 'mono-cold preview');
+          }
+        }
+      }
+    }
+    for (const key of ['volcano_fissure', 'pack_howl', 'feral_claw_rend', 'astral_orbit', 'colossus_slam', 'blood_nova', 'shield_bash', 'dragon_kick', 'boomerang_axe']) check(seen.has(`vfx_${key}`), key);
+    check(s.isHeroMeleeAction('holy_crusader', { doctrine: 'B' }, 'static_field'), 'shield contact');
+    check(!s.isHeroMeleeAction('valkyrie_ranger', { doctrine: 'B' }, 'light_bolt'), 'no buff lunge');
     const units = fc ? cache.fc8_units : cache.hd2d_units;
     const stages = fc ? cache.fc8_stages : cache.hd2d_stages;
     const resolve = props => s.resolveUnitAssetKey({ team: 'enemy', ...props });
@@ -204,6 +244,14 @@ async function checkStage(display, mobile, inject) {
       if (count === 10 || count === 3 || count === 8) shots.push(canvas.toDataURL());
     }
   }
+  const world = PerpetualDuskV4.session.getLiveWorld();
+  world.companions = [];
+  world.persistentObjects = [];
+  const summons = () => s.buildSnapshot(0).filter(u => u.isSummon).map(u => u.summonKey);
+  check(!summons().length, 'no phantom units');
+  world.companions = ['golem', 'skeleton_mage', 'wolf'].map((role, i) => ({ uid: role, role, state: i === 2 ? 'DOWNED_IN_PLACE' : 'ACTIVE', life: 12, maxLife: 20 }));
+  world.persistentObjects = ['mine', 'sentry'].map((kind, i) => ({ uid: kind, kind, terminationReason: i ? 'expired' : null, endFrame: world.frame + 10 }));
+  check(summons().join() === 'sum_bone_colossus,sum_bone_mage,sum_fire_mine', 'active units only');
   return shots;
 }
 

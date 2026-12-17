@@ -553,7 +553,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const bonus = gearBonus + Math.max(0, Math.floor(Number(st.v41_slot_soft?.[slot] || 0)));
       const effRk = Math.min(limits.maxEffectiveSkillLevel, 1 + baseRk + bonus);
       const growth = (level: number) => `${Number((skillLevelGrowthMultiplierV4(level) * 100).toFixed(1))}%`;
-      const skEmblem = StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc);
+      const skEmblem = StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc, activeBrProf?.branch ?? 'none', b.priSkills);
       const isPixEmb = StageBridge.tier === 'fc_8bit';
       const name = activeBrProf?.skillNames[slot] ?? spec.name;
       const disablePriBtn = sl.allocationReview || !unlocked || pools.unspentPrimary < 1 || baseRk >= maxCap;

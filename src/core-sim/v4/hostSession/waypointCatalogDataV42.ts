@@ -188,7 +188,7 @@ export const WAYPOINT_HUNT_ZONES_V42: readonly WaypointCatalogEntryV42[] = Objec
     tag: '5A 圣咏权杖 / 金币×3.2 / 高符×1.9', mod: '撒卡兰姆评议会祭坛 · 高阶大主教兼任5A · 金币/高符/圣物板高权',
     specialtySummary: '金币 ×3.2、高符 ×1.9、圣物板 ×1.8', specialtyBias: { goldMult: 3.2, runeMult: 1.9, relicWeightMult: 1.8, relicFilter: 'all' },
     namedTargets: [{ name: '高阶大主教', monsterId: 'a3_council_zealot', miCatalogId: 'v41_mi_5A_cantor_scepter', masteryId: '5A', isBossTarget: true }],
-    boss: { bossId: 'boss_mini_high_priest', spriteKey: 'mob_a3_council_zealot', name: '高阶大主教', kind: 'council_boss', miCatalogId: 'v41_mi_5A_cantor_scepter' },
+    boss: { bossId: 'boss_mini_high_priest', spriteKey: 'boss_council_high_priest', name: '高阶大主教', kind: 'council_boss', miCatalogId: 'v41_mi_5A_cantor_scepter' },
   }),
   mkWp('wp_a3_mephisto', 3, 9, 'boss', '憎恨囚牢·墨菲斯托', [22, 49, 84], 'stage_a3_durance_temple', ['fire', 'phys'], ['a3_council_zealot', 'a3_stygian_mauler'], {
     tag: '日用暗金与18套绿装×2.1', mod: '憎恨三层冥河宝库 · 日用暗金与18套职业绿装核心产地',

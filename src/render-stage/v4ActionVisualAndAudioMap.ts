@@ -91,11 +91,11 @@ export const V4_STAGE_VISUAL_AND_AUDIO_SPECS: Readonly<Record<V4ActionVisualCueI
     fallbackColorHex: '#fb923c', audioFreqHz: 420, audioSlideHz: 220, audioWave: 'triangle', audioDurationSec: 0.11,
   },
   construct_mine: {
-    cueId: 'construct_mine', labelZh: '尸爆诡雷', spriteKey: 'sum_clockwork_trap',
+    cueId: 'construct_mine', labelZh: '尸爆诡雷', spriteKey: 'sum_fire_mine',
     fallbackColorHex: '#f43f5e', audioFreqHz: 190, audioSlideHz: 64, audioWave: 'sawtooth', audioDurationSec: 0.18,
   },
   construct_blade: {
-    cueId: 'construct_blade', labelZh: '回旋刃轮机关', spriteKey: 'vfx_boomerang_axe',
+    cueId: 'construct_blade', labelZh: '回旋刃轮机关', spriteKey: 'sum_blade_sentinel',
     fallbackColorHex: '#94a3b8', audioFreqHz: 980, audioSlideHz: 760, audioWave: 'triangle', audioDurationSec: 0.08,
   },
 });
@@ -120,31 +120,41 @@ export function playV4ActionAudioCue(soundFx: any, cueId: V4ActionVisualCueId): 
   return true;
 }
 
+const entityCues: Record<string, V4ActionVisualCueId> = {
+  wolf: 'beast_wolf', bear: 'beast_bear', raven: 'beast_raven', vine: 'beast_vine',
+  sentry: 'construct_sentry', heavy_sentry: 'construct_sentry', trap: 'construct_trap', mine: 'construct_mine', blade: 'construct_blade',
+};
+const undead: Record<string, string> = {
+  skeleton_warrior: 'sum_bone_warrior', skeleton_guard: 'sum_bone_guard', skeleton_mage: 'sum_bone_mage', golem: 'sum_bone_colossus',
+};
+
+export function activeStageUnits(world: SimBattleWorldV4) {
+  const units = [];
+  for (const u of world.companions) {
+    if (u.state !== 'ACTIVE' || u.life <= 0 || u.role === 'mercenary') continue;
+    const cue = entityCues[u.role];
+    const summonKey = cue ? V4_STAGE_VISUAL_AND_AUDIO_SPECS[cue].spriteKey : undead[u.role];
+    if (!summonKey) continue;
+    const untilAttack = u.nextActionFrame - world.frame;
+    units.push({ id: u.uid, summonKey, hp: u.life, maxHp: u.maxLife, isTurret: !!cue?.startsWith('construct_'),
+      isFloatingTotem: u.role === 'raven', attacking: untilAttack >= 0 && untilAttack < 3 });
+  }
+  for (const o of world.persistentObjects) {
+    const cue = entityCues[o.kind];
+    if (!cue || o.terminationReason !== null || o.endFrame <= world.frame) continue;
+    units.push({ id: o.uid, summonKey: V4_STAGE_VISUAL_AND_AUDIO_SPECS[cue].spriteKey, hp: 1, maxHp: 1,
+      isTurret: true, isFloatingTotem: false, attacking: false });
+  }
+  return units;
+}
+
+// The hero, strikes and summons already have their own stage pass. Only orbiting objects belong here.
 export function extractActiveV4StageCues(world: SimBattleWorldV4): V4ActionVisualCueId[] {
   const cues: V4ActionVisualCueId[] = [];
-  if (world.build.primaryMasteryId === '8B') {
-    cues.push(world.build.branchChoice === 'R' ? 'morph_bear_permanent' : 'morph_wolf_permanent');
-  }
-  if (world.activeAction) {
-    const mapped = mapActionBaseToV4Cue(world.activeAction.baseKind, world.build.primaryMasteryId);
-    if (mapped) cues.push(mapped);
-  }
-  if (world.build.primaryMasteryId === '3A') cues.push('astral_orbit');
-  if (world.build.primaryMasteryId === '5A') cues.push('blessed_hammer_array');
-
-  for (const unit of world.companions) {
-    if (unit.state !== 'ACTIVE') continue;
-    if (unit.role === 'wolf' && !cues.includes('beast_wolf')) cues.push('beast_wolf');
-    if (unit.role === 'bear' && !cues.includes('beast_bear')) cues.push('beast_bear');
-    if (unit.role === 'raven' && !cues.includes('beast_raven')) cues.push('beast_raven');
-    if (unit.role === 'vine' && !cues.includes('beast_vine')) cues.push('beast_vine');
-  }
   for (const obj of world.persistentObjects) {
-    if (obj.terminationReason !== null) continue;
-    if (obj.kind === 'sentry' && !cues.includes('construct_sentry')) cues.push('construct_sentry');
-    if (obj.kind === 'field_hit' && world.build.primaryMasteryId === '6A' && !cues.includes('construct_trap')) {
-      cues.push('construct_trap');
-    }
+    if (obj.terminationReason !== null || obj.endFrame <= world.frame) continue;
+    if (obj.kind === 'hammer') cues.push('blessed_hammer_array');
+    if (obj.kind === 'orbit') cues.push('astral_orbit');
   }
   return cues;
 }
@@ -156,6 +166,7 @@ export function renderV4StageActionOverlays(
   frameSeq: number,
   world: SimBattleWorldV4 | null | undefined,
   is8Bit = false,
+  drawSprite?: (key: string, x: number, y: number, angle: number) => boolean,
 ): readonly V4ActionVisualCueId[] {
   if (!world) return [];
   const cues = extractActiveV4StageCues(world);
@@ -169,6 +180,7 @@ export function renderV4StageActionOverlays(
     const ry = is8Bit ? 10 : 15;
     const ox = Math.round(heroX + Math.cos(angle) * rx);
     const oy = Math.round(heroY - (is8Bit ? 24 : 36) + Math.sin(angle) * ry);
+    if (drawSprite?.(spec.spriteKey, ox, oy, angle)) continue;
     ctx.fillStyle = spec.fallbackColorHex;
     ctx.globalAlpha = 0.72;
     ctx.beginPath();
