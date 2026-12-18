@@ -1,3 +1,4 @@
+import { renderEndgameWorkbenchV42 } from './endgameUiV42';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 /**
  * PerpetualDusk V4.1 · Single-Source Main Horadric Altar Ten-Craft Workbench (`#view-workshop`)
@@ -318,6 +319,14 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   document.getElementById('view-gambit')?.classList.toggle('hidden', !isAtlas);
   if (isAtlas) {
     renderGambitAndAtlasView();
+    return true;
+  }
+  const isEndgame = Game.workshopTab === 'pandemonium';
+  document.getElementById('v41WorkshopCraftBench')?.classList.toggle('hidden', isEndgame);
+  document.getElementById('v42EndgameWorkbench')?.classList.toggle('hidden', !isEndgame);
+  if (isEndgame) {
+    renderEndgameWorkbenchV42();
+    renderDynamicSubBench(v41, null, 'W06');
     return true;
   }
 
