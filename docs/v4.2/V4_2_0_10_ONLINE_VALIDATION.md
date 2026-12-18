@@ -109,3 +109,12 @@ LSP 在本会话工作树不可用，未声称 IDE 诊断通过；已用完整 `
 - `npm run test:v41-regression` 在 `verifyAll18MasteriesLiveCombatAndCharacterUi` 报 `Mastery 1B produced 0 liveHeroDps`；隔离导出的原始 `7b2f310` 同一测试同处失败，确认为基线已有失败，本轮未修复，不能宣称全回归通过。
 - 主动LSP未发现新增TypeScript错误，完整tsc通过；旧控制器仍有既存 `no-inner-html` / `Record<K, any>` 静态规则告警，部分辅助检查超时，不能宣称静态检查全绿。新增数值字符串插值使用现有HTML转义并补恶意标签断言。
 - 未重跑300卡平衡矩阵、浏览器长链路E2E、单文件构建或真实手机/长时游玩；上述Chromium是本轮功能专项，不等同全旅程验收。未提交、推送或部署。
+
+## 2026-12-18 · 1B零DPS回归夹具修复
+
+上一节属性/初装/圣典修复已提交为 `bbd903b`。追加排查表明 `Mastery 1B produced 0 liveHeroDps` 是测试时序问题，不是1B战斗伤害缺失：同步90 tick跑完1A时，清波结算仍待提交（pending=true，战斗tick=72）；紧接切到1B再同步90次调用，tick仍为72。结算保护正确暂停战斗，但夹具不给异步结算执行机会。
+
+- `scripts/v41/test_v41_e2e_flow_mastery_ui_regression.mjs` 在每帧后等待 `waitForV41SettlementDrainV4()`，沿用已有结算等待接口；补充战斗世界帧确实推进及结算错误为空的断言，保留各专精正DPS断言。
+- 不修改1B公式、伤害倍率、运行时结算保护、存档或经济事务；无须通过降低测试断言放行。
+- `npm run test:v41-regression` 修复后通过，最终连续两次复跑均通过：18/18专精实战、仓库到随从四槽、换装保护、圣物/圣杯/圣典及桌面1280/移动390视口。
+- `npm run typecheck`、变更脚本主动LSP错误检查、`node scripts/check_v4_code_hygiene.mjs`（266文件/0违例）、`git diff --check`、`node scripts/v42/test_v42_08_material_economy_and_payment.mjs`全部通过。上一节该回归阻塞已解除；其余未覆盖平台与全量矩阵边界不变。本次追加修复未提交、推送或部署。

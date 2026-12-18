@@ -3,15 +3,8 @@
  * PerpetualDusk V4.1 · Comprehensive Flow, 18-Mastery & Dual-Viewport UI Regression Suite
  * (`npm run test:v41-regression`)
  *
- * Audits all 3 post-Phase-3 risk dimensions end-to-end on the booted 4-layer browser app:
- *  1. [专精 Masteries] All 18 Primary Masteries (1A..8C) across 5 isolated carriers (W/S/B/K/C),
- *     special hand rules (5B unarmed shield, 7A dual hand-crossbow, 6A/7B twin knives, 8B shapeshift polearm),
- *     live combat ticks (`liveHeroDps > 0`), hit sustain (LoH / Dual Leech), and Character Sheet rendering.
- *  2. [流程 Flow] Starter kit -> Vendor -> W01 Phase-2 affix craft -> Shared Stash -> Direct Stash-to-Merc
- *     4-slot equip -> Bow+Quiver to 1H Wand auto-quiver unload -> Unmet-req Merc guard -> Merc live shield block ->
- *     3->6->9 Relic Satchel expansion + Skiller/Small Charm equip -> Archive export/import roundtrip.
- *  3. [界面 UI] Desktop (1280x800) & Mobile (390x844) tab sweeps, 160 Grail (88/54/18), Bidirectional Codex
- *     (88 uniques / 86 affixes / 24 relics), 3x3 Satchel live stat lines, Hover Tooltips & zero DOM/Canvas leaks.
+ * Covers 18 masteries' live combat/character UI, stash-to-merc swaps and wear guards,
+ * relic expansion, archive roundtrips, grail/codex, and desktop/mobile text integrity.
  */
 
 import assert from 'node:assert/strict';
@@ -263,7 +256,14 @@ async function verifyAll18MasteriesLiveCombatAndCharacterUi(mod, doc) {
     UiShell.switchMainTab('battle');
     CoreSim.Game.combat.recentDmgWindow = [];
     CoreSim.Game.combat.liveHeroDps = 0;
-    for (let t = 0; t < 90; t++) CoreSim.stepSingleTick();
+    const frameBefore = CoreSim.ChronicleRuntime.v4Session.getLiveWorld().frame;
+    // A cleared wave pauses combat until its asynchronous cross-store settlement commits.
+    for (let t = 0; t < 90; t++) {
+      CoreSim.stepSingleTick();
+      await CoreSim.waitForV41SettlementDrainV4();
+    }
+    assert.equal(CoreSim.getV41SettlementFailureV4(), null, `${mId}: settlement failed`);
+    assert.ok(CoreSim.ChronicleRuntime.v4Session.getLiveWorld().frame > frameBefore, `${mId}: no combat frames advanced`);
     assert.ok(CoreSim.Game.combat.liveHeroDps > 0, `Mastery ${mId} produced 0 liveHeroDps`);
 
     UiShell.switchMainTab('character');
