@@ -1,72 +1,173 @@
-# 永暮（PerpetualDusk）
+<div align="center">
 
-**永暮（PerpetualDusk）** 是一款基于 **25fps 经典哥特 ARPG 动作帧率与破免穿透数学**、**65/35 非对称双专精构筑**、**有限 FP 零套利装备工坊** 及 **HD-2D / FC 8-Bit / 纯文字哥特三态舞台** 构建的四层解耦跨平台肉鸽挂机 ARPG（TypeScript + Preact + Vite）。
+# 永暮 · PerpetualDusk
 
-> 当前仓库以 **V4 战斗/职业内核 + V4.1 装备/工坊/单活租约体系** 为运行时基线（包版本 `4.2.0-10`，引擎与存档 Schema `4.1.0`），并正在按 [`docs/v4.2/`](docs/v4.2/README.md) 持续推进 **V4.2 路点生态与终局刷宝** 演进。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
->
-> 本地试玩、静态站点部署与多端支持边界详见 **[部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)**；自托管字体与离线打包说明详见 **[本地字体与主题加载](docs/FONTS.md)**。仓库内 Tauri / Capacitor 配置仅作为跨端预留，尚不包含完整可发布的桌面/移动端安装包。
+**写给暗黑系 BD 玩家的硬核哥特肉鸽放置 ARPG**
 
----
+8 大职业 × 18 专精自由双修 · 160 圣杯终局刷宝 · 36 条符文之语 · 三种画风一键切换
 
-## 一、核心特性
+**免安装 · 零注册 · 无广告无内购 · 桌面 / 手机浏览器即开即玩**
 
-- **8 职业 × 18 专精与 65/35 非对称双修**
-  - 主副专精自由组合：56 组有向跨职契印 + 8 组本职精研（共 300 张基础验证配置卡）。
-  - 五大隔离动作载体（武器 `W` / 法术 `S` / 盾击 `B` / 踢击 `K` / 兽爪 `C`）、25fps 八阶段帧调度、三段转伤与六系独立破免穿透。
-  - 战术 AI（Gambit）驱动三大姿态（速刷 / 均衡 / 稳健）与自定义优先级规则。
-- **V4.1 装备生态、160 圣杯图鉴与零套利工坊**
-  - 90 种确定性三阶底材、86 组阶梯词缀池、160 件圣杯终局目录（88 暗金 + 18 套三件套共 54 部件 + 18 特绿）。
-  - 24 宝石 × 5 宿主部位语义、18 独特刻面宝珠（全身唯一）、24 符文与 36 条孔顶对齐符文之语。
-  - 3×3 圣物匣（3/6/9 格渐进解锁，含六系破免契石、三系职业技能板与小护符）与随从独立四槽装备。
-  - 十项有限 FP 工艺（含零金币无死锁拆解与瓦尔腐化），全资产遵循耗散非套利守恒。
-- **V4.2 路点生态与定向刷宝（演进中）**
-  - 五幕三难度主线推进 + 20 张路点五波循环、定向特绿软保底与路点特产偏置、宿主材料账本与跨库原子事务（设计规格与阶段验收见 [`docs/v4.2/README.md`](docs/v4.2/README.md)）。
-- **三态舞台与完全离线自托管资源**
-  - 支持 **HD-2D WebGL 移轴剧场**、**FC 8-Bit 复古像素**、**纯文字哥特** 三态实时切换。
-  - 668 枚双画风原生二进制 WebP 图集（8 大分类，共 3.30 MB）、Web Audio 程序化哥特音效，以及本地编译 CSS 与自托管 WOFF2 字体（零外部 CDN 依赖，单文件构建可离线打开）。
-- **多槽隔离存储与单活标签页安全**
-  - 独立存档库 `PerpetualDuskChronicleDB_v41`、双银行 CAS 原子落盘、`PD-CHRONICLE-V41-` 校验存档码（导入严格拒绝旧版 V2/V4 格式，保护既有数据）。
-  - 普通/专家双域隔离、同域共享仓库与 160 圣杯跨角继承，内置单活标签页排他锁、待机视图与安全协商移交。
+<h3>
+
+👉 [**立即在线试玩 · https://dust.sisheshidu.de5.net/**](https://dust.sisheshidu.de5.net/) 👈
+
+</h3>
+
+[![Play Online](https://img.shields.io/badge/在线试玩-dust.sisheshidu.de5.net-b65322?style=for-the-badge)](https://dust.sisheshidu.de5.net/)
+[![Version](https://img.shields.io/badge/版本-v4.2.0--10-c6a46a?style=for-the-badge)](#当前版本与演进)
+[![Stack](https://img.shields.io/badge/TypeScript-Preact%20%2B%20Vite-1a232b?style=for-the-badge)](#五本地运行与自托管部署)
+[![Offline](https://img.shields.io/badge/离线单文件-支持断网游玩-3b4d3b?style=for-the-badge)](#五本地运行与自托管部署)
+
+</div>
 
 ---
 
-## 二、快速开始与双目标构建
+## 一、这是一款什么游戏？
 
-建议环境：**Node.js 22+** 与 **npm**。
+**《永暮（PerpetualDusk）》** 是一款向经典暗黑系 ARPG 致敬的 **硬核构筑（Build）+ 放置刷宝** 网页游戏。
+
+它不是数值无限膨胀的换皮点击器，而是一套完整跑在浏览器里的 **25fps 定点帧 ARPG 战斗与装备引擎**：
+
+- **真正的 65/35 非对称双专精构筑**：主专精（65%）决定你的核心动作与技能骨架，副专精（35%）跨职业借用机制与 56 组有向双职契印，也可以选择 8 组「本职精研」走纯粹专精路线——共计 **300 套基础构筑组合**，从风暴狼人、火凤连踢到圣盾反制、亡灵军团皆可成军。
+- **深度刷宝、符文之语与有限 FP 工坊**：90 种三阶底材、86 组阶梯词缀、160 件圣杯终局图鉴、36 条符文之语、24 宝石 × 5 宿主部位效果、18 独特刻面宝珠、3×3 圣物匣（含六系破免契石与职业技能板）以及 10 项有限锻造潜能（FP）工艺与瓦尔腐化。
+- **三种画面风格随时一键切换**：
+  - **HD-2D 移轴剧场**：WebGL 景深散景 + 暗角泛光 + 双画风 668 枚 WebP 贴图
+  - **FC 8-Bit 复古像素**：怀旧红白机像素风格 + 像素中文字体
+  - **纯文字哥特极简**：高信息密度战报模式，上班/学习摸鱼友好
+- **省心但不无脑的挂机体验**：五幕三难度主线推进 + 20 张古路点五波循环刷宝；内置 **速刷 / 均衡 / 稳健** 三大战术姿态与可定制 Gambit 战术 AI，并支持 **普通 / 专家（永久死亡）** 双模式与离线收益结算。
+- **纯净零门槛 & 存档自主可控**：打开 [**https://dust.sisheshidu.de5.net/**](https://dust.sisheshidu.de5.net/) 即可开荒，存档保存在本地浏览器 IndexedDB，随时一键导出 `PD-CHRONICLE-V41-` 存档码备份或跨设备恢复；内置单活标签页保护，多开窗口不会误覆盖存档。
+
+---
+
+## 二、8 大职业 × 18 专精一览
+
+每个角色在 1 级点燃篝火时选定主专精与副专精，支持武器（`W`）、法术（`S`）、盾击（`B`）、踢击（`K`）、兽爪（`C`）五大独立动作载体：
+
+| 职业 | 可选主 / 副专精 | 典型构筑风味 |
+| --- | --- | --- |
+| **元素法师** | 雷霆秘术 / 冰火塑能 | 高频链雷折射、冰火双极热冲击、棱镜法盾 |
+| **死灵法师** | 亡灵统御 / 瘟疫遗骸 | 骷髅军团 / 独尊魔像、持续毒雾与尸爆连锁 |
+| **星界术士** | 星轨运转 / 引力坍缩 | 轨道星体脉冲控温、满热黑洞与星陨熵盾 |
+| **血誓战士** | 双刃狂舞 / 沸血狂战 / 破军巨武 | 异刃旋风、付血舍身撕裂、重型双手蓄势震地 |
+| **圣辉骑士** | 神圣祝锤 / 圣盾裁决 | 旋锤圣域布阵、独立盾击与格挡荆棘反制 |
+| **暮影刺客** | 机关诡术 / 凤凰武学 | 陷阱地雷蜂巢齐鸣、三色攒球 + 战靴连踢 |
+| **逐风游侠** | 穿云箭术 / 裂变投掷 | 齐射扫射 / 鹰眼狙击、飞斧回锋与连锁投枪 |
+| **荒野德鲁伊** | 自然灾变 / 野性变形 / 野兽统御 | 风暴火山双场、狼人连击 / 撼地巨熊、狼熊鸦藤共生 |
+
+---
+
+## 三、刷宝、工坊与终局内容
+
+| 系统 | 核心内容 |
+| --- | --- |
+| **圣杯 160 图鉴** | 88 件传世暗金 + 18 套职业三件套（54 部件）+ 18 件秘境特绿，同域多角色共享圣杯进度与公共仓库 |
+| **底材与词缀** | 30 类装备原型 × 普通/扩展/精英 = 90 种确定性底材；86 组按区域等级渐进解锁的蓝黄/精铸词缀 |
+| **符文、宝石与宝珠** | 24 枚独立符文（零随机分段升阶）+ 36 条孔顶对齐符文之语；24 种演进宝石（武器/副手/防具等五部位差异生效）+ 18 种独特刻面宝珠 |
+| **3×3 圣物匣** | 随进度解锁 3 → 6 → 9 格，可装配六系破免契石（破除地狱免疫）、三系职业技能大板、召唤/机关板与寻宝/双速小护符 |
+| **赫拉迪姆工坊** | 10 项工艺：定向精铸、打孔、镶嵌/洗孔、底材升阶、符语铭刻、宝石/符文合成、瓦尔腐化与零金币无死锁拆解 |
+| **随从与路点生态** | 随从独立四槽（主手 / 副手 / 头 / 甲）直穿共享仓；五幕三难度主线 + 20 张古路点五波循环与定向特绿刷宝 |
+
+---
+
+## 四、3 分钟快速上手
+
+1. **打开即玩**：访问 [**https://dust.sisheshidu.de5.net/**](https://dust.sisheshidu.de5.net/)，在篝火大厅 4 步创建你的第一位先驱（普通模式适合轻松构筑，专家模式适合硬核挑战）。
+2. **行囊与拾取过滤**：进入【行囊】可领取开荒补给、一键智能换装、鼠标悬停对比属性差值；有价值的符语多孔底材会自动存入共享仓库，无用灰白装自动分解为金币与粉尘。
+3. **养成与构筑**：在【角色】分配属性点、主副专精技能与自动战术姿态；在【祭坛】利用有限 FP 精铸或制作符文之语；遇到不懂的机制随时按 `W` 打开内置【圣典】关键词检索。
+4. **随时备份存档**：点击左上角角色名册 → 存档管理，可随时导出 `PD-CHRONICLE-V41-` 存档码，方便跨电脑/手机迁移或与朋友分享你的 BD！
+
+---
+
+## 当前版本与演进
+
+- **线上版本**：`v4.2.0-10`（引擎与存档 Schema `4.1.0`，历史开发代号“庇护所编年史”，现正式定名为 **《永暮》**）
+- **演进状态**：已完成 V4 职业/战斗内核与 V4.1 装备/工坊/单活租约体系，并按 [`docs/v4.2/`](docs/v4.2/README.md) 持续推进 V4.2 路点生态与终局刷宝重构。
+- **平台边界**：Web 在线版与离线单文件 HTML 均已验证可用；仓库内 Tauri / Capacitor 配置为跨端预留，尚未产出完整桌面/移动安装包（详见 [部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)）。
+
+---
+
+## 五、本地运行与自托管部署
+
+如果你想本地体验、自己部署网站，或打包一个**完全不依赖网络的离线单文件 HTML** 发给朋友，只需 **Node.js 22+** 与 **npm**：
 
 ```bash
-# 1. 安装依赖（Vite 6 + Preact + TypeScript 5.6 + Tailwind CSS + vite-plugin-singlefile）
+# 1. 克隆并安装依赖
 npm install
 
-# 2. 启动本地开发服务器（HMR，按需加载原生二进制 .webp 图集）
+# 2. 启动本地开发服务器（支持热更新）
 npm run dev
 
-# 2b. 局域网手机 / 同 Wi-Fi 设备试玩
+# 2b. 同 Wi-Fi 手机局域网试玩
 npm run dev -- --host 0.0.0.0
 
-# 3. 正式多文件 Web 构建（输出至 dist/，适合静态站点与长期部署）
+# 3. 正式多文件静态站点构建（输出至 dist/，适合部署到任意静态托管）
 npm run build
 
-# 4. 离线单文件分享构建（将 JS / CSS / WebP / 本地字体全部内联至 dist-singlefile/index.html）
+# 4. 离线单文件构建（JS / CSS / 668 枚 WebP / 自托管字体全部内联至 dist-singlefile/index.html）
 npm run build:singlefile
 
-# 5. 本地预览生产构建产物
+# 5. 本地预览生产产物
 npm run preview
-
-# 6. TypeScript 类型检查与 V4/V4.1 代码卫生门禁
-npm run typecheck
-npm run check:v4-hygiene
 ```
 
-> 备用无 Vite 构建：可运行 `npm run build:esbuild`（多文件 `dist/`）或 `npm run build:esbuild:singlefile`（单文件产物）。
+> 备用无 Vite 构建：`npm run build:esbuild`（多文件）或 `npm run build:esbuild:singlefile`（单文件）。自托管字体说明见 [本地字体与主题加载](docs/FONTS.md)。
 
 ---
 
-## 三、测试与验收门禁
+## 六、技术架构亮点（面向开发者）
+
+- **四层严格单向依赖**：`core-sim`（纯 TypeScript 零 DOM 仿真内核）→ `storage-adapter`（双银行 CAS 原子存档与单活标签页租约）→ `render-stage`（WebGL HD-2D / Canvas / Web Audio 程序化声学）→ `ui-shell`（Preact TSX 轻量化视图层）。
+- **确定性数学与四流 RNG 隔离**：战斗命中、触发、掉落锻造、刷怪各自独立随机流，核心模拟严禁引用 DOM / 系统时钟 / `Math.random`，保证线上与离线推演一致。
+- **双目标零 CDN 资源管线**：同一套源码编译出多文件静态 Web（按需加载二进制 WebP 与 WOFF2 字体）与完全自包含的离线单文件 HTML。
+- **自动化验证与代码卫生门禁**：300 张构筑配置卡矩阵、22 组战斗/装备黄金向量、14 组单活标签页抢占用例，以及单文件 `<= 600` 行 / `<= 24 KB` 反巨型代码块自动巡检（`npm run check:v4-hygiene`）。
+
+<details>
+<summary><b>展开查看：四层目录结构</b></summary>
+
+```text
+PerpetualDusk/
+├── index.html                        # 标准 Vite SPA 挂载入口（<div id="app"></div>）
+├── vite.config.ts                    # Vite 6 多文件 Web vs vite-plugin-singlefile 单文件双目标配置
+├── tsconfig.json                     # TypeScript 5.6 + Preact JSX 编译配置
+├── tailwind.config.cjs               # 本地 Tailwind CSS 编译配置
+├── src-tauri/                        # 桌面端 Tauri 2.0 预留配置
+├── capacitor.config.ts               # 移动端 Capacitor 预留配置
+├── public/
+│   ├── manifest.webmanifest          # PWA 清单
+│   ├── licenses/fonts/               # 自托管字体版权与 OFL 许可证
+│   └── assets/
+│       ├── atlas-manifest.json       # 668 枚双风格精灵尺寸与字节索引清单
+│       └── sprites/<8大分类>/*.webp   # 668 枚原生二进制 WebP 贴图（3.30 MB）
+├── src/
+│   ├── main.ts                       # 组合根（装配单活写闸、存储适配器、V4/V4.1 会话与 UI Shell）
+│   ├── releaseVersion.ts             # 构建期版本号注入（APP_VERSION / package.json#version）
+│   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核
+│   │   ├── v4/                       # contracts / foundation / math / compiler / masteries / progression / runtime / itemization / economy / hostSession / uiProjection / validation
+│   │   ├── data/                     # 基础策划配表
+│   │   ├── formulas/                 # 动作帧率断点与协同公式
+│   │   ├── items/                    # 行囊筛选与工坊预览辅助
+│   │   ├── ports.ts                  # 六边形输出端口
+│   │   └── store.ts                  # 单向只读快照发布中心
+│   ├── storage-adapter/              # 【第二层】异步原子存储与单活锁层（v4 / v41）
+│   ├── render-stage/                 # 【第三层】HD-2D WebGL 着色器、Web Audio 声学与三态舞台渲染
+│   └── ui-shell/                     # 【第四层】Preact TSX 组件（15）、控制器（30）、自托管字体与主题样式
+├── scripts/                          # esbuild 构建、代码卫生门禁、字库脚本及 v4 / v41 / v42 自动化测试套件
+└── docs/                             # V4 / V4.1 / V4.2 设计规格、部署指南、字体说明与公式参考
+```
+
+</details>
+
+<details>
+<summary><b>展开查看：完整测试与发布审计命令</b></summary>
 
 所有核心内核与经济测试均在纯 Node.js（Zero-DOM）下运行：
 
 ```bash
+# 类型检查与架构卫生门禁
+npm run typecheck
+npm run check:v4-hygiene
+
 # V4 战斗、职业、300 卡矩阵与发布审计
 npm run test:v4-p0
 npm run test:v4-p1a
@@ -111,89 +212,19 @@ npm run test:fonts
 
 > 提示：`npm run test:v41-m4` 在校验过程中会通过 esbuild 覆盖 `dist/`，发布静态站点前请重新执行 `npm run build && npm run build:singlefile`。
 
----
-
-## 四、四层单向依赖目录结构
-
-```text
-PerpetualDusk/
-├── index.html                        # 标准 Vite SPA 挂载入口（<div id="app"></div>）
-├── vite.config.ts                    # Vite 6 分包多端 Web vs vite-plugin-singlefile 单文件双目标配置
-├── tsconfig.json                     # TypeScript 5.6 + Preact JSX 编译配置
-├── tailwind.config.cjs               # 本地 Tailwind CSS 编译配置
-├── src-tauri/                        # 桌面端 Tauri 2.0 预留配置
-├── capacitor.config.ts               # 移动端 Capacitor 预留配置
-├── public/
-│   ├── manifest.webmanifest          # PWA 清单
-│   ├── licenses/fonts/               # 自托管字体版权与 OFL 许可证
-│   └── assets/
-│       ├── atlas-manifest.json       # 668 枚双风格精灵尺寸与字节索引清单
-│       └── sprites/<8大分类>/*.webp   # 668 枚原生二进制 WebP 贴图（3.30 MB：hd2d/fc8 × units/stages/icons/vfx）
-├── src/
-│   ├── main.ts                       # 组合根（装配单活写闸、存储适配器、V4/V4.1 会话并启动 UI Shell）
-│   ├── releaseVersion.ts             # 构建期版本号注入（读取 APP_VERSION / package.json#version）
-│   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核
-│   │   ├── v4/                       # V4 / V4.1 / V4.2 正式核心引擎
-│   │   │   ├── contracts/            # 统一类型契约、装备/存档信封与职业枚举
-│   │   │   ├── foundation/           # 四流确定性 RNG、SHA-256、时间域与软递减工具
-│   │   │   ├── math/                 # 12 步命中/防御/抗性/转伤/异常结算数学
-│   │   │   ├── compiler/             # 构筑编译器与五载体属性聚合
-│   │   │   ├── masteries/            # 8 职业 × 18 主/副专精、本职精研与 56 契印运行时
-│   │   │   ├── progression/          # 65/35 成长点池、属性软上限与里程碑
-│   │   │   ├── runtime/              # 25fps 八阶段帧调度、弹道、触发器、战术 AI 与状态机
-│   │   │   ├── itemization/          # 90 底材、86 词缀、160 圣杯、宝石/符语/圣物、十工艺与掉落管线
-│   │   │   ├── economy/              # 经济统计、材料账本与非套利校验
-│   │   │   ├── hostSession/          # 实时战斗驱动、V4.1 单源桥接、离线核销与路点生态编排
-│   │   │   ├── uiProjection/         # 纯读模型与 UI 投影
-│   │   │   └── validation/           # 300 构筑配置卡与黄金向量验证器
-│   │   ├── data/                     # 基础策划配表
-│   │   ├── formulas/                 # 动作帧率断点与协同公式
-│   │   ├── items/                    # 行囊筛选与工坊预览辅助
-│   │   ├── ports.ts                  # 六边形输出端口（零 DOM 默认实现）
-│   │   └── store.ts                  # 单向只读快照发布中心
-│   ├── storage-adapter/              # 【第二层】异步原子存储与单活锁层
-│   │   ├── v4/                       # 宿主存档适配器（IndexedDB / 桌面 / 小游戏 / 内存）
-│   │   └── v41/                      # V4.1 独立命名空间双银行 CAS、存档码编解码与单活标签页租约协调器
-│   ├── render-stage/                 # 【第三层】独立舞台渲染与程序化声学层
-│   │   ├── assets/                   # 双模式贴图加载器（多端加载 .webp URL，单文件内联虚拟模块）
-│   │   ├── webgl/                    # HD-2D GLSL 移轴散景、ACES 色调映射与泛光着色器
-│   │   ├── audio/                    # Web Audio API 程序化哥特音效
-│   │   └── stageBridge.ts            # HD-2D / FC 8-Bit / 纯文字哥特三态渲染器
-│   └── ui-shell/                     # 【第四层】Preact TSX 组件化界面层
-│       ├── components/               # 15 个独立 TSX 视图与模态组件（篝火选人、行囊、工坊、圣杯、圣典等）
-│       ├── controllers/              # 30 个按职责拆分的交互、渲染、悬停对比、单活锁与路由控制器
-│       ├── hooks/useSimSnapshot.ts   # 只读订阅 core-sim 快照 Hook
-│       ├── assets/fonts/             # 自托管精简 WOFF2 字体与清单
-│       └── styles/                   # 哥特/像素主题响应式样式与本地字体声明
-├── scripts/
-│   ├── build_targets.mjs             # 零 Vite 依赖 esbuild 双目标构建脚本
-│   ├── check_v4_code_hygiene.mjs     # 架构边界、零 DOM、零遗留与反巨型代码块卫生门禁
-│   ├── prepare_fonts.py              # 本地字库子集生成脚本
-│   ├── test_fonts.mjs                # 字体与离线主题校验脚本
-│   ├── v4/                           # V4 P0–P5 自动化测试与发布审计套件
-│   ├── v41/                          # V4.1 M0–M4、单活锁、经济、回归与 E2E 套件
-│   └── v42/                          # V4.2 路点生态、图集、舞台与定向掉落套件
-└── docs/
-    ├── v4/                           # V4 玩法设计、战斗数学与工程架构规格（01–17）
-    ├── v4.1/                         # V4.1 装备、工坊、单活锁与发布收口路线图（00–08）
-    ├── v4.2/                         # V4.2 路点生态、终局刷宝与在线闭环验收规格（00–07）
-    ├── DEPLOYMENT_AND_RELEASE.md     # 启动、试玩分享与部署指南
-    ├── FONTS.md                      # 本地自托管字体构建与验收说明
-    └── FORMULAS_AND_ALGORITHMS.md    # 战斗公式与核心算法参考
-```
+</details>
 
 ---
 
-## 五、工程约束与文档索引
+## 七、文档导航与社区交流
 
-- **核心工程红线**（由 `npm run check:v4-hygiene` 自动巡检）：
-  - `src/core-sim/v4/**` 严禁依赖浏览器 DOM、`Date.now`、`performance.now`、`Math.random`；随机事件严格隔离于确定性四流 RNG。
-  - V4/V4.1 源码单文件 `<= 600` 行且 `<= 24 KB`，单函数 `<= 90` 行，分支 `<= 20`，嵌套 `<= 4` 层；测试脚本 `<= 500` 行。
-  - V4.1 存储模块严格隔离命名空间，不引用旧版 V2/V3/V4 数据库或旧存档前缀。
-- **核心文档导航**：
-  - [V4 设计与技术规格总览](docs/v4/README.md)
-  - [V4.1 装备、工坊与单活锁规格总览](docs/v4.1/README.md)
-  - [V4.2 路点生态与终局刷宝规格总览](docs/v4.2/README.md)
-  - [部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)
-  - [本地字体与主题加载](docs/FONTS.md)
-  - [版本演进变更日志](CHANGELOG.md)
+| 文档 | 内容说明 |
+| --- | --- |
+| [V4 设计与技术规格](docs/v4/README.md) | 8 职业 18 专精玩法设计、战斗数学与四层架构规格 |
+| [V4.1 装备、工坊与单活锁规格](docs/v4.1/README.md) | 底材/词缀/圣杯/符语/十工艺与单活标签页安全设计 |
+| [V4.2 路点生态与终局刷宝规格](docs/v4.2/README.md) | 五幕路点、定向特绿保底、终局秘境与在线闭环验收 |
+| [部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md) | 本地启动、静态站点发布与各端交付边界 |
+| [本地字体与主题加载](docs/FONTS.md) | 自托管 WOFF2 字体子集生成与离线构建校验 |
+| [版本演进变更日志](CHANGELOG.md) | 里程碑版本功能与数值演进记录 |
+
+欢迎体验 [**《永暮》在线版**](https://dust.sisheshidu.de5.net/)！如果你在游玩过程中发现 Bug、有职业平衡/体验建议，或打出了有趣的双专精 BD，欢迎提交 **Issue** 或在社区交流分享；如果喜欢这个项目，也欢迎点个 **Star** 支持持续更新。
