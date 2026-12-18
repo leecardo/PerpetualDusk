@@ -16,6 +16,8 @@ export interface RollingBufferBundle<TSlot = any> {
   checksumCrc32: string;
   savedAt: number;
   schemaVersion: number;
+  unclaimedOfflineSeconds?: number;
+  offlineAck?: unknown;
 }
 
 export interface StoragePartitionMirror {

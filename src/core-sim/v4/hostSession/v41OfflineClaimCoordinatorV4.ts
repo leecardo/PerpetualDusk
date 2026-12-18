@@ -21,13 +21,17 @@ import {
   projectV41LoadoutToHostGameV4,
   readActiveLootFilterV41,
   resolveEffectiveZoneAndDropLevelsV4,
+  getRegisteredV41StorageAdapterForHostV4,
 } from './v41SingleSourceBridgeV4.js';
+import { resumeOfflineClaimV42 } from './offlineClaimV42.js';
 
 export type OfflineSettlementStopReasonV41 =
   | 'completed'
   | 'stash_full'
   | 'lease_revoked'
   | 'storage_error'
+  | 'qualification_required'
+  | 'batch_limit'
   | 'no_session';
 
 export interface OfflineSettlementReceiptV41 {
@@ -214,10 +218,26 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
 ): Promise<OfflineSettlementReceiptV41> {
   const requestedSec = clampOfflineSecondsV41(elapsedSeconds);
   const v41 = getRegisteredV41SessionForHostV4();
-  if (!v41 || requestedSec < 5) {
+  const plan = v41?.getSession().offlinePlan;
+  if (!v41 || requestedSec < (plan?.snapshotV42 ? 1 : 5)) {
     return { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0, stopReason: 'no_session' };
   }
-  const plan = v41.getSession().offlinePlan;
+  const adapter = getRegisteredV41StorageAdapterForHostV4();
+  if (plan?.snapshotV42 && adapter && chronicle) {
+    let receipt: OfflineSettlementReceiptV41 | undefined;
+    await enqueueTrackedSettlementV4('offline_v42', async () => {
+      const hooks = getShellLeaseHooksV4();
+      const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
+      const valid = () => Boolean(captured?.()) && v41 === getRegisteredV41SessionForHostV4();
+      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid);
+    });
+    return receipt ?? { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0,
+      stopReason: 'lease_revoked', errorCode: 'LEASE_NOT_ACTIVE' };
+  }
+  if (chronicle?.getActiveSlot?.()?.battleTrackMode === 'waypoint') {
+    return { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0,
+      stopReason: 'qualification_required', errorCode: 'FROZEN_OFFLINE_PLAN_REQUIRED' };
+  }
   const totalBatches = plan && plan.done < plan.batches ? plan.batches - plan.done : computeOfflineBatchCountV41(requestedSec);
   const leaseCheck = checkLeaseAuthorityBeforeWorkV41();
   if (!leaseCheck.ok) {
@@ -311,6 +331,7 @@ function notifyOfflineStopToastV41(receipt: OfflineSettlementReceiptV41, remaini
 // The wallet CAS is authoritative. The host acknowledges only the prefix applied to its own snapshot.
 function reconcileOfflinePlan(cr: any, v41: V41LiveSession) {
   const { offlinePlan: plan, accountId, domain, slotId } = v41.getSession();
+  if (plan?.snapshotV42) return null;
   if (!plan) return null;
   const key = JSON.stringify([accountId, domain, slotId]);
   const ack = cr.offlineAck?.[key];
@@ -339,6 +360,19 @@ async function applySettledReceiptToHostV41(
   receipt: OfflineSettlementReceiptV41,
 ): Promise<{ readonly remainingSec: number; readonly hostSaved: boolean }> {
   let settledFrames: ReturnType<typeof reconcileOfflinePlan> = null;
+  if (v41?.getSession().offlinePlan?.snapshotV42) {
+    const remainingSec = cr?.getUnclaimedOfflineSeconds?.() ?? 0;
+    if (stage8) {
+      const p = v41.getSession().offlinePlan!;
+      const source = p.snapshotV42!.templates[0];
+      const label = String(source.waypointId ?? '远征').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      stage8.lastReportHtml = `<p>离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；本次已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，剩余 ${remainingSec} 秒（${receipt.stopReason}）。</p>`;
+      stage8.renderOfflineModalContent?.();
+    }
+    projectV41LoadoutToHostGameV4(v41);
+    renderAll();
+    return { remainingSec, hostSaved: receipt.stopReason !== 'storage_error' && receipt.stopReason !== 'lease_revoked' };
+  }
   let hostSaved = false;
 
   if (receipt.settledSec > 0 && cr && v41 && v41 === getRegisteredV41SessionForHostV4()) {
@@ -371,7 +405,7 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
     await cr.flushToIdb?.(true);
   }
   const requestedSec = clampOfflineSecondsV41(cr?.getUnclaimedOfflineSeconds?.() ?? 0);
-  if (requestedSec < 5) {
+  if (requestedSec < (live?.getSession().offlinePlan?.snapshotV42 ? 1 : 5)) {
     if (opts?.source !== 'visibility_resume') showToast('当前暂无待领取的真实离线挂机时长。', 'info');
     return {
       ok: false, claimed: false, skippedInFlight: false, requestedSec, settledSec: 0,
