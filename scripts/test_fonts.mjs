@@ -5,7 +5,17 @@ import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+let chromium;
+if (process.env.PLAYWRIGHT_MODULE && process.env.PLAYWRIGHT_MODULE.trim().length > 0) {
+  ({ chromium } = await import(pathToFileURL(path.resolve(process.env.PLAYWRIGHT_MODULE.trim())).href));
+} else {
+  try {
+    ({ chromium } = await import('playwright'));
+  } catch {
+    console.error('Playwright runtime not found. Usage: PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node scripts/test_fonts.mjs');
+    process.exit(1);
+  }
+}
 const root = path.resolve('dist');
 const server = http.createServer((req, res) => {
   const target = path.resolve(root, '.' + decodeURIComponent(req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0]));

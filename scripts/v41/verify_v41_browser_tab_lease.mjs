@@ -112,8 +112,10 @@ async function testBackgroundOfflineResumeAndHandoff(browser, url, tab2) {
   await tab2.bringToFront();
   const before = await tab2.waitFor(`(() => {
     const s = window.PerpetualDuskV41.session.getSession();
-    return s.claimWatermark === ${start + 1} && !window.ChronicleRuntime.unclaimedOfflineSeconds && {
-      events: window.__events, accrued: s.offlinePlan?.seconds, unclaimedAfter: window.ChronicleRuntime.unclaimedOfflineSeconds, v41Rev: s.rev, gold: s.wallet.gold };
+    const p = s.offlinePlan;
+    return p?.snapshotV42 && !p.snapshotV42.durationPending && p.done === 1 && (p.waves ?? 0) >= 1 &&
+      s.claimWatermark === ${start} + (p.waves ?? 0) && !window.ChronicleRuntime.unclaimedOfflineSeconds && {
+      events: window.__events, accrued: p.seconds, unclaimedAfter: window.ChronicleRuntime.unclaimedOfflineSeconds, v41Rev: s.rev, gold: s.wallet.gold };
   })()`, 15000).catch(async error => { throw new Error(error.message + '\n' + JSON.stringify(await tab2.evalJs(`({ hidden: document.hidden, phase: window.PerpetualDuskV41.tabLeaseCoordinator.getSnapshot().phase, inFlight: window.isOfflineClaimInFlightV4(), failure: window.getV41SettlementFailureV4(), plan: window.PerpetualDuskV41.session.getSession().offlinePlan })`))); });
   assert.ok(before.events.includes('freeze') && before.events.includes('resume'));
   assert.ok(before.accrued >= 12 && before.accrued < 20);
@@ -137,7 +139,11 @@ async function testBackgroundOfflineResumeAndHandoff(browser, url, tab2) {
 }
 
 async function testRealBfcacheSoloAndCompeted(browser, url, awayUrl, tab3) {
-  // BFCache-A: Solo cross-origin round-trip -> genuine event.persisted === true!
+  const majorMatch = /Chrome\/(\d+)/i.exec(String(browser.version?.product ?? ''));
+  const chromeMajor = majorMatch ? Number(majorMatch[1]) : 999;
+  // BFCache-A: Solo cross-origin round-trip -> genuine event.persisted === true on Chrome >= 148
+  // (Chromium < 148 disallows BFCache while navigator.locks is held, emitting Page.backForwardCacheNotUsed reason WebLocks).
+  tab3.bfcacheEvents.length = 0;
   await tab3.evalJs(`(() => {
     window.__bfSolo = [];
     window.addEventListener('pagehide', (e) => window.__bfSolo.push(['hide', e.persisted]));
@@ -146,13 +152,26 @@ async function testRealBfcacheSoloAndCompeted(browser, url, awayUrl, tab3) {
   await tab3.navigate(awayUrl);
   await tab3.waitFor(`document.querySelector('h1')?.textContent?.includes('Cross-Origin')`, 8000);
   await tab3.evalJs(`history.back()`);
-  await new Promise((r) => setTimeout(r, 900));
+  await waitLeasePhase(tab3, 'ACTIVE', 10000);
+  await new Promise((r) => setTimeout(r, 300));
   const solo = await tab3.evalJs(`({
     events: window.__bfSolo ?? null,
     phase: window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot?.()?.phase ?? null,
     hasActiveLease: Boolean(window.PerpetualDuskV41?.tabLeaseCoordinator?.hasVerifiedActiveLease?.()),
   })`);
-  assert.deepEqual(solo.events, [['hide', true], ['show', true]], 'Solo cross-origin round-trip must hit real BFCache (persisted === true)');
+  const soloNotRestored = tab3.bfcacheEvents.flatMap((e) =>
+    e.notRestoredExplanations?.map((x) => `${x.type}:${x.reason}`) ?? (e.reason ? [String(e.reason)] : []),
+  );
+  if (chromeMajor < 148 && solo.events === null) {
+    assert.ok(
+      soloNotRestored.length > 0 && soloNotRestored.every((r) => /WebLocks/i.test(r)),
+      `Chrome ${chromeMajor} (<148) BFCache miss must be caused solely by engine WebLocks restriction, got: ${JSON.stringify(soloNotRestored)}`,
+    );
+  } else {
+    assert.deepEqual(solo.events, [['hide', true], ['show', true]], 'Solo cross-origin round-trip must hit real BFCache (persisted === true)');
+  }
+  solo.chromeMajor = chromeMajor;
+  solo.notRestoredReasons = soloNotRestored;
   assert.equal(solo.phase, 'ACTIVE');
   assert.equal(solo.hasActiveLease, true);
 
@@ -179,49 +198,88 @@ async function testRealBfcacheSoloAndCompeted(browser, url, awayUrl, tab3) {
   return { activeTab: tab4, solo, competed: { tab4InitPhase: tab4Init?.phase ?? null, tab3Back, evictedReasons } };
 }
 
-async function testHardCrashRecovery(browser, url, activeTab) {
-  const preCrash = await activeTab.evalJs(`(async () => {
-    const v41 = window.PerpetualDuskV41.session;
-    const r = await v41.commitIntent({
-      kind: 'settle_wave_loot_v41', expectedRev: v41.getSession().rev, claimId: v41.getSession().claimWatermark + 1,
-      areaLevel: 15, goldGain: 555, rollEquipmentDrop: false, rollMaterialDrop: false,
-    });
-    await window.ChronicleRuntime.flushToIdb(true);
-    return { ok: r.ok, rev: v41.getSession().rev, gold: v41.getSession().wallet.gold };
-  })()`);
-  assert.equal(preCrash.ok, true);
-  await activeTab.evalJs(`(async () => {
-    const cr = window.ChronicleRuntime, live = window.PerpetualDuskV41.session;
-    cr.unclaimedOfflineSeconds = 7200;
-    if (!await cr.flushToIdb(true)) throw Error('seed failed');
-    const commit = live.commitIntent.bind(live);
-    live.commitIntent = intent => {
-      if (intent.offlinePlan?.done !== 4) return commit(intent);
-      window.__blocked = true;
-      return new Promise(() => {});
-    };
-    void window.claimRealOfflineRewardsUnifiedV4({ chronicle: cr });
-  })()`);
-  await activeTab.waitFor('window.__blocked');
-  const partial = await activeTab.evalJs(`window.PerpetualDuskV41.session.getSession()`);
-  assert.equal(partial.offlinePlan.done, 3);
-  await activeTab.crash();
-  await new Promise((r) => setTimeout(r, 400));
+async function testHardCrashRecovery(url) {
+  // Run Page.crash on a dedicated isolated profile so prior background-offline plans never pollute the crash vector.
+  const crashProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v41-crash-'));
+  const crashBrowser = await launchChromiumCdp(crashProfile);
+  try {
+    const crashTab = await crashBrowser.openTab(url, { width: 1280, height: 800, mobile: false });
+    await waitLeasePhase(crashTab, 'ACTIVE');
+    const preCrash = await crashTab.evalJs(`(async () => {
+      const cr = window.ChronicleRuntime;
+      cr.createNewCharacterSlot('真机崩溃先驱', 'softcore', 'storm_sorcery', 'shadow_assassin', 'pure_zero_legacy_lv1');
+      window.Game.paused = true;
+      window.AutoCruiseCore.cruiseMode = 'manual';
+      await window.waitForV41SettlementDrainV4();
+      const d1 = cr.getActiveSlot().dagNodes.find(n => n.depth === 1);
+      cr.advanceToDagNode(d1.nodeId);
+      for (let i = 0; i < 30000 && !cr.getActiveSlot().waveSample; i++) {
+        window.stepSingleTick();
+        await window.waitForV41SettlementDrainV4();
+      }
+      if (!cr.getActiveSlot().waveSample) throw new Error('CRASH_TEST_SAMPLE_NOT_READY');
+      const v41 = window.PerpetualDuskV41.session;
+      const r = await v41.commitIntent({
+        kind: 'settle_wave_loot_v41', expectedRev: v41.getSession().rev, claimId: v41.getSession().claimWatermark + 1,
+        areaLevel: 15, goldGain: 555, rollEquipmentDrop: false, rollMaterialDrop: false,
+      });
+      await cr.flushToIdb(true);
+      return { ok: r.ok, rev: v41.getSession().rev, gold: v41.getSession().wallet.gold };
+    })()`);
+    assert.equal(preCrash.ok, true);
+    await crashTab.evalJs(`(async () => {
+      const cr = window.ChronicleRuntime, ad = window.PerpetualDuskV41.storageAdapter;
+      const s = cr.getActiveSlot().waveSample;
+      const tplTicks = Math.max(25, Math.ceil(s.ticks / s.waves));
+      const seconds = Math.ceil((6 * tplTicks) / 25);
+      const depMs = Date.now() - seconds * 1000;
+      window.Game.paused = false;
+      await cr.beginOfflineInterval(depMs);
+      window.Game.paused = true;
+      const frozen = window.PerpetualDuskV41.session.getSession().offlinePlan;
+      if (!frozen?.snapshotV42?.durationPending) throw new Error('FROZEN_SNAPSHOT_NOT_CREATED');
+      const apply = ad.applyIntent.bind(ad);
+      ad.applyIntent = (intent, publish, valid) => {
+        if (String(intent.receipt?.phase ?? '').startsWith('offline_wave:') && intent.receipt?.sequence === 3 && publish) {
+          window.__blocked = true;
+          return new Promise(() => {});
+        }
+        return apply(intent, publish, valid);
+      };
+      void cr.accrueOfflineSecondsFromClockGap(depMs + seconds * 1000);
+    })()`);
+    await crashTab.waitFor('window.__blocked');
+    const partial = await crashTab.evalJs(`window.PerpetualDuskV41.session.getSession()`);
+    assert.ok(partial.offlinePlan?.snapshotV42, 'Crash test must run on frozen snapshotV42 plan');
+    assert.equal(partial.offlinePlan.waves, 3);
+    assert.equal(partial.offlinePlan.done, 0);
+    await crashTab.crash();
+    await new Promise((r) => setTimeout(r, 400));
 
-  const tab5 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
-  assert.equal((await waitLeasePhase(tab5, 'ACTIVE')).subState, 'active');
-  const postCrash = await tab5.evalJs(`(() => {
-    const sl = window.ChronicleRuntime.getActiveSlot();
-    const v41 = window.PerpetualDuskV41.session.getSession();
-    return { heroName: sl?.heroName, rev: v41.rev, gold: v41.wallet.gold };
-  })()`);
-  assert.deepEqual(postCrash, { heroName: '真机单活先驱', rev: partial.rev, gold: partial.wallet.gold });
-  const retry = await tab5.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
-  assert.equal(retry.settledBatches, 3);
-  assert.equal(retry.remainingSec, 0);
-  assert.equal(await tab5.evalJs('window.PerpetualDuskV41.session.getSession().claimWatermark'), partial.claimWatermark + 3);
-  await activeTab.close();
-  return { tab5, preCrash, postCrash };
+    const recoveryTab = await crashBrowser.openTab(url, { width: 1280, height: 800, mobile: false });
+    assert.equal((await waitLeasePhase(recoveryTab, 'ACTIVE')).subState, 'active');
+    const postCrash = await recoveryTab.evalJs(`(() => {
+      const sl = window.ChronicleRuntime.getActiveSlot();
+      const v41 = window.PerpetualDuskV41.session.getSession();
+      return { heroName: sl?.heroName, rev: v41.rev, gold: v41.wallet.gold, waves: v41.offlinePlan?.waves, done: v41.offlinePlan?.done };
+    })()`);
+    assert.deepEqual(postCrash, { heroName: '真机崩溃先驱', rev: partial.rev, gold: partial.wallet.gold, waves: 3, done: 0 });
+    const retry = await recoveryTab.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
+    assert.equal(retry.ok, true);
+    assert.equal(retry.settledBatches, 3);
+    assert.equal(retry.remainingSec, 0);
+    const finalSnap = await recoveryTab.evalJs(`(() => {
+      const s = window.PerpetualDuskV41.session.getSession();
+      return { claimWatermark: s.claimWatermark, waves: s.offlinePlan?.waves, done: s.offlinePlan?.done };
+    })()`);
+    assert.deepEqual(finalSnap, { claimWatermark: partial.claimWatermark + 3, waves: 6, done: 1 });
+    await crashTab.close();
+    await recoveryTab.close();
+    return { preCrash, postCrash, finalSnap };
+  } finally {
+    await crashBrowser.close();
+    try { fs.rmSync(crashProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 }); } catch { /* ignore */ }
+  }
 }
 
 async function testMobileViewportAndSinglefile(browser, url, activeDesktopTab) {
@@ -286,8 +344,8 @@ try {
   const { tab2, created, tab2After } = await testMultiTabAndTakeover(browser, preview.url);
   const { tab3, before: offBefore, after: offAfter } = await testBackgroundOfflineResumeAndHandoff(browser, preview.url, tab2);
   const { activeTab, solo: bfSolo, competed: bfCompeted } = await testRealBfcacheSoloAndCompeted(browser, preview.url, away.url, tab3);
-  const { tab5, preCrash, postCrash } = await testHardCrashRecovery(browser, preview.url, activeTab);
-  const { mobMetrics, singlefile } = await testMobileViewportAndSinglefile(browser, preview.url, tab5);
+  const { preCrash, postCrash, finalSnap: crashFinal } = await testHardCrashRecovery(preview.url);
+  const { mobMetrics, singlefile } = await testMobileViewportAndSinglefile(browser, preview.url, activeTab);
 
   const summary = {
     browser: browser.version.product,
@@ -295,7 +353,7 @@ try {
     multiTab: { created, tab2After },
     offlineHandoff: { offBefore, offAfter },
     bfcache: { solo: bfSolo, competed: bfCompeted },
-    crashRecovery: { preCrash, postCrash },
+    crashRecovery: { preCrash, postCrash, crashFinal },
     mobile390: mobMetrics,
     singlefile,
   };
@@ -308,5 +366,5 @@ try {
   await browser.close();
   preview.close();
   away.close();
-  fs.rmSync(tmpProfile, { recursive: true, force: true, maxRetries: 5 });
+  try { fs.rmSync(tmpProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 }); } catch { /* ignore delayed handle release */ }
 }

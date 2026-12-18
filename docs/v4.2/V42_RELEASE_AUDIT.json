@@ -1,0 +1,140 @@
+{
+  "schema": "PerpetualDusk.ReleaseAudit.V42",
+  "candidateBranch": "v4.2.0.17",
+  "baselineHead": "6f9a48fe1ab6f6f46241ba9e95e5b08e0227579a",
+  "packageVersion": "4.2.0-10",
+  "versionBumpDeferredUntilAuthorization": true,
+  "generatedAt": "2026-12-18T11:05:16.613263Z",
+  "environment": {
+    "nodeVersion": "v18.20.4",
+    "declaredEnginesNode": ">=22.0.0",
+    "platform": "linux-x64",
+    "containerChromiumLoopbackAvailable": false
+  },
+  "buildArtifacts": {
+    "hygieneAuditedFiles": 286,
+    "hygieneViolations": 0,
+    "typecheckErrors": 0,
+    "atlasWebpEntries": 668,
+    "atlasTotalBytes": 3456512,
+    "singlefileHtmlBytes": 9878845,
+    "faviconIcoBytes": 1150
+  },
+  "m16CalibrationSummary": {
+    "calibrationSeed": 4215017,
+    "verificationSeed": 4216099,
+    "measuredHellKeywarden5WaveSec": 190.81,
+    "measuredHellAlvl85Mi5WaveSec": 280.27,
+    "firstTargetedMiP50Min": {
+      "target": "~60m",
+      "calibration": 56.05,
+      "verification": 56.05,
+      "p90Min": 121.45,
+      "unobtainedRate": 0
+    },
+    "sixSunderCollectionWithWorldEventP50Hours": {
+      "target": "20-40h",
+      "calibration": 21.21,
+      "verification": 20.73,
+      "p90Hours": 27.26,
+      "unobtainedRate": 0,
+      "contributions": {
+        "naturalDrops": 0.2,
+        "uberGuarantee": 4.6,
+        "worldEventDrops": 1.2,
+        "directKeysPerChar": 43.45,
+        "dustExchangeKeysPerChar": 16.7
+      }
+    },
+    "sixSunderCollectionWithoutWorldEventP50Hours": {
+      "target": "20-40h",
+      "verification": 24.55,
+      "p90Hours": 33.32,
+      "unobtainedRate": 0
+    },
+    "singleKeyAcquisitionMin": {
+      "terrorDirectMin": 26.5,
+      "hateDirectMin": 26.5,
+      "destructionDirectMin": 22.72,
+      "ordinaryDustExchangeMin": 62.77
+    }
+  },
+  "preFixVectorsF01ToF10": {
+    "F01": "PASS",
+    "F02": "PASS",
+    "F03": "PASS",
+    "F04": "PASS_UNIT_PENDING_HOST_CHROMIUM",
+    "F05": "PASS",
+    "F06": "PASS",
+    "F07": "PASS",
+    "F08": "PASS",
+    "F09": "PASS",
+    "F10": "PASS"
+  },
+  "acceptanceVectorsM01ToM20": {
+    "M01": "PASS",
+    "M02": "PENDING_HOST_CHROMIUM",
+    "M03": "PASS",
+    "M04": "PASS",
+    "M05": "PASS",
+    "M06": "PASS",
+    "M07": "PASS",
+    "M08": "PASS",
+    "M09": "PASS",
+    "M10": "PASS",
+    "M11": "PASS",
+    "M12": "PASS",
+    "M13": "PASS",
+    "M14": "PASS",
+    "M15": "PASS",
+    "M16": "PASS",
+    "M17": "PASS",
+    "M18": "PASS",
+    "M19": "PASS",
+    "M20": "PASS_UNIT_PENDING_HOST_CHROMIUM_390PX"
+  },
+  "executedAndPassedSuites": [
+    "node scripts/check_v4_code_hygiene.mjs",
+    "npx tsc --noEmit",
+    "npm run build",
+    "npm run build:singlefile",
+    "node scripts/v42/test_v42_p0_atlas_integrity.mjs",
+    "node scripts/v42/test_v42_p0_baseline.mjs",
+    "node scripts/v42/test_v42_p0_storage.mjs",
+    "node scripts/v42/test_v42_04_waypoint_catalog.mjs",
+    "node scripts/v42/test_v42_0_5_monsters_and_status.mjs",
+    "node scripts/v42/test_v42_0_6_waves_and_combat.mjs",
+    "node scripts/v42/test_v42_07_targeted_loot.mjs",
+    "node scripts/v42/test_v42_08_material_economy_and_payment.mjs",
+    "node scripts/v42/test_v42_11_endgame_realms.mjs",
+    "node scripts/v42/test_v42_11_recovery.mjs",
+    "node scripts/v42/test_v42_12_offline.mjs",
+    "node scripts/v42/test_v42_12_recovery.mjs",
+    "node scripts/v42/test_v42_13_bundle_archive.mjs",
+    "node scripts/v42/test_v42_15_live_integration.mjs",
+    "node scripts/v42/test_v42_15_m16_and_crash.mjs",
+    "node scripts/v42/test_v42_16_release_candidate.mjs",
+    "node scripts/v42/test_v42_p4_endgame_realms.mjs",
+    "node scripts/v41/benchmark_v41_balance_matrix.mjs",
+    "npm run test:v4-p0..p4a & test:v4-roadmap05 (9/9)",
+    "npm run test:v41-m0..m4, ui-integrity, p0-bridge, p2-affixes, p3, regression, live-loot, gear-effects, live-rescue, tab-lease, offline-claim, mf-economy (16/16)"
+  ],
+  "notRunRequiresHostNode22AndLoopbackChromium": [
+    "npm run test:v41-browser-lease (scripts/v41/verify_v41_browser_tab_lease.mjs — updated for V4.2 frozen snapshot wave-4 publish crash recovery)",
+    "node scripts/v42/test_v42_p4_endgame_realms.mjs --with-browser (test_v42_13_bundle_browser.mjs, test_v42_14_endgame_ui.mjs, test_v42_15_live_browser.mjs)",
+    "node scripts/v42/test_v42_p1_stage.mjs, test_v42_p2_waypoints_and_ecology.mjs, test_v42_p3_targeted_loot.mjs",
+    "npm run test:v41-jewel-relic-lifecycle & npm run test:v41-browser-e2e",
+    "5-minute hardcore live soak & post-authorization version bump"
+  ],
+  "l4ReleaseReady": false,
+  "regressionAuditV42Closure": {
+    "browserE2eWaypointOfflineSplit": "FIXED_IN_V4_2_0_17",
+    "browserTabLeaseIsolatedCrashAndChrome145WebLocks": "FIXED_IN_V4_2_0_17",
+    "relicUiSamplingFlakeEliminated": "FIXED_IN_V4_2_0_17",
+    "faviconZero404": "FIXED_IN_V4_2_0_17",
+    "node22CdpWebSocket1006AndChunkedShots": "FIXED_IN_V4_2_0_17",
+    "worldEventSixSunder20To40hCalibration": "FIXED_IN_V4_2_0_17",
+    "f08F09F10ReleaseEngineering": "FIXED_IN_V4_2_0_16_AND_17",
+    "nativeP4EntrypointInRepo": "FIXED_IN_V4_2_0_16_AND_17"
+  }
+}

@@ -15,6 +15,7 @@ const MIME = Object.freeze({
   '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.png': 'image/png',
@@ -22,13 +23,27 @@ const MIME = Object.freeze({
   '.ico': 'image/x-icon',
 });
 
+async function createCdpWebSocket(wsUrl) {
+  try {
+    const wsMod = await import('ws');
+    const WsCtor = wsMod.WebSocket || wsMod.default;
+    if (typeof WsCtor === 'function') return new WsCtor(wsUrl, { maxPayload: 128 * 1024 * 1024 });
+  } catch {
+    // Fall back to built-in global WebSocket when external `ws` is not installed.
+  }
+  return new WebSocket(wsUrl);
+}
+
 export function findLocalChromiumBinary() {
   const candidates = [
     process.env.CHROME_BIN,
+    process.env.CHROMIUM_BIN,
     path.join(os.homedir(), '.cache/ms-playwright/chromium-1223/chrome-linux/chrome'),
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
     '/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
   ].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -69,13 +84,22 @@ class CdpSession {
   }
 
   async connect() {
-    this.ws = new WebSocket(this.wsUrl);
+    this.ws = await createCdpWebSocket(this.wsUrl);
+    this.closedReason = null;
+    const rejectAllPending = (reason) => {
+      this.closedReason = this.closedReason || reason;
+      for (const { reject } of this.pending.values()) reject(new Error(this.closedReason));
+      this.pending.clear();
+    };
     await new Promise((resolve, reject) => {
       this.ws.addEventListener('open', resolve, { once: true });
       this.ws.addEventListener('error', (e) => reject(new Error(`CDP WS error: ${e.message || 'unknown'}`)), { once: true });
     });
+    this.ws.addEventListener('close', (ev) => rejectAllPending(`CDP WS closed (code=${ev?.code ?? 'unknown'})`));
+    this.ws.addEventListener('error', (ev) => rejectAllPending(`CDP WS error (${ev?.message || 'socket error'})`));
     this.ws.addEventListener('message', (ev) => {
-      const msg = JSON.parse(String(ev.data));
+      const raw = typeof ev.data === 'string' ? ev.data : Buffer.isBuffer(ev.data) ? ev.data.toString('utf8') : String(ev.data);
+      const msg = JSON.parse(raw);
       if (msg.id && this.pending.has(msg.id)) {
         const { resolve, reject } = this.pending.get(msg.id);
         this.pending.delete(msg.id);
@@ -88,10 +112,16 @@ class CdpSession {
   }
 
   send(method, params = {}) {
+    if (this.closedReason) return Promise.reject(new Error(this.closedReason));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }));
+      } catch (err) {
+        this.pending.delete(id);
+        reject(err);
+      }
     });
   }
 
@@ -144,6 +174,7 @@ async function startProfile(userDataDir) {
     '--no-sandbox',
     '--disable-gpu',
     '--disable-dev-shm-usage',
+    '--no-proxy-server',
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
     'about:blank',
@@ -206,7 +237,11 @@ async function startProfile(userDataDir) {
 
   async function shutdown() {
     await stop();
-    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5 });
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 });
+    } catch {
+      // Ignore delayed child-process handle release (ENOTEMPTY / EBUSY) on teardown.
+    }
   }
 
   return {

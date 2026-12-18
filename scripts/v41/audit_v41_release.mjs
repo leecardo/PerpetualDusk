@@ -9,6 +9,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getSafeGitHead, getSafeWorkingTreeDirty, resolvePackageVersionMeta } from './release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -44,11 +45,7 @@ const MANDATORY_STEPS = [
 ];
 
 function getGitHead() {
-  try {
-    return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
+  return getSafeGitHead(ROOT);
 }
 
 function runOneStep(step, pkgScripts) {
@@ -98,11 +95,13 @@ function main() {
   const pending = results.filter((r) => r.status === 'PENDING_MERGE').length;
   const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
 
+  const vMeta = resolvePackageVersionMeta(ROOT);
   const summary = {
-    version: 'v4.1.0.20',
+    version: vMeta.rawVersion,
+    displayVersion: vMeta.displayVersion,
     generatedAt: new Date().toISOString(),
     gitHead: getGitHead(),
-    workingTreeDirty: Boolean(execSync('git status --porcelain -- src scripts package.json package-lock.json', { cwd: ROOT, encoding: 'utf8' }).trim()),
+    workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
     nodeVersion: process.version,
     elapsedSec,
     totalChecks: results.length,
@@ -114,7 +113,9 @@ function main() {
     releaseNote: 'Automation only; manual sign-off and device coverage are not inferred from green gates.',
     results,
   };
-  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_RELEASE_AUDIT.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  const outPath = path.join(ROOT, vMeta.releaseAuditRelPath);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
 
   console.log(`\n[V4.1 Release Audit] passed=${passed}/${results.length}, failed=${failed}, pendingMerge=${pending}, elapsed=${elapsedSec}s, l4ReleaseReady=${summary.l4ReleaseReady}`);
   if (!reportOnly && (failed > 0 || pending > 0)) {

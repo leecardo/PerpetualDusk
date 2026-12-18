@@ -46,9 +46,10 @@ import { ALL_24_RUNES_V41 } from './runesV41.js';
 
 export * from './realmRewardsV42.js';
 
-export const NAMED_MI_BASE_POOL_CHANCE_V42 = 0.08 as const;
+export const NAMED_MI_BASE_POOL_CHANCE_V42 = 0.058 as const;
 export const MI_TARGET_LOCK_BRANCH_THRESHOLD_V42 = 0.85 as const;
 export const MI_SOFT_PITY_MAX_MULT_V42 = 4.5 as const;
+export const NATURAL_SUNDER_RELIC_WEIGHT_V42 = 0.05 as const;
 
 const DIFF_RANK_V42: Readonly<Record<DifficultyTierV4, number>> = Object.freeze({
   normal: 1, nightmare: 2, hell: 3, torment: 4,
@@ -71,7 +72,7 @@ function posMult(v?: number): number {
 export function computeMiSoftPityMultV42(missCount: number): number {
   const n = Math.max(0, Math.floor(Number.isFinite(missCount) ? missCount : 0));
   if (n === 0) return 1;
-  const raw = 1 + n * 0.05 + Math.max(0, n - 8) * 0.08;
+  const raw = 1 + n * 0.035 + Math.max(0, n - 10) * 0.075;
   return Math.min(MI_SOFT_PITY_MAX_MULT_V42, Math.round(raw * 10000) / 10000);
 }
 
@@ -289,9 +290,12 @@ function pickWeightedRelicDefV42(
   bias?: WaveLootContextV42['specialtyBias'],
 ): RelicCatalogDefinitionV41 {
   const filter = bias?.relicFilter;
-  if (!filter || filter === 'all') return pool[Math.min(pool.length - 1, Math.floor(sample01 * pool.length))];
-  const tilt = Math.max(3.5, posMult(bias?.relicWeightMult));
-  const weights = pool.map((def) => (matchesRelicFilterV42(def, filter) ? tilt : 1));
+  const hasTilt = Boolean(filter && filter !== 'all');
+  const tilt = hasTilt ? Math.max(3.5, posMult(bias?.relicWeightMult)) : 1;
+  const weights = pool.map((def) => {
+    const baseW = def.isSunderRelic ? NATURAL_SUNDER_RELIC_WEIGHT_V42 : 1;
+    return hasTilt && matchesRelicFilterV42(def, filter) ? baseW * tilt : baseW;
+  });
   const totalW = weights.reduce((a, w) => a + w, 0);
   let cur = sample01 * totalW;
   for (let i = 0; i < pool.length; i++) {

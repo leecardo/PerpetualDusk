@@ -1,3 +1,4 @@
+import { CLASS_LABELS_ZH_V41 } from './v41ItemFormatterZh';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
 import { channelText, pairEffect } from './masteryCopy';
@@ -210,16 +211,7 @@ function renderMechanicsAndWorkshopHtml(): string {
   </div>`;
 }
 
-const CLASS_LABELS_WIKI_ZH: Readonly<Record<string, string>> = {
-  c1_elementalist: '元素法师',
-  c2_necromancer: '死灵法师',
-  c3_astromancer: '星界术士',
-  c4_bloodsworn: '血誓战士',
-  c5_paladin: '圣辉骑士',
-  c6_assassin: '暮影刺客',
-  c7_ranger: '逐风游侠',
-  c8_druid: '荒野德鲁伊',
-};
+const CLASS_LABELS_WIKI_ZH: Readonly<Record<string, string>> = CLASS_LABELS_ZH_V41;
 
 function renderDualMasteryWikiHtml(): string {
   const secCards = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries

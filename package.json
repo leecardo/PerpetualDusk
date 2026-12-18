@@ -59,5 +59,8 @@
     "typescript": "^5.6.3",
     "vite": "^6.0.1",
     "vite-plugin-singlefile": "^2.0.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

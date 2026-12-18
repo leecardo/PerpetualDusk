@@ -52,16 +52,16 @@ export const ELEMENT_LABELS_ZH_V41: Readonly<Record<ElementV4, string>> = {
 
 const VEC6_NAMES_ZH = ['物理', '火焰', '冰冷', '闪电', '毒素', '秘法'] as const;
 
-const CLASS_LABELS_ZH_V41: Readonly<Record<ClassIdV4, string>> = {
+export const CLASS_LABELS_ZH_V41: Readonly<Record<ClassIdV4, string>> = Object.freeze({
   c1_elementalist: '元素法师',
-  c2_necromancer: '死灵术士',
+  c2_necromancer: '死灵法师',
   c3_astromancer: '星界术士',
   c4_bloodsworn: '血誓战士',
-  c5_paladin: '圣殿骑士',
-  c6_assassin: '暗影刺客',
+  c5_paladin: '圣辉骑士',
+  c6_assassin: '暮影刺客',
   c7_ranger: '逐风游侠',
   c8_druid: '荒野德鲁伊',
-};
+});
 
 const SLOT_SKILL_LABELS_ZH_V41: Readonly<Record<PrimarySlotIdV4, string>> = {
   T: '战术槽技能',

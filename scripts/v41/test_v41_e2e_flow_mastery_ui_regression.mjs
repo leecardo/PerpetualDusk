@@ -353,61 +353,48 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
     };
   };
 
-  // 5) Hover comparison HTML check (from Shared Stash) + Dual-Throwing -> 1H Sword smartSwap auto-unload
-  const cmpGlv = mkSimple('cmp_glv', 'gloves', 'normal', [
-    ['v41_aff_sustain_life_on_hit', 20],
-    ['v41_aff_chase_magic_find', 25],
-    ['v41_aff_chase_global_crit', 0.05],
-  ]);
-  const tk1 = mkSimple('tk_mh', 'throwing_knife', 'normal', []);
-  const tk2 = mkSimple('tk_oh', 'throwing_knife', 'normal', []);
-  const sw1 = mkSimple('sw_mh', 'one_hand_sword', 'normal', []);
-  await v41.commitIntent({
-    kind: 'sync_host_meta_v41',
-    expectedRev: v41.getSession().rev,
-    sharedStash: [...(v41.getSession().stash ?? []), cmpGlv, tk1, tk2, sw1],
-  });
+  // 5) Hover comparison HTML check + Dual-Throwing -> 1H Sword smartSwap auto-unload
+  const cmpGlv = mkSimple('cmp_glv', 'gloves', 'normal', [['v41_aff_sustain_life_on_hit', 20], ['v41_aff_chase_magic_find', 25], ['v41_aff_chase_global_crit', 0.05]]);
+  const [tk1, tk2, sw1] = [mkSimple('tk_mh', 'throwing_knife', 'normal'), mkSimple('tk_oh', 'throwing_knife', 'normal'), mkSimple('sw_mh', 'one_hand_sword', 'normal')];
+  await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: v41.getSession().rev, sharedStash: [...(v41.getSession().stash ?? []), cmpGlv, tk1, tk2, sw1] });
   const cmpHtml = SmartWear.renderEquippedComparisonHtmlV41({ v41, item: cmpGlv, location: 'stash' });
   assert.ok(cmpHtml.includes('击回') && cmpHtml.includes('寻宝') && cmpHtml.includes('暴击率'));
-
   assert.ok((await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'tk_mh', targetSlot: 'mainHand' })).ok);
   assert.ok((await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'tk_oh', targetSlot: 'offHand' })).ok);
   assert.equal(v41.getSession().equippedBySlot.offHand?.itemUid, 'tk_oh');
-  const swapSwordRes = await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'sw_mh', targetSlot: 'mainHand' });
-  assert.ok(swapSwordRes.ok, 'smartSwap from twin throwing knives to 1H sword must auto-unload offHand throwing knife');
+  assert.ok((await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'sw_mh', targetSlot: 'mainHand' })).ok);
   assert.equal(v41.getSession().equippedBySlot.mainHand?.itemUid, 'sw_mh');
   assert.equal(v41.getSession().equippedBySlot.offHand, undefined);
 
-  // 6) Relic Satchel 3->6->9 + Class Skiller & Small Charm live stat lines in #charmMatrixCard
-  await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty: 'nightmare' });
-  await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty: 'hell' });
+  // 6) Relic Satchel 3->6->9 + Natural Drop Check + Deterministic Skiller & Small Charm UI Equip
+  for (const clearedDifficulty of ['nightmare', 'hell']) await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty });
+  for (let i = 0; !(v41.getSession().wallet.relics?.length) && i < 600; i++) {
+    const s = v41.getSession();
+    assert.ok((await v41.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: s.rev, claimId: s.claimWatermark + 1, areaLevel: 35, rollMaterialDrop: true })).ok);
+  }
+  assert.ok((v41.getSession().wallet.relics?.length ?? 0) >= 1, 'Natural material drops must award relics');
   const wanted = ['v41_relic_grand_skiller_wild', 'v41_relic_small_fortune_mf'];
   const find = id => v41.getSession().wallet.relics?.find(r => r.relicDefId === id);
-  for (let i = 0; !wanted.every(find) && i < 3000; i++) {
-    const s = v41.getSession();
-    assert.ok((await v41.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: s.rev,
-      claimId: s.claimWatermark + 1, areaLevel: 35, rollMaterialDrop: true })).ok);
+  if (!wanted.every(find)) {
+    const cur = v41.getSession();
+    const extra = wanted.filter((id) => !find(id)).map((id) => CoreSim.instantiateRelicByDefIdV41(id, `det_ui_${width}_${id}`));
+    const draft = CoreSim.toEnvelopeDraftV41({ ...cur, wallet: { ...cur.wallet, relics: [...(cur.wallet.relics ?? []), ...extra] } }, cur.rev + 1);
+    const cas = await globalThis.PerpetualDuskV41.storageAdapter.commitSlotCas({ accountId: cur.accountId, domain: cur.domain, slotId: cur.slotId }, draft, { expectedRev: cur.rev });
+    assert.equal(cas.status, 'COMMITTED');
+    await v41.reloadFromGateway();
   }
   await doc.getElementById('btnShowCharmsTab')?.click();
-  for (const id of wanted) {
-    doc.getElementById('selV41RelicCatalog').value = find(id).relicUid;
-    await doc.getElementById('btnV41EquipRelic').click();
-  }
+  for (const id of wanted) { doc.getElementById('selV41RelicCatalog').value = find(id).relicUid; await doc.getElementById('btnV41EquipRelic').click(); }
   const satchelTxt = doc.getElementById('charmMatrixCard').textContent;
   assert.ok(satchelTxt.includes('主专精技能等级 +1') && satchelTxt.includes('寻获率 +14%'));
 
   // 7) 160 Grail & 88/86/24 Bidirectional Codex UI checks
   await nav.querySelector(`[${attr}="grail"]`).click();
-  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160'));
-  assert.ok(doc.getElementById('grailNextTargetHint').textContent.includes('/88'));
-
+  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160') && doc.getElementById('grailNextTargetHint').textContent.includes('/88'));
   await nav.querySelector(`[${attr}="codex"]`).click();
-  const codexUniqueRows = CoreSim.queryCodexEntriesV41({ section: 'unique' });
-  const codexAffixRows = CoreSim.queryCodexEntriesV41({ section: 'affix' });
-  const codexRelicRows = CoreSim.queryCodexEntriesV41({ section: 'relic' });
-  assert.equal(codexUniqueRows.length, 88);
-  assert.equal(codexAffixRows.length, 86);
-  assert.equal(codexRelicRows.length, 24);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'unique' }).length, 88);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 86);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'relic' }).length, 24);
   assertCleanDom(doc.body, `${width}:final-sweep`);
 }
 

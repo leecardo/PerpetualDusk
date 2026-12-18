@@ -11,19 +11,38 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
+async function createCdpWebSocket(wsUrl) {
+  try {
+    const wsMod = await import('ws');
+    const WsCtor = wsMod.WebSocket || wsMod.default;
+    if (typeof WsCtor === 'function') return new WsCtor(wsUrl, { maxPayload: 128 * 1024 * 1024 });
+  } catch {
+    // Fall back to built-in global WebSocket when external `ws` is not installed.
+  }
+  return new WebSocket(wsUrl);
+}
+
 export function findChromiumBinary() {
-  if (process.env.CHROMIUM_BIN && fs.existsSync(process.env.CHROMIUM_BIN)) return process.env.CHROMIUM_BIN;
+  for (const envBin of [process.env.CHROMIUM_BIN, process.env.CHROME_BIN]) {
+    if (envBin && fs.existsSync(envBin)) return envBin;
+  }
   const cacheRoot = path.join(os.homedir(), '.cache', 'ms-playwright');
   if (fs.existsSync(cacheRoot)) {
     const dirs = fs.readdirSync(cacheRoot).filter((d) => d.startsWith('chromium-')).sort().reverse();
     for (const d of dirs) {
-      for (const rel of ['chrome-linux/chrome', 'chrome-linux64/chrome']) {
+      for (const rel of ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium']) {
         const candidate = path.join(cacheRoot, d, rel);
         if (fs.existsSync(candidate)) return candidate;
       }
     }
   }
-  for (const bin of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {
+  for (const bin of [
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  ]) {
     if (fs.existsSync(bin)) return bin;
   }
   throw new Error('CHROMIUM_BINARY_NOT_FOUND');
@@ -76,7 +95,18 @@ class CdpClient {
     this.nextId = 1;
     this.pending = new Map();
     this.listeners = new Map();
-    ws.addEventListener('message', (ev) => this.handleMessage(String(ev.data)));
+    this.closedReason = null;
+    const rejectAllPending = (reason) => {
+      this.closedReason = this.closedReason || reason;
+      for (const { reject } of this.pending.values()) reject(new Error(this.closedReason));
+      this.pending.clear();
+    };
+    ws.addEventListener('message', (ev) => {
+      const raw = typeof ev.data === 'string' ? ev.data : Buffer.isBuffer(ev.data) ? ev.data.toString('utf8') : String(ev.data);
+      this.handleMessage(raw);
+    });
+    ws.addEventListener('close', (ev) => rejectAllPending(`CDP_WS_CLOSED:${ev?.code ?? 'unknown'}`));
+    ws.addEventListener('error', (ev) => rejectAllPending(`CDP_WS_ERROR:${ev?.message || 'socket_error'}`));
   }
 
   handleMessage(raw) {
@@ -95,11 +125,17 @@ class CdpClient {
   }
 
   send(method, params = {}, sessionId = undefined) {
+    if (this.closedReason) return Promise.reject(new Error(this.closedReason));
     const id = this.nextId++;
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify(payload));
+      try {
+        this.ws.send(JSON.stringify(payload));
+      } catch (err) {
+        this.pending.delete(id);
+        reject(err);
+      }
     });
   }
 
@@ -169,7 +205,7 @@ export async function launchChromiumCdp(userDataDir) {
   const args = [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
     '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`,
-    '--no-first-run', '--no-default-browser-check', 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--no-proxy-server', 'about:blank',
   ];
   const proc = spawn(chromeBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const wsUrl = await new Promise((resolve, reject) => {
@@ -189,7 +225,7 @@ export async function launchChromiumCdp(userDataDir) {
     });
   });
 
-  const ws = new WebSocket(wsUrl);
+  const ws = await createCdpWebSocket(wsUrl);
   await new Promise((resolve, reject) => {
     ws.addEventListener('open', resolve, { once: true });
     ws.addEventListener('error', reject, { once: true });
@@ -201,10 +237,12 @@ export async function launchChromiumCdp(userDataDir) {
     version,
     openTab: (url, viewport) => openCdpTab(cdp, url, viewport),
     async close() {
-      try { await cdp.send('Browser.close'); } catch { /* ignore */ }
+      try { await Promise.race([cdp.send('Browser.close'), new Promise((r) => setTimeout(r, 1200))]); } catch { /* ignore */ }
       try { ws.close(); } catch { /* ignore */ }
       if (proc.exitCode !== null || proc.signalCode !== null) return;
-      const timer = setTimeout(() => proc.kill('SIGKILL'), 5000);
+      try { proc.kill('SIGTERM'); } catch { /* ignore */ }
+      const timer = setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* ignore */ } }, 2500);
+      timer.unref?.();
       await new Promise(resolve => proc.once('exit', resolve));
       clearTimeout(timer);
     },

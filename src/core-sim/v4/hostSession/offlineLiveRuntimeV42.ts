@@ -70,9 +70,9 @@ function currentInputV42() {
 }
 export function beginLiveOfflineV42(nowMs: number): Promise<void> {
   if (away || preparing) return preparing ?? Promise.resolve();
-  away = true;
   if (!Number.isSafeInteger(nowMs) || Game.paused || !realmScopeV42() || hasLiveRealmV42() || realmRuntimeBusyV42() ||
       hasPendingOnlineWaveSettlementsV42() || cr.getActiveSlot()?._manualCampHold || Game.combat?.hero?.hp <= 0) return Promise.resolve();
+  away = true;
   const scope = realmScopeV42();
   const batchId = `departure:${scope}:${nowMs}`;
   const ctx = liveEconomyContextV42(batchId);

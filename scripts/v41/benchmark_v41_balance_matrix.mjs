@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.1.0.20 · Full-Class Balance Matrix & Quantitative Release Audit
+ * PerpetualDusk Dynamic Package Version · Full-Class Balance Matrix & Quantitative Release Audit
  * Executes:
  *  - 19-A: 360 Base Scenarios (18 primary masteries x 2 branches x 2 combat modes x 5 gear tiers) x 3 fixed seeds
  *  - 19-A: Independent Economy Output Benchmark (separated from combat DPS)
  *  - 19-B: 56 Directed Dual-Class + 8 Class Expertise, 3 Tactical Modes, Normal/NM/Hell + Hardcore, Live vs Offline
  *  - 19-C: Locked Acceptance Bounds Verification
- * Outputs docs/v4.1/V41_020_BALANCE_METRICS.json and docs/v4.1/V41_020_BALANCE_REPORT.md
+ * Outputs docs/v4.1/<DYNAMIC_VERSION>_BALANCE_METRICS.json and docs/v4.1/<DYNAMIC_VERSION>_BALANCE_REPORT.md
  */
 
 import { execSync } from 'node:child_process';
@@ -26,6 +26,7 @@ import {
   auditTacticalModes,
 } from './balance_extended_audits.mjs';
 import { formatBalanceMarkdownReport } from './balance_report_writer.mjs';
+import { getSafeGitHead, resolvePackageVersionMeta } from './release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -164,16 +165,12 @@ function evaluateBounds(scenarios, tierSummaries, extended) {
 }
 
 function getGitHead() {
-  try {
-    return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
+  return getSafeGitHead(ROOT);
 }
 
 function printConsoleSummary(report, baselineOnly) {
   const { meta, tierSummaries, extended, boundViolations } = report;
-  console.log(`[V4.1.0.20 Balance Matrix] ${meta.totalBaseScenarios} base scenarios x ${BALANCE_SEEDS.length} seeds + 19-B completed in ${meta.elapsedSec}s.`);
+  console.log(`[${meta.upperVersion || meta.version} Balance Matrix] ${meta.totalBaseScenarios} base scenarios x ${BALANCE_SEEDS.length} seeds + 19-B completed in ${meta.elapsedSec}s.`);
   for (const ts of tierSummaries) {
     console.log(`  [${ts.tier.padEnd(10)} ${ts.mode.padEnd(9)}] med=${ts.medianSec}s spread=${ts.ttkSpreadRatio}x (${ts.fastestRoute} ${ts.minSec}s .. ${ts.slowestRoute} ${ts.maxSec}s) medDPS=${ts.medianDps} maxIdle=${ts.maxIdlePct}% heroDeath=${ts.maxHeroDeathRate} mercSurv=${ts.avgMercSurvivalPct}%`);
   }
@@ -183,11 +180,11 @@ function printConsoleSummary(report, baselineOnly) {
   console.log(`  [19-B Live/Off] liveGold/h=${extended.liveVsOffline.liveStats.goldPerHour} off2hGold/h=${extended.liveVsOffline.offlineStats[0].goldPerHour} withinSampleRates=${extended.liveVsOffline.withinSampleRates}`);
 
   if (boundViolations.length > 0) {
-    console.warn(`[V4.1.0.20 Balance Bounds] ${boundViolations.length} violation(s):`);
+    console.warn(`[Dynamic Package Version Balance Bounds] ${boundViolations.length} violation(s):`);
     for (const v of boundViolations) console.warn('  - ' + v);
     if (!baselineOnly) process.exit(1);
   } else {
-    console.log('[V4.1.0.20 Balance Matrix GREEN] All 360 base scenarios + 19-B audits within locked bounds!');
+    console.log('[Dynamic Package Version Balance Matrix GREEN] All 360 base scenarios + 19-B audits within locked bounds!');
   }
 }
 
@@ -235,10 +232,16 @@ async function main() {
   const { bounds, boundViolations } = evaluateBounds(scenarios, tierSummaries, extended);
   const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
   const report = {
-    meta: {
-      version: 'v4.1.0.20', generatedAt: new Date().toISOString(), gitHead: getGitHead(),
-      nodeVersion: process.version, seeds: BALANCE_SEEDS, totalBaseScenarios: scenarios.length, elapsedSec,
-    },
+    meta: (() => {
+      const vMeta = resolvePackageVersionMeta(ROOT);
+      return {
+        version: vMeta.rawVersion, displayVersion: vMeta.displayVersion, upperVersion: vMeta.upperVersion,
+        metricsFileName: path.basename(vMeta.balanceMetricsRelPath),
+        reportRelPath: vMeta.balanceReportRelPath, metricsRelPath: vMeta.balanceMetricsRelPath,
+        generatedAt: new Date().toISOString(), gitHead: getGitHead(),
+        nodeVersion: process.version, seeds: BALANCE_SEEDS, totalBaseScenarios: scenarios.length, elapsedSec,
+      };
+    })(),
     bounds, boundViolations, tierSummaries, economyByTier, extended, scenarios,
     tuningNotes: [
       '- **8B 野性变形（超模收敛）**：修改 `src/core-sim/v4/hostSession/v4LiveSession.ts` 中 `clawBodyOverride` 基线曲线（由 `20 + 4.2*(lvl-1)` 调整为 `18 + 2.7*(lvl-1)` 并对 `clawBodyScale > 0.60` 施加平滑递减，保持 `CompiledLoadoutSnapshotV41.clawBodyScale` 与 M1/M2 黄金向量不变）。同种子对照：毕业装 `8B-R` 单首领 `0.84s (10815 DPS) -> 1.56s (5824 DPS)`、`8B-L` `1.05s (8826 DPS) -> 1.84s (4938 DPS)`、暗金 `8B-R` `1.19s (7760 DPS) -> 2.40s (3785 DPS)`。',
@@ -249,13 +252,16 @@ async function main() {
   };
 
   if (writeDocs) {
-    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_BALANCE_METRICS.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
-    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_BALANCE_REPORT.md'), formatBalanceMarkdownReport(report), 'utf8');
+    const mPath = path.join(ROOT, report.meta.metricsRelPath);
+    const rPath = path.join(ROOT, report.meta.reportRelPath);
+    fs.mkdirSync(path.dirname(mPath), { recursive: true });
+    fs.writeFileSync(mPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(rPath, formatBalanceMarkdownReport(report), 'utf8');
   }
   printConsoleSummary(report, baselineOnly);
 }
 
 main().catch((err) => {
-  console.error('[V4.1.0.20 Balance Matrix FAILED]', err);
+  console.error('[Dynamic Package Version Balance Matrix FAILED]', err);
   process.exit(1);
 });

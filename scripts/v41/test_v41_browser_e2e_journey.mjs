@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchChromiumBrowser, startStaticDistServer } from './cdp_browser_harness.mjs';
+import { resolvePackageVersionMeta } from './release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -214,27 +215,73 @@ async function runRescueAndPersistenceStages(cdp, stages) {
     assert.ok(res.goldAfter < res.goldBefore);
     return `手动喂药(${res.mercHpBefore}→${res.mercHpAfter}) + 买回复活扣款(${res.goldBefore}→${res.goldAfter})`;
   });
+}
 
-  await runStage(stages, '7. 离线挂机与单次领奖', async () => {
+async function runOfflineClaimStage(cdp, stages) {
+  await runStage(stages, '7. 离线挂机与单次领奖（未达资格拒绝 + 路点三轮解锁冻结结算）', async () => {
     const res = await cdp.evalAsync(`
       const cr = window.ChronicleRuntime;
       const v41 = window.getRegisteredV41SessionForHostV4() || window.PerpetualDuskV41.session;
-      const goldBefore = v41.getSession().wallet.gold;
+      const sl = cr.getActiveSlot();
+      window.Game.paused = true;
+      await window.waitForV41SettlementDrainV4();
+      // 7a) Waypoint mode without 3-round qualification / frozen snapshotV42 must reject bare unclaimed injection
+      cr.selectDirectWaypoint('wp_a1_crypt');
+      const goldUnqualBefore = v41.getSession().wallet.gold;
       cr.unclaimedOfflineSeconds = 3600;
-      const claimRes = await window.Stage8Runtime.claimRealOfflineRewards();
+      const unqualRes = await window.Stage8Runtime.claimRealOfflineRewards();
+      const unqualGoldDelta = v41.getSession().wallet.gold - goldUnqualBefore;
+      cr.unclaimedOfflineSeconds = 0;
+
+      // 7b) Complete 3 consecutive online 5-wave rounds (15 waves) on wp_a1_crypt to unlock waypoint offline eligibility
+      window.Game.paused = false;
+      window.Game.combat.hero.hp = window.Game.combat.hero.maxHp;
+      window.Game.combat.hero.mana = window.Game.combat.hero.maxMana;
+      const isUnlocked = () => Object.values(sl.waypointOfflineQualByKey || {}).some(q => q && q.status === 'unlocked');
+      for (let tick = 0; tick < 25000 && !isUnlocked(); tick++) {
+        const w = cr.v4Session.getLiveWorld();
+        w.hero.life = w.hero.maxLife;
+        w.hero.mana = w.hero.maxMana;
+        window.Game.combat.hero.hp = window.Game.combat.hero.maxHp;
+        for (const e of w.enemies || []) if (e.life > 60) e.life = 60;
+        for (const e of window.Game.combat.enemies || []) if (e.hp > 60) e.hp = 60;
+        window.stepSingleTick();
+        await window.waitForV41SettlementDrainV4();
+      }
+      if (!isUnlocked()) throw new Error('WAYPOINT_OFFLINE_QUALIFICATION_NOT_UNLOCKED');
+
+      // Freeze 1h snapshotV42 departure plan, seal duration & claim once, then verify duplicate manual claim is rejected
+      const goldBefore = v41.getSession().wallet.gold;
+      const wmBefore = v41.getSession().claimWatermark;
+      const depMs = Date.now() - 3600 * 1000;
+      await cr.beginOfflineInterval(depMs);
+      const frozenPending = Boolean(v41.getSession().offlinePlan?.snapshotV42?.durationPending);
+      await cr.accrueOfflineSecondsFromClockGap(depMs + 3600 * 1000);
+      const planAfter = v41.getSession().offlinePlan;
       const secondClaim = await window.Stage8Runtime.claimRealOfflineRewards();
       return {
-        claimed: claimRes?.claimed,
+        unqualClaimed: unqualRes?.claimed,
+        unqualError: unqualRes?.errorCode,
+        unqualGoldDelta,
+        frozenPending,
+        planDone: planAfter?.done,
+        planWaves: planAfter?.waves ?? 0,
+        wmDelta: v41.getSession().claimWatermark - wmBefore,
         secondClaimed: secondClaim?.claimed,
         unclaimedLeft: cr.getUnclaimedOfflineSeconds(),
         goldDelta: v41.getSession().wallet.gold - goldBefore,
       };
     `);
-    assert.equal(res.claimed, true, JSON.stringify(res));
+    assert.equal(res.unqualClaimed, false, JSON.stringify(res));
+    assert.equal(res.unqualError, 'FROZEN_OFFLINE_PLAN_REQUIRED', JSON.stringify(res));
+    assert.equal(res.unqualGoldDelta, 0, JSON.stringify(res));
+    assert.equal(res.frozenPending, true, JSON.stringify(res));
+    assert.equal(res.planDone, 1, JSON.stringify(res));
+    assert.ok(res.planWaves >= 5 && res.wmDelta === res.planWaves, JSON.stringify(res));
     assert.equal(res.secondClaimed, false, JSON.stringify(res));
     assert.equal(res.unclaimedLeft, 0);
     assert.ok(res.goldDelta > 0);
-    return `注入 1h 待领余额，离线统一入口单次领奖成功（金币 +${res.goldDelta}，二次领取被拒）`;
+    return `未达标路点拒绝(${res.unqualError}) + 15波解锁冻结 1h 结算 ${res.planWaves} 波（金币 +${res.goldDelta}，二次领取被拒）`;
   });
 }
 
@@ -319,6 +366,7 @@ async function runCoreJourneyStages(cdp, stages, label) {
   await runSetupStages(cdp, stages, label);
   await runGearAndCombatStages(cdp, stages);
   await runRescueAndPersistenceStages(cdp, stages);
+  await runOfflineClaimStage(cdp, stages);
   await runPersistenceStage(cdp, stages);
 }
 
@@ -380,7 +428,7 @@ async function runViewportJourney(origin, label, viewport) {
 
 function writeBrowserReport(results) {
   const lines = [
-    '# V4.1.0.20｜真实浏览器端到端全旅程验收报告',
+    `# ${resolvePackageVersionMeta(ROOT).upperVersion}｜真实浏览器端到端全旅程验收报告`,
     '',
     `> **生成时间**：${new Date().toISOString()} ｜ **运行时**：\`${results[0].browserVersion}\` / Node \`${process.version}\``,
     '> **测试方式**：启动真实本地 HTTP 服务托管 `dist/` 生产产物，驱动真实 Headless Chromium（独立用户目录、真实 IndexedDB / Web Locks / BroadcastChannel / Preact DOM），完整跑通桌面端 `1280×800` 与移动端 `390×844` 两套全旅程。',
@@ -402,7 +450,10 @@ function writeBrowserReport(results) {
     '- 以上真机与多端壳验收仍需在对应目标操作系统设备上按同套流程补跑，不得将 Linux Headless Chromium 结果等同于真机覆盖。',
     '',
   );
-  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_BROWSER_E2E_REPORT.md'), lines.join('\n'), 'utf8');
+  const vMeta = resolvePackageVersionMeta(ROOT);
+  const outPath = path.join(ROOT, vMeta.browserE2eReportRelPath);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, lines.join('\n'), 'utf8');
 }
 
 async function main() {

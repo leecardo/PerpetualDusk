@@ -268,14 +268,23 @@ function resolveRealmRelicDropV42(params: {
   }
 
   if (params.ctx.sourceKind === 'realm' && params.ctx.realmKind === 'world_dclone') {
-    const baseDefs: RelicCatalogDefinitionV41[] = [
+    // M16 calibration: World Event triggers every ~8 Hell cycles (+13%/cycle), so missing Sunder acts as a 2.5%
+    // bonus bucket rather than 6:1:1 dominating Chaos Tristram, keeping 6-Sunder P50 inside 20-40h with World Event.
+    const dcloneMissingSunderChance = 0.025;
+    const nonSunderDefs: RelicCatalogDefinitionV41[] = [
       ALL_RELIC_DEFINITIONS_V41.find((r) => r.relicDefId === 'v41_relic_grand_prismatic')!,
       pickClassSkillerRelicDefV42(params.classId),
-      ...missing.map((el) => ALL_6_SUNDER_RELICS_V41.find((s) => s.payload.sunderElement === el)!),
     ];
     const draw = drawFloat01V4(rng, 'lootAndForge');
     rng = draw.streams;
-    const def = baseDefs[Math.min(baseDefs.length - 1, Math.floor(draw.value * baseDefs.length))];
+    let def: RelicCatalogDefinitionV41;
+    if (missing.length > 0 && draw.value < dcloneMissingSunderChance) {
+      const idx = Math.min(missing.length - 1, Math.floor((draw.value / dcloneMissingSunderChance) * missing.length));
+      def = ALL_6_SUNDER_RELICS_V41.find((s) => s.payload.sunderElement === missing[idx])!;
+    } else {
+      const rem = missing.length > 0 ? (draw.value - dcloneMissingSunderChance) / (1 - dcloneMissingSunderChance) : draw.value;
+      def = nonSunderDefs[Math.min(nonSunderDefs.length - 1, Math.floor(rem * nonSunderDefs.length))];
+    }
     const relic = instantiateRelicByDefIdV41(def.relicDefId, uid);
     if (relic.isSunderRelic && relic.payload.sunderElement) {
       lootProgress = recordCollectedSunderElementV42(lootProgress, relic.payload.sunderElement);
