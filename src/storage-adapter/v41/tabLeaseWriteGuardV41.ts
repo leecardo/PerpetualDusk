@@ -102,6 +102,15 @@ export class TabLeaseOwnerScopeV41 {
     return false;
   }
 
+  /** CAS callers cannot borrow a concurrent task's ambient drain/final-save authority. */
+  public canCommitCas(context?: TabLeaseWriteContextV41): boolean {
+    if (this.phase !== 'SAVING') return this.canWrite(context);
+    if (this.revoked || context?.scope !== this) return false;
+    if (context.isFinalSave && this.finalSaveDepth > 0) return true;
+    return Boolean(context.drainTaskId && this.activeOps.has(context.drainTaskId) &&
+      this.activeDrainContextIds.has(context.drainTaskId));
+  }
+
   public registerOperation(label: string): TabLeaseOperationHandleV41 | null {
     if (this.revoked || (this.phase !== 'ACTIVE' && this.phase !== 'LOADING')) {
       return null;
@@ -285,7 +294,11 @@ export function createGuardedV41StorageAdapter(
       nextDraft: ChronicleEnvelopeDraftV41,
       options: V41CasCommitOptions,
     ): Promise<V41CasCommitResult> {
-      const res = await gate.trackWrite('v41.commitSlotCas', () => inner.commitSlotCas(coord, nextDraft, options));
+      const scope = gate.getActiveOwnerScope();
+      if (scope && !scope.canCommitCas(options.writeContext)) {
+        return { status: 'LEASE_CONTENTION', errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
+      }
+      const res = await gate.trackWrite('v41.commitSlotCas', () => inner.commitSlotCas(coord, nextDraft, options), options.writeContext);
       if (!res.allowed) {
         return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
       }

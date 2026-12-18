@@ -4,6 +4,7 @@
  */
 import type { ChronicleSaveEnvelopeV41, SaveDomainV4, TransactionReceiptV42 } from '../../core-sim/v4/contracts/index.js';
 import type { CrossIntentV42 } from './crossStoreV42.js';
+import type { TabLeaseWriteContextV41 } from './tabLeaseWriteGuardV41.js';
 
 export const V41_IDB_DATABASE_NAME = 'PerpetualDuskChronicleDB_v41' as const;
 export const V41_IDB_STORE_NAME = 'chronicle_slots_v41' as const;
@@ -38,6 +39,7 @@ export interface V41LoadSlotResult {
 
 export interface V41CasCommitOptions {
   readonly expectedRev: number;
+  readonly writeContext?: TabLeaseWriteContextV41;
   readonly faultAbortBeforePointerFlip?: boolean;
   readonly faultTruncateWrittenBank?: boolean;
   readonly faultQuotaExceeded?: boolean;
