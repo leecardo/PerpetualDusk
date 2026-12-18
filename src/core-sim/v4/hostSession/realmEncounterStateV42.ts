@@ -1,0 +1,86 @@
+/** V4.2.0.11 · Durable per-character encounters and full combat checkpoints. */
+import type { ChronicleSaveEnvelopeV41, ElementV4 } from '../contracts/index.js';
+import type { SimBattleWorldV4 } from '../runtime/frameStepper.js';
+import type { RealmWaveInputV42 } from './realmEncounterWavesV42.js';
+import type { FrozenRealmRewardV42 } from './realmEncounterRewardsV42.js';
+
+export interface RealmCombatCheckpointV42 {
+  readonly world: SimBattleWorldV4;
+  readonly combat: any;
+}
+
+export interface RealmEncounterV42 extends RealmWaveInputV42 {
+  readonly characterId: string;
+  readonly returnLocation: {
+    readonly currentNodeId: string;
+    readonly battleTrackMode: string;
+    readonly activeWaypointId: string | null;
+    readonly waypointWaveNumber: number;
+    readonly waypointCycleIndex: number;
+  };
+  readonly title: string;
+  readonly phase: 'active' | 'settling';
+  readonly checkpointNumber: number;
+  readonly checkpoint: RealmCombatCheckpointV42;
+  readonly frozenReward: FrozenRealmRewardV42 | null;
+  readonly firstUberVictory: boolean;
+}
+
+export interface RealmCharacterStateV42 {
+  readonly lastTerminal?: {
+    readonly runId: string;
+    readonly outcome: 'victory' | 'abandon' | 'defeat';
+    readonly returnLocation: RealmEncounterV42['returnLocation'];
+  };
+  readonly encounter: RealmEncounterV42 | null;
+  readonly victories: Partial<Record<RealmWaveInputV42['realmKind'], number>>;
+  readonly sunderEntitlement: { readonly id: string; readonly status: 'pending' | 'claimed' } | null;
+}
+
+export function cloneRealmDataV42<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}
+
+export function realmCharacterIdV42(env: ChronicleSaveEnvelopeV41): string {
+  return `${env.slotId}:${env.heroMeta.createdLogicalMs}`;
+}
+
+export function readRealmCharacterStateV42(realm: any, characterId: string): RealmCharacterStateV42 {
+  const state = realm?.realmCharactersV42?.[characterId];
+  return state ? cloneRealmDataV42(state) : { encounter: null, victories: {}, sunderEntitlement: null };
+}
+
+/** Snapshot the complete world/combat, not a recipe for respawning full-health enemies. */
+export function captureRealmCheckpointV42(world: SimBattleWorldV4, combat: any): RealmCombatCheckpointV42 {
+  if (!world || !Number.isSafeInteger(world.frame) || world.frame < 0 ||
+      !Number.isFinite(world.hero.life) || !Number.isFinite(world.hero.mana) ||
+      !Array.isArray(world.enemies) || !Array.isArray(combat?.enemies) || !combat.hero) {
+    throw new Error('INVALID_REALM_CHECKPOINT');
+  }
+  if (world.enemies.some((e) => !Number.isFinite(e.life) || e.life < 0) ||
+      combat.enemies.some((e: any) => !Number.isFinite(e.hp) || e.hp < 0)) throw new Error('INVALID_REALM_CHECKPOINT');
+  return cloneRealmDataV42({ world, combat });
+}
+
+export function restoreRealmCheckpointV42(encounter: RealmEncounterV42, world: SimBattleWorldV4, combat: any): void {
+  const snapshot = cloneRealmDataV42(encounter.checkpoint);
+  for (const key of Object.keys(world)) delete (world as any)[key];
+  for (const key of Object.keys(combat)) delete combat[key];
+  Object.assign(world, snapshot.world);
+  Object.assign(combat, snapshot.combat);
+}
+
+export function assertRealmCheckpointAdvanceV42(encounter: RealmEncounterV42, checkpoint: RealmCombatCheckpointV42): void {
+  if (checkpoint.world.frame < encounter.checkpoint.world.frame) throw new Error('STALE_REALM_CHECKPOINT');
+  const expected = encounter.checkpoint.world.enemies.map((e) => e.id).sort();
+  if (JSON.stringify(checkpoint.world.enemies.map((e) => e.id).sort()) !== JSON.stringify(expected) ||
+      JSON.stringify(checkpoint.combat.enemies.map((e: any) => e.id).sort()) !== JSON.stringify(expected)) {
+    throw new Error('REALM_WAVE_IDENTITY_MISMATCH');
+  }
+  if (checkpoint.combat.activeWaveV42?.waveId !== `${encounter.runId}:${encounter.waveNumber}`) throw new Error('REALM_WAVE_IDENTITY_MISMATCH');
+}
+
+export interface RealmClaimSelectionV42 {
+  readonly entitlementId: string;
+  readonly chosenElement?: ElementV4;
+}

@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.1.0.20 · Quantitative Balance Report Formatter (Markdown)
- * Generates docs/v4.1/V41_020_BALANCE_REPORT.md from the 360-scene matrix & 19-B audit JSON.
+ * PerpetualDusk Dynamic Package Version · Quantitative Balance Report Formatter (Markdown)
+ * Generates docs/v4.1/<DYNAMIC_VERSION>_BALANCE_REPORT.md from the 360-scene matrix & 19-B audit JSON.
  */
 
 function fmtPct(v) {
@@ -114,7 +114,7 @@ function buildExtendedSection(ext) {
 export function formatBalanceMarkdownReport(report) {
   const { meta, bounds, boundViolations, tierSummaries, scenarios, economyByTier, extended, tuningNotes } = report;
   const sections = [
-    '# V4.1.0.20｜全职业平衡矩阵与定量评测报告',
+    `# ${meta.upperVersion || String(meta.version || '').toUpperCase()}｜全职业平衡矩阵与定量评测报告`,
     '',
     `> **生成时间**：${meta.generatedAt} ｜ **基线提交**：\`${meta.gitHead}\` ｜ **Node**：\`${meta.nodeVersion}\``,
     `> **矩阵规模**：${meta.totalBaseScenarios} 基础场景（18 主专精 × 2 分支 × 2 战斗形态 × 5 装备档位）× ${meta.seeds.length} 固定种子（\`${meta.seeds.map((s) => '0x' + s.toString(16)).join(', ')}\`）= **${meta.totalBaseScenarios * meta.seeds.length} 次实战模拟**，耗时 **${meta.elapsedSec}s**。`,
@@ -158,7 +158,7 @@ export function formatBalanceMarkdownReport(report) {
     '',
     buildExtendedSection(extended),
     '',
-    '> 完整 360 场景 × 5 档位原始指标已同步归档至 [V41_020_BALANCE_METRICS.json](V41_020_BALANCE_METRICS.json)。',
+    `> 完整 360 场景 × 5 档位原始指标已同步归档至 [${meta.metricsFileName || 'BALANCE_METRICS.json'}](${meta.metricsFileName || 'BALANCE_METRICS.json'})。`,
     '',
   ];
   return sections.join('\n');

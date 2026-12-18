@@ -172,9 +172,18 @@ async function verifyArchiveExportWipeAndImport(mod) {
     ),
     activeSlotId: ChronicleRuntime.slots[0].slotId,
   };
-  const legacyCode = 'PD-CHRONICLE-V2-' + encodeBase64Utf8V4(JSON.stringify(legacyPayload));
-  assert.equal(await ChronicleRuntime.importArchiveString(legacyCode), true);
-  assert.equal(ChronicleRuntime.slots.length, 1);
+  // V4.2 F02 retires both V2 prefixes, even when the inner archive is well-formed.
+  const snapshot = () => structuredClone({
+    slots: ChronicleRuntime.slots, activeSlotId: ChronicleRuntime.activeSlotId,
+    realms: ChronicleRuntime.realms, itemsLedger: ChronicleRuntime.itemsLedger,
+  });
+  const before = snapshot();
+  for (const prefix of ['PD-CHRONICLE-V2-', 'D2CHRONICLE-V2-']) {
+    const legacyCode = prefix + encodeBase64Utf8V4(JSON.stringify(legacyPayload));
+    assert.equal(await ChronicleRuntime.importArchiveString(legacyCode), false);
+    assert.deepEqual(snapshot(), before);
+    assert.equal(Game.drawer.materials.gold, 7788);
+  }
 
   const routeEval = Stage8Runtime.evaluateSlotForRoute(ChronicleRuntime.getActiveSlot(), false);
   assert.ok(routeEval.estDps > 0 && routeEval.effTtk > 0);
@@ -194,7 +203,7 @@ async function runAcceptance() {
     await verifyCreationAndReload(mod, idbHost, idbBackend);
     await verifyArchiveExportWipeAndImport(mod);
     console.log(
-      '[V4 Browser E2E Acceptance GREEN] initStage7 + 9/9 Invariant Audit + Dual-Realm Character Creation + PerpetualDuskChronicleDB_v4 Reload Persistence + V4/V2 Archive Export/Wipe/Import ALL PASSED.',
+      '[V4 Browser E2E Acceptance GREEN] initStage7 + 9/9 Invariant Audit + Dual-Realm Character Creation + PerpetualDuskChronicleDB_v4 Reload Persistence + V4 Archive Export/Wipe/Import + V2 Rejection ALL PASSED.',
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

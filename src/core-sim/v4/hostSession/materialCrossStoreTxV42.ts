@@ -94,7 +94,7 @@ export interface EconomyTxBaseContextV42 {
   readonly config?: Partial<MaterialEconomyConfigV42>;
 }
 
-interface VerifiedStoresSnapshotV42 {
+export interface VerifiedStoresSnapshotV42 {
   readonly host: IStorageAdapter;
   readonly oldBundle: RollingBufferBundle;
   readonly envelope: ChronicleSaveEnvelopeV41;
@@ -132,7 +132,7 @@ function resolveHostSlotAndRealmKey(
   return { slot, realmKey: `${slot.realm}:${slot.seasonId || 'standard'}` };
 }
 
-async function loadAndVerifyStoresV42(
+export async function loadAndVerifyStoresV42(
   ctx: EconomyTxBaseContextV42,
   allowHostSyncMismatch = false,
 ): Promise<VerifiedStoresSnapshotV42> {
@@ -196,7 +196,7 @@ function applyWalletChangesV42(
   return { ...wallet, gold, arcaneDust, worldstoneEmbers };
 }
 
-function buildPreparedTxV42(params: {
+export function buildPreparedTxV42(params: {
   readonly cr: EconomyHostHandleV42;
   readonly snap: VerifiedStoresSnapshotV42;
   readonly runOrBatchId: string;
@@ -284,7 +284,7 @@ function syncHostHandleFromBundleV42(cr: EconomyHostHandleV42, bundle: RollingBu
   cr.activeBufferTag = bundle.bufferTag === 'A' ? 'B' : 'A';
 }
 
-async function checkExistingReceiptV42(
+export async function checkExistingReceiptV42(
   ctx: EconomyTxBaseContextV42,
   snap: VerifiedStoresSnapshotV42,
   transactionId: string,
@@ -306,7 +306,7 @@ async function checkExistingReceiptV42(
   };
 }
 
-async function commitPreparedEconomyTxLockedV42(
+export async function commitPreparedEconomyTxLockedV42(
   ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid'>,
   prepared: PreparedEconomyCrossStoreTxV42,
 ): Promise<CommittedEconomyTxResultV42> {

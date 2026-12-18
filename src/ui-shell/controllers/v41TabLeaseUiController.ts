@@ -19,6 +19,7 @@ import {
 } from '../../core-sim';
 import { RealSoundFx } from '../../render-stage/audio/soundFx';
 import { RealStageBridge } from '../../render-stage/stageBridge';
+import { beginSessionWriteV42 } from '../../storage-adapter/v41/sessionWriteOperationV42';
 import {
   TabLeaseCoordinatorV41,
   TabLeaseWriteGateV41,
@@ -40,6 +41,7 @@ const RESUME_INTENT_SESSION_KEY = 'pd_v41_tab_lease_resume_intent';
 
 let _activeCoordinator: TabLeaseCoordinatorV41 | null = null;
 let _activeWriteGate: TabLeaseWriteGateV41 | null = null;
+export function beginActiveSessionWriteV42() { return _activeWriteGate ? beginSessionWriteV42(_activeWriteGate) : undefined; }
 let _clocksPermitted = false;
 let _overlayBlocking = false;
 let _preHandoffPaused = false;
@@ -198,12 +200,6 @@ export async function runSafeHandoffDrainAndSaveV41(
         reason: 'STORAGE_UNRELIABLE',
         message: '持久化后端不可用（仅内存回退），拒绝宣布交接成功。',
       };
-    }
-    if (!_preHandoffPaused && ChronicleRuntime.initialized && ChronicleRuntime.hasActiveCharacter?.()) {
-      const prevPaused = Game.paused;
-      Game.paused = false;
-      ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
-      Game.paused = prevPaused;
     }
     // Capture & verify host rolling save (must succeed with boolean true).
     const hostSaved = await ChronicleRuntime.flushToIdb(true, { isFinalSave: true });

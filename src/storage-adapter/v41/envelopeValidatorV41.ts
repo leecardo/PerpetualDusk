@@ -13,6 +13,7 @@ import {
   type SocketSlotStateV41,
 } from '../../core-sim/v4/contracts/index.js';
 import { V41_ENVELOPE_MAGIC, V41_SCHEMA_VERSION, type ChronicleEnvelopeDraftV41, type V41SlotCoordinate } from './typesV41.js';
+import { validateOfflineSnapshotV42 } from '../../core-sim/v4/contracts/offlineV42.js';
 
 export interface EnvelopeValidationOutcomeV41 {
   readonly ok: boolean;
@@ -242,6 +243,11 @@ export function validateEnvelopeStructureV41(
       ![d.lootProgress.normalUniqueMissCount, d.lootProgress.highRuneMissCount].every(isNonNegSafeInt)) return { ok: false, errorCode: 'INVALID_BUILD_OR_LEDGER' };
   if (d.offlinePlan && (!isPlainObj(d.offlinePlan) || ![d.offlinePlan.firstClaimId, d.offlinePlan.seconds, d.offlinePlan.batches,
       d.offlinePlan.done, d.offlinePlan.areaLevel, d.offlinePlan.frames].every(isNonNegSafeInt))) return { ok: false, errorCode: 'INVALID_OFFLINE_PLAN' };
+  if (d.offlinePlan?.snapshotV42 && (!validateOfflineSnapshotV42(d.offlinePlan.snapshotV42) ||
+      d.offlinePlan.snapshotV42.accountId !== d.accountId || d.offlinePlan.snapshotV42.domain !== d.domain ||
+      d.offlinePlan.snapshotV42.slotId !== d.slotId ||
+      d.offlinePlan.snapshotV42.characterId !== `${d.slotId}:${d.heroMeta.createdLogicalMs}` ||
+      d.offlinePlan.snapshotV42.consumedTicks > d.offlinePlan.seconds * 25)) return { ok: false, errorCode: 'INVALID_OFFLINE_SNAPSHOT' };
 
   const seenUids = new Set<string>();
   const walletErr = validateWalletV41(d.wallet, seenUids);

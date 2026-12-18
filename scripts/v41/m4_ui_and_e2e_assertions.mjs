@@ -357,7 +357,7 @@ export async function verifyDistStaticHttpZero404(rootDir) {
   try {
     const indexHtml = await (await fetch(`${origin}/`)).text();
     const refs = new Set(['/manifest.webmanifest']);
-    for (const m of indexHtml.matchAll(/(?:href|src)="\.?\/?([^"]+)"/g)) refs.add('/' + m[1].replace(/^\.?\//, ''));
+    for (const m of indexHtml.matchAll(/(?:href|src)="\.?\/?([^"]+)"/g)) if (!m[1].startsWith('data:')) refs.add('/' + m[1].replace(/^\.?\//, ''));
     const cssRes = await fetch(`${origin}/assets/app.css`);
     if (cssRes.ok) {
       for (const m of (await cssRes.text()).matchAll(/url\(["']?\.?\/?([^)"']+\.woff2)["']?\)/g)) {
@@ -371,6 +371,7 @@ export async function verifyDistStaticHttpZero404(rootDir) {
     assert.equal(statuses.filter((s) => s.status >= 400).length, 0);
     return { checkedUrls: refs.size, zero404: true };
   } finally {
+    server.closeAllConnections?.();
     server.close();
   }
 }

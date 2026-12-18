@@ -54,7 +54,8 @@ export async function verifyLargeStashProgressiveUiAndCapacity(mod, doc, width) 
     assert.equal(core.ChronicleRuntime.getActiveSlot()._manualCampHold, true);
     assert.equal(core.ChronicleRuntime.getActiveSlot().xp, xp);
     core.ChronicleRuntime.lastLiveHeartbeatAtMs = Date.now() - 7200000;
-    assert.equal(core.ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now()), 0);
+    await core.ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
+    assert.equal(core.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0);
     assert.equal(core.Stage8Runtime.executeParallelMonteCarlo(7200, true, false).claimed, false);
     core.settleOfflineSecondsIntoV41V4(7200);
     assert.equal(core.simulateOfflineTwoHours().clearWaves, 0);

@@ -3,6 +3,7 @@
  */
 
 import { applyIntentV42, readReceiptV42, type CrossIntentV42 } from './crossStoreV42.js';
+import { readArchiveSnapshotV42 } from './archiveSnapshotV42.js';
 import { decodeArchiveCodeToEnvelopeV41, encodeEnvelopeToArchiveCodeV41 } from './archiveCodecV41.js';
 import {
   evaluateBackupRestoreV41,
@@ -64,6 +65,7 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
   public readonly adapterKind = 'memory' as const;
   private readonly store = new Map<string, DualBankSlotRecordV41>();
 
+  public async readArchiveSnapshot() { return readArchiveSnapshotV42(this.store); }
   public async readReceipt(id: string) { return readReceiptV42(this.store, id); }
   public async applyIntent(intent: CrossIntentV42, publish: boolean, valid: () => boolean) {
     return applyIntentV42(this.store, intent, publish, valid);
@@ -259,6 +261,10 @@ export function createSimulatedIdbHostV41(): {
 export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
   public readonly adapterKind = 'indexeddb' as const;
   private readonly backend: MinimalIdbBackendV41;
+
+  public readArchiveSnapshot() {
+    return this.backend.runRead(V41_IDB_STORE_NAME, map => readArchiveSnapshotV42(map));
+  }
 
   public readReceipt(id: string) {
     return this.backend.runRead(V41_IDB_STORE_NAME, map => readReceiptV42(map, id));

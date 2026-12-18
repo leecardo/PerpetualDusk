@@ -88,10 +88,12 @@ function stepTacticalPotionsV4(c: any, postureNow: string): void {
 
 function stepTacticalEscapeV4(c: any, chronicle: any, sl: any): boolean {
   const gambits = Array.isArray(Game.gambits) ? Game.gambits : [];
+  if (c.activeWaveV42?.lootContextV42?.sourceKind === 'realm') return false;
   const evacRule = gambits.find((g: any) => g && g.kind === 'evacuate');
   if (evacRule && evacRule.enabled !== false && c.hero.hp > 0 && c.belt.heal <= 0 && c.belt.rejuv <= 0) {
     const eRatio = Math.max(10, Math.min(55, Number(evacRule.threshold || 25))) / 100;
     if (c.hero.hp <= c.hero.maxHp * eRatio) {
+      chronicle.invalidateOfflineQualification?.('retreat');
       sl.currentNodeId = 'd0_camp';
       sl.battleTrackMode = 'expedition';
       sl._manualCampHold = true;
@@ -326,7 +328,8 @@ function applyEnemyHitToHeroV42(
   w: SimBattleWorldV4 | undefined,
   statusCtx: CounterStatusCtxV42,
 ): void {
-  const dmg = incomingDamage(e, heroSt, postureTakenMult, brDr, statusCtx.heroMods, statusCtx.auras);
+  const dmg = e.percentStrikeV42 ? Math.max(1, c.hero.maxHp * e.percentStrikeV42)
+    : incomingDamage(e, heroSt, postureTakenMult, brDr, statusCtx.heroMods, statusCtx.auras);
   const hit = applyV41HeroIncomingHitDefenseV4(
     c, defense, dmg, w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0),
     w ?? c,
@@ -396,6 +399,8 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   }
   if (stepTacticalEscapeV4(c, chronicle, sl)) return true;
   if (c.hero.hp <= 0) {
+    if (c.activeWaveV42?.lootContextV42?.sourceKind === 'realm') return true;
+    chronicle.invalidateOfflineQualification?.('defeat');
     if (sl.realm === 'hardcore') {
       chronicle.settleDefeat(alive[0]?.name || '深渊敌群');
       return true;

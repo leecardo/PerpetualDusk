@@ -9,6 +9,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getSafeGitHead, getSafeWorkingTreeDirty, resolvePackageVersionMeta } from './release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -16,7 +17,6 @@ const ROOT = path.resolve(__dirname, '../..');
 const MANDATORY_STEPS = [
   { id: 'typecheck', cmd: 'npm run typecheck', source: 'core' },
   { id: 'hygiene', cmd: 'npm run check:v4-hygiene', source: 'core' },
-  { id: 'build_web', cmd: 'npm run build', source: 'core' },
   { id: 'build_singlefile', cmd: 'npm run build:singlefile', source: 'core' },
   { id: 'v4_p3a', cmd: 'npm run test:v4-p3a', source: 'v4' },
   { id: 'v4_roadmap05', cmd: 'npm run test:v4-roadmap05', source: 'v4.1.0.17' },
@@ -26,6 +26,8 @@ const MANDATORY_STEPS = [
   { id: 'v41_m2', cmd: 'npm run test:v41-m2', source: 'v4.1' },
   { id: 'v41_m3', cmd: 'npm run test:v41-m3', source: 'v4.1' },
   { id: 'v41_m4', cmd: 'npm run test:v41-m4', source: 'v4.1' },
+  // M4 builds the standalone esbuild target. Restore the Vite web build for browser journeys.
+  { id: 'build_web', cmd: 'npm run build', source: 'core' },
   { id: 'v41_p0_bridge', cmd: 'npm run test:v41-p0-bridge', source: 'v4.1' },
   { id: 'v41_p2_affixes', cmd: 'npm run test:v41-p2-affixes', source: 'v4.1' },
   { id: 'v41_p3_uniques_relics_merc', cmd: 'npm run test:v41-p3-uniques-relics-merc', source: 'v4.1' },
@@ -44,11 +46,7 @@ const MANDATORY_STEPS = [
 ];
 
 function getGitHead() {
-  try {
-    return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
+  return getSafeGitHead(ROOT);
 }
 
 function runOneStep(step, pkgScripts) {
@@ -67,7 +65,8 @@ function runOneStep(step, pkgScripts) {
     execSync(step.cmd, { cwd: ROOT, stdio: 'pipe', encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
     return { id: step.id, source: step.source, cmd: step.cmd, status: 'PASS', durationMs: Math.round(performance.now() - t0) };
   } catch (err) {
-    const tail = String(err.stderr || err.stdout || err.message || '').trim().split('\n').slice(-4).join(' | ');
+    const lines = String(err.stderr || err.stdout || err.message || '').trim().split('\n');
+    const tail = [lines.find((line) => /error|failed|assertion/i.test(line)), ...lines.slice(-4)].filter(Boolean).join(' | ');
     return {
       id: step.id,
       source: step.source,
@@ -98,11 +97,13 @@ function main() {
   const pending = results.filter((r) => r.status === 'PENDING_MERGE').length;
   const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
 
+  const vMeta = resolvePackageVersionMeta(ROOT);
   const summary = {
-    version: 'v4.1.0.20',
+    version: vMeta.rawVersion,
+    displayVersion: vMeta.displayVersion,
     generatedAt: new Date().toISOString(),
     gitHead: getGitHead(),
-    workingTreeDirty: Boolean(execSync('git status --porcelain -- src scripts package.json package-lock.json', { cwd: ROOT, encoding: 'utf8' }).trim()),
+    workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
     nodeVersion: process.version,
     elapsedSec,
     totalChecks: results.length,
@@ -114,7 +115,9 @@ function main() {
     releaseNote: 'Automation only; manual sign-off and device coverage are not inferred from green gates.',
     results,
   };
-  fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_020_RELEASE_AUDIT.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  const outPath = path.join(ROOT, vMeta.releaseAuditRelPath);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
 
   console.log(`\n[V4.1 Release Audit] passed=${passed}/${results.length}, failed=${failed}, pendingMerge=${pending}, elapsed=${elapsedSec}s, l4ReleaseReady=${summary.l4ReleaseReady}`);
   if (!reportOnly && (failed > 0 || pending > 0)) {

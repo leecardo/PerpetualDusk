@@ -4,8 +4,19 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { findLocalChromiumBinary } from './v41/cdp_browser_harness.mjs';
 
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+let chromium;
+if (process.env.PLAYWRIGHT_MODULE && process.env.PLAYWRIGHT_MODULE.trim().length > 0) {
+  ({ chromium } = await import(pathToFileURL(path.resolve(process.env.PLAYWRIGHT_MODULE.trim())).href));
+} else {
+  try {
+    ({ chromium } = await import('playwright'));
+  } catch {
+    console.error('Playwright runtime not found. Usage: PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node scripts/test_fonts.mjs');
+    process.exit(1);
+  }
+}
 const root = path.resolve('dist');
 const server = http.createServer((req, res) => {
   const target = path.resolve(root, '.' + decodeURIComponent(req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0]));
@@ -26,7 +37,15 @@ async function expectLoaded(page, specification, text) {
 }
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ headless: true });
+let browser;
+try {
+  const executablePath = process.env.CHROME_BIN || process.env.CHROMIUM_BIN ||
+    (fs.existsSync(chromium.executablePath()) ? undefined : findLocalChromiumBinary());
+  browser = await chromium.launch({ headless: true, executablePath, args: ['--no-proxy-server'] });
+} catch (error) {
+  server.close();
+  throw error;
+}
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -49,7 +68,12 @@ try {
   await expectLoaded(page, '12px "PD Pixel SC"', '永暮');
   await expectLoaded(page, '12px "PD Pixel Mono SC"', '12345');
   assert.deepEqual(errors, []);
-  for (const filename of (process.argv.length > 2 ? process.argv.slice(2) : ['index.html', 'd2_roguelike_idle.html'])) {
+  const files = process.argv.length > 2 ? process.argv.slice(2) : ['index.html'];
+  if (process.argv.length === 2 && fs.existsSync('dist-singlefile/d2_roguelike_idle.html') &&
+      !fs.readFileSync('dist-singlefile/index.html', 'utf8').includes('<script type="module"')) {
+    files.push('d2_roguelike_idle.html');
+  }
+  for (const filename of files) {
     const html = fs.readFileSync(path.resolve('dist-singlefile', filename), 'utf8');
     assert(html.includes('data:font/woff2') || html.includes('data:application/font-woff2'));
     assert(html.includes('OPEN FONT LICENSE'), `${filename}: embedded license missing`);

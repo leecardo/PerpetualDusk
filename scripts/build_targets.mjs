@@ -2,7 +2,7 @@
 /**
  * Standalone Dual-Target Compiler (`scripts/build_targets.mjs`)
  * Compiles the 4-layer TypeScript + Preact TSX source (`src/main.ts` + `src/ui-shell/components/*.tsx`):
- *   --target=web         -> Standard multi-file `dist/` with split JS/CSS + 190 native binary `.webp` files (0 Base64 bloat!)
+ *   --target=web         -> Standard multi-file `dist/` with split JS/CSS + dynamic `spriteAtlasMeta.json` `.webp` files (0 Base64 bloat!)
  *   --target=singlefile  -> Single standalone `dist-singlefile/d2_roguelike_idle.html` (with SSR `<AppShell />` + inlined WebP)
  *   --target=all         -> Builds BOTH targets!
  */
@@ -17,6 +17,10 @@ import tailwindcss from 'tailwindcss';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const req = createRequire(import.meta.url);
+function countAtlasWebpEntries() {
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/render-stage/assets/spriteAtlasMeta.json'), 'utf8'));
+  return Object.values(meta).reduce((sum, bank) => sum + Object.keys(bank || {}).length, 0);
+}
 
 async function compileTailwind(css, from) {
   return (await postcss([tailwindcss(path.join(ROOT, 'tailwind.config.cjs'))]).process(css, { from })).css;
@@ -115,7 +119,7 @@ async function buildStandardWebTarget() {
   fs.rmSync(distDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(distDir, 'assets'), { recursive: true });
 
-  // Copy public/ (manifest + 190 native binary .webp assets)
+  // Copy public/ (manifest + native binary .webp assets)
   copyDirRecursive(path.join(ROOT, 'public'), distDir);
 
   await esbuild.build({
@@ -140,6 +144,7 @@ async function buildStandardWebTarget() {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>永暮（PerpetualDusk）：哥特奇幻肉鸽放置纪元</title>
+  <link rel="icon" type="image/x-icon" href="data:image/x-icon;base64,AAABAAEAEBAAAAEAIABoBAAAFgAAACgAAAAQAAAAIAAAAAEAIAAAAAAAQAQAAAAAAAAAAAAAAAAAAAAAAAAOERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/wZ32f8Gd9n/BnfZ/xQYHv8UGB7/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/yS/+/8kv/v/BnfZ/wZ32f8Gd9n/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8Gd9n/BnfZ/yS/+/8kv/v/JL/7/yS/+/8Gd9n/BnfZ/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8Gd9n/BnfZ/yS/+/8kv/v/JL/7/yS/+/8kv/v/JL/7/wZ32f8Gd9n/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/BnfZ/wZ32f8kv/v/JL/7/yS/+/8kv/v/JL/7/yS/+/8Gd9n/BnfZ/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8Gd9n/BnfZ/yS/+/8kv/v/JL/7/yS/+/8Gd9n/BnfZ/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8UGB7/BnfZ/wZ32f8Gd9n/JL/7/yS/+/8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/FBge/xQYHv8Gd9n/BnfZ/wZ32f8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8UGB7/FBge/xQYHv8Gd9n/BnfZ/wZ32f8Gd9n/FBge/xQYHv8UGB7/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./assets/app.css" />
 </head>
@@ -152,7 +157,8 @@ async function buildStandardWebTarget() {
   fs.writeFileSync(path.join(distDir, 'index.html'), webIndexHtml, 'utf8');
   const jsSizeKb = (fs.statSync(path.join(distDir, 'assets/app.js')).size / 1024).toFixed(1);
   const cssSizeKb = (fs.statSync(path.join(distDir, 'assets/app.css')).size / 1024).toFixed(1);
-  console.log(`[Build:Web] Built multi-file dist/ -> assets/app.js (${jsSizeKb} KB, 0 Base64!) + assets/app.css (${cssSizeKb} KB) + 190 binary .webp files`);
+  const webpCount = countAtlasWebpEntries();
+  console.log(`[Build:Web] Built multi-file dist/ -> assets/app.js (${jsSizeKb} KB, 0 Base64!) + assets/app.css (${cssSizeKb} KB) + ${webpCount} binary .webp files`);
 }
 
 async function buildSingleFileTarget() {
@@ -186,6 +192,7 @@ async function buildSingleFileTarget() {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>永暮（PerpetualDusk）：哥特奇幻肉鸽放置纪元</title>
+  <link rel="icon" type="image/x-icon" href="data:image/x-icon;base64,AAABAAEAEBAAAAEAIABoBAAAFgAAACgAAAAQAAAAIAAAAAEAIAAAAAAAQAQAAAAAAAAAAAAAAAAAAAAAAAAOERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/wZ32f8Gd9n/BnfZ/xQYHv8UGB7/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/yS/+/8kv/v/BnfZ/wZ32f8Gd9n/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8Gd9n/BnfZ/yS/+/8kv/v/JL/7/yS/+/8Gd9n/BnfZ/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8Gd9n/BnfZ/yS/+/8kv/v/JL/7/yS/+/8kv/v/JL/7/wZ32f8Gd9n/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/BnfZ/wZ32f8kv/v/JL/7/yS/+/8kv/v/JL/7/yS/+/8Gd9n/BnfZ/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8Gd9n/BnfZ/yS/+/8kv/v/JL/7/yS/+/8Gd9n/BnfZ/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8UGB7/BnfZ/wZ32f8Gd9n/JL/7/yS/+/8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/FBge/xQYHv8Gd9n/BnfZ/wZ32f8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/BnfZ/wZ32f8UGB7/FBge/xQYHv8UGB7/FBge/w4RFP8OERT/FBge/xQYHv8UGB7/FBge/xQYHv8Gd9n/BnfZ/wZ32f8Gd9n/FBge/xQYHv8UGB7/FBge/xQYHv8OERT/DhEU/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/wZ32f8Gd9n/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/DhEU/w4RFP8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/xQYHv8UGB7/FBge/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/DhEU/w4RFP8OERT/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==" />
   <style>
 ${cssFile ? await compileTailwind(cssFile.text, path.join(ROOT, 'src/ui-shell/styles/gothicTheme.css')) : ''}
   </style>

@@ -20,6 +20,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runV4HygieneAudit, stripStringsAndComments } from '../check_v4_code_hygiene.mjs';
+import { reportPath, resolvePackageVersionMeta } from './release_version_meta.mjs';
 import { runShardC1 } from '../v4/audit_matrix_c1.mjs';
 import { runShardC2 } from '../v4/audit_matrix_c2.mjs';
 import { runShardC3 } from '../v4/audit_matrix_c3.mjs';
@@ -261,7 +262,7 @@ async function main() {
 
     const report = {
       engineVersion: '4.1.0',
-      appVersion: '2.0.0-v102',
+      appVersion: resolvePackageVersionMeta(ROOT).rawVersion,
       hygieneFilesChecked: hygiene.checkedFiles,
       hygieneViolations: 0,
       retiredLegacyModules: retired.retiredFiles,
@@ -279,7 +280,7 @@ async function main() {
       v41SingleCoreThroughput: perf,
       uiCutoverClosure: { ...uiClosure, ...httpCheck },
     };
-    fs.writeFileSync(path.join(ROOT, 'docs/v4.1/V41_M4_RELEASE_AUDIT.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(reportPath('M4_RELEASE_AUDIT.json', ROOT), JSON.stringify(report, null, 2) + '\n', 'utf8');
 
     console.log(
       `[V4.1 M4 Final Release Gate GREEN] Hygiene (${hygiene.checkedFiles} files, 0 violations) + ` +
@@ -292,7 +293,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+main().then(() => process.exit(0)).catch((err) => {
   console.error('[V4.1 M4 Final Release Gate FAILED]', err);
   process.exit(1);
 });

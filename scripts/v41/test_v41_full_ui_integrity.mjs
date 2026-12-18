@@ -24,6 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createIsolatedViewportContext, MiniElement } from './m4_mini_dom_harness.mjs';
+import { installMiniDomParserV42 } from '../v42/mini_dom_parser_v42.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -175,6 +176,7 @@ function mountBrowserGlobals(width, height) {
   ctx.document.documentElement.style = { setProperty() {} };
   ctx.document.execCommand = () => true;
 
+  installMiniDomParserV42(ctx, width, height);
   const kv = new Map();
   globalThis.localStorage = {
     getItem: (k) => (kv.has(k) ? kv.get(k) : null),

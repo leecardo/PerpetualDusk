@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { getFreePort, launchChromiumCdp, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
 import { display } from './fixturesV42.ts';
 
-async function checkStage(display, mobile, inject) {
+async function checkStage(display, mobile, inject, captureShots = false) {
   const s = window.StageBridge;
   const check = (value, message) => { if (!value) throw Error(message); };
   const canvas = document.createElement('canvas');
@@ -178,7 +178,7 @@ async function checkStage(display, mobile, inject) {
       if (key === 'stage_a2_arcane_tomb') check(drawArgs[1] + drawArgs[3] === Math.round(272 * 0.84), 'tomb platform crop');
       const decor = { stage_end_secret_cow: 1, stage_end_uber_tristram: 4, stage_end_reaper_altar: 5 };
       check(s.getStageDecorAct() === (decor[key] ?? Number(key[7])), `decor ${key}`);
-      if (!mobile) shots.push(canvas.toDataURL('image/jpeg', 0.9));
+      if (captureShots && !mobile) shots.push(canvas.toDataURL('image/jpeg', 0.9));
     }
     const pendingKey = scenes[0], readyStage = stages[pendingKey];
     node.stageKey = pendingKey;
@@ -241,7 +241,7 @@ async function checkStage(display, mobile, inject) {
       }
       if (fc) s.drawFc8Bit(ctx, w, h, snapshot);
       else s.drawHd2dDiorama(ctx, w, h, snapshot);
-      if (count === 10 || count === 3 || count === 8) shots.push(canvas.toDataURL());
+      if (captureShots && (count === 10 || count === 3 || count === 8)) shots.push(canvas.toDataURL());
     }
   }
   const world = PerpetualDuskV4.session.getLiveWorld();
@@ -252,7 +252,8 @@ async function checkStage(display, mobile, inject) {
   world.companions = ['golem', 'skeleton_mage', 'wolf'].map((role, i) => ({ uid: role, role, state: i === 2 ? 'DOWNED_IN_PLACE' : 'ACTIVE', life: 12, maxLife: 20 }));
   world.persistentObjects = ['mine', 'sentry'].map((kind, i) => ({ uid: kind, kind, terminationReason: i ? 'expired' : null, endFrame: world.frame + 10 }));
   check(summons().join() === 'sum_bone_colossus,sum_bone_mage,sum_fire_mine', 'active units only');
-  return shots;
+  window.__p1Shots = shots;
+  return shots.length;
 }
 
 const profile = mkdtempSync(join(tmpdir(), 'pd-stage-'));
@@ -265,12 +266,17 @@ try {
       const mobile = mode === 'mobile';
       const tab = await browser.openTab(url, { width: mobile ? 390 : 1280, height: 844, mobile });
       await tab.waitFor('window.StageBridge && window.Game?.combat');
-      const shots = await tab.evalJs(`(${checkStage})(${JSON.stringify(display)}, ${mobile}, ${mode === 'fault'})`);
+      const wantShots = Boolean(process.env.STAGE_SHOTS);
+      const shotCount = await tab.evalJs(`(${checkStage})(${JSON.stringify(display)}, ${mobile}, ${mode === 'fault'}, ${wantShots})`);
       assert.deepEqual(tab.pageErrors, []);
-      if (process.env.STAGE_SHOTS) shots.forEach((data, i) => {
-        const ext = data.startsWith('data:image/jpeg') ? 'jpg' : 'png';
-        writeFileSync(join(process.env.STAGE_SHOTS, `${name}-${mode}-${i}.${ext}`), Buffer.from(data.split(',')[1], 'base64'));
-      });
+      if (wantShots) {
+        for (let i = 0; i < shotCount; i++) {
+          const data = await tab.evalJs(`window.__p1Shots[${i}]`);
+          const ext = data.startsWith('data:image/jpeg') ? 'jpg' : 'png';
+          writeFileSync(join(process.env.STAGE_SHOTS, `${name}-${mode}-${i}.${ext}`), Buffer.from(data.split(',')[1], 'base64'));
+        }
+        await tab.evalJs(`window.__p1Shots = null`);
+      }
       await tab.close();
       console.log(`M02/F04 ${name} ${mode} OK`);
     }

@@ -1,3 +1,40 @@
+## [v4.2.0.18] - 2026-12-18（离线快照边界加固、历史门禁收口与发布工程化升级版）
+
+- **离线 `snapshotV42` 历史完成态边界加固**：
+  - `src/core-sim/v4/hostSession/v41OfflineClaimCoordinatorV4.ts` 引入 `pendingSnapshotV42(plan)`（`Boolean(plan?.snapshotV42 && plan.done < plan.batches)`），确保历史已结算完的 `snapshotV42`（`done === 1`）绝不阻塞后续普通主线远征离线结算，也不会在未解锁路点上绕过 `FROZEN_OFFLINE_PLAN_REQUIRED` 误发旧快照收益；待结算 `snapshotV42` 缺失双库句柄时严格按 `OFFLINE_CROSS_STORE_REQUIRED` 失败关闭。
+  - `scripts/v42/test_v42_12_offline.mjs` 新增“已完成历史 `snapshotV42` 不阻塞下一次主线远征且不向未达标路点发奖”专项回归断言。
+- **按路点可选 `namedMiBaseChance` 覆盖钩子**：`waypointV42.ts` 与 `targetedLootResolverV42.ts` 在 `WaveLootContextV42['specialtyBias']` 支持可选 `namedMiBaseChance` 覆盖（缺省维持 `NAMED_MI_BASE_POOL_CHANCE_V42 = 0.058`，零全局爆率与怪物伤害改动）。
+- **历史遗留门禁与运行态报告隔离闭环**：
+  - `scripts/v41/m4_ui_and_e2e_assertions.mjs` 在静态零 404 扫描中过滤内联 `data:` URI 并在关停前调用 `server.closeAllConnections?.()`；`scripts/v41/test_v41_m4_release_gate.mjs` 切换动态版本元数据、将运行态审计输出至 `reports/` 并在通过后干净退出，消除 `setInterval` 句柄驻留挂起。
+  - `scripts/v4/test_v4_browser_acceptance.mjs` 对齐 `V4.2-F02` 退役 `V2` 存档正向导入断言，改为验证 `PD-CHRONICLE-V2-` 与 `D2CHRONICLE-V2-` 双前缀确定性拒绝且零状态污染。
+  - `.gitignore` 与 `scripts/v41/release_version_meta.mjs` 隔离运行态 `/reports/` 输出，保持测试后 Git 工作树零脏文件；`scripts/v41/audit_v41_release.mjs` 将 `npm run build` 前置于静态 `dist/` 检查之前。
+- **CDP `DevToolsActivePort` 双通道启动与宿主机终局套件扩容**：
+  - `cdp_browser_harness.mjs` 与 `cdp_browser_helper.mjs` 共享 `startChromiumProcess`（`stderr` + `DevToolsActivePort` 双通道发现）与 `removeBrowserProfile`（容忍 `ENOTEMPTY`/`EBUSY`），在保留 `.17` `ws` 128MB 帧上限与 `close`/`error` 即时拒绝保护的同时彻底消除无 `stderr` 环境启动超时。
+  - `test_v42_15_live_browser.mjs` 增补工坊 `150` 粉尘补钥、秘境传送门、死神圣坛、强制召唤与放弃秘境真实物理坐标命中及 `Escape` 焦点回退验收；新增 `test_v42_15_offline_browser.mjs`（纳入 `test_v42_p4_endgame_realms.mjs --with-browser`）、`test_v42_16_hardcore.mjs`（不可变临时 `dist` 副本 5 分钟硬核挂机零 HTTP>=400/零异常门禁）与 `audit_v42_release.mjs`（`npm run audit:v42-release` 一键宿主机发布总控）。
+
+## [v4.2.0.17] - 2026-12-18（V4.2 回归审计闭环候选版）
+
+- **浏览器回归失败清零**：
+  - `scripts/v41/test_v41_browser_e2e_journey.mjs` 第 7 步拆分为“路点未达标裸注入拒绝（`FROZEN_OFFLINE_PLAN_REQUIRED`）”与“连续 15 波解锁后冻结 1h `snapshotV42` 单次结算 + 二次拒绝”双断言。
+  - `scripts/v41/verify_v41_browser_tab_lease.mjs` 为 `Page.crash` 跨库第 4 波发布阻断恢复启用独立隔离档案（`pd-v41-crash-`），并对 Chromium `< 148`（如 Chrome 145）内核原生 `WebLocks` 禁入 BFCache 行为做精确原因校验，Chrome `>= 148`（如 Chrome 148/159）继续强制 `persisted === true`。
+- **圣物偶发抽样抖动消除**：`scripts/v41/test_v41_e2e_flow_mastery_ui_regression.mjs` 将自然材料圣物掉落概率校验与圣物袋 UI 指定双圣物穿戴校验解耦，消除 3,000 抽偶发未命中抖动。
+- **硬核挂机零 404 与 Node 22 长连接加固**：
+  - 新增 `public/favicon.ico` 并在 `index.html` 与双构建模板内联哥特余烬图标，彻底消除 `/favicon.ico` 404。
+  - `cdp_browser_helper.mjs` 与 `cdp_browser_harness.mjs` 支持优先加载 `ws`（128MB 帧上限）、WebSocket `close`/`error` 立即拒绝挂起请求、双环境变量（`CHROME_BIN`/`CHROMIUM_BIN`）及 macOS Chrome 路径自动探测；`test_v42_p1_stage.mjs` 改为按需逐张拉取截图，根除 Node 22.22.3 内置 `undici` 大帧 `1006` 断连挂起。
+- **M16 世界事件破免权重校准**：`realmRewardsV42.ts` 将地表裂隙魔君（`world_dclone`，每轮 `+13%` 触发）的“历史未收集破免契石”桶概率校准为 `2.5%`（余下由棱彩方尖与职业技能圣板均分，集齐后自动排除），使计入与不计入世界事件的单角色 6 系破免收集 `P50` 均稳定落在 `20–40h` 目标带内。
+
+## v4.2.0-rc (V4.2 Waypoint Ecology, 18 Targeted MIs, Four Endgame Realms, 100% Per-Wave Offline & Dual-Store Atomic Archive)
+- **20 路点狩猎矩阵、22 专属怪物生态与双画质 668 图集闭环（`.1`～`.6`, `.9`）**：落地五幕 20 张直达狩猎路点 × 三难度 × WT0～WT3 苦痛誓约与恐怖地带（最高 `Lv.99`），补全 22 类生态怪物抗性/禁免保护、诅咒/持续伤害/反伤 ICD/燃蓝战术底线与五波固定循环，扩充双风格图集至 `668` 条目并校准双画质高密度三战道纵深站位。
+- **12 图 18 件专精特绿（MI）独立软保底、路点特产偏置与 G4 完美宝石直掉（`.7`）**：解除非首领特绿封锁，按每件 MI 独立连续未得计数软保底与 `85%` 定向锁定分支结算；实装女伯爵独立双抽（附加抽 `<= R18`）、剥皮腐沼地狱 `G4` 直掉、星界断层刻面珠归一化加权与圣物子池倾斜，且缺省上下文保持 V4.1 零回归。
+- **跨库两阶段原子提交回执、三钥/精华/绝望圣印经济与单钥粉尘补缺（`.2`, `.8`）**：建立 `commitCrossStoreV42` + `txn42:*` 幂等回执与 `resolveHostV42` 冷启动恢复协议，打通红门三钥、四色魔神精华、WT3 `alvl >= 85` 绝望圣印、世界事件进度封顶与工坊指定单把补钥，杜绝失租或崩溃下的半扣、半发与混档。
+- **四大终局秘境、地表裂隙魔君事件与逐帧检查点/持久破免权益（`.11`, `.14`, `.15`）**：实装秘密奶牛牧场（`15,000` 金币 3 波 24 单位）、次级红门三魔窟（缺失器官轮换必掉）、混沌崔斯特瑞姆（首通自选未收集破免、后续随机补缺、全齐转本职技能圣板 +3 余烬）、WT3 绝望死神圣坛（3 圣印返 5 余烬或 6 余烬代付，双路径必掉天然 `★T0` + 未拥有优先暗金刻面珠）与在线安全边界世界事件，支持波内帧级检查点恢复与仓满权益保留。
+- **冻结历史快照逐波 100% 等效离线结算、双库一致整档码与发布工程化收口（`.10`, `.12`, `.13`, `.15`, `.16`）**：路点首次连续 3 轮（15 波）解锁离线、换装 1 轮（5 波）复验，离场冻结 `snapshotV42` 逐波调用在线同源结算且特殊遭遇严格隔离；支持 `PD-CHRONICLE-V41-BUNDLE-` 跨场景整档导出导入；收口 `F-01`～`F-10`（统一 8 职业正式译名、动态版本源、无 `.git` 容错与 CDP 测试加固）并完成 M16 独立种子经济分位数复验。
+
+## v4.1.0.21 (Single-Active-Tab Lease Lock, Offline Single-Claim Safety, 360-Scene Balance Matrix & Release Closure)
+- **单活标签页租约锁与 BFCache / 崩溃恢复（`v4.1.0.16`～`v4.1.0.18`）**：引入 `Web Locks + BroadcastChannel + IndexedDB CAS` 三层单活写守卫（`tabLeaseWriteGuardV41.ts`），拦截后台失租标签页与 `SAVING` 阶段无令牌旁路写，覆盖真实多标签接管、BFCache 往返驱逐与渲染进程崩溃自动解锁续领。
+- **装备词条实战机制、MF 经济统计与 24 圣物/18 刻面珠生命周期（`v4.1.0.12`～`v4.1.0.15`）**：打通随从救援与硬核防暴死回归、全暗金/套装/符语实战触发与词条对偶生效、6 档 MF 单调性与在线/离线收益一致性、以及地狱自然破免契石与彩虹刻面珠镶嵌/冷重载闭环。
+- **全职业 360 场景平衡矩阵收敛与双视口浏览器全旅程验收（`v4.1.0.19`～`v4.1.0.21`）**：收敛 `8B` 野性变形超模曲线并补齐 `5A`/`6A` 装备缩放，使毕业装单首领极值比收敛至 `4.41x <= 4.5x`；交付零外部依赖 CDP 桌面端 `1280×800` 与移动端 `390×844` 端到端验收门禁及单文件 `file://` 离线字体许可证打包。
+
 ## v4.1.0.11 (Nano Banana Full V4/V4.1 Sprite Expansion: +91 Logical Assets / +182 Dual-Tier WebP Sprites & Full UI/Stage Wiring)
 - **补齐新增专精与召唤/机关战场立绘（+6 组 `hd2d_units` + `fc8_units`）**：新增血誓战士第三专精《破军巨武》重甲战戟立绘（`zealot_colossus_4c`）、荒野德鲁伊第三专精《野兽统御》鹿角猎主立绘（`druid_beastmaster_8c`）、暮影刺客《凤凰武学》火凤双爪武道立绘（`assassin_martial_6b`），以及 V4 新增召唤物《荒野渡鸦》（`sum_raven`）、《荆棘毒藤》（`sum_poison_vine`）与机关《烈焰捕兽阱/聚能诡雷》（`sum_clockwork_trap`），完整接入实时战斗舞台、纸娃娃神龛与 `v4ActionVisualAndAudioMap.ts`。
 - **补齐五大动作载体与 18 主/副专精技能特效徽章（+9 组 `hd2d_vfx` + `fc8_vfx`）**：新增 `B` 载体圣盾猛击（`vfx_shield_bash`）、`K` 载体流火飞踢（`vfx_dragon_kick`）、`C` 载体野性兽爪撕裂（`vfx_feral_claw_rend`）、星轨环绕（`vfx_astral_orbit`）、巨武崩山裂地（`vfx_colossus_slam`）、灭世火山熔岩（`vfx_volcano_fissure`）、回锋旋刃飞斧（`vfx_boomerang_axe`）、沸血新星（`vfx_blood_nova`）与狼王猎印战嚎（`vfx_pack_howl`），同步修复 `4C`/`8C` 主副专精技能树图标索引与 `C` 路线副修徽章回退问题。

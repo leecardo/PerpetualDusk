@@ -1,3 +1,4 @@
+import { CLASS_LABELS_ZH_V41 } from './v41ItemFormatterZh';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
 import { channelText, pairEffect } from './masteryCopy';
@@ -210,16 +211,7 @@ function renderMechanicsAndWorkshopHtml(): string {
   </div>`;
 }
 
-const CLASS_LABELS_WIKI_ZH: Readonly<Record<string, string>> = {
-  c1_elementalist: '元素法师',
-  c2_necromancer: '死灵法师',
-  c3_astromancer: '星界术士',
-  c4_bloodsworn: '血誓战士',
-  c5_paladin: '圣辉骑士',
-  c6_assassin: '暮影刺客',
-  c7_ranger: '逐风游侠',
-  c8_druid: '荒野德鲁伊',
-};
+const CLASS_LABELS_WIKI_ZH: Readonly<Record<string, string>> = CLASS_LABELS_ZH_V41;
 
 function renderDualMasteryWikiHtml(): string {
   const secCards = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries
@@ -297,7 +289,7 @@ const commonQuestions = [
   { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次。' },
   { title: '符文之语没生效，怎么检查？', summaryText: '对照配方核对底材（用来镶嵌的装备）、孔数和符文顺序。不要急着清孔：清孔会毁掉已经镶入的符文。' },
   { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库、通货和圣杯进度。先确认两个角色是否在同一模式。' },
-  { title: '换设备前怎么备份存档？', summaryText: '选人厅导出角色进度与地图；装备、通货、仓库与圣杯需在 V4.1 面板逐角色导出。两种码都要保存，目前不能合并恢复。确认备份可用前，不要清除原设备的数据。' },
+  { title: '换设备前怎么备份存档？', summaryText: '在选人厅导出双库整档码（PD-CHRONICLE-V41-BUNDLE-），包含全部角色进度、地图、装备、通货、仓库、圣杯与待领权益。新设备可整档恢复；本地已有不同记录时拒绝覆盖，避免回滚死亡或重复领取。确认备份可用前，不要清除原设备的数据。' },
 ];
 
 function renderCoreTheoryChapterHtml(tab: string): string {

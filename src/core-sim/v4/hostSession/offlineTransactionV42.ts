@@ -1,0 +1,120 @@
+/** V4.2.0.12 · Offline origin, wallet, host materials, XP and time advance under one receipt. */
+import type { ChronicleSaveEnvelopeV41 } from '../contracts/index.js';
+import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
+import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
+import { buildEconomyTransactionIdV42, buildPreparedTxV42, checkExistingReceiptV42,
+  commitPreparedEconomyTxLockedV42, loadAndVerifyStoresV42,
+  type EconomyTxBaseContextV42, type VerifiedStoresSnapshotV42 } from './materialCrossStoreTxV42.js';
+import type { PandemoniumLedgerV42 } from './materialLedgerAndDropsV42.js';
+import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
+import { crc32HexV4 } from './shellArchiveCodecV4.js';
+import { freezeOfflinePlanV42 } from './offlinePlanV42.js';
+import { planOfflineWaveV42 } from './offlineWaveSettlementV42.js';
+import { offlineBuildFingerprintV42, recordCommittedWaypointWaveV42, invalidateOfflineQualificationV42,
+  type WaypointWaveSampleV42 } from './offlineQualificationV42.js';
+import type { SingleWaveSettlementInputV42 } from './onlineWaveSettlementV42.js';
+import { creditWaveXpV4 as creditOfflineXpV42 } from './waveProgressionV4.js';
+
+type Mutation = { envelope: ChronicleSaveEnvelopeV41; ledger?: PandemoniumLedgerV42; slot: any; consumedSec?: number; grantedSec?: number };
+
+function mutateOfflineV42(ctx: EconomyTxBaseContextV42, phase: string, request: unknown,
+  mutate: (snap: VerifiedStoresSnapshotV42, slot: any) => Mutation) {
+  return runExclusiveHostSaveV42(async () => {
+    const snap = await loadAndVerifyStoresV42(ctx, true);
+    const phaseTag = `${phase}:${sha256CanonicalV4(request)}`;
+    const transactionId = buildEconomyTransactionIdV42({ ...ctx.coord, characterId: snap.characterId,
+      runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence });
+    const replay = await checkExistingReceiptV42(ctx, snap, transactionId, phaseTag);
+    if (replay) {
+      ctx.cr.unclaimedOfflineSeconds = snap.oldBundle.unclaimedOfflineSeconds ?? 0;
+      return replay;
+    }
+    if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
+      throw new Error('HOST_VERSION_MISMATCH');
+    }
+    const next = mutate(snap, JSON.parse(JSON.stringify(snap.hostSlot)));
+    const prepared = buildPreparedTxV42({ cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag,
+      sequence: ctx.sequence, nextWallet: next.envelope.wallet, nextLedger: next.ledger ?? snap.ledger });
+    const slots = prepared.hostBundle.slots.map((s: any) => s.slotId === next.slot.slotId ? next.slot : s);
+    const core = { slots, realms: prepared.hostBundle.realms, itemsLedger: prepared.hostBundle.itemsLedger,
+      activeSlotId: prepared.hostBundle.activeSlotId };
+    const remaining = Math.max(0, (snap.oldBundle.unclaimedOfflineSeconds ?? ctx.cr.unclaimedOfflineSeconds) + (next.grantedSec ?? 0) - (next.consumedSec ?? 0));
+    const { payloadSha256: _hash, ...draft } = next.envelope;
+    const result = await commitPreparedEconomyTxLockedV42(ctx, { ...prepared,
+      nextEnvelope: sealEnvelopeV41({ ...draft, rev: snap.envelope.rev + 1 }),
+      hostBundle: { ...prepared.hostBundle, ...core, checksumCrc32: crc32HexV4(JSON.stringify(core)),
+        unclaimedOfflineSeconds: remaining } });
+    ctx.cr.unclaimedOfflineSeconds = remaining;
+    return result;
+  });
+}
+
+export function commitOfflineQualificationSampleV42(ctx: EconomyTxBaseContextV42, sample: WaypointWaveSampleV42,
+  committedWatermark: number, mercenary: unknown = null) {
+  return mutateOfflineV42(ctx, 'offline_sample', { sample, committedWatermark, mercenary }, (snap, slot) => {
+    const plan = snap.envelope.offlinePlan;
+    const isOfflineWave = plan?.snapshotV42 && committedWatermark >= plan.firstClaimId &&
+      committedWatermark < plan.firstClaimId + (plan.waves ?? 0);
+    if (snap.oldBundle.realms[snap.realmKey]?.activeEncounterTxV42 ||
+        committedWatermark !== snap.envelope.claimWatermark || isOfflineWave) {
+      throw new Error('UNCOMMITTED_OR_SPECIAL_WAVE');
+    }
+    if (!recordCommittedWaypointWaveV42(slot, sample, offlineBuildFingerprintV42(snap.envelope, mercenary), committedWatermark)) {
+      throw new Error('INVALID_OR_DUPLICATE_SAMPLE');
+    }
+    return { envelope: snap.envelope, slot };
+  });
+}
+
+export function commitOfflineInvalidationV42(ctx: EconomyTxBaseContextV42,
+  reason: Parameters<typeof invalidateOfflineQualificationV42>[1]) {
+  return mutateOfflineV42(ctx, 'offline_invalidate', { reason }, (snap, slot) => {
+    invalidateOfflineQualificationV42(slot, reason);
+    return { envelope: snap.envelope, slot };
+  });
+}
+
+export function commitOfflinePlanV42(ctx: EconomyTxBaseContextV42, input: SingleWaveSettlementInputV42,
+  options: Omit<Parameters<typeof freezeOfflinePlanV42>[3], 'batchId'> & { departureAtMs?: number }) {
+  return mutateOfflineV42(ctx, 'offline_freeze', { input, options }, (snap, slot) => {
+    const active = snap.oldBundle.realms[snap.realmKey]?.activeEncounterTxV42;
+    const plan = freezeOfflinePlanV42(snap.envelope, slot, input, { ...options,
+      batchId: ctx.runOrBatchId, specialEncounterActive: Boolean(active) || options.specialEncounterActive });
+    if (options.departureAtMs !== undefined) {
+      if (!Number.isSafeInteger(options.departureAtMs) || options.departureAtMs < 0) throw new Error('INVALID_OFFLINE_DEPARTURE');
+      slot.offlineDepartureV42 = { batchId: ctx.runOrBatchId, atMs: options.departureAtMs };
+    }
+    return { envelope: { ...snap.envelope, offlinePlan: plan }, slot };
+  });
+}
+export function sealOfflineDurationV42(ctx: EconomyTxBaseContextV42, seconds: number) {
+  return mutateOfflineV42(ctx, 'offline_duration', { seconds }, (snap, slot) => {
+    const plan = snap.envelope.offlinePlan;
+    if (!plan?.snapshotV42?.durationPending || plan.snapshotV42.batchId !== ctx.runOrBatchId ||
+        !Number.isSafeInteger(seconds) || seconds < 1 || seconds > 259200 || (plan.waves ?? 0) !== 0) {
+      throw new Error('INVALID_OFFLINE_DURATION');
+    }
+    return { envelope: { ...snap.envelope, offlinePlan: { ...plan, seconds, frames: seconds * 25,
+      snapshotV42: { ...plan.snapshotV42, durationPending: false } } }, slot, grantedSec: seconds };
+  });
+}
+
+export function commitOfflineWaveV42(ctx: EconomyTxBaseContextV42) {
+  return mutateOfflineV42(ctx, 'offline_wave', { wave: ctx.sequence }, (snap, slot) => {
+    const plan = snap.envelope.offlinePlan;
+    if (!plan?.snapshotV42 || plan.snapshotV42.batchId !== ctx.runOrBatchId || ctx.sequence !== (plan.waves ?? 0)) {
+      throw new Error('OFFLINE_PREFIX_CONFLICT');
+    }
+    const next = planOfflineWaveV42(snap.envelope, snap.ledger);
+    const before = plan.snapshotV42;
+    const after = next.envelope.offlinePlan!.snapshotV42!;
+    // Upgrade from the historical level without overwriting XP earned after the origin was frozen.
+    const gain = after.xpGained - before.xpGained;
+    if (next.wave) slot.waypointOfflineCursorV42 = { batchId: ctx.runOrBatchId,
+      waypointId: next.wave.input.waypointId, nextWaveNumber: after.nextIndex + 1 };
+    slot.level ??= before.heroLevel;
+    slot.xp ??= before.heroXp;
+    creditOfflineXpV42(slot, gain);
+    return { envelope: next.envelope, slot, ledger: next.ledger, consumedSec: next.consumedSec };
+  });
+}

@@ -79,6 +79,7 @@ export interface WaveLootContextV42 {
   readonly wsBonusMult?: number;                    // 仅随机余烬；圣印由宿主使用同源倍率
   readonly paymentKind?: 'gold' | 'keys' | 'organs' | 'sigils' | 'embers';
   readonly specialtyBias?: {
+    readonly namedMiBaseChance?: number;             // 可选单图冠名基础入池率微调（缺省走全局 NAMED_MI_BASE_POOL_CHANCE_V42）
     readonly goldMult?: number;
     readonly dustMult?: number;
     readonly shardMult?: number;

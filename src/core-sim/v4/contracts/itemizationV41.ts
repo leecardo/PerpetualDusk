@@ -378,6 +378,7 @@ export interface ChronicleSaveEnvelopeV41 {
     firstClaimId: number; seconds: number; batches: number; done: number; areaLevel: number; frames: number;
     pace?: Readonly<{ ticks: number; carry: number; xp: number; boss: boolean; players: number; sampled: boolean }>;
     elapsed?: number; waves?: number;
+    snapshotV42?: import('./offlineV42.js').OfflineSnapshotV42;
   }>;
   readonly payloadSha256: string;
 }
