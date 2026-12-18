@@ -1,0 +1,122 @@
+/** .15 departure/resume bridge. Frozen origins block live RNG until their committed prefix is consumed. */
+import { Game } from '../../state.js';
+import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
+import { getRegisteredV41SessionForHostV4, readActiveLootFilterV41,
+  resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
+import { liveEconomyContextV42, realmRuntimeBusyV42, realmScopeV42, hasLiveRealmV42 } from './realmLiveRuntimeV42.js';
+import { commitOfflinePlanV42, sealOfflineDurationV42 } from './offlineTransactionV42.js';
+import { getOfflineQualificationV42, offlineBuildFingerprintV42, invalidateOfflineQualificationV42 } from './offlineQualificationV42.js';
+import { buildOnlineWaveInputFromCombatV42 } from './onlineWaveSettlementV42.js';
+import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
+import { enqueueTrackedSettlementV4, getShellLeaseHooksV4 } from './shellLeaseRuntimeHooksV4.js';
+import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from './v41OfflineClaimCoordinatorV4.js';
+
+let cr: any;
+let preparing: Promise<void> | null = null;
+let resuming: Promise<void> | null = null;
+let away = false;
+export function bindOfflineLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
+export function liveMercenaryIdentityV42() { return { type: Game.mercType, aura: Game.mercAura, sunderEnabled: Game.sunderEnabled }; }
+export function offlineRuntimeBlockedV42(): boolean {
+  const p = getRegisteredV41SessionForHostV4()?.getSession().offlinePlan;
+  return away || Boolean(preparing) || Boolean(resuming) || isOfflineClaimInFlightV4() || Boolean(p?.snapshotV42 && p.done < p.batches);
+}
+export function invalidateLiveOfflineV42(reason: Parameters<typeof invalidateOfflineQualificationV42>[1]): void {
+  const slot = cr?.getActiveSlot?.();
+  if (slot) invalidateOfflineQualificationV42(slot, reason);
+}
+export function readLiveOfflineV42() {
+  const s = getRegisteredV41SessionForHostV4()?.getSession();
+  const p = s?.offlinePlan;
+  const snapshot = p?.snapshotV42;
+  if (p && snapshot && p.done < p.batches) {
+    let ticks = Math.max(0, p.seconds * 25 - snapshot.consumedTicks);
+    let pendingWaves = 0, index = snapshot.nextIndex;
+    const cycle = snapshot.templates.reduce((n, t) => n + t.ticks, 0);
+    pendingWaves = Math.floor(ticks / cycle) * snapshot.templates.length;
+    ticks %= cycle;
+    while (ticks >= snapshot.templates[index].ticks) { ticks -= snapshot.templates[index].ticks; pendingWaves++; index = (index + 1) % snapshot.templates.length; }
+    const t = snapshot.templates[0];
+    return { qualificationText: '历史来源已冻结', sourceLabel: `${t.waypointId ?? '远征'} · ${t.difficulty} WT${t.tormentTier}`,
+      settledWaves: p.waves ?? 0, pendingWaves, reason: snapshot.durationPending ? '正在核验离线时长' : '按离开时的来源逐波续领',
+      canClaim: !snapshot.durationPending && !preparing && !away && !hasPendingOnlineWaveSettlementsV42() };
+  }
+  if (!s || !cr?.hasActiveCharacter?.()) return null;
+  const slot = cr.getActiveSlot();
+  if (slot.battleTrackMode !== 'waypoint') return { qualificationText: '远征使用已提交实测样本', sourceLabel: '远征', settledWaves: 0, pendingWaves: 0, reason: '', canClaim: false };
+  const input = currentInputV42();
+  // Query a clone: rendering must never invalidate or write a save.
+  const q = getOfflineQualificationV42(JSON.parse(JSON.stringify(slot)), input,
+    offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(s, s.rev), payloadSha256: '' }, liveMercenaryIdentityV42()));
+  return { qualificationText: q?.status === 'unlocked' ? '已解锁离线收益' : `首次需连续三轮；已完成 ${q?.completedRounds ?? 0}/3 轮；复验 ${q?.reverifyCompletedWaves ?? 0}/5 波`,
+    sourceLabel: input.waypointId ?? '远征', settledWaves: 0, pendingWaves: 0,
+    reason: q?.status ?? '尚无完整在线样本', canClaim: false };
+}
+function currentInputV42() {
+  const slot = cr.getActiveSlot(), curr = cr.getCurrentDagNode();
+  const { zoneLvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(cr, slot, curr);
+  const input = buildOnlineWaveInputFromCombatV42({ sl: slot, curr, combat: Game.combat,
+    zoneLevel: zoneLvl, dropLevel: dropLvl, isTz, playersCount: Game.playersCount || 1, rollByte: 0 });
+  if (input.sourceKind === 'waypoint' && Game.combat.enemies?.length && Game.combat.enemies.every((e: any) => e.hp <= 0)) {
+    const env = getRegisteredV41SessionForHostV4()?.getSession();
+    if (env) {
+      const q = getOfflineQualificationV42(JSON.parse(JSON.stringify(slot)), input,
+        offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(env, env.rev), payloadSha256: '' }, liveMercenaryIdentityV42()));
+      const next = q?.effectiveSamples?.find(s => s.input.waveNumber === slot.waypointWaveNumber);
+      if (next) return { ...next.input, heroLevel: input.heroLevel, cycleIndex: slot.waypointCycleIndex, rollByte: 0 };
+    }
+  }
+  return input;
+}
+export function beginLiveOfflineV42(nowMs: number): Promise<void> {
+  if (away || preparing) return preparing ?? Promise.resolve();
+  away = true;
+  if (!Number.isSafeInteger(nowMs) || Game.paused || !realmScopeV42() || hasLiveRealmV42() || realmRuntimeBusyV42() ||
+      hasPendingOnlineWaveSettlementsV42() || cr.getActiveSlot()?._manualCampHold || Game.combat?.hero?.hp <= 0) return Promise.resolve();
+  const scope = realmScopeV42();
+  const batchId = `departure:${scope}:${nowMs}`;
+  const ctx = liveEconomyContextV42(batchId);
+  const input = currentInputV42();
+  preparing = (async () => {
+    await enqueueTrackedSettlementV4('offline_departure', async () => {
+      const live = getRegisteredV41SessionForHostV4()!;
+      const old = live.getSession().offlinePlan;
+      if (old && old.done < old.batches) return;
+      try {
+        await commitOfflinePlanV42(ctx, input, { seconds: 0, departureAtMs: nowMs, mercenary: liveMercenaryIdentityV42(), lootFilter: readActiveLootFilterV41() });
+        if (!ctx.valid()) return;
+        await live.reloadFromGateway();
+      } catch (error) {
+        if (error instanceof Error && /OFFLINE_QUALIFICATION_REQUIRED|OFFLINE_SAMPLE_REQUIRED|OFFLINE_SOURCE_UNAVAILABLE/.test(error.message)) return;
+        throw error;
+      }
+    });
+  })().finally(() => { preparing = null; });
+  return preparing;
+}
+export function resumeLiveOfflineV42(nowMs: number): Promise<void> {
+  if (resuming) return resuming;
+  resuming = resumeOfflineV42(nowMs).finally(() => { resuming = null; });
+  return resuming;
+}
+async function resumeOfflineV42(nowMs: number): Promise<void> {
+  await preparing;
+  away = false;
+  if (!realmScopeV42() || !Number.isSafeInteger(nowMs)) return;
+  const live = getRegisteredV41SessionForHostV4()!;
+  const p = live.getSession().offlinePlan;
+  if (!p?.snapshotV42 || p.done === p.batches) return;
+  if (p.snapshotV42.durationPending) {
+    const departure = cr.getActiveSlot().offlineDepartureV42;
+    if (!departure || departure.batchId !== p.snapshotV42.batchId || !Number.isSafeInteger(departure.atMs)) return;
+    const seconds = Math.min(259200, Math.max(1, Math.floor((nowMs - departure.atMs) / 1000)));
+    const ctx = liveEconomyContextV42(p.snapshotV42.batchId);
+    await enqueueTrackedSettlementV4('offline_resume', async () => {
+      await sealOfflineDurationV42(ctx, seconds);
+      await live.reloadFromGateway();
+    });
+  }
+  if (!getShellLeaseHooksV4() || getShellLeaseHooksV4()?.isActiveForNewWork?.()) {
+    await claimRealOfflineRewardsUnifiedV4({ chronicle: cr, source: 'visibility_resume' });
+  }
+}

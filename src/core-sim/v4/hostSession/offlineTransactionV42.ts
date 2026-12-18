@@ -15,7 +15,7 @@ import { offlineBuildFingerprintV42, recordCommittedWaypointWaveV42, invalidateO
 import type { SingleWaveSettlementInputV42 } from './onlineWaveSettlementV42.js';
 import { creditWaveXpV4 as creditOfflineXpV42 } from './waveProgressionV4.js';
 
-type Mutation = { envelope: ChronicleSaveEnvelopeV41; ledger?: PandemoniumLedgerV42; slot: any; consumedSec?: number };
+type Mutation = { envelope: ChronicleSaveEnvelopeV41; ledger?: PandemoniumLedgerV42; slot: any; consumedSec?: number; grantedSec?: number };
 
 function mutateOfflineV42(ctx: EconomyTxBaseContextV42, phase: string, request: unknown,
   mutate: (snap: VerifiedStoresSnapshotV42, slot: any) => Mutation) {
@@ -38,7 +38,7 @@ function mutateOfflineV42(ctx: EconomyTxBaseContextV42, phase: string, request: 
     const slots = prepared.hostBundle.slots.map((s: any) => s.slotId === next.slot.slotId ? next.slot : s);
     const core = { slots, realms: prepared.hostBundle.realms, itemsLedger: prepared.hostBundle.itemsLedger,
       activeSlotId: prepared.hostBundle.activeSlotId };
-    const remaining = Math.max(0, (snap.oldBundle.unclaimedOfflineSeconds ?? ctx.cr.unclaimedOfflineSeconds) - (next.consumedSec ?? 0));
+    const remaining = Math.max(0, (snap.oldBundle.unclaimedOfflineSeconds ?? ctx.cr.unclaimedOfflineSeconds) + (next.grantedSec ?? 0) - (next.consumedSec ?? 0));
     const { payloadSha256: _hash, ...draft } = next.envelope;
     const result = await commitPreparedEconomyTxLockedV42(ctx, { ...prepared,
       nextEnvelope: sealEnvelopeV41({ ...draft, rev: snap.envelope.rev + 1 }),
@@ -75,11 +75,15 @@ export function commitOfflineInvalidationV42(ctx: EconomyTxBaseContextV42,
 }
 
 export function commitOfflinePlanV42(ctx: EconomyTxBaseContextV42, input: SingleWaveSettlementInputV42,
-  options: Omit<Parameters<typeof freezeOfflinePlanV42>[3], 'batchId'>) {
+  options: Omit<Parameters<typeof freezeOfflinePlanV42>[3], 'batchId'> & { departureAtMs?: number }) {
   return mutateOfflineV42(ctx, 'offline_freeze', { input, options }, (snap, slot) => {
     const active = snap.oldBundle.realms[snap.realmKey]?.activeEncounterTxV42;
     const plan = freezeOfflinePlanV42(snap.envelope, slot, input, { ...options,
       batchId: ctx.runOrBatchId, specialEncounterActive: Boolean(active) || options.specialEncounterActive });
+    if (options.departureAtMs !== undefined) {
+      if (!Number.isSafeInteger(options.departureAtMs) || options.departureAtMs < 0) throw new Error('INVALID_OFFLINE_DEPARTURE');
+      slot.offlineDepartureV42 = { batchId: ctx.runOrBatchId, atMs: options.departureAtMs };
+    }
     return { envelope: { ...snap.envelope, offlinePlan: plan }, slot };
   });
 }
@@ -91,7 +95,7 @@ export function sealOfflineDurationV42(ctx: EconomyTxBaseContextV42, seconds: nu
       throw new Error('INVALID_OFFLINE_DURATION');
     }
     return { envelope: { ...snap.envelope, offlinePlan: { ...plan, seconds, frames: seconds * 25,
-      snapshotV42: { ...plan.snapshotV42, durationPending: false } } }, slot };
+      snapshotV42: { ...plan.snapshotV42, durationPending: false } } }, slot, grantedSec: seconds };
   });
 }
 

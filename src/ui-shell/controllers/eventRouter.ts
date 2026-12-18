@@ -175,13 +175,14 @@ export function restartLoopTimer() {
     }
     return;
   }
+  void ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
   if (typeof Stage8Runtime !== 'undefined') {
     Stage8Runtime.restartAntiThrottleClock();
   }
   if (Game.timerId) clearInterval(Game.timerId);
   const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
   Game.timerId = setInterval(() => {
-    if (Game.paused || !isTabLeaseActiveForClocks()) return;
+    if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
     const vsyncActive = Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic';
     if (vsyncActive) return;
     const steps = Game.speedMult === 5 ? 2 : 1;
@@ -193,7 +194,7 @@ export function restartLoopTimer() {
   const intervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
   const ticksPerStep = Game.speedMult === 5 ? 2 : 1;
   Game.timerId = setInterval(() => {
-    if (Game.paused || !isTabLeaseActiveForClocks()) return;
+    if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
     for (let i = 0; i < ticksPerStep; i++) stepSingleTick();
     renderHud();
     renderBattleDynamic();

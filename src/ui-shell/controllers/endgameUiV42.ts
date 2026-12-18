@@ -68,6 +68,13 @@ function renderSanitizedMarkup(host: HTMLElement, html: string): void {
   renderedMarkup.set(host, html);
 }
 export class EndgameUiV42 {
+  requestRealm(kind: string, paymentKind?: string, forceSummon = false): boolean {
+    const view = this.port?.read();
+    const index = view?.quotes.findIndex(q => q.realmKind === kind && q.paymentKind === (forceSummon ? 'embers' : paymentKind ?? q.paymentKind));
+    if (index === undefined || index < 0) return false;
+    this.handle(`open:${index}`, document.getElementById('v42EndgameWorkbench') ?? document.body);
+    return true;
+  }
   private port: EndgameUiPortV42 | null = null;
   private draft: Draft | null = null;
   private busy = false;
@@ -237,3 +244,4 @@ export class EndgameUiV42 {
 const endgameUi = new EndgameUiV42();
 export function bindEndgameUiPortV42(port: EndgameUiPortV42 | null): void { endgameUi.bind(port); }
 export function renderEndgameWorkbenchV42(): void { endgameUi.render(); }
+export function requestEndgameRealmV42(kind: string, paymentKind?: string, forceSummon = false): boolean { return endgameUi.requestRealm(kind, paymentKind, forceSummon); }

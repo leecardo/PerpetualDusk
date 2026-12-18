@@ -54,6 +54,8 @@ import {
   renderV41GrailAndCodexDom,
 } from './v41SanctuaryDomRender';
 import { renderV41LoadoutSummaryDom } from './v4UiBridgeController';
+import { beginActiveSessionWriteV42 } from './v41TabLeaseUiController';
+import type { TabLeaseWriteContextV41 } from '../../storage-adapter/v41/tabLeaseWriteGuardV41';
 
 interface HostMasteryMapping {
   readonly classId: ClassIdV4;
@@ -240,13 +242,14 @@ function setGlobalV41Session(next: V41LiveSession): void {
 function makeGatewayForAdapter(adapter: IV41StorageAdapter) {
   return {
     adapterKind: adapter.adapterKind,
+    beginWrite: beginActiveSessionWriteV42,
     loadEnvelope: (accountId: string, domain: SaveDomainV4, slotId: string) =>
       adapter.loadSlot({ accountId, domain, slotId }),
-    commitEnvelopeCas: (draft: ReturnType<typeof toEnvelopeDraftV41>, expectedRev: number) =>
+    commitEnvelopeCas: (draft: ReturnType<typeof toEnvelopeDraftV41>, expectedRev: number, writeContext?: TabLeaseWriteContextV41) =>
       adapter.commitSlotCas(
         { accountId: draft.accountId, domain: draft.domain, slotId: draft.slotId },
         draft,
-        { expectedRev },
+        { expectedRev, writeContext },
       ),
   };
 }

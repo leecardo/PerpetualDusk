@@ -190,7 +190,7 @@ async function productionChecks(browser, origin, viewport) {
     await cdp.evalAsync(`document.querySelector('[data-tab="workshop"]')?.click(); document.querySelector('[data-ws="pandemonium"]')?.click();`);
     await cdp.waitFor('document.querySelector("#v42EndgameWorkbench [data-endgame-owner]")');
     assert.equal(await cdp.evalAsync('return document.getElementById("v41WorkshopCraftBench").classList.contains("hidden");'), true);
-    assert.match(await cdp.evalAsync('return document.getElementById("v42EndgameWorkbench").textContent;'), /驱动尚未接线，未扣除门票/);
+    assert.match(await cdp.evalAsync('return document.getElementById("v42EndgameWorkbench").textContent;'), /单活租约已失效|每场单独确认/);
     assert.equal(await cdp.evalAsync('return !!document.querySelector("#v42EndgameWorkbench button:not(:disabled)");'), false);
     assert.equal(await cdp.evalAsync('return !!document.getElementById("selV41WsQuickRelic");'), true, 'Keep existing relic equip controls');
     await cdp.evalAsync(`document.querySelector('[data-ws="runeword"]').click();`);

@@ -312,28 +312,14 @@ export async function runTL12OfflineAccrualAndNoDoubleClaim(mod) {
   });
   CoreSim.registerActiveV41SessionForHostV4(live);
 
-  // 30min background + 2h lid-close = 9000s total; zero heartbeat mis-kick; claimed exactly once across handoff!
+  // .15 requires a qualified, persisted origin; an unmapped fresh hero cannot mint time or rewards.
   CoreSim.Game.paused = false;
   CoreSim.ChronicleRuntime.unclaimedOfflineSeconds = 0;
-  CoreSim.ChronicleRuntime.lastLiveHeartbeatAtMs = 0;
-  const t0 = 1000;
-  CoreSim.ChronicleRuntime.beginOfflineInterval(t0);
-  assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 1800 * 1000), 1800);
-  assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 9000 * 1000), 1800);
-  CoreSim.ChronicleRuntime.beginOfflineInterval(t0 + 1800 * 1000);
-  assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(t0 + 9000 * 1000), 9000);
-
-  const claimRes = await CoreSim.claimRealOfflineRewardsUnifiedV4({
-    chronicle: CoreSim.ChronicleRuntime,
-    stage8: CoreSim.Stage8Runtime,
-    source: 'button',
-  });
-  assert.equal(claimRes.ok, true, 'TL-12 unified offline claim must succeed');
-  assert.equal(claimRes.stopReason, 'completed');
-  assert.equal(claimRes.settledSec, 9000);
-  assert.equal(claimRes.remainingSec, 0);
-  assert.equal(claimRes.hostSaved, true);
-  assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0, 'TL-12 claimed interval zeroed before handoff');
+  await CoreSim.ChronicleRuntime.beginOfflineInterval(1000);
+  await CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(9001000);
+  assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 0);
+  assert.equal(live.getSession().offlinePlan, undefined);
+  assert.equal(live.getSession().claimWatermark, 0);
 
   // Restore in second tab -> unclaimed offline must stay 0 (no double award!)
   const restored = await CoreSim.ChronicleRuntime.init(stack.host);

@@ -33,9 +33,16 @@ async function testMultiTabAndTakeover(browser, url) {
   const snap1 = await waitLeasePhase(tab1, 'ACTIVE');
   assert.equal(snap1.capabilityMode, 'full', 'Web preview must run in full WebLocks+BroadcastChannel mode');
 
+  await tab1.evalJs(`(() => {
+    document.getElementById('inpV41HeroName').value = '真机单活先驱';
+    document.getElementById('selV41MasteryId').value = '1A';
+    document.getElementById('btnV41CreateFreshHero').click();
+  })()`);
+  await tab1.waitFor(`window.PerpetualDuskV41.session.getSession().heroMeta.heroName === '真机单活先驱'`);
   const created = await tab1.evalJs(`(async () => {
     const cr = window.ChronicleRuntime;
-    const sl = cr.createNewCharacterSlot('真机单活先驱', 'softcore', 'storm_sorcery', 'shadow_assassin', 'pure_zero_legacy_lv1');
+    window.Game.paused = true;
+    const sl = cr.getActiveSlot();
     const v41 = window.PerpetualDuskV41.session;
     const w = await v41.commitIntent({
       kind: 'settle_wave_loot_v41', expectedRev: v41.getSession().rev, claimId: v41.getSession().claimWatermark + 1,
@@ -76,30 +83,43 @@ async function testMultiTabAndTakeover(browser, url) {
 
 async function testBackgroundOfflineResumeAndHandoff(browser, url, tab2) {
   await tab2.bringToFront();
-  const start = await tab2.evalJs(`(() => {
+  const start = await tab2.evalJs(`(async () => {
+    const cr = window.ChronicleRuntime;
+    window.Game.paused = true;
+    window.AutoCruiseCore.cruiseMode = 'manual';
+    cr.advanceToDagNode(cr.getActiveSlot().dagNodes.find(n => n.depth === 1).nodeId);
+    // Measure one actual online wave; a fresh character no longer earns unsampled offline rewards.
+    for (let i = 0; i < 30000 && !cr.getActiveSlot().waveSample; i++) {
+      window.stepSingleTick();
+      await window.waitForV41SettlementDrainV4();
+    }
+    if (!cr.getActiveSlot().waveSample) throw new Error('ONLINE_SAMPLE_NOT_READY');
+    await cr.flushToIdb(true);
     window.Game.paused = false;
     window.__events = [];
     for (const name of ['freeze','resume','visibilitychange']) document.addEventListener(name, () => window.__events.push(name));
     return window.PerpetualDuskV41.session.getSession().claimWatermark;
   })()`);
   await new Promise(r => setTimeout(r, 6100));
-  assert.equal(await tab2.evalJs(`!document.hidden && window.ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now()) === 0`), true);
+  assert.equal(await tab2.evalJs(`(async () => { await window.ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now()); return !document.hidden && window.ChronicleRuntime.getUnclaimedOfflineSeconds() === 0; })()`), true);
   const cover = await browser.openTab('about:blank');
   await cover.bringToFront();
   await tab2.lifecycle('frozen');
-  await new Promise(r => setTimeout(r, 6100));
+  await new Promise(r => setTimeout(r, 13100));
   await tab2.lifecycle('active');
   await tab2.bringToFront();
   await cover.close();
+  await tab2.bringToFront();
   const before = await tab2.waitFor(`(() => {
     const s = window.PerpetualDuskV41.session.getSession();
     return s.claimWatermark === ${start + 1} && !window.ChronicleRuntime.unclaimedOfflineSeconds && {
       events: window.__events, accrued: s.offlinePlan?.seconds, unclaimedAfter: window.ChronicleRuntime.unclaimedOfflineSeconds, v41Rev: s.rev, gold: s.wallet.gold };
-  })()`, 8000);
+  })()`, 15000).catch(async error => { throw new Error(error.message + '\n' + JSON.stringify(await tab2.evalJs(`({ hidden: document.hidden, phase: window.PerpetualDuskV41.tabLeaseCoordinator.getSnapshot().phase, inFlight: window.isOfflineClaimInFlightV4(), failure: window.getV41SettlementFailureV4(), plan: window.PerpetualDuskV41.session.getSession().offlinePlan })`))); });
   assert.ok(before.events.includes('freeze') && before.events.includes('resume'));
-  assert.ok(before.accrued >= 5 && before.accrued < 12);
+  assert.ok(before.accrued >= 12 && before.accrued < 20);
   assert.equal(before.unclaimedAfter, 0);
 
+  await tab2.evalJs(`window.Game.paused = true`);
   const tab3 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
   await waitStandbyReady(tab3);
   await tab3.evalJs(`document.getElementById('btnTabLeaseTakeover').click()`);

@@ -13,7 +13,7 @@ import { Stage6Runtime } from '../../items/craftingAndCube.js';
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { drawUint32V4 } from '../foundation/rng.js';
-import { creditWaveXpV4, recordClearedWaveV4 } from './waveProgressionV4.js';
+import { creditWaveXpV4 } from './waveProgressionV4.js';
 import {
   applySkillHitResourceTransitionV4,
   decayClassBuffTimersV4,
@@ -58,6 +58,8 @@ import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
 import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
+import { hasLiveRealmV42, prepareLiveRealmTickV42, commitLiveRealmTickV42, restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
+import { offlineRuntimeBlockedV42 } from './offlineLiveRuntimeV42.js';
 
 export function monsterResistancesV4(difficulty: string, affinity: number, elite: boolean) {
   const base = difficulty === 'hell' ? 45 : difficulty === 'nightmare' ? 22 : 8;
@@ -102,6 +104,8 @@ function syncVitalsCapsFromGear(c: any, heroSt: any, mercSt: any, fullHeal: bool
 export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): void {
   const c = Game.combat;
   if (!c || !chronicle?.hasActiveCharacter?.()) return;
+  if (hasLiveRealmV42()) { restoreLiveRealmV42(); return; }
+  if (offlineRuntimeBlockedV42()) return;
   projectV41LoadoutToHostGameV4();
   const sl = chronicle.getActiveSlot();
   const curr = chronicle.getCurrentDagNode();
@@ -154,6 +158,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     c.waypointWaveNumber = spawned.waveMeta.waveNumber;
     c.waypointCycleIndex = cycleIndex;
     c.activeSpawnedWaveV42 = spawned;
+    sl.waveTicks = 0;
   } else {
     const { zoneLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
     const act = Math.max(1, Math.min(5, Number(curr?.act || Math.ceil((curr?.depth || 1) / 3) || 1)));
@@ -174,6 +179,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     c.waypointWaveNumber = 1;
     c.activeSpawnedWaveV42 = spawned;
   }
+  sl.waveTicks = 0;
   Stage7Runtime.heroAmplifyTicks = 0;
   Stage7Runtime.arcaneWardTicks = 0;
 }
@@ -188,7 +194,6 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     isTz, playersCount: Game.playersCount || 1, rollByte,
   });
   const plan = planSingleWaveSettlementV42(waveInput);
-  recordClearedWaveV4(sl, mlvl, dropLvl, waveInput.isBossWave, waveInput.playersCount);
 
   if (creditWaveXpV4(sl, plan.xpGain)) {
     sess.advanceLiveLevel(sl.level);
@@ -431,10 +436,12 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     return;
   }
   if (hasPendingOnlineWaveSettlementsV42()) return;
+  if (offlineRuntimeBlockedV42() || !prepareLiveRealmTickV42()) return;
+  const inRealm = hasLiveRealmV42();
   const sl = chronicle.getActiveSlot();
   if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
   const activeV41 = getRegisteredV41SessionForHostV4();
-  if (activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
+  if (!inRealm && activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
     if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
       sl.currentNodeId = 'd0_camp';
       sl.battleTrackMode = 'expedition';
@@ -449,7 +456,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     return;
   }
   const curr = chronicle.getCurrentDagNode();
-  if (isSafeCampNode(sl, curr)) {
+  if (!inRealm && isSafeCampNode(sl, curr)) {
     stepSafeCampTickV4(c, chronicle, sess, sl, curr);
     return;
   }
@@ -483,6 +490,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);
+  if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(); return; }
   if (stopped) return;
 
   StageBridge.notifyTick();

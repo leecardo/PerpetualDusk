@@ -4,6 +4,7 @@
  * proportional partial-failure recovery without replay, and stash-full preservation.
  */
 
+import { Game } from '../../state.js';
 import { creditWaveXpV4, waveXpV4 } from './waveProgressionV4.js';
 import type { ChronicleSaveEnvelopeV41 } from '../contracts/itemizationV41.js';
 type Plan = NonNullable<ChronicleSaveEnvelopeV41['offlinePlan']>;
@@ -361,7 +362,15 @@ async function applySettledReceiptToHostV41(
 ): Promise<{ readonly remainingSec: number; readonly hostSaved: boolean }> {
   let settledFrames: ReturnType<typeof reconcileOfflinePlan> = null;
   if (v41?.getSession().offlinePlan?.snapshotV42) {
+    if (v41 !== getRegisteredV41SessionForHostV4()) return { remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0, hostSaved: false };
     const remainingSec = cr?.getUnclaimedOfflineSeconds?.() ?? 0;
+    cr.v4Session?.advanceLiveLevel?.(cr.getActiveSlot?.()?.level);
+    cr.v4Session?.refreshShellBuild?.(cr.getActiveSlot?.());
+    const rng = v41.getSession().offlinePlan!.snapshotV42!.nextRng;
+    if (cr.v4Session?.getLiveWorld) cr.v4Session.getLiveWorld().rng = { ...rng };
+    cr.projectPandemoniumLedger?.(cr.getActiveRealmObj?.()?.pandemonium);
+    const cursor = cr.getActiveSlot?.()?.waypointOfflineCursorV42;
+    if (cursor && cr.getActiveSlot?.()?.activeWaypointId === cursor.waypointId) cr.getActiveSlot().waypointWaveNumber = cursor.nextWaveNumber;
     if (stage8) {
       const p = v41.getSession().offlinePlan!;
       const source = p.snapshotV42!.templates[0];
@@ -369,6 +378,7 @@ async function applySettledReceiptToHostV41(
       stage8.lastReportHtml = `<p>离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；本次已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，剩余 ${remainingSec} 秒（${receipt.stopReason}）。</p>`;
       stage8.renderOfflineModalContent?.();
     }
+    if (receipt.settledBatches > 0) Game.combat.enemies = [];
     projectV41LoadoutToHostGameV4(v41);
     renderAll();
     return { remainingSec, hostSaved: receipt.stopReason !== 'storage_error' && receipt.stopReason !== 'lease_revoked' };
@@ -427,7 +437,17 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
     };
   }
   const v41 = getRegisteredV41SessionForHostV4();
+  const capturedSlotId = cr?.getActiveSlot?.()?.slotId;
+  const capturedGeneration = cr?._archiveGenerationV42;
+  const capturedValidity = getShellLeaseHooksV4()?.captureWriteValidityCheck?.();
   const receipt = await settleOfflineSecondsIntoV41DetailedV4(requestedSec, cr);
+  if (v41 !== getRegisteredV41SessionForHostV4() || capturedSlotId !== cr?.getActiveSlot?.()?.slotId ||
+      capturedGeneration !== cr?._archiveGenerationV42 || (v41?.getSession().offlinePlan?.snapshotV42 && capturedValidity && !capturedValidity())) {
+    return { ok: false, claimed: receipt.settledSec > 0, skippedInFlight: false,
+      requestedSec, settledSec: receipt.settledSec, remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0,
+      settledBatches: receipt.settledBatches, totalBatches: receipt.totalBatches,
+      stopReason: 'lease_revoked', hostSaved: false, errorCode: 'LEASE_OR_CHARACTER_CHANGED_BEFORE_PROJECTION' };
+  }
   const { remainingSec, hostSaved } = await applySettledReceiptToHostV41(cr, stage8, v41, receipt);
   return {
     ok: receipt.ok && hostSaved,

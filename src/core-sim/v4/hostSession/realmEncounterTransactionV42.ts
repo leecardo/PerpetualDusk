@@ -10,6 +10,8 @@ import {
 import type { PandemoniumLedgerV42 } from './materialLedgerAndDropsV42.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
 import { readRealmCharacterStateV42, type RealmCharacterStateV42 } from './realmEncounterStateV42.js';
+import { crc32HexV4 } from './shellArchiveCodecV4.js';
+import { invalidateOfflineQualificationV42 } from './offlineQualificationV42.js';
 
 export interface RealmMutationV42 {
   readonly state: RealmCharacterStateV42;
@@ -32,7 +34,7 @@ export function commitRealmMutationV42(ctx: EconomyTxBaseContextV42, phase: stri
     const realm = snap.oldBundle.realms[snap.realmKey];
     const state = readRealmCharacterStateV42(realm, snap.characterId);
     const next = plan(snap, state);
-    const env = next.envelope ?? snap.envelope;
+    let env = next.envelope ?? snap.envelope;
     const prepared = buildPreparedTxV42({ cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId,
       phase, phaseTag, sequence: ctx.sequence, nextLedger: next.ledger ?? snap.ledger, nextWallet: env.wallet,
       mutateRealm: (target) => {
@@ -45,6 +47,18 @@ export function commitRealmMutationV42(ctx: EconomyTxBaseContextV42, phase: stri
         }
       },
     });
+    if (state.encounter && !next.state.encounter && next.state.lastTerminal) {
+      const slot = prepared.hostBundle.slots.find((s: any) => s.slotId === snap.hostSlot.slotId)!;
+      Object.assign(slot, next.state.lastTerminal.returnLocation, { waveTicks: 0 });
+      if (next.state.lastTerminal.outcome === 'defeat') {
+        invalidateOfflineQualificationV42(slot, 'defeat');
+        slot.isFallenHardcore = env.domain === 'expert';
+        if (slot.isFallenHardcore) env = { ...env, expertPermadeathFrozen: true, runtime: { ...env.runtime, life: 0 } };
+        else Object.assign(slot, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true });
+      }
+      const { slots, realms, itemsLedger, activeSlotId } = prepared.hostBundle;
+      Object.assign(prepared.hostBundle, { checksumCrc32: crc32HexV4(JSON.stringify({ slots, realms, itemsLedger, activeSlotId })) });
+    }
     const { payloadSha256: _old, ...draft } = env;
     const committed = await commitPreparedEconomyTxLockedV42(ctx, {
       ...prepared, nextEnvelope: sealEnvelopeV41({ ...draft, rev: snap.envelope.rev + 1 }),

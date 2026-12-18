@@ -20,7 +20,7 @@ export function freezeOfflinePlanV42(env: ChronicleSaveEnvelopeV41, slot: any, i
   }
   if (options.specialEncounterActive || options.pendingSettlement) throw new Error('OFFLINE_SOURCE_UNAVAILABLE');
   if (env.offlinePlan && env.offlinePlan.done < env.offlinePlan.batches) throw new Error('OFFLINE_PLAN_PENDING');
-  if (input.difficulty !== env.difficulty || (input.sourceKind !== 'waypoint' && input.sourceKind !== 'expedition')) {
+  if (input.difficulty !== (env.difficulty === 'torment' ? 'hell' : env.difficulty) || (input.sourceKind !== 'waypoint' && input.sourceKind !== 'expedition')) {
     throw new Error('INVALID_OFFLINE_SOURCE');
   }
   const fingerprint = offlineBuildFingerprintV42(env, options.mercenary ?? null);

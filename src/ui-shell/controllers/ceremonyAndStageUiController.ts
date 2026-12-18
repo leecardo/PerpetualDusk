@@ -1571,9 +1571,8 @@ export function attachStageAndChronicleUiExtensions(): void {
           if (ChronicleRuntime.v3Session) {
             ChronicleRuntime.v3Session.recordHeartbeat(Date.now());
           } else {
-            ChronicleRuntime.beginOfflineInterval(Date.now());
+            void ChronicleRuntime.beginOfflineInterval(Date.now());
           }
-          ChronicleRuntime.flushToIdb(true);
         }
       } else {
         if (!isTabLeaseActiveForClocks()) return;
@@ -1586,16 +1585,8 @@ export function attachStageAndChronicleUiExtensions(): void {
             this.catchUpCount += 1;
             void ChronicleRuntime.settleV3OfflineOnResume(Date.now());
           } else {
-            ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now());
-            const resumeSec = ChronicleRuntime.getUnclaimedOfflineSeconds();
-            if (resumeSec >= 5 && !isOfflineClaimInFlightV4()) {
-              this.catchUpCount += 1;
-              void claimRealOfflineRewardsUnifiedV4({
-                chronicle: ChronicleRuntime,
-                stage8: this,
-                source: 'visibility_resume',
-              });
-            }
+            this.catchUpCount += 1;
+            void ChronicleRuntime.accrueOfflineSecondsFromClockGap(Date.now()).finally(() => this.renderOfflineModalContent());
           }
         }
       }

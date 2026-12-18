@@ -55,6 +55,7 @@ export async function importBundleArchiveV42(host: IStorageAdapter, adapter: IV4
 }
 
 export function publishArchiveToRuntimeV42(cr: ArchiveHostV42 & { activeBufferTag: 'A' | 'B'; lastCrc32: string }, bundle: RollingBufferBundle): void {
+  (cr as typeof cr & { _archiveGenerationV42?: number })._archiveGenerationV42 = ((cr as typeof cr & { _archiveGenerationV42?: number })._archiveGenerationV42 ?? 0) + 1;
   Object.assign(cr, archiveHostV42(bundle), { lastCrc32: bundle.checksumCrc32,
     activeBufferTag: bundle.bufferTag === 'A' ? 'B' : 'A' });
 }
