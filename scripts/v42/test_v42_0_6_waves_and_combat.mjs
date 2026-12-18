@@ -35,6 +35,7 @@ function loadBundle() {
         export * from './src/core-sim/v4/hostSession/shellLiveDefenseAndPotionsV4';
         export { useBeltPotionV4 } from './src/core-sim/v4/hostSession/shellBeltPotionsV4';
         export { calcLevelXpEfficiencyV4, HELL_TORMENT_OATHS_V4 } from './src/core-sim/v4/hostSession/shellDagAndSlotsV4';
+        export { V4LiveRuntimeSession } from './src/core-sim/v4/hostSession/v4LiveSession';
         export { Game } from './src/core-sim/state';
         export { createRngStreamsV4 } from './src/core-sim/v4/foundation/rng';
         export { resolveResistancesAndArmorV4 } from './src/core-sim/v4/math/defenseMitigation';
@@ -369,6 +370,39 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   assert.deepEqual(cA.enemyStatusV42.dots, {});
   assert.deepEqual(cA.enemyStatusV42.electricThornsIcdByEnemyId, {});
   api.Game.gambits = [];
+  // Identical active fights must not depend on unrelated global RNG draws or another fight.
+  const fight = () => {
+    const combat = makeCombat();
+    combat.hero.hp = combat.hero.maxHp = 100000;
+    combat.merc = { hp: 100000, maxHp: 100000 };
+    combat.enemies = [{ id: 'replay', hp: 10000, maxHp: 10000, lvl: 85, atkDmg: 12,
+      totalF: 1, elapsed: 0, affixIds: [], snipeProb: 0.3 }];
+    const world = new api.V4LiveRuntimeSession({ accountId: 'replay' }).getLiveWorld();
+    world.rng = api.createRngStreamsV4(420610);
+    world.hero.life = world.hero.maxLife = 100000;
+    world.hero.dodgeReadyFrame = 9999;
+    world.triggers = [];
+    world.enemies = [{ id: 'replay', life: 10000, maxLife: 10000, ailments: [] }];
+    return { combat, world };
+  };
+  const stepFight = ({ combat, world }) => {
+    combat.tick++; world.frame++;
+    api.stepEnemyCounterAndPotionsV4(combat, {}, sl,
+      { ...heroSt, v41_has_block_shield: true, shield_block_pct: 35, v41_weapon_parry_pct: 25 },
+      { v41BlockPct: 35 }, combat.enemies, world);
+    return [combat.hero.hp, combat.merc.hp, world.rng];
+  };
+  const original = fight();
+  for (let i = 0; i < 20; i++) stepFight(original);
+  const checkpoint = JSON.parse(JSON.stringify(original));
+  const expected = Array.from({ length: 50 }, () => stepFight(original));
+  const unrelated = fight();
+  const actual = Array.from({ length: 50 }, () => { stepFight(unrelated); return stepFight(checkpoint); });
+  assert.deepEqual(actual, expected, 'Active counterattacks must replay after restore despite interleaved fights');
+  assert.notEqual(original.world.rng.combatHitAndCrit, api.createRngStreamsV4(420610).combatHitAndCrit);
+  for (const key of ['triggerAndProc', 'lootAndForge', 'encounterSpawn']) {
+    assert.equal(original.world.rng[key], api.createRngStreamsV4(420610)[key], `Counterattacks must isolate ${key}`);
+  }
   const dead = makeCombat();
   dead.hero.hp = 0;
   dead.hero.mana = 0;

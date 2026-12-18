@@ -3,12 +3,11 @@
  */
 
 import type { Vec6 } from '../contracts/index.js';
-import { createRngStreamsV4 } from '../foundation/rng.js';
+import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { pushLog } from '../../ports.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { Game } from '../../state.js';
-import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { applyV41HeroIncomingHitDefenseV4 } from './v41SingleSourceBridgeV4.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
 import {
@@ -330,10 +329,11 @@ function applyEnemyHitToHeroV42(
   const dmg = incomingDamage(e, heroSt, postureTakenMult, brDr, statusCtx.heroMods, statusCtx.auras);
   const hit = applyV41HeroIncomingHitDefenseV4(
     c, defense, dmg, w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0),
+    w ?? c,
   );
   if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
   if (!statusCtx.enabled || hit.avoided) return;
-  const streams = w?.rng ?? c.statusRngV42 ?? createRngStreamsV4(4206);
+  const streams = (w ?? c).rng;
   const effectOut = applyEnemyHitEffectsV42({
     state: c.enemyStatusV42 ?? createEnemyStatusRuntimeStateV42(c.tick ?? 0),
     streams,
@@ -342,13 +342,15 @@ function applyEnemyHitToHeroV42(
     manaTacticalFloor: w?.hero.manaTacticalFloor ?? 0,
   });
   if (w?.rng) w.rng = effectOut.streams;
-  else c.statusRngV42 = effectOut.streams;
+  else c.rng = effectOut.streams;
   c.hero.mana = c.hero.mp = effectOut.nextMana;
   statusCtx.heroMods = computeHeroStatusModifiersV42(effectOut.state, statusCtx.heroDefense, statusCtx.liveUnits);
   syncStatusMirrorFieldsV42(c, effectOut.state, statusCtx.heroMods);
 }
 
 export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], w?: SimBattleWorldV4): boolean {
+  const rngState = w ?? c;
+  rngState.rng ??= createRngStreamsV4(4206);
   const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
   const postureTakenMult = postureNow === 'speed' ? 1.10 : postureNow === 'survival' ? 0.88 : 1.0;
   const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
@@ -374,10 +376,10 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
     if (e.elapsed >= e.totalF) {
       e.elapsed = 0;
       const mercTargetPct = e.snipeProb > 0 ? Math.max(10, Math.round(72 * (1 - e.snipeProb))) : 72;
-      const hitMerc = c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && (nextDetUint32V4() % 100) < mercTargetPct;
+      const hitMerc = c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && (drawCombatUint32V4(rngState) % 100) < mercTargetPct;
       if (hitMerc) {
         const mBlk = Math.min(75, Math.max(0, Number(mercSt?.v41BlockPct || 0)));
-        if (mBlk > 0 && (nextDetUint32V4() % 100) < mBlk) {
+        if (mBlk > 0 && (drawCombatUint32V4(rngState) % 100) < mBlk) {
           c.merc.hp = Math.min(c.merc.maxHp, c.merc.hp + (mercSt.v41BlockHeal ?? 0));
           continue;
         }

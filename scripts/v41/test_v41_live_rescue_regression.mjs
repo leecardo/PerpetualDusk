@@ -28,6 +28,7 @@ function fresh() {
   vm.runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports, console, performance });
   const mod = module.exports;
   const c = mod.Game.combat = {
+    rng: { ...mod.createRngStreamsV4(0x20261215), combatHitAndCrit: 0x20261215 },
     tick: 1, hero: { hp: 50, maxHp: 100, mana: 20, maxMana: 100 },
     merc: { hp: 25, maxHp: 100, reviveTicks: 0 },
     belt: { heal: 0, rejuv: 0, mana: 0 }, enemies: [], mercLeashCd: 150,

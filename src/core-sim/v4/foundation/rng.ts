@@ -56,6 +56,12 @@ export function drawUint32V4(
   };
 }
 
+export function drawCombatUint32V4(state: { rng: RngFourStreamsStateV4 }): number {
+  const draw = drawUint32V4(state.rng, 'combatHitAndCrit');
+  state.rng = draw.streams;
+  return draw.value;
+}
+
 export function drawFloat01V4(
   streams: RngFourStreamsStateV4,
   streamKey: RngStreamKeyV4,

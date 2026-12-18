@@ -61,3 +61,27 @@ LSP 在本会话工作树不可用，未声称 IDE 诊断通过；已用完整 `
 本轮已通过：`npm run typecheck`；变更源码主动 LSP 错误检查；卫生 263 文件/0 违例；P0 基线与存储；P2 生态/战斗/桌面及 390px 路点 UI；P3 在线跨库与刷新续玩；V41 救护 234/234；Web/单文件构建与 P1 双产物桌面/移动/故障渲染；图集 public/dist 均 668 WebP / 3,456,512 B。
 
 **第二轮待办（本轮未实施）：** `.8` 四类经济事务的读—校验—提交统一串行化（禁止嵌套同一宿主队列）；技能波动/暴击、英雄防御、敌人选目标/佣兵格挡等全局 RNG 的完整迁移及重放验证。应在 `.11` 接入前完成。本轮不修改存档 schema、包版本或卫生阈值，不部署；没有重跑全量平衡矩阵、真实手机或长时游玩。
+
+
+## 2026-12-18 fix1 · 方案 C 第二轮
+
+第一轮已提交为 `e69b777`。以下为该提交之上的追加修复与验收；不覆盖历史记录。
+
+- `.8` 的单钥补换、场景入场支付、材料/余烬结算、世界事件清算，统一把读取两库、校验、回执检查和提交放在同一 `runExclusiveHostSaveV42` 内。内部提交函数不再二次入队；保留外部 prepared 提交入口的排队与原有租约、CAS、幂等和故障恢复校验。
+- 新增同库四操作并发对照：修复前稳定复现 1 成功 / 3 个“目标角色或版本已变化”，修复后 4/4 成功，冷读的钱包、材料、RNG 和版本与串行执行一致；另覆盖同 ID 并发只扣一次、载荷冲突及拒绝后队列继续工作。
+- 桥接技能波动/暴击、英雄格挡/招架/闪避、敌人选目标和佣兵格挡不再使用模块全局随机数，全部消费对应战斗对象的 `combatHitAndCrit`。带实时世界时回写 `w.rng`；无世界的独立调用使用战斗对象自己的 `rng`。技能桥接估算默认只采样不可变会话种子，需连续抽样的调用方可显式传入 `rngState`。
+- 新增活跃反击战斗的 JSON 检查点恢复和交错对局测试，以及技能波动/暴击的连续抽样、隔离与续播测试，验证另外三条随机流不被这些抽样消费。旧救护夹具显式将原 `0x20261215` 写入局部战斗流，保持原全部精确断言及 100 波耐久统计；装备测试保留连续局部随机状态，不再依赖其他调用推进全局种子。
+
+### 第二轮验证命令与结果
+
+- `npm run typecheck`；9 个变更源码/脚本主动 LSP 错误检查：通过，0 错误。
+- `node scripts/v42/test_v42_08_material_economy_and_payment.mjs`：四操作并发、幂等/冲突、队列恢复、原有跨库故障注入与第一轮在线回归全部通过。
+- `node scripts/v42/test_v42_0_6_waves_and_combat.mjs`：五波/状态/抗性及活跃反击重放通过。
+- `node scripts/v41/test_v41_p0_bridge_and_whitelists.mjs`、`node scripts/v41/test_v41_phase2_affixes.mjs`、`node scripts/v41/test_v41_gear_effects.mjs`、`node scripts/v41/test_v41_live_loot.mjs`：通过，含 72 技能槽转化矩阵、战斗 RNG 隔离及 296 装配组合。
+- `node scripts/v41/test_v41_live_rescue_regression.mjs`：234/234，包括 100 波连续实战与原种子救护耐久统计。
+- `npm run build`、`npm run build:singlefile`；`node scripts/v42/test_v42_p1_stage.mjs`：双产物构建及桌面/移动/故障共 6 场景通过，保留既有大分包警告。
+- `node scripts/v42/test_v42_p0_baseline.mjs`、`node scripts/v42/test_v42_p0_storage.mjs`、`node scripts/v42/test_v42_p0_atlas_integrity.mjs`、`node scripts/v42/test_v42_p2_waypoints_and_ecology.mjs`、`node scripts/v42/test_v42_p3_targeted_loot.mjs`：通过；Chromium 真实五波 4964 ticks，刷新后续领 +1、返营正常；桌面/390px 无横向溢出。
+- `node scripts/v42/test_archery_equipment_fixes.mjs`、`node scripts/v42/test_equipment_ui_fixes.mjs`、`node scripts/v42/test_inventory_capacity_fixes.mjs`、`node scripts/v42/test_shield_swap_and_attr_alignment.mjs`：全部通过。
+- `node scripts/check_v4_code_hygiene.mjs`、`git diff --check`：通过，263 文件/0 违例；图集仍为 668 WebP / 3,456,512 B。
+
+边界：本轮迁移的是战斗抽样，不改变新角色 ID、名字或 DAG 种子生成；不增加存档 schema、完整战斗中途冷启动恢复或 M19 输入重放协议。检查点恢复测试针对完整战斗对象，不等同于刷新后逐帧战局复原。固定旧战斗结果可能改变，但概率、倍率和保护上限未改；未跑全量平衡矩阵、真实手机或长时游玩，未推送或部署。

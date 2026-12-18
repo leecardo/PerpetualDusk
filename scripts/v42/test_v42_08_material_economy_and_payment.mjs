@@ -426,6 +426,41 @@ async function createPairedFixture(opts = {}) {
   console.log('6. M11 Cross-store fault injection (6 cuts + wave cuts), idempotency, conflict & stale quote OK');
 }
 
+// The full read/validate/commit operation must serialize, not only its final write.
+{
+  const run = async (parallel) => {
+    const f = await createPairedFixture({ arcaneDust: 450, worldstoneEmbers: 10, pandemonium: { worldEventPct: 80 } });
+    const ctx = { cr: f.cr, adapter: f.adapter, coord: f.coord, valid: () => true, sequence: 1 };
+    const operations = [
+      () => api.commitSingleKeyCraftV42({ ...ctx, runOrBatchId: 'concurrent-craft', keyId: 'terror' }),
+      () => api.commitRealmEntryPaymentV42({ ...ctx, runOrBatchId: 'concurrent-entry', realmKind: 'secret_cow' }),
+      () => api.commitWaveMaterialAndEmberSettlementV42({ ...ctx, runOrBatchId: 'concurrent-wave',
+        wave: { sourceKind: 'waypoint', waypointId: 'wp_a5_baal', difficulty: 'hell', tormentTier: 3, effectiveAreaLevel: 85, isBossWave: true, isFinalWave: true, killedBossCount: 1 },
+        ember: { sourceKind: 'waypoint', waypointId: 'wp_a5_baal', areaLevel: 85, isBossWave: true, isFinalClear: true, wsBonusMult: 2 } }),
+      () => api.commitWorldEventClearV42({ ...ctx, runOrBatchId: 'concurrent-clear', outcome: 'victory' }),
+    ];
+    if (parallel) {
+      const results = await Promise.allSettled(operations.map(op => op()));
+      assert.deepEqual(results.map(r => r.status), operations.map(() => 'fulfilled'),
+        `Concurrent operations must read the previous commit: ${results.map(r => r.reason?.message).join('; ')}`);
+    } else for (const op of operations) await op();
+    return f.coldSnapshot();
+  };
+  assert.deepEqual(await run(true), await run(false), 'Concurrent four-operation batch must equal serial execution');
+
+  const f = await createPairedFixture({ arcaneDust: 300 });
+  const craft = (id, keyId = 'terror') => api.commitSingleKeyCraftV42({ cr: f.cr, adapter: f.adapter, coord: f.coord,
+    runOrBatchId: id, sequence: 1, valid: () => true, keyId });
+  const repeated = await Promise.all([craft('same'), craft('same')]);
+  assert.deepEqual(repeated.map(r => r.idempotentReplay), [false, true]);
+  await assert.rejects(craft('same', 'hate'), /载荷冲突/);
+  await assert.rejects(craft('bad-key', 'invalid'));
+  await craft('after-failure', 'hate');
+  const final = await f.coldSnapshot();
+  assert.equal(final.wallet.arcaneDust, 0, 'Queue must recover after rejection without double debit');
+  assert.deepEqual(final.ledger.keys, { terror: 1, hate: 1, destruction: 0 });
+  console.log('8. Four-operation concurrency, duplicate receipt, conflict and queue recovery OK');
+}
 // Online dispatch: persistent claims, live host state, async navigation and isolated RNG publication.
 {
   const f = await createPairedFixture();
