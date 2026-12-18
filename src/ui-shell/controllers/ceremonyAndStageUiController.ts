@@ -1,3 +1,4 @@
+import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
@@ -1003,11 +1004,11 @@ export function attachStageAndChronicleUiExtensions(): void {
     });
 
     // 存档库与导入导出弹窗
-    document.getElementById('btnOpenArchiveModal').addEventListener('click', () => {
+    document.getElementById('btnOpenArchiveModal').addEventListener('click', async () => {
       closeTopHeaderDrawers();
-      this.captureLiveGameIntoActiveSlot();
       this.renderArchiveModalBody();
-      { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = this.exportArchiveString(); }
+      const code = await exportWholeArchiveV42();
+      { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = code; }
       document.getElementById('archiveManagerModal').classList.remove('hidden');
     });
     document.getElementById('btnCloseArchiveModal').addEventListener('click', () => {
@@ -1131,15 +1132,16 @@ export function attachStageAndChronicleUiExtensions(): void {
         }
       });
     }
-    document.getElementById('btnExportChronicle').addEventListener('click', () => {
-      const code = this.exportArchiveString();
+    document.getElementById('btnExportChronicle').addEventListener('click', async () => {
+      const code = await exportWholeArchiveV42();
+      if (!code) return;
       { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = code; }
       copyTextSafe(code);
       showToast('已复制全部角色的存档码，请粘贴到安全的地方保存。', 'gold');
     });
     document.getElementById('btnImportChronicle').addEventListener('click', () => {
       const raw = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode')?.value || '';
-      this.importArchiveString(raw);
+      void importWholeArchiveV42(raw);
     });
   }
   });

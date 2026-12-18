@@ -4,6 +4,7 @@
  */
 import type { ChronicleSaveEnvelopeV41, SaveDomainV4, TransactionReceiptV42 } from '../../core-sim/v4/contracts/index.js';
 import type { CrossIntentV42 } from './crossStoreV42.js';
+import type { ArchiveSnapshotV42 } from './archiveSnapshotV42.js';
 
 export const V41_IDB_DATABASE_NAME = 'PerpetualDuskChronicleDB_v41' as const;
 export const V41_IDB_STORE_NAME = 'chronicle_slots_v41' as const;
@@ -65,6 +66,7 @@ export type ChronicleEnvelopeDraftV41 = Omit<ChronicleSaveEnvelopeV41, 'payloadS
 
 export interface IV41StorageAdapter {
   readonly adapterKind: 'memory' | 'indexeddb' | 'tauri_fs' | 'minigame_kv';
+  readArchiveSnapshot?(): Promise<ArchiveSnapshotV42>;
   readReceipt?(id: string): Promise<TransactionReceiptV42 | null>;
   applyIntent?(intent: CrossIntentV42, publish: boolean, valid: () => boolean): Promise<TransactionReceiptV42>;
   loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult>;

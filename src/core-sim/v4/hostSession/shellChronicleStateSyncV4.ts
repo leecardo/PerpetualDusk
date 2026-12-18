@@ -143,6 +143,7 @@ export function captureLiveGameIntoSlotAndRealmV4(
   realmObj.atlasPoints = Game.atlasPoints;
   realmObj.atlasRanks = { ...Game.atlasRanks };
   realmObj.pandemonium = {
+    ...realmObj.pandemonium,
     keys: { ...Stage7Runtime.keys },
     organs: { ...Stage7Runtime.organs },
     essences: { ...Stage7Runtime.essences },
