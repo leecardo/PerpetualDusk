@@ -49,6 +49,12 @@ export function nextLogicalClockMsV4(explicitMs?: number): number {
   return _logicalClockMs;
 }
 
+export function holdSlotAtCampV4(sl: { battleTrackMode?: string; currentNodeId?: string; _manualCampHold?: boolean }): void {
+  sl.battleTrackMode = 'expedition';
+  sl.currentNodeId = 'd0_camp';
+  sl._manualCampHold = true;
+}
+
 export const HELL_TORMENT_OATHS_V4 = [
   {
     tier: 0, id: 'wt0', short: '标准地狱', badge: '🔥 誓约:标准',

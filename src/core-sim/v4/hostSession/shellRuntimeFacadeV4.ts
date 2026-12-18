@@ -56,6 +56,7 @@ import {
   calcXpRequiredForLevelV4,
   createMaterializedHeroSlotV4,
   generate15LayerDagV4,
+  holdSlotAtCampV4,
   HELL_TORMENT_OATHS_V4,
   nextDetUint32V4,
   rollDeterministicLoreNameV4,
@@ -442,7 +443,7 @@ export const ChronicleRuntime: any = {
   toggleAutoFollowTzWaypoint() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.autoFollowTzWaypoint = !sl.autoFollowTzWaypoint; this.syncLedgerScopesAndSave(); renderAll(); } },
   togglePinLockbox(uid: string) { const it = Game.bag.find((x: any) => x && x.uid === uid); if (it) { it._inLockbox = !it._inLockbox; it._pinnedLockbox = Boolean(it._inLockbox); this.syncLedgerScopesAndSave(); renderAll(); } },
   depositBagToSharedStash() { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(); },
-  extractAtWaypointOrCamp() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); sl._manualCampHold = true; sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  extractAtWaypointOrCamp() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); holdSlotAtCampV4(sl); AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   triggerEmergencyTownPortal() { this.extractAtWaypointOrCamp(); },
   advanceToDagNode(nodeId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   selectDirectWaypoint(wpId: string): boolean {
@@ -490,7 +491,7 @@ export const ChronicleRuntime: any = {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
     if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${killerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
-    else { sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
+    else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
     this.syncLedgerScopesAndSave(); renderAll();
   },
   openWipeAllChronicleModal() {},

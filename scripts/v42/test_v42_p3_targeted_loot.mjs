@@ -89,7 +89,39 @@ try {
   `);
   for (const key of Object.keys(cold)) assert.deepEqual(cold[key], result[key], `Cold reload: ${key}`);
   assert.deepEqual(cdp.getPageErrors(), []);
-  console.log(`[V4.2 P3 GREEN] Targeted loot/material vectors + real five-wave cross-store settlement and cold reload (${result.ticks} ticks).`);
+  const continued = await cdp.evalAsync(`
+    const start = PerpetualDuskV41.session.getSession().claimWatermark;
+    Game.paused = false;
+    for (let tick = 0; tick < 15000; tick++) {
+      const previous = ChronicleRuntime.getActiveSlot().waypointWaveNumber;
+      stepSingleTick();
+      if (ChronicleRuntime.getActiveSlot().waypointWaveNumber !== previous) {
+        Game.paused = true;
+        await waitForV41SettlementDrainV4();
+        await ChronicleRuntime.waitForPendingHostSaves();
+        return { claims: PerpetualDuskV41.session.getSession().claimWatermark - start, failure: getV41SettlementFailureV4() };
+      }
+    }
+    throw new Error('Post-reload combat failed to finish a wave');
+  `);
+  assert.deepEqual(continued, { claims: 1, failure: null }, 'Reload must allow earning the next wave, not replay an old receipt');
+  const town = await cdp.evalAsync(`
+    ChronicleRuntime.triggerEmergencyTownPortal();
+    const sl = ChronicleRuntime.getActiveSlot();
+    return { mode: sl.battleTrackMode, node: ChronicleRuntime.getCurrentDagNode().nodeId, hold: sl._manualCampHold, enemies: Game.combat.enemies.length };
+  `);
+  assert.deepEqual(town, { mode: 'expedition', node: 'd0_camp', hold: true, enemies: 0 });
+  const defeatTown = await cdp.evalAsync(`
+    const cr = ChronicleRuntime, sl = cr.getActiveSlot();
+    sl.battleTrackMode = 'waypoint'; sl._manualCampHold = false;
+    cr.settleDefeat('regression fixture');
+    return { mode: sl.battleTrackMode, node: cr.getCurrentDagNode().nodeId, hold: sl._manualCampHold, hp: Game.combat.hero.hp };
+  `);
+  assert.equal(defeatTown.mode, 'expedition');
+  assert.equal(defeatTown.node, 'd0_camp');
+  assert.equal(defeatTown.hold, true);
+  assert.ok(defeatTown.hp > 0);
+  console.log(`[V4.2 P3 GREEN] Targeted loot/material vectors + real five-wave cross-store settlement, cold reload, next-wave continuation & camp return (${result.ticks} ticks).`);
 } finally {
   await browser?.shutdown();
   await server.close();

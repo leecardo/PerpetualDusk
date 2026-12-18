@@ -3,7 +3,9 @@
  * Pure Zero-DOM lightweight delegation keeping `shellLiveCombatDriverV4.ts` well below 24 KB.
  */
 
-import { getUiHooks, pushLog } from '../../ports.js';
+import { getUiHooks, pushLog, renderAll } from '../../ports.js';
+import { Game } from '../../state.js';
+import { holdSlotAtCampV4 } from './shellDagAndSlotsV4.js';
 import { normalizePandemoniumLedgerV42 } from './materialLedgerAndDropsV42.js';
 import {
   applyHostMaterialsToStage7AndRealmV42,
@@ -12,7 +14,7 @@ import {
   type SingleWaveSettlementPlanV42,
 } from './onlineWaveSettlementV42.js';
 import { enqueueTrackedSettlementV4, getShellLeaseHooksV4 } from './shellLeaseRuntimeHooksV4.js';
-import { Stage7Runtime } from './shellStage7And8FacadeV4.js';
+import { AutoCruiseCore, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import {
   announceCommittedWaveDropsV42,
   getRegisteredV41SessionForHostV4,
@@ -23,7 +25,11 @@ import {
 } from './v41SingleSourceBridgeV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
-let _onlineWaveTxSeq = 0;
+let _pendingOnlineWaves = 0;
+
+export function hasPendingOnlineWaveSettlementsV42(): boolean {
+  return _pendingOnlineWaves > 0;
+}
 
 export function recordActUnlockOnBossClearV42(sl: any, curr: any, isBossWave: boolean): void {
   if (!isBossWave || !curr?.act) return;
@@ -63,22 +69,6 @@ export function settleOnlineWaveFallbackV42(
   chronicle.syncLedgerScopesAndSave?.();
 }
 
-function captureHostSlotCommitPatchV42(sl: any): Record<string, unknown> {
-  return {
-    level: sl.level,
-    xp: sl.xp,
-    waypointWaveNumber: sl.waypointWaveNumber,
-    waypointCycleIndex: sl.waypointCycleIndex,
-    currentNodeId: sl.currentNodeId,
-    expeditionStreak: sl.expeditionStreak,
-    waveSample: sl.waveSample ? { ...sl.waveSample } : undefined,
-    unlockedActsByDiff: sl.unlockedActsByDiff ? JSON.parse(JSON.stringify(sl.unlockedActsByDiff)) : undefined,
-    unlockedWaypointActs: Array.isArray(sl.unlockedWaypointActs) ? [...sl.unlockedWaypointActs] : undefined,
-    clearedDifficulties: Array.isArray(sl.clearedDifficulties) ? [...sl.clearedDifficulties] : undefined,
-    unlockedDifficulties: Array.isArray(sl.unlockedDifficulties) ? [...sl.unlockedDifficulties] : undefined,
-  };
-}
-
 export function dispatchOnlineWaveSettlementV42(
   chronicle: any,
   sess: V4LiveRuntimeSession,
@@ -100,9 +90,7 @@ export function dispatchOnlineWaveSettlementV42(
     settleOnlineWaveFallbackV42(chronicle, sess, plan);
     return;
   }
-  _onlineWaveTxSeq += 1;
-  const seq = _onlineWaveTxSeq;
-  const slotSnap = captureHostSlotCommitPatchV42(sl);
+  _pendingOnlineWaves += 1;
   void enqueueTrackedSettlementV4('online_wave_xstore', async () => {
     const before = v41.getSession();
     const leaseValid = getShellLeaseHooksV4()?.captureWriteValidityCheck?.() ?? (() => true);
@@ -112,14 +100,23 @@ export function dispatchOnlineWaveSettlementV42(
       adapter: v41Adapter,
       plan,
       lootFilter: readActiveLootFilterV41(),
-      runOrBatchId: `online:${sl.slotId}`,
-      sequence: seq,
+      runOrBatchId: `online-claim-v2:${sl.slotId}`,
+      sequence: before.claimWatermark + 1,
       valid: leaseValid,
-      mutateHostSlot: (clonedSlot) => {
-        Object.assign(clonedSlot, slotSnap);
-      },
     });
     if (!res.ok) {
+      if (res.errorCode === 'STASH_CAPACITY_FULL') {
+        if (v41 === getRegisteredV41SessionForHostV4() && chronicle.getActiveSlot?.() === sl) {
+          holdSlotAtCampV4(sl);
+          AutoCruiseCore.wavesClearedInCurrentNode = 0;
+          if (Game.combat) Game.combat.enemies = [];
+          chronicle.syncDagToLegacyMapNodes();
+          chronicle.syncLedgerScopesAndSave?.();
+          renderAll();
+          pushLog('共享仓库已满（500件），已安全返营暂停挂机；清理仓库后可继续征战。', 'text-amber-200');
+        }
+        return;
+      }
       if (res.errorCode === 'HOST_NOT_RESTORED' || res.errorCode === 'HOST_SLOT_MAPPING_AMBIGUOUS') {
         settleOnlineWaveFallbackV42(chronicle, sess, plan);
         return;
@@ -128,13 +125,16 @@ export function dispatchOnlineWaveSettlementV42(
     }
     if (v41 !== getRegisteredV41SessionForHostV4() || res.idempotentReplay) return;
     const after = v41.getSession();
+    // Only loot is owned by settlement; switching maps may already have advanced encounter/combat streams.
+    const world = sess.getLiveWorld();
+    world.rng = { ...world.rng, lootAndForge: after.runtime.rng.lootAndForge };
     projectV41LoadoutToHostGameV4(v41);
     if (res.hostMaterials) {
       const anns = applyHostMaterialsToStage7AndRealmV42(
         res.hostMaterials,
         res.prevWorldEventPct,
         Stage7Runtime,
-        chronicle.getActiveRealmObj?.(),
+        chronicle.realms[`${sl.realm}:${sl.seasonId || 'standard'}`],
       );
       for (const a of anns) pushLog(a.message, a.style);
     }
@@ -142,5 +142,5 @@ export function dispatchOnlineWaveSettlementV42(
     announceCommittedWaveDropsV42(v41, before, after, actualGold || plan.v41Rewards.goldGain);
     getUiHooks().renderHud?.();
     getUiHooks().renderBattleDynamic?.();
-  });
+  }).finally(() => { _pendingOnlineWaves -= 1; });
 }

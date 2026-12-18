@@ -6,7 +6,7 @@
 import {
   ACT_META_V42,
   ELEMENT_NAMES_CN,
-  MONSTER_ECOLOGY_DATA,
+  MONSTER_BY_ID_V42,
   WAYPOINT_HUNT_ZONES_V42,
   WAYPOINT_WAVE_COUNT_V42,
   findWaypointSourcesByMiCatalogIdV42,
@@ -86,26 +86,6 @@ const ELEM_SHORT_ZH: Readonly<Record<ElementV4, string>> = {
   magic: '秘',
 };
 
-const FALLBACK_MONSTER_NAMES_ZH: Readonly<Record<string, string>> = {
-  a1_fallen_imp: '沉沦魔斥候',
-  a1_goatman_brute: '羊头人狂徒',
-  a1_spear_rogue: '堕落罗格长矛手',
-  a1_corrupt_archer: '腐化罗格神射手',
-  a1_plague_ghoul: '腐尸剧毒食尸鬼',
-  a1_abbey_hexer: '修道院暗影巫师',
-};
-
-const MONSTER_NAME_MAP: ReadonlyMap<string, string> = (() => {
-  const m = new Map<string, string>(Object.entries(FALLBACK_MONSTER_NAMES_ZH));
-  const raw = MONSTER_ECOLOGY_DATA as Record<string, any> | undefined;
-  const list = Array.isArray(raw?.MONSTERS) ? raw.MONSTERS : Array.isArray(raw) ? raw : [];
-  for (const row of list) {
-    if (row && typeof row.id === 'string' && typeof row.name === 'string') {
-      m.set(row.id, row.name);
-    }
-  }
-  return m;
-})();
 
 const uiState: WaypointUiStateV42 = {
   browsingAct: 1,
@@ -309,7 +289,7 @@ export function formatNoImmuneLabelV42(elements: readonly ElementV4[]): string {
 }
 
 export function formatMonsterNamesZhV42(monsterIds: readonly string[]): string {
-  return monsterIds.map((id) => MONSTER_NAME_MAP.get(id) ?? id).join('、');
+  return monsterIds.map((id) => MONSTER_BY_ID_V42[id]?.name ?? id).join('、');
 }
 
 export function formatDiffAndWtLabelV42(difficulty: string, tormentTier = 0): string {
@@ -351,7 +331,7 @@ export function renderWaypointDirectPanelHtmlV42(params: {
   });
   const previewUnlock = isWaypointUnlockedForSlotV42(sl, previewWp.waypointId, diff);
   const previewQual = resolveWaypointOfflineQualificationViewV42(sl, previewWp.waypointId, diff, wt);
-  const breakdown = getWaypointRewardBreakdownV42(previewWp.waypointId, diff, previewLvl.effectiveLevel);
+  const breakdown = getWaypointRewardBreakdownV42(previewWp.waypointId, diff, previewLvl.dropLevel);
 
   const actTabsHtml = ([1, 2, 3, 4, 5] as const).map((act) => {
     const meta = ACT_META_V42[act];

@@ -398,8 +398,10 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
       chronicle.settleDefeat(alive[0]?.name || '深渊敌群');
       return true;
     }
+    const cleanState = createEnemyStatusRuntimeStateV42(c.tick ?? 0);
+    syncStatusMirrorFieldsV42(c, cleanState, computeHeroStatusModifiersV42(cleanState, statusCtx.heroDefense, statusCtx.liveUnits));
     c.hero.hp = c.hero.maxHp;
-    c.hero.mana = c.hero.maxMana;
+    c.hero.mp = c.hero.mana = c.hero.maxMana;
     c.belt = { rejuv: 4, heal: 4, mana: 4 };
     pushLog('⚜ 先驱触发营地圣光庇护，重整旗鼓恢复全部生命与药水！', 'text-amber-300');
   }

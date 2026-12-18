@@ -368,6 +368,20 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   assert.equal(cA.arcaneWardTicks, 0);
   assert.deepEqual(cA.enemyStatusV42.dots, {});
   assert.deepEqual(cA.enemyStatusV42.electricThornsIcdByEnemyId, {});
+  api.Game.gambits = [];
+  const dead = makeCombat();
+  dead.hero.hp = 0;
+  dead.hero.mana = 0;
+  dead.enemyStatusV42 = api.applyCurseToHeroV42(st0, 'amplify');
+  api.stepEnemyCounterAndPotionsV4(dead, {}, sl, heroSt, {}, []);
+  assert.equal(dead.hero.hp, dead.hero.maxHp);
+  assert.equal(dead.hero.mp, dead.hero.maxMana);
+  assert.deepEqual(dead.enemyStatusV42.dots, {});
+  assert.ok(Object.values(dead.enemyStatusV42.curses).every(v => v === 0));
+  assert.equal(dead.heroAmplifyTicks, 0);
+  assert.equal(dead.arcaneWardTicks, 0);
+  assert.equal(dead.heroStatusModifiersV42.bloodManaActive, false);
+  assert.equal(dead.heroStatusModifiersV42.healEfficiencyMult, 1);
   console.log('[M13] Live counterattack curses, DoTs, auras, thorns, mana burn, regen, cleanse, checkpoint & wave cleanup OK');
 }
 

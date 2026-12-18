@@ -357,7 +357,6 @@ export interface CommitOnlineWaveCrossStoreParamsV42 {
   readonly runOrBatchId: string;
   readonly sequence: number;
   readonly valid: () => boolean;
-  readonly mutateHostSlot?: (clonedSlot: any, clonedRealm: Record<string, any>) => void;
 }
 
 export interface CommitOnlineWaveCrossStoreResultV42 {
@@ -398,7 +397,7 @@ async function loadVerifiedWaveTxStoresV42(
   if (hostSlot._v41CreatedLogicalMs !== env.heroMeta.createdLogicalMs) return { ok: false, errorCode: 'CHARACTER_IDENTITY_MISMATCH' };
   if (hostSlot.isFallenHardcore || env.expertPermadeathFrozen) return { ok: false, errorCode: 'HERO_DEAD' };
   const realmKey = `${hostSlot.realm}:${hostSlot.seasonId || 'standard'}`;
-  const realmObj = (restored.bundle.realms as Record<string, any>)[realmKey] ?? {};
+  const realmObj = restored.bundle.realms[realmKey] ?? {};
   return {
     ok: true,
     state: {
@@ -415,14 +414,13 @@ function buildWaveHostBundleV42(params: {
   readonly cr: EconomyHostHandleV42;
   readonly loaded: LoadedWaveTxStateV42;
   readonly nextLedger: PandemoniumLedgerV42;
-  readonly mutateHostSlot?: (clonedSlot: any, clonedRealm: Record<string, any>) => void;
 }): RollingBufferBundle {
   const { cr, loaded, nextLedger } = params;
   const cloned = JSON.parse(JSON.stringify({
-    slots: loaded.bundle.slots,
-    realms: loaded.bundle.realms,
-    itemsLedger: loaded.bundle.itemsLedger,
-    activeSlotId: loaded.bundle.activeSlotId,
+    slots: cr.slots,
+    realms: cr.realms,
+    itemsLedger: cr.itemsLedger,
+    activeSlotId: cr.activeSlotId,
   }));
   cloned.realms[loaded.realmKey] ??= {};
   cloned.realms[loaded.realmKey].pandemonium = {
@@ -434,8 +432,6 @@ function buildWaveHostBundleV42(params: {
     despairSigils: nextLedger.despairSigils,
     worldEventPct: nextLedger.worldEventPct,
   };
-  const clonedSlot = cloned.slots.find((s: any) => s && s.slotId === loaded.hostSlot.slotId);
-  if (clonedSlot && params.mutateHostSlot) params.mutateHostSlot(clonedSlot, cloned.realms[loaded.realmKey]);
   const targetTag: 'A' | 'B' = loaded.bundle.bufferTag === 'A' ? 'B' : 'A';
   return {
     ...loaded.bundle,
@@ -473,6 +469,9 @@ async function executeOnlineWaveCrossStoreV42(
   }
   if (v41.getSession().rev !== loaded.env.rev) await v41.reloadFromGateway();
   const liveSess = v41.getSession();
+  if (isEquipmentStorageFullV41(liveSess)) {
+    return { ok: false, idempotentReplay: false, errorCode: 'STASH_CAPACITY_FULL', prevWorldEventPct: prevPct };
+  }
   const intent = buildSingleWaveLootIntentV42({
     areaLevel: plan.input.dropLevel,
     isBoss: plan.input.isBossWave,
@@ -496,7 +495,7 @@ async function executeOnlineWaveCrossStoreV42(
     rev: nextRev,
     runtime: { ...planned.candidateSession.runtime, rng: hostMaterials.nextStreams },
   }, nextRev));
-  const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger, mutateHostSlot: params.mutateHostSlot });
+  const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger });
   const receipt = await commitCrossStoreV42(
     cr.getStorageAdapter(), adapter, hostBundle, nextEnvelope, loaded.env.payloadSha256,
     {
@@ -507,10 +506,9 @@ async function executeOnlineWaveCrossStoreV42(
   );
   if (!valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REVOKED_AFTER_COMMIT', prevWorldEventPct: prevPct };
   nextLogicalClockMsV4(hostBundle.savedAt);
-  cr.slots = hostBundle.slots;
-  cr.realms = hostBundle.realms;
-  cr.itemsLedger = hostBundle.itemsLedger;
-  cr.activeSlotId = hostBundle.activeSlotId;
+  // Publish only this transaction's ledger; live navigation may have changed while storage awaited.
+  const realm = cr.realms[loaded.realmKey];
+  realm.pandemonium = { ...realm.pandemonium, ...hostBundle.realms[loaded.realmKey].pandemonium };
   cr.lastCrc32 = hostBundle.checksumCrc32;
   cr.activeBufferTag = hostBundle.bufferTag === 'A' ? 'B' : 'A';
   await v41.reloadFromGateway();
