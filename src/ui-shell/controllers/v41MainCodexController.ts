@@ -1,6 +1,7 @@
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
 import { channelText, pairEffect } from './masteryCopy';
+import { primaryNumbersHtml, secondaryNumbersHtml, keystoneNumbersHtml } from './masteryNumbers';
 import { V4_POINT_BUDGET as points } from '../../core-sim/v4/contracts/ids';
 import { clearSocketsWarning, corruptionWarning } from './workshopCopy';
 import {
@@ -107,7 +108,7 @@ function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
         <span class="text-[11px] mono-num text-emerald-300">专属套已点亮 ${litCnt}/3</span>
       </div>
       <p>${escHtmlV41(route.style)}</p>
-      <details data-detail-key="mastery:${s.primaryMasteryId}"><summary class="cursor-pointer text-sky-200">查看技能和分支</summary>${route.lines.map(line => `<p class="mt-1">${escHtmlV41(line)}</p>`).join('')}</details>
+      <details data-detail-key="mastery:${s.primaryMasteryId}"><summary class="cursor-pointer text-sky-200">查看技能和分支</summary>${route.lines.map(line => `<p class="mt-1">${escHtmlV41(line)}</p>`).join('')}${primaryNumbersHtml(V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === s.primaryMasteryId)!)}</details>
       <div class="text-emerald-200 font-semibold">本命三件套：【${escHtmlV41(s.setLabel)}】</div>
       <div class="text-[11px] text-[#cbb894]">2件：${escHtmlV41(formatPayloadLinesZhV41(s.twoPieceBonus).join(' · '))}</div>
       <div class="text-[11px] text-amber-200/90">3件：${escHtmlV41(formatPayloadLinesZhV41(s.threePieceBonus).join(' · '))}</div>
@@ -241,6 +242,7 @@ function renderDualMasteryWikiHtml(): string {
         <div class="text-[11px] text-[#d5c3a3]"><strong>专精共鸣：</strong>${escHtmlV41(resText)}</div>
         <div class="text-[11px] text-teal-200/95"><strong>转化方向：</strong>${escHtmlV41(convText)}</div>
         <div class="text-[11px] text-amber-200/90"><strong>传承秘技：</strong>${escHtmlV41(inhText)}</div>
+        ${secondaryNumbersHtml(sm)}
       </div>`;
     })
     .join('');
@@ -272,7 +274,10 @@ function renderDualMasteryWikiHtml(): string {
       <div><strong>传承</strong>在该栏投入 1、5、10、15 点时解锁各阶段效果。<strong>基石</strong>需要主专精累计 ${points.keystoneMinPrimaryPoints} 点、副专精累计 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。</div>
     </div>
     <div class="font-bold text-amber-200">副专精可选能力（每项按路线选择，并非同时获得）</div>
+    ${keystoneNumbersHtml()}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${secCards}</div>
+    <div class="font-bold text-amber-200">本职精研（8职业）逐点说明</div>
+    ${V4_STATIC_REGISTRY_BUNDLE.classExpertises.map(exp => `<details data-detail-key="expertise:${exp.expertiseId}" class="p-2 border border-stone-800"><summary class="cursor-pointer text-amber-200">${escHtmlV41(CLASS_LABELS_WIKI_ZH[exp.classId])} · 本职精研</summary>${secondaryNumbersHtml(exp)}</details>`).join('')}
     <div class="pt-2 border-t border-stone-800 font-bold text-amber-200">职业搭配与基石触发条件（先找你的主职业）</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${pairCards}</div>
   </div>`;
@@ -286,6 +291,7 @@ const combatQuestions = [
 ];
 const commonQuestions = [
   { title: '装备穿上了，为什么没生效、不能出征？', summaryText: '看装备栏里还差多少等级或属性。比如你只有 90 点力量，需要 100 点力量的铠甲就算自带 20 点力量也帮不上忙。两件装备也不能互相凑够要求。先加属性点，或换上能生效的装备。' },
+  { title: '旧档属性怎么少了15～20点？156力还会觉醒吗？', summaryText: '本版永久四维统一为底值10 + 已投入 + 生效装备/圣物。旧面板沿用25/25/30/25底值并混入软技能奖励；纠正显示没有扣除存档投入。156力、136敏、260体、120精没有额外阈值奖励；旧版觉醒不适用于V4.1。力量强化近战/震地，敏捷强化远程/武学，精力强化法术，每有效点进入加法增伤池+0.4%，每100点边际效率依次100%/80%/60%/40%/25%；体力每点+5基础生命，精力每点+3基础法力。装备要求按永久属性判定，自带属性不能帮助自己穿戴。固定数值配点只是可选预设，请优先按装备与循环需要加点。' },
   { title: '技能等级够了，为什么分支还没解锁？', summaryText: `分支只算亲自投入的技能点，不算装备加的等级。先在主专精累计投入 ${points.branchUnlockHardPoints} 点。` },
   { title: '副专精的基石怎么激活？', summaryText: `主专精至少投入 ${points.keystoneMinPrimaryPoints} 点，副专精至少投入 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。激活后还要满足触发条件，去「副专精与职业搭配」查你的组合。` },
   { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次。' },
@@ -361,7 +367,7 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
   else if (tab === 'runewords') box.innerHTML = renderRunewordsChapterHtml(v41);
   else if (tab === 'class_sets') box.innerHTML = renderClassSetsChapterHtml(v41);
   else if (tab === 'mechanics') box.innerHTML = renderMechanicsAndWorkshopHtml();
-  else box.innerHTML = renderCoreTheoryChapterHtml(tab);
+  else replaceHtmlPreservingDetails(box, renderCoreTheoryChapterHtml(tab));
 
   return true;
 }

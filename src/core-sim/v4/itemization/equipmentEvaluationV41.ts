@@ -83,13 +83,14 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
       addedFlatDamage: c.baseKind === 'S' ? snap.spellAddedFlat : undefined,
       conversionEdges: plan.conversionEdges,
     }));
-    const hit = (crit: boolean) => resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor,
-      attributes: snap.heroWear.finalPermStats, components, forceCritRoll: crit,
+    const hands: readonly ('main' | 'off')[] = build.primaryMasteryId === '4A' ? ['main', 'off'] : ['main'];
+    const hit = (crit: boolean) => hands.reduce((sum, activeHand) => sum + (resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor,
+      attributes: snap.heroWear.finalPermStats, components: components.map(c => ({ ...c, activeHand })), forceCritRoll: crit,
       incModifiers: snap.globalIncByElement.map((value, i) => ({ effectId: `element:${i}`, value,
         elements: [(['phys', 'fire', 'cold', 'light', 'poison', 'magic'] as const)[i]] })),
       sourcePenetration: snap.sourcePenetration, sunderAuthorized: snap.sunderAuthorizedMask,
       target: { isMonster: true, resistances: targetRes, currentLife: 1e12, currentMana: 0, currentShield: 0 },
-    }).mitigation?.totalMitigatedDamage ?? 0;
+    }).mitigation?.totalMitigatedDamage ?? 0), 0) / hands.length;
     const kind = components[0]?.baseKind ?? 'S';
     const action = resolveIsolatedActionBaseV4(kind, actor);
     const critChance = Math.min(0.75, Math.max(0, action.baseCritChance + snap.globalCritChance));
@@ -150,7 +151,7 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       if (gain > best.gain) best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct,
         upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 &&
           compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
-            hasCompanionOrMercenaryConfigured: true }).readiness === 'runnable' };
+            hasCompanionOrMercenaryConfigured: true }).readiness !== 'illegal' };
     }
     cache.set(item, best);
     return best;

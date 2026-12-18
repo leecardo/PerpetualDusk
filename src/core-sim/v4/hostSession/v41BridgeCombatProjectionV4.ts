@@ -100,9 +100,10 @@ function projectAttributesAndResistancesV41(
   st.total_dexterity = perm.dex;
   st.total_vitality = perm.vit;
   st.total_energy = perm.ene;
-  st.monarch_156_unlocked = perm.str >= 156;
-  st.dex_136_unlocked = perm.dex >= 136;
-  st.ene_120_unlocked = perm.ene >= 120;
+  // Legacy threshold rewards are not part of the V4.1 battle kernel.
+  st.monarch_156_unlocked = false;
+  st.dex_136_unlocked = false;
+  st.ene_120_unlocked = false;
 
   const diffPen =
     sess.difficulty === 'torment' ? -120 :

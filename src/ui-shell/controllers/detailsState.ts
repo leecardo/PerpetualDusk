@@ -5,11 +5,11 @@ export function replaceHtmlPreservingDetails(root: HTMLElement, html: string): v
   let saved = states.get(root);
   if (!saved) { saved = new Map(); states.set(root, saved); }
   for (const detail of root.querySelectorAll<HTMLDetailsElement>('details[data-detail-key]')) {
-    saved.set(detail.dataset.detailKey!, detail.open);
+    saved.set(detail.getAttribute('data-detail-key')!, detail.open);
   }
   root.innerHTML = html;
   for (const detail of root.querySelectorAll<HTMLDetailsElement>('details[data-detail-key]')) {
-    const open = saved.get(detail.dataset.detailKey!);
+    const open = saved.get(detail.getAttribute('data-detail-key')!);
     if (open !== undefined) detail.open = open;
   }
 }

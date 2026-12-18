@@ -85,3 +85,27 @@ LSP 在本会话工作树不可用，未声称 IDE 诊断通过；已用完整 `
 - `node scripts/check_v4_code_hygiene.mjs`、`git diff --check`：通过，263 文件/0 违例；图集仍为 668 WebP / 3,456,512 B。
 
 边界：本轮迁移的是战斗抽样，不改变新角色 ID、名字或 DAG 种子生成；不增加存档 schema、完整战斗中途冷启动恢复或 M19 输入重放协议。检查点恢复测试针对完整战斗对象，不等同于刷新后逐帧战局复原。固定旧战斗结果可能改变，但概率、倍率和保护上限未改；未跑全量平衡矩阵、真实手机或长时游玩，未推送或部署。
+
+## 2026-12-18 fix1 · 属性口径、开荒配给与逐点圣典
+
+基线 `7b2f310`；本轮不新增旧版属性阈值奖励，不调整已保存的属性投入或存档 schema。
+
+- 属性：V4.1 面板移除旧版 156力/136敏/260体/120精奖励及“基石已激活”的误导说明，改为真实属性收益与装备需求；保留固定加点预设但注明不是奖励门槛。圣典解释底值统一为10及旧面板虚高来源；旧非 V4.1 公式不变。
+- 配给：按主修需要发放弓、投枪、爪、权杖与轻盾、双持剑斧或施法魔杖，统一附胸甲与轻靴；不是给18个流派各造一套独立装备。巨武路线仍用可在Lv.1合法穿戴的过渡剑，不降低重武器属性需求。不向已领取角色重复补发；满包拒绝且不消耗领取资格。
+- 换装：允许缺少必需载体时先穿上合法且提升攻防的装备，不再要求每一步都立刻达到可出征状态；保留属性需求、已穿槽失效和攻防损失限制。双刃伤害评估计入副手。
+- 圣典：角色主修页增加跳转，覆盖18主修的注册基础值、1～35级伤害成长、各路线独立技能/分支公式；18副专精和8本职精研的共鸣、转化、传承1～15点表，以及基石倍率、门槛、定向效果和限制。持续物/召唤/即时技能不冒用通用伤害成长；冷却恢复、聚气保留、领域周期转化中尚未接入战斗的输出明确标注。折叠状态在刷新后保留。
+
+### 已通过
+
+- `npm run typecheck`、`npm run build`（保留既有大分包警告）。
+- `node scripts/v41/test_v41_starter_smart_wear.mjs`：18路线Lv.1配给/换装、载体、重复领取、满包拒绝与物品守恒。
+- `node scripts/v41/test_v41_mastery_numbers.mjs`：18主修、18副专精+8精研全部选项/逐点表、成长边界、基石倍率与HTML转义。
+- `node scripts/v41/test_v41_full_ui_integrity.mjs`：1280×800及390×844，跳转/折叠/数值/属性说明，无DOM/Canvas数值泄漏。
+- `node scripts/v41/test_v41_starter_wiki_browser.mjs`：最终Web生产产物，真实Chromium桌面双刃、移动弓系领取后点击一键换装；属性说明、主修跳转、副修/8精研、折叠保留、无页面异常及横向溢出。
+- `node scripts/v42/test_shield_swap_and_attr_alignment.mjs`、`node scripts/v42/test_equipment_ui_fixes.mjs`、`node scripts/v41/test_v41_m0_foundation.mjs`、`node scripts/check_v4_code_hygiene.mjs`：通过，卫生266文件/0违例。`git diff --check`通过。
+
+### 未通过与边界
+
+- `npm run test:v41-regression` 在 `verifyAll18MasteriesLiveCombatAndCharacterUi` 报 `Mastery 1B produced 0 liveHeroDps`；隔离导出的原始 `7b2f310` 同一测试同处失败，确认为基线已有失败，本轮未修复，不能宣称全回归通过。
+- 主动LSP未发现新增TypeScript错误，完整tsc通过；旧控制器仍有既存 `no-inner-html` / `Record<K, any>` 静态规则告警，部分辅助检查超时，不能宣称静态检查全绿。新增数值字符串插值使用现有HTML转义并补恶意标签断言。
+- 未重跑300卡平衡矩阵、浏览器长链路E2E、单文件构建或真实手机/长时游玩；上述Chromium是本轮功能专项，不等同全旅程验收。未提交、推送或部署。
