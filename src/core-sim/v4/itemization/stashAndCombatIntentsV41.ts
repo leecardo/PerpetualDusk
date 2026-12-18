@@ -504,6 +504,7 @@ export function applyStashOrCombatIntentV41(
     return { next: { ...cur, inventory: [...cur.inventory, prev], mercEquippedBySlot: nextMerc } };
   }
 
+  if (intent.offlinePlan?.snapshotV42) return { errorCode: 'OFFLINE_CROSS_STORE_REQUIRED' };
   if (intent.offlinePlan?.pace) return settleTimedWavesV41(cur, intent, magicFind, applySettleWaveLoot);
   return applySettleWaveLoot(cur, intent, magicFind);
 }

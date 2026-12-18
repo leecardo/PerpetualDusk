@@ -101,7 +101,7 @@
 #### `F-09`：多端元数据、变更日志、构建日志与职业译名收口（归属：`V4.2-P4`）
 - **修复契约**：
   1. 同步更新 `src-tauri/tauri.conf.json#version`；在 `CHANGELOG.md` 补齐 `v4.1.0.12`～`v4.1.0.21` 及 `v4.2` 关键变更；
-  2. 将 [build_targets.mjs](../../scripts/build_targets.mjs#L5) 中的硬编码 `190 binary .webp files` 改为动态读取 `spriteAtlasMeta.json` 实际条目总数（V4.2 后为 `564`）；
+  2. 将 [build_targets.mjs](../../scripts/build_targets.mjs#L5) 中的硬编码 `190 binary .webp files` 改为动态读取 `spriteAtlasMeta.json` 实际条目总数（首批为 `564`，双画质扩展后为 `668`）；
   3. 统一 8 职业中文译名唯一常量源：对齐 [v41ItemFormatterZh.ts](../../src/ui-shell/controllers/v41ItemFormatterZh.ts#L56-L63) 与 [v41MainCodexController.ts](../../src/ui-shell/controllers/v41MainCodexController.ts#L209-L216)，统一采用正式译名（`元素法师 / 死灵法师 / 星界术士 / 血誓战士 / 圣辉骑士 / 暮影刺客 / 逐风游侠 / 荒野德鲁伊`），消除三组混用。
 
 #### `F-10`：自动化测试脚本环境兼容性加固（归属：`V4.2-P4`）
@@ -125,5 +125,5 @@
 | `V4.2-F06` | `V4.2-P0` | 无样本新角领取 `7,200s` 离线后战报标题精确显示 `6 波`（不再显示 `1,108 波`） |
 | `V4.2-F07` | `V4.2-P4` | `SAVING` 阶段内无有效 `drainTaskId / isFinalSave` 上下文的旁路 `commitSlotCas` 必返回 `LEASE_CONTENTION` |
 | `V4.2-F08` | `V4.2-P0 / P4` | 4 个发布/平衡脚本输出版本号与 `package.json#version` 严格一致；移走 `.git` 环境下 `audit_v41_release.mjs` 正常写盘不崩溃 |
-| `V4.2-F09` | `V4.2-P4` | `build_targets.mjs` 输出实际图集总数 `564`；8 职业中文名全站统一零混用；`tauri.conf.json` 与 `CHANGELOG.md` 同步 |
+| `V4.2-F09` | `V4.2-P4` | `build_targets.mjs` 输出与当前清单一致的图集总数 `668`；8 职业中文名全站统一零混用；`tauri.conf.json` 与 `CHANGELOG.md` 同步 |
 | `V4.2-F10` | `V4.2-P4` | `package.json#engines.node` 已声明；带 `HTTP_PROXY` 环境下 CDP 测试可正常连回环；`test_fonts.mjs` 缺环境变量给出可读错误而非 `ERR_INVALID_ARG_TYPE` |

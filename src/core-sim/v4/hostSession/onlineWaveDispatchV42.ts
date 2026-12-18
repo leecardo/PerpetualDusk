@@ -23,6 +23,8 @@ import {
   readActiveLootFilterV41,
   settleWaveLootIntoV41SessionV4,
 } from './v41SingleSourceBridgeV4.js';
+import { liveMercenaryIdentityV42 } from './offlineLiveRuntimeV42.js';
+import { recordClearedWaveV4 } from './waveProgressionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 let _pendingOnlineWaves = 0;
@@ -88,9 +90,12 @@ export function dispatchOnlineWaveSettlementV42(
   );
   if (!canCrossStore || !v41 || !v41Adapter) {
     settleOnlineWaveFallbackV42(chronicle, sess, plan);
+    recordClearedWaveV4(sl, plan.input.zoneLevel, plan.input.dropLevel, plan.input.isBossWave, plan.input.playersCount);
     return;
   }
   _pendingOnlineWaves += 1;
+  const sampleTicks = sl.waveTicks;
+  const mercenary = liveMercenaryIdentityV42();
   void enqueueTrackedSettlementV4('online_wave_xstore', async () => {
     const before = v41.getSession();
     const leaseValid = getShellLeaseHooksV4()?.captureWriteValidityCheck?.() ?? (() => true);
@@ -100,6 +105,7 @@ export function dispatchOnlineWaveSettlementV42(
       adapter: v41Adapter,
       plan,
       lootFilter: readActiveLootFilterV41(),
+      sampleTicks, mercenary,
       runOrBatchId: `online-claim-v2:${sl.slotId}`,
       sequence: before.claimWatermark + 1,
       valid: leaseValid,

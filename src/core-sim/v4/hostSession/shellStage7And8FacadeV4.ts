@@ -26,6 +26,7 @@ import {
 import { getUiHooks, pushLog, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 
+import { requestStage7RealmEntryV42, quoteStage7RealmEntryV42 } from './realmEncounterStageBridgeV42.js';
 export interface StageFacadeHostBridgeV4 {
   getChronicle(): any;
   stepTick(): void;
@@ -100,28 +101,13 @@ export const Stage7Runtime: any = {
     return Boolean(sl && (sl.clearedDifficulties || []).includes(sl.difficulty || 'normal'));
   },
   openSecretCowLevel() {
-    if (!this.canOpenSecretCowLevel()) {
-      showToast('需先击败当前难度守关巴尔方可开启秘密奶牛关。', 'warn');
-      return false;
-    }
-    this.cowsCleared += 1;
-    _hostBridge.spawnWave();
-    renderAll();
-    return true;
+    return requestStage7RealmEntryV42('secret_cow');
   },
   canOpenWt3PinnacleBoss() {
-    return (this.despairSigils || 0) >= 3;
+    return quoteStage7RealmEntryV42('wt3_pinnacle');
   },
-  openWt3PinnacleBoss() {
-    if (!this.canOpenWt3PinnacleBoss()) {
-      showToast('需集齐 3 枚绝望圣印方可开启绝望巅峰死神战。', 'warn');
-      return false;
-    }
-    this.despairSigils -= 3;
-    this.activeSpecialEncounter = { kind: 'wt3_pinnacle', title: '绝望巅峰死神' };
-    _hostBridge.spawnWave();
-    renderAll();
-    return true;
+  openWt3PinnacleBoss(paymentKind?: 'sigils' | 'embers') {
+    return requestStage7RealmEntryV42('wt3_pinnacle', paymentKind);
   },
   cubeTokenOfAbsolution() {
     const e = this.essences || {};
@@ -140,40 +126,13 @@ export const Stage7Runtime: any = {
     return true;
   },
   openNextMiniUberPortal() {
-    if ((this.keys.terror || 0) < 1 || (this.keys.hate || 0) < 1 || (this.keys.destruction || 0) < 1) {
-      showToast('需恐惧、憎恨、毁灭三钥各 1 枚方可开启次级红门。', 'warn');
-      return false;
-    }
-    this.keys.terror -= 1;
-    this.keys.hate -= 1;
-    this.keys.destruction -= 1;
-    this.organs.horn = (this.organs.horn || 0) + 1;
-    this.activeSpecialEncounter = { kind: 'mini_uber', title: '次级红门裂隙' };
-    _hostBridge.spawnWave();
-    renderAll();
-    return true;
+    return requestStage7RealmEntryV42('mini_uber');
   },
   openUberTristramPortal() {
-    if ((this.organs.horn || 0) < 1 || (this.organs.eye || 0) < 1 || (this.organs.brain || 0) < 1) {
-      showToast('需集齐魔神三器官各 1 枚方可开启混沌崔斯特瑞姆红门。', 'warn');
-      return false;
-    }
-    this.organs.horn -= 1;
-    this.organs.eye -= 1;
-    this.organs.brain -= 1;
-    this.ubersSlain += 1;
-    this.activeSpecialEncounter = { kind: 'uber_tristram', title: '混沌崔斯特瑞姆' };
-    _hostBridge.spawnWave();
-    renderAll();
-    return true;
+    return requestStage7RealmEntryV42('uber_tristram');
   },
-  triggerWorldEventDiabloClone() {
-    this.worldEventPct = 100;
-    this.dcloneSlain += 1;
-    this.activeSpecialEncounter = { kind: 'world_dclone', title: '地表裂隙魔君' };
-    _hostBridge.spawnWave();
-    renderAll();
-    return true;
+  triggerWorldEventDiabloClone(forceSummon = false) {
+    return requestStage7RealmEntryV42('world_dclone', undefined, forceSummon);
   },
   renderEnemyAffixRowHtml() { return ''; },
   drawUberAndAffixOverlays() {},

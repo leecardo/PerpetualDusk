@@ -46,7 +46,9 @@
     "test:v41-browser-lease": "node scripts/v41/verify_v41_browser_tab_lease.mjs",
     "audit:v41-balance": "node scripts/v41/benchmark_v41_balance_matrix.mjs",
     "test:v41-browser-e2e": "node scripts/v41/test_v41_browser_e2e_journey.mjs",
-    "audit:v41-release": "node scripts/v41/audit_v41_release.mjs"
+    "audit:v41-release": "node scripts/v41/audit_v41_release.mjs",
+    "test:v42-p4": "node scripts/v42/test_v42_p4_endgame_realms.mjs",
+    "audit:v42-release": "node scripts/v42/audit_v42_release.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"
@@ -59,5 +61,8 @@
     "typescript": "^5.6.3",
     "vite": "^6.0.1",
     "vite-plugin-singlefile": "^2.0.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

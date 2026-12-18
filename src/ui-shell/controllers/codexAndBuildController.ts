@@ -1,3 +1,4 @@
+import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { V4_POINT_BUDGET as limits } from '../../core-sim/v4/contracts/ids';
 import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skillPools';
@@ -3299,15 +3300,16 @@ ${v3PriProf.twoLineStory[1]}`
       this.campfireWizardStep = 1;
       this.renderCampfireSelectorUI();
     });
-    const syncCampfireArchiveModalFields = () => {
+    const syncCampfireArchiveModalFields = async () => {
       const txt = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode');
       const hint = document.getElementById('campfireArchiveStatusHint');
       if (typeof ChronicleRuntime !== 'undefined') {
-        const code = typeof ChronicleRuntime.exportArchiveString === 'function' ? ChronicleRuntime.exportArchiveString() : '';
+        const code = await exportWholeArchiveV42();
+        if (!code) return;
         if (txt) txt.value = code;
         if (hint) {
           const cnt = Array.isArray(ChronicleRuntime.slots) ? ChronicleRuntime.slots.length : 0;
-          hint.textContent = `当前名册: ${cnt} 位先驱 · CRC32: ${ChronicleRuntime.lastCrc32 || '00000000'}`;
+          hint.textContent = `当前名册: ${cnt} 位先驱 · 双库整档 · SHA-256 校验`;
         }
       }
     };
@@ -3319,23 +3321,21 @@ ${v3PriProf.twoLineStory[1]}`
       document.getElementById('campfireArchiveManageModal')?.classList.add('hidden');
       document.getElementById('btnCampfireOpenArchiveManage')?.focus();
     });
-    document.getElementById('btnCampfireExportArchive')?.addEventListener('click', () => {
-      if (typeof ChronicleRuntime === 'undefined' || typeof ChronicleRuntime.exportArchiveString !== 'function') return;
-      const code = ChronicleRuntime.exportArchiveString();
+    document.getElementById('btnCampfireExportArchive')?.addEventListener('click', async () => {
+      const code = await exportWholeArchiveV42();
+      if (!code) return;
       const txt = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode');
       if (txt) {
         txt.value = code;
         txt.focus();
         txt.select();
       }
-      syncCampfireArchiveModalFields();
-      try { navigator.clipboard?.writeText?.(code); } catch {}
-      showToast('已生成带 CRC32 校验的全库存档码！', 'gold');
+      try { await navigator.clipboard?.writeText?.(code); } catch {}
+      showToast('已生成带 SHA-256 校验的双库整档码！', 'gold');
     });
     document.getElementById('btnCampfireImportArchive')?.addEventListener('click', async () => {
-      if (typeof ChronicleRuntime === 'undefined' || typeof ChronicleRuntime.importArchiveString !== 'function') return;
       const raw = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode')?.value || '';
-      const ok = await ChronicleRuntime.importArchiveString(raw);
+      const ok = await importWholeArchiveV42(raw);
       if (ok) {
         document.getElementById('campfireArchiveManageModal')?.classList.add('hidden');
         this.openCampfireHall();

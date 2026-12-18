@@ -3,11 +3,14 @@ import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256.js'
 import type { IStorageAdapter, RollingBufferBundle } from '../types.js';
 import { evaluateDualBankCasCommitV41, evaluateDualBankLoadV41 } from './casProtocolV41.js';
 import { formatSlotStorageKeyV41, type DualBankSlotRecordV41, type IV41StorageAdapter } from './typesV41.js';
+import { prepareArchiveReplacementV42, type ArchiveReplacementV42 } from './archiveSnapshotV42.js';
 
 export interface CrossIntentV42 {
   receipt: TransactionReceiptV42;
   expectedHash: string | null;
-  next: ChronicleSaveEnvelopeV41;
+  next: ChronicleSaveEnvelopeV41 | null;
+  // The host bank and every role become visible through one committed receipt.
+  archive?: ArchiveReplacementV42;
 }
 
 export type StagedHostV42 = RollingBufferBundle & { pendingV42?: CrossIntentV42 };
@@ -31,6 +34,18 @@ export function applyIntentV42(records: Map<string, DualBankSlotRecordV41>, inte
   if (prior && prior.payloadHash !== receipt.payloadHash) throw new Error('事务 ID 载荷冲突');
   if (prior?.status === 'committed') return prior;
   if (publish && !prior) throw new Error('缺少预提交回执');
+  if (intent.archive) {
+    const replacement = prepareArchiveReplacementV42(records, intent.archive);
+    if (!valid()) throw new Error('租约失效或宿主版本已变化');
+    const result: TransactionReceiptV42 = { ...receipt, status: publish ? 'committed' : 'pending' };
+    if (publish) {
+      for (const key of records.keys()) if (key.startsWith('pd:v41:')) records.delete(key);
+      for (const [key, value] of replacement) records.set(key, value);
+    }
+    records.set(receiptKey(receipt.transactionId), { activeBank: 'A', bankA: JSON.stringify(result), bankB: null });
+    return result;
+  }
+  if (!next) throw new Error('缺少角色提交载荷');
   const key = formatSlotStorageKeyV41(receipt);
   const record = records.get(key) ?? null;
   const current = evaluateDualBankLoadV41(record, receipt);
@@ -62,13 +77,15 @@ export async function resolveHostV42(staged: StagedHostV42, adapter?: IV41Storag
 }
 
 export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41StorageAdapter,
-  bundle: RollingBufferBundle, next: ChronicleSaveEnvelopeV41, expectedHash: string | null,
+  bundle: RollingBufferBundle, next: ChronicleSaveEnvelopeV41 | null, expectedHash: string | null,
   operation: Pick<TransactionReceiptV42, 'transactionId' | 'characterId' | 'runOrBatchId' | 'phase' | 'sequence' | 'hostRevision'>,
-  valid: () => boolean) {
+  valid: () => boolean, archive?: ArchiveReplacementV42) {
   if (!host.loadRollingBufferDetailed || !adapter.applyIntent || !adapter.readReceipt || !valid()) throw new Error('无有效租约或存储不支持跨库提交');
-  const { accountId, domain, slotId } = next;
+  if (!next && !archive) throw new Error('缺少角色提交载荷');
+  const { accountId, domain, slotId } = next ?? { accountId: 'local_pioneer', domain: 'normal' as const, slotId: 'v41_normal_slot_1' };
   const intent: CrossIntentV42 = { expectedHash, next, receipt: { ...operation, accountId, domain, slotId,
-    v41Revision: next.rev - 1, status: 'pending', payloadHash: '' } };
+    v41Revision: (next?.rev ?? 1) - 1, status: 'pending', payloadHash: '' } };
+  if (archive) intent.archive = archive;
   intent.receipt = { ...intent.receipt, payloadHash: hashIntent(bundle, intent) };
   const prepared = await adapter.applyIntent(intent, false, valid);
   if (prepared.status === 'committed') return prepared;

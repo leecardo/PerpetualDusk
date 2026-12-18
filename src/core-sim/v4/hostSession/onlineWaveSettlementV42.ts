@@ -43,6 +43,8 @@ import {
   resolveEmberSettlementV42,
   type EmberSettlementResultV42,
 } from './paymentQuotesAndEmbersV42.js';
+import { offlineBuildFingerprintV42, recordCommittedWaypointWaveV42 } from './offlineQualificationV42.js';
+import { recordClearedWaveV4 } from './waveProgressionV4.js';
 import { calcEffectiveWaveXpV4 } from './waveProgressionV4.js';
 import {
   buildWaypointLootContextBaseV42,
@@ -353,6 +355,8 @@ export interface CommitOnlineWaveCrossStoreParamsV42 {
   readonly v41: V41LiveSession;
   readonly adapter: IV41StorageAdapter;
   readonly plan: SingleWaveSettlementPlanV42;
+  readonly sampleTicks?: number;
+  readonly mercenary?: unknown;
   readonly lootFilter?: WaveLootFilterSpecV41;
   readonly runOrBatchId: string;
   readonly sequence: number;
@@ -414,6 +418,7 @@ function buildWaveHostBundleV42(params: {
   readonly cr: EconomyHostHandleV42;
   readonly loaded: LoadedWaveTxStateV42;
   readonly nextLedger: PandemoniumLedgerV42;
+  readonly sample?: { ticks: number; input: SingleWaveSettlementInputV42; env: ChronicleSaveEnvelopeV41; mercenary: unknown };
 }): RollingBufferBundle {
   const { cr, loaded, nextLedger } = params;
   const cloned = JSON.parse(JSON.stringify({
@@ -422,6 +427,16 @@ function buildWaveHostBundleV42(params: {
     itemsLedger: cr.itemsLedger,
     activeSlotId: cr.activeSlotId,
   }));
+  if (params.sample) {
+    const sample = params.sample;
+    const slot = cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
+    if (slot && Number.isSafeInteger(sample.ticks) && sample.ticks > 0) {
+      slot.waveTicks = sample.ticks;
+      recordClearedWaveV4(slot, sample.input.zoneLevel, sample.input.dropLevel, sample.input.isBossWave, sample.input.playersCount);
+      if (sample.input.sourceKind === 'waypoint') recordCommittedWaypointWaveV42(slot,
+        { ticks: sample.ticks, input: sample.input }, offlineBuildFingerprintV42(sample.env, sample.mercenary), sample.env.claimWatermark);
+    }
+  }
   cloned.realms[loaded.realmKey] ??= {};
   cloned.realms[loaded.realmKey].pandemonium = {
     ...(cloned.realms[loaded.realmKey].pandemonium || {}),
@@ -495,7 +510,8 @@ async function executeOnlineWaveCrossStoreV42(
     rev: nextRev,
     runtime: { ...planned.candidateSession.runtime, rng: hostMaterials.nextStreams },
   }, nextRev));
-  const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger });
+  const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
+    sample: params.sampleTicks ? { ticks: params.sampleTicks, input: plan.input, env: nextEnvelope, mercenary: params.mercenary } : undefined });
   const receipt = await commitCrossStoreV42(
     cr.getStorageAdapter(), adapter, hostBundle, nextEnvelope, loaded.env.payloadSha256,
     {
@@ -511,6 +527,14 @@ async function executeOnlineWaveCrossStoreV42(
   realm.pandemonium = { ...realm.pandemonium, ...hostBundle.realms[loaded.realmKey].pandemonium };
   cr.lastCrc32 = hostBundle.checksumCrc32;
   cr.activeBufferTag = hostBundle.bufferTag === 'A' ? 'B' : 'A';
+  const committedSlot = hostBundle.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
+  const liveSlot = cr.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
+  if (committedSlot && liveSlot && params.sampleTicks) {
+    for (const key of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42']) {
+      liveSlot[key] = committedSlot[key];
+    }
+    liveSlot.waveTicks = 0;
+  }
   await v41.reloadFromGateway();
   return {
     ok: true, idempotentReplay: false, receipt, hostMaterials, nextEnvelope,

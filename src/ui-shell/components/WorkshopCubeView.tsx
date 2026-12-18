@@ -83,9 +83,9 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
             <div id="wsNavGroup_endgame" data-ws-group="endgame" className="pd-ws-group">
               <div className="pd-ws-group-heading" aria-hidden="true">终局圣坛</div>
               <div className="pd-ws-group-btns">
-                <button id="wsNavBtn_pandemonium" type="button" data-ws="pandemonium" className="ws-btn pd-ws-tab-btn" title="六系破免契石祭礼与符语清孔洗白">
+                <button id="wsNavBtn_pandemonium" type="button" data-ws="pandemonium" className="ws-btn pd-ws-tab-btn" title="秘境门票、恢复、首通自选与离线待领">
                   <span className="pd-ws-tab-marker" aria-hidden="true">◆</span>
-                  <span className="pd-ws-tab-label">破免与清孔祭礼</span>
+                  <span className="pd-ws-tab-label">秘境与终局奖励</span>
                 </button>
                 <button id="wsNavBtn_atlas_embed" type="button" data-ws="atlas_embed" className="ws-btn pd-ws-tab-btn" title="庇护所异界星盘生态定制与洗点">
                   <span className="pd-ws-tab-marker" aria-hidden="true">◆</span>
@@ -99,7 +99,8 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
           <div id="workshopMainStage" className="pd-ws-stage">
             {/* 主工艺工作台：单一导航驱动十工艺内核 */}
             <div id="workshopContentArea" className="pd-ws-content-area space-y-3">
-              <div className="d2-card rounded-xl p-3.5 space-y-3 border border-[#463827]">
+              <div id="v42EndgameWorkbench" className="hidden space-y-3" aria-label="秘境与终局奖励"></div>
+              <div id="v41WorkshopCraftBench" className="d2-card rounded-xl p-3.5 space-y-3 border border-[#463827]">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#332B21] pb-2.5">
                   <div>
                     <h2 id="v41WsActiveCraftTitle" className="gothic-title text-sm sm:text-base font-bold text-amber-200">
@@ -196,9 +197,9 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
                   </div>
                 </div>
 
-                {/* 情境辅助工作台：36 符语实时配方匹配 / 定向孔数选择 / 90 底材铁匠直购与批量拆解 / 破免契石祭礼 */}
-                <div id="v41WsDynamicSubBench" className="pt-2 border-t border-[#2f261c]"></div>
               </div>
+              {/* 情境辅助工作台：符语、底材与已持有圣物佩挂 */}
+              <div id="v41WsDynamicSubBench" className="pt-2 border-t border-[#2f261c]"></div>
             </div>
 
             {/* 异界星盘子页 */}

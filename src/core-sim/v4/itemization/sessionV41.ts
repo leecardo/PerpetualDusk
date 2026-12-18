@@ -25,9 +25,11 @@ import {
   type CompiledLoadoutSnapshotV41,
 } from './loadoutAggregatorV41.js';
 import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import type { TabLeaseWriteContextV41 } from '../../../storage-adapter/v41/tabLeaseWriteGuardV41.js';
 
 export interface IV41PersistenceGateway {
   readonly adapterKind: string;
+  beginWrite?(): { context: TabLeaseWriteContextV41; complete(): void; fail(error: unknown): void } | null | undefined;
   loadEnvelope(accountId: string, domain: SaveDomainV4, slotId: string): Promise<{
     readonly status: 'EMPTY' | 'OK' | 'READONLY_RECOVERY';
     readonly envelope: ChronicleSaveEnvelopeV41 | null;
@@ -36,6 +38,7 @@ export interface IV41PersistenceGateway {
   commitEnvelopeCas(
     draft: EnvelopeDraftV41,
     expectedRev: number,
+    writeContext?: TabLeaseWriteContextV41,
   ): Promise<{ readonly status: string; readonly committedRev?: number; readonly currentRev?: number; readonly errorCode?: string }>;
 }
 
@@ -123,9 +126,10 @@ export class V41LiveSession {
     const submitted = this.session;
     const capturedValidCheck = this.writeTokenCapturer ? this.writeTokenCapturer() : null;
     const rejectedAtEnqueue = Boolean(this.writeTokenCapturer && !capturedValidCheck);
+    const operation = this.gateway?.beginWrite?.();
     this.pendingWriteCount += 1;
-    const result = this.writes.then(() => {
-      if (rejectedAtEnqueue || (capturedValidCheck && !capturedValidCheck())) {
+    const execute = async () => {
+      if (operation === null || rejectedAtEnqueue || (capturedValidCheck && !capturedValidCheck())) {
         const planned = planIntentV41(this.session, intent, this.catalog);
         return {
           ok: false,
@@ -138,10 +142,16 @@ export class V41LiveSession {
       // Only rebase a fresh additive reward over unrelated local writes, never a stale or replayed claim.
       if (intent.kind === 'settle_wave_loot_v41' && intent.expectedRev === submitted.rev &&
           submitted.claimWatermark === this.session.claimWatermark && submitted.difficulty === this.session.difficulty) {
-        return this.commitNow({ ...intent, expectedRev: this.session.rev }, capturedValidCheck);
+        return this.commitNow({ ...intent, expectedRev: this.session.rev }, capturedValidCheck, operation?.context);
       }
-      return this.commitNow(intent, capturedValidCheck);
-    }).finally(() => {
+      return this.commitNow(intent, capturedValidCheck, operation?.context);
+    };
+    const result = this.writes.then(() => operation?.context.drainTaskId
+      ? operation.context.scope.runWithinDrainTask(operation.context.drainTaskId, execute) : execute()).then(result => {
+      if (!result.ok && result.status === 'CRASH_ABORTED') operation?.fail(new Error(result.errorCode ?? result.status));
+      else operation?.complete();
+      return result;
+    }, error => { operation?.fail(error); throw error; }).finally(() => {
       this.pendingWriteCount = Math.max(0, this.pendingWriteCount - 1);
     });
     this.writes = result.then(() => undefined, () => undefined);
@@ -151,6 +161,7 @@ export class V41LiveSession {
   private async performGatewayCas(
     draft: EnvelopeDraftV41,
     isCapturedOwnerValid: (() => boolean) | null,
+    writeContext?: TabLeaseWriteContextV41,
   ): Promise<{ readonly ok: boolean; readonly status: string; readonly errorCode?: string }> {
     if (!this.gateway) return { ok: true, status: 'COMMITTED' };
     if (isCapturedOwnerValid && !isCapturedOwnerValid()) {
@@ -158,7 +169,7 @@ export class V41LiveSession {
     }
     let casRes: Awaited<ReturnType<IV41PersistenceGateway['commitEnvelopeCas']>>;
     try {
-      casRes = await this.gateway.commitEnvelopeCas(draft, this.session.rev);
+      casRes = await this.gateway.commitEnvelopeCas(draft, this.session.rev, writeContext);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err || 'CAS_TX_ABORTED');
       this.lastCommitError = msg;
@@ -173,7 +184,7 @@ export class V41LiveSession {
     return { ok: true, status: 'COMMITTED' };
   }
 
-  private async commitNow(intent: IntentV41, isCapturedOwnerValid: (() => boolean) | null): Promise<{
+  private async commitNow(intent: IntentV41, isCapturedOwnerValid: (() => boolean) | null, writeContext?: TabLeaseWriteContextV41): Promise<{
     readonly ok: boolean;
     readonly status: string;
     readonly errorCode?: string;
@@ -201,7 +212,7 @@ export class V41LiveSession {
       },
     };
     const draft = toEnvelopeDraftV41(candidateWithWorld, nextRev);
-    const cas = await this.performGatewayCas(draft, isCapturedOwnerValid);
+    const cas = await this.performGatewayCas(draft, isCapturedOwnerValid, writeContext);
     if (!cas.ok) {
       return { ok: false, status: cas.status, errorCode: cas.errorCode, committedRev: this.session.rev, planned };
     }

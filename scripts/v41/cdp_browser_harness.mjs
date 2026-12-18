@@ -15,6 +15,7 @@ const MIME = Object.freeze({
   '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.png': 'image/png',
@@ -22,13 +23,27 @@ const MIME = Object.freeze({
   '.ico': 'image/x-icon',
 });
 
+async function createCdpWebSocket(wsUrl) {
+  try {
+    const wsMod = await import('ws');
+    const WsCtor = wsMod.WebSocket || wsMod.default;
+    if (typeof WsCtor === 'function') return new WsCtor(wsUrl, { maxPayload: 128 * 1024 * 1024 });
+  } catch {
+    // Fall back to built-in global WebSocket when external `ws` is not installed.
+  }
+  return new WebSocket(wsUrl);
+}
+
 export function findLocalChromiumBinary() {
   const candidates = [
     process.env.CHROME_BIN,
+    process.env.CHROMIUM_BIN,
     path.join(os.homedir(), '.cache/ms-playwright/chromium-1223/chrome-linux/chrome'),
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
     '/usr/bin/google-chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
   ].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -69,13 +84,22 @@ class CdpSession {
   }
 
   async connect() {
-    this.ws = new WebSocket(this.wsUrl);
+    this.ws = await createCdpWebSocket(this.wsUrl);
+    this.closedReason = null;
+    const rejectAllPending = (reason) => {
+      this.closedReason = this.closedReason || reason;
+      for (const { reject } of this.pending.values()) reject(new Error(this.closedReason));
+      this.pending.clear();
+    };
     await new Promise((resolve, reject) => {
       this.ws.addEventListener('open', resolve, { once: true });
       this.ws.addEventListener('error', (e) => reject(new Error(`CDP WS error: ${e.message || 'unknown'}`)), { once: true });
     });
+    this.ws.addEventListener('close', (ev) => rejectAllPending(`CDP WS closed (code=${ev?.code ?? 'unknown'})`));
+    this.ws.addEventListener('error', (ev) => rejectAllPending(`CDP WS error (${ev?.message || 'socket error'})`));
     this.ws.addEventListener('message', (ev) => {
-      const msg = JSON.parse(String(ev.data));
+      const raw = typeof ev.data === 'string' ? ev.data : Buffer.isBuffer(ev.data) ? ev.data.toString('utf8') : String(ev.data);
+      const msg = JSON.parse(raw);
       if (msg.id && this.pending.has(msg.id)) {
         const { resolve, reject } = this.pending.get(msg.id);
         this.pending.delete(msg.id);
@@ -88,10 +112,16 @@ class CdpSession {
   }
 
   send(method, params = {}) {
+    if (this.closedReason) return Promise.reject(new Error(this.closedReason));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }));
+      } catch (err) {
+        this.pending.delete(id);
+        reject(err);
+      }
     });
   }
 
@@ -133,38 +163,58 @@ class CdpSession {
   }
 }
 
+export function removeBrowserProfile(userDataDir) {
+  try {
+    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 });
+  } catch (error) {
+    if (!['ENOTEMPTY', 'EBUSY'].includes(error?.code)) throw error;
+  }
+}
+
+export async function startChromiumProcess(chromeBin, userDataDir, extraArgs = []) {
+  const portFile = path.join(userDataDir, 'DevToolsActivePort');
+  fs.rmSync(portFile, { force: true });
+  const flags = Array.from(new Set([
+    '--headless=new', '--no-proxy-server', '--no-first-run', '--no-default-browser-check',
+    '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`, ...extraArgs,
+  ]));
+  const proc = spawn(chromeBin, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let spawnErr = null;
+  let stderr = '';
+  proc.once('error', (e) => { spawnErr = e; });
+  proc.stderr.on('data', (chunk) => { stderr = (stderr + String(chunk)).slice(-2048); });
+  const end = Date.now() + 45000;
+  try {
+    while (Date.now() < end) {
+      if (spawnErr) throw spawnErr;
+      if (proc.exitCode !== null || proc.signalCode) throw new Error('Chromium exited during startup: ' + stderr);
+      const m = /DevTools listening on (ws:\/\/127\.0\.0\.1:(\d+)\/[^\s]+)/.exec(stderr);
+      if (m) return { proc, port: Number(m[2]), wsUrl: m[1] };
+      if (fs.existsSync(portFile)) {
+        const [port, endpoint] = fs.readFileSync(portFile, 'utf8').trim().split(/\r?\n/);
+        if (Number(port) > 0 && endpoint?.startsWith('/devtools/browser/')) {
+          return { proc, port: Number(port), wsUrl: `ws://127.0.0.1:${port}${endpoint}` };
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('Chromium startup timeout: ' + stderr);
+  } catch (e) {
+    if (proc.exitCode === null && !proc.signalCode && proc.pid) {
+      try { proc.kill('SIGKILL'); } catch { /* ignore */ }
+    }
+    removeBrowserProfile(userDataDir);
+    throw e;
+  }
+}
+
 export async function launchChromiumBrowser() {
   return startProfile(fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v41-e2e-chrome-')));
 }
 
 async function startProfile(userDataDir) {
-  const chromeBin = findLocalChromiumBinary();
-  const proc = spawn(chromeBin, [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    'about:blank',
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
-
-  const port = await new Promise((resolve, reject) => {
-    let stderrBuf = '';
-    const timer = setTimeout(() => reject(new Error(`Chromium startup timeout. stderr=${stderrBuf}`)), 15000);
-    proc.stderr.on('data', (chunk) => {
-      stderrBuf += String(chunk);
-      const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderrBuf);
-      if (m) {
-        clearTimeout(timer);
-        resolve(Number(m[1]));
-      }
-    });
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chromium exited early (${code}). stderr=${stderrBuf}`));
-    });
-  });
+  const { proc, port } = await startChromiumProcess(findLocalChromiumBinary(), userDataDir);
 
   const verResp = await fetch(`http://127.0.0.1:${port}/json/version`);
   const versionInfo = await verResp.json();
@@ -206,7 +256,11 @@ async function startProfile(userDataDir) {
 
   async function shutdown() {
     await stop();
-    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5 });
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 });
+    } catch {
+      // Ignore delayed child-process handle release (ENOTEMPTY / EBUSY) on teardown.
+    }
   }
 
   return {

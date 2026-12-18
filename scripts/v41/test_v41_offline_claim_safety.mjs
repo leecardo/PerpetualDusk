@@ -358,8 +358,8 @@ async function testScenario4StashCapacityAlreadyFullAndMidway(mod) {
   assert.equal(rMid.settledSec, 1200);
   assert.equal(rMid.remainingSec, 6000);
   assert.equal(hMid.live.getSession().stash.length, 500, '4b: stash hits exactly 500 and halts');
-  CoreSim.ChronicleRuntime.beginOfflineInterval(1000);
-  assert.equal(CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(61000), 6000);
+  await CoreSim.ChronicleRuntime.beginOfflineInterval(1000);
+  await CoreSim.ChronicleRuntime.accrueOfflineSecondsFromClockGap(61000);
   assert.equal(CoreSim.ChronicleRuntime.getUnclaimedOfflineSeconds(), 6000, '4b: remaining 5 batches preserved');
 
   // Clean stash (salvage/clear 10 items via fresh session view synced to storage) & resume remaining 6000s

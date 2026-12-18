@@ -167,7 +167,7 @@ function buildWaypointWaveBlueprintsV42(
 function buildSingleWaveUnitV42(params: {
   readonly bp: UnitBlueprintV42;
   readonly index: number;
-  readonly sourceKind: 'expedition' | 'waypoint';
+  readonly sourceKind: 'expedition' | 'waypoint' | 'realm';
   readonly difficulty: WaypointDifficultyV42;
   readonly oath: ActiveTormentOathV42;
   readonly mlvl: number;
@@ -245,9 +245,9 @@ function buildSingleWaveUnitV42(params: {
   return { uiEnemy, v4Enemy, streams: nextStreams };
 }
 
-function materializeWaveUnitsV42(params: {
+export function materializeWaveUnitsV42(params: {
   readonly blueprints: readonly UnitBlueprintV42[];
-  readonly sourceKind: 'expedition' | 'waypoint';
+  readonly sourceKind: 'expedition' | 'waypoint' | 'realm';
   readonly difficulty: WaypointDifficultyV42;
   readonly oath: ActiveTormentOathV42;
   readonly areaLevel: number;

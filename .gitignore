@@ -4,3 +4,4 @@ dist-singlefile/
 /prototype/d2_roguelike_idle.html
 .DS_Store
 *.log
+/reports/

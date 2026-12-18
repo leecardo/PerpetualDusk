@@ -13,6 +13,8 @@ import * as RenderStage from './render-stage';
 import * as UiShell from './ui-shell';
 import { APP_VERSION_RAW } from './releaseVersion';
 
+import { beginSessionWriteV42 } from './storage-adapter/v41/sessionWriteOperationV42';
+import { bindProductionEndgameV42 } from './ui-shell/controllers/endgameLivePortV42';
 const tabLeaseWriteGate = new StorageLayer.TabLeaseWriteGateV41();
 const rawPlatformV4Storage = StorageLayer.createPlatformV4StorageAdapter();
 const platformV4Storage = StorageLayer.createGuardedV4StorageAdapter(rawPlatformV4Storage, tabLeaseWriteGate);
@@ -74,12 +76,13 @@ const v41LiveSession = new CoreSim.V41LiveSession({
   },
   gateway: {
     adapterKind: platformV41Storage.adapterKind,
+    beginWrite: () => beginSessionWriteV42(tabLeaseWriteGate),
     loadEnvelope: (accountId, domain, slotId) => platformV41Storage.loadSlot({ accountId, domain, slotId }),
-    commitEnvelopeCas: (draft, expectedRev) =>
+    commitEnvelopeCas: (draft, expectedRev, writeContext) =>
       platformV41Storage.commitSlotCas(
         { accountId: draft.accountId, domain: draft.domain, slotId: draft.slotId },
         draft,
-        { expectedRev },
+        { expectedRev, writeContext },
       ),
   },
 });
@@ -88,6 +91,7 @@ CoreSim.registerActiveV41StorageAdapterForHostV4(platformV41Storage);
 
 UiShell.wireFourLayerPorts();
 
+bindProductionEndgameV42();
 const g = globalThis as any;
 Object.assign(g, CoreSim, UiShell, {
   StageBridge: RenderStage.RealStageBridge,

@@ -1,7 +1,6 @@
 /**
  * PerpetualDusk V4 · Pure Zero-DOM Host Runtime Facade
- * Drives UI Shell & Render Stage runtime hooks strictly through V4LiveRuntimeSession
- * and V4 isolated storage (PerpetualDuskChronicleDB_v4 / saves/v4 / pd:v4).
+ * Drives shell/render hooks through V4LiveRuntimeSession and isolated V4 storage.
  */
 
 import { getActiveStorageAdapter, setActiveStorageAdapter } from '../../../storage-adapter/index.js';
@@ -17,9 +16,6 @@ import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.j
 import { getUiHooks, renderAll, showToast } from '../../ports.js';
 import {
   depositAllUnlockedToV41StashFromHostV4,
-  getRegisteredV41SessionForHostV4,
-  isEquipmentStorageFullV41,
-  resolveEffectiveZoneAndDropLevelsV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
 import {
@@ -86,6 +82,9 @@ import {
   Stage8Runtime,
 } from './shellStage7And8FacadeV4.js';
 import { V4LiveRuntimeSession, type IV4SessionPersistencePort } from './v4LiveSession.js';
+import { getZoneOverlevelXpInfoV42 } from './shellZoneXpInfoV42.js';
+import { bindRealmLiveRuntimeV42, realmNavigationBlockedV42 } from './realmLiveRuntimeV42.js';
+import { bindOfflineLiveRuntimeV42, beginLiveOfflineV42, resumeLiveOfflineV42, invalidateLiveOfflineV42 } from './offlineLiveRuntimeV42.js';
 
 export {
   AutoCruiseCore,
@@ -363,15 +362,7 @@ export const ChronicleRuntime: any = {
   getHeroXpProgressSnapshot(slotArg?: any) { return getHeroXpProgressSnapshot(slotArg); },
   calcXpRequiredForLevel(lvl: number) { return calcXpRequiredForLevelV4(lvl); },
   calcLevelXpEfficiency(cLvl: number, mLvl: number) { return calcLevelXpEfficiencyV4(cLvl, mLvl); },
-  getZoneOverlevelXpInfo(slotArg?: any) {
-    const sl = slotArg || this.getActiveSlot();
-    const curr = this.getCurrentDagNode();
-    const effMlvl = resolveEffectiveZoneAndDropLevelsV4(this, sl, curr).zoneLvl;
-    const eff = calcLevelXpEfficiencyV4(sl?.level || 1, effMlvl);
-    const zoneXpPct = Math.round(eff * 100);
-    const levelGap = (sl?.level || 1) - effMlvl;
-    return { efficiency: eff, penaltyPct: Math.max(0, 100 - zoneXpPct), zoneXpPct, effMlvl, levelGap, isMaxLevel: (sl?.level || 1) >= 99, isOverleveledSevere: levelGap >= 7 && zoneXpPct <= 62, label: `${zoneXpPct}%` };
-  },
+  getZoneOverlevelXpInfo(slotArg?: any) { return getZoneOverlevelXpInfoV42(this, slotArg); },
   getActiveHellTormentSpec(slotArg?: any) {
     const s = slotArg || this.getActiveSlot();
     if (!s || (s.difficulty || 'normal') !== 'hell') return HELL_TORMENT_OATHS_V4[0];
@@ -380,12 +371,16 @@ export const ChronicleRuntime: any = {
   cycleHellTormentTier() {
     const sl = this.getActiveSlot();
     if (!sl || (sl.difficulty || 'normal') !== 'hell') { showToast('地狱深渊誓约仅在晋升至【地狱难度】后方可缔结！', 'warn'); return; }
+    if (realmNavigationBlockedV42()) return;
+    invalidateLiveOfflineV42('navigation');
     sl.hellTormentTier = (Number(sl.hellTormentTier || 0) + 1) % HELL_TORMENT_OATHS_V4.length;
     sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
     void syncV41HeroProgressionFromHostSlotV4(sl);
     spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
   },
   cyclePlayersDifficulty() {
+    if (realmNavigationBlockedV42()) return;
+    invalidateLiveOfflineV42('navigation');
     const order = [1, 3, 5, 8];
     const nextPp = order[(order.indexOf(Game.playersCount || 1) + 1) % order.length];
     Game.playersCount = nextPp;
@@ -399,6 +394,7 @@ export const ChronicleRuntime: any = {
   },
   rotateTerrorZoneAct(manual = true) {
     if (manual && !this.isTerrorZoneUnlockedForSlot()) { showToast('需先击败当前难度 D15【毁灭之王·巴尔】方可解锁恐怖地带轮换！', 'warn'); return; }
+    if (realmNavigationBlockedV42()) return;
     this.activeTerrorAct = (this.activeTerrorAct % 5) + 1;
     spawnWaveForCurrentNode(); renderAll();
   },
@@ -418,37 +414,42 @@ export const ChronicleRuntime: any = {
     st.lightning_resist += delta; st.fire_resist += delta; st.cold_resist += delta; st.poison_resist += delta;
   },
   applyV3SessionPatchToChronicle() { return false; },
-  beginOfflineInterval(nowMs: number) {
-    const v41 = getRegisteredV41SessionForHostV4();
-    this.lastLiveHeartbeatAtMs = !Game.paused && this.hasActiveCharacter() && !this.getActiveSlot()?._manualCampHold &&
-      !(v41 && isEquipmentStorageFullV41(v41.getSession())) ? nowMs : 0;
-  },
-  accrueOfflineSecondsFromClockGap(nowMs: number) {
-    const cur = nowMs;
-    const v41 = getRegisteredV41SessionForHostV4();
-    if (this.lastLiveHeartbeatAtMs > 0 && !Game.paused && this.hasActiveCharacter() &&
-        !this.getActiveSlot()?._manualCampHold && !(v41 && isEquipmentStorageFullV41(v41.getSession()))) {
-      const gap = Math.floor(Math.max(0, cur - this.lastLiveHeartbeatAtMs) / 1000);
-      if (gap >= 5) this.unclaimedOfflineSeconds = Math.min(72 * 3600, (this.unclaimedOfflineSeconds || 0) + gap);
-    }
-    this.lastLiveHeartbeatAtMs = 0;
-    return this.unclaimedOfflineSeconds;
-  },
+  projectPandemoniumLedger(ledger: any) { Object.assign(Stage7Runtime, structuredClone(ledger)); },
+  invalidateOfflineQualification(reason: Parameters<typeof invalidateLiveOfflineV42>[0]) { invalidateLiveOfflineV42(reason); },
+  beginOfflineInterval(nowMs: number) { return beginLiveOfflineV42(nowMs); },
+  accrueOfflineSecondsFromClockGap(nowMs: number) { return resumeLiveOfflineV42(nowMs); },
   getUnclaimedOfflineSeconds() { return Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0)); },
   async settleV3OfflineOnResume() { return _liveV4Session.settleOfflineFrames(250); },
   canSacrificeForIronGolem() { return this.getActiveSlot()?.primaryMastery === 'necrotic_artifice'; },
   sacrificeItemToIronGolem() {},
   ensureRouteDefaultWeaponEquipped() { return { changed: false, weaponName: '' }; },
   rebalanceDualSatchel() {},
-  toggleAutoFollowTzWaypoint() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl.autoFollowTzWaypoint = !sl.autoFollowTzWaypoint; this.syncLedgerScopesAndSave(); renderAll(); } },
+  toggleAutoFollowTzWaypoint() {
+    const sl = this.getActiveSlot();
+    if (!sl || sl.isStandbyPreview) return;
+    sl.autoFollowTzWaypoint = !sl.autoFollowTzWaypoint;
+    this.syncLedgerScopesAndSave(); renderAll();
+  },
   togglePinLockbox(uid: string) { const it = Game.bag.find((x: any) => x && x.uid === uid); if (it) { it._inLockbox = !it._inLockbox; it._pinnedLockbox = Boolean(it._inLockbox); this.syncLedgerScopesAndSave(); renderAll(); } },
   depositBagToSharedStash() { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(); },
-  extractAtWaypointOrCamp() { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); holdSlotAtCampV4(sl); AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  extractAtWaypointOrCamp() {
+    if (realmNavigationBlockedV42()) return;
+    invalidateLiveOfflineV42('retreat');
+    const sl = this.getActiveSlot();
+    if (sl && !sl.isStandbyPreview) {
+      depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); holdSlotAtCampV4(sl);
+      AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes();
+      spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave();
+    }
+    renderAll();
+  },
   triggerEmergencyTownPortal() { this.extractAtWaypointOrCamp(); },
-  advanceToDagNode(nodeId: string) { const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  advanceToDagNode(nodeId: string) { if (realmNavigationBlockedV42()) return; invalidateLiveOfflineV42('navigation'); const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
   selectDirectWaypoint(wpId: string): boolean {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
+    if (realmNavigationBlockedV42()) return false;
+    invalidateLiveOfflineV42('navigation');
     const unlock = isWaypointUnlockedForSlotV42(sl, wpId, sl.difficulty);
     if (!unlock.unlocked) { showToast(unlock.reason, 'warn'); return false; }
     sl._manualCampHold = false; sl.battleTrackMode = 'waypoint'; sl.activeWaypointId = wpId;
@@ -460,6 +461,8 @@ export const ChronicleRuntime: any = {
   setBattleTrackMode(mode: 'expedition' | 'waypoint'): boolean {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
+    if (realmNavigationBlockedV42()) return false;
+    invalidateLiveOfflineV42('navigation');
     if (mode === 'waypoint') {
       const curId = String(sl.activeWaypointId || '');
       let targetId = isWaypointUnlockedForSlotV42(sl, curId, sl.difficulty).unlocked ? curId : '';
@@ -476,6 +479,8 @@ export const ChronicleRuntime: any = {
   },
   switchSlotDifficulty(diff: string) {
     const sl = this.getActiveSlot();
+    if (realmNavigationBlockedV42()) return;
+    invalidateLiveOfflineV42('navigation');
     if (sl && !sl.isStandbyPreview) {
       sl.difficulty = diff; sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
       if (sl.battleTrackMode === 'waypoint' && !isWaypointUnlockedForSlotV42(sl, String(sl.activeWaypointId || ''), diff).unlocked) {
@@ -490,6 +495,7 @@ export const ChronicleRuntime: any = {
   settleDefeat(killerName = '深渊精英重击') {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
+    invalidateLiveOfflineV42('defeat');
     if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${killerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
     else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
     this.syncLedgerScopesAndSave(); renderAll();
@@ -502,6 +508,8 @@ export const ChronicleRuntime: any = {
   drawStageOverlays() {},
 };
 
+bindRealmLiveRuntimeV42(ChronicleRuntime);
+bindOfflineLiveRuntimeV42(ChronicleRuntime);
 bindShellLiveActionHostV4(ChronicleRuntime, () => _liveV4Session);
 bindStageFacadeHostBridgeV4({
   getChronicle: () => ChronicleRuntime,

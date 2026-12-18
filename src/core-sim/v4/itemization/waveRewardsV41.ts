@@ -73,6 +73,7 @@ export function buildSingleWaveLootIntentV42(params: SingleWaveRewardParamsV42 &
 export function settleTimedWavesV41(cur: V41SessionState, intent: Wave, magicFind: number,
   apply: (state: V41SessionState, wave: Wave, mf: number, ordinal: number) => Result): Result {
   const plan = intent.offlinePlan!;
+  if (plan.snapshotV42) return { errorCode: 'OFFLINE_CROSS_STORE_REQUIRED' };
   const pace = plan.pace!;
   if (!Number.isSafeInteger(intent.claimId) || intent.claimId !== cur.claimWatermark + 1 ||
       !Number.isFinite(pace.ticks) || pace.ticks < 25 || !(pace.carry >= 0 && pace.carry < pace.ticks) ||

@@ -119,7 +119,7 @@ export interface SpawnedWaveResultV42 {
   readonly uiEnemies: readonly SpawnedUiEnemyV42[];
   readonly v4Enemies: readonly SpawnedSimEnemyV42[];
   readonly oath: ActiveTormentOathV42;
-  readonly waveRole: WaypointWaveRoleV42 | 'expedition_combat' | 'expedition_boss';
+  readonly waveRole: WaypointWaveRoleV42 | 'expedition_combat' | 'expedition_boss' | 'realm';
   readonly waypointXpMult: number;
   readonly tormentXpMult: number;
   readonly nextWaveNumber: number;
