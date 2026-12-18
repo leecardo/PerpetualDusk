@@ -434,7 +434,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
           </div>
         </footer>
 
-        {/* 营地存档导入/导出管理层（支持首屏零角色直接导入备份码或导出当前全库 CRC32 存档码） */}
+        {/* 营地存档导入/导出管理层（支持首屏零角色恢复或导出双库 SHA-256 整档码） */}
         <div
           id="campfireArchiveManageModal"
           role="dialog"
@@ -444,7 +444,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
         >
           <div className="w-full max-w-lg bg-[#0C0D10] border border-[#C6A46A]/60 p-4 text-xs space-y-3">
             <div className="flex items-center justify-between border-b border-[#24282A] pb-2">
-              <h3 className="gothic-title text-sm font-bold text-[#FFD18A]">存档管理 · 全库导入与导出 (V4)</h3>
+              <h3 className="gothic-title text-sm font-bold text-[#FFD18A]">存档管理 · 双库整档导入与导出</h3>
               <button
                 id="btnCloseCampfireArchiveManage"
                 type="button"
@@ -455,7 +455,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
             <div id="campfireArchiveManageBody" className="space-y-2.5 text-[#D8CEB6]/85 leading-relaxed">
               <p className="text-[11px] text-[#D8CEB6]/75">
-                此处仅导出角色进度与地图。装备、通货、仓库与圣杯请在 V4.1 面板逐角色另存，确认可用前勿清除原设备数据。
+                双库整档包含全部角色进度、地图、装备、通货、仓库、圣杯、待领权益与离线水位。仅恢复到空档或完全相同的快照；本地记录冲突时拒绝覆盖。
               </p>
               <textarea
                 id="txtCampfireArchiveCode"

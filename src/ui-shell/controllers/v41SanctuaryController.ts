@@ -32,7 +32,10 @@ import {
   type IV41StorageAdapter,
   type TabLeaseHandoffSummaryV41,
 } from '../../storage-adapter';
-import { importSingleV42, mappedSlotV42 } from './singleArchiveV42';
+import { importSingleV42 } from './singleArchiveV42';
+import { mappedSlotV42 } from '../../storage-adapter/v41/bundleArchiveCodecV42';
+import { exportBundleArchiveV42, importBundleArchiveV42, publishArchiveToRuntimeV42 } from '../../storage-adapter/v41/bundleArchiveV42';
+import { nextLogicalClockMsV4 } from '../../core-sim/v4/hostSession/shellDagAndSlotsV4';
 import { runExclusiveHostSaveV42, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAll, showToast } from './hudAndViewsController';
@@ -789,9 +792,55 @@ export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<
   }
 }
 
+async function runBundleArchiveUiV42(raw?: string): Promise<string | boolean> {
+  if (isV41SanctuaryMutationInFlight()) throw new Error('存档操作进行中，请稍后重试');
+  const adapter = getGlobalV41Storage();
+  const hooks = getShellLeaseHooksV4();
+  const lease = hooks?.captureWriteValidityCheck?.();
+  if (!adapter || !lease || !hooks?.isActiveForNewWork?.()) throw new Error('请在持有租约的活跃页面操作整档');
+  const op = hooks.beginOperation?.('bundle_archive');
+  if (!op) throw new Error('无法登记整档操作');
+  let runtimeReady = true;
+  const paused = Game.paused;
+  Game.paused = true;
+  _uninterruptibleMutationDepth += 1;
+  try {
+    await waitForV41SettlementDrainV4();
+    await getActiveV41LiveSession()?.waitForPendingWrites();
+    if (!lease() || !await ChronicleRuntime.flushToIdb(true)) throw new Error('无法保存一致快照');
+    return await runExclusiveHostSaveV42(async () => {
+      const before = JSON.stringify([ChronicleRuntime.slots, ChronicleRuntime.realms, ChronicleRuntime.itemsLedger,
+        ChronicleRuntime.activeSlotId, ChronicleRuntime.offlineAck, ChronicleRuntime.unclaimedOfflineSeconds]);
+      const valid = () => lease() && op.isScopeValid() && JSON.stringify([ChronicleRuntime.slots, ChronicleRuntime.realms,
+        ChronicleRuntime.itemsLedger, ChronicleRuntime.activeSlotId, ChronicleRuntime.offlineAck,
+        ChronicleRuntime.unclaimedOfflineSeconds]) === before;
+      const host = ChronicleRuntime.getStorageAdapter();
+      if (raw === undefined) return exportBundleArchiveV42(host, adapter, valid);
+      runtimeReady = false;
+      const bundle = await importBundleArchiveV42(host, adapter, raw, valid, message => window.confirm(message));
+      publishArchiveToRuntimeV42(ChronicleRuntime, bundle);
+      nextLogicalClockMsV4(bundle.savedAt);
+      resetDomainVaultCacheV41();
+      ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
+      const restored = await initOrRestoreV41BrowserSession();
+      if (!restored.ok) throw new Error('整档已提交，角色恢复失败，请重新加载');
+      runtimeReady = true;
+      ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+      showToast('双库整档恢复成功', 'gold');
+      return true;
+    });
+  } finally {
+    op.complete();
+    _uninterruptibleMutationDepth -= 1;
+    Game.paused = lease() && runtimeReady && !ChronicleRuntime.getActiveSlot()?.isFallenHardcore ? paused : true;
+  }
+}
+
 function exposeGlobalV41Hooks(): void {
   const g = globalThis as { PerpetualDuskV41?: Record<string, unknown> };
   if (g.PerpetualDuskV41) {
+    g.PerpetualDuskV41.exportBundleArchive = () => runBundleArchiveUiV42();
+    g.PerpetualDuskV41.importBundleArchive = (raw: string) => runBundleArchiveUiV42(raw);
     g.PerpetualDuskV41.syncHostHeroFromV41 = (forceCreate = false, closeToTown = false) =>
       syncHostHeroFromV41Session(Boolean(forceCreate), Boolean(closeToTown));
     g.PerpetualDuskV41.syncV41FromHostHero = syncV41SessionFromHostHero;

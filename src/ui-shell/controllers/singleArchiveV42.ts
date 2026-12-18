@@ -6,19 +6,14 @@ import { commitCrossStoreV42 } from '../../storage-adapter/v41/crossStoreV42';
 import { sealEnvelopeV41 } from '../../storage-adapter/v41/casProtocolV41';
 import type { IV41StorageAdapter } from '../../storage-adapter/v41/typesV41';
 import type { RollingBufferBundle, IStorageAdapter } from '../../storage-adapter/types';
+import { mappedSlotV42 } from '../../storage-adapter/v41/bundleArchiveCodecV42';
 
 type Host = Pick<RollingBufferBundle, 'slots' | 'realms' | 'itemsLedger' | 'activeSlotId'> & {
   activeBufferTag: 'A' | 'B'; lastCrc32: string; offlineAck: unknown; unclaimedOfflineSeconds: number;
   getStorageAdapter(): IStorageAdapter;
 };
 
-export function mappedSlotV42(slots: Host['slots'], domain: SaveDomainV4, id: string) {
-  const realm = domain === 'expert' ? 'hardcore' : 'softcore';
-  const peers = slots.filter(s => s && !s.isStandbyPreview && s.realm === realm);
-  const slot = peers.find(s => s.slotId === id);
-  if (slot?._v41SlotId) return slot._v41SlotId;
-  return peers.length <= 1 || peers[0] === slot ? `v41_${domain}_slot_1` : `v41_${domain}_${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-}
+export { mappedSlotV42 } from '../../storage-adapter/v41/bundleArchiveCodecV42';
 
 function snapshot(cr: Host) {
   const { slots, realms, itemsLedger, activeSlotId, offlineAck, unclaimedOfflineSeconds, lastCrc32, activeBufferTag } = cr;

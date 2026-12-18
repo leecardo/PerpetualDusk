@@ -279,6 +279,7 @@ export function createGuardedV41StorageAdapter(
       return inner.adapterKind;
     },
     loadSlot: (coord: V41SlotCoordinate): Promise<V41LoadSlotResult> => inner.loadSlot(coord),
+    readArchiveSnapshot: inner.readArchiveSnapshot?.bind(inner),
     readReceipt: inner.readReceipt?.bind(inner),
     applyIntent: inner.applyIntent && (async (intent, publish, valid) => {
       const owner = gate.getActiveOwnerScope();
