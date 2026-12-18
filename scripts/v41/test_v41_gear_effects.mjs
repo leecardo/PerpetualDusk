@@ -255,11 +255,13 @@ function stats(equippedBySlot, mercEquippedBySlot) {
 const armor = bases.find(b => b.category === 'body_armor' && b.allowedMercSlots?.includes('mercArmor'));
 const hit = (st, attackElement) => m.incomingDamage({ atkDmg: 1000, lvl: 99, attackElement }, st);
 function counterLoss(pair, i, attackElement) {
+  const rngState = { rng: m.createRngStreamsV4(4206) };
   for (let n = 0; n < 64; n++) {
     const enemy = { id: 'target', hp: 1000, lvl: 99, totalF: 1, atkDmg: 1000, attackElement };
-    const c = { enemies: [enemy], tick: n, belt: {}, hero: { hp: 10000, maxHp: 10000, mana: 100, maxMana: 100 },
+    const c = { rng: rngState.rng, enemies: [enemy], tick: n, belt: {}, hero: { hp: 10000, maxHp: 10000, mana: 100, maxMana: 100 },
       merc: { hp: i ? 10000 : 0, maxHp: 10000 } };
     m.stepEnemyCounterAndPotionsV4(c, {}, { gambitPreset: 'balanced' }, ...pair, c.enemies);
+    rngState.rng = c.rng;
     const lost = 10000 - (i ? c.merc : c.hero).hp;
     if (lost) return lost; // Skip dodged hits and attacks on the other target.
   }

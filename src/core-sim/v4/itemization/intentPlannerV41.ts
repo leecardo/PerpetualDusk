@@ -254,25 +254,24 @@ function applyStarterProvisionIntent(
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
   if (cur.heroMeta.starterProvisionClaimed) return { errorCode: 'STARTER_ALREADY_CLAIMED' };
   const hasFormal = Boolean(catalog.getBaseById('v41_base_01_broadsword_norm'));
-  const isCaster = ['1A', '1B', '2A', '2B', '3A', '3B', '8A'].includes(cur.build.primaryMasteryId);
-  const mhId = hasFormal
-    ? (isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm')
-    : (isCaster ? 'm0_fix_wand_norm' : 'm0_fix_sword_norm');
-  const armId = hasFormal ? 'v41_base_26_body_armor_norm' : 'm0_fix_armor_starter';
-  const bootId = hasFormal ? 'v41_base_22_boot_light_norm' : 'm0_fix_boots_iron';
-  const s1 = cur.itemSequence + 1;
-  const s2 = cur.itemSequence + 2;
-  const s3 = cur.itemSequence + 3;
+  const mastery = cur.build.primaryMasteryId;
+  const isCaster = ['1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A', '8C'].includes(mastery);
+  const formalWeapon = mastery === '7A' ? 'v41_base_09_bow_norm'
+    : mastery === '7B' ? 'v41_base_13_javelin_norm'
+    : mastery === '6B' ? 'v41_base_04_claw_norm'
+    : mastery === '5B' ? 'v41_base_03_scepter_norm'
+    : isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm';
+  const baseIds = hasFormal
+    ? [formalWeapon, 'v41_base_26_body_armor_norm', 'v41_base_22_boot_light_norm',
+      ...(mastery === '5B' ? ['v41_base_19_shield_light_norm'] : mastery === '4A' ? ['v41_base_02_waraxe_norm'] : [])]
+    : [isCaster ? 'm0_fix_wand_norm' : 'm0_fix_sword_norm', 'm0_fix_armor_starter', 'm0_fix_boots_iron'];
+  if (cur.inventory.length + baseIds.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
+  const items = baseIds.map((id, i) => makeStarterItem(`v41_item_${cur.itemSequence + i + 1}`, id, catalog));
   return {
     next: {
       ...cur, heroMeta: { ...cur.heroMeta, starterProvisionClaimed: true },
-      itemSequence: s3, claimWatermark: cur.claimWatermark + 1,
-      inventory: [
-        ...cur.inventory,
-        makeStarterItem(`v41_item_${s1}`, mhId, catalog),
-        makeStarterItem(`v41_item_${s2}`, armId, catalog),
-        makeStarterItem(`v41_item_${s3}`, bootId, catalog),
-      ],
+      itemSequence: cur.itemSequence + items.length, claimWatermark: cur.claimWatermark + 1,
+      inventory: [...cur.inventory, ...items],
     },
   };
 }

@@ -47,6 +47,7 @@ import {
 } from './onlineWaveSettlementV42.js';
 import {
   dispatchOnlineWaveSettlementV42,
+  hasPendingOnlineWaveSettlementsV42,
   recordActUnlockOnBossClearV42,
 } from './onlineWaveDispatchV42.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
@@ -215,7 +216,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   }
 
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan);
-  spawnZoneWaveV4(chronicle, sess);
+  if (!hasPendingOnlineWaveSettlementsV42()) spawnZoneWaveV4(chronicle, sess);
   renderAll();
 }
 
@@ -429,6 +430,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     ItemProcRuntime.totalProcTriggers = stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
     return;
   }
+  if (hasPendingOnlineWaveSettlementsV42()) return;
   const sl = chronicle.getActiveSlot();
   if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
   const activeV41 = getRegisteredV41SessionForHostV4();

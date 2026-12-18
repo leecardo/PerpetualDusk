@@ -36,6 +36,7 @@ async function runUnitChecks() {
         export * from './src/ui-shell/controllers/waypointAndCodexUiV42';
         export { WAYPOINT_HUNT_ZONES_V42, resolveWaypointLevelsV42 } from './src/core-sim/v4/hostSession/waypointAndRealmCatalogV42';
         export { ALL_18_MONSTER_INFREQUENTS_V41 } from './src/core-sim/v4/itemization/monsterInfrequents18V41';
+        export { ALL_22_MONSTERS_V42 } from './src/core-sim/v4/hostSession/monsterEcologyAndResistV42';
       `,
     },
     alias: { 'virtual:perpetual-dusk-inline-sprites': join(tmp, 'sprites.js') },
@@ -46,6 +47,10 @@ async function runUnitChecks() {
 
   const ui = createRequire(import.meta.url)(outfile);
 
+  for (const monster of ui.ALL_22_MONSTERS_V42) {
+    assert.equal(ui.formatMonsterNamesZhV42([monster.id]), monster.name);
+  }
+  assert.equal(ui.formatMonsterNamesZhV42(['unknown_monster']), 'unknown_monster');
   // 1. 20 maps x 3 diffs UI level consistency + TZ WT3 Lv.99 + non-TZ type:'tz' isolation
   const unlockedSlot = {
     seasonId: 'pioneer_s1', startMode: 'pure_zero_legacy_lv1', level: 99,
@@ -113,6 +118,11 @@ async function runUnitChecks() {
   assert.ok(lockedHtml.includes('当前难度/等级暂不可掉'));
   assert.ok(lockedHtml.includes('不等于“无该系抗性”'));
 
+  const lowLevelHtml = ui.renderWaypointDirectPanelHtmlV42({
+    sl: { ...lockedPioneer, level: 1 }, difficulty: 'normal', tormentTier: 0, heroLevel: 1,
+    tzUnlocked: false, activeTerrorAct: 1, discoveredCatalogIds: new Set(), activeSpecialEncounter: null, cowReady: false,
+  });
+  assert.doesNotMatch(lowLevelHtml, /当前可掉/, 'Lv.9 map with Lv.1 hero drops at Lv.3, below both named MI thresholds');
   ui.selectWaypointPreviewCardV42('wp_a1_countess');
   const countessHtml = ui.renderWaypointDirectPanelHtmlV42({
     sl: unlockedSlot, difficulty: 'hell', tormentTier: 0, heroLevel: 85,

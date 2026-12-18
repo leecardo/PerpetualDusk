@@ -163,7 +163,7 @@ async function loadAndVerifyStoresV42(
   );
   if (isDead) throw new Error('已阵亡角色禁止执行资产事务');
 
-  const realmObj = (restored.bundle.realms as Record<string, any>)[realmKey] ?? {};
+  const realmObj = restored.bundle.realms[realmKey] ?? {};
   const ledger = normalizePandemoniumLedgerV42(realmObj.pandemonium);
   const difficulty = String(slot.difficulty || env.difficulty || 'normal');
   const clearedList: string[] = Array.isArray(slot.clearedDifficulties) ? slot.clearedDifficulties : [];
@@ -206,7 +206,7 @@ function buildPreparedTxV42(params: {
   readonly nextLedger: PandemoniumLedgerV42;
   readonly nextWallet: EconomyWalletV41;
   readonly nextRng?: RngFourStreamsStateV4;
-  readonly mutateRealm?: (realmObj: Record<string, any>) => void;
+  readonly mutateRealm?: (realmObj: RollingBufferBundle['realms'][string]) => void;
 }): PreparedEconomyCrossStoreTxV42 {
   const { cr, snap, nextLedger, nextWallet } = params;
   const cloned = JSON.parse(JSON.stringify({
@@ -306,33 +306,38 @@ async function checkExistingReceiptV42(
   };
 }
 
-export async function commitPreparedEconomyTxV42(
+async function commitPreparedEconomyTxLockedV42(
   ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid'>,
   prepared: PreparedEconomyCrossStoreTxV42,
 ): Promise<CommittedEconomyTxResultV42> {
-  return runExclusiveHostSaveV42(async () => {
-    if (!ctx.valid()) throw new Error('无有效写入租约');
-    const host = ctx.cr.getStorageAdapter();
-    const prior = ctx.adapter.readReceipt ? await ctx.adapter.readReceipt(prepared.transactionId) : null;
-    const receipt = await commitCrossStoreV42(
-      host,
-      ctx.adapter,
-      prepared.hostBundle,
-      prepared.nextEnvelope,
-      prepared.expectedHash,
-      prepared.operation,
-      ctx.valid,
-    );
-    if (!ctx.valid()) throw new Error('提交后租约已转移，请重新加载');
-    syncHostHandleFromBundleV42(ctx.cr, prepared.hostBundle);
-    return {
-      receipt,
-      idempotentReplay: prior?.status === 'committed',
-      nextEnvelope: prepared.nextEnvelope,
-      nextLedger: prepared.nextLedger,
-      prepared,
-    };
-  });
+  if (!ctx.valid()) throw new Error('无有效写入租约');
+  const host = ctx.cr.getStorageAdapter();
+  const prior = ctx.adapter.readReceipt ? await ctx.adapter.readReceipt(prepared.transactionId) : null;
+  const receipt = await commitCrossStoreV42(
+    host,
+    ctx.adapter,
+    prepared.hostBundle,
+    prepared.nextEnvelope,
+    prepared.expectedHash,
+    prepared.operation,
+    ctx.valid,
+  );
+  if (!ctx.valid()) throw new Error('提交后租约已转移，请重新加载');
+  syncHostHandleFromBundleV42(ctx.cr, prepared.hostBundle);
+  return {
+    receipt,
+    idempotentReplay: prior?.status === 'committed',
+    nextEnvelope: prepared.nextEnvelope,
+    nextLedger: prepared.nextLedger,
+    prepared,
+  };
+}
+
+export function commitPreparedEconomyTxV42(
+  ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid'>,
+  prepared: PreparedEconomyCrossStoreTxV42,
+): Promise<CommittedEconomyTxResultV42> {
+  return runExclusiveHostSaveV42(() => commitPreparedEconomyTxLockedV42(ctx, prepared));
 }
 
 export async function commitSingleKeyCraftV42(
@@ -342,38 +347,40 @@ export async function commitSingleKeyCraftV42(
     readonly requireHell?: boolean;
   },
 ): Promise<CommittedEconomyTxResultV42 & { readonly quote: SingleKeyCraftQuoteV42 }> {
-  const snap = await loadAndVerifyStoresV42(ctx, true);
-  const phase = 'key_craft';
-  const quote = quoteSingleKeyCraftV42({
-    keyId: ctx.keyId, difficulty: snap.difficulty, wallet: snap.envelope.wallet, ledger: snap.ledger,
-    hasActiveLease: ctx.valid(), requireHell: ctx.requireHell, config: ctx.config,
-  });
-  const phaseTag = `${phase}:${String(ctx.keyId)}:${quote.dustCost}`;
-  const txId = buildEconomyTransactionIdV42({
-    accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
-    characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
-  });
-  const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
-  if (replayed) return { ...replayed, quote };
+  return runExclusiveHostSaveV42(async () => {
+    const snap = await loadAndVerifyStoresV42(ctx, true);
+    const phase = 'key_craft';
+    const quote = quoteSingleKeyCraftV42({
+      keyId: ctx.keyId, difficulty: snap.difficulty, wallet: snap.envelope.wallet, ledger: snap.ledger,
+      hasActiveLease: ctx.valid(), requireHell: ctx.requireHell, config: ctx.config,
+    });
+    const phaseTag = `${phase}:${String(ctx.keyId)}:${quote.dustCost}`;
+    const txId = buildEconomyTransactionIdV42({
+      accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
+      characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
+    });
+    const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
+    if (replayed) return { ...replayed, quote };
 
-  if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
-    throw new Error('宿主存档版本不一致，请重新加载');
-  }
-  if (!quote.eligible || !quote.keyId) throw new Error(quote.errorCode ?? quote.reason);
-  if (ctx.expectedQuoteFingerprint && ctx.expectedQuoteFingerprint !== quote.quoteFingerprint) {
-    throw new Error('QUOTE_STALE_REFRESH_REQUIRED');
-  }
+    if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
+      throw new Error('宿主存档版本不一致，请重新加载');
+    }
+    if (!quote.eligible || !quote.keyId) throw new Error(quote.errorCode ?? quote.reason);
+    if (ctx.expectedQuoteFingerprint && ctx.expectedQuoteFingerprint !== quote.quoteFingerprint) {
+      throw new Error('QUOTE_STALE_REFRESH_REQUIRED');
+    }
 
-  const nextWallet = applyWalletChangesV42(snap.envelope.wallet, { arcaneDust: quote.dustCost }, 0);
-  const ledgerRes = applyPandemoniumLedgerDeltaV42(snap.ledger, { keys: { [quote.keyId]: 1 } });
-  if (!ledgerRes.ok) throw new Error(ledgerRes.errorCode ?? 'LEDGER_UPDATE_FAILED');
+    const nextWallet = applyWalletChangesV42(snap.envelope.wallet, { arcaneDust: quote.dustCost }, 0);
+    const ledgerRes = applyPandemoniumLedgerDeltaV42(snap.ledger, { keys: { [quote.keyId]: 1 } });
+    if (!ledgerRes.ok) throw new Error(ledgerRes.errorCode ?? 'LEDGER_UPDATE_FAILED');
 
-  const prepared = buildPreparedTxV42({
-    cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
-    nextLedger: ledgerRes.next, nextWallet,
+    const prepared = buildPreparedTxV42({
+      cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
+      nextLedger: ledgerRes.next, nextWallet,
+    });
+    const committed = await commitPreparedEconomyTxLockedV42(ctx, prepared);
+    return { ...committed, quote };
   });
-  const committed = await commitPreparedEconomyTxV42(ctx, prepared);
-  return { ...committed, quote };
 }
 
 export async function commitRealmEntryPaymentV42(
@@ -389,54 +396,56 @@ export async function commitRealmEntryPaymentV42(
     readonly encounterLockPayload?: Record<string, unknown>;
   },
 ): Promise<CommittedEconomyTxResultV42 & { readonly quote: RealmPaymentQuoteV42 }> {
-  const snap = await loadAndVerifyStoresV42(ctx, true);
-  const quote = quoteRealmPaymentV42({
-    realmKind: ctx.realmKind,
-    difficulty: snap.difficulty,
-    tormentTier: snap.tormentTier,
-    clearedCurrentDifficulty: snap.clearedCurrentDifficulty,
-    requestedPaymentKind: ctx.requestedPaymentKind,
-    forceSummon: ctx.forceSummon,
-    wallet: snap.envelope.wallet,
-    ledger: snap.ledger,
-    hasActiveSpecialEncounter: ctx.hasActiveSpecialEncounter,
-    hasPendingSettlement: ctx.hasPendingSettlement,
-    isOffline: ctx.isOffline,
-    hasActiveLease: ctx.valid(),
-    atSafeWaveBoundary: ctx.atSafeWaveBoundary,
-    config: ctx.config,
-  });
-  const phase = 'realm_open';
-  const debitTag = sha256CanonicalV4({ v41: quote.v41Debit, host: quote.hostDebit }).slice(0, 12);
-  const phaseTag = `${phase}:${ctx.realmKind}:${quote.paymentKind}:${debitTag}`;
-  const txId = buildEconomyTransactionIdV42({
-    accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
-    characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
-  });
-  const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
-  if (replayed) return { ...replayed, quote };
+  return runExclusiveHostSaveV42(async () => {
+    const snap = await loadAndVerifyStoresV42(ctx, true);
+    const quote = quoteRealmPaymentV42({
+      realmKind: ctx.realmKind,
+      difficulty: snap.difficulty,
+      tormentTier: snap.tormentTier,
+      clearedCurrentDifficulty: snap.clearedCurrentDifficulty,
+      requestedPaymentKind: ctx.requestedPaymentKind,
+      forceSummon: ctx.forceSummon,
+      wallet: snap.envelope.wallet,
+      ledger: snap.ledger,
+      hasActiveSpecialEncounter: ctx.hasActiveSpecialEncounter,
+      hasPendingSettlement: ctx.hasPendingSettlement,
+      isOffline: ctx.isOffline,
+      hasActiveLease: ctx.valid(),
+      atSafeWaveBoundary: ctx.atSafeWaveBoundary,
+      config: ctx.config,
+    });
+    const phase = 'realm_open';
+    const debitTag = sha256CanonicalV4({ v41: quote.v41Debit, host: quote.hostDebit }).slice(0, 12);
+    const phaseTag = `${phase}:${ctx.realmKind}:${quote.paymentKind}:${debitTag}`;
+    const txId = buildEconomyTransactionIdV42({
+      accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
+      characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
+    });
+    const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
+    if (replayed) return { ...replayed, quote };
 
-  if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
-    throw new Error('宿主存档版本不一致，请重新加载');
-  }
-  if (!quote.eligible) throw new Error(quote.errorCode ?? quote.reason);
-  if (ctx.expectedQuoteFingerprint && ctx.expectedQuoteFingerprint !== quote.quoteFingerprint) {
-    throw new Error('QUOTE_STALE_REFRESH_REQUIRED');
-  }
+    if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
+      throw new Error('宿主存档版本不一致，请重新加载');
+    }
+    if (!quote.eligible) throw new Error(quote.errorCode ?? quote.reason);
+    if (ctx.expectedQuoteFingerprint && ctx.expectedQuoteFingerprint !== quote.quoteFingerprint) {
+      throw new Error('QUOTE_STALE_REFRESH_REQUIRED');
+    }
 
-  const nextWallet = applyWalletChangesV42(snap.envelope.wallet, quote.v41Debit, 0);
-  const ledgerRes = applyPandemoniumLedgerDeltaV42(snap.ledger, quote.hostDebit);
-  if (!ledgerRes.ok) throw new Error(ledgerRes.errorCode ?? 'LEDGER_UPDATE_FAILED');
+    const nextWallet = applyWalletChangesV42(snap.envelope.wallet, quote.v41Debit, 0);
+    const ledgerRes = applyPandemoniumLedgerDeltaV42(snap.ledger, quote.hostDebit);
+    if (!ledgerRes.ok) throw new Error(ledgerRes.errorCode ?? 'LEDGER_UPDATE_FAILED');
 
-  const prepared = buildPreparedTxV42({
-    cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
-    nextLedger: ledgerRes.next, nextWallet,
-    mutateRealm: ctx.encounterLockPayload
-      ? (realmObj) => { realmObj.activeEncounterTxV42 = { ...ctx.encounterLockPayload, transactionId: txId }; }
-      : undefined,
+    const prepared = buildPreparedTxV42({
+      cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
+      nextLedger: ledgerRes.next, nextWallet,
+      mutateRealm: ctx.encounterLockPayload
+        ? (realmObj) => { realmObj.activeEncounterTxV42 = { ...ctx.encounterLockPayload, transactionId: txId }; }
+        : undefined,
+    });
+    const committed = await commitPreparedEconomyTxLockedV42(ctx, prepared);
+    return { ...committed, quote };
   });
-  const committed = await commitPreparedEconomyTxV42(ctx, prepared);
-  return { ...committed, quote };
 }
 
 export async function commitWaveMaterialAndEmberSettlementV42(
@@ -451,49 +460,51 @@ export async function commitWaveMaterialAndEmberSettlementV42(
     readonly emberSettlement: EmberSettlementResultV42;
   }
 > {
-  const snap = await loadAndVerifyStoresV42(ctx, true);
-  const phase = 'wave_material_settle';
-  const phaseTag = `${phase}:${ctx.wave.sourceKind}:${ctx.wave.waypointId ?? ctx.wave.realmKind ?? 'exp'}`;
-  const txId = buildEconomyTransactionIdV42({
-    accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
-    characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
-  });
-  const emberSettlement = resolveEmberSettlementV42(ctx.ember);
-  const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
-  if (replayed) {
-    return {
-      ...replayed,
-      hostMaterials: {
-        nextLedger: snap.ledger, keyDrops: {}, essenceDrops: {}, despairSigilsGained: 0,
-        worldEventPctGain: 0, worldEventReady: snap.ledger.worldEventPct >= 100,
-        sigilEligible: false, sigilChecksPerformed: 0, rngDraws: 0, nextStreams: snap.envelope.runtime.rng,
-      },
-      emberSettlement,
-    };
-  }
+  return runExclusiveHostSaveV42(async () => {
+    const snap = await loadAndVerifyStoresV42(ctx, true);
+    const phase = 'wave_material_settle';
+    const phaseTag = `${phase}:${ctx.wave.sourceKind}:${ctx.wave.waypointId ?? ctx.wave.realmKind ?? 'exp'}`;
+    const txId = buildEconomyTransactionIdV42({
+      accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
+      characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
+    });
+    const emberSettlement = resolveEmberSettlementV42(ctx.ember);
+    const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
+    if (replayed) {
+      return {
+        ...replayed,
+        hostMaterials: {
+          nextLedger: snap.ledger, keyDrops: {}, essenceDrops: {}, despairSigilsGained: 0,
+          worldEventPctGain: 0, worldEventReady: snap.ledger.worldEventPct >= 100,
+          sigilEligible: false, sigilChecksPerformed: 0, rngDraws: 0, nextStreams: snap.envelope.runtime.rng,
+        },
+        emberSettlement,
+      };
+    }
 
-  if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
-    throw new Error('宿主存档版本不一致，请重新加载');
-  }
-  const hostMaterials = resolveWaveHostMaterialsV42({
-    ...ctx.wave,
-    ledger: snap.ledger,
-    streams: snap.envelope.runtime.rng,
-    config: ctx.config,
+    if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
+      throw new Error('宿主存档版本不一致，请重新加载');
+    }
+    const hostMaterials = resolveWaveHostMaterialsV42({
+      ...ctx.wave,
+      ledger: snap.ledger,
+      streams: snap.envelope.runtime.rng,
+      config: ctx.config,
+    });
+    let finalLedger = hostMaterials.nextLedger;
+    if (ctx.extraHostLedgerDelta) {
+      const extra = applyPandemoniumLedgerDeltaV42(finalLedger, ctx.extraHostLedgerDelta);
+      if (!extra.ok) throw new Error(extra.errorCode ?? 'LEDGER_UPDATE_FAILED');
+      finalLedger = extra.next;
+    }
+    const nextWallet = applyWalletChangesV42(snap.envelope.wallet, undefined, emberSettlement.totalEmberGain);
+    const prepared = buildPreparedTxV42({
+      cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
+      nextLedger: finalLedger, nextWallet, nextRng: hostMaterials.nextStreams,
+    });
+    const committed = await commitPreparedEconomyTxLockedV42(ctx, prepared);
+    return { ...committed, hostMaterials, emberSettlement };
   });
-  let finalLedger = hostMaterials.nextLedger;
-  if (ctx.extraHostLedgerDelta) {
-    const extra = applyPandemoniumLedgerDeltaV42(finalLedger, ctx.extraHostLedgerDelta);
-    if (!extra.ok) throw new Error(extra.errorCode ?? 'LEDGER_UPDATE_FAILED');
-    finalLedger = extra.next;
-  }
-  const nextWallet = applyWalletChangesV42(snap.envelope.wallet, undefined, emberSettlement.totalEmberGain);
-  const prepared = buildPreparedTxV42({
-    cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
-    nextLedger: finalLedger, nextWallet, nextRng: hostMaterials.nextStreams,
-  });
-  const committed = await commitPreparedEconomyTxV42(ctx, prepared);
-  return { ...committed, hostMaterials, emberSettlement };
 }
 
 export async function commitWorldEventClearV42(
@@ -501,25 +512,27 @@ export async function commitWorldEventClearV42(
     readonly outcome: 'victory' | 'defeat' | 'abandon';
   },
 ): Promise<CommittedEconomyTxResultV42 & { readonly embersAwarded: number }> {
-  const snap = await loadAndVerifyStoresV42(ctx, true);
-  const phase = 'world_event_clear';
-  const outcomeRes = resolveWorldEventOutcomeV42(snap.ledger, ctx.outcome, { config: ctx.config });
-  const phaseTag = `${phase}:${ctx.outcome}:${outcomeRes.embersAwarded}`;
-  const txId = buildEconomyTransactionIdV42({
-    accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
-    characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
-  });
-  const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
-  if (replayed) return { ...replayed, embersAwarded: outcomeRes.embersAwarded };
+  return runExclusiveHostSaveV42(async () => {
+    const snap = await loadAndVerifyStoresV42(ctx, true);
+    const phase = 'world_event_clear';
+    const outcomeRes = resolveWorldEventOutcomeV42(snap.ledger, ctx.outcome, { config: ctx.config });
+    const phaseTag = `${phase}:${ctx.outcome}:${outcomeRes.embersAwarded}`;
+    const txId = buildEconomyTransactionIdV42({
+      accountId: snap.envelope.accountId, domain: snap.envelope.domain, slotId: snap.envelope.slotId,
+      characterId: snap.characterId, runOrBatchId: ctx.runOrBatchId, phase, sequence: ctx.sequence,
+    });
+    const replayed = await checkExistingReceiptV42(ctx, snap, txId, phaseTag);
+    if (replayed) return { ...replayed, embersAwarded: outcomeRes.embersAwarded };
 
-  if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
-    throw new Error('宿主存档版本不一致，请重新加载');
-  }
-  const nextWallet = applyWalletChangesV42(snap.envelope.wallet, undefined, outcomeRes.embersAwarded);
-  const prepared = buildPreparedTxV42({
-    cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
-    nextLedger: outcomeRes.nextLedger, nextWallet,
+    if (snap.oldBundle.checksumCrc32 !== ctx.cr.lastCrc32 || snap.oldBundle.bufferTag === ctx.cr.activeBufferTag) {
+      throw new Error('宿主存档版本不一致，请重新加载');
+    }
+    const nextWallet = applyWalletChangesV42(snap.envelope.wallet, undefined, outcomeRes.embersAwarded);
+    const prepared = buildPreparedTxV42({
+      cr: ctx.cr, snap, runOrBatchId: ctx.runOrBatchId, phase, phaseTag, sequence: ctx.sequence,
+      nextLedger: outcomeRes.nextLedger, nextWallet,
+    });
+    const committed = await commitPreparedEconomyTxLockedV42(ctx, prepared);
+    return { ...committed, embersAwarded: outcomeRes.embersAwarded };
   });
-  const committed = await commitPreparedEconomyTxV42(ctx, prepared);
-  return { ...committed, embersAwarded: outcomeRes.embersAwarded };
 }

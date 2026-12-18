@@ -21,7 +21,8 @@ import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
-import { nextDetUint32V4 } from './shellDagAndSlotsV4.js';
+import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
+import type { RngFourStreamsStateV4 } from '../contracts/index.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 
 type MutableVec6 = [number, number, number, number, number, number];
@@ -99,9 +100,10 @@ function projectAttributesAndResistancesV41(
   st.total_dexterity = perm.dex;
   st.total_vitality = perm.vit;
   st.total_energy = perm.ene;
-  st.monarch_156_unlocked = perm.str >= 156;
-  st.dex_136_unlocked = perm.dex >= 136;
-  st.ene_120_unlocked = perm.ene >= 120;
+  // Legacy threshold rewards are not part of the V4.1 battle kernel.
+  st.monarch_156_unlocked = false;
+  st.dex_136_unlocked = false;
+  st.ene_120_unlocked = false;
 
   const diffPen =
     sess.difficulty === 'torment' ? -120 :
@@ -355,6 +357,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   readonly skKey: HotbarSkillSlotKey;
   readonly targetEnemy: any;
   readonly isAoe: boolean;
+  readonly rngState?: { rng: RngFourStreamsStateV4 };
 }): number {
   const { sess, snap, sl, heroSt, skKey, targetEnemy, isAoe } = params;
   const syncedBuild = sl ? computeSyncedV4BuildFromHostSlotV4(sl, sess.build).nextBuild : sess.build;
@@ -418,10 +421,12 @@ export function computeV41AwareHeroSkillHitV4(params: {
       snap.deploySpeedPct * (isConstruct ? 0.0035 : 0.001);
   }
 
-  const variance = 0.88 + ((nextDetUint32V4() % 241) / 1000);
+  // Estimator callers sample the session seed; combat callers pass their mutable world to advance it.
+  const rngState = params.rngState ?? { rng: sess.runtime?.rng ?? createRngStreamsV4(4206) };
+  const variance = 0.88 + ((drawCombatUint32V4(rngState) % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;
   const basePower = ((12 + lvl * 5.2) * slotMult + mitigatedTotal * 1.48) * domainMult * variance * shapeFactor;
-  const isCrit = (nextDetUint32V4() % 100) < Math.min(85, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
+  const isCrit = (drawCombatUint32V4(rngState) % 100) < Math.min(85, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
   const critMult = 1.55 + Math.max(0, snap.globalCritMultiBonus);
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));
   return Math.max(10, Math.round(basePower * subMult * (isCrit ? critMult : 1.0)));
@@ -433,17 +438,19 @@ export function applyV41HeroIncomingHitDefenseV4(
   rawHitAfterDr: number,
   manaFloor = 0,
   canDodge = true,
+  rngState: { rng: RngFourStreamsStateV4 } = c,
 ): { readonly avoided: boolean; readonly event?: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken'; readonly hpLost: number; readonly manaAbsorbed: number } {
+  rngState.rng ??= createRngStreamsV4(4206);
   const blockPct = heroSt.v41_has_block_shield ? Math.min(75, Math.max(0, Number(heroSt.shield_block_pct || 0))) : 0;
-  if (blockPct > 0 && (nextDetUint32V4() % 100) < blockPct) {
+  if (blockPct > 0 && (drawCombatUint32V4(rngState) % 100) < blockPct) {
     return { avoided: true, event: 'on_block', hpLost: 0, manaAbsorbed: 0 };
   }
   const parryPct = Math.min(50, Math.max(0, Number(heroSt.v41_weapon_parry_pct || 0)));
-  if (parryPct > 0 && (nextDetUint32V4() % 100) < parryPct) {
+  if (parryPct > 0 && (drawCombatUint32V4(rngState) % 100) < parryPct) {
     return { avoided: true, event: 'on_parry', hpLost: 0, manaAbsorbed: 0 };
   }
   const dodgePct = Math.min(60, Math.max(5, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12)));
-  if (canDodge && (nextDetUint32V4() % 100) < dodgePct) {
+  if (canDodge && (drawCombatUint32V4(rngState) % 100) < dodgePct) {
     return { avoided: true, event: 'on_dodge', hpLost: 0, manaAbsorbed: 0 };
   }
 

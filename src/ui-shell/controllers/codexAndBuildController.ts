@@ -1,6 +1,7 @@
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { V4_POINT_BUDGET as limits } from '../../core-sim/v4/contracts/ids';
 import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skillPools';
+import { computeSoftOffensivePointsV4 } from '../../core-sim/v4/foundation/softCurves';
 import { V4_STATIC_REGISTRY_BUNDLE as registry } from '../../core-sim/v4/masteries/registry';
 import { channelText, pairEffect, triggerText } from './masteryCopy';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
@@ -404,6 +405,21 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { key: 'vit', ascKey: '', icon: '❤', accent: 'text-rose-300', barCls: 'bg-rose-500', name: '体力 VIT', base: baseVit, add: allocVit, gear: st.v41_gear_attrs?.vit, total: vitTot, goal: 260, unlocked: vitTot >= 260, milestone: '260体·不朽血牛体魄 (吃副手CTA与橡木乘算放大)', sub: `面板总生命 ${st.maxHp.toLocaleString()} · +${Math.floor(Math.max(0, vitTot - baseVit) / 14)}% 打击恢复` },
       { key: 'ene', ascKey: 'ene_120', icon: '🔮', accent: 'text-purple-300', barCls: 'bg-purple-400', name: '精力 ENE', base: baseEne, add: allocEne, gear: st.v41_gear_attrs?.ene, total: eneTot, goal: 120, unlocked: st.ene_120_unlocked, milestone: `120精·冥思护盾 (+6%FCR & ${Math.round((st.meditation_es_ratio || 0.22) * 100)}%法力抵伤)`, sub: `面板总法力 ${st.maxMana.toLocaleString()} · 协同急速与法伤` }
     ];
+    if (v41AttrBase !== null) {
+      const offensive = (value: number) => `属性加法增伤 +${(computeSoftOffensivePointsV4(value) * 0.4).toFixed(2)}%（按动作标签生效）`;
+      const help = [
+        `近战/震地：${offensive(strTot)}；兼作装备力量要求`,
+        `远程/武学：${offensive(dexTot)}；不直接赠送暴击或格挡`,
+        `每点 +5 基础生命；当前总生命 ${st.maxHp.toLocaleString()}`,
+        `法术：${offensive(eneTot)}；每点 +3 基础法力，并改善回蓝`,
+      ];
+      attrRows.forEach((row, i) => {
+        row.ascKey = '';
+        row.unlocked = false;
+        row.sub = help[i];
+        row.milestone = '永久四维 = 底值10 + 已投入 + 生效装备/圣物；旧版属性觉醒奖励不适用于本版。';
+      });
+    }
     document.getElementById('charAttributesList').innerHTML = attrRows.map(r => {
       const gearAdd = typeof r.gear === 'number' ? r.gear : Math.max(0, r.total - r.base - r.add);
       const pct = Math.min(100, Math.round((r.total / r.goal) * 100));
@@ -424,9 +440,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         </div>
         <div class="flex items-center justify-between text-[10px] mono-num">
           <span class="text-[#b5a690]">${r.sub}</span>
-          <span class="${r.unlocked ? 'text-emerald-300 font-bold' : 'text-amber-300/80'}">${r.unlocked ? '★基石已激活' : `距${r.goal}差 ${r.goal - r.total}`}</span>
+          <span class="${r.unlocked ? 'text-emerald-300 font-bold' : 'text-amber-300/80'}">${v41AttrBase !== null ? '按实际装备需求配点' : r.unlocked ? '★基石已激活' : `距${r.goal}差 ${r.goal - r.total}`}</span>
         </div>
-        <div class="w-full h-1.5 rounded-full bg-black/80 border border-stone-800 overflow-hidden" title="${r.milestone}">
+        <div class="${v41AttrBase !== null ? 'hidden' : ''} w-full h-1.5 rounded-full bg-black/80 border border-stone-800 overflow-hidden" title="${r.milestone}">
           <div class="h-full ${r.unlocked ? 'bg-emerald-400' : r.barCls}" style="width:${pct}%"></div>
         </div>
         <div class="text-[10px] ${r.unlocked ? 'text-emerald-200/90' : 'text-[#8e8270]'}">${r.milestone}</div>
@@ -3601,13 +3617,13 @@ ${v3PriProf.twoLineStory[1]}`
       openCharAllocPreview('combo', '双职推荐配点（按当前主副路线分配剩余属性点与技能点）')
     );
     document.getElementById('btnSmartAlloc156Vit')?.addEventListener('click', () =>
-      openCharAllocPreview('str156', '重装流配点（力量补至 156，其余剩余属性点投入体力；不消耗技能点）')
+      openCharAllocPreview('str156', '重装流配点（力量补至 156，其余剩余属性点投入体力；不消耗技能点；156只是预设目标，不附赠旧版觉醒奖励）')
     );
     document.getElementById('btnSmartAlloc136DexVit')?.addEventListener('click', () =>
-      openCharAllocPreview('dex136', '敏捷流配点（敏捷补至 136，其余剩余属性点投入体力；不消耗技能点）')
+      openCharAllocPreview('dex136', '敏捷流配点（敏捷补至 136，其余剩余属性点投入体力；不消耗技能点；136只是预设目标，不附赠旧版觉醒奖励）')
     );
     document.getElementById('btnSmartAlloc120EneVit')?.addEventListener('click', () =>
-      openCharAllocPreview('ene120', '秘法流配点（精力补至 120，其余剩余属性点投入体力；不消耗技能点）')
+      openCharAllocPreview('ene120', '秘法流配点（精力补至 120，其余剩余属性点投入体力；不消耗技能点；120只是预设目标，不附赠旧版觉醒奖励）')
     );
     document.getElementById('btnAkaraRespec')?.addEventListener('click', () =>
       openCharAllocPreview('respec', '阿卡拉洗点（退回全部已投入属性与主副技能点，并解除双路线锁；优先消耗免费次数）')

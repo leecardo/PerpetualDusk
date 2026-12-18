@@ -22,6 +22,12 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
   assert.ok(archivePanel.querySelector('#btnV41DeleteCurrentDomainSave'));
   assert.ok(archivePanel.querySelector('#btnV41WipeAllLocalSaves'));
 
+  mod.UiShell.switchMainTab('character');
+  mod.UiShell.SanctuaryBuildAndCodex.renderCharacterSheetView();
+  const attrsText = doc.getElementById('charAttributesList').textContent;
+  assert.ok(attrsText.includes('底值10') && attrsText.includes('每点 +5 基础生命'));
+  assert.equal(attrsText.includes('★基石已激活'), false);
+  assert.equal(attrsText.includes('+4%物免/+8%全抗/+5%CB'), false);
   const newSlotText = doc.getElementById('newSlotModal').textContent;
   for (const v4Name of ['元素法师', '死灵法师', '星界术士', '血誓战士', '圣辉骑士', '暮影刺客', '逐风游侠', '荒野德鲁伊']) {
     assert.ok(newSlotText.includes(v4Name), `Expected V4 class name ${v4Name} in #newSlotModal`);
@@ -71,15 +77,29 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
   const codexHtml = doc.getElementById('codexContentContainer')?.textContent || '';
   assert.equal(codexHtml.split('副专精百科').length - 1, 18);
   assert.ok(codexHtml.includes('职业搭配与基石触发条件'));
+  assert.ok(codexHtml.includes('基石逐点收益') && codexHtml.includes('本职精研（8职业）'));
+  assert.ok(codexHtml.includes('尚未接入战斗') && codexHtml.includes('逐点系数'));
+  const disclosure = doc.querySelector('details[data-detail-key="keystone:numbers"]');
+  disclosure.open = true;
+  mod.UiShell.SanctuaryBuildAndCodex.renderCodexView(true);
+  assert.equal(doc.querySelector('details[data-detail-key="keystone:numbers"]').open, true);
   assert.equal(codexHtml.split('主修【').length - 1, 8);
   const pairSection = codexHtml.split('职业搭配与基石触发条件')[1];
   assert.equal(pairSection.split(' · ').length - 1, 56);
   assert.doesNotMatch(codexHtml, /undefined|NaN/);
+  assert.equal(/\b[1-8][ABC]\b/.test(codexHtml), false, 'Codex Dual-Mastery Wiki must not show raw 1A..8C route codes');
+  await verifyPrimaryNumbersWikiJump(mod, doc);
+}
+
+async function verifyPrimaryNumbersWikiJump(mod, doc) {
   const ui = mod.UiShell.SanctuaryBuildAndCodex;
   const content = doc.getElementById('codexContentContainer');
+  await doc.getElementById('btnPrimarySkillWiki').click();
+  assert.equal(ui.codexTab, 'build_master_guide');
   ui.codexTab = 'build_master_guide';
   ui.renderCodexView(true);
-  assert.equal(content.querySelectorAll('details').length, 18);
+  assert.equal(Array.from(content.querySelectorAll('details')).filter(el => el.getAttribute('data-detail-key')?.startsWith('mastery:')).length, 18);
+  assert.ok(content.textContent.includes('逐级伤害倍率') && content.textContent.includes('5.5%'));
   assert.doesNotMatch(content.textContent, /undefined|NaN/);
   for (const query of ['破军斩', '单手剑']) {
     ui.codexQuery = query;
@@ -94,7 +114,6 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
   ui.codexQuery = '';
   ui.codexTab = 'masteries';
   ui.renderCodexView(true);
-  assert.equal(/\b[1-8][ABC]\b/.test(codexHtml), false, 'Codex Dual-Mastery Wiki must not show raw 1A..8C route codes');
 }
 
 async function verifyAssassin6BOrbsBattleDpsAndInvariantAudit(mod, doc, width) {

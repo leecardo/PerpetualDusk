@@ -309,10 +309,33 @@ async function verifyElementMatrix(url) {
   assert.ok(magic > 0 && Math.abs(cold - magic * 1.5) <= 2, `split: ${cold}/${magic}`);
   console.log('C05: 72 slots × 4 conversion cases × 7 rolls + weighted split passed');
 }
+function verifyCombatRngIsolation(mod) {
+  const build = mkTestBuild('c1_elementalist', '1A');
+  const sess = mod.createFreshPioneerSessionV41({ accountId: 'rng', domain: 'normal', slotId: 'rng', heroName: '重放', build });
+  const snap = mod.compileLoadoutToBattleWorldV4({ build, equippedBySlot: {},
+    relicSatchel: { capacity: 9, unlockedCapacity: 6, equippedRelics: [] }, catalog: mod.FORMAL_CATALOG_V41 });
+  const hit = rngState => mod.computeV41AwareHeroSkillHitV4({ sess, snap, sl: null, heroSt: {}, kit: {},
+    skKey: 'static_field', targetEnemy: { rawLightRes: 0 }, isAoe: false, rngState });
+  const a = { rng: sess.runtime.rng }, b = JSON.parse(JSON.stringify(a));
+  const unrelated = { rng: mod.createRngStreamsV4(9191) };
+  const original = sess.runtime.rng;
+  const expected = Array.from({ length: 60 }, () => hit(a));
+  const actual = Array.from({ length: 60 }, () => { hit(unrelated); return hit(b); });
+  assert.ok(expected.every(n => n > 0));
+  assert.deepEqual(actual, expected, 'Skill variance/crit must replay despite unrelated rolls');
+  assert.deepEqual(a.rng, b.rng);
+  assert.notEqual(a.rng.combatHitAndCrit, original.combatHitAndCrit);
+  for (const key of ['triggerAndProc', 'lootAndForge', 'encounterSpawn']) assert.equal(a.rng[key], original[key]);
+  assert.deepEqual(sess.runtime.rng, original, 'Bridge must not mutate the immutable session');
+  const checkpoint = JSON.parse(JSON.stringify(a));
+  assert.deepEqual(Array.from({ length: 20 }, () => hit(a)), Array.from({ length: 20 }, () => hit(checkpoint)));
+  console.log('Combat RNG: skill variance/crit isolation, immutable session and checkpoint continuation passed');
+}
 async function main() {
   const mod = await loadCoreSimBundle();
   verifyClassSkillAffixWhitelists(mod);
   verifyFiveCarriersLiveDamageIsolation(mod);
+  verifyCombatRngIsolation(mod);
   verifySoftSkillsPierceResCapsAndMechanisms(mod);
   console.log('[V4.1 Phase-1 P0 Bridge Gate GREEN] 5-Carrier Isolation (W/S/B/K/C) + 3 Soft-Skill Domains + 6-Element Independent Pierce + Hell Overcap/MaxRes + Block/Parry/ManaShield/FRW/Summon/Construct + Class Skill Whitelists ALL PASSED!');
 }

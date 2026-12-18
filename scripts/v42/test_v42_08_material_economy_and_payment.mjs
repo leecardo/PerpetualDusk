@@ -25,6 +25,12 @@ function compile() {
         export * from './src/core-sim/v4/hostSession/materialCrossStoreTxV42';
         export * from './src/storage-adapter';
         export * from './src/storage-adapter/v41/casProtocolV41';
+        export * from './src/core-sim/v4/hostSession/onlineWaveSettlementV42';
+        export * from './src/core-sim/v4/hostSession/onlineWaveDispatchV42';
+        export * from './src/core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
+        export * from './src/core-sim/v4/hostSession/v41SingleSourceBridgeV4';
+        export * from './src/core-sim/v4/itemization/sessionV41';
+        export { FORMAL_CATALOG_V41 } from './src/core-sim/v4/itemization/basesArmorJewelryV41';
         export * from './src/storage-adapter/v41/crossStoreV42';
       `,
     },
@@ -95,7 +101,7 @@ async function createPairedFixture(opts = {}) {
       ledger: api.normalizePandemoniumLedgerV42(restored.bundle.realms[realmKey]?.pandemonium),
     };
   }
-  return { cr, adapter, coord, host, banks, io, realmKey, coldSnapshot };
+  return { cr, adapter, coord, host, banks, io, realmKey, coldSnapshot, session };
 }
 
 // 1. Host Material Ledger, M18 Legacy Compatibility & Mini-Uber Organ Tie-Break
@@ -418,6 +424,114 @@ async function createPairedFixture(opts = {}) {
   const after = await fStale.coldSnapshot();
   assert.deepEqual([after.wallet, after.ledger, after.rng], [before.wallet, before.ledger, before.rng]);
   console.log('6. M11 Cross-store fault injection (6 cuts + wave cuts), idempotency, conflict & stale quote OK');
+}
+
+// The full read/validate/commit operation must serialize, not only its final write.
+{
+  const run = async (parallel) => {
+    const f = await createPairedFixture({ arcaneDust: 450, worldstoneEmbers: 10, pandemonium: { worldEventPct: 80 } });
+    const ctx = { cr: f.cr, adapter: f.adapter, coord: f.coord, valid: () => true, sequence: 1 };
+    const operations = [
+      () => api.commitSingleKeyCraftV42({ ...ctx, runOrBatchId: 'concurrent-craft', keyId: 'terror' }),
+      () => api.commitRealmEntryPaymentV42({ ...ctx, runOrBatchId: 'concurrent-entry', realmKind: 'secret_cow' }),
+      () => api.commitWaveMaterialAndEmberSettlementV42({ ...ctx, runOrBatchId: 'concurrent-wave',
+        wave: { sourceKind: 'waypoint', waypointId: 'wp_a5_baal', difficulty: 'hell', tormentTier: 3, effectiveAreaLevel: 85, isBossWave: true, isFinalWave: true, killedBossCount: 1 },
+        ember: { sourceKind: 'waypoint', waypointId: 'wp_a5_baal', areaLevel: 85, isBossWave: true, isFinalClear: true, wsBonusMult: 2 } }),
+      () => api.commitWorldEventClearV42({ ...ctx, runOrBatchId: 'concurrent-clear', outcome: 'victory' }),
+    ];
+    if (parallel) {
+      const results = await Promise.allSettled(operations.map(op => op()));
+      assert.deepEqual(results.map(r => r.status), operations.map(() => 'fulfilled'),
+        `Concurrent operations must read the previous commit: ${results.map(r => r.reason?.message).join('; ')}`);
+    } else for (const op of operations) await op();
+    return f.coldSnapshot();
+  };
+  assert.deepEqual(await run(true), await run(false), 'Concurrent four-operation batch must equal serial execution');
+
+  const f = await createPairedFixture({ arcaneDust: 300 });
+  const craft = (id, keyId = 'terror') => api.commitSingleKeyCraftV42({ cr: f.cr, adapter: f.adapter, coord: f.coord,
+    runOrBatchId: id, sequence: 1, valid: () => true, keyId });
+  const repeated = await Promise.all([craft('same'), craft('same')]);
+  assert.deepEqual(repeated.map(r => r.idempotentReplay), [false, true]);
+  await assert.rejects(craft('same', 'hate'), /载荷冲突/);
+  await assert.rejects(craft('bad-key', 'invalid'));
+  await craft('after-failure', 'hate');
+  const final = await f.coldSnapshot();
+  assert.equal(final.wallet.arcaneDust, 0, 'Queue must recover after rejection without double debit');
+  assert.deepEqual(final.ledger.keys, { terror: 1, hate: 1, destruction: 0 });
+  console.log('8. Four-operation concurrency, duplicate receipt, conflict and queue recovery OK');
+}
+// Online dispatch: persistent claims, live host state, async navigation and isolated RNG publication.
+{
+  const f = await createPairedFixture();
+  const v41 = new api.V41LiveSession({ initialSession: f.session, catalog: api.FORMAL_CATALOG_V41,
+    gateway: { loadEnvelope: () => f.adapter.loadSlot(f.coord) } });
+  await v41.reloadFromGateway();
+  api.registerActiveV41SessionForHostV4(v41);
+  api.registerActiveV41StorageAdapterForHostV4(f.adapter);
+  const sl = f.cr.slots[0];
+  sl.dagNodes = [{ nodeId: 'n1', cleared: true }];
+  sl.battleTrackMode = 'waypoint';
+  sl.currentNodeId = 'n1';
+  f.cr.getActiveSlot = () => sl;
+  f.cr.syncDagToLegacyMapNodes = () => {};
+  f.cr.syncLedgerScopesAndSave = () => {};
+  const world = { rng: api.createRngStreamsV4(123) };
+  const runtime = { getLiveWorld: () => world };
+  const plan = api.planSingleWaveSettlementV42({ sourceKind: 'waypoint', waypointId: 'wp_a1_pit',
+    difficulty: 'hell', tormentTier: 3, heroLevel: 90, zoneLevel: 85, dropLevel: 85, isTz: false,
+    waveNumber: 4, cycleIndex: 1, isFinalWave: false, isBossWave: false, playersCount: 1,
+    killedEliteCount: 2, killedBossCount: 0, killedBossId: null, rollByte: 50 });
+  const originalWrite = f.io.writeRollingBankV4;
+  f.io.writeRollingBankV4 = async (...args) => {
+    // UI changes after the host snapshot was prepared must survive publication.
+    sl.battleTrackMode = 'expedition'; sl.currentNodeId = 'd0_camp'; sl._manualCampHold = true;
+    world.rng = api.drawUint32V4(world.rng, 'encounterSpawn').streams;
+    return originalWrite(...args);
+  };
+  const oldReceipt = await api.commitOnlineWaveCrossStoreV42({ cr: f.cr, v41, adapter: f.adapter, plan,
+    runOrBatchId: `online:${sl.slotId}`, sequence: 2, valid: () => true });
+  assert.equal(oldReceipt.ok, true, 'Seed a legacy receipt whose sequence collides with the next claim');
+  const initialClaims = v41.getSession().claimWatermark;
+  for (let i = 0; i < 2; i++) {
+    api.dispatchOnlineWaveSettlementV42(f.cr, runtime, sl, plan);
+    assert.equal(api.hasPendingOnlineWaveSettlementsV42(), true);
+  }
+  await api.waitForV41SettlementDrainV4();
+  assert.equal(api.getV41SettlementFailureV4(), null);
+  assert.equal(v41.getSession().claimWatermark, initialClaims + 2, 'Queued waves allocate distinct persistent claims');
+  assert.equal(f.cr.slots[0], sl, 'Slot references remain valid');
+  assert.equal(sl.dagNodes[0].cleared, true);
+  assert.equal(sl.currentNodeId, 'd0_camp');
+  assert.equal(sl.battleTrackMode, 'expedition');
+  assert.equal(sl._manualCampHold, true);
+  let expectedSpawn = api.createRngStreamsV4(123);
+  for (let i = 0; i < 3; i++) expectedSpawn = api.drawUint32V4(expectedSpawn, 'encounterSpawn').streams;
+  assert.equal(world.rng.encounterSpawn, expectedSpawn.encounterSpawn, 'Settlement must not rewind map spawn RNG');
+  assert.equal(world.rng.lootAndForge, v41.getSession().runtime.rng.lootAndForge);
+  const cold = await api.tryRestoreRollingBuffersV4(f.host);
+  assert.equal(cold.bundle.slots[0].dagNodes[0].cleared, true, 'DAG progression reaches storage');
+  const reloaded = new api.V41LiveSession({ initialSession: f.session, catalog: api.FORMAL_CATALOG_V41,
+    gateway: { loadEnvelope: () => f.adapter.loadSlot(f.coord) } });
+  await reloaded.reloadFromGateway();
+  api.registerActiveV41SessionForHostV4(reloaded);
+  api.dispatchOnlineWaveSettlementV42(f.cr, runtime, sl, plan);
+  await api.waitForV41SettlementDrainV4();
+  assert.equal(api.getV41SettlementFailureV4(), null);
+  assert.equal(reloaded.getSession().claimWatermark, initialClaims + 3, 'Reloaded session continues with next claim');
+  sl.battleTrackMode = 'waypoint'; sl.currentNodeId = 'n1'; sl._manualCampHold = false;
+  const full = new api.V41LiveSession({ initialSession: { ...reloaded.getSession(), stash: new Array(500) }, catalog: api.FORMAL_CATALOG_V41 });
+  api.registerActiveV41SessionForHostV4(full);
+  api.dispatchOnlineWaveSettlementV42(f.cr, runtime, sl, plan);
+  await api.waitForV41SettlementDrainV4();
+  assert.equal(sl.currentNodeId, 'd0_camp');
+  assert.equal(sl._manualCampHold, true);
+  assert.equal(sl.battleTrackMode, 'expedition');
+  assert.equal(api.hasPendingOnlineWaveSettlementsV42(), false);
+  assert.equal(api.getV41SettlementFailureV4(), null, 'Full stash is a normal pause, not a failed settlement');
+  api.registerActiveV41SessionForHostV4(null);
+  api.registerActiveV41StorageAdapterForHostV4(null);
+  console.log('7. Online queued claims, cold continuation, DAG/reference preservation, async camp, full stash & RNG isolation OK');
 }
 
 console.log('ALL v4.2.0.8 MATERIAL ECONOMY & PAYMENT TESTS PASSED.');

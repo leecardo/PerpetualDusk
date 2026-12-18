@@ -214,21 +214,21 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#E9D8B7]"
                     >
-                      重装流（力量 156 余投体力）
+                      力量预设（目标156，非奖励门槛）
                     </button>
                     <button
                       id="btnSmartAlloc136DexVit"
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#E9D8B7]"
                     >
-                      敏捷流（敏捷 136 余投体力）
+                      敏捷预设（目标136，非奖励门槛）
                     </button>
                     <button
                       id="btnSmartAlloc120EneVit"
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#E9D8B7]"
                     >
-                      秘法流（精力 120 余投体力）
+                      精力预设（目标120，非奖励门槛）
                     </button>
                     <div className="border-t border-[#332C23] my-1"></div>
                     <button
@@ -288,6 +288,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           <div id="charPrimaryTreeContainer" className="space-y-3">
             <div id="priDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             <div id="priBranchSwitchBar"></div>
+            <button id="btnPrimarySkillWiki" type="button" data-goto-codex-tab="build_master_guide" className="ruin-btn p-2 text-xs">圣典：技能逐级数值与分支说明</button>
             <div id="primarySkillTreeGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           </div>
 
