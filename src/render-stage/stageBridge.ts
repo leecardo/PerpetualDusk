@@ -1816,6 +1816,41 @@ export const RealStageBridge: any = {
   _lastPaperDoll8BitMs: 0,
   _paperDollFrameTick: 0,
   _paperDollOffCvs: null as any,
+  _lastActiveVsyncWallMs: 0,
+
+  isVsyncActivelyDriving(): boolean {
+    if (this.pausedByTabLease || !this.rafId || this.tier === 'text_gothic') return false;
+    const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
+    if (campModal && !campModal.classList.contains('hidden')) return false;
+    return (Date.now() - (this._lastActiveVsyncWallMs || 0)) < 110;
+  },
+
+  paintBattleCanvasNow(alpha = 0): void {
+    if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
+    if (campModal && !campModal.classList.contains('hidden')) return;
+    const cvs = typeof document !== 'undefined' ? (document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null) : null;
+    if (!cvs) return;
+    const curDpr = this.getEffectiveStageDpr();
+    if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
+      this.resizeCanvas();
+    }
+    const ctx = cvs.getContext('2d');
+    if (!ctx) return;
+    const w = this.logicalW || cvs.clientWidth || cvs.width || 960;
+    const h = this.logicalH || cvs.clientHeight || cvs.height || 272;
+    const dpr = this.dpr || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.frameSeq += 1;
+    if (this.frameSeq % 6 === 0) {
+      const telEl = document.getElementById('stageTelemetry');
+      if (telEl) telEl.textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
+    }
+    const units = this.buildSnapshot(alpha);
+    if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
+    else this.drawHd2dDiorama(ctx, w, h, units);
+  },
 
   triggerPaperDollPosePreview() {
     this.paperDollActionFrames = 12;
@@ -1862,27 +1897,8 @@ export const RealStageBridge: any = {
       alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));
     }
 
-    if (typeof document !== 'undefined' && document.hidden) return;
-    const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
-    if (!cvs) return;
-    const curDpr = this.getEffectiveStageDpr();
-    if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
-      this.resizeCanvas();
-    }
-    const ctx = cvs.getContext('2d');
-    if (!ctx) return;
-    const w = this.logicalW || cvs.clientWidth || cvs.width || 960;
-    const h = this.logicalH || cvs.clientHeight || cvs.height || 272;
-    const dpr = this.dpr || 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.frameSeq += 1;
-    if (this.frameSeq % 6 === 0) {
-      const telEl = document.getElementById('stageTelemetry');
-      if (telEl) telEl.textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
-    }
-    const units = this.buildSnapshot(alpha);
-    if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
-    else this.drawHd2dDiorama(ctx, w, h, units);
+    this._lastActiveVsyncWallMs = Date.now();
+    this.paintBattleCanvasNow(alpha);
   },
   drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, is8Bit) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;

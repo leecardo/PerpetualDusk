@@ -6,6 +6,7 @@ import { computeSoftOffensivePointsV4 } from '../../core-sim/v4/foundation/softC
 import { V4_STATIC_REGISTRY_BUNDLE as registry } from '../../core-sim/v4/masteries/registry';
 import { channelText, pairEffect, triggerText } from './masteryCopy';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
+import { buildLiveSkillEvalContextV43, buildSlotPointPreviewV43, MASTERY_ALLOC_ORDER_ZH_V43 } from './skillPointBreakdownV43';
 import { secondaryOptionsV4, inspectHostAllocationV4 } from '../../core-sim/v4/hostSession/v41BuildSyncHelperV4';
 import { CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
@@ -418,7 +419,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         row.ascKey = '';
         row.unlocked = false;
         row.sub = help[i];
-        row.milestone = '永久四维 = 底值10 + 已投入 + 生效装备/圣物；旧版属性觉醒奖励不适用于本版。';
+        row.milestone = '永久四维 = 底值10 + 已投入 + 生效装备/圣物';
       });
     }
     document.getElementById('charAttributesList').innerHTML = attrRows.map(r => {
@@ -558,7 +559,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     }
     const brBar = document.getElementById('priBranchSwitchBar');
     if (brBar) {
-      brBar.innerHTML = this.renderPrimaryBranchSelectorHtml(sl, curPriDocV2, priSum);
+      brBar.innerHTML = this.renderPrimaryBranchSelectorHtml(sl, curPriDocV2, priSum)
+        + `<div class="mt-2 p-2 rounded bg-[#19140e] border border-amber-700/50 text-[11px] text-amber-200/95">🧭 ${MASTERY_ALLOC_ORDER_ZH_V43[curPriDocV2.masteryCodeV4]}</div>`;
     }
     const gearBonus = getEffectiveHeroSkillBonus(st, sl);
     const mainIndex = curDoc === 'B' ? 4 : 2;
@@ -570,9 +572,29 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { slot: 'U', idx: mainIndex + 1, spec: curPriDocV2.slots.single, role: '[8] 终极' },
     ] as const;
     syncSlotCharBuildV2(sl);
+    const hardBySlot = { P: 0, Q: 0, T: 0, U: 0 };
+    const effBySlot = { P: 1, Q: 1, T: 1, U: 1 };
+    for (const entry of priEntries) {
+      const isEx = curDoc === 'C' && (entry.slot === 'Q' || entry.slot === 'U');
+      const hr = isEx ? Number(sl.charBuildV2?.priRanks?.[entry.spec.id]) || 0 : b.priSkills[entry.idx] || 0;
+      const bn = gearBonus + Math.max(0, Math.floor(Number(st.v41_slot_soft?.[entry.slot] || 0)));
+      hardBySlot[entry.slot] = hr;
+      effBySlot[entry.slot] = priSum >= limits.slotUnlockHardPoints[entry.slot]
+        ? Math.min(limits.maxEffectiveSkillLevel, 1 + hr + bn)
+        : 1;
+    }
+    const evalCtxV43 = buildLiveSkillEvalContextV43(
+      curPriDocV2.masteryCodeV4,
+      sl,
+      st,
+      activeBrProf?.branch ?? 'none',
+      priSum >= 30,
+      effBySlot,
+      hardBySlot,
+    );
     replaceHtmlPreservingDetails(document.getElementById('primarySkillTreeGrid'), priEntries.map(({ slot, idx, spec, role }) => {
       const extra = curDoc === 'C' && (slot === 'Q' || slot === 'U');
-      const baseRk = extra ? Number(sl.charBuildV2?.priRanks?.[spec.id]) || 0 : b.priSkills[idx] || 0;
+      const baseRk = hardBySlot[slot];
       const maxCap = limits.slotCaps[slot];
       const required = limits.slotUnlockHardPoints[slot];
       const unlocked = priSum >= required;
@@ -585,6 +607,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const disablePriBtn = sl.allocationReview || !unlocked || pools.unspentPrimary < 1 || baseRk >= maxCap;
       const allocAttrs = extra ? `data-alloc-v2-skill="${spec.id}" data-alloc-v2-route="${curDoc}"` : `data-alloc-skill="pri" data-skill-idx="${idx}"`;
       const description = activeBrProf && slot === 'Q' ? `${guide.Q} ${guide[activeBrProf.branch]}` : guide[slot];
+      const preview = buildSlotPointPreviewV43(evalCtxV43, slot, effRk, Math.max(0, maxCap - baseRk));
       return `
         <div class="p-3 bg-[#13100d] border border-[#4a3c29] flex flex-col justify-between space-y-2">
           <div class="space-y-1">
@@ -593,16 +616,24 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 ${skEmblem ? `<span class="w-8 h-8 rounded bg-black/80 border ${unlocked ? 'border-amber-600/60' : 'border-stone-800'} flex items-center justify-center shrink-0"><img src="${skEmblem}" alt="" class="w-7 h-7 object-contain" style="${isPixEmb ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
                 <span class="text-xs font-bold text-[#ead7b7]">${unlocked ? '' : '🔒 '}${name}</span>
               </div>
-              <span class="text-[11px] text-[#b8a586] shrink-0">${role}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${preview.allocTone}">${preview.allocBadge}</span>
+                <span class="text-[11px] text-[#b8a586]">${role}</span>
+              </div>
             </div>
             <p class="text-xs text-[#d8c7ab]"><strong class="text-amber-200">${skillRoles[curPriDocV2.masteryCodeV4][slot]}</strong> · ${description}</p>
             <p class="text-[11px] text-[#b8a586]">魔力 ${spec.manaCost}${spec.cooldownTicks ? ` · 基础冷却 ${spec.cooldownTicks / 25} 秒` : ''} · 已投入 ${baseRk}/${maxCap}</p>
-            ${unlocked ? `<div class="text-[11px] text-emerald-300">技能等级 ${effRk}${bonus ? `（装备 +${bonus}，最高 ${limits.maxEffectiveSkillLevel} 级）` : ''}</div>
-              <p class="text-[11px] text-[#cbb894]">等级倍率 ${growth(effRk)}${effRk >= limits.maxEffectiveSkillLevel ? '（已达等级上限）' : baseRk < maxCap ? ` → 再投 1 点 ${growth(effRk + 1)}` : '（投入已满）'}</p>
+            <div class="p-1.5 rounded bg-black/45 border border-[#32271b] text-[11px] space-y-0.5 mono-num">
+              <div class="text-amber-100">当前(${unlocked ? `Lv.${effRk}` : '解锁1级'}): <strong>${preview.atCur}</strong></div>
+              <div class="text-emerald-300">+1点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 1)}级): ${preview.atPlus1}</div>
+              <div class="text-sky-300">+2点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 2)}级): ${preview.atPlus2}</div>
+            </div>
+            ${unlocked ? `<div class="text-[11px] text-emerald-300">技能等级 ${effRk}${bonus ? `（装备 +${bonus}，最高 ${limits.maxEffectiveSkillLevel} 级）` : ''} · 基准表倍率 ${growth(effRk)}</div>
+              <p class="text-[11px] text-[#cbb894]">${preview.diffHint}</p>
               <details data-detail-key="skill:${spec.id}" class="text-[11px] text-[#b8a586]"><summary class="cursor-pointer">查看技能倍率与属性</summary>
               ${Object.keys(spec.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join(' / ')} · 基础动作 ${spec.baseFrames} 帧<br>
-              倍率以 1 级为准，不是最终伤害，也不代表冷却或持续时间按比例变化。<br>
-              ${priSum < limits.slotUnlockHardPoints.Q ? `先给起手技能加点，主专精累计 ${limits.slotUnlockHardPoints.Q} 点可用主攻。` : `常用${name}时再考虑追加投入。${guide.style}`}</details>` : ''}
+              上方数值已按角色当前面板底伤与有效等级实时折算（未扣怪物抗性）。<br>
+              ${priSum < limits.slotUnlockHardPoints.Q ? `先给起手技能加点，主专精累计 ${limits.slotUnlockHardPoints.Q} 点可用主攻。` : `${guide.style}`}</details>` : `<p class="text-[11px] text-[#cbb894]">${preview.diffHint}</p>`}
           </div>
           <div class="flex items-center justify-between pt-1.5 border-t border-[#241e18] mono-num">
             <span class="text-[11px] text-[#b8a586]">${!unlocked ? `主专精再投 ${required - priSum} 点解锁` : baseRk >= maxCap ? '已加满' : sl.allocationReview ? '请先确认配点' : pools.unspentPrimary < 1 ? '暂无主专精点' : '投入技能点'}</span>
@@ -1013,7 +1044,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       cancelAnimationFrame(this.campfireRaf);
       this.campfireRaf = null;
     }
-    if (typeof StageBridge !== 'undefined') StageBridge.resizeCanvas();
+    if (typeof StageBridge !== 'undefined') {
+      if (!StageBridge.rafId && !StageBridge.pausedByTabLease) StageBridge.startLoopOnce();
+      StageBridge.resizeCanvas();
+    }
     return true;
   },
 

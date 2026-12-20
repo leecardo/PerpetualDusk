@@ -1,4 +1,4 @@
-/** .15 departure/resume bridge. Frozen origins block live RNG until their committed prefix is consumed. */
+/** .15 / V4.3.0.0 departure/resume bridge. Frozen origins block live RNG only until their committed prefix is drained. */
 import { Game } from '../../state.js';
 import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
 import { getRegisteredV41SessionForHostV4, readActiveLootFilterV41,
@@ -103,20 +103,29 @@ async function resumeOfflineV42(nowMs: number): Promise<void> {
   await preparing;
   away = false;
   if (!realmScopeV42() || !Number.isSafeInteger(nowMs)) return;
-  const live = getRegisteredV41SessionForHostV4()!;
+  const live = getRegisteredV41SessionForHostV4();
+  if (!live) return;
   const p = live.getSession().offlinePlan;
   if (!p?.snapshotV42 || p.done === p.batches) return;
   if (p.snapshotV42.durationPending) {
-    const departure = cr.getActiveSlot().offlineDepartureV42;
-    if (!departure || departure.batchId !== p.snapshotV42.batchId || !Number.isSafeInteger(departure.atMs)) return;
-    const seconds = Math.min(259200, Math.max(1, Math.floor((nowMs - departure.atMs) / 1000)));
+    const departure = cr.getActiveSlot()?.offlineDepartureV42;
+    const hasMatchingDeparture = Boolean(
+      departure && departure.batchId === p.snapshotV42.batchId && Number.isSafeInteger(departure.atMs),
+    );
+    const seconds = hasMatchingDeparture
+      ? Math.min(259200, Math.max(1, Math.floor((nowMs - departure.atMs) / 1000)))
+      : 1;
     const ctx = liveEconomyContextV42(p.snapshotV42.batchId);
     await enqueueTrackedSettlementV4('offline_resume', async () => {
       await sealOfflineDurationV42(ctx, seconds);
       await live.reloadFromGateway();
     });
   }
-  if (!getShellLeaseHooksV4() || getShellLeaseHooksV4()?.isActiveForNewWork?.()) {
-    await claimRealOfflineRewardsUnifiedV4({ chronicle: cr, source: 'visibility_resume' });
+  for (let pass = 0; pass < 16; pass++) {
+    if (getShellLeaseHooksV4() && !getShellLeaseHooksV4()?.isActiveForNewWork?.()) break;
+    const curPlan = live.getSession().offlinePlan;
+    if (!curPlan?.snapshotV42 || curPlan.done === curPlan.batches) break;
+    const res = await claimRealOfflineRewardsUnifiedV4({ chronicle: cr, source: 'visibility_resume' });
+    if (res.stopReason !== 'batch_limit') break;
   }
 }

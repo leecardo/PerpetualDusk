@@ -1,0 +1,97 @@
+/**
+ * PerpetualDusk V4.3 (v4.3.0.0) · Read-Only Offline Battle Report Combat-Log Emitter
+ * Pure Zero-DOM helper keeping `v41OfflineClaimCoordinatorV4.ts` under the 24 KB hygiene ceiling.
+ */
+
+import { pushLog } from '../../ports.js';
+import type { V41LiveSession } from '../itemization/sessionV41.js';
+import type { OfflineSettlementReceiptV41 } from './v41OfflineClaimCoordinatorV4.js';
+import { WAYPOINT_HUNT_ZONES_V42 } from './waypointCatalogDataV42.js';
+
+export interface OfflinePreClaimSnapshotV43 {
+  readonly level: number;
+  readonly xp: number;
+  readonly gold: number;
+  readonly bagCount: number;
+  readonly stashCount: number;
+}
+
+export function captureOfflinePreClaimSnapshotV43(
+  cr: any,
+  v41: V41LiveSession | null,
+): OfflinePreClaimSnapshotV43 {
+  const sl = cr?.getActiveSlot?.();
+  const sess = v41?.getSession();
+  return {
+    level: Math.max(1, Number(sl?.level ?? sess?.build.level ?? 1)),
+    xp: Math.max(0, Number(sl?.xp ?? 0)),
+    gold: Math.max(0, Number(sess?.wallet.gold ?? 0)),
+    bagCount: sess?.inventory.length ?? 0,
+    stashCount: (sess?.stash ?? []).length,
+  };
+}
+
+function formatOfflineDurationZhV43(sec: number): string {
+  const clean = Math.max(0, Math.floor(sec));
+  if (clean >= 3600) {
+    const h = Math.floor(clean / 3600);
+    const m = Math.floor((clean % 3600) / 60);
+    return m > 0 ? `${h}小时${m}分` : `${h}小时`;
+  }
+  if (clean >= 60) {
+    const m = Math.floor(clean / 60);
+    const s = clean % 60;
+    return s > 0 ? `${m}分${s}秒` : `${m}分钟`;
+  }
+  return `${clean}秒`;
+}
+
+export function emitOfflineBattleReportLogV43(params: {
+  readonly cr: any;
+  readonly v41: V41LiveSession | null;
+  readonly before: OfflinePreClaimSnapshotV43;
+  readonly receipt: OfflineSettlementReceiptV41;
+  readonly remainingSec: number;
+  readonly settledWavesHint?: number;
+  readonly xpGainedHint?: number;
+}): void {
+  const { cr, v41, before, receipt, remainingSec } = params;
+  const sl = cr?.getActiveSlot?.();
+  const sess = v41?.getSession();
+  const plan = sess?.offlinePlan;
+  const snap = plan?.snapshotV42;
+
+  const afterLvl = Math.max(1, Number(sl?.level ?? sess?.build.level ?? before.level));
+  const afterGold = Math.max(0, Number(sess?.wallet.gold ?? before.gold));
+  const afterItems = (sess?.inventory.length ?? before.bagCount) + ((sess?.stash ?? []).length ?? before.stashCount);
+  const itemsDelta = Math.max(0, afterItems - (before.bagCount + before.stashCount));
+  const goldDelta = Math.max(0, afterGold - before.gold);
+  const waves = params.settledWavesHint ?? (snap ? receipt.settledBatches : Math.max(1, Math.round(receipt.settledSec / 6.5)));
+  const xpTotal = params.xpGainedHint ?? (snap ? snap.xpGained : Math.max(0, Number(sl?.xp ?? 0) - before.xp));
+  const rawWpId = snap?.templates[0]?.waypointId;
+  const wpNameZh = rawWpId ? (WAYPOINT_HUNT_ZONES_V42.find((z) => z.id === rawWpId)?.name ?? rawWpId) : '';
+  const srcName = wpNameZh ? `路点【${wpNameZh}】` : '主线远征';
+
+  if (receipt.stopReason === 'stash_full') {
+    pushLog(
+      `📦 【只读离线战报】${srcName}已结算 ${waves} 波（${formatOfflineDurationZhV43(receipt.settledSec)}），共享仓库已满（500件），剩余 ${formatOfflineDurationZhV43(remainingSec)} 离线时长已安全保留；清理仓库后可继续领取。`,
+      'text-amber-300 font-semibold',
+    );
+    return;
+  }
+
+  if (receipt.settledSec <= 0 && receipt.settledBatches <= 0) return;
+
+  const lvlNote = afterLvl > before.level ? `（等级 Lv.${before.level} → Lv.${afterLvl}）` : '';
+  const xpNote = xpTotal > 0 ? `，经验 +${Math.round(xpTotal).toLocaleString()}${lvlNote}` : lvlNote;
+  const goldNote = goldDelta > 0 ? `，金币 +${goldDelta.toLocaleString()}` : '';
+  const itemNote = itemsDelta > 0 ? `，入袋/入库战利品 +${itemsDelta} 件` : '';
+  const tail = remainingSec > 0 && receipt.stopReason !== 'completed'
+    ? `（剩余 ${formatOfflineDurationZhV43(remainingSec)} 待续领）`
+    : ' · 已恢复实时战斗';
+
+  pushLog(
+    `📜 【只读离线战报】${srcName}离线结算 ${waves} 波（${formatOfflineDurationZhV43(receipt.settledSec)}）${xpNote}${goldNote}${itemNote}${tail}。`,
+    'text-amber-200 font-semibold',
+  );
+}

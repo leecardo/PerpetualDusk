@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.2 (v4.2.0.10) · Online Wave Cross-Store Dispatch & Act Unlock Helpers
+ * PerpetualDusk V4.2 / V4.3 (v4.3.0.0) · Online Wave Cross-Store Dispatch & Act Unlock Helpers
  * Pure Zero-DOM lightweight delegation keeping `shellLiveCombatDriverV4.ts` well below 24 KB.
  */
 
@@ -71,11 +71,44 @@ export function settleOnlineWaveFallbackV42(
   chronicle.syncLedgerScopesAndSave?.();
 }
 
+function handleFailedOnlineWaveCommitV42(
+  errorCode: string | undefined,
+  chronicle: any,
+  sess: V4LiveRuntimeSession,
+  sl: any,
+  v41: any,
+  plan: SingleWaveSettlementPlanV42,
+  releasePending: () => void,
+  onWaveDrained?: () => void,
+): void {
+  if (errorCode === 'STASH_CAPACITY_FULL') {
+    releasePending();
+    if (v41 === getRegisteredV41SessionForHostV4() && chronicle.getActiveSlot?.() === sl) {
+      holdSlotAtCampV4(sl);
+      AutoCruiseCore.wavesClearedInCurrentNode = 0;
+      if (Game.combat) Game.combat.enemies = [];
+      chronicle.syncDagToLegacyMapNodes();
+      chronicle.syncLedgerScopesAndSave?.();
+      renderAll();
+      pushLog('共享仓库已满（500件），已安全返营暂停挂机；清理仓库后可继续征战。', 'text-amber-200');
+    }
+    return;
+  }
+  if (errorCode === 'HOST_NOT_RESTORED' || errorCode === 'HOST_SLOT_MAPPING_AMBIGUOUS') {
+    settleOnlineWaveFallbackV42(chronicle, sess, plan);
+    releasePending();
+    if (_pendingOnlineWaves === 0 && chronicle.getActiveSlot?.() === sl) onWaveDrained?.();
+    return;
+  }
+  throw new Error(errorCode ?? 'ONLINE_WAVE_XSTORE_FAILED');
+}
+
 export function dispatchOnlineWaveSettlementV42(
   chronicle: any,
   sess: V4LiveRuntimeSession,
   sl: any,
   plan: SingleWaveSettlementPlanV42,
+  onWaveDrained?: () => void,
 ): void {
   const v41 = getRegisteredV41SessionForHostV4();
   const v41Adapter = getRegisteredV41StorageAdapterForHostV4();
@@ -94,6 +127,13 @@ export function dispatchOnlineWaveSettlementV42(
     return;
   }
   _pendingOnlineWaves += 1;
+  let released = false;
+  const releasePending = () => {
+    if (!released) {
+      released = true;
+      _pendingOnlineWaves = Math.max(0, _pendingOnlineWaves - 1);
+    }
+  };
   const sampleTicks = sl.waveTicks;
   const mercenary = liveMercenaryIdentityV42();
   void enqueueTrackedSettlementV4('online_wave_xstore', async () => {
@@ -105,33 +145,21 @@ export function dispatchOnlineWaveSettlementV42(
       adapter: v41Adapter,
       plan,
       lootFilter: readActiveLootFilterV41(),
-      sampleTicks, mercenary,
+      sampleTicks,
+      mercenary,
       runOrBatchId: `online-claim-v2:${sl.slotId}`,
       sequence: before.claimWatermark + 1,
       valid: leaseValid,
     });
     if (!res.ok) {
-      if (res.errorCode === 'STASH_CAPACITY_FULL') {
-        if (v41 === getRegisteredV41SessionForHostV4() && chronicle.getActiveSlot?.() === sl) {
-          holdSlotAtCampV4(sl);
-          AutoCruiseCore.wavesClearedInCurrentNode = 0;
-          if (Game.combat) Game.combat.enemies = [];
-          chronicle.syncDagToLegacyMapNodes();
-          chronicle.syncLedgerScopesAndSave?.();
-          renderAll();
-          pushLog('共享仓库已满（500件），已安全返营暂停挂机；清理仓库后可继续征战。', 'text-amber-200');
-        }
-        return;
-      }
-      if (res.errorCode === 'HOST_NOT_RESTORED' || res.errorCode === 'HOST_SLOT_MAPPING_AMBIGUOUS') {
-        settleOnlineWaveFallbackV42(chronicle, sess, plan);
-        return;
-      }
-      throw new Error(res.errorCode ?? 'ONLINE_WAVE_XSTORE_FAILED');
+      handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sess, sl, v41, plan, releasePending, onWaveDrained);
+      return;
     }
-    if (v41 !== getRegisteredV41SessionForHostV4() || res.idempotentReplay) return;
+    if (v41 !== getRegisteredV41SessionForHostV4() || res.idempotentReplay) {
+      releasePending();
+      return;
+    }
     const after = v41.getSession();
-    // Only loot is owned by settlement; switching maps may already have advanced encounter/combat streams.
     const world = sess.getLiveWorld();
     world.rng = { ...world.rng, lootAndForge: after.runtime.rng.lootAndForge };
     projectV41LoadoutToHostGameV4(v41);
@@ -146,7 +174,9 @@ export function dispatchOnlineWaveSettlementV42(
     }
     const actualGold = Math.max(0, after.wallet.gold - before.wallet.gold);
     announceCommittedWaveDropsV42(v41, before, after, actualGold || plan.v41Rewards.goldGain);
+    releasePending();
+    if (_pendingOnlineWaves === 0 && chronicle.getActiveSlot?.() === sl) onWaveDrained?.();
     getUiHooks().renderHud?.();
     getUiHooks().renderBattleDynamic?.();
-  }).finally(() => { _pendingOnlineWaves -= 1; });
+  }).finally(releasePending);
 }

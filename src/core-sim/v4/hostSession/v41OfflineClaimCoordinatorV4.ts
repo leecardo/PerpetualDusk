@@ -25,6 +25,7 @@ import {
   getRegisteredV41StorageAdapterForHostV4,
 } from './v41SingleSourceBridgeV4.js';
 import { resumeOfflineClaimV42 } from './offlineClaimV42.js';
+import { captureOfflinePreClaimSnapshotV43, emitOfflineBattleReportLogV43 } from './offlineReportLogV43.js';
 
 export type OfflineSettlementStopReasonV41 =
   | 'completed'
@@ -238,7 +239,7 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
       const hooks = getShellLeaseHooksV4();
       const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
       const valid = () => Boolean(captured?.()) && v41 === getRegisteredV41SessionForHostV4();
-      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid);
+      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid, { adaptiveFullDrain: true });
     });
     return receipt ?? { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0,
       stopReason: 'lease_revoked', errorCode: 'LEASE_NOT_ACTIVE' };
@@ -447,6 +448,7 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
     };
   }
   const v41 = getRegisteredV41SessionForHostV4();
+  const preSnap = captureOfflinePreClaimSnapshotV43(cr, v41);
   const capturedSlotId = cr?.getActiveSlot?.()?.slotId;
   const capturedGeneration = cr?._archiveGenerationV42;
   const capturedValidity = getShellLeaseHooksV4()?.captureWriteValidityCheck?.();
@@ -459,6 +461,7 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
       stopReason: 'lease_revoked', hostSaved: false, errorCode: 'LEASE_OR_CHARACTER_CHANGED_BEFORE_PROJECTION' };
   }
   const { remainingSec, hostSaved } = await applySettledReceiptToHostV41(cr, stage8, v41, receipt, resuming);
+  emitOfflineBattleReportLogV43({ cr, v41, before: preSnap, receipt, remainingSec });
   return {
     ok: receipt.ok && hostSaved,
     claimed: receipt.settledSec > 0,

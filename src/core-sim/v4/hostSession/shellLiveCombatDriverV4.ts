@@ -195,7 +195,8 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   });
   const plan = planSingleWaveSettlementV42(waveInput);
 
-  if (creditWaveXpV4(sl, plan.xpGain)) {
+  const leveledUp = creditWaveXpV4(sl, plan.xpGain);
+  if (leveledUp) {
     sess.advanceLiveLevel(sl.level);
     void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
@@ -220,9 +221,22 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     advanceExpeditionNodeIfCleared(chronicle, sl, curr, minWaves);
   }
 
-  dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan);
+  dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
+    if (!Game.paused && (!Array.isArray(Game.combat?.enemies) || !Game.combat.enemies.some((e: any) => e && e.hp > 0))) {
+      spawnZoneWaveV4(chronicle, sess);
+      StageBridge.paintBattleCanvasNow?.(0);
+    }
+  });
   if (!hasPendingOnlineWaveSettlementsV42()) spawnZoneWaveV4(chronicle, sess);
-  renderAll();
+  if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') {
+    renderAll();
+  } else {
+    getUiHooks().renderHud();
+    getUiHooks().renderExpeditionAndSlotsUI();
+    getUiHooks().renderBattleDynamic();
+    getUiHooks().renderCombatLogs();
+    StageBridge.paintBattleCanvasNow?.(0);
+  }
 }
 
 function advanceExpeditionNodeIfCleared(chronicle: any, sl: any, curr: any, minWaves: number): void {
@@ -387,6 +401,7 @@ function projectClassResources(c: any, chronicle: any, w: ReturnType<V4LiveRunti
     case '3A': case '3B': chronicle.arcaneHeat = value; break;
     case '5A': chronicle.orbitingHammers = (StageBridge as any).orbitingHammers = w.persistentObjects.filter(o => o.kind === 'hammer' && !o.terminationReason).length; break;
     case '5B': chronicle.smiteCounter = value; break;
+    case '6A': chronicle.activeSentries = (StageBridge as any).activeSentries = w.persistentObjects.filter(o => (o.kind === 'sentry' || o.kind === 'mine') && !o.terminationReason).length; break;
     case '6B': chronicle.martialCharges = (StageBridge as any).martialCharges = value; break;
     case '7A': case '7B': c.rangerPoiseStacks = value; break;
   }

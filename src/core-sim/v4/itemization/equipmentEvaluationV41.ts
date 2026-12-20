@@ -99,9 +99,13 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
       : Math.max(4, skill.baseFrames + action.actionFrames - (kind === 'S' ? 14 : kind === 'C' ? 9 : kind === 'K' ? 10 : 11));
     const cycle = Math.max(frames, skill.baseCooldownFrames, 1);
     const manaDemand = skill.manaCost * 25 / cycle;
-    const manaRecover = snap.manaRegenPerSec + snap.maxMana / 20 + (kind !== 'S' ? snap.manaLeechPct * 0.45 : 0);
+    const manaRecover = (snap.manaRegenPerSec + snap.maxMana / 20) * (1 + snap.manaReservationEfficiency * 0.25)
+      + (kind !== 'S' ? snap.manaLeechPct * 0.45 : 0);
     const sustain = manaDemand > 0 ? Math.min(1, manaRecover / manaDemand) : 1;
-    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * 25 / cycle * sustain;
+    const subBpRate = 1 + (kind === 'S' ? snap.globalFcrPct * 0.002 : snap.globalIasPct * 0.002)
+      + (skill.timeDomain === 'construct_deploy' ? snap.deploySpeedPct * 0.0025 : 0)
+      + snap.manaReservationEfficiency * 0.08;
+    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * subBpRate * 25 / cycle * sustain;
   }
   const penalty = session.difficulty === 'torment' ? 120 : session.difficulty === 'hell' ? 100 : session.difficulty === 'nightmare' ? 40 : 0;
   const incoming: Vec6 = [40, 15, 15, 15, 15, 0];
@@ -136,7 +140,7 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
     let best: EquipmentEvaluationV41 = { wearable: false, upgrade: false, collectible: isEquipmentCollectibleV41(item),
       bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0 };
     for (const slot of catalog.getBaseById(item.baseId)?.allowedHeroSlots ?? []) {
-      const { nextEquipped } = simulateEquipmentSwapV41(session.equippedBySlot, item, slot, catalog);
+      const { nextEquipped, displacedExtraSlot } = simulateEquipmentSwapV41(session.equippedBySlot, item, slot, catalog);
       const errors = validateLoadoutHardConstraintsV41({ heroLevel: session.build.level, equippedBySlot: nextEquipped,
         mercEquippedBySlot: session.mercEquippedBySlot, relicSatchel: session.relicSatchel, catalog,
         allowUnarmedShield: session.build.primaryMasteryId === '5B', allowDualCrossbows: session.build.primaryMasteryId === '7A' });
@@ -146,12 +150,15 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       const after = measureLoadoutBenefitV41(session, snap);
       const damageGainPct = (after.damagePerSecond - before.damagePerSecond) / Math.max(1, before.damagePerSecond) * 100;
       const survivalGainPct = (after.effectiveLife / Math.max(1, before.effectiveLife) - 1) * 100;
-      const gain = (Math.sqrt(Math.max(1, after.damagePerSecond) / Math.max(1, before.damagePerSecond)
+      const rawGain = (Math.sqrt(Math.max(1, after.damagePerSecond) / Math.max(1, before.damagePerSecond)
         * after.effectiveLife / Math.max(1, before.effectiveLife)) - 1) * 100;
+      const isEmptySlotFill = !session.equippedBySlot[slot] && !displacedExtraSlot
+        && rawGain >= -0.01 && damageGainPct >= -0.01 && survivalGainPct >= -0.01;
+      const gain = isEmptySlotFill ? Math.max(0.6, rawGain + 0.6) : rawGain;
+      const legalBuild = compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+        hasCompanionOrMercenaryConfigured: true }).readiness !== 'illegal';
       if (gain > best.gain) best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct,
-        upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 &&
-          compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
-            hasCompanionOrMercenaryConfigured: true }).readiness !== 'illegal' };
+        upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 && legalBuild };
     }
     cache.set(item, best);
     return best;

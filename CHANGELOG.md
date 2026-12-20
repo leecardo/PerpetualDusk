@@ -1,3 +1,19 @@
+## [v4.3.0.0] - 2026-12-20（离线长挂防阻塞与只读战报、新手一键换装、双画质持续刷怪、盾骑全技能循环与全流派逐点数值重构版）
+
+- **P0 离线长挂回归不卡帧 & 只读离线战报输出**：
+  - `offlineTransactionV42.ts`、`offlineClaimV42.ts`、`offlineLiveRuntimeV42.ts` 与 `v41OfflineClaimCoordinatorV4.ts` 引入跨库原子自适应批量结算（前 16 波保持逐波细粒度回执，长离线自动扩展至每批最多 64 波并在单次恢复周期内排空最高 72h 上限），修复超过 128 波（约 6～10 分钟）后 `offlinePlan.done < batches` 永久阻塞 `offlineRuntimeBlockedV42()` 导致 8bit/HD2D 角色与怪物静止不动的问题。
+  - 新增 `offlineReportLogV43.ts`，在离线结算完成时向 `战斗日志与只读离线战报（72h 上限 · 已结算只读）` 写入离线时长、清剿波数、经验/金币/秘法粉尘/余烬及保留战利品汇总日志。
+- **新手默认配给一键换装武器全流派命中**：
+  - `equipmentEvaluationV41.ts` 修复空装备槽合法填充与未跨整数帧断点时的施法速度（FCR）、攻击速度（IAS）、机关布设速度及法力保留效率连续吞吐评分，解决 18 流派新角色领取新手开荒配给后点击「⚡ 一键换装」部分法杖/权杖/单手剑无法自动穿戴的问题。
+- **8bit / HD2D 波次无缝刷怪与失焦帧驱动守护**：
+  - `stageBridge.ts` 与 `eventRouter.ts` 新增 `isVsyncActivelyDriving()` 110ms 看门狗与 `paintBattleCanvasNow()` 兜底重绘：当浏览器节流/暂停 `requestAnimationFrame` 且无鼠标移动时自动接管逻辑帧与画布绘制；切回租约或离开篝火选人厅时自动重绑渲染循环。
+  - `onlineWaveDispatchV42.ts` 与 `shellLiveCombatDriverV4.ts` 在跨库波次提交排空后立即生成下一波怪物并走轻量战斗页刷新，消除清波后等待与隐藏面板全量重绘卡顿。
+- **圣盾裁决（5B 盾击骑士）与全职业自动技能循环修复**：
+  - `shellClassCombatLoopsV4.ts` 将槽位就绪与战术开关判定（`legal`）前置至全职业循环分支，移除旧版 V3 `static_field`（`[6]`）残血/资源阈值提前劫持 `[5]`/`[7]`/`[8]` 的逻辑，使盾击骑士完整自动循环释放 `[8] 荆棘圣印`、`[5] 坚壁防护`、`[6] 圣盾猛击` 与 `[7] 圣盾裁决`。
+- **角色界面文案清理**：移除 `codexAndBuildController.ts` 中已废弃的「旧版属性觉醒奖励不适用于本版。」描述。
+- **全 18 流派 72 技能具体伤害、`+1点 / +2点` 差异对比与圣典加点指南**：
+  - 新增 `skillPointBreakdownV43.ts` 并升级 `skillGuide.ts`、`masteryNumbers.ts` 与 `codexAndBuildController.ts`：角色技能面板按当前装备底伤实时展示 `当前 / +1点 / +2点` 具体数值、阈值提示（如逐风神射 `猎物印记` 5 级额外 +1 瞄准层、`风弦专注` 每级 +2.8% 全射击独立乘区）与推荐加点标签；圣典「职业与流派」及「专精与机制」同步新增流派加点顺序指引与 5 列逐点效果对照表。
+
 ## [v4.2.0.18] - 2026-12-18（离线快照边界加固、历史门禁收口与发布工程化升级版）
 
 - **离线 `snapshotV42` 历史完成态边界加固**：

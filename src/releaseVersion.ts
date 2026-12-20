@@ -6,7 +6,7 @@
 const RAW_RELEASE_VERSION =
   typeof __APP_RELEASE_VERSION__ === 'string' && __APP_RELEASE_VERSION__.trim().length > 0
     ? __APP_RELEASE_VERSION__.trim()
-    : '4.2.0-10';
+    : '4.3.0.0';
 
 export const APP_VERSION_RAW = RAW_RELEASE_VERSION;
 

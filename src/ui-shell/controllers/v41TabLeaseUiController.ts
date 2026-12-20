@@ -97,6 +97,7 @@ function resumeClocksAfterLocalRecovery(): void {
   Game.paused = _preHandoffPaused;
   if (typeof RealStageBridge !== 'undefined') {
     RealStageBridge.pausedByTabLease = false;
+    RealStageBridge.startLoopOnce?.();
   }
   if (typeof RealSoundFx !== 'undefined') {
     RealSoundFx.suspendedByTabLease = false;

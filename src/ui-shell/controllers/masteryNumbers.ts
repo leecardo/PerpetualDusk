@@ -3,6 +3,7 @@ import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skil
 import { resonanceContinuousScaleV4 } from '../../core-sim/v4/masteries/secondaryAndKeystone/secondaryResonanceAndTransmute';
 import { inheritanceContinuousFactorV4 } from '../../core-sim/v4/masteries/secondaryAndKeystone/secondaryInheritanceRuntime';
 import { ELEMENT_LABELS_ZH_V41 as elements, escHtmlV41 as esc } from './v41ItemFormatterZh';
+import { renderWikiSkillPointTableHtmlV43 } from './skillPointBreakdownV43';
 
 const num = (n: number) => String(Number(n.toFixed(4)));
 const pct = (n: number) => `${num(n * 100)}%`;
@@ -33,7 +34,8 @@ const primaryFormulas: Record<string, string> = {
 
 export function primaryNumbersHtml(m: MasteryDefinitionV4): string {
   const rows = Object.values(m.slots).map(s => [s.label, `${s.manaCost} 法力${s.lifeCost ? ` / ${s.lifeCost} 生命` : ''}`, `${s.baseFrames} 帧 / ${s.baseCooldownFrames} 帧`, s.components.map(c => `${c.baseKind}：${num(c.routeMultiplier)}×路线 / ${pct(c.effectiveness)}效用 / ${num(c.segmentWeight)}段权`).join('；')]);
-  return '<p>下表为注册基础值，职业公式可能覆盖消耗、动作和段数。1秒=25帧；L=角色等级，p/q/t/u=起手/主攻/战术/终极的有效等级（未解锁为0）。解锁所需主修总硬点为0/2/4/6，分支需10点，觉醒需30点；软等级不提前解锁。按角色实际条件代入公式即可比较本级与下一级，原始伤害仍须经过抗性等结算。</p>'
+  return renderWikiSkillPointTableHtmlV43(m)
+    + '<p>下表为注册基础值，职业公式可能覆盖消耗、动作和段数。1秒=25帧；L=角色等级，p/q/t/u=起手/主攻/战术/终极的有效等级（未解锁为0）。解锁所需主修总硬点为0/2/4/6，分支需10点，觉醒需30点；软等级不提前解锁。按角色实际条件代入公式即可比较本级与下一级，原始伤害仍须经过抗性等结算。</p>'
     + table(['技能', '基础消耗', '基础动作 / 冷却', '基础组件（非最终伤害）'], rows)
     + detail(`primary-formula:${m.masteryId}`, '本路线独立数值公式（含分支、召唤与持续物）', `<p>${esc(primaryFormulas[m.masteryId])}</p>`)
     + detail(`growth:${m.masteryId}`, '逐级伤害倍率（1～35级）', '<p>有效等级 = 1 + 硬点 + 适用装备技能，最高35。1～26级每级增加基准的5.5%，27～35级每级增加3%；不是每级把最终伤害乘1.055。P/Q交叉协同每5硬点+3%加法增伤，最多9%。下表只描述通用伤害成长，姿态、召唤、蓄力、分支等独立机制不按此表同比增长。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 35 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 35 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));

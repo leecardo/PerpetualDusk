@@ -179,16 +179,33 @@ export function restartLoopTimer() {
   if (typeof Stage8Runtime !== 'undefined') {
     Stage8Runtime.restartAntiThrottleClock();
   }
+  if (typeof StageBridge !== 'undefined' && !StageBridge.rafId && !StageBridge.pausedByTabLease) {
+    StageBridge.startLoopOnce();
+  }
   if (Game.timerId) clearInterval(Game.timerId);
   const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
   Game.timerId = setInterval(() => {
     if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
-    const vsyncActive = Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic';
+    const vsyncActive =
+      Game.activeTab === 'battle' &&
+      typeof StageBridge !== 'undefined' &&
+      (typeof StageBridge.isVsyncActivelyDriving === 'function'
+        ? StageBridge.isVsyncActivelyDriving()
+        : StageBridge.tier !== 'text_gothic');
     if (vsyncActive) return;
     const steps = Game.speedMult === 5 ? 2 : 1;
     for (let i = 0; i < steps; i++) stepSingleTick();
+    if (typeof Stage8Runtime !== 'undefined') {
+      Stage8Runtime._vsyncLastMs = 0;
+      Stage8Runtime._vsyncAccumMs = 0;
+    }
     renderHud();
-    if (Game.activeTab === 'battle') renderBattleDynamic();
+    if (Game.activeTab === 'battle') {
+      renderBattleDynamic();
+      if (typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
+        StageBridge.paintBattleCanvasNow?.(0);
+      }
+    }
   }, bgIntervalMs);
   if (Game.timerId) return;
   const intervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;

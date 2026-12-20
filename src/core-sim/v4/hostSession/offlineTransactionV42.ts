@@ -1,7 +1,9 @@
-/** V4.2.0.12 · Offline origin, wallet, host materials, XP and time advance under one receipt. */
+/** V4.2.0.12 / V4.3.0.0 · Offline origin, wallet, host materials, XP and time advance under one receipt. */
 import type { ChronicleSaveEnvelopeV41 } from '../contracts/index.js';
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
+import { isEquipmentStorageFullV41 } from '../itemization/stashAndCombatIntentsV41.js';
+import { sessionFromEnvelopeV41 } from '../itemization/intentPlannerV41.js';
 import { buildEconomyTransactionIdV42, buildPreparedTxV42, checkExistingReceiptV42,
   commitPreparedEconomyTxLockedV42, loadAndVerifyStoresV42,
   type EconomyTxBaseContextV42, type VerifiedStoresSnapshotV42 } from './materialCrossStoreTxV42.js';
@@ -116,5 +118,40 @@ export function commitOfflineWaveV42(ctx: EconomyTxBaseContextV42) {
     slot.xp ??= before.heroXp;
     creditOfflineXpV42(slot, gain);
     return { envelope: next.envelope, slot, ledger: next.ledger, consumedSec: next.consumedSec };
+  });
+}
+
+export function commitOfflineWaveBatchV42(ctx: EconomyTxBaseContextV42, maxWaves = 64) {
+  const cap = Math.max(1, Math.min(256, Math.floor(maxWaves)));
+  return mutateOfflineV42(ctx, 'offline_wave_batch', { wave: ctx.sequence, cap }, (snap, slot) => {
+    const plan0 = snap.envelope.offlinePlan;
+    if (!plan0?.snapshotV42 || plan0.snapshotV42.batchId !== ctx.runOrBatchId || ctx.sequence !== (plan0.waves ?? 0)) {
+      throw new Error('OFFLINE_PREFIX_CONFLICT');
+    }
+    let curEnv = snap.envelope;
+    let curLedger = snap.ledger;
+    let consumedSec = 0;
+    for (let step = 0; step < cap; step++) {
+      if (step > 0 && isEquipmentStorageFullV41(sessionFromEnvelopeV41(curEnv))) break;
+      const before = curEnv.offlinePlan!.snapshotV42!;
+      const next = planOfflineWaveV42(curEnv, curLedger);
+      const after = next.envelope.offlinePlan!.snapshotV42!;
+      const gain = after.xpGained - before.xpGained;
+      if (next.wave) {
+        slot.waypointOfflineCursorV42 = {
+          batchId: ctx.runOrBatchId,
+          waypointId: next.wave.input.waypointId,
+          nextWaveNumber: after.nextIndex + 1,
+        };
+      }
+      slot.level ??= before.heroLevel;
+      slot.xp ??= before.heroXp;
+      creditOfflineXpV42(slot, gain);
+      curEnv = next.envelope;
+      curLedger = next.ledger;
+      consumedSec += next.consumedSec;
+      if (next.completed || next.envelope.offlinePlan!.done === next.envelope.offlinePlan!.batches) break;
+    }
+    return { envelope: curEnv, slot, ledger: curLedger, consumedSec };
   });
 }
