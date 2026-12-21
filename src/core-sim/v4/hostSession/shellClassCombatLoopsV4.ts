@@ -133,7 +133,7 @@ function decideAssassinSkillV4(
   }
   if (sents >= targetConstructs && ov >= (fast ? 1 : 2)) {
     if (legal('chain_light')) return { skKey: 'chain_light', targetCount: 4, damageMult: 1.45 + sents * 0.06 };
-    return legal('static_field') && (c.tick || 0) % 21 === 0 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 } : null;
+    return legal('static_field') && (c.tick || 0) % 8 === 0 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 } : null;
   }
   return legal('static_field') ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 } : null;
 }
@@ -196,7 +196,7 @@ function decideMartialOrHybridSkillV4(
     const hammerGoal = fast ? 2 : 3;
     if (hammers >= hammerGoal) {
       if (legal('chain_light')) return { skKey: 'chain_light', targetCount: 4, damageMult: 1.42 };
-      return legal('static_field') && (c.tick || 0) % 19 === 0 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.14 } : null;
+      return legal('static_field') && (c.tick || 0) % 9 === 0 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.14 } : null;
     }
     return legal('static_field') ? { skKey: 'static_field', targetCount: 3, damageMult: 1.14 } : null;
   }

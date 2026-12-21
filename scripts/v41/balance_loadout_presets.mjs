@@ -8,7 +8,7 @@ const MASTERY_UI_META = Object.freeze({
   '1B': { primaryMastery: 'storm_sorcery', doctrine: 'B', mainElem: 'fire', statFocus: 'ene' },
   '2A': { primaryMastery: 'necrotic_artifice', doctrine: 'A', mainElem: 'phys', statFocus: 'ene' },
   '2B': { primaryMastery: 'necrotic_artifice', doctrine: 'B', mainElem: 'poison', statFocus: 'ene' },
-  '3A': { primaryMastery: 'horadric_arcanist', doctrine: 'A', mainElem: 'fire', statFocus: 'ene' },
+  '3A': { primaryMastery: 'horadric_arcanist', doctrine: 'A', mainElem: 'magic', statFocus: 'ene' },
   '3B': { primaryMastery: 'horadric_arcanist', doctrine: 'B', mainElem: 'magic', statFocus: 'ene' },
   '4A': { primaryMastery: 'zealot_penitent', doctrine: 'A', mainElem: 'phys', statFocus: 'str' },
   '4B': { primaryMastery: 'zealot_penitent', doctrine: 'B', mainElem: 'fire', statFocus: 'str' },
@@ -238,7 +238,9 @@ function buildRareSuite(m, pm, tierSuffix, affixTier, itemLevel, uidPfx) {
     bodyArmor: makeRareItem(m, `v41_base_26_body_armor_${tierSuffix}`, `${uidPfx}_body`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_loop_phys_dr', 'v41_aff_core_flat_armor'], affixTier, itemLevel),
     gloves: makeRareItem(m, `v41_base_27_gloves_${tierSuffix}`, `${uidPfx}_glv`, isWeaponMain
       ? ['v41_aff_chase_global_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
-      : ['v41_aff_loop_global_fcr', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem'], affixTier, itemLevel),
+      : pm.masteryId === '6A'
+        ? ['v41_aff_con_deploy_speed', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
+        : ['v41_aff_loop_global_fcr', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem'], affixTier, itemLevel),
     boots: makeRareItem(m, `${tpl.boots}_${tierSuffix}`, `${uidPfx}_bt`, pm.masteryId === '6B'
       ? ['v41_aff_local_boot_ed', 'v41_aff_local_boot_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
       : ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_loop_dodge'], affixTier, itemLevel),

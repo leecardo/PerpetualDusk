@@ -54,7 +54,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           baseKind: 'C',
           totalSegments: 1,
           segmentWeight: 1.0,
-          routeMultiplier: draft.routeMultiplier * (1.85 + bearArmorScale) * uBoost,
+          routeMultiplier: draft.routeMultiplier * (1.58 + bearArmorScale) * uBoost,
           interruptibleFrames: false,
         };
       }
@@ -97,7 +97,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.life = Math.min(world.hero.maxLife, world.hero.life + 6 + Math.floor(pools.effectiveSlotLevels.U * 1.2));
       if (pools.activeBranch === 'R' && _target) {
         _target.sunderedArmor = true;
-        const quakeRaw = (24 + world.build.level * 2.2 + pools.effectiveSlotLevels.Q * 3.8 + computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.14, 120)) * (1 + pools.effectiveSlotLevels.U * 0.025);
+        const quakeRaw = (20 + world.build.level * 1.85 + pools.effectiveSlotLevels.Q * 3.2 + computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.14, 120)) * (1 + pools.effectiveSlotLevels.U * 0.025);
         const effQuake = resolveSubEntityDamageAgainstEnemyV4(world, _target, quakeRaw, 'phys', world.hero.sourcePenetration, true);
         _target.life = Math.max(0, _target.life - effQuake);
       }

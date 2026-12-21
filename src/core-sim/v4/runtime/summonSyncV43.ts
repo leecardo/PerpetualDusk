@@ -132,7 +132,7 @@ function recomputeSummonUnscaledBaseV43(
     }
     if (uid.startsWith('skeleton_')) {
       const baseHp = unit.role === 'skeleton_guard' ? 190 : 105;
-      const baseAtk = unit.role === 'skeleton_mage' ? 30 : 21;
+      const baseAtk = unit.role === 'skeleton_mage' ? 38 : 27;
       return { hp: Math.round(baseHp * unitScale), atk: Math.round(baseAtk * unitScale) };
     }
   }

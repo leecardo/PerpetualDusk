@@ -1,3 +1,14 @@
+## [v4.3.0.11] - 2026-12-21（V4.3 Phase 4 集成分片 .11：1080 场无作弊全职业平衡校准、300 卡零虚拟注入复核、六系 105% 真实破免与 M16 经济节律对齐版）
+
+- **剥离虚拟格挡/闪避兜底与 300 张验收卡全量无作弊接线（`V4.3-M11`）**：
+  - `scripts/v41/balance_extended_audits.mjs` 彻底移除 `0.35` 虚拟格挡与 `0.25` 虚拟闪避注入，全量接入真实 10 槽 `CompiledLoadoutSnapshotV41` 属性（`wireRealCompiledLoadoutToWorldV43`）与 **300 张 `V4_VALIDATION_CARDS` 无作弊矩阵**（基石触发 > 0 达 `300/300`、有效增益 > 0 达 `300/300`、秒伤倒挂 `0`、64 代表双职/精研 `64/64` 零死链零溢出）。
+  - `scripts/v41/balance_loadout_presets.mjs` 将 `3A 星轨运转` 预设主元素对齐为 `magic` 并为 `6A 机关诡术` 黄装手套对口 `v41_aff_con_deploy_speed`（全 18 专精 × 5 档位合法装备失活槽位 `= 0`）；地狱六系 `105%` 原始免疫首领（`4A/phys`、`1B/fire`、`8A/cold`、`1A/light`、`2B/poison`、`5A/magic`）无破免纯伤严格为 `0`、佩戴对应破免圣物 `6/6` 全击杀。
+- **1080 场（360 场景 × 3 种子）平衡倍率校准与 `docs/v4.3/V43_BALANCE_REPORT.md` 归档**：
+  - `paladinHandlers5A5B.ts` 调整 `5A` 祝锤脉冲周期 `15F -> 12F` 与基础标量，`assassinHandlers6A6B.ts` 微调 `6A` 哨卫/地雷标量，`shellClassCombatLoopsV4.ts` 收敛 `6A/5A` 满阵维持间隔并区分 `5A-L/R` 锤阵目标；`undeadCommand2A.ts` 与 `summonSyncV43.ts` 补齐 `2A` 军团双员补编、骷髅基础标量及未解锁 `Q` 前的制骨基础骷髅召出；`feralShapeshift8B.ts` 微调 `8B-R` 巨熊重掌与余震系数。
+  - 校准后毕业装清波极值比收敛至 **`3.16x`**、毕业装单首领极值比收敛至 **`4.07x`**（双双稳定落入 `3.0x ~ 4.3x` 目标带且 `<= 4.5x`），最高空窗率降至 `30.4% <= 35%`，毕业首领击杀率 `= 100%`，穿装全档位英雄百波死亡率严格 `= 0`（`benchmark_v41_balance_matrix.mjs` 阈值由 `<= 5.0` 收紧至 `= 0`）。
+- **地狱路点血量与 M16 经济节律对齐（`zoneEcologyAndRealmsV42.ts`）**：
+  - 针对 V4.3 接通直击 `finalPermStats`（`f_soft`）与 `Lv.40` 技能成长带来的地狱伤害跃升，对齐地狱路点生态生命倍率 `1.56x`（保持战役远征与普通/噩梦零变化、既有掉落概率常数零篡改），实测首件定向 MI `P50 = 59.54m`（双种子均命中 `~60m`）、含世界事件六系破免 `P50 = 22.91h / 22.38h`、不含世界事件六系破免 `P50 = 26.57h`（均稳定位于 `[20, 40]h`）；新增 `scripts/v43/test_v43_11_balance_and_m16.mjs`。
+
 ## [v4.3.0.10] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .10：UI 词缀有效上限/溢出截断琥珀色徽标与智能穿戴真实边际增益计分版）
 
 - **全流派五维有效上限与帧底线溢出预警引擎（`overflowCapWarningsV43.ts`）**：

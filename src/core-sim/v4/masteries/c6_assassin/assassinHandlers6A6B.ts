@@ -74,7 +74,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
       const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const baseScalar = (26 + world.build.level * 1.5 + pools.effectiveSlotLevels.P * 4.4 + (isMineR ? 8 : 0) + elemFlat * 0.65) * elemInc * routeScale * awkMult * uBoost;
+      const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72) * elemInc * routeScale * awkMult * uBoost;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),

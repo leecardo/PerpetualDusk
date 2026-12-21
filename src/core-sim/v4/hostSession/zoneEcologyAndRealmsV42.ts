@@ -208,7 +208,8 @@ function buildSingleWaveUnitV42(params: {
     affixSpeedMult *= def.speed;
   }
 
-  const hp = Math.max(1, Math.round(params.baseHp * (params.sourceKind === 'waypoint' ? tpl.hpM : 1) * (bp.isBoss ? 3.2 : bp.isElite ? 1.75 : 1.0)));
+  const waypointHpScale = params.sourceKind === 'waypoint' ? tpl.hpM * (params.difficulty === 'hell' ? 1.56 : 1) : 1;
+  const hp = Math.max(1, Math.round(params.baseHp * waypointHpScale * (bp.isBoss ? 3.2 : bp.isElite ? 1.75 : 1.0)));
   const baseFrames = bp.isBoss ? Math.min(tpl.baseF, 20) : tpl.baseF;
   const legacyFrames = bp.isBoss ? 24 : bp.isElite ? 26 : 29 + (i % 3) * 2;
   const heroTargetChance = tpl.snipeProb ? 1 - 0.72 * (1 - tpl.snipeProb) : 0.28;

@@ -31,6 +31,11 @@ export async function loadBalanceCoreModule() {
         export * from './src/core-sim/v4/itemization/index.ts';
         export * from './src/core-sim/v4/itemization/stashAndCombatIntentsV41.ts';
         export * from './src/core-sim/v4/itemization/combatEffectsV41.ts';
+        export * from './src/core-sim/v4/itemization/loadoutCapsAndCarriersV43.ts';
+        export * from './src/core-sim/v4/hostSession/v41CarrierAndSoftCurveProjectionV43.ts';
+        export * from './src/core-sim/v4/masteries/secondaryAndKeystone/secondaryRuntimeBridge.ts';
+        export * from './src/core-sim/v4/masteries/secondaryAndKeystone/secondaryInheritanceRuntime.ts';
+        export * from './src/core-sim/v4/runtime/summonSyncV43.ts';
         export * from './src/core-sim/v4/compiler/buildCompiler.ts';
         export * from './src/core-sim/v4/compiler/equipmentEligibility.ts';
         export * from './src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts';

@@ -17,13 +17,19 @@ import {
   runMultiSeedScenario,
   runSingleCombatSeed,
 } from './balance_sim_core.mjs';
+import {
+  auditNoCheat300CardsV43,
+  wireRealCompiledLoadoutToWorldV43,
+} from '../v43/_auditHelpersV43.mjs';
 
 function checkSecondaryEffects(m, buildSpec, createWorld) {
-  const passive = m.evaluateSecondaryResonanceAndTransmuteV4(buildSpec, 40);
+  const refWorld = createWorld(buildSpec);
+  const passive = m.evaluateWorldSecondaryPassivesV43(refWorld);
   const hasResonance = passive.activeResonanceId === buildSpec.secondary.resonanceChoiceId && passive.resonanceIncDamage > 0;
-  const withoutTransmute = m.evaluateSecondaryResonanceAndTransmuteV4({
+  const noTransWorld = createWorld({
     ...buildSpec, secondary: { ...buildSpec.secondary, transmutationChannels: [] },
-  }, 40);
+  });
+  const withoutTransmute = m.evaluateWorldSecondaryPassivesV43(noTransWorld);
   const transCount = Number(JSON.stringify(passive) !== JSON.stringify(withoutTransmute));
   const effects = w => JSON.stringify([w.hero, w.triggers, w.companions, w.persistentObjects, w.enemies, w.activeAction?.routeMultiplier]);
   function changesCombat(controlBuild) {
@@ -41,15 +47,26 @@ function checkSecondaryEffects(m, buildSpec, createWorld) {
   return { hasResonance, resonanceEffective, hasInheritance, transCount };
 }
 
+function buildGraduationCardSpecV43(m, pm, card) {
+  const rawSpec = m.constructCanonicalBuildForCardV4(card);
+  const hasTrans = rawSpec.secondary.transmutationChannels.length > 0;
+  const tPts = hasTrans ? 7 : 0;
+  const secSpec = hasTrans
+    ? {
+        ...rawSpec.secondary,
+        transmutationChannels: rawSpec.secondary.transmutationChannels.map((c, idx) => ({ ...c, points: idx === 0 ? tPts : 0 })),
+      }
+    : rawSpec.secondary;
+  return buildCanonicalHeroBuild(m, pm, rawSpec.branchChoice, 85, {
+    secondary: secSpec,
+    secondaryPoints: { r: 4, t: tPts, inh: 5, k: 4 },
+  });
+}
+
 function runArchetypeProbe(m, card, seed) {
-  const buildSpec = m.constructCanonicalBuildForCardV4(card);
-  // The first whole extra chain needs 2 pierces × 7 points × 0.08 >= 1.
-  if (buildSpec.secondary.secondaryMasteryId === '7A') {
-    buildSpec.secondaryPoints = { r: 1, t: 7, inh: 5, k: 3 };
-    buildSpec.secondary.transmutationChannels[0].points = 7;
-  }
   const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === card.primaryMasteryId);
-  const preset = buildTierLoadoutForMastery(m, pm, 'rare', buildSpec);
+  const buildSpec = buildGraduationCardSpecV43(m, pm, card);
+  const preset = buildTierLoadoutForMastery(m, pm, 'graduation', buildSpec);
   const compiled = m.compileLoadoutToBattleWorldV4({
     build: buildSpec,
     equippedBySlot: preset.equippedBySlot,
@@ -64,25 +81,31 @@ function runArchetypeProbe(m, card, seed) {
   });
   const illegalIssues = (check.diagnostics ?? []).filter((i) => i.severity === 'illegal');
 
-  const startHp = 40000;
-  const createWorld = build => m.createInitialBattleWorldV4({
-    build,
-    commandPerm: 40,
-    rng: m.createRngStreamsV4(seed),
-    weaponMainPhys: compiled.mainHandCarrier?.effectivePhys ?? 60,
-    weaponOffPhys: compiled.offHandCarrier?.effectivePhys ?? 0,
-    equippedShieldPhys: compiled.offHandCarrier?.actionBaseKind === 'B' ? compiled.offHandCarrier.effectivePhys : 0,
-    equippedBootPhys: compiled.bootCarrier?.effectiveKickPhys ?? 70,
-    hasMercenaryRecruited: true,
-    enemies: [{
-      id: 'arch_boss', x: 2.5, y: 0, life: startHp, maxLife: startHp, isEliteOrBoss: true,
-      resistances: [15, 15, 15, 15, 15, 15], ailments: [], attackDamage: 24,
-      attackIntervalFrames: 20, nextAttackFrame: 20, deathSettled: false,
-    }],
-  });
+  const startHp = 900000;
+  const createWorld = build => {
+    const w = m.createInitialBattleWorldV4({
+      build,
+      commandPerm: compiled.commandPerm,
+      summonDamageInc: compiled.summonDamageInc,
+      summonIasPct: compiled.summonIasPct,
+      summonLifeInc: compiled.summonLifeInc,
+      rng: m.createRngStreamsV4(seed),
+      equipmentLoadout: compiled.compilerLoadout,
+      weaponMainPhys: compiled.mainHandCarrier?.effectivePhys ?? 60,
+      weaponOffPhys: compiled.offHandCarrier?.effectivePhys ?? 0,
+      equippedShieldPhys: compiled.offHandCarrier?.actionBaseKind === 'B' ? compiled.offHandCarrier.effectivePhys : 0,
+      equippedBootPhys: compiled.bootCarrier?.effectiveKickPhys ?? 70,
+      hasMercenaryRecruited: true,
+      enemies: [{
+        id: 'arch_boss', x: 2.5, y: 0, life: startHp, maxLife: startHp, isEliteOrBoss: true,
+        resistances: [25, 25, 25, 25, 25, 25], ailments: [], attackDamage: 32,
+        attackIntervalFrames: 20, nextAttackFrame: 20, deathSettled: false,
+      }],
+    });
+    wireRealCompiledLoadoutToWorldV43(m, w, compiled);
+    return w;
+  };
   const world = createWorld(buildSpec);
-  world.hero.shieldBlockChance = Math.max(world.hero.shieldBlockChance || 0, 0.35);
-  world.hero.dodgeChance = Math.max(world.hero.dodgeChance || 0, 0.25);
 
   let maxSingleHit = 0;
   let totalHits = 0;
@@ -146,6 +169,10 @@ export function auditDualAndExpertiseMatrix(m) {
   const deadChains = all.filter((r) => !r.ok);
   const overflows = all.filter((r) => r.overflowDetected);
   const keystoneTriggeredCount = all.filter((r) => r.keystoneFired > 0).length;
+  const cardMatrix = auditNoCheat300CardsV43(m, { frames: 300 });
+  const full300PassedCount = cardMatrix.rows.filter(
+    (r) => r.disabledSlots === 0 && r.firedCount > 0 && r.effectiveGain > 0 && !r.dpsInverted,
+  ).length;
 
   return {
     dualPairCount: dualResults.length,
@@ -162,6 +189,14 @@ export function auditDualAndExpertiseMatrix(m) {
     transmutationCount: all.filter(r => r.transmutationChannelCount > 0).length,
     inheritanceCount: all.filter(r => r.hasInheritance).length,
     deadChains,
+    full300Matrix: {
+      totalCards: cardMatrix.totalCards,
+      passedCount: full300PassedCount,
+      disabledLoadoutCount: cardMatrix.disabledLoadoutCount,
+      zeroTriggerCount: cardMatrix.zeroTriggerCount,
+      zeroGainCount: cardMatrix.zeroGainCount,
+      dpsInvertedCount: cardMatrix.dpsInvertedCount,
+    },
   };
 }
 
@@ -289,7 +324,7 @@ function auditHardcoreRules(m) {
 
 export function auditDifficultiesAndHardcore(m) {
   const repByElem = [
-    ['4A', 'phys'], ['3A', 'fire'], ['8A', 'cold'], ['1A', 'light'], ['2B', 'poison'], ['5A', 'magic'],
+    ['4A', 'phys'], ['1B', 'fire'], ['8A', 'cold'], ['1A', 'light'], ['2B', 'poison'], ['5A', 'magic'],
   ];
   const normalCheck = runSingleCombatSeed(m, {
     pm: m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === '1A'),

@@ -40,7 +40,7 @@ const BOUND_LIMITS = Object.freeze({
   maxSetSpread: 5.0,
   maxUniqueSpread: 5.5,
   maxRareSpread: 6.0,
-  maxHeroDeathRate: 5.0,
+  maxHeroDeathRate: 0,
   maxGraduationIdlePct: 35.0,
 });
 
@@ -147,6 +147,10 @@ function evaluateBounds(scenarios, tierSummaries, extended) {
   if (extended.dualAndExpertise.dualPairCount !== 56 || extended.dualAndExpertise.expertiseCount !== 8) {
     violations.push('双职/精研验收卡缺失');
   }
+  const m300 = extended.dualAndExpertise.full300Matrix;
+  if (!m300 || m300.passedCount !== 300 || m300.zeroTriggerCount > 0 || m300.zeroGainCount > 0 || m300.dpsInvertedCount > 0) {
+    violations.push(`无作弊 300 卡全矩阵未全绿: passed=${m300?.passedCount ?? 0}/300`);
+  }
   if (!extended.liveVsOffline.withinSampleRates) {
     violations.push('离线产出效率高于在线，存在套利风险');
   }
@@ -174,7 +178,7 @@ function printConsoleSummary(report, baselineOnly) {
   for (const ts of tierSummaries) {
     console.log(`  [${ts.tier.padEnd(10)} ${ts.mode.padEnd(9)}] med=${ts.medianSec}s spread=${ts.ttkSpreadRatio}x (${ts.fastestRoute} ${ts.minSec}s .. ${ts.slowestRoute} ${ts.maxSec}s) medDPS=${ts.medianDps} maxIdle=${ts.maxIdlePct}% heroDeath=${ts.maxHeroDeathRate} mercSurv=${ts.avgMercSurvivalPct}%`);
   }
-  console.log(`  [19-B Dual/Exp] ${extended.dualAndExpertise.passedCount}/${extended.dualAndExpertise.totalCount} passed (dead=${extended.dualAndExpertise.deadChainCount}, overflow=${extended.dualAndExpertise.overflowCount}, keystoneFired=${extended.dualAndExpertise.keystoneTriggeredCount})`);
+  console.log(`  [19-B Dual/Exp] ${extended.dualAndExpertise.passedCount}/${extended.dualAndExpertise.totalCount} passed + 300-Card No-Cheat ${extended.dualAndExpertise.full300Matrix.passedCount}/${extended.dualAndExpertise.full300Matrix.totalCards} (dead=${extended.dualAndExpertise.deadChainCount}, overflow=${extended.dualAndExpertise.overflowCount})`);
   console.log(`  [19-B Tactics ] speed=${extended.tactics.summary.speed.avgWaveSec}s balanced=${extended.tactics.summary.balanced.avgWaveSec}s survival=${extended.tactics.summary.survival.avgWaveSec}s`);
   console.log(`  [19-B Diff/HC ] normalNoSunder=${extended.difficulties.normalNoSunderRequired} hell6=${extended.difficulties.hellAllSixReachable} hc=${extended.difficulties.hardcore.allOk}`);
   console.log(`  [19-B Live/Off] liveGold/h=${extended.liveVsOffline.liveStats.goldPerHour} off2hGold/h=${extended.liveVsOffline.offlineStats[0].goldPerHour} withinSampleRates=${extended.liveVsOffline.withinSampleRates}`);
@@ -191,6 +195,7 @@ function printConsoleSummary(report, baselineOnly) {
 async function main() {
   const baselineOnly = process.argv.includes('--baseline-only');
   const writeDocs = !process.argv.includes('--no-write');
+  const writeTrackedV43Doc = process.argv.includes('--write-reports') && process.env.PD_NO_TRACKED_REPORT_WRITE !== '1';
   const t0 = performance.now();
   const m = await loadBalanceCoreModule();
   const masteries = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries;
@@ -244,19 +249,25 @@ async function main() {
     })(),
     bounds, boundViolations, tierSummaries, economyByTier, extended, scenarios,
     tuningNotes: [
-      '- **8B 野性变形（超模收敛）**：修改 `src/core-sim/v4/hostSession/v4LiveSession.ts` 中 `clawBodyOverride` 基线曲线（由 `20 + 4.2*(lvl-1)` 调整为 `18 + 2.7*(lvl-1)` 并对 `clawBodyScale > 0.60` 施加平滑递减，保持 `CompiledLoadoutSnapshotV41.clawBodyScale` 与 M1/M2 黄金向量不变）。同种子对照：毕业装 `8B-R` 单首领 `0.84s (10815 DPS) -> 1.56s (5824 DPS)`、`8B-L` `1.05s (8826 DPS) -> 1.84s (4938 DPS)`、暗金 `8B-R` `1.19s (7760 DPS) -> 2.40s (3785 DPS)`。',
-      '- **5A 神圣祝锤（装备缩放补齐）**：修改 `src/core-sim/v4/masteries/c5_paladin/paladinHandlers5A5B.ts`，令祝锤 `hammerBase` 接入英雄 `globalIncByElement[5]`、`spellAddedFlat[5]` 与 `sourcePenetration`（保持 `fieldAndConstructInc` 对 `hammer` 的隔离不变量）。同种子对照：毕业装 `5A-L` 单首领 `10.69s (850 DPS) -> 6.88s (1321 DPS)`（+55%）、暗金 `5A-R` `13.43s (677 DPS) -> 8.99s (1011 DPS)`（+49%）。',
-      '- **6A 机关诡术（装备缩放补齐）**：修改 `src/core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B.ts`，令哨卫/地雷 `baseScalar` 接入对应元素 `globalIncByElement`、`spellAddedFlat` 与 `sourcePenetration`。同种子对照：毕业装 `6A-L` 单首领 `7.56s (1202 DPS) -> 5.80s (1566 DPS)`（+30%）。',
-      '- **整体档位收敛**：毕业装单首领极值比 `12.73x -> 4.41x`（<= 4.5x）、毕业装清波 `6.50x -> 4.22x`、暗金单首领 `11.29x -> 3.75x`、暗金清波 `8.24x -> 3.17x`、套装单首领 `4.48x -> 3.04x`，全部核心回归门禁 0 回退。',
+      '- **无作弊真实配装审计接线（V4.3-M11）**：彻底移除 `scripts/v41/balance_extended_audits.mjs` 虚拟 `0.35` 格挡与 `0.25` 闪避注入，全量接入真实 10 槽 `CompiledLoadoutSnapshotV41` 属性与 **300 张 `V4_VALIDATION_CARDS` 无作弊矩阵**（触发 > 0 达 `300/300`、有效增益 > 0 达 `300/300`、秒伤倒挂 `0`）；对齐 `3A` 配装预设主元素至 `magic` 及 `1B` 地狱 `105%` 火免破免代表专精。',
+      '- **5A 神圣祝锤与 6A 机关诡术节律/倍率校准**：`paladinHandlers5A5B.ts` 祝锤脉冲周期 `15F -> 12F` 并微调基础标量，`assassinHandlers6A6B.ts` 微调哨卫/地雷标量且黄装手套对口 `deploySpeedPct`，`shellClassCombatLoopsV4.ts` 将满阵维持节律由 `21F/19F` 收敛至 `8F/9F`（消除毕业装空窗率 > 35% 越界，区分 `5A-L/R` 锤阵目标）。',
+      '- **2A 亡灵统御清波冷启动与 8B-R 撼地巨熊极值收敛**：`undeadCommand2A.ts` 军团骨架勇士支持双员补编、攻击间隔 `14F -> 12F` 并上调满编集火号令倍率；`feralShapeshift8B.ts` 微调 `8B-R` 巨熊重掌倍率 `(1.85 -> 1.58)` 与余震系数，使毕业装单首领与清波极值比双双收敛至 `3.0x ~ 4.3x` 目标带且穿装百波英雄死亡率严格 `= 0`。',
+      '- **地狱路点血量与 M16 经济节律对齐**：针对 V4.3 接通直击 `finalPermStats`（`f_soft`）与 `Lv.40` 技能成长带来的地狱伤害跃升，在 `zoneEcologyAndRealmsV42.ts` 对齐地狱路点生态生命倍率 `1.56x`（不影响战役与普通/噩梦），保持首件定向 MI `P50 ≈ 60m`、六系破免 `P50 ∈ [20, 40]h`（含/不含世界事件）双种子稳定落标且既有掉落概率常数零篡改。',
     ],
   };
 
+  const mdText = formatBalanceMarkdownReport(report);
   if (writeDocs) {
     const mPath = path.join(ROOT, report.meta.metricsRelPath);
     const rPath = path.join(ROOT, report.meta.reportRelPath);
     fs.mkdirSync(path.dirname(mPath), { recursive: true });
     fs.writeFileSync(mPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
-    fs.writeFileSync(rPath, formatBalanceMarkdownReport(report), 'utf8');
+    fs.writeFileSync(rPath, mdText, 'utf8');
+  }
+  if (writeTrackedV43Doc) {
+    const v43DocPath = path.join(ROOT, 'docs/v4.3/V43_BALANCE_REPORT.md');
+    fs.mkdirSync(path.dirname(v43DocPath), { recursive: true });
+    fs.writeFileSync(v43DocPath, mdText, 'utf8');
   }
   printConsoleSummary(report, baselineOnly);
 }

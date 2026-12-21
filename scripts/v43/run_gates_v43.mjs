@@ -323,7 +323,12 @@ async function executeReleasePipeline(opts, workers) {
   const stageB = await runPool(coreSuites, workers);
 
   console.log('[Stage C] Running heavy statistical & economy benchmarks...');
-  const stageC = await runPool(STATISTICAL_SUITES, Math.min(3, workers));
+  const stageCItems = STATISTICAL_SUITES.map((s) => (
+    opts.writeReports && s.includes('benchmark_v41_balance_matrix.mjs')
+      ? { script: s, args: ['--write-reports'] }
+      : { script: s, args: [] }
+  ));
+  const stageC = await runPool(stageCItems, Math.min(3, workers));
 
   const skippedRequiresHostChromium = [];
   let stageD = [];

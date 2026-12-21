@@ -88,11 +88,11 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
       const magicFlat = world.hero.spellAddedFlat?.[5] ?? 0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const hammerBase = (28 + 1.8 * world.build.level + pools.effectiveSlotLevels.P * 4.8 + magicFlat * 0.75) * magicInc * routeScale * auraMult * awkMult;
+      const hammerBase = (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (pools.activeBranch === 'R' ? 200 : 125),
-        periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: '5a_hammers', maxGroupInstances: cap,
+        periodFrames: 12, nextTickFrame: world.frame + 12, maxCountGroup: '5a_hammers', maxGroupInstances: cap,
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);

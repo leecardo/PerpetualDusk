@@ -82,9 +82,11 @@ function buildExtendedSection(ext) {
   const lines = [
     '## 4. 19-B 扩展对照结果',
     '',
-    '### 4.1 56 有向双职 + 8 本职精研',
-    `- 编译合法且实战通过：**${ext.dualAndExpertise.passedCount}/${ext.dualAndExpertise.totalCount}**（56 双职 + 8 精研），死链 **${ext.dualAndExpertise.deadChainCount}**，乘法溢出 **${ext.dualAndExpertise.overflowCount}**，最高单跳伤害 **${ext.dualAndExpertise.maxSingleHitAcrossAll}**，基石实测触发 **${ext.dualAndExpertise.keystoneTriggeredCount}/${ext.dualAndExpertise.totalCount}**。`,
-    `- 同种子移除共鸣投入、移除传承后战斗状态出现差异：共鸣 ${ext.dualAndExpertise.resonanceCount}/64、传承 ${ext.dualAndExpertise.inheritanceCount}/64。移除转化通道后被动结算值变化 ${ext.dualAndExpertise.transmutationCount}/64（统御 40，7A 投入 7 点达到首个连锁阈值；不等同于每种场景均有额外命中）。`,
+    '### 4.1 56 有向双职 + 8 本职精研 + 300 张全量无作弊验收卡矩阵',
+    `- 64 代表组合（56 双职 + 8 精研，零虚拟格挡/闪避注入、真实 10 槽毕业装）：编译合法且实战通过 **${ext.dualAndExpertise.passedCount}/${ext.dualAndExpertise.totalCount}**，死链 **${ext.dualAndExpertise.deadChainCount}**，乘法溢出 **${ext.dualAndExpertise.overflowCount}**，最高单跳伤害 **${ext.dualAndExpertise.maxSingleHitAcrossAll}**，基石实测触发 **${ext.dualAndExpertise.keystoneTriggeredCount}/${ext.dualAndExpertise.totalCount}**（共鸣生效 ${ext.dualAndExpertise.resonanceCount}/64、转化生效 ${ext.dualAndExpertise.transmutationCount}/64、传承生效 ${ext.dualAndExpertise.inheritanceCount}/64）。`,
+    ...(ext.dualAndExpertise.full300Matrix
+      ? [`- **300 张 ` + '`V4_VALIDATION_CARDS`' + ` 全量无作弊矩阵**：通过 **${ext.dualAndExpertise.full300Matrix.passedCount}/${ext.dualAndExpertise.full300Matrix.totalCards}**，失活配装 **${ext.dualAndExpertise.full300Matrix.disabledLoadoutCount}**，零触发基石 **${ext.dualAndExpertise.full300Matrix.zeroTriggerCount}**，零收益基石 **${ext.dualAndExpertise.full300Matrix.zeroGainCount}**，秒伤倒挂 **${ext.dualAndExpertise.full300Matrix.dpsInvertedCount}**。`]
+      : []),
     '',
     '### 4.2 三战术模式定量对照（6 代表路线 × 3 种子）',
     '| 战术模式 | 平均清波时间(s) | 平均有效DPS | 药耗(/100s) | 佣兵存活率 |',

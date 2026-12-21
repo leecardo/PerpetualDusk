@@ -20,6 +20,7 @@ export const ACTIVE_SACRIFICE_REPLACEMENT_ID_2A = 'rep_2a_active_sacrifice';
 
 function desiredCapFor2A(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4, summonCap: number): number {
   if (pools.activeBranch === 'R') return 6; // Lone Golem takes exactly 6 cap
+  if (world.hero.v41DefenseWired) return summonCap;
   return Math.min(summonCap, Math.max(4, world.hero.desiredSummonCapUsed || 6));
 }
 
@@ -123,21 +124,24 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
             : 'skeleton_warrior';
           const cost = role === 'skeleton_warrior' ? 1 : 2;
           const baseHp = role === 'skeleton_guard' ? 190 : 105;
-          const baseAtk = role === 'skeleton_mage' ? 30 : 21;
-          world.companions.push(
-            buildHeroSummonUnitV43(world, {
-              uid: `${role}_f${world.frame}`,
-              category: 'Undead',
-              role,
-              summonCapCost: cost,
-              unscaledMaxLife: Math.round(baseHp * unitScale),
-              unscaledAttackScalar: Math.round(baseAtk * unitScale),
-              attackElement: role === 'skeleton_mage' ? 'cold' : 'phys',
-              baseActionIntervalFrames: 14,
-              nextActionDelayFrames: 6,
-              pos: { x: 1, y: 0.5 },
-            }),
-          );
+          const baseAtk = role === 'skeleton_mage' ? 38 : 27;
+          const spawnCount = role === 'skeleton_warrior' && remCap >= 2 ? 2 : 1;
+          for (let sIdx = 0; sIdx < spawnCount; sIdx++) {
+            world.companions.push(
+              buildHeroSummonUnitV43(world, {
+                uid: sIdx === 0 ? `${role}_f${world.frame}` : `${role}_b_f${world.frame}`,
+                category: 'Undead',
+                role,
+                summonCapCost: cost,
+                unscaledMaxLife: Math.round(baseHp * unitScale),
+                unscaledAttackScalar: Math.round(baseAtk * unitScale),
+                attackElement: role === 'skeleton_mage' ? 'cold' : 'phys',
+                baseActionIntervalFrames: 12,
+                nextActionDelayFrames: 6,
+                pos: { x: 1, y: 0.5 + sIdx * 0.25 },
+              }),
+            );
+          }
           return 'handled_instant';
         }
       }
@@ -145,7 +149,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const u of undeadUnits) {
         u.nextActionFrame = Math.min(u.nextActionFrame, world.frame + 2);
       }
-      return { ...draft, routeMultiplier: draft.routeMultiplier * (pools.awakeningUnlocked ? 1.35 : 1.1) * (1 + pools.effectiveSlotLevels.U * 0.025) };
+      return { ...draft, routeMultiplier: draft.routeMultiplier * (pools.awakeningUnlocked ? 1.55 : 1.25) * (1 + pools.effectiveSlotLevels.U * 0.025) };
     }
 
     if (slot === 'T') {
@@ -178,6 +182,23 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         for (const u of undeadUnits) u.life = Math.min(u.maxLife, u.life + healAmt);
         return 'handled_instant';
       }
+    }
+    if (slot === 'P' && world.hero.v41DefenseWired && !pools.slotUnlocked.Q && undeadUnits.length < 2 && world.hero.secondaryResource >= 1) {
+      world.hero.secondaryResource -= 1;
+      world.companions.push(
+        buildHeroSummonUnitV43(world, {
+          uid: `skeleton_warrior_f${world.frame}`,
+          category: 'Undead',
+          role: 'skeleton_warrior',
+          summonCapCost: 1,
+          unscaledMaxLife: Math.round(105 * unitScale),
+          unscaledAttackScalar: Math.round(27 * unitScale),
+          attackElement: 'phys',
+          baseActionIntervalFrames: 12,
+          nextActionDelayFrames: 6,
+          pos: { x: 1, y: 0.5 + undeadUnits.length * 0.25 },
+        }),
+      );
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * (1 + pools.effectiveSlotLevels.U * 0.02) };
   },
