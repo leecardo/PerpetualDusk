@@ -1,3 +1,19 @@
+## [v4.3.0.3] - 2026-12-21（V4.3 Phase 1 批次 A 分片 .3：召唤四维与在场比例刷新、驻场物与 8A 风火双元素闭环、持续异常缩放及全局 UI 焦点守卫/圣杯圣典单双手统一收口版）
+
+- **召唤体系四维词缀、Domain-4 攻速断点、穿透继承与战中按比例实时刷新（`V4.3-M04` / `I-01`）**：
+  - 新增 `summonSyncV43.ts` 并在 `battleWorld.ts`、`unitsAndCorpses.ts`、`undeadCommand2A.ts`、`beastMastery8C.ts`、`directedKeystoneRuntime.ts`、`secondaryInheritanceRuntime.ts`、`secondaryRuntimeBridge.ts`、`loadoutConservationV41.ts` 与 `v4LiveSession.ts` 全链路打通 `commandPerm`（`deriveCommandModelV4`）、`summonDamageInc`、`summonIasPct`（`computeSummonActionFramesV4`）、`summonLifeInc` 与主人 `sourcePenetration` 继承（覆盖 `2A` 亡灵军团/独行魔像、`8C` 同种狼群/多物种共生、`7+8` 基石猎狼与 `2a_inh_undead` 副职亡灵小队）。
+  - 实现 `syncActiveCompanionStatsOnLoadoutChangeV43(world)`：战斗中换装或升级时，在场召唤物按当前生命比例（`life / maxLife`）平滑更新生命上限、攻击标量、动作间隔帧与抗性穿透，并在 `summonCap` 扩容时自动补齐 `8C` 兽群编制，零血条重置或假死。
+- **驻场物 `routeMultiplier` 乘区、`8A` 自然灾变冰风+地火双元素闭环与 `3A` 星轨词缀打通（`V4.3-M05` / `II-01..03`）**：
+  - `5A` 祝福之锤（`paladinHandlers5A5B.ts`）与 `6A` 机关哨塔/地雷（`assassinHandlers6A6B.ts`）脉冲标量与引爆结算接入副职谐振/质变/基石 `routeMultiplier` 归一化乘区与元素穿透继承。
+  - `8A` 自然灾变（`c8_druid/index.ts`、`naturalCataclysm8A.ts`、`frameStepper.ts`）：`龙卷风径`（`P`）与 `风眼迁移`（`T`）原生元素由 `'phys'` 切换为冰冷 `'cold'`，与 `火山地裂`（`Q` `'fire'`）构成冰火双元素驻场；分支 `L` 自动维持冰风与火山双场并存，接入冰/火 `%inc`、`spellAddedFlat`、`sourcePenetration`、冰场脉冲 `accumulateChill` 冰缓累积与风火重叠区 `1.18x` 稳定增幅。
+  - `3A` 星轨运转（`astralHandlers3A3B.ts`、`frameStepper.ts`）：星轨脉冲接入秘法 `%inc`、`spellAddedFlat`、`sourcePenetration` 并纳入 `fieldAndConstructInc` 驻场增伤池。
+- **持续异常（流血/中毒/点燃）元素增伤与点伤缩放（`II-04`）**：
+  - `frameAilmentAndDefenseV43.ts`（`stepEnemyAilmentsV4`）为所有持续异常每跳结算接入同元素 `globalIncByElement * 0.60` 缩放与穿透继承（严格遵守 `V4-M10` 有损消耗守恒律）；`4B` 流血接入主手武器物理伤害加成，`2B` 中毒与 `1B-R` 点燃接入对应元素 `spellAddedFlat` 加成。
+- **全局交互控件双层焦点守卫 + 剩余 3 处下拉/输入框保护 + 圣杯/圣典单双手显式标注统一收口**：
+  - **第一层全局被动刷新焦点守卫**：升级 `selectDomPreserverV43.ts`、`hudAndViewsController.ts`（`renderAll`）与 `src/ui-shell/index.ts`（`bindUiShellToPorts`）；后台 25Hz/清波被动刷新自动裁剪未激活隐藏页签重绘，且当当前激活视图内存在处于焦点/展开态的 `<select>`、文本/数值 `<input>` 或 `<textarea>` 时自动延后该视图 DOM 重建，待 `change` 或 `focusout` 后无损补刷（顶部生命/法力/经验/波次/战斗日志全程实时跳动）。
+  - **第二层全量交互控件原地 DOM 保留**：一次性补齐圣杯流派筛选 `#selV41MainGrailMastery`（`v41MainGrailController.ts`）、战术阈值输入框 `input[data-gambit-th]`（`hudAndViewsController.ts`）与离线派遣路线下拉 `select[data-slot-route]`（`ceremonyAndStageUiController.ts`）的原地 DOM 节点与焦点值保留。
+  - **圣杯与赫拉迪姆圣典单双手显式标注**：`v41MainGrailController.ts` 在圣杯卡片与详情面板补齐 `formatBaseHandednessTagZhV43` 单双手标注；`catalogUniquesAndSetsV41.ts` 将全部 21 类主手/副手装备分类（如 `双手长杖·占用副手`、`单手法杖`、`双手巨剑·占用副手`、`双手弓·可配箭袋`、`单手权杖`、`单手轻盾`、`副手法器`、`远程箭袋`）同步至圣典底材、暗金、套装与首领特绿条目副标题。
+
 ## [v4.3.0.2] - 2026-12-20（V4.3 Phase 1 批次 A 分片 .2：五载体局部攻速隔离、机关布设速度与容量解锁、光环保留效率、FHR 硬控缩减及三项实机 UI 修复版）
 
 - **五载体局部攻速严格隔离与双持主副手交替算帧（`V4.3-M02`）**：

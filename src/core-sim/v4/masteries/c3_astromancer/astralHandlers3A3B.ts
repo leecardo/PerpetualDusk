@@ -46,14 +46,18 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const target = world.enemies.find((e) => e.life > 0);
     const heat = world.hero.secondaryResource;
     const generation = 1 + (world.hero.combatEffects?.heatGenEfficiencyPct ?? 0) / 100;
+    const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
+    const magicFlat = world.hero.spellAddedFlat?.[5] ?? 0;
 
     if (slot === 'U' && target) {
-      const orbitBase = 24 + world.build.level * 1.15 + pools.effectiveSlotLevels.U * 4.5;
+      const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
+      const orbitBase = (24 + world.build.level * 1.15 + pools.effectiveSlotLevels.U * 4.5 + magicFlat * 0.55) * magicInc * routeScale;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `orbit_f${world.frame}`, kind: 'orbit', ownerId: 'hero', carrierId: 'hero',
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 175,
         periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: '3a_orbits', maxGroupInstances: 3,
         element: 'magic', basePulseScalar: orbitBase, radius: 4.5, remainingCharges: null, terminationReason: null,
+        sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
       return 'handled_instant';
     }
@@ -64,7 +68,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (target && activeOrbits.length > 0) {
         repositionPersistentObjectV4(activeOrbits[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
         if (pools.awakeningUnlocked && world.hero.secondaryResource >= 35 && world.hero.secondaryResource <= 75) {
-          applySecondaryDamageV4(world, target, 42 + 2.0 * world.build.level, 'magic');
+          applySecondaryDamageV4(world, target, (42 + 2.0 * world.build.level + magicFlat * 0.5) * magicInc, 'magic', world.hero.sourcePenetration);
         }
       }
       return 'handled_instant';

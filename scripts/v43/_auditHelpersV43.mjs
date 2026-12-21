@@ -87,7 +87,11 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
     h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
   }
   h.dualWieldWeapons = Boolean(main && off);
+  h.commandPerm = compiled.commandPerm;
   h.summonCap = Math.max(4, compiled.summonCap);
+  h.summonDamageInc = compiled.summonDamageInc;
+  h.summonIasPct = compiled.summonIasPct;
+  h.summonLifeInc = compiled.summonLifeInc;
   h.constructCap = Math.max(3, compiled.constructCap);
   h.softSkills = compiled.softSkills;
   h.sunderAuthorized = compiled.sunderAuthorizedMask;
@@ -119,6 +123,9 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
     ? m.evaluateEffectiveClawBodyPhysV43(lvl, compiled.clawBodyScale, 0)
     : (18 + 2.7 * (lvl - 1)) * (1 + compiled.clawBodyScale);
   h.bodyFlat = compiled.clawBodyFlat;
+  if (typeof m.syncActiveCompanionStatsOnLoadoutChangeV43 === 'function') {
+    m.syncActiveCompanionStatsOnLoadoutChangeV43(world);
+  }
 }
 
 export function createNoCheatCardWorldV43(m, card, options = {}) {
@@ -139,6 +146,9 @@ export function createNoCheatCardWorldV43(m, card, options = {}) {
   const world = m.createInitialBattleWorldV4({
     build,
     commandPerm: compiled.commandPerm,
+    summonDamageInc: compiled.summonDamageInc,
+    summonIasPct: compiled.summonIasPct,
+    summonLifeInc: compiled.summonLifeInc,
     rng: m.createRngStreamsV4(seed),
     equipmentLoadout: compiled.compilerLoadout,
     weaponMainPhys: compiled.mainHandCarrier?.effectivePhys ?? 60,
@@ -216,6 +226,9 @@ export function audit18MasteryBaselineDpsV43(m, frames = 250) {
     const world = m.createInitialBattleWorldV4({
       build,
       commandPerm: compiled.commandPerm,
+      summonDamageInc: compiled.summonDamageInc,
+      summonIasPct: compiled.summonIasPct,
+      summonLifeInc: compiled.summonLifeInc,
       rng: m.createRngStreamsV4(431800 + rows.length),
       equipmentLoadout: compiled.compilerLoadout,
       hasMercenaryRecruited: true,
@@ -238,4 +251,28 @@ export function audit18MasteryBaselineDpsV43(m, frames = 250) {
     });
   }
   return rows;
+}
+
+export async function compileCoreSimProbeV43(_prefix = 'pd-v43-core-') {
+  const b = loadCoreSimBundleV43();
+  return { mod: b.api, api: b.api, cleanup: b.cleanup };
+}
+
+export function makeDefaultDummyPackV43(hp = 90000, res = [25, 25, 25, 25, 25, 25]) {
+  return [
+    {
+      id: 'v43_dummy_boss',
+      x: 2.5,
+      y: 0,
+      life: hp,
+      maxLife: hp,
+      isEliteOrBoss: true,
+      resistances: res,
+      ailments: [],
+      attackDamage: 24,
+      attackIntervalFrames: 20,
+      nextAttackFrame: 20,
+      deathSettled: false,
+    },
+  ];
 }

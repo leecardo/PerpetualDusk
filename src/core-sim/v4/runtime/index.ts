@@ -6,6 +6,7 @@ export * from './keystoneTemplates.js';
 export * from './projectiles.js';
 export * from './persistentObjects.js';
 export * from './unitsAndCorpses.js';
+export * from './summonSyncV43.js';
 export * from './tacticsEngine.js';
 export * from './frameStepper.js';
 export * from './offlineRunner.js';

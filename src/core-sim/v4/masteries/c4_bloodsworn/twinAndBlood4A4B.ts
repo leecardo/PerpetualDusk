@@ -139,10 +139,11 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (action.slot === 'P') {
       const heal = Math.round((pools.activeBranch === 'L' ? 22 : 14) * (1 + pools.effectiveSlotLevels.U * 0.03));
       world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
+      const wepPhysFlat = world.hero.weaponMainPhys * (1 + (world.hero.weaponMainLocalEd ?? 0)) * 0.18;
       target.ailments.push({
         instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
         element: 'phys',
-        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0) * (1 + pools.effectiveSlotLevels.U * 0.025),
+        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat) * (1 + pools.effectiveSlotLevels.U * 0.025),
         remainingFrames: 125,
         dotMultiplier: 1.25,
       });
@@ -152,7 +153,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const ail of target.ailments) {
         if (ail.element === 'phys') {
           const rend = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.6, extractionEfficiency: eff, consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03 });
-          applySecondaryDamageV4(world, target, rend.directConsumptionDamage, 'phys');
+          applySecondaryDamageV4(world, target, rend.directConsumptionDamage, 'phys', world.hero.sourcePenetration);
           if (rend.nextInstance) nextAils.push(rend.nextInstance);
         } else {
           nextAils.push(ail);

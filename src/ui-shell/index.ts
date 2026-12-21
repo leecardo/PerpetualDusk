@@ -6,6 +6,11 @@ import { AppShell } from './components/AppShell';
 import { MercEquipDiffCard } from './components/MercEquipDiffCard';
 import { getSimSnapshot, subscribeSimSnapshot } from './hooks/useSimSnapshot';
 import { bindRenderStageToPorts, bindUiShellToPorts } from '../core-sim/ports';
+import {
+  getGlobalFocusGuardStatsV43,
+  isInteractiveControlFocusedInsideV43,
+  markPassiveFocusGuardDeferredV43,
+} from './controllers/selectDomPreserverV43';
 import { ChronicleRuntime, Stage6Runtime, Stage7Runtime, Stage8Runtime } from '../core-sim';
 import { RealStageBridge } from '../render-stage/stageBridge';
 import { RealSoundFx } from '../render-stage/audio/soundFx';
@@ -97,6 +102,7 @@ export {
   runSafeHandoffDrainAndSaveV41,
   setDeathSettlementInFlightForLease,
   stopAllGameClocksForLease,
+  getGlobalFocusGuardStatsV43,
 };
 
 export function renderAppShellSsrHtml(): string {
@@ -142,11 +148,23 @@ export function wireFourLayerPorts(): void {
   bindUiShellToPorts({
     showToast,
     pushLog,
-    renderAll,
-    renderInventoryView,
+    renderAll: () => renderAll({ passiveBackgroundTick: true }),
+    renderInventoryView: () => {
+      if (typeof document !== 'undefined' && isInteractiveControlFocusedInsideV43(document.getElementById('view-inventory'))) {
+        markPassiveFocusGuardDeferredV43();
+        return;
+      }
+      renderInventoryView();
+    },
     renderBattleDynamic,
     renderCombatLogs,
-    renderGambitAndAtlasView,
+    renderGambitAndAtlasView: () => {
+      if (typeof document !== 'undefined' && (isInteractiveControlFocusedInsideV43(document.getElementById('view-character')) || isInteractiveControlFocusedInsideV43(document.getElementById('view-gambit')))) {
+        markPassiveFocusGuardDeferredV43();
+        return;
+      }
+      renderGambitAndAtlasView();
+    },
     renderHud,
     renderExpeditionAndSlotsUI: () => {
       if (typeof ChronicleRuntime.renderExpeditionAndSlotsUI === 'function') {

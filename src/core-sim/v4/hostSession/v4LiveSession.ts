@@ -26,6 +26,7 @@ import { refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeysto
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4, type HostSkillChoiceV4 } from '../runtime/frameStepper.js';
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
+import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import { extractCarrierLocalSpeedsV43, type V41LiveSession } from '../itemization/index.js';
 import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
@@ -95,14 +96,10 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.physDrPct = snap.physDrPct;
   h.physVuln = snap.physVuln;
   h.dodgeChance = snap.dodgeChance;
-  if (snap.weaponParryChance !== h.gearParryChance) {
-    h.weaponParryChance = h.gearParryChance = snap.weaponParryChance;
-  }
+  if (snap.weaponParryChance !== h.gearParryChance) h.weaponParryChance = h.gearParryChance = snap.weaponParryChance;
   const block = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0;
   if (block !== h.gearBlockChance) h.shieldBlockChance = h.gearBlockChance = block;
-  if (snap.manaShieldRatio !== h.gearManaShieldRatio) {
-    h.manaShieldRatio = h.gearManaShieldRatio = snap.manaShieldRatio;
-  }
+  if (snap.manaShieldRatio !== h.gearManaShieldRatio) h.manaShieldRatio = h.gearManaShieldRatio = snap.manaShieldRatio;
   syncEquipmentEffectsV41(world, snap);
   const speeds = extractCarrierLocalSpeedsV43(snap.mainHandCarrier, snap.offHandCarrier, snap.bootCarrier);
   h.globalIasPct = snap.globalIasPct;
@@ -119,7 +116,11 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
     h.reservedMana = Math.floor(h.maxMana * baseRatio * (1 - h.manaReservationEfficiency));
     h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
   }
+  h.commandPerm = snap.commandPerm;
   h.summonCap = Math.max(4, snap.summonCap);
+  h.summonDamageInc = snap.summonDamageInc;
+  h.summonIasPct = snap.summonIasPct;
+  h.summonLifeInc = snap.summonLifeInc;
   h.constructCap = Math.max(3, snap.constructCap);
   h.softSkills = snap.softSkills;
   h.sunderAuthorized = snap.sunderAuthorizedMask;
@@ -153,13 +154,11 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.equippedBootPhys = snap.bootCarrier?.baseKickPhys ?? 12 + lvl * 2;
   h.equippedBootLocalEd = snap.bootCarrier?.localBootEd ?? 0;
   h.bootFlat = snap.bootCarrier?.localBootFlat;
-  const rawClawScale = Math.max(0, snap.clawBodyScale);
-  const effClawScale = rawClawScale <= 0.6
-    ? rawClawScale
-    : 0.6 + (rawClawScale - 0.6) / (1 + (rawClawScale - 0.6) * 1.4);
-  h.clawBodyOverride = (18 + 2.7 * (lvl - 1)) * (1 + effClawScale);
+  const rawClaw = Math.max(0, snap.clawBodyScale);
+  const effClaw = rawClaw <= 0.6 ? rawClaw : 0.6 + (rawClaw - 0.6) / (1 + (rawClaw - 0.6) * 1.4);
+  h.clawBodyOverride = (18 + 2.7 * (lvl - 1)) * (1 + effClaw);
   if (world.build.secondary.kind !== 'none') {
-    const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, Math.max(0, (h.summonCap - 6) * 20),
+    const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, h.commandPerm ?? Math.max(0, (h.summonCap - 6) * 20),
       h.liveArmor, { fcr: h.globalFcrPct, ias: (h.globalIasPct ?? 0) + (h.mainHandLocalIasPct ?? 0), weaponMass: h.weaponMainPhys });
     h.manaRegenPerSec += passives.resonanceManaRegenFlat;
     h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
@@ -167,6 +166,7 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
     refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   }
   h.bodyFlat = snap.clawBodyFlat;
+  syncActiveCompanionStatsOnLoadoutChangeV43(world);
 }
 
 function createDeterministicEquippedForMastery(masteryId: string, level: number) {
@@ -329,11 +329,13 @@ export class V4LiveRuntimeSession {
     world.persistentObjects.length = 0;
     syncWorldHeroFromV41Snapshot(world);
   }
+
   advanceLiveLevel(level: number): void {
     const current = this.sessions[this.activeDomain];
     const build = { ...this.liveWorld.build, level };
     this.sessions[this.activeDomain] = { ...current, build };
     this.liveWorld.build = build;
+    syncActiveCompanionStatsOnLoadoutChangeV43(this.liveWorld);
   }
 
   syncLoadoutToLiveWorld(): void {

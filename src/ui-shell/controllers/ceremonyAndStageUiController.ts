@@ -2,6 +2,7 @@ import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
+import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 /**
  * UI Shell Extensions for Progressive Milestones, T0 Grail/Forge Ceremonies,
  * Stage 6/7/8/9 Workshop & Offline Modals, and Chronicle Roster UI (`ceremonyAndStageUiController.ts`).
@@ -1433,86 +1434,113 @@ export function attachStageAndChronicleUiExtensions(): void {
     const body = document.getElementById('offlineModalBody');
     if (!body || typeof ChronicleRuntime === 'undefined') return;
     const tm = this.getClockTelemetry();
+    const routeOptsHtml = Object.values<{ id: string; name: string }>(this.FARM_ROUTES)
+      .map((r) => `<option value="${r.id}">${r.name}</option>`)
+      .join('');
+    const slotsSig = ChronicleRuntime.slots.map((sl) => `${sl.slotId}:${sl.isFallenHardcore ? 1 : 0}`).join('|');
 
-    body.innerHTML = `
-      <!-- 1. Web Worker 防后台节流时钟实时遥测 -->
-      <div class="p-3 rounded-lg bg-stone-950 border border-sky-800/60 flex flex-wrap items-center justify-between gap-2 mono-num text-[11px]">
-        <div>
-          <span class="font-bold text-sky-300">● 独立时钟源：${this.driverKind === 'web_worker' ? 'Dedicated Web Worker 线程 (防切后台节流)' : '主线程单调补偿定时器'}</span>
-          <span class="text-stone-400 ml-2">螺旋死亡熔断阈值: 3,000ms (75帧)</span>
+    const renderTelemetryInner = () => `
+      <div>
+        <span class="font-bold text-sky-300">● 独立时钟源：${this.driverKind === 'web_worker' ? 'Dedicated Web Worker 线程 (防切后台节流)' : '主线程单调补偿定时器'}</span>
+        <span class="text-stone-400 ml-2">螺旋死亡熔断阈值: 3,000ms (75帧)</span>
+      </div>
+      <div class="text-amber-200">实测 ${tm.tps} Ticks/s · 抖动 ±${tm.jitter}ms · 后台追帧 ${tm.catchUpCount} 次</div>
+    `;
+
+    const renderSlotMetaInner = (sl: any, idx: number) => {
+      const ev = this.evaluateSlotForRoute(sl, false);
+      const safeBadge = sl.isFallenHardcore
+        ? '<span class="px-1.5 py-0.5 rounded bg-red-950 text-red-300">已封存英灵殿</span>'
+        : (ev.survivalScore >= 0.78
+            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-600/60 text-emerald-300">生存稳健 (${ev.survivalScore})</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-500/70 text-amber-200">${sl.realm === 'hardcore' ? '越级·触发HC自动回城保护' : '越级·含跑尸耗时惩罚'} (${ev.survivalScore})</span>`);
+      return `
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold ${sl.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">#${idx + 1} [${sl.realm === 'hardcore' ? 'HC' : 'SC'}] ${sl.heroName}</span>
+          <span class="text-[#dfc382]">${getSlotEffectiveTitle(sl)}</span>
+          ${safeBadge}
         </div>
-        <div class="text-amber-200">实测 ${tm.tps} Ticks/s · 抖动 ±${tm.jitter}ms · 后台追帧 ${tm.catchUpCount} 次</div>
-      </div>
+        <div class="text-[11px] text-stone-400 mono-num">测算 ${ev.estDps.toLocaleString()} DPS · ${ev.effTtk}s/波${ev.horkMult > 1 ? ` · <span class="text-amber-300">苦修挖尸双抽 ×${ev.horkMult}</span>` : ''}</div>
+      `;
+    };
 
-      <!-- 2. 多存档槽驻守农场派遣配置 -->
-      <div class="space-y-2">
-        <div class="font-bold text-amber-200">各角色存档槽后台并行驻守农场指派（可随时切换路线）：</div>
-        ${ChronicleRuntime.slots.map((sl, idx) => {
-          const curRoute = this.ensureSlotDefaultRoute(sl);
-          const ev = this.evaluateSlotForRoute(sl, false);
-          const safeBadge = sl.isFallenHardcore
-            ? '<span class="px-1.5 py-0.5 rounded bg-red-950 text-red-300">已封存英灵殿</span>'
-            : (ev.survivalScore >= 0.78
-                ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-600/60 text-emerald-300">生存稳健 (${ev.survivalScore})</span>`
-                : `<span class="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-500/70 text-amber-200">${sl.realm === 'hardcore' ? '越级·触发HC自动回城保护' : '越级·含跑尸耗时惩罚'} (${ev.survivalScore})</span>`);
-          return `
+    const renderUnclaimedInner = () => {
+      const unclaimedSec = typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
+      const claimInFlight = isOfflineClaimInFlightV4();
+      const fmtUnclaimed = unclaimedSec >= 3600
+        ? `${Math.floor(unclaimedSec / 3600)}小时${Math.floor((unclaimedSec % 3600) / 60)}分${unclaimedSec % 60}秒`
+        : (unclaimedSec >= 60 ? `${Math.floor(unclaimedSec / 60)}分${unclaimedSec % 60}秒` : `${unclaimedSec}秒`);
+      return `
+        <div>
+          <span class="font-bold text-emerald-200">⏳ 待结算真实离线挂机时长：</span>
+          <strong class="text-amber-300">${fmtUnclaimed}</strong>
+          <span class="text-[11px] text-stone-400 ml-1.5">（关闭页面或切后台自动累计，单次最高累计 ${getGrailBonuses().offlineCapHours || 72}h）</span>
+        </div>
+        <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 || claimInFlight ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
+          ${claimInFlight ? '⏳ 正在结算离线收益…' : '🎁 领取真实离线收益'}
+        </button>
+      `;
+    };
+
+    const fallbackReportHtml = '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">真实离线收益请点击上方「🎁 领取真实离线收益」；下方三枚沙盒按钮可随时无损测算构筑挂机期望</div>';
+
+    if (body.getAttribute('data-v43-offline-sig') !== slotsSig) {
+      body.innerHTML = `
+        <div data-v43-off-telemetry="1" class="p-3 rounded-lg bg-stone-950 border border-sky-800/60 flex flex-wrap items-center justify-between gap-2 mono-num text-[11px]">
+          ${renderTelemetryInner()}
+        </div>
+        <div class="space-y-2">
+          <div class="font-bold text-amber-200">各角色存档槽后台并行驻守农场指派（可随时切换路线）：</div>
+          ${ChronicleRuntime.slots.map((sl, idx) => `
             <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
-              <div class="space-y-0.5">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-bold ${sl.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">#${idx + 1} [${sl.realm === 'hardcore' ? 'HC' : 'SC'}] ${sl.heroName}</span>
-                  <span class="text-[#dfc382]">${getSlotEffectiveTitle(sl)}</span>
-                  ${safeBadge}
-                </div>
-                <div class="text-[11px] text-stone-400 mono-num">测算 ${ev.estDps.toLocaleString()} DPS · ${ev.effTtk}s/波${ev.horkMult > 1 ? ` · <span class="text-amber-300">苦修挖尸双抽 ×${ev.horkMult}</span>` : ''}</div>
+              <div data-v43-off-slot-meta="${sl.slotId}" class="space-y-0.5">
+                ${renderSlotMetaInner(sl, idx)}
               </div>
-              <select data-slot-route="${sl.slotId}" ${sl.isFallenHardcore ? 'disabled' : ''} class="slot-route-select rounded bg-black border border-stone-700 px-2 py-1 text-[11px] text-amber-100 focus:outline-none focus:border-amber-500">
-                ${Object.values<{ id: string; name: string }>(this.FARM_ROUTES).map(r => `<option value="${r.id}" ${r.id === curRoute ? 'selected' : ''}>${r.name}</option>`).join('')}
-              </select>
+              <select data-slot-route="${sl.slotId}" ${sl.isFallenHardcore ? 'disabled' : ''} class="slot-route-select rounded bg-black border border-stone-700 px-2 py-1 text-[11px] text-amber-100 focus:outline-none focus:border-amber-500"></select>
             </div>
-          `;
-        }).join('')}
-      </div>
-
-      <!-- 2.5 真实离线挂机可领取时长账本（严格按真实离线流逝时间核销，杜绝重复刷奖） -->
-      ${(() => {
-        const unclaimedSec = typeof ChronicleRuntime.getUnclaimedOfflineSeconds === 'function' ? ChronicleRuntime.getUnclaimedOfflineSeconds() : 0;
-        const claimInFlight = isOfflineClaimInFlightV4();
-        const fmtUnclaimed = unclaimedSec >= 3600
-          ? `${Math.floor(unclaimedSec / 3600)}小时${Math.floor((unclaimedSec % 3600) / 60)}分${unclaimedSec % 60}秒`
-          : (unclaimedSec >= 60 ? `${Math.floor(unclaimedSec / 60)}分${unclaimedSec % 60}秒` : `${unclaimedSec}秒`);
-        return `
-          <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
-            <div>
-              <span class="font-bold text-emerald-200">⏳ 待结算真实离线挂机时长：</span>
-              <strong class="text-amber-300">${fmtUnclaimed}</strong>
-              <span class="text-[11px] text-stone-400 ml-1.5">（关闭页面或切后台自动累计，单次最高累计 ${getGrailBonuses().offlineCapHours || 72}h）</span>
-            </div>
-            <button type="button" id="btnClaimRealOffline" ${unclaimedSec < 5 || claimInFlight ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-bold bg-emerald-800 hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-400/80 text-emerald-50 transition">
-              ${claimInFlight ? '⏳ 正在结算离线收益…' : '🎁 领取真实离线收益'}
+          `).join('')}
+        </div>
+        <div data-v43-off-unclaimed="1" class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
+          ${renderUnclaimedInner()}
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-[11px] text-stone-400">🧪 沙盒无损推演（仅预估当前配装效率、收益期望与专家 HC 熔断回城阈值，不写入正式存档）：</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" id="btnRunParallel2h" class="py-2 px-3 rounded-lg font-bold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-400/70 text-indigo-50 transition">
+              🧪 沙盒预演 2 小时
+            </button>
+            <button type="button" id="btnRunParallel8h" class="py-2 px-3 rounded-lg font-bold bg-amber-900/90 hover:bg-amber-800 border border-amber-400/70 text-amber-50 transition">
+              🧪 沙盒预演 8 小时
+            </button>
+            <button type="button" id="btnRunHcBailoutTest" class="py-2 px-3 rounded-lg font-bold bg-rose-950 hover:bg-rose-900 border border-rose-500/70 text-rose-100 transition" title="纯沙盒模拟专家级角色越级驻守尼拉塞克尸爆神殿，验证 HC 离线自动捏回城卷轴保护（不污染正式存档）">
+              🧪 12h 越级压测 (沙盒)
             </button>
           </div>
-        `;
-      })()}
-
-      <!-- 3. 纯沙盒无损收益预演与专家熔断压测（只读测算 · 不写入正式存档） -->
-      <div class="space-y-1.5">
-        <div class="text-[11px] text-stone-400">🧪 沙盒无损推演（仅预估当前配装效率、收益期望与专家 HC 熔断回城阈值，不写入正式存档）：</div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button type="button" id="btnRunParallel2h" class="py-2 px-3 rounded-lg font-bold bg-indigo-900/90 hover:bg-indigo-800 border border-indigo-400/70 text-indigo-50 transition">
-            🧪 沙盒预演 2 小时
-          </button>
-          <button type="button" id="btnRunParallel8h" class="py-2 px-3 rounded-lg font-bold bg-amber-900/90 hover:bg-amber-800 border border-amber-400/70 text-amber-50 transition">
-            🧪 沙盒预演 8 小时
-          </button>
-          <button type="button" id="btnRunHcBailoutTest" class="py-2 px-3 rounded-lg font-bold bg-rose-950 hover:bg-rose-900 border border-rose-500/70 text-rose-100 transition" title="纯沙盒模拟专家级角色越级驻守尼拉塞克尸爆神殿，验证 HC 离线自动捏回城卷轴保护（不污染正式存档）">
-            🧪 12h 越级压测 (沙盒)
-          </button>
         </div>
-      </div>
+        <div data-v43-off-report="1">${this.lastReportHtml || fallbackReportHtml}</div>
+      `;
+      body.setAttribute('data-v43-offline-sig', slotsSig);
+    } else {
+      const telEl = body.querySelector('[data-v43-off-telemetry]') as HTMLElement | null;
+      if (telEl) telEl.innerHTML = renderTelemetryInner();
+      ChronicleRuntime.slots.forEach((sl, idx) => {
+        const metaEl = body.querySelector(`[data-v43-off-slot-meta="${sl.slotId}"]`) as HTMLElement | null;
+        if (metaEl) metaEl.innerHTML = renderSlotMetaInner(sl, idx);
+      });
+      const uncEl = body.querySelector('[data-v43-off-unclaimed]') as HTMLElement | null;
+      if (uncEl) uncEl.innerHTML = renderUnclaimedInner();
+      const repEl = body.querySelector('[data-v43-off-report]') as HTMLElement | null;
+      if (repEl) repEl.innerHTML = this.lastReportHtml || fallbackReportHtml;
+    }
 
-      <!-- 4. 最新一次结算/预演回执 -->
-      ${this.lastReportHtml || '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">真实离线收益请点击上方「🎁 领取真实离线收益」；下方三枚沙盒按钮可随时无损测算构筑挂机期望</div>'}
-    `;
+    for (const sl of ChronicleRuntime.slots) {
+      const curRoute = this.ensureSlotDefaultRoute(sl);
+      const sel = body.querySelector(`[data-slot-route="${sl.slotId}"]`) as HTMLSelectElement | null;
+      if (sel) {
+        sel.disabled = Boolean(sl.isFallenHardcore);
+        syncSelectOptionsPreservingOpenV43(sel, routeOptsHtml, curRoute, true);
+      }
+    }
   },
 
   openOfflineDispatchModal(initialHours = 0) {

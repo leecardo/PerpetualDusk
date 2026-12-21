@@ -87,7 +87,8 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const cap = pools.activeBranch === 'R' ? 5 : 3;
       const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
       const magicFlat = world.hero.spellAddedFlat?.[5] ?? 0;
-      const hammerBase = (28 + 1.8 * world.build.level + pools.effectiveSlotLevels.P * 4.8 + magicFlat * 0.75) * magicInc * auraMult * awkMult;
+      const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
+      const hammerBase = (28 + 1.8 * world.build.level + pools.effectiveSlotLevels.P * 4.8 + magicFlat * 0.75) * magicInc * routeScale * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (pools.activeBranch === 'R' ? 200 : 125),
@@ -102,7 +103,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const h of hammers) {
         recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
-      applySecondaryDamageV4(world, target, recallSum, 'magic');
+      applySecondaryDamageV4(world, target, recallSum, 'magic', world.hero.sourcePenetration);
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },
@@ -147,7 +148,7 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       // Active Thorns outlet against low-attack-frequency bosses (never fabricates on_damaged!)
       const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.22, 180);
       const tgt = world.enemies.find((e) => e.life > 0);
-      if (tgt) applySecondaryDamageV4(world, tgt, Math.round((45 + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * auraMult), 'phys');
+      if (tgt) applySecondaryDamageV4(world, tgt, Math.round((45 + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * auraMult), 'phys', world.hero.sourcePenetration);
       if (pools.awakeningUnlocked) world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + 60);
       return 'handled_instant';
     }

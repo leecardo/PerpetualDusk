@@ -83,23 +83,25 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): void {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     const prismScale = (pools.awakeningUnlocked && target.isEliteOrBoss) ? 1.30 : 1.0;
+    const fireSpellFlat = (world.hero.spellAddedFlat?.[1] ?? 0) * 0.45;
+    const coldSpellFlat = (world.hero.spellAddedFlat?.[2] ?? 0) * 0.45;
     if (pools.activeBranch === 'R' && action.slot === 'Q') {
       const isCold = action.nativeElement === 'cold';
       if (isCold) {
-        const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4) * prismScale * uBoost;
-        applySecondaryDamageV4(world, target, shatterDmg, 'cold');
+        const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4 + coldSpellFlat) * prismScale * uBoost;
+        applySecondaryDamageV4(world, target, shatterDmg, 'cold', world.hero.sourcePenetration);
       } else {
         target.ailments.push({
           instanceId: `ignite_${world.frame}_${world.nextEventSeq++}`,
           element: 'fire',
-          unamplifiedBasePerSec: (22 + 1.8 * world.build.level + pools.effectiveSlotLevels.Q * 1.6) * prismScale * uBoost,
+          unamplifiedBasePerSec: (22 + 1.8 * world.build.level + pools.effectiveSlotLevels.Q * 1.6 + fireSpellFlat) * prismScale * uBoost,
           remainingFrames: 100,
           dotMultiplier: 1.35,
         });
       }
     } else if (pools.activeBranch === 'L' && action.slot === 'Q') {
-      const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * prismScale * uBoost;
-      applySecondaryDamageV4(world, target, thermalShock, 'fire');
+      const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8 + fireSpellFlat) * prismScale * uBoost;
+      applySecondaryDamageV4(world, target, thermalShock, 'fire', world.hero.sourcePenetration);
       events.push({
         frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId,
         parentEventId: null, kind: 'hit_resolved', actorId: 'hero', targetId: target.id, detail: '1b_thermal_shock',

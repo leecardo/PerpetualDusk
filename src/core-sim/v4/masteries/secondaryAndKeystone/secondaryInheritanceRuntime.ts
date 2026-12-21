@@ -10,6 +10,7 @@ import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
 import { isResourceLockedInFrameV4, tryAcquireFrameResourceV4, type FrameResourceLockTableV4 } from '../../runtime/contentionLock.js';
 import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4, DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 
 export function inheritanceContinuousFactorV4(
@@ -109,6 +110,7 @@ export function refreshInheritanceGearBonusesV4(world: SimBattleWorldV4, pools: 
   const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
   attachReusablePrimitiveInheritancesV4(world, world.build.secondary.inheritanceChoiceId ?? '', pools.inheritanceMilestoneTier, factor, true);
 }
+
 export function attachSecondaryInheritanceOnInitV4(
   world: SimBattleWorldV4,
   pools: EvaluatedSkillPoolsV4,
@@ -149,13 +151,19 @@ export function attachSecondaryInheritanceOnInitV4(
     const lvlScale = 0.65 + (world.build.level - 1) * 0.025;
     for (let i = 0; i < want; i++) {
       if (computeUsedSummonCapacityV4(world.companions) + 1 > world.hero.summonCap) break;
-      world.companions.push({
-        uid: `sec_undead_${i + 1}`, category: 'Undead', role: 'skeleton_warrior',
-        summonCapCost: 1, constructCapCost: 0, state: 'ACTIVE',
-        life: Math.round(115 * factor * lvlScale), maxLife: Math.round(115 * factor * lvlScale),
-        attackScalar: Math.round(19 * factor * lvlScale), actionIntervalFrames: 16,
-        nextActionFrame: 8, reviveEndFrame: null, pos: { x: 1.2, y: 0.4 * i },
-      });
+      world.companions.push(
+        buildHeroSummonUnitV43(world, {
+          uid: `sec_undead_${i + 1}`,
+          category: 'Undead',
+          role: 'skeleton_warrior',
+          summonCapCost: 1,
+          unscaledMaxLife: Math.round(115 * factor * lvlScale),
+          unscaledAttackScalar: Math.round(19 * factor * lvlScale),
+          baseActionIntervalFrames: 16,
+          nextActionDelayFrames: 8,
+          pos: { x: 1.2, y: 0.4 * i },
+        }),
+      );
     }
   }
 
@@ -211,6 +219,7 @@ function stepPeriodicSecondaryObjectsAnd8C(
         periodFrames: 20, nextTickFrame: world.frame + 20, maxCountGroup: `sec_${inhId}`, maxGroupInstances: 1,
         element: resolveInheritanceElement(inhId), basePulseScalar: Math.round((18 + world.build.level * 0.9) * factor),
         radius: 4, remainingCharges: null, terminationReason: null,
+        sourcePenetration: world.hero.sourcePenetration,
       }, true, world.terminationsLog);
     }
   }

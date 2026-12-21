@@ -9,6 +9,7 @@ import {
   type DifficultyTierV4,
   type EquipmentStatPayloadV41,
   type GrailDomainLedgerV41,
+  type ItemBaseDefinitionV41,
 } from '../contracts/index.js';
 import { ALL_64_AFFIX_FAMILIES_V41 } from './affixesMasteryAndConvV41.js';
 import { ALL_90_ITEM_BASES_V41, FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
@@ -155,10 +156,10 @@ export interface CodexIndexRowV41 {
 }
 
 const categoryNames: Record<string, string> = {
-  one_hand_sword: '单手剑', one_hand_axe: '单手斧', scepter: '权杖', claw: '爪', dagger: '匕首',
-  two_hand_sword: '双手剑', two_hand_mace: '双手锤', polearm: '长柄武器', bow: '弓', heavy_crossbow: '重弩',
-  hand_crossbow: '手弩', quiver: '箭袋', javelin: '标枪', throwing_knife: '飞刀', throwing_axe: '飞斧',
-  wand: '短杖', staff: '长杖', caster_focus: '施法副手', light_shield: '轻盾', round_shield: '圆盾', tower_shield: '塔盾',
+  one_hand_sword: '单手剑', one_hand_axe: '单手斧', scepter: '单手权杖', claw: '单手拳爪', dagger: '单手匕首',
+  two_hand_sword: '双手巨剑', two_hand_mace: '双手战槌', polearm: '双手长柄武器', bow: '双手弓', heavy_crossbow: '双手重弩',
+  hand_crossbow: '单手手弩', quiver: '远程箭袋', javelin: '单手标枪', throwing_knife: '单手飞刀', throwing_axe: '单手飞斧',
+  wand: '单手法杖', staff: '双手长杖', caster_focus: '副手法器', light_shield: '单手轻盾', round_shield: '单手圆盾', tower_shield: '单手塔盾',
   light_boot: '轻靴', iron_boot: '铁靴', heavy_helm: '重盔', spirit_crown: '灵冠', body_armor: '胸甲',
   gloves: '手套', belt: '腰带', amulet: '护身符', ring: '戒指',
 };
@@ -173,15 +174,26 @@ const DIFF_ZH: Record<string, string> = { normal: '普通', nightmare: '噩梦',
 const TIER_ZH: Record<string, string> = { normal: '普通', exceptional: '扩展', elite: '精英' };
 const RUNE_BAND_ZH: Record<string, string> = { low: '低阶', mid: '中阶', high: '高阶' };
 
+function formatCodexBaseHandednessTagV43(b?: ItemBaseDefinitionV41): string {
+  if (!b) return '';
+  const firstSlot = b.allowedHeroSlots[0];
+  if (firstSlot !== 'mainHand' && firstSlot !== 'offHand') return '';
+  const catLabel = categoryNames[b.category] ?? b.category;
+  if (b.category === 'bow' || b.category === 'heavy_crossbow') return `${catLabel}·可配箭袋`;
+  if (b.twoHanded) return `${catLabel}·占用副手`;
+  return catLabel;
+}
+
 function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
   const rows: CodexIndexRowV41[] = [];
   for (const it of ALL_144_ENDGAME_CATALOG_ITEMS_V41) {
     const b = FORMAL_CATALOG_V41.getBaseById(it.baseId);
     const ab: (BaseKindV4 | 'armor')[] = b ? [b.actionBaseKind] : ['armor'];
     if (it.mechanismPayload.clawBodyScale || it.mechanismPayload.clawBodyFlat) ab.push('C');
+    const handTag = formatCodexBaseHandednessTagV43(b);
     rows.push({
       entryId: it.catalogId, section: it.rarity, title: it.label,
-      subtitle: `${b?.label ?? it.baseId} · ${DIFF_ZH[it.minDifficulty]}难度起`, classId: it.classId,
+      subtitle: `${b?.label ?? it.baseId}${handTag ? `（${handTag}）` : ''} · ${DIFF_ZH[it.minDifficulty]}难度起`, classId: it.classId,
       masteryIds: it.targetMasteries, actionBaseKinds: ab, minDifficulty: it.minDifficulty,
       summaryText: `${it.mechanismLabel}｜获取：${it.acquisitionSource}`,
     });
@@ -197,10 +209,11 @@ function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
     });
   }
   for (const b of ALL_90_ITEM_BASES_V41) {
+    const handTag = formatCodexBaseHandednessTagV43(b);
     rows.push({
       entryId: b.baseId, section: 'base', title: b.label,
-      subtitle: `${TIER_ZH[b.tier]}底材 · Lv.${b.reqLevel} · 最多 ${b.maxSockets} 孔`, masteryIds: [],
-      actionBaseKinds: [b.actionBaseKind], summaryText: `${categoryNames[b.category]} · 可装备在：${b.allowedHeroSlots.map(s => slotNames[s]).join('、')}`,
+      subtitle: `${TIER_ZH[b.tier]}底材 · ${handTag || categoryNames[b.category]} · Lv.${b.reqLevel} · 最多 ${b.maxSockets} 孔`, masteryIds: [],
+      actionBaseKinds: [b.actionBaseKind], summaryText: `${handTag || categoryNames[b.category]} · 可装备在：${b.allowedHeroSlots.map(s => slotNames[s]).join('、')}`,
     });
   }
   for (const af of ALL_64_AFFIX_FAMILIES_V41) {

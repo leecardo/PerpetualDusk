@@ -76,8 +76,13 @@ export interface SimBattleWorldV4 {
     lifeRegenPerSec: number;
     secondaryResource: number;
     secondaryResourceMax: number;
+    commandPerm?: number;
     summonCap: number;
+    summonDamageInc?: number;
+    summonIasPct?: number;
+    summonLifeInc?: number;
     unitDamageMult: number;
+    unitLifeMult?: number;
     constructCap: number;
     pos: { x: number; y: number };
     isHardControlled: boolean;
@@ -177,6 +182,9 @@ export interface CreateInitialBattleWorldParamsV4 {
   readonly clawBodyOverride?: number;
   readonly secondaryResourceMax?: number;
   readonly commandPerm?: number;
+  readonly summonDamageInc?: number;
+  readonly summonIasPct?: number;
+  readonly summonLifeInc?: number;
   readonly constructCap?: number;
   readonly deploySpeedPct?: number;
   readonly globalIasPct?: number;
@@ -205,7 +213,11 @@ export interface CreateInitialBattleWorldParamsV4 {
 
 function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBattleWorldV4['hero'] {
   const derived = deriveAttributesAndPoolsV4({ level: params.build.level, allocated: params.build.allocatedAttributes });
-  const cmd = deriveCommandModelV4({ commandPerm: params.commandPerm ?? 0 });
+  const commandPerm = params.commandPerm ?? 0;
+  const cmd = deriveCommandModelV4({ commandPerm });
+  const summonDamageInc = params.summonDamageInc ?? 0;
+  const summonIasPct = params.summonIasPct ?? 0;
+  const summonLifeInc = params.summonLifeInc ?? 0;
   const mid = params.build.primaryMasteryId;
   const defaultSecMax = (mid === '3A' || mid === '3B') ? 100 : mid === '6B' ? 6 : mid === '4A' ? 10 : mid === '7A' ? 3 : 4;
   return {
@@ -219,7 +231,15 @@ function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBa
     manaTacticalFloor: params.manaTacticalFloor ?? 0,
     manaRegenPerSec: derived.totalManaRegenPerSec, lifeRegenPerSec: 6,
     secondaryResource: 0, secondaryResourceMax: params.secondaryResourceMax ?? defaultSecMax,
-    summonCap: cmd.summonCap, unitDamageMult: 1.0, constructCap: params.constructCap ?? 6, pos: { x: 0, y: 0 },
+    commandPerm,
+    summonCap: cmd.summonCap,
+    summonDamageInc,
+    summonIasPct,
+    summonLifeInc,
+    unitDamageMult: 1 + cmd.incUnitDamage + summonDamageInc,
+    unitLifeMult: 1 + cmd.incUnitLife + summonLifeInc,
+    constructCap: params.constructCap ?? 6,
+    pos: { x: 0, y: 0 },
     isHardControlled: false, hardControlEndFrame: 0, overheatLockoutEndFrame: 0,
     activeHandToggle: 'main',
     dualWieldWeapons: params.dualWieldWeapons ?? (params.equipmentLoadout?.offHand?.slotKind === 'weapon' ? true : undefined),

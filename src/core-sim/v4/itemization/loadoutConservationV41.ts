@@ -4,7 +4,9 @@
  */
 
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
+import { extractCarrierLocalSpeedsV43 } from './loadoutCapsAndCarriersV43.js';
 import { tacticalFloorV41 } from './combatEffectsV41.js';
 
 export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: CompiledLoadoutSnapshotV41): void {
@@ -40,9 +42,15 @@ export function applyCompiledLoadoutWithConservationV41(
   persistedEquipCooldowns: Readonly<Record<string, number>>,
 ): Readonly<Record<string, number>> {
   const h = world.hero;
+  const speeds = extractCarrierLocalSpeedsV43(snapshot.mainHandCarrier, snapshot.offHandCarrier, snapshot.bootCarrier);
   h.maxLife = snapshot.maxLife;
   h.life = Math.min(h.life, snapshot.maxLife);
   h.maxMana = snapshot.maxMana;
+  h.manaReservationEfficiency = Math.max(0, Math.min(0.60, snapshot.manaReservationEfficiency ?? 0));
+  if (h.activeAuraId) {
+    const baseRatio = h.activeAuraId === 'sec_5a_blessing' ? 0.15 : 0.20;
+    h.reservedMana = Math.floor(h.maxMana * baseRatio * (1 - h.manaReservationEfficiency));
+  }
   h.mana = Math.min(h.mana, Math.max(0, snapshot.maxMana - h.reservedMana));
   h.manaRegenPerSec = snapshot.manaRegenPerSec;
   h.lifeRegenPerSec = snapshot.lifeRegenPerSec;
@@ -50,19 +58,43 @@ export function applyCompiledLoadoutWithConservationV41(
   h.shieldBlockChance = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.blockChance : 0;
   h.weaponParryChance = snapshot.weaponParryChance;
   h.manaShieldRatio = snapshot.manaShieldRatio;
+  h.dodgeChance = snapshot.dodgeChance;
+  h.commandPerm = snapshot.commandPerm;
   h.summonCap = snapshot.summonCap;
+  h.summonDamageInc = snapshot.summonDamageInc;
+  h.summonIasPct = snapshot.summonIasPct;
+  h.summonLifeInc = snapshot.summonLifeInc;
   h.constructCap = snapshot.constructCap;
+  h.globalIasPct = snapshot.globalIasPct;
+  h.mainHandLocalIasPct = speeds.mainHandLocalIasPct;
+  h.offHandLocalIasPct = speeds.offHandLocalIasPct;
+  h.shieldLocalIasPct = speeds.shieldLocalIasPct;
+  h.bootLocalIasPct = speeds.bootLocalIasPct;
+  h.deploySpeedPct = snapshot.deploySpeedPct;
+  h.globalFcrPct = snapshot.globalFcrPct;
+  h.globalFhrPct = snapshot.globalFhrPct;
   h.weaponMainPhys = snapshot.mainHandCarrier?.actionBaseKind === 'W' ? snapshot.mainHandCarrier.effectivePhys : 0;
+  h.weaponMainLocalEd = snapshot.mainHandCarrier?.localEd ?? 0;
+  h.weaponMainLocalFlat = snapshot.mainHandCarrier?.localFlat;
   h.weaponMainLocalFlatLight = snapshot.mainHandCarrier?.localFlat[3] ?? 0;
   h.weaponOffPhys = snapshot.offHandCarrier?.actionBaseKind === 'W' ? snapshot.offHandCarrier.effectivePhys : 0;
+  h.weaponOffLocalEd = snapshot.offHandCarrier?.localEd ?? 0;
+  h.weaponOffLocalFlat = snapshot.offHandCarrier?.localFlat;
   h.weaponOffLocalFlatFire = snapshot.offHandCarrier?.localFlat[1] ?? 0;
   h.equippedShieldPhys = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.effectivePhys : 0;
+  h.equippedShieldLocalEd = snapshot.offHandCarrier?.localEd ?? 0;
+  h.shieldFlat = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.localFlat : undefined;
   h.equippedBootPhys = snapshot.bootCarrier ? snapshot.bootCarrier.effectiveKickPhys : 0;
+  h.equippedBootLocalEd = snapshot.bootCarrier?.localBootEd ?? 0;
+  h.bootFlat = snapshot.bootCarrier?.localBootFlat;
   h.clawBodyOverride = (20 + 4.2 * (world.build.level - 1)) * (1 + snapshot.clawBodyScale) + snapshot.clawBodyFlat[0];
+  h.bodyFlat = snapshot.clawBodyFlat;
   h.softSkills = snapshot.softSkills;
   h.sunderAuthorized = snapshot.sunderAuthorizedMask;
   h.sourcePenetration = snapshot.sourcePenetration;
   h.spellAddedFlat = snapshot.spellAddedFlat;
+  h.globalIncByElement = snapshot.globalIncByElement;
+  h.stage2Conversions = snapshot.stage2Conversions;
   h.physDrPct = snapshot.physDrPct;
   h.physVuln = snapshot.physVuln;
   h.effectiveResistances = snapshot.effectiveResistances;
@@ -71,6 +103,7 @@ export function applyCompiledLoadoutWithConservationV41(
 
   syncEquipmentEffectsV41(world, snapshot);
   evictOverflowSummonsLifo(world, snapshot.summonCap);
+  syncActiveCompanionStatsOnLoadoutChangeV43(world);
 
   const mergedIcds: Record<string, number> = {};
   for (const [k, endF] of Object.entries(persistedEquipCooldowns)) {

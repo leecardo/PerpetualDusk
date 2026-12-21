@@ -1,6 +1,12 @@
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41MainGrailSanctuary } from './v41MainGrailController';
+import {
+  ensureGlobalFocusGuardFlushBoundV43,
+  isInteractiveControlFocusedInsideV43,
+  markPassiveFocusGuardDeferredV43,
+  syncInputValuePreservingFocusV43,
+} from './selectDomPreserverV43';
 /**
  * Reactive View Reconcilers (`src/ui-shell/controllers/hudAndViewsController.ts`)
  * Driven unidirectionally by `coreSimStore` snapshot updates.
@@ -936,30 +942,61 @@ export function renderGambitAndAtlasView() {
   const gMKey = getActiveMasteryKey();
   const gDocB = getActiveDoctrineCode() === 'B';
   const isPixGam = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
-  document.getElementById('gambitRulesList').innerHTML = Game.gambits.map((g, idx) => {
-    const gEmbIdx = g.kind === 'curse_lr' ? 0 : g.kind === 'static_field' ? 1 : g.kind === 'chain_light' ? (gDocB ? 4 : 2) : g.kind === 'light_bolt' ? (gDocB ? 5 : 3) : -1;
-    const gEmbUri = (gEmbIdx >= 0 && typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(gMKey, gEmbIdx) : '';
-    const thMeta = getGambitThresholdMeta(g, gMKey, gDocB ? 'B' : 'A', activePreset);
-    return `
-    <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2">
-        <input type="checkbox" data-gambit-toggle="${idx}" ${g.enabled ? 'checked' : ''} class="gambit-chk rounded bg-stone-950 border-stone-600" />
-        <span class="mono-num text-amber-400 font-bold">#${idx + 1}</span>
-        ${gEmbUri ? `<span class="w-6 h-6 rounded bg-black/75 border border-stone-700/80 inline-flex items-center justify-center shrink-0"><img src="${gEmbUri}" alt="" class="w-5 h-5 object-contain" style="${isPixGam ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
-        <span class="${g.enabled ? 'text-stone-200' : 'text-stone-500 line-through'}">${getDynamicGambitLabel(g)}</span>
-      </div>
-      <div class="flex items-center gap-2">
-        ${thMeta.editable ? `
-          <label class="flex items-center gap-1 text-[11px] text-stone-400 mono-num">
-            <span>${thMeta.label}:</span>
-            <input type="number" data-gambit-th="${idx}" value="${thMeta.effectiveVal}" min="${thMeta.min}" max="${thMeta.max}" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
-          </label>
-        ` : ''}
-        <button type="button" data-gambit-up="${idx}" ${idx === 0 ? 'disabled' : ''} class="gambit-up-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">上移</button>
-        <button type="button" data-gambit-down="${idx}" ${idx === Game.gambits.length - 1 ? 'disabled' : ''} class="gambit-down-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">下移</button>
-      </div>
-    </div>`;
-  }).join('');
+  const gambitListEl = document.getElementById('gambitRulesList');
+  if (gambitListEl) {
+    const rowMetas = Game.gambits.map((g, idx) => {
+      const gEmbIdx = g.kind === 'curse_lr' ? 0 : g.kind === 'static_field' ? 1 : g.kind === 'chain_light' ? (gDocB ? 4 : 2) : g.kind === 'light_bolt' ? (gDocB ? 5 : 3) : -1;
+      const gEmbUri = (gEmbIdx >= 0 && typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(gMKey, gEmbIdx) : '';
+      const thMeta = getGambitThresholdMeta(g, gMKey, gDocB ? 'B' : 'A', activePreset);
+      return { g, idx, gEmbUri, thMeta };
+    });
+    const gambitSig = rowMetas.map(({ g, thMeta, gEmbUri }) => `${g.kind}:${thMeta.editable ? 1 : 0}:${gEmbUri ? 1 : 0}`).join('|');
+    if (gambitListEl.getAttribute('data-v43-gambit-sig') !== gambitSig) {
+      gambitListEl.innerHTML = rowMetas.map(({ g, idx, gEmbUri, thMeta }) => `
+      <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <input type="checkbox" data-gambit-toggle="${idx}" ${g.enabled ? 'checked' : ''} class="gambit-chk rounded bg-stone-950 border-stone-600" />
+          <span class="mono-num text-amber-400 font-bold">#${idx + 1}</span>
+          ${gEmbUri ? `<span class="w-6 h-6 rounded bg-black/75 border border-stone-700/80 inline-flex items-center justify-center shrink-0"><img data-v43-gambit-img="${idx}" src="${gEmbUri}" alt="" class="w-5 h-5 object-contain" style="${isPixGam ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
+          <span data-v43-gambit-lbl="${idx}" class="${g.enabled ? 'text-stone-200' : 'text-stone-500 line-through'}">${getDynamicGambitLabel(g)}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${thMeta.editable ? `
+            <label class="flex items-center gap-1 text-[11px] text-stone-400 mono-num">
+              <span data-v43-gambit-th-lbl="${idx}">${thMeta.label}:</span>
+              <input type="number" data-gambit-th="${idx}" value="${thMeta.effectiveVal}" min="${thMeta.min}" max="${thMeta.max}" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
+            </label>
+          ` : ''}
+          <button type="button" data-gambit-up="${idx}" ${idx === 0 ? 'disabled' : ''} class="gambit-up-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">上移</button>
+          <button type="button" data-gambit-down="${idx}" ${idx === Game.gambits.length - 1 ? 'disabled' : ''} class="gambit-down-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">下移</button>
+        </div>
+      </div>`).join('');
+      gambitListEl.setAttribute('data-v43-gambit-sig', gambitSig);
+    } else {
+      for (const { g, idx, gEmbUri, thMeta } of rowMetas) {
+        const chk = gambitListEl.querySelector(`[data-gambit-toggle="${idx}"]`) as HTMLInputElement | null;
+        if (chk && chk.checked !== Boolean(g.enabled)) chk.checked = Boolean(g.enabled);
+        const img = gambitListEl.querySelector(`[data-v43-gambit-img="${idx}"]`) as HTMLImageElement | null;
+        if (img && gEmbUri && img.getAttribute('src') !== gEmbUri) img.setAttribute('src', gEmbUri);
+        const lbl = gambitListEl.querySelector(`[data-v43-gambit-lbl="${idx}"]`) as HTMLElement | null;
+        if (lbl) {
+          lbl.className = g.enabled ? 'text-stone-200' : 'text-stone-500 line-through';
+          const nextText = getDynamicGambitLabel(g);
+          if (lbl.textContent !== nextText) lbl.textContent = nextText;
+        }
+        if (thMeta.editable) {
+          const thLbl = gambitListEl.querySelector(`[data-v43-gambit-th-lbl="${idx}"]`) as HTMLElement | null;
+          if (thLbl && thLbl.textContent !== `${thMeta.label}:`) thLbl.textContent = `${thMeta.label}:`;
+          const inp = gambitListEl.querySelector(`[data-gambit-th="${idx}"]`) as HTMLInputElement | null;
+          syncInputValuePreservingFocusV43(inp, String(thMeta.effectiveVal), { min: thMeta.min, max: thMeta.max });
+        }
+        const upBtn = gambitListEl.querySelector(`[data-gambit-up="${idx}"]`) as HTMLButtonElement | null;
+        if (upBtn) upBtn.disabled = idx === 0;
+        const downBtn = gambitListEl.querySelector(`[data-gambit-down="${idx}"]`) as HTMLButtonElement | null;
+        if (downBtn) downBtn.disabled = idx === Game.gambits.length - 1;
+      }
+    }
+  }
 
   if (showAtlasInAltar) {
     ensureStandaloneInventoryDeps();
@@ -1433,26 +1470,50 @@ export function renderGrailView(forceRedraw = false) {
   }
 }
 
-export function renderAll() {
+let _lastSyncedActiveTabV43 = '';
+
+export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }) {
+  ensureGlobalFocusGuardFlushBoundV43(() => {
+    renderAll();
+  });
+  const passive = Boolean(options?.passiveBackgroundTick);
+  const activeTab = String(Game.activeTab || 'battle');
+  const tabChanged = activeTab !== _lastSyncedActiveTabV43;
+
   if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync();
   renderHud();
   if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
   renderRoguelikeMap();
   renderBattleDynamic();
   renderCombatLogs();
-  renderInventoryView();
-  renderWorkshopView();
-  renderGambitAndAtlasView();
-  renderGrailView();
+
+  const runTabView = (viewDomIds: readonly string[], allowedTabs: readonly string[], fn: () => void) => {
+    if (passive && !tabChanged && !allowedTabs.includes(activeTab)) return;
+    if (passive && typeof document !== 'undefined') {
+      for (const vid of viewDomIds) {
+        if (isInteractiveControlFocusedInsideV43(document.getElementById(vid))) {
+          markPassiveFocusGuardDeferredV43();
+          return;
+        }
+      }
+    }
+    fn();
+  };
+
+  runTabView(['view-inventory'], ['inventory'], () => renderInventoryView());
+  runTabView(['view-workshop'], ['workshop', 'gambit'], () => renderWorkshopView());
+  runTabView(['view-character', 'view-workshop', 'view-gambit'], ['character', 'workshop', 'gambit'], () => renderGambitAndAtlasView());
+  runTabView(['view-grail'], ['grail'], () => renderGrailView());
   if (typeof SanctuaryBuildAndCodex !== 'undefined') {
     if (typeof SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints === 'function') {
       SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints(false);
     }
     SanctuaryBuildAndCodex.syncUnspentBadges();
-    SanctuaryBuildAndCodex.renderCharacterSheetView();
-    SanctuaryBuildAndCodex.renderCodexView();
+    runTabView(['view-character'], ['character'], () => SanctuaryBuildAndCodex.renderCharacterSheetView());
+    runTabView(['view-codex'], ['codex'], () => SanctuaryBuildAndCodex.renderCodexView());
   }
   renderV4BuildTelemetryDom();
+  _lastSyncedActiveTabV43 = activeTab;
 }
 
 

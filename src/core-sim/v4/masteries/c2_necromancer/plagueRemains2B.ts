@@ -87,12 +87,13 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): void {
     const isSingleBoss = world.enemies.filter((e) => e.life > 0).length === 1;
     const uMult = 1 + pools.effectiveSlotLevels.U * 0.025;
+    const poisonSpellFlat = (world.hero.spellAddedFlat?.[4] ?? 0) * 0.45;
     if (action.slot === 'P') {
       const awkBoost = (pools.awakeningUnlocked && isSingleBoss) ? 1.25 : 1.0;
       target.ailments.push({
         instanceId: `plague_${world.frame}_${world.nextEventSeq++}`,
         element: 'poison',
-        unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4) * awkBoost * uMult,
+        unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat) * awkBoost * uMult,
         remainingFrames: 125,
         dotMultiplier: pools.activeBranch === 'L' ? 1.55 : 1.15,
       });
@@ -127,7 +128,8 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     } else if (action.slot === 'Q' && pools.activeBranch !== 'L') {
       // Fixed spell-level corpse detonation bonus (never reads enemy.maxLife!)
-      const rawCeBonus = (48 + 4.4 * world.build.level + pools.effectiveSlotLevels.Q * 4.5) * uMult;
+      const poisonInc = 1 + (world.hero.globalIncByElement?.[4] ?? 0) * 0.60;
+      const rawCeBonus = (48 + 4.4 * world.build.level + pools.effectiveSlotLevels.Q * 4.5 + poisonSpellFlat) * poisonInc * uMult;
       const effCe = resolveSubEntityDamageAgainstEnemyV4(world, target, rawCeBonus, 'poison', world.hero.sourcePenetration, true);
       target.life = Math.max(0, target.life - effCe);
     }

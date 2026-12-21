@@ -38,6 +38,7 @@ import type { SimBattleWorldV4 } from './battleWorld.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
   type IndependentEffectsV4,
+  accumulateChill,
   applyHeroHardControlV43,
   computeHardControlFramesWithFhrV43,
   drainTriggerQueueV4,
@@ -59,6 +60,35 @@ export {
   applyHeroHardControlV43,
   computeHardControlFramesWithFhrV43,
 };
+
+function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
+  const active8ACold = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'cold');
+  const active8AFire = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'fire');
+  const singleEnemy = w.enemies.filter((e) => e.life > 0).length === 1;
+  for (const obj of w.persistentObjects) {
+    if (obj.terminationReason !== null || w.frame < obj.nextTickFrame) continue;
+    if (obj.remainingCharges !== null && obj.remainingCharges <= 0) continue;
+    obj.nextTickFrame += obj.periodFrames;
+    let pulsed = false;
+    for (const e of w.enemies) {
+      if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
+        const bonus = obj.ownerId === 'hero' && obj.kind !== 'hammer' ? w.hero.combatEffects?.fieldAndConstructInc ?? 0 : 0;
+        let overlapMult = 1.0;
+        if (obj.maxCountGroup === '8a_cataclysm_fields') {
+          const inCold = active8ACold.some((c) => Math.hypot(e.x - c.pos.x, e.y - c.pos.y) <= c.radius);
+          const inFire = active8AFire.some((f) => Math.hypot(e.x - f.pos.x, e.y - f.pos.y) <= f.radius);
+          if ((inCold && inFire) || (singleEnemy && (e.chilledUntil ?? 0) > w.frame)) overlapMult = 1.18;
+        }
+        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar * (1 + bonus) * overlapMult, obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
+        if (obj.ownerId === 'hero' && obj.element === 'cold' && effDmg > 0) accumulateChill(w, e, effDmg);
+        effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
+        e.life = Math.max(0, e.life - effDmg);
+        pulsed = true;
+      }
+    }
+    if (pulsed && obj.remainingCharges !== null) obj.remainingCharges = Math.max(0, obj.remainingCharges - 1);
+  }
+}
 
 function runPhase3And4ActionsAndProjectiles(
   w: SimBattleWorldV4,
@@ -112,6 +142,7 @@ function runPhase3And4ActionsAndProjectiles(
           carrierId: null, pos: { x: target.x, y: target.y }, spawnFrame: w.frame, endFrame: w.frame + 125,
           periodFrames: 15, nextTickFrame: w.frame + 15, maxCountGroup: act.spawnsPersistentKind, maxGroupInstances: 3,
           element: act.nativeElement, basePulseScalar: 32, radius: 4, remainingCharges: null, terminationReason: null,
+          sourcePenetration: w.hero.sourcePenetration,
         }, act.spawnsPersistentKind === 'sentry', w.terminationsLog);
         effHit = true;
       } else if (target) {
@@ -122,24 +153,7 @@ function runPhase3And4ActionsAndProjectiles(
     if (act.phase === 'terminate') w.activeAction = null;
   }
 
-  for (const obj of w.persistentObjects) {
-    if (obj.terminationReason !== null || w.frame < obj.nextTickFrame) continue;
-    if (obj.remainingCharges !== null && obj.remainingCharges <= 0) continue;
-    obj.nextTickFrame += obj.periodFrames;
-    let pulsed = false;
-    for (const e of w.enemies) {
-      if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
-        const bonus = obj.ownerId === 'hero' && obj.kind !== 'orbit' && obj.kind !== 'hammer' ? w.hero.combatEffects?.fieldAndConstructInc ?? 0 : 0;
-        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar * (1 + bonus), obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
-        effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
-        e.life = Math.max(0, e.life - effDmg);
-        pulsed = true;
-      }
-    }
-    if (pulsed && obj.remainingCharges !== null) {
-      obj.remainingCharges = Math.max(0, obj.remainingCharges - 1);
-    }
-  }
+  stepPersistentObjectPulsesV43(w, effects);
 
   const projStep = stepProjectilesOneFrameV4({
     projectiles: w.projectiles, trackers: w.projectileBatches,
@@ -355,8 +369,9 @@ export function stepFrameV4(
     unit.nextActionFrame = world.frame + unit.actionIntervalFrames;
     const markBonus = (unit.category === 'Beast' && tgt.markedPrey) ? 1.18 : 1.0;
     const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus;
+    const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
     const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
-      world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unit.sourcePenetration, unit.category !== 'Mercenary',
+      world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unitPen, unit.category !== 'Mercenary',
     );
     options.shellEffects?.hits.push({ targetId: tgt.id, source: 'companion', damage: Math.min(tgt.life, effUnitDmg) });
     tgt.life = Math.max(0, tgt.life - effUnitDmg);

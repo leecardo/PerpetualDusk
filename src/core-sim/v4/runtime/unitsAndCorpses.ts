@@ -37,11 +37,14 @@ export interface CompanionEntityV4 {
   readonly constructCapCost: number;
   state: 'ACTIVE' | 'DOWNED_IN_PLACE';
   life: number;
-  readonly maxLife: number;
-  readonly attackScalar: number;
+  maxLife: number;
+  attackScalar: number;
   readonly attackElement?: ElementV4;
-  readonly sourcePenetration?: Vec6;
-  readonly actionIntervalFrames: number;
+  sourcePenetration?: Vec6;
+  actionIntervalFrames: number;
+  baseUnscaledMaxLife?: number;
+  baseUnscaledAttackScalar?: number;
+  baseActionIntervalFrames?: number;
   nextActionFrame: number;
   reviveEndFrame: number | null;
   pos: { x: number; y: number };

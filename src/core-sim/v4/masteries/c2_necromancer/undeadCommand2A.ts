@@ -12,6 +12,7 @@ import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -95,21 +96,19 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           // Excess capacity > 6 converts into bounded golem quality, NEVER spawning a 2nd golem
           const excessCap = Math.max(0, summonCap - 6);
           const qualityScale = (1 + Math.min(0.72, excessCap * 0.12)) * unitScale;
-          world.companions.push({
-            uid: `golem_f${world.frame}`,
-            category: 'Undead',
-            role: 'golem',
-            summonCapCost: 6,
-            constructCapCost: 0,
-            state: 'ACTIVE',
-            life: Math.round(320 * qualityScale),
-            maxLife: Math.round(320 * qualityScale),
-            attackScalar: Math.round(50 * qualityScale),
-            actionIntervalFrames: 16,
-            nextActionFrame: world.frame + 6,
-            reviveEndFrame: null,
-            pos: { x: 1.5, y: 0 },
-          });
+          world.companions.push(
+            buildHeroSummonUnitV43(world, {
+              uid: `golem_f${world.frame}`,
+              category: 'Undead',
+              role: 'golem',
+              summonCapCost: 6,
+              unscaledMaxLife: Math.round(320 * qualityScale),
+              unscaledAttackScalar: Math.round(50 * qualityScale),
+              baseActionIntervalFrames: 16,
+              nextActionDelayFrames: 6,
+              pos: { x: 1.5, y: 0 },
+            }),
+          );
           return 'handled_instant';
         }
       } else {
@@ -125,22 +124,20 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const cost = role === 'skeleton_warrior' ? 1 : 2;
           const baseHp = role === 'skeleton_guard' ? 190 : 105;
           const baseAtk = role === 'skeleton_mage' ? 30 : 21;
-          world.companions.push({
-            uid: `${role}_f${world.frame}`,
-            category: 'Undead',
-            role,
-            summonCapCost: cost,
-            constructCapCost: 0,
-            state: 'ACTIVE',
-            life: Math.round(baseHp * unitScale),
-            maxLife: Math.round(baseHp * unitScale),
-            attackScalar: Math.round(baseAtk * unitScale),
-            attackElement: role === 'skeleton_mage' ? 'cold' : 'phys',
-            actionIntervalFrames: 14,
-            nextActionFrame: world.frame + 6,
-            reviveEndFrame: null,
-            pos: { x: 1, y: 0.5 },
-          });
+          world.companions.push(
+            buildHeroSummonUnitV43(world, {
+              uid: `${role}_f${world.frame}`,
+              category: 'Undead',
+              role,
+              summonCapCost: cost,
+              unscaledMaxLife: Math.round(baseHp * unitScale),
+              unscaledAttackScalar: Math.round(baseAtk * unitScale),
+              attackElement: role === 'skeleton_mage' ? 'cold' : 'phys',
+              baseActionIntervalFrames: 14,
+              nextActionDelayFrames: 6,
+              pos: { x: 1, y: 0.5 },
+            }),
+          );
           return 'handled_instant';
         }
       }
@@ -160,7 +157,10 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const [sacrificed] = world.companions.splice(idx, 1);
           world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 2);
           const tgt = world.enemies.find((e) => e.life > 0);
-          if (tgt) applySecondaryDamageV4(world, tgt, Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale), 'phys', [0, 0, 0, 0, 0, 0]);
+          if (tgt) {
+            const sacDmg = Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale * (world.hero.unitDamageMult || 1));
+            applySecondaryDamageV4(world, tgt, sacDmg, 'phys', world.hero.sourcePenetration);
+          }
           events.push({
             frame: world.frame,
             eventSeq: world.nextEventSeq++,

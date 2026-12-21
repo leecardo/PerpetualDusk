@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4.1 · Single-Source Main Holy Grail 144 Sanctuary Controller (`#view-grail`)
- * Directly renders V41LiveSession's domain-isolated 144-item Grail (72 Uniques + 54 Set Pieces + 18 MIs + ★T0).
+ * Directly renders V41LiveSession's domain-isolated 144-item Grail (88 Uniques + 54 Set Pieces + 18 MIs + ★T0).
  */
 
 import {
@@ -15,8 +15,14 @@ import {
 } from '../../core-sim';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { switchMainTab } from './eventRouter';
+import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import { getV41EquipmentIconUri, rarityBorderClassV41, renderV41IconBoxHtml } from './v41IconRenderer';
-import { escHtmlV41, formatPayloadLinesZhV41, rarityTextClassV41 } from './v41ItemFormatterZh';
+import {
+  escHtmlV41,
+  formatBaseHandednessTagZhV43,
+  formatPayloadLinesZhV41,
+  rarityTextClassV41,
+} from './v41ItemFormatterZh';
 import { dropText, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
@@ -29,6 +35,7 @@ const DIFF_LABELS_ZH: Readonly<Record<string, string>> = {
 
 function renderPinnedEntryDetailHtml(entry: UnifiedEndgameCatalogEntryV41, isFound: boolean): string {
   const base = FORMAL_CATALOG_V41.getBaseById(entry.baseId);
+  const handTag = formatBaseHandednessTagZhV43(base);
   const masteriesZh = entry.targetMasteries.map((m) => V41_MASTERY_LABELS_ZH[m] ?? m).join(' / ');
   const mechLines = formatPayloadLinesZhV41(entry.mechanismPayload);
   const setDef = entry.setId ? getThreePieceSetByIdV41(entry.setId) : null;
@@ -48,7 +55,7 @@ function renderPinnedEntryDetailHtml(entry: UnifiedEndgameCatalogEntryV41, isFou
             ${isFound ? '★ 已点亮 · ' : '◇ 未寻获 · '}${escHtmlV41(entry.label)}
           </div>
           <div class="text-[11px] text-[#b8a78c] mt-0.5">
-            ${escHtmlV41(RARITY_LABELS_ZH_V41[entry.rarity])} · 底材：${escHtmlV41(base?.label ?? entry.baseId)} · 最低掉落：${escHtmlV41(DIFF_LABELS_ZH[entry.minDifficulty] ?? entry.minDifficulty)}
+            ${escHtmlV41(RARITY_LABELS_ZH_V41[entry.rarity])} · 底材：${escHtmlV41(base?.label ?? entry.baseId)}${handTag ? `（${escHtmlV41(handTag)}）` : ''} · 最低掉落：${escHtmlV41(DIFF_LABELS_ZH[entry.minDifficulty] ?? entry.minDifficulty)}
           </div>
         </div>
       </div>
@@ -72,6 +79,42 @@ function renderPinnedEntryDetailHtml(entry: UnifiedEndgameCatalogEntryV41, isFou
     </div>`;
 }
 
+function syncGrailStatusBarPreservingSelectV43(
+  statusBar: HTMLElement,
+  curStatus: string,
+  curMastery: string,
+): void {
+  const stDefs = [
+    { id: 'all', label: '全部状态' },
+    { id: 'found', label: '★ 已点亮' },
+    { id: 'missing', label: '◇ 未寻获' },
+  ];
+  const masOpts =
+    `<option value="">全部 18 专精流派</option>` +
+    Object.entries(V41_MASTERY_LABELS_ZH)
+      .map(([k, v]) => `<option value="${escHtmlV41(k)}">${escHtmlV41(v)}</option>`)
+      .join('');
+
+  let sel = statusBar.querySelector('#selV41MainGrailMastery') as HTMLSelectElement | null;
+  if (!sel || statusBar.getAttribute('data-v43-grail-bar-mounted') !== '1') {
+    const stBtns = stDefs
+      .map((s) => `<button type="button" data-v41-grail-status="${s.id}" class="ruin-btn px-2.5 py-1 text-xs pd-touch-target">${s.label}</button>`)
+      .join('');
+    statusBar.innerHTML = `${stBtns}<select id="selV41MainGrailMastery" aria-label="按专精流派筛选圣杯" class="ml-1 px-2 py-1 rounded bg-[#120f0c] border border-[#4a3c2a] text-xs text-[#e4c99b]"></select>`;
+    statusBar.setAttribute('data-v43-grail-bar-mounted', '1');
+    sel = statusBar.querySelector('#selV41MainGrailMastery') as HTMLSelectElement | null;
+  }
+
+  for (const s of stDefs) {
+    const btn = statusBar.querySelector(`[data-v41-grail-status="${s.id}"]`) as HTMLElement | null;
+    if (btn) {
+      const on = curStatus === s.id;
+      btn.className = `${on ? 'ruin-btn-ember font-bold' : 'ruin-btn'} px-2.5 py-1 text-xs pd-touch-target`;
+    }
+  }
+  syncSelectOptionsPreservingOpenV43(sel, masOpts, curMastery, true);
+}
+
 export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boolean {
   const v41 = v41Opt ?? getActiveV41LiveSession();
   if (!v41 || typeof document === 'undefined') return false;
@@ -79,7 +122,7 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   const sess = v41.getSession();
   const sum = computeGrailProgressSummaryV41(sess.grail);
   const foundSet = new Set(sess.grail.discoveredCatalogIds);
-  const totalAll = sum.totalCatalogCount; // 144
+  const totalAll = sum.totalCatalogCount;
   const gotAll = sum.discoveredCount;
   const displayPct =
     totalAll <= 0 || gotAll <= 0 ? 0 : gotAll === totalAll ? 100 : Math.min(99, Math.floor((gotAll * 100) / totalAll));
@@ -178,22 +221,7 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
 
   const statusBar = document.getElementById('grailStatusFilterBar');
   if (statusBar) {
-    const stBtns = [
-      { id: 'all', label: '全部状态' },
-      { id: 'found', label: '★ 已点亮' },
-      { id: 'missing', label: '◇ 未寻获' },
-    ]
-      .map((s) => {
-        const on = curStatus === s.id;
-        return `<button type="button" data-v41-grail-status="${s.id}" class="${on ? 'ruin-btn-ember font-bold' : 'ruin-btn'} px-2.5 py-1 text-xs pd-touch-target">${s.label}</button>`;
-      })
-      .join('');
-    const masOpts =
-      `<option value="">全部 18 专精流派</option>` +
-      Object.entries(V41_MASTERY_LABELS_ZH)
-        .map(([k, v]) => `<option value="${escHtmlV41(k)}" ${curMastery === k ? 'selected' : ''}>${escHtmlV41(v)}</option>`)
-        .join('');
-    statusBar.innerHTML = `${stBtns}<select id="selV41MainGrailMastery" aria-label="按专精流派筛选圣杯" class="ml-1 px-2 py-1 rounded bg-[#120f0c] border border-[#4a3c2a] text-xs text-[#e4c99b]">${masOpts}</select>`;
+    syncGrailStatusBarPreservingSelectV43(statusBar, curStatus, curMastery);
   }
 
   const filtered = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((e) => {
@@ -203,9 +231,11 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
     if (curStatus === 'missing' && isFound) return false;
     if (curMastery && !e.targetMasteries.includes(curMastery)) return false;
     if (kw) {
-      const baseLbl = FORMAL_CATALOG_V41.getBaseById(e.baseId)?.label ?? '';
+      const base = FORMAL_CATALOG_V41.getBaseById(e.baseId);
+      const baseLbl = base?.label ?? '';
+      const handLbl = formatBaseHandednessTagZhV43(base);
       const masLbl = e.targetMasteries.map((m) => V41_MASTERY_LABELS_ZH[m] ?? m).join(' ');
-      const hay = searchText(`${e.label} ${baseLbl} ${masLbl} ${e.mechanismLabel} ${formatPayloadLinesZhV41(e.mechanismPayload).join(' ')} ${dropText(e.acquisitionSource)}`);
+      const hay = searchText(`${e.label} ${baseLbl} ${handLbl} ${masLbl} ${e.mechanismLabel} ${formatPayloadLinesZhV41(e.mechanismPayload).join(' ')} ${dropText(e.acquisitionSource)}`);
       if (!hay.includes(searchText(kw))) return false;
     }
     return true;
@@ -231,11 +261,12 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   if (grid) {
     grid.innerHTML =
       filtered.length === 0
-        ? '<div class="col-span-full p-6 text-center text-xs text-[#9c8d78]">当前筛选条件下暂无匹配藏品，可点击右上「重置筛选」查看全部 144 件终局典藏。</div>'
+        ? '<div class="col-span-full p-6 text-center text-xs text-[#9c8d78]">当前筛选条件下暂无匹配藏品，可点击右上「重置筛选」查看全部终局典藏。</div>'
         : filtered
             .map((e) => {
               const isFound = foundSet.has(e.catalogId);
               const base = FORMAL_CATALOG_V41.getBaseById(e.baseId);
+              const handTag = formatBaseHandednessTagZhV43(base);
               const masShort = e.targetMasteries.map((m) => V41_MASTERY_LABELS_ZH[m] ?? m).join(' / ');
               const cardCls = isFound
                 ? 'border-amber-500/75 bg-[#1d160f] hover:border-amber-400'
@@ -252,7 +283,7 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
                   <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(e.rarity)}">${gIcon}<span class="truncate">${isFound ? '★ ' : '◇ '}${escHtmlV41(e.label)}</span></span>
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-black/50 text-[#bda98a] shrink-0">${escHtmlV41(RARITY_LABELS_ZH_V41[e.rarity])}</span>
                 </div>
-                <div class="text-[11px] text-[#b4a389] truncate">${escHtmlV41(base?.label ?? e.baseId)} · ${escHtmlV41(DIFF_LABELS_ZH[e.minDifficulty] ?? e.minDifficulty)}</div>
+                <div class="text-[11px] text-[#b4a389] truncate">${escHtmlV41(base?.label ?? e.baseId)}${handTag ? ` · ${escHtmlV41(handTag)}` : ''} · ${escHtmlV41(DIFF_LABELS_ZH[e.minDifficulty] ?? e.minDifficulty)}</div>
                 <div class="text-[11px] text-amber-200/90 line-clamp-2">${escHtmlV41(formatPayloadLinesZhV41(e.mechanismPayload).join(' · '))}</div>
                 <div class="text-[10px] text-[#8f7f68] truncate">${escHtmlV41(masShort)}</div>
                 <div class="text-[10px] text-stone-400 truncate">掉落：${escHtmlV41(dropText(e.acquisitionSource))}</div>

@@ -79,8 +79,9 @@ export function applySecondaryDamageV4(
 }
 
 export function accumulateChill(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, coldDamage: number): void {
-  if (coldDamage <= 0 || !w.hero.combatEffects) return;
-  enemy.chillProgress = (enemy.chillProgress ?? 0) + 20 * (1 + w.hero.combatEffects.chillBuildUpPct / 100);
+  if (coldDamage <= 0) return;
+  const buildUpPct = w.hero.combatEffects?.chillBuildUpPct ?? 0;
+  enemy.chillProgress = (enemy.chillProgress ?? 0) + 20 * (1 + buildUpPct / 100);
   if (enemy.chillProgress >= 100) {
     enemy.chillProgress -= 100;
     enemy.chilledUntil = w.frame + 25;
@@ -250,7 +251,10 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
       let current: AilmentInstanceV4 | null = ail;
       while (current && progress >= 5) {
         const step = stepAilmentFiveFramesV4(current);
-        applySecondaryDamageV4(w, enemy, step.tickDamage * (1 + (gear?.ailmentMagnitudePct ?? 0) / 100), current.element);
+        const elemIdx = ELEMENT_INDEX_V4[current.element];
+        const elemDotMult = 1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.60;
+        const magMult = 1 + (gear?.ailmentMagnitudePct ?? 0) / 100;
+        applySecondaryDamageV4(w, enemy, step.tickDamage * magMult * elemDotMult, current.element, w.hero.sourcePenetration);
         current = step.nextInstance;
         progress -= 5;
       }

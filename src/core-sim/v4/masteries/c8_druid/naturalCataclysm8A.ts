@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4 · Vertical Prototype 4: 8A 自然灾变 (Natural Cataclysm)
- * - Branch L ('8a_L_gale_roam'): Multi-field wind/storm limit (up to 3 concurrent fields)
+ * - Branch L ('8a_L_gale_roam'): Multi-field wind(cold)/volcano(fire) limit (up to 3 concurrent fields with wind+fire overlap)
  * - Branch R ('8a_R_caldera_focus'): Single high-quality caldera field (max 1, 2.25x scalar) + lossy early detonation
  * - T ('8a_storm_eye'): Reposition active field to current target WITHOUT resetting endFrame or nextTickFrame
  * - Single add-less boss progression without requiring add kills
@@ -56,8 +56,14 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
-    // 3. Build up to field limit
+    // 3. Build up to field limit (Branch L ensures both cold tornado & fire volcano coexist for wind-fire overlap!)
     if (activeFields.length < maxFields) {
+      if (pools.activeBranch !== 'R') {
+        const hasColdWind = activeFields.some((f) => f.element === 'cold');
+        const hasFireVolcano = activeFields.some((f) => f.element === 'fire');
+        if (!hasColdWind && isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
+        if (!hasFireVolcano && isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
+      }
       if (isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
       if (isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
     }
@@ -95,14 +101,20 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
     if (slot === 'Q' || (slot === 'P' && activeFields.length < (isCalderaR ? 1 : 3))) {
+      const baseSlotRoute = slot === 'Q' ? 1.45 : 1.0;
+      const routeScale = Math.max(0.1, (draft.routeMultiplier || baseSlotRoute) / baseSlotRoute);
       if (isCalderaR && slot === 'Q' && activeFields.length === 1) {
-        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog) * uBoost;
+        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog) * uBoost * routeScale;
         applyCalderaDetonationSplash(world, target, detDmg);
       }
       const maxGroup = isCalderaR ? 1 : 3;
+      const elem = slot === 'Q' ? 'fire' : 'cold';
+      const elemIdx = slot === 'Q' ? 1 : 2;
+      const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
+      const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
       const slotLvl = slot === 'Q' ? pools.effectiveSlotLevels.Q : pools.effectiveSlotLevels.P;
       const scaledCore = isCalderaR ? (42 + world.build.level * 1.6 + slotLvl * 4.2) : (22 + world.build.level * 0.9 + slotLvl * 2.5);
-      const baseScalar = scaledCore * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost;
+      const baseScalar = (scaledCore + elemFlat * 0.65) * elemInc * routeScale * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost;
       spawnOrMaintainPersistentObjectV4(
         world.persistentObjects,
         {
@@ -117,11 +129,12 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           nextTickFrame: world.frame + 15,
           maxCountGroup: '8a_cataclysm_fields',
           maxGroupInstances: maxGroup,
-          element: slot === 'Q' ? 'fire' : 'phys',
+          element: elem,
           basePulseScalar: baseScalar,
           radius: 4.5,
           remainingCharges: null,
           terminationReason: null,
+          sourcePenetration: world.hero.sourcePenetration,
         },
         false,
         world.terminationsLog,

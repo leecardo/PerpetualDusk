@@ -72,7 +72,8 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const elemIdx = isMineR ? 1 : 3;
       const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
       const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
-      const baseScalar = (26 + world.build.level * 1.5 + pools.effectiveSlotLevels.P * 4.4 + (isMineR ? 8 : 0) + elemFlat * 0.65) * elemInc * awkMult * uBoost;
+      const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
+      const baseScalar = (26 + world.build.level * 1.5 + pools.effectiveSlotLevels.P * 4.4 + (isMineR ? 8 : 0) + elemFlat * 0.65) * elemInc * routeScale * awkMult * uBoost;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
@@ -105,10 +106,11 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
       let blastTotal = 0;
       const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
+      const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.45) / 1.45);
       for (const m of mines) {
-        blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale;
+        blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale * routeScale;
       }
-      applySecondaryDamageV4(world, target, blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)), 'fire');
+      applySecondaryDamageV4(world, target, blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)), 'fire', world.hero.sourcePenetration);
       return 'handled_instant';
     }
     if (slot === 'Q' && !isMineR) {

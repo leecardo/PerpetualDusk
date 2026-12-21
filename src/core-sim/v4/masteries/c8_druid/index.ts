@@ -23,9 +23,9 @@ export const C8_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     classId: 'c8_druid',
     label: '自然灾变',
     slots: {
-      P: makeSlotSpec('8a_tornado', 'P', '龙卷风径', 'S', 'phys', 'cast_fcr', 14, 0, 7, ["spell","nature","wind","persistent_field"]),
+      P: makeSlotSpec('8a_tornado', 'P', '龙卷风径', 'S', 'cold', 'cast_fcr', 14, 0, 7, ["spell","nature","wind","cold","persistent_field"]),
       Q: makeSlotSpec('8a_volcano', 'Q', '火山地裂', 'S', 'fire', 'cast_fcr', 16, 0, 20, ["spell","nature","fire","persistent_field"]),
-      T: makeSlotSpec('8a_storm_eye', 'T', '风眼迁移', 'S', 'phys', 'active_cooldown', 10, 100, 8, ["spell","nature","reposition","tactical"]),
+      T: makeSlotSpec('8a_storm_eye', 'T', '风眼迁移', 'S', 'cold', 'active_cooldown', 10, 100, 8, ["spell","nature","reposition","tactical"]),
       U: makeSlotSpec('8a_cataclysm_keep', 'U', '灾变维持', 'S', 'fire', 'field_or_hammer_period', 15, 75, 10, ["spell","nature","field_upkeep"]),
     },
     branches: [
