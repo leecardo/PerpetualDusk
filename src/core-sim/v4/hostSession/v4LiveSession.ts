@@ -68,11 +68,11 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
     (p) => p.primaryClassId === 'c1_elementalist' && p.secondaryClassId === 'c3_astromancer',
   )!;
   return {
-    level: 36,
-    normalMilestonesCleared: 2,
+    level: 33,
+    normalMilestonesCleared: 5,
     primaryClassId: 'c1_elementalist',
     primaryMasteryId: '1A',
-    primaryPoints: { P: 8, Q: 8, T: 4, U: 4 },
+    primaryPoints: { P: 14, Q: 14, T: 4, U: 4 },
     branchChoice: 'L',
     secondary: {
       kind: 'dual_class',

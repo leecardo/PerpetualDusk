@@ -153,8 +153,10 @@ function eligibleAffixIdsAtAlvl(mod, category, alvl) {
 }
 
 function verifySchemaAndFormatting(mod) {
-  assert.equal(mod.ALL_86_AFFIX_FAMILIES_V41.length, 86);
-  assert.equal(mod.ALL_64_AFFIX_FAMILIES_V41.length, 86);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 94);
+  assert.equal(mod.ALL_AFFIX_FAMILIES_V43.length, 94);
+  assert.equal(mod.ALL_86_AFFIX_FAMILIES_V41.length, 94);
+  assert.equal(mod.ALL_64_AFFIX_FAMILIES_V41.length, 94);
   const schema = mod.auditM1CatalogSchemaV41();
   assert.equal(schema.ok, true, schema.errors.join('; '));
 
@@ -368,7 +370,7 @@ async function main() {
     verifyChaseConversionMaxResAndSustain(mod);
     verifyEconomyAndWorkshopW01(mod);
     console.log(
-      '[V4.1 Phase-2 Affixes Gate GREEN] 86 Stratified Affixes + alvl(12 vs 54) Gating + Caster/Chase/Sustain/5-Elem Claw/Summon/Phys->Magic/MaxRes + W01 Craft Non-Arbitrage + Zh Tooltips ALL PASSED.',
+      '[V4.1 Phase-2 Affixes Gate GREEN] 94 Stratified Affixes + alvl(12 vs 54) Gating + Caster/Chase/Sustain/5-Elem Claw/Summon/Phys->Magic/MaxRes + W01 Craft Non-Arbitrage + Zh Tooltips ALL PASSED.',
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

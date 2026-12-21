@@ -77,7 +77,8 @@ function testCatalogSchemaAndTierScaling(mod) {
   assert.equal(V41_WEAPON_AND_OFFHAND_BASES_54.length, 54);
   assert.equal(V41_ARMOR_AND_JEWELRY_BASES_36.length, 36);
   assert.equal(ALL_90_ITEM_BASES_V41.length, 90);
-  assert.equal(ALL_64_AFFIX_FAMILIES_V41.length, 86);
+  assert.equal(ALL_64_AFFIX_FAMILIES_V41.length, mod.EXPECTED_AFFIX_FAMILY_COUNT);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 94);
 
   const normBases = ALL_90_ITEM_BASES_V41.filter((b) => b.tier === 'normal');
   assert.equal(normBases.length, 30);
@@ -459,7 +460,7 @@ async function main() {
     testFourDifficultyLootAndSoftPity(mod);
     await testCasPersistenceAndWatermarkReload(mod);
     console.log(
-      `[V4.1 M1 Gate GREEN] Hygiene (${hygiene.checkedFiles} files) + 90 Formal 3-Tier Bases + 86 Scoped Affixes + W/S/B/K/C Isolation + 36/36 Normal Routes (180/180 Bosses) + 1000-Roll 4-Diff Loot / ★T0 / Soft Pity / CAS Watermark ALL PASSED.`,
+      `[V4.1 M1 Gate GREEN] Hygiene (${hygiene.checkedFiles} files) + 90 Formal 3-Tier Bases + 94 Scoped Affixes + W/S/B/K/C Isolation + 36/36 Normal Routes (180/180 Bosses) + 1000-Roll 4-Diff Loot / ★T0 / Soft Pity / CAS Watermark ALL PASSED.`,
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

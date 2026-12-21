@@ -1,3 +1,23 @@
+## [v4.3.0.7] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .7：随机词缀池 86 -> 94 族扩容、中文图鉴/锻造/评估器联动及旧存档/指纹/随机流兼容版）
+
+- **正式随机词缀池由 `86` 族扩容至 `94` 族（`V4.3-M10` Part 1 / `V-01`）**：
+  - 在 `affixesPhysicalAndAilmentV43.ts` 正式实装 8 个新随机词缀家族并注册入 `ALL_AFFIX_FAMILIES_V43`（同步导出 `EXPECTED_AFFIX_FAMILY_COUNT = EXPECTED_AFFIX_FAMILY_COUNT_V43 = 94`，并保留 `ALL_86_AFFIX_FAMILIES_V41`、`ALL_AFFIX_FAMILIES_V41` 与 `ALL_64_AFFIX_FAMILIES_V41` 向后兼容别名）：
+    1. `v43_aff_phys_global_inc`（`破军之` · 全局物理增伤% · 前缀 · `mtx_caster_inc` · `12%~18%` → `46%~58%` · 全部 `W` 兵刃/盾牌/战靴/重盔/项链 · 支持苦痛 `★T0`）；
+    2. `v43_aff_pen_phys`（`裂甲之` · 本源物理穿透 · 前缀 · `mtx_pen_phys` · `3~4` → `13~15` · 全部 `W` 兵刃/战靴/重盔/手套/项链 · 支持苦痛 `★T0`）；
+    3. `v43_aff_ailment_mag`（`蚀骨之` · 持续异常强度% · 后缀 · `mtx_ailment_mag` · `8%~12%` → `28%~36%` · 法器 `S`/匕首/爪/战斧/手套/腰带/项链 · 支持苦痛 `★T0`）；
+    4. `v43_aff_dot_faster_tick`（`催命之` · 毒素跳伤加速% · 后缀 · `mtx_poison_tick` · `6%~9%` → `22%~28%` · 法器 `S`/匕首/爪/手套/戒指/项链 · 支持苦痛 `★T0`）；
+    5. `v43_aff_max_magic_res`（`秘穹圣护` · 秘法最大抗性上限 · 后缀 · `mtx_max_res_magic` · `+1%` → `+5%` · 胸甲/盾牌/灵冠/腰带/项链）；
+    6. `v43_aff_loop_slot_t_focus`（`奇谋专精` · 主槽 `T` 技能软加成 · 前缀 · `mtx_slot_t` · `+1` → `+2` · 战靴/腰带/盾牌/戒指）；
+    7. `v43_aff_loop_slot_u_focus`（`奥义专精` · 主槽 `U` 技能软加成 · 前缀 · `mtx_slot_u` · `+1` → `+2` · 胸甲/重盔/灵冠/项链）；
+    8. `v43_aff_ranged_ballistic`（`贯星之` · 投射物速度% · 后缀 · `mtx_proj_speed` · `8%~12%` → `25%~32%` · 弓/重弩/手弩/箭袋/投掷兵刃/手套 · 支持苦痛 `★T0`）。
+- **圣典图鉴、装备悬浮窗、秘法过量抗性投影与智能穿戴评估器全链路对齐**：
+  - `playerCatalog.ts`、`combatEffectsV41.ts` 与 `V41SanctuaryPanels.tsx`（`装备词缀词条 (94族)`）补齐 94 族 T1～T5 区间效果预览、自然同义词检索（`持续异常强度`、`跳伤加速`、`飞行速度` 等）与浮点显示精度规整。
+  - `v41CarrierAndSoftCurveProjectionV43.ts` 与 `shellLiveDefenseAndPotionsV4.ts` 补齐 `uncapped_magic_resist` 过量抗性缓冲投影，与四系元素最大抗性上限在降抗诅咒/审判光环下保持 100% 对称。
+  - `equipmentEvaluationV41.ts`（`measureLoadoutBenefitV41`）接入投射物速度、持续异常强度、毒素跳速及秘法承伤权重，对口流派智能推荐与提升箭头准确识别新词缀收益，非对口流派保持 `0` 虚高膨胀。
+- **旧存档、整档码、`offlineBuildFingerprintV42` 与缺省掉落随机流抽取次数 100% 不变性门禁 + 远端部署 `audit:v4-release` 修复**：
+  - 新增 `scripts/v43/test_v43_07_affix_catalog_94.mjs`，并同步对齐 4 处历史词缀计数回归套件断言至 `94`。
+  - 修复 `v4.3.0.6` 中 `v4LiveSession.ts`（`createDefaultStarterBuild`）默认起始构建被误改为 `Lv.36 / normalMilestonesCleared=2`（副系可用上限 `14 < 已投 16`）触发 `SECONDARY_EXCEEDS_CURRENT_LEVEL_BUDGET` 导致远端部署钩子 `npm run audit:v4-release`（`audit_v4_p5_release.mjs:132`）报错 `illegal !== runnable` 的问题（恢复为 `Lv.33 / normalMilestonesCleared=5 / primaryPoints={14,14,4,4}`），并将 `audit_v4_p5_release.mjs` 及 7 项独立 V4.1/V4.2 纯 Node 确定性门禁全部并入 `run_gates_v43.mjs`（`verify:core` 现覆盖全量 55 项纯 Node 套件）。
+
 ## [v4.3.0.6] - 2026-12-21（V4.3 Phase 2 集成分片 .6：内核单源四维属性/攻击双吸合龙、8B 兽爪双曲压缩与 80% 暴击面板 1:1 零误差对齐及 V4.2 秘境检查点向后兼容版）
 
 - **装备与圣物四维属性（`finalPermStats` / `permGear`）进攻增伤与副系转化全链路贯通（`V4.3-M09` / `I-05`）**：

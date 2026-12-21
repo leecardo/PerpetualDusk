@@ -34,6 +34,7 @@ const V4_CORE_SUITES = [
   'scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs',
   'scripts/v4/test_p4b_full_300_card_matrix.mjs',
   'scripts/v4/test_v4_roadmap_05_regression.mjs',
+  'scripts/v4/audit_v4_p5_release.mjs',
 ];
 
 const V41_CORE_SUITES = [
@@ -52,6 +53,10 @@ const V41_CORE_SUITES = [
   'scripts/v41/test_v41_offline_claim_safety.mjs',
   'scripts/v41/test_v41_full_ui_integrity.mjs',
   'scripts/v41/test_v41_e2e_flow_mastery_ui_regression.mjs',
+  'scripts/v41/live_build_regression.mjs',
+  'scripts/v41/test_equipment_quality_and_capacity.mjs',
+  'scripts/v41/test_v41_mastery_numbers.mjs',
+  'scripts/v41/test_v41_starter_smart_wear.mjs',
 ];
 
 const V42_CORE_SUITES = [
@@ -69,6 +74,9 @@ const V42_CORE_SUITES = [
   'scripts/v42/test_v42_13_bundle_archive.mjs',
   'scripts/v42/test_v42_15_live_integration.mjs',
   'scripts/v42/test_v42_16_release_candidate.mjs',
+  'scripts/v42/test_archery_equipment_fixes.mjs',
+  'scripts/v42/test_inventory_capacity_fixes.mjs',
+  'scripts/v42/test_shield_swap_and_attr_alignment.mjs',
 ];
 
 const STATISTICAL_SUITES = [
@@ -394,7 +402,7 @@ async function main() {
     console.log(`[V4.3 verify:core] Running tsc --noEmit + ${coreSuites.length} deterministic suites across ${workers} worker(s)...`);
     await Promise.all([
       runTscNoEmitAsync(),
-      runPool(coreSuites, workers),
+      runPool(coreSuites, workers, { PD_NO_TRACKED_REPORT_WRITE: '1' }),
     ]);
     const afterDigest = computeWorkspaceTrackedDigest();
     assert.equal(afterDigest, beforeDigest, 'verify:core violated zero-write rule on tracked src/scripts/docs files');

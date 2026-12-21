@@ -14,6 +14,7 @@ import {
 } from './affixesLocalAndCoreV41.js';
 import { V41_AFFIXES_PROGRESSION_AND_CHASE_22 } from './affixesProgressionAndChaseV41.js';
 import {
+  EXPECTED_AFFIX_FAMILY_COUNT,
   EXPECTED_AFFIX_FAMILY_COUNT_V43,
   SKILL_1_TO_2_V43,
   SKILL_1_TO_3_V43,
@@ -22,7 +23,7 @@ import {
   validateFormalItemAndAffixCatalogV43,
 } from './affixesPhysicalAndAilmentV43.js';
 
-export { EXPECTED_AFFIX_FAMILY_COUNT_V43, V43_AFFIXES_PHYSICAL_AND_AILMENT };
+export { EXPECTED_AFFIX_FAMILY_COUNT, EXPECTED_AFFIX_FAMILY_COUNT_V43, V43_AFFIXES_PHYSICAL_AND_AILMENT };
 
 export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[] = Object.freeze([
   // === 33..35: Claw Body C Special Domain (claw_body_special) ===

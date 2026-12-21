@@ -137,7 +137,7 @@ function buildHeroDefenseInputV42(st: any, branchDr = 0): HeroStatusDefenseInput
         st.uncapped_cold_resist ?? res[2] ?? 0,
         st.uncapped_lightning_resist ?? res[3] ?? 0,
         st.uncapped_poison_resist ?? res[4] ?? 0,
-        st.magic_resist ?? res[5] ?? 0,
+        st.uncapped_magic_resist ?? st.magic_resist ?? res[5] ?? 0,
       ]
     : [res[0] ?? 0, res[1] ?? 0, res[2] ?? 0, res[3] ?? 0, res[4] ?? 0, res[5] ?? 0];
   const maxResCaps: Vec6 = [

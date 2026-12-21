@@ -23,7 +23,7 @@ export function readCombatEffectsV41(p: EquipmentStatPayloadV41, into = {} as Co
 export function combatEffectLinesV41(p: EquipmentStatPayloadV41): string[] {
   const values = readCombatEffectsV41(p);
   return keys.filter(k => values[k]).map(k => {
-    const n = k === 'fieldAndConstructInc' ? Math.round(values[k] * 100) : values[k];
+    const n = k === 'fieldAndConstructInc' ? Math.round(values[k] * 100) : Number(values[k].toFixed(1));
     return `${EFFECT_LABELS_V41[k]} +${n}${k === 'onBlockHealFlat' ? '' : '%'}`;
   });
 }

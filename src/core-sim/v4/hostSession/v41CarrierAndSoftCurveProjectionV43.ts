@@ -134,6 +134,7 @@ export function projectAttributesAndResistancesV41(
   st.uncapped_cold_resist = uncapC;
   st.uncapped_lightning_resist = uncapL;
   st.uncapped_poison_resist = uncapP;
+  st.uncapped_magic_resist = uncapM;
   st.fire_resist = Math.max(-100, Math.min(st.max_fire_resist_cap, uncapF));
   st.cold_resist = Math.max(-100, Math.min(st.max_cold_resist_cap, uncapC));
   st.lightning_resist = Math.max(-100, Math.min(st.max_lightning_resist_cap, uncapL));

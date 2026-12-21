@@ -48,6 +48,19 @@ export function simulateEquipmentSwapV41(
   return { nextEquipped, displacedExtraSlot };
 }
 
+function combatEffectSkillRateV43(
+  build: CharacterBuildSpecV4,
+  skill: { readonly components: readonly { readonly tags: readonly string[]; readonly nativeElement: string }[] },
+  snap: CompiledLoadoutSnapshotV41,
+): number {
+  const fx = snap.combatEffects;
+  const hasProj = skill.components.some((c) => c.tags.includes('projectile')) || build.primaryMasteryId === '7A' || build.primaryMasteryId === '7B';
+  const hasPoison = skill.components.some((c) => c.nativeElement === 'poison') || build.primaryMasteryId === '2B' || build.primaryMasteryId === '6A';
+  const hasAil = hasPoison || skill.components.some((c) => c.nativeElement === 'fire')
+    || build.primaryMasteryId === '4A' || build.primaryMasteryId === '4B' || build.primaryMasteryId === '1B';
+  return (hasProj ? fx.projectileSpeedPct * 0.002 : 0) + (hasAil ? fx.ailmentMagnitudePct * 0.0025 : 0) + (hasPoison ? fx.poisonFasterTickPct * 0.0025 : 0);
+}
+
 export function measureLoadoutBenefitV41(session: V41SessionState, snap: CompiledLoadoutSnapshotV41): LoadoutBenefitV41 {
   const build = session.build;
   const isSummoner = build.primaryMasteryId === '2A' || build.primaryMasteryId === '8C';
@@ -104,11 +117,11 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     const sustain = manaDemand > 0 ? Math.min(1, manaRecover / manaDemand) : 1;
     const subBpRate = 1 + (kind === 'S' ? snap.globalFcrPct * 0.002 : snap.globalIasPct * 0.002)
       + (skill.timeDomain === 'construct_deploy' ? snap.deploySpeedPct * 0.0025 : 0)
-      + snap.manaReservationEfficiency * 0.08;
+      + snap.manaReservationEfficiency * 0.08 + combatEffectSkillRateV43(build, skill, snap);
     damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * subBpRate * 25 / cycle * sustain;
   }
   const penalty = session.difficulty === 'torment' ? 120 : session.difficulty === 'hell' ? 100 : session.difficulty === 'nightmare' ? 40 : 0;
-  const incoming: Vec6 = [40, 15, 15, 15, 15, 0];
+  const incoming: Vec6 = [40, 14, 14, 14, 14, 4];
   const mitigated = resolveResistancesAndArmorV4({ preMitByElement: incoming, attackerLevel: build.level,
     target: { isMonster: false, resistances: [snap.uncappedResistances[0], snap.uncappedResistances[1] - penalty,
       snap.uncappedResistances[2] - penalty, snap.uncappedResistances[3] - penalty,

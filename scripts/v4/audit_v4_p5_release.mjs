@@ -231,7 +231,11 @@ async function main() {
     performance: perf,
     extremeConcurrencySoak: soak,
   };
-  fs.writeFileSync(path.join(ROOT, 'docs/v4/P5_RELEASE_AUDIT.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  const auditOutPath = process.env.PD_NO_TRACKED_REPORT_WRITE === '1'
+    ? path.join(ROOT, 'reports/P5_RELEASE_AUDIT.json')
+    : path.join(ROOT, 'docs/v4/P5_RELEASE_AUDIT.json');
+  fs.mkdirSync(path.dirname(auditOutPath), { recursive: true });
+  fs.writeFileSync(auditOutPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
   console.log('[P5 + v3.1 Release Gate ALL GREEN] blockersCount = 0 -> docs/v4/P5_RELEASE_AUDIT.json archived.');
 }
 

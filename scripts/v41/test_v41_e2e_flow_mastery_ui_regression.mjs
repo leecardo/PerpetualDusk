@@ -394,12 +394,12 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
   const satchelTxt = doc.getElementById('charmMatrixCard').textContent;
   assert.ok(satchelTxt.includes('主专精技能等级 +1') && satchelTxt.includes('寻获率 +14%'));
 
-  // 7) 160 Grail & 88/86/24 Bidirectional Codex UI checks
+  // 7) 160 Grail & 88/94/24 Bidirectional Codex UI checks
   await nav.querySelector(`[${attr}="grail"]`).click();
   assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160') && doc.getElementById('grailNextTargetHint').textContent.includes('/88'));
   await nav.querySelector(`[${attr}="codex"]`).click();
   assert.equal(CoreSim.queryCodexEntriesV41({ section: 'unique' }).length, 88);
-  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 86);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 94);
   assert.equal(CoreSim.queryCodexEntriesV41({ section: 'relic' }).length, 24);
   assertCleanDom(doc.body, `${width}:final-sweep`);
 }
@@ -482,7 +482,7 @@ async function main() {
   await runViewportRegression(1280, 800, true);
   await runViewportRegression(390, 844, false);
   console.log(
-    '[V4.1 Full Flow / 18-Mastery / Dual-Viewport UI Regression GREEN] 18/18 Masteries Live Combat + Stash-to-Merc 4-Slot & Quiver Auto-Unload + Unmet-Req Guard + 24-Relic Satchel Matrix + 160 Grail & 88/86/24 Codex + Desktop 1280px & Mobile 390px Zero-Leak ALL PASSED!',
+    '[V4.1 Full Flow / 18-Mastery / Dual-Viewport UI Regression GREEN] 18/18 Masteries Live Combat + Stash-to-Merc 4-Slot & Quiver Auto-Unload + Unmet-Req Guard + 24-Relic Satchel Matrix + 160 Grail & 88/94/24 Codex + Desktop 1280px & Mobile 390px Zero-Leak ALL PASSED!',
   );
 }
 

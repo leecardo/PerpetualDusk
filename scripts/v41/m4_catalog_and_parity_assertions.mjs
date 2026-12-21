@@ -212,6 +212,8 @@ export function assertGrailAndBidirectionalCodexQueries(mod) {
 
   assert.equal(queryCodexEntriesV41({ section: 'runeword', actionBaseKind: 'B' }).length, 5);
   assert.equal(queryCodexEntriesV41({ section: 'runeword', actionBaseKind: 'K' }).length, 4);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 94);
+  assert.equal(queryCodexEntriesV41({ section: 'affix' }).length, mod.EXPECTED_AFFIX_FAMILY_COUNT);
   assert.equal(queryCodexEntriesV41({ section: 'relic', keyword: '破免' }).length, 6);
 
   const grailNormal = computeGrailProgressSummaryV41({

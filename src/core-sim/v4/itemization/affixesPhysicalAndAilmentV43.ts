@@ -1,12 +1,26 @@
 /**
- * PerpetualDusk V4.3 · Physical, Ailment, Max-Res & T/U Slot Affix Extension Slot
+ * PerpetualDusk V4.3 · Physical, Ailment, Max-Res & T/U Slot Affix Extension Catalog (87..94)
  * and Formal Base + Affix Catalog Schema Validator (Pure Zero-DOM).
- * Created in Phase 0 (v4.3.0.1) to drop affixesMasteryAndConvV41 <= 21.5 KB
- * while reserving the 86 -> 94 affix expansion container for v4.3.0.7.
+ * Expands formal random affix pool from 86 -> 94 families (`V-01` / `V4.3-M10` Part 1):
+ *   87. `v43_aff_phys_global_inc`    — 破军之（全局物理增伤%）
+ *   88. `v43_aff_pen_phys`           — 裂甲之（本源物理穿透）
+ *   89. `v43_aff_ailment_mag`        — 蚀骨之（持续异常强度%）
+ *   90. `v43_aff_dot_faster_tick`    — 催命之（毒素跳伤加速%）
+ *   91. `v43_aff_max_magic_res`      — 秘穹圣护（秘法最大抗性上限）
+ *   92. `v43_aff_loop_slot_t_focus`  — 奇谋专精（主槽 T 技能软加成）
+ *   93. `v43_aff_loop_slot_u_focus`  — 奥义专精（主槽 U 技能软加成）
+ *   94. `v43_aff_ranged_ballistic`   — 贯星之（投射物速度%）
  */
 
 import type { AffixScopeV41 } from '../contracts/index.js';
-import type { AffixFamilyDefinitionV41, FiveTierScalarRangesV41 } from './affixesLocalAndCoreV41.js';
+import {
+  CATS_BOOT_K,
+  CATS_CASTER_S,
+  CATS_SHIELD_B,
+  CATS_WEAPON_W,
+  type AffixFamilyDefinitionV41,
+  type FiveTierScalarRangesV41,
+} from './affixesLocalAndCoreV41.js';
 import { ALL_90_ITEM_BASES_V41 } from './basesArmorJewelryV41.js';
 import { assertNoTestFixturesInFormalListV41 } from './m0FixturesV41.js';
 
@@ -32,11 +46,134 @@ export function mkAdvAffixV43(
 }
 
 /**
- * Reserved V4.3 affix extension slice (0 families in Phase 0 pure refactor; populated to 8 families in v4.3.0.7).
+ * V4.3 Phase 3 Batch B (`v4.3.0.7`) — 8 formal random affix families (87..94) closing physical `%inc`/penetration,
+ * DoT ailment magnitude & poison tick speed, arcane max resistance cap, T/U slot soft focus, and projectile ballistics.
  */
-export const V43_AFFIXES_PHYSICAL_AND_AILMENT: readonly AffixFamilyDefinitionV41[] = Object.freeze([]);
+export const V43_AFFIXES_PHYSICAL_AND_AILMENT: readonly AffixFamilyDefinitionV41[] = Object.freeze([
+  mkAdvAffixV43({
+    affixId: 'v43_aff_phys_global_inc',
+    label: '破军之（全局物理增伤%）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_caster_inc',
+    scope: 'global_character',
+    allowedCategories: [...CATS_WEAPON_W, ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'amulet'],
+    tierReqLevels: [24, 36, 48, 60, 72],
+    spawnWeight: 90,
+    tierRanges: [[0.12, 0.18], [0.19, 0.26], [0.27, 0.35], [0.36, 0.45], [0.46, 0.58]],
+    unitKind: 'ratio',
+    precisionDecimals: 4,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => ({ globalIncByElement: [v, 0, 0, 0, 0, 0] }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_pen_phys',
+    label: '裂甲之（本源物理穿透）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_pen_phys',
+    scope: 'conversion_and_pen',
+    allowedCategories: [...CATS_WEAPON_W, ...CATS_BOOT_K, 'heavy_helm', 'gloves', 'amulet'],
+    tierReqLevels: [24, 38, 52, 64, 76],
+    spawnWeight: 50,
+    tierRanges: [[3, 4], [5, 6], [7, 9], [10, 12], [13, 15]],
+    unitKind: 'int',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => ({ sourcePenetration: [Math.round(v), 0, 0, 0, 0, 0] }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_ailment_mag',
+    label: '蚀骨之（持续异常强度%）',
+    slotType: 'suffix',
+    mutexGroup: 'mtx_ailment_mag',
+    scope: 'mastery_loop',
+    allowedCategories: [...CATS_CASTER_S, 'dagger', 'claw', 'one_hand_axe', 'gloves', 'belt', 'amulet'],
+    tierReqLevels: [16, 30, 44, 58, 72],
+    spawnWeight: 75,
+    tierRanges: [[8, 12], [13, 17], [18, 22], [23, 27], [28, 36]],
+    unitKind: 'pct_points',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => ({ ailmentMagnitudePct: Math.round(v) }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_dot_faster_tick',
+    label: '催命之（毒素跳伤加速%）',
+    slotType: 'suffix',
+    mutexGroup: 'mtx_poison_tick',
+    scope: 'mastery_loop',
+    allowedCategories: [...CATS_CASTER_S, 'dagger', 'claw', 'gloves', 'ring', 'amulet'],
+    tierReqLevels: [18, 32, 46, 60, 74],
+    spawnWeight: 70,
+    tierRanges: [[6, 9], [10, 13], [14, 17], [18, 21], [22, 28]],
+    unitKind: 'pct_points',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => ({ poisonFasterTickPct: Math.round(v) }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_max_magic_res',
+    label: '秘穹圣护（秘法最大抗性上限）',
+    slotType: 'suffix',
+    mutexGroup: 'mtx_max_res_magic',
+    scope: 'conversion_and_pen',
+    allowedCategories: ['body_armor', ...CATS_SHIELD_B, 'spirit_crown', 'belt', 'amulet'],
+    tierReqLevels: [28, 42, 56, 68, 78],
+    spawnWeight: 45,
+    tierRanges: [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]],
+    unitKind: 'int',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: false,
+    buildPayload: (v) => ({ maxResBonus: [0, 0, 0, 0, 0, Math.round(v)] }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_loop_slot_t_focus',
+    label: '奇谋专精（主槽 T 技能软加成）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_slot_t',
+    scope: 'soft_skill_bonus',
+    allowedCategories: [...CATS_BOOT_K, 'belt', ...CATS_SHIELD_B, 'ring'],
+    tierReqLevels: [18, 32, 48, 62, 74],
+    spawnWeight: 55,
+    tierRanges: SKILL_1_TO_2_V43,
+    unitKind: 'int',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: false,
+    buildPayload: (v) => ({ primarySlotSkills: { T: Math.round(v) } }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_loop_slot_u_focus',
+    label: '奥义专精（主槽 U 技能软加成）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_slot_u',
+    scope: 'soft_skill_bonus',
+    allowedCategories: ['body_armor', 'heavy_helm', 'spirit_crown', 'amulet'],
+    tierReqLevels: [18, 32, 48, 62, 74],
+    spawnWeight: 55,
+    tierRanges: SKILL_1_TO_2_V43,
+    unitKind: 'int',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: false,
+    buildPayload: (v) => ({ primarySlotSkills: { U: Math.round(v) } }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_ranged_ballistic',
+    label: '贯星之（投射物速度%）',
+    slotType: 'suffix',
+    mutexGroup: 'mtx_proj_speed',
+    scope: 'mastery_loop',
+    allowedCategories: ['bow', 'heavy_crossbow', 'hand_crossbow', 'quiver', 'javelin', 'throwing_knife', 'throwing_axe', 'gloves'],
+    tierReqLevels: [16, 30, 44, 58, 72],
+    spawnWeight: 75,
+    tierRanges: [[8, 12], [13, 16], [17, 20], [21, 24], [25, 32]],
+    unitKind: 'pct_points',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => ({ projectileSpeedPct: Math.round(v) }),
+  }),
+]);
 
 export const EXPECTED_AFFIX_FAMILY_COUNT_V43 = 86 + V43_AFFIXES_PHYSICAL_AND_AILMENT.length;
+export const EXPECTED_AFFIX_FAMILY_COUNT = EXPECTED_AFFIX_FAMILY_COUNT_V43;
 
 const REQUIRED_AFFIX_SCOPES_V41: readonly AffixScopeV41[] = [
   'local_weapon', 'local_shield', 'local_boot', 'claw_body_special',

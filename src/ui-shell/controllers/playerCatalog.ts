@@ -1,4 +1,4 @@
-import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_64_AFFIX_FAMILIES_V41, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41 } from '../../core-sim';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_AFFIX_FAMILIES_V43, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41 } from '../../core-sim';
 import { formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 export function dropText(source: string) {
@@ -11,6 +11,8 @@ export function searchText(text: string) {
   return text.trim().toLowerCase().replace(/法力|蓝量/g, '魔力').replace(/回蓝|魔力回复/g, '魔力恢复')
     .replace(/吸血/g, '生命偷取').replace(/吸蓝/g, '魔力偷取').replace(/副修|辅修|副职(业)?/g, '副专精')
     .replace(/硬核/g, '专家').replace(/攻速/g, '攻击速度').replace(/转伤/g, '伤害转化')
+    .replace(/弹道速度|飞行速度/g, '投射物速度').replace(/毒跳提速|跳伤加速|毒伤加速/g, '毒跳速度')
+    .replace(/持续异常强度|流血强度|异常幅度/g, '异常强度')
     .replace(/失活|未生效|不生效/g, '没生效').replace(/无法出征/g, '不能出征')
     .replace(/圣物袋/g, '圣物匣').replace(/boss/g, '首领').replace(/符语/g, '符文之语');
 }
@@ -23,8 +25,12 @@ export function playerCatalog(filter: Parameters<typeof queryCodexEntriesV41>[0]
     let summaryText = row.summaryText;
     if (item) summaryText = `${formatPayloadLinesZhV41(item.mechanismPayload).join(' · ')}｜获取：${dropText(item.acquisitionSource)}`;
     if (row.section === 'affix') {
-      const affix = ALL_64_AFFIX_FAMILIES_V41.find(a => a.affixId === row.entryId)!;
-      summaryText += `。效果示例：${formatPayloadLinesZhV41(affix.buildPayload(affix.tierRanges[0][0])).join(' · ')}`;
+      const affix = ALL_AFFIX_FAMILIES_V43.find(a => a.affixId === row.entryId)!;
+      const t1Preview = formatPayloadLinesZhV41(affix.buildPayload(affix.tierRanges[0][0])).join(' · ');
+      const t5Preview = formatPayloadLinesZhV41(affix.buildPayload(affix.tierRanges[4][1])).join(' · ');
+      summaryText += t1Preview === t5Preview
+        ? `。效果示例：${t1Preview}`
+        : `。效果区间：T1 [${t1Preview}] ～ T5 [${t5Preview}]`;
     }
     if (row.section === 'runeword') {
       const word = ALL_36_RUNEWORDS_V41.find(w => w.runewordId === row.entryId)!;
