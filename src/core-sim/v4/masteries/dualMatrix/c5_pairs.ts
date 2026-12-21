@@ -33,13 +33,13 @@ export const C5_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
     "variants": [
       {
         "secondaryMasteryId": "2A",
-        "template": "DefenseReaction",
+        "template": "Upkeep",
         "driverSummary": "圣辉骑士主导驱动，融合副专精 2A(亡灵统御) 有向契印 [镇魂骑士]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
       },
       {
         "secondaryMasteryId": "2B",
-        "template": "DefenseReaction",
+        "template": "Cooldown",
         "driverSummary": "圣辉骑士主导驱动，融合副专精 2B(瘟疫遗骸) 有向契印 [镇魂骑士]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
       }

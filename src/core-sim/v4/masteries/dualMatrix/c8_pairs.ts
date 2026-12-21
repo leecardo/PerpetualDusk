@@ -39,7 +39,7 @@ export const C8_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
       },
       {
         "secondaryMasteryId": "2B",
-        "template": "Unit",
+        "template": "Cooldown",
         "driverSummary": "荒野德鲁伊主导驱动，融合副专精 2B(瘟疫遗骸) 有向契印 [冥林祭司]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 荒野德鲁伊 基础建势循环，零死锁等待"
       }

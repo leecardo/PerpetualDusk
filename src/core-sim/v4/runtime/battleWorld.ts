@@ -76,6 +76,7 @@ export interface SimBattleWorldV4 {
     lifeRegenPerSec: number;
     secondaryResource: number;
     secondaryResourceMax: number;
+    pendingBorrowedResourceQBoost?: number;
     commandPerm?: number;
     summonCap: number;
     summonDamageInc?: number;

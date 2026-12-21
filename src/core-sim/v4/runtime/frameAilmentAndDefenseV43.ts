@@ -107,10 +107,13 @@ export function drainTriggerQueueV4(
       if (f.ledgerRecord) w.resourceLedger.push(f.ledgerRecord);
       const tgt = w.enemies.find((e) => e.id === f.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
       if (tgt) {
-        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, tgt, f.trigger.damageScalar, f.trigger.element, w.hero.sourcePenetration, true);
+        const isInhTrig = !f.trigger.triggerId.startsWith('hero:');
+        const elemIdx = ELEMENT_INDEX_V4[f.trigger.element];
+        const incMult = isInhTrig ? (1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.65) : 1;
+        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, tgt, f.trigger.damageScalar * incMult, f.trigger.element, w.hero.sourcePenetration, true);
         effects?.hits.push({ targetId: tgt.id, source: 'trigger', damage: Math.min(tgt.life, effDmg) });
         tgt.life = Math.max(0, tgt.life - effDmg);
-        if (f.depth < 2) {
+        if (f.depth < 2 && ev.originKind !== 'persistent_pulse') {
           triggerQueue.push({
             frame: w.frame, eventSeq: w.nextEventSeq++, rootId: f.rootId,
             hook: 'on_effective_hit', originKind: 'trigger_proc',
@@ -153,7 +156,7 @@ function rollHeroAvoidanceEventV4(w: SimBattleWorldV4): 'none' | 'on_block' | 'o
   for (const [ev, chance] of checks) {
     if (ev === 'on_dodge' && w.frame < (w.hero.dodgeReadyFrame ?? 0)) continue;
     if (chance <= 0) continue;
-    const r = rollChanceV4(w.rng, 'combatHitAndCrit', chance);
+    const r = rollChanceV4(w.rng, 'triggerAndProc', chance);
     w.rng = r.streams;
     if (r.hit) return ev;
   }
@@ -186,6 +189,20 @@ export function resolveDefenseReactionV4(
   triggerDirectedKeystoneOnDefenseEventV4(w, evaluateSkillPoolsV4(w.build, w.hero.softSkills), event, enemy, events);
 }
 
+function tryRollProxyDefenseKeystoneV43(
+  w: SimBattleWorldV4,
+  enemy: SimEnemyEntityV4,
+  chance: number,
+  events: CombatEventV4[],
+): void {
+  if (w.keystoneConfig?.template !== 'DefenseReaction' || w.frame < w.keystoneState.icdEndFrame) return;
+  const r = rollChanceV4(w.rng, 'combatHitAndCrit', chance);
+  w.rng = r.streams;
+  if (r.hit) {
+    triggerDirectedKeystoneOnDefenseEventV4(w, evaluateSkillPoolsV4(w.build, w.hero.softSkills), 'on_block', enemy, events);
+  }
+}
+
 export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEventV4[]): void {
   for (const enemy of w.enemies) {
     if (enemy.life <= 0 || !enemy.attackDamage || !enemy.attackIntervalFrames) continue;
@@ -197,6 +214,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     if (frontGuard) {
       const outcome = applyDamageToCompanionV4(frontGuard, enemy.attackDamage, w.frame);
       if (outcome === 'undead_passive_death') w.companions = w.companions.filter((u) => u.uid !== frontGuard.uid);
+      tryRollProxyDefenseKeystoneV43(w, enemy, 0.35, events);
       continue;
     }
 
@@ -235,6 +253,8 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     w.hero.life = Math.max(1, w.hero.life - Math.min(w.hero.life - 1, absorb.actualLifeLost));
     if (prevShield > 0 && w.hero.shield <= 0) {
       resolveDefenseReactionV4(w, enemy, 'on_shield_broken', events);
+    } else if (w.hero.shield > 0 || w.hero.liveArmor > 0 || (w.hero.physDrPct ?? 0) > 0 || w.hero.manaShieldRatio > 0) {
+      tryRollProxyDefenseKeystoneV43(w, enemy, 0.40, events);
     }
   }
 }

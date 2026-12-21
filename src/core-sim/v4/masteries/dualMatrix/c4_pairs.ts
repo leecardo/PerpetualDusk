@@ -73,7 +73,7 @@ export const C4_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
     "variants": [
       {
         "secondaryMasteryId": "5A",
-        "template": "DefenseReaction",
+        "template": "Upkeep",
         "driverSummary": "血誓战士主导驱动，融合副专精 5A(神圣祝锤) 有向契印 [誓光武者]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 血誓战士 基础建势循环，零死锁等待"
       },

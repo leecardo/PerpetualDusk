@@ -32,7 +32,15 @@ export interface TriggerEventCandidateV4 {
   readonly eventSeq: number;
   readonly rootId: string;
   readonly hook: TriggerGateSpecV4['hook'];
-  readonly originKind: 'direct_action' | 'projectile' | 'trigger_proc' | 'passive_thorns' | 'elemental_reaction' | 'self_burn' | 'ailment_tick';
+  readonly originKind:
+    | 'direct_action'
+    | 'projectile'
+    | 'persistent_pulse'
+    | 'trigger_proc'
+    | 'passive_thorns'
+    | 'elemental_reaction'
+    | 'self_burn'
+    | 'ailment_tick';
   readonly baseKind?: BaseKindV4;
   readonly tags: readonly string[];
   readonly depth: number;
@@ -95,8 +103,9 @@ function evaluateGates1To8(
   ev: TriggerEventCandidateV4,
   book: TriggerRuntimeBookkeepingV4,
 ): 'skip_silent' | 'rejected_logged' | 'pass_to_cost' {
-  // Gate 1: Non-rootable passive/DoT sources never initiate trigger chains
+  // Gate 1: Non-rootable passive/DoT sources never initiate trigger chains; persistent pulses fire inheritance triggers only
   if (NON_ROOTABLE_ORIGINS.has(ev.originKind)) return 'skip_silent';
+  if (ev.originKind === 'persistent_pulse' && trig.triggerId.startsWith('hero:')) return 'skip_silent';
   // Gate 2: Hook, BaseKind & Tag whitelist -> Theoretical Opportunity
   if (trig.hook !== ev.hook) return 'skip_silent';
   if (ev.baseKind && trig.allowedBases.length > 0 && !trig.allowedBases.includes(ev.baseKind)) return 'skip_silent';

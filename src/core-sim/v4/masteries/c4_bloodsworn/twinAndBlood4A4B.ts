@@ -122,7 +122,13 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           world.hero.shield = Math.min(world.hero.maxLife * 0.35, world.hero.shield + spendLife.actualPaid * (1.4 + pools.effectiveSlotLevels.U * 0.05));
         }
         const paidBonus = 1 + Math.min(0.65, spendLife.actualPaid / 120);
-        return { ...draft, baseKind: 'W', tags: [...draft.tags, 'life_paid_ok'], routeMultiplier: draft.routeMultiplier * paidBonus * uBoost };
+        return {
+          ...draft,
+          baseKind: 'W',
+          tags: [...draft.tags, 'life_paid_ok'],
+          committedStartupPaid: draft.committedStartupPaid + spendLife.actualPaid,
+          routeMultiplier: draft.routeMultiplier * paidBonus * uBoost,
+        };
       }
       return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * 0.7 * uBoost };
     }

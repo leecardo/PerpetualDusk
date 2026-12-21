@@ -14,6 +14,7 @@ import {
 import {
   applyDirectedKeystoneOnActionV4,
   resolveActiveKeystoneConfigV4,
+  stepDirectedKeystoneUpkeepPulseV43,
   sync7Plus8SingleWolfEntityV4,
 } from './directedKeystoneRuntime.js';
 import {
@@ -96,6 +97,37 @@ export function stepSecondaryFrameHooksV4(
   ensureMercenaryTimedReviveV4(world);
   sync7Plus8SingleWolfEntityV4(world, pools);
   stepSecondaryInheritanceCadenceV4(world, pools, lockTable, events, corpsePriorityOrder);
+  stepDirectedKeystoneUpkeepPulseV43(world, pools, events);
+}
+
+export function applySecondaryPassivesToActionDraftV43(
+  world: SimBattleWorldV4,
+  draft: CreateActionParamsV4,
+): CreateActionParamsV4 {
+  const passives = evaluateWorldSecondaryPassivesV43(world);
+  let borrowedBoost = 0;
+  if (draft.slot === 'Q' && (world.hero.pendingBorrowedResourceQBoost ?? 0) > 0) {
+    borrowedBoost = world.hero.pendingBorrowedResourceQBoost ?? 0;
+    world.hero.pendingBorrowedResourceQBoost = 0;
+    world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 1);
+  }
+  return {
+    ...draft,
+    limitedChainBonus: passives.limitedChainBonus,
+    routeMultiplier:
+      draft.routeMultiplier *
+      (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)) *
+      (1 + borrowedBoost),
+  };
+}
+
+export function applyDirectedKeystoneToActionDraftV43(
+  world: SimBattleWorldV4,
+  draft: CreateActionParamsV4,
+  events: CombatEventV4[],
+): CreateActionParamsV4 {
+  const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+  return applyDirectedKeystoneOnActionV4(world, pools, draft, events);
 }
 
 export function decorateActionWithDirectedKeystoneV4(
@@ -103,12 +135,5 @@ export function decorateActionWithDirectedKeystoneV4(
   draft: CreateActionParamsV4,
   events: CombatEventV4[],
 ): CreateActionParamsV4 {
-  const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
-  const passives = evaluateWorldSecondaryPassivesV43(world);
-  const boostedDraft: CreateActionParamsV4 = {
-    ...draft,
-    limitedChainBonus: passives.limitedChainBonus,
-    routeMultiplier: draft.routeMultiplier * (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)),
-  };
-  return applyDirectedKeystoneOnActionV4(world, pools, boostedDraft, events);
+  return applyDirectedKeystoneToActionDraftV43(world, applySecondaryPassivesToActionDraftV43(world, draft), events);
 }

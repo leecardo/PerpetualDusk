@@ -110,9 +110,11 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
   h.weaponMainPhys = main?.basePhys ?? 8 + lvl * 2.2;
   h.weaponMainLocalEd = main?.localEd ?? 0;
   h.weaponMainLocalFlat = main?.localFlat;
+  h.weaponMainLocalFlatLight = main?.localFlat[3] ?? 0;
   h.weaponOffPhys = off?.basePhys ?? 8 + lvl * 2.2;
   h.weaponOffLocalEd = off?.localEd ?? 0;
   h.weaponOffLocalFlat = off?.localFlat;
+  h.weaponOffLocalFlatFire = off?.localFlat[1] ?? 0;
   h.equippedShieldPhys = shield?.basePhys ?? 10 + lvl * 1.6;
   h.equippedShieldLocalEd = shield?.localEd ?? 0;
   h.shieldFlat = shield?.localFlat;
@@ -123,18 +125,48 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
     ? m.evaluateEffectiveClawBodyPhysV43(lvl, compiled.clawBodyScale, 0)
     : (18 + 2.7 * (lvl - 1)) * (1 + compiled.clawBodyScale);
   h.bodyFlat = compiled.clawBodyFlat;
+  refreshSecondaryStatsOnWiredWorldV43(m, world);
+}
+
+function refreshSecondaryStatsOnWiredWorldV43(m, world) {
+  const h = world.hero;
+  if (world.build.secondary.kind !== 'none' && typeof m.refreshInheritanceGearBonusesV4 === 'function') {
+    const passives = m.evaluateSecondaryResonanceAndTransmuteV4(
+      world.build,
+      h.commandPerm,
+      h.liveArmor,
+      { fcr: h.globalFcrPct, ias: (h.globalIasPct ?? 0) + (h.mainHandLocalIasPct ?? 0), deploySpeed: h.deploySpeedPct, weaponMass: h.weaponMainPhys },
+    );
+    h.manaRegenPerSec += passives.resonanceManaRegenFlat;
+    h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
+    h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);
+    m.refreshInheritanceGearBonusesV4(world, m.evaluateSkillPoolsV4(world.build, h.softSkills));
+  }
   if (typeof m.syncActiveCompanionStatsOnLoadoutChangeV43 === 'function') {
     m.syncActiveCompanionStatsOnLoadoutChangeV43(world);
   }
 }
 
 export function createNoCheatCardWorldV43(m, card, options = {}) {
-  const { tier = 'graduation', seed = 430101, withKeystone = true, startHp = 180000 } = options;
+  const { tier = 'graduation', level = 85, seed = 430101, withKeystone = true, startHp = 900000 } = options;
   const baseBuild = m.constructCanonicalBuildForCardV4(card);
-  const build = withKeystone
-    ? baseBuild
-    : { ...baseBuild, secondaryPoints: { ...baseBuild.secondaryPoints, k: 0 } };
   const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === card.primaryMasteryId);
+  const hasTrans = baseBuild.secondary.transmutationChannels.length > 0;
+  const secPoints = level >= 75
+    ? { r: 10, t: hasTrans ? 10 : 0, inh: 10, k: withKeystone ? 8 : 0 }
+    : withKeystone
+      ? baseBuild.secondaryPoints
+      : { ...baseBuild.secondaryPoints, k: 0 };
+  const secSpec = level >= 75 && hasTrans
+    ? {
+        ...baseBuild.secondary,
+        transmutationChannels: baseBuild.secondary.transmutationChannels.map((c) => ({ ...c, points: 10 })),
+      }
+    : baseBuild.secondary;
+  const build = level >= 75
+    ? buildCanonicalHeroBuild(m, pm, baseBuild.branchChoice, level, { secondary: secSpec, secondaryPoints: secPoints })
+    : { ...baseBuild, secondary: secSpec, secondaryPoints: secPoints };
+
   const preset = buildTierLoadoutForMastery(m, pm, tier, build);
   const compiled = m.compileLoadoutToBattleWorldV4({
     build,
@@ -188,6 +220,7 @@ export function probeSingleCardNoCheatV43(m, card, options = {}) {
     kind: card.kind,
     primaryMasteryId: card.primaryMasteryId,
     secondaryMasteryId: card.secondaryMasteryId ?? 'expertise',
+    disabledSlots: kOn.compiled.heroWear.disabledSlots.length,
     firedCount,
     dealtWithK: Math.round(dealtWithK),
     dealtWithoutK: Math.round(dealtWithoutK),
@@ -203,6 +236,7 @@ export function auditNoCheat300CardsV43(m, options = {}) {
   );
   return {
     totalCards: rows.length,
+    disabledLoadoutCount: rows.filter((r) => r.disabledSlots > 0).length,
     zeroTriggerCount: rows.filter((r) => r.firedCount === 0).length,
     zeroGainCount: rows.filter((r) => r.firedCount > 0 && r.effectiveGain <= 0).length,
     dpsInvertedCount: rows.filter((r) => r.dpsInverted).length,

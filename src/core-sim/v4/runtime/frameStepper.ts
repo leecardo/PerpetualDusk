@@ -12,7 +12,7 @@ import {
 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
-import { decorateActionWithDirectedKeystoneV4, stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
 import { runPhase1And2ContinuousAndExpiry, needsCorpseV4, availableCorpseV4 } from './frameStepperHelpers.js';
@@ -21,20 +21,19 @@ import {
   advanceActionAfterSegmentV4,
   checkSegmentDueThisFrameV4,
   createCommittedActionV4,
-  createInstantRecoveryActionV4,
   interruptActionIfControlledV4,
   type CreateActionParamsV4,
 } from './actionLifecycle.js';
 import {
-  alignCustomizedActionFramesV43,
+  commitCustomizedHeroSlotActionV43,
   commitInheritedTacticV43,
+  enqueueHeroPulseTriggerOnceV43,
   isHeroSlotActionReadyV43,
   resolveActionFramesByDomainV43,
   resolveCarrierAttackIasPctV43,
   resolveFallbackStrikeFramesV43,
   resolveInheritedTSlotReplacementV43,
   resolveSkillCooldownFramesV43,
-  settleDefaultSecondaryResourceSpendV43,
 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
@@ -64,7 +63,8 @@ export {
   computeHardControlFramesWithFhrV43,
 };
 
-function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
+function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, triggerQueue: TriggerEventCandidateV4[], effects?: IndependentEffectsV4): void {
+  let pulseTrigQueued = false;
   const active8ACold = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'cold');
   const active8AFire = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'fire');
   const singleEnemy = w.enemies.filter((e) => e.life > 0).length === 1;
@@ -86,6 +86,9 @@ function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, effects?: Independen
         if (obj.ownerId === 'hero' && obj.element === 'cold' && effDmg > 0) accumulateChill(w, e, effDmg);
         effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
+        if (!pulseTrigQueued && obj.ownerId === 'hero' && effDmg > 0) {
+          pulseTrigQueued = enqueueHeroPulseTriggerOnceV43(w, obj.uid, e, triggerQueue);
+        }
         pulsed = true;
       }
     }
@@ -156,7 +159,7 @@ function runPhase3And4ActionsAndProjectiles(
     if (act.phase === 'terminate') w.activeAction = null;
   }
 
-  stepPersistentObjectPulsesV43(w, effects);
+  stepPersistentObjectPulsesV43(w, triggerQueue, effects);
 
   const projStep = stepProjectilesOneFrameV4({
     projectiles: w.projectiles, trackers: w.projectileBatches,
@@ -225,28 +228,7 @@ function commitHeroChosenSlotAction(
   };
 
   if (replacement) return commitInheritedTacticV43(w, replacement.choiceId, baseDraft, events, hostMultiplier, sk.baseFrames);
-  const keystoneDecorated = decorateActionWithDirectedKeystoneV4(w, baseDraft, events);
-  const secBeforeCustomize = w.hero.secondaryResource;
-  const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
-  const rawCustomized = handler?.customizeActionCreate
-    ? handler.customizeActionCreate(w, pools, chosenSlot, keystoneDecorated, events)
-    : keystoneDecorated;
-  if (tags.some((t) => t.endsWith('_spend'))) settleDefaultSecondaryResourceSpendV43(w, secBeforeCustomize);
-  const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
-  if (rawCustomized !== 'handled_instant' && !support) {
-    const customized = alignCustomizedActionFramesV43(sk, w.hero, baseDraft, rawCustomized, previewHand);
-    w.activeAction = createCommittedActionV4(hostMultiplier === undefined ? customized : {
-      ...customized,
-      routeMultiplier: customized.routeMultiplier * hostMultiplier,
-      effectiveness: customized.effectiveness ?? sk.components[0].effectiveness,
-      segmentWeight: customized.segmentWeight ?? sk.components[0].segmentWeight / (customized.totalSegments ?? 1),
-    });
-  } else {
-    const recoveryFrames = sk.baseCooldownFrames > 0
-      ? Math.max(3, Math.floor(baseDraft.totalActionFrames * 0.45))
-      : Math.max(4, baseDraft.totalActionFrames);
-    w.activeAction = createInstantRecoveryActionV4(baseDraft, recoveryFrames);
-  }
+  commitCustomizedHeroSlotActionV43({ w, pools, sk, chosenSlot, tags, baseDraft, previewHand, events, hostMultiplier });
   events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'action_committed', actorId: 'hero', targetId: targetEnemyId ?? undefined });
 }
 

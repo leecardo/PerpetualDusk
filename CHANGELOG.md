@@ -1,3 +1,14 @@
+## [v4.3.0.5] - 2026-12-21（V4.3 Phase 1 批次 B 分片 .5：300 张有向基石卡与 77 项副专精/本职精研传承断链全面清零版）
+
+- **全 300 张有向基石卡（`V4_VALIDATION_CARDS`）零失活、零空转、零负收益闭环（`V4.3-M07` / `IV-01..04`）**：
+  - **执行顺序、态势判定与 `Upkeep` 独立周期脉冲（`IV-01`）**：`actionTimingRouterV43.ts` 与 `frameStepper.ts` 将有向基石结算调整至主专精 `customizeActionCreate` 之后（先完成投射物标记、生命/聚气球实付入账与载体帧对齐，再执行基石放大）；`directedKeystoneRuntime.ts` 扩展 `isPrimaryCombatZoneActiveV43` 识别技能静态标签（`projectile / persistent_field / hammer_orbit / construct / aoe`）及英雄持续战斗态势，并在 `stepSecondaryFrameHooksV4` 接入 `Upkeep` 独立 `25F` 周期脉冲。
+  - **基石模板校准与前排挡刀/重甲承伤 `DefenseReaction` 折算（`IV-01`）**：校准 `c4_pairs.ts`（`4x+5A -> Upkeep`）、`c5_pairs.ts`（`5x+2A -> Upkeep`、`5x+2B -> Cooldown`）与 `c8_pairs.ts`（`8x+2B -> Cooldown`）；`frameAilmentAndDefenseV43.ts` 在前排召唤物挡刀（`35%`）或双手重甲英雄直接减免承伤（`40%`）时通过独立 `triggerAndProc` 随机流折算触发 `DefenseReaction` 基石（受 `25F` ICD 约束，零触碰 `lootAndForge` 与 `combatHitAndCrit` 暴击流）。
+  - **`+7B` 无位移折返飞刃、纯法系 `+4A/4C` 前摇补偿与实付资源账本（`IV-02..03`）**：`NON_PROJECTILE + 7B` 在无驻场物或驻场物原地零位移时追加折返裂变飞刃伤害（清零 9 张 `+7B` `0` 收益卡）；无亡灵在场的纯法系 `+4A/4C` 蓄势前摇由 `+5F` 收敛至 `+2F`、倍率提升至 `1.42 * kScale` 并附带本系蓄势震波（清零 10 张法系 `+4A/4C` 秒伤倒挂卡）；`twinAndBlood4A4B.ts`（`4B` `Q` 实付生命）与 `assassinHandlers6A6B.ts`（`6B` `Q` 实耗聚气球）统一计入 `committedStartupPaid` 驱动 `ActualPaid` 基石。
+  - **全系基石死常数升级与元素 `%inc` 接线（`IV-04`）**：新增 `computeScaledKeystoneRawDamageV43` 统一按等级、技能等级与对应元素 `1 + globalIncByElement` 缩放全部 `Unit`、`+8C`、`8x+1A/1B`、`7x+8A` 及通用基石伤害，`4x+2A` 骨盾升级为 `(45 + level * 2.2 + maxLife * 0.04) * kScale` 并附骨片反击；真实 10 槽无作弊毕业装 300 卡实测达成 **`300/300` 触发、`300/300` 正收益、`0` 秒伤倒挂**。
+- **全 77 项副专精与本职精研传承六大断链清零（`V4.3-M08` / `IV-05..06`）**：
+  - **精研传承 ID 修正与 `1a/1b_inh_enchant` 幂等兵刃点伤接线（`IV-05`）**：修正 `secondaryInheritanceRuntime.ts` 中 `exp4_inh_bloodline`、`exp5_inh_vow`、`exp6_inh_evade` 三处拼写 ID；重写 `1a_inh_enchant` / `1b_inh_enchant` 为基于 `WeakMap` 差分的幂等 `Vec6` 点伤克隆（`1b` 同步作用于主手兼容双手兵刃，彻底消除 `weaponMainLocalFlat ??` 非空数组短路与重复刷新膨胀）。
+  - **驻场脉冲触发传承、7 项副资源回复、`T` 槽替换防双嫖与 `0.65` 元素增伤折算（`IV-06`）**：`triggerEngine.ts` 与 `frameStepper.ts` 新增每帧限 1 次的 `persistent_pulse` 传承触发通路（激活 `6A` 机关流与驻场流上的 42 项通用传承，且严格跳过 `hero:*` 装备触发器零污染遥测）；实装全部 7 项 `grantsSecondResource` 每 `35F` 回复副资源（无原生副资源宿主转为下一次 `Q` 槽 `+8% * factor` 增幅）；将 `5b/6b/7a/7b` 替换 `T` 槽补入 `isAlreadyHandled` 并为法器主手补齐技能等级基础点伤保底；全系传承驻场物、荆棘、协同、尸爆与触发器统一接入 `1 + globalIncByElement * 0.65` 缩放与穿透继承。
+
 ## [v4.3.0.4] - 2026-12-21（V4.3 Phase 1 批次 B 分片 .4：42 条副专精质变通道全域归一化与功能接线、副手双持职业/武器组限制及持盾预览高阶单手兵刃诊断修复版）
 
 - **全 42 条副专精与本职精研质变通道数值归一化与编译/运行时同源对齐（`V4.3-M06` / `III-01..02`）**：

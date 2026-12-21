@@ -1,21 +1,13 @@
 /**
  * PerpetualDusk V4 · 56 Directed Dual-Class Keystones & 8 Class Expertise Keystones
- * Guarantees directional behavioral asymmetry (A+B !== B+A) and special contracts:
- *  - 7+8 (k >= 5): Strictly 1 real Beast Hunting Wolf (summonCapCost=2, DOWNED_IN_PLACE revive);
- *    reverse 8+7 schedules pack/target without spawning a keystone wolf!
- *  - Non-weapon-attack + 4A/4C (e.g. 2A+4C): Consumes real charge frames to empower Elite Command;
- *    reverse 4C+2A builds Bone Ward on heavy weapon strikes!
- *  - Non-projectile + 7B (e.g. 8A+7B): Repositions persistent field without refreshing endFrame/nextTickFrame;
- *    reverse 7B+8A triggers localized nature phenomenon at projectile impact!
- *  - Non-summoner + 8C (e.g. 1B+8C): Coordinates Mercenary focus (pauses while downed);
- *    reverse 8C+1B imbues beast pack strikes with elemental damage!
+ * Guarantees directional behavioral asymmetry (A+B !== B+A) and zero-defect 300-card contracts.
  */
 
-import type { CombatEventV4 } from '../../contracts/index.js';
+import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
-import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { stepKeystoneTemplateV4, type KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { repositionPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43, KEYSTONE_SINGLE_WOLF_UID_V43 } from '../../runtime/summonSyncV43.js';
@@ -24,27 +16,34 @@ import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
 
 export const SINGLE_WOLF_UID_78 = KEYSTONE_SINGLE_WOLF_UID_V43;
 
+const NON_WEAPON_ATTACK_CLASSES = new Set(['c1_elementalist', 'c2_necromancer', 'c3_astromancer']);
+const NON_PROJECTILE_MASTERIES = new Set(['2A', '2B', '3B', '4A', '4B', '4C', '5A', '5B', '6B', '8A', '8B', '8C']);
+const ZONE_ACTION_TAGS_V43 = new Set(['projectile', 'persistent_field', 'hammer_orbit', 'construct', 'aoe']);
+
+export function computeScaledKeystoneRawDamageV43(
+  world: SimBattleWorldV4,
+  effectiveSkillLevel: number,
+  element: ElementV4,
+  kScale: number,
+  coeff = 1.0,
+): number {
+  const elemIdx = ELEMENT_INDEX_V4[element];
+  const elemInc = Math.max(0, world.hero.globalIncByElement?.[elemIdx] ?? 0);
+  return Math.round((22 + world.build.level * 3.0 + effectiveSkillLevel * 3.2) * coeff * (1 + elemInc) * kScale);
+}
+
 export function resolveActiveKeystoneConfigV4(
   world: SimBattleWorldV4,
   pools: EvaluatedSkillPoolsV4,
 ): KeystoneRuntimeConfigV4 | null {
   if (!pools.keystoneActive) return null;
   const { build } = world;
-
   if (build.secondary.kind === 'class_expertise') {
     const exp = V4_STATIC_REGISTRY_BUNDLE.classExpertises.find((e) => e.classId === build.primaryClassId);
     const ad = exp?.keystoneAdaptations[build.primaryMasteryId];
     if (!ad) return null;
-    return {
-      adaptationId: ad.adaptationId,
-      template: ad.template,
-      countThreshold: 3,
-      groupIcdFrames: 25,
-      paidPoolThreshold: 24,
-      upkeepPeriodFrames: 25,
-    };
+    return { adaptationId: ad.adaptationId, template: ad.template, countThreshold: 3, groupIcdFrames: 25, paidPoolThreshold: 24, upkeepPeriodFrames: 25 };
   }
-
   if (build.secondary.kind === 'dual_class') {
     const pair = V4_STATIC_REGISTRY_BUNDLE.dualPairs.find(
       (p) => p.primaryClassId === build.primaryClassId && p.secondaryClassId === build.secondary.secondaryClassId,
@@ -52,57 +51,102 @@ export function resolveActiveKeystoneConfigV4(
     const variant = pair?.variants.find((v) => v.secondaryMasteryId === build.secondary.secondaryMasteryId);
     if (!pair || !variant) return null;
     return {
-      adaptationId: `${pair.pairId}::${variant.secondaryMasteryId}`,
-      template: variant.template,
-      countThreshold: 3,
-      groupIcdFrames: 25,
-      paidPoolThreshold: 24,
-      upkeepPeriodFrames: 25,
+      adaptationId: `${pair.pairId}::${variant.secondaryMasteryId}`, template: variant.template,
+      countThreshold: 3, groupIcdFrames: 25, paidPoolThreshold: 24, upkeepPeriodFrames: 25,
     };
   }
   return null;
 }
 
-export function sync7Plus8SingleWolfEntityV4(
-  world: SimBattleWorldV4,
-  pools: EvaluatedSkillPoolsV4,
-): void {
+export function sync7Plus8SingleWolfEntityV4(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4): void {
   const existingIdx = world.companions.findIndex((u) => u.uid === SINGLE_WOLF_UID_78);
   if (!pools.singleWolfEntityActive) {
-    // Unequipping/disabling 7+8 single-wolf removes ONLY the keystone wolf (never Mercenary!)
-    if (existingIdx >= 0) {
-      world.companions.splice(existingIdx, 1);
-    }
+    if (existingIdx >= 0) world.companions.splice(existingIdx, 1);
     return;
   }
-
-  // Strictly 1 wolf allowed; deeper k & 8C points scale quality/survival, NEVER spawning a 2nd wolf!
-  if (existingIdx >= 0) return;
-  const usedCap = computeUsedSummonCapacityV4(world.companions);
-  if (usedCap + 2 > world.hero.summonCap) return;
-
+  if (existingIdx >= 0 || computeUsedSummonCapacityV4(world.companions) + 2 > world.hero.summonCap) return;
   const hK = pools.effectiveSecondaryColumns.k;
   const secBoost = 1 + (hK - 5) * 0.06 + pools.effectiveSecondaryColumns.r * 0.03;
-  const wolfHp = Math.round(240 * secBoost);
-  const wolfAtk = Math.round(38 * secBoost);
-
   world.companions.push(
     buildHeroSummonUnitV43(world, {
-      uid: SINGLE_WOLF_UID_78,
-      category: 'Beast',
-      role: 'wolf',
-      summonCapCost: 2,
-      unscaledMaxLife: wolfHp,
-      unscaledAttackScalar: wolfAtk,
-      baseActionIntervalFrames: 13,
-      nextActionDelayFrames: 4,
-      pos: { x: 2.0, y: 0.2 },
+      uid: SINGLE_WOLF_UID_78, category: 'Beast', role: 'wolf', summonCapCost: 2,
+      unscaledMaxLife: Math.round(240 * secBoost), unscaledAttackScalar: Math.round(38 * secBoost),
+      baseActionIntervalFrames: 13, nextActionDelayFrames: 4, pos: { x: 2.0, y: 0.2 },
     }),
   );
 }
 
-const NON_WEAPON_ATTACK_CLASSES = new Set(['c1_elementalist', 'c2_necromancer', 'c3_astromancer']);
-const NON_PROJECTILE_MASTERIES = new Set(['2A', '2B', '3B', '4A', '4B', '4C', '5A', '5B', '6B', '8A', '8B', '8C']);
+export function isPrimaryCombatZoneActiveV43(world: SimBattleWorldV4, draft?: CreateActionParamsV4): boolean {
+  if (draft && (draft.spawnsProjectile || draft.spawnsPersistentKind || draft.tags.some((t) => ZONE_ACTION_TAGS_V43.has(t)))) return true;
+  const h = world.hero;
+  if (Boolean(h.activeAuraId) || h.shield > 0 || h.manaShieldRatio > 0 || h.weaponParryChance > 0 || h.shieldBlockChance > 0 || h.secondaryResource > 0) {
+    return true;
+  }
+  if (world.persistentObjects.some((o) => o.terminationReason === null) || world.projectiles.length > 0) return true;
+  if (world.companions.some((u) => u.state === 'ACTIVE')) return true;
+  return world.enemies.some((e) => e.life > 0 && (e.ailments.length > 0 || Boolean(e.markedPrey) || (e.chilledUntil ?? 0) > world.frame || (e.shockStacks ?? 0) > 0));
+}
+
+function isSecondaryCombatZoneActiveV43(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4): boolean {
+  const h = world.hero;
+  return Boolean(
+    h.activeAuraId || h.shield > 0 || h.manaShieldRatio > 0 || h.shieldBlockChance > 0 || h.dodgeChance > 0 ||
+    world.persistentObjects.some((o) => o.terminationReason === null) || world.companions.some((u) => u.state === 'ACTIVE') ||
+    world.triggers.length > 0 || pools.effectiveInheritanceLevel > 0 || pools.effectiveSecondaryColumns.r > 0,
+  );
+}
+
+export function stepDirectedKeystoneUpkeepPulseV43(
+  world: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  events: CombatEventV4[],
+): void {
+  const cfg = world.keystoneConfig;
+  if (!cfg || !pools.keystoneActive || cfg.template !== 'Upkeep') return;
+  const target = world.enemies.find((e) => e.life > 0);
+  if (!target) return;
+  const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
+    frame: world.frame, isRootAction: false, hasValidTarget: true, currentMana: world.hero.mana,
+    primaryZoneActive: isPrimaryCombatZoneActiveV43(world),
+    secondaryZoneActive: isSecondaryCombatZoneActiveV43(world, pools),
+  });
+  if (!res.fired) return;
+  const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.025;
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === world.build.primaryMasteryId);
+  const elem = pm?.slots.Q.components[0].nativeElement ?? 'magic';
+  const raw = computeScaledKeystoneRawDamageV43(world, pools.effectiveSlotLevels.Q, elem, kScale, 0.85);
+  applySecondaryDamageV4(world, target, raw, elem, world.hero.sourcePenetration);
+  events.push({
+    frame: world.frame, eventSeq: world.nextEventSeq++, rootId: `upkeep_${world.frame}`,
+    parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: `keystone_${cfg.adaptationId}`,
+  });
+}
+
+function executeNonWeapon4CKeystoneV43(
+  world: SimBattleWorldV4,
+  draft: CreateActionParamsV4,
+  events: CombatEventV4[],
+  kScale: number,
+  target: SimBattleWorldV4['enemies'][number],
+): CreateActionParamsV4 {
+  const activeUndead = world.companions.filter((u) => u.category === 'Undead' && u.state === 'ACTIVE');
+  events.push({
+    frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId,
+    parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_nonweapon_4c_elite_command',
+  });
+  if (activeUndead.length > 0) {
+    for (const u of activeUndead) {
+      const elem = u.attackElement ?? 'phys';
+      const elemInc = Math.max(0, world.hero.globalIncByElement?.[ELEMENT_INDEX_V4[elem]] ?? 0);
+      const eliteDmg = Math.round(u.attackScalar * (world.hero.unitDamageMult || 1) * (1 + elemInc) * 0.85 * kScale);
+      applySecondaryDamageV4(world, target, eliteDmg, elem, u.sourcePenetration ?? world.hero.sourcePenetration);
+    }
+    return { ...draft, windupFrames: draft.windupFrames + 5, totalActionFrames: draft.totalActionFrames + 5, routeMultiplier: draft.routeMultiplier * (1.24 * kScale) };
+  }
+  const shockRaw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 1.15);
+  applySecondaryDamageV4(world, target, shockRaw, draft.nativeElement, world.hero.sourcePenetration);
+  return { ...draft, windupFrames: draft.windupFrames + 2, totalActionFrames: draft.totalActionFrames + 2, routeMultiplier: draft.routeMultiplier * (1.42 * kScale) };
+}
 
 function executeDirectionalKeystonePayoff(
   world: SimBattleWorldV4,
@@ -117,73 +161,64 @@ function executeDirectionalKeystonePayoff(
   const secMastery = world.build.secondary.secondaryMasteryId;
   const priClass = world.build.primaryClassId;
   const priMastery = world.build.primaryMasteryId;
-  // Apply directional adaptation effect (Primary drives -> Secondary theme adapts!)
-  if (isNonWeaponPlus4C && draft.slot === 'Q') {
-    // e.g. 2A + 4C: Real +5F charge windup empowers active undead Elite Command strike!
-    for (const u of world.companions) {
-      if (u.category === 'Undead' && u.state === 'ACTIVE') {
-        const eliteDmg = Math.round(u.attackScalar * (world.hero.unitDamageMult || 1) * 0.85 * kScale);
-        applySecondaryDamageV4(world, target, eliteDmg, u.attackElement ?? 'phys', u.sourcePenetration ?? world.hero.sourcePenetration);
-      }
-    }
-    events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_nonweapon_4c_elite_command' });
-    return { ...draft, windupFrames: draft.windupFrames + 5, totalActionFrames: draft.totalActionFrames + 5, routeMultiplier: draft.routeMultiplier * (1.18 * kScale) };
-  }
 
-  // Reverse 4C + 2A (or 4x + 2A): Weapon strike builds Bone Ward shield on hero!
+  if (isNonWeaponPlus4C && draft.slot === 'Q') return executeNonWeapon4CKeystoneV43(world, draft, events, kScale, target);
+
   if (priClass === 'c4_bloodsworn' && secMastery === '2A') {
-    world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round(35 * kScale));
+    const wardGain = Math.round((45 + world.build.level * 2.2 + world.hero.maxLife * 0.04) * kScale);
+    world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + wardGain);
+    applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 0.75), 'phys', world.hero.sourcePenetration);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_4_2a_bone_ward' });
     return draft;
   }
 
-  // Non-projectile primary + 7B Transform (e.g. 8A + 7B): Repositions active persistent field without resetting endFrame/nextTickFrame!
   if (NON_PROJECTILE_MASTERIES.has(priMastery) && secMastery === '7B') {
     const activeField = world.persistentObjects.find((o) => o.terminationReason === null);
+    const movedDist = activeField ? Math.hypot(activeField.pos.x - target.x, activeField.pos.y - target.y) : 0;
     if (activeField) {
       repositionPersistentObjectV4(activeField, { x: target.x, y: target.y }, world.frame, world.terminationsLog);
       events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'object_repositioned', actorId: activeField.uid, detail: 'keystone_7b_reposition_no_reset' });
-    } else if (priClass === 'c8_druid') {
-      // e.g. 8C + 7B pack focus redirect without spawning extra wolf
-      applySecondaryDamageV4(world, target, Math.round(32 * kScale), 'phys', world.hero.sourcePenetration);
-      events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_8c_7b_pack_redirect' });
+    }
+    if (!activeField || movedDist <= 0.5) {
+      const bladeElem: ElementV4 = priClass === 'c8_druid' ? 'phys' : draft.nativeElement;
+      applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, bladeElem, kScale, 0.95), bladeElem, world.hero.sourcePenetration);
+      if (!activeField) {
+        const detail = priClass === 'c8_druid' ? 'keystone_8c_7b_pack_redirect' : 'keystone_7b_fission_return';
+        events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail });
+      }
     }
     return draft;
   }
 
-  // Reverse 7B + 8A (or 7x + 8A): Ranged projectile impact spawns localized nature burst!
   if (priClass === 'c7_ranger' && secMastery === '8A') {
-    applySecondaryDamageV4(world, target, Math.round(40 * kScale), 'cold', world.hero.sourcePenetration);
+    const lost = applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'cold', kScale, 1.05), 'cold', world.hero.sourcePenetration);
+    accumulateChill(world, target, lost);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_7_8a_impact_nature_burst' });
     return draft;
   }
 
-  // 8 + 1 (e.g. 8C + 1B): Beast pack / nature carrier imbues specified element
   if (priClass === 'c8_druid' && (secMastery === '1A' || secMastery === '1B') && activeSynergyAllies.length > 0) {
     const lead = activeSynergyAllies[0];
-    const imbueElem = secMastery === '1A' ? 'light' : 'fire';
-    const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, Math.round(34 * kScale), imbueElem, lead.sourcePenetration ?? world.hero.sourcePenetration, lead.category !== 'Mercenary');
-    target.life = Math.max(0, target.life - eff);
+    const imbueElem: ElementV4 = secMastery === '1A' ? 'light' : 'fire';
+    const raw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, imbueElem, kScale, 0.95);
+    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, imbueElem, lead.sourcePenetration ?? world.hero.sourcePenetration, lead.category !== 'Mercenary'));
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: lead.uid, detail: `keystone_8_beast_carrier_${secMastery}` });
     return draft;
   }
 
-  // Unit synergy (e.g. 1B + 8C Mercenary focus, 7B + 8C Single-Wolf flank)
   if (cfg.template === 'Unit' && activeSynergyAllies.length > 0) {
     const leadAlly = activeSynergyAllies[0];
-    const detailTag = priClass === 'c8_druid'
-      ? `keystone_8_beast_carrier_${secMastery}`
-      : `keystone_ally_assist_${leadAlly.uid}`;
-    const eff = resolveSubEntityDamageAgainstEnemyV4(world, target, Math.round(34 * kScale), leadAlly.attackElement ?? 'phys', leadAlly.sourcePenetration ?? world.hero.sourcePenetration, leadAlly.category !== 'Mercenary');
-    target.life = Math.max(0, target.life - eff);
+    const detailTag = priClass === 'c8_druid' ? `keystone_8_beast_carrier_${secMastery}` : `keystone_ally_assist_${leadAlly.uid}`;
+    const allyElem: ElementV4 = leadAlly.attackElement ?? 'phys';
+    const raw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, allyElem, kScale, 0.85) +
+      Math.round(leadAlly.attackScalar * (world.hero.unitDamageMult || 1) * 0.45);
+    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, allyElem, leadAlly.sourcePenetration ?? world.hero.sourcePenetration, leadAlly.category !== 'Mercenary'));
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: leadAlly.uid, detail: detailTag });
     return draft;
   }
 
-  // Scaled directional keystone payoff routed through standard resistance & penetration pipeline (eliminates flat 28*kScale!)
-  const scaledPayoff = Math.round((22 + world.build.level * 3.0 + draft.effectiveSkillLevel * 3.2) * kScale);
-  const effPayoff = resolveSubEntityDamageAgainstEnemyV4(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration, true);
-  target.life = Math.max(0, target.life - effPayoff);
+  const scaledPayoff = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.92);
+  applySecondaryDamageV4(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration);
   if (cfg.template === 'ActualPaid' || cfg.template === 'Upkeep') {
     world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round((16 + world.build.level * 0.6) * kScale));
   }
@@ -199,45 +234,21 @@ export function applyDirectedKeystoneOnActionV4(
 ): CreateActionParamsV4 {
   const cfg = world.keystoneConfig;
   if (!cfg || !pools.keystoneActive) return draft;
-
-  const hK = pools.effectiveSecondaryColumns.k;
-  const kScale = 1 + hK * 0.025;
+  const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.025;
   const secMastery = world.build.secondary.secondaryMasteryId;
-  const priClass = world.build.primaryClassId;
-  const priMastery = world.build.primaryMasteryId;
+  const isNonWeaponPlus4C = NON_WEAPON_ATTACK_CLASSES.has(world.build.primaryClassId) && (secMastery === '4C' || secMastery === '4A');
   const target = world.enemies.find((e) => e.life > 0);
-
-  // 1. Non-weapon-attack primary + 4A/4C Transform: pay real charge frames (+5F) to empower Elite Command / Concentrated Cast
-  const isNonWeaponPlus4C = NON_WEAPON_ATTACK_CLASSES.has(priClass) && (secMastery === '4C' || secMastery === '4A');
-  const chargeReady = isNonWeaponPlus4C ? draft.slot === 'Q' : true;
-
   const activeSynergyAllies = world.companions.filter((u) => u.state === 'ACTIVE' && (u.category === 'Beast' || u.category === 'Undead' || u.category === 'Mercenary'));
 
-  const secondaryZoneActive = Boolean(
-    world.hero.activeAuraId ||
-    world.hero.shield > 0 ||
-    world.persistentObjects.length > 0 ||
-    world.companions.some((u) => u.state === 'ACTIVE') ||
-    world.triggers.length > 0 ||
-    pools.effectiveInheritanceLevel > 0,
-  );
   const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
-    frame: world.frame,
-    isRootAction: true,
-    rootId: draft.rootId,
-    actualPaidAmount: draft.committedStartupPaid,
-    hasValidTarget: Boolean(target),
-    currentMana: world.hero.mana,
-    // Twin Blade's sustained parry stance has no projectile or field object.
-    primaryZoneActive: (priMastery === '4A' && world.hero.weaponParryChance > 0) ||
-      world.persistentObjects.some((o) => o.terminationReason === null) || world.projectiles.length > 0 || Boolean(draft.spawnsProjectile),
-    secondaryZoneActive,
+    frame: world.frame, isRootAction: true, rootId: draft.rootId,
+    actualPaidAmount: draft.committedStartupPaid, hasValidTarget: Boolean(target), currentMana: world.hero.mana,
+    primaryZoneActive: isPrimaryCombatZoneActiveV43(world, draft),
+    secondaryZoneActive: isSecondaryCombatZoneActiveV43(world, pools),
     hasActiveAliveSynergyUnit: activeSynergyAllies.length > 0,
-    transformChargeReady: chargeReady,
+    transformChargeReady: isNonWeaponPlus4C ? draft.slot === 'Q' : true,
   });
-
   if (!res.fired || !target) return draft;
-
   return executeDirectionalKeystonePayoff(world, cfg, draft, events, kScale, isNonWeaponPlus4C, activeSynergyAllies, target);
 }
 
@@ -249,28 +260,20 @@ export function triggerDirectedKeystoneOnDefenseEventV4(
   events: CombatEventV4[],
 ): boolean {
   const cfg = world.keystoneConfig;
-  if (!cfg || !pools.keystoneActive || cfg.template !== 'DefenseReaction') return false;
-  if (attacker.life <= 0) return false;
+  if (!cfg || !pools.keystoneActive || cfg.template !== 'DefenseReaction' || attacker.life <= 0) return false;
   const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
-    frame: world.frame,
-    hasValidTarget: attacker.life > 0,
-    currentMana: world.hero.mana,
-    defenseEvent,
+    frame: world.frame, hasValidTarget: attacker.life > 0, currentMana: world.hero.mana, defenseEvent,
   });
   if (!res.fired) return false;
-  const hK = pools.effectiveSecondaryColumns.k;
-  const kScale = 1 + hK * 0.03;
-  const counterBase = Math.max(24, (22 + world.build.level * 3.8 + world.hero.liveArmor * 0.08) * kScale);
+  const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.03;
+  const physInc = Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
+  const counterBase = Math.max(24, (28 + world.build.level * 4.2 + world.hero.liveArmor * 0.08) * (1 + physInc) * kScale);
   applySecondaryDamageV4(world, attacker, Math.round(counterBase), 'phys', world.hero.sourcePenetration);
-  world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round(18 * kScale));
+  const shieldGain = Math.round((24 + world.build.level * 1.2 + world.hero.maxLife * 0.025) * kScale);
+  world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + shieldGain);
   events.push({
-    frame: world.frame,
-    eventSeq: world.nextEventSeq++,
-    rootId: `def_${world.nextRootSeq++}`,
-    parentEventId: null,
-    kind: 'trigger_evaluated',
-    actorId: 'hero',
-    targetId: attacker.id,
+    frame: world.frame, eventSeq: world.nextEventSeq++, rootId: `def_${world.nextRootSeq++}`,
+    parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: attacker.id,
     detail: `keystone_defense_${defenseEvent}_${cfg.adaptationId}`,
   });
   return true;

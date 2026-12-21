@@ -175,6 +175,7 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return {
         ...draft,
         baseKind: 'K',
+        committedStartupPaid: draft.committedStartupPaid + actualConsumed * 8,
         routeMultiplier: draft.routeMultiplier * consumedScale,
       };
     }
