@@ -159,9 +159,10 @@ export function attachSecondaryInheritanceOnInitV4(
     }
   }
 
-  // 5A Secondary Combat Blessing reserves real mana and grants real combat damage + armor boost
+  // 5A Secondary Combat Blessing reserves real mana (scaled by manaReservationEfficiency) and grants combat boost
   if (inhId === '5a_inh_blessing' && !world.hero.activeAuraId) {
-    const res = Math.floor(world.hero.maxMana * 0.15);
+    const eff = Math.max(0, Math.min(0.60, world.hero.manaReservationEfficiency ?? 0));
+    const res = Math.floor(world.hero.maxMana * 0.15 * (1 - eff));
     world.hero.activeAuraId = 'sec_5a_blessing';
     world.hero.reservedMana = res;
     world.hero.mana = Math.min(world.hero.mana, Math.max(0, world.hero.maxMana - res));

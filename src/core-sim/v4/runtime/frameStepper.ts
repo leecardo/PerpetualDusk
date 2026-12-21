@@ -26,9 +26,11 @@ import {
   type CreateActionParamsV4,
 } from './actionLifecycle.js';
 import {
+  alignCustomizedActionFramesV43,
   commitInheritedTacticV43,
   isHeroSlotActionReadyV43,
   resolveActionFramesByDomainV43,
+  resolveCarrierAttackIasPctV43,
   resolveFallbackStrikeFramesV43,
   resolveInheritedTSlotReplacementV43,
 } from './actionTimingRouterV43.js';
@@ -36,6 +38,8 @@ import type { SimBattleWorldV4 } from './battleWorld.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
   type IndependentEffectsV4,
+  applyHeroHardControlV43,
+  computeHardControlFramesWithFhrV43,
   drainTriggerQueueV4,
   executeActionHitsOnTargetsV4,
   resolveProjectileHitsV4,
@@ -49,7 +53,12 @@ import { exportTriggerTelemetryV4, type TriggerEventCandidateV4 } from './trigge
 import { spawnBattlefieldCorpseV4 } from './unitsAndCorpses.js';
 
 export * from './battleWorld.js';
-export { resolveActionFramesByDomainV43 } from './actionTimingRouterV43.js';
+export {
+  resolveActionFramesByDomainV43,
+  resolveCarrierAttackIasPctV43,
+  applyHeroHardControlV43,
+  computeHardControlFramesWithFhrV43,
+};
 
 function runPhase3And4ActionsAndProjectiles(
   w: SimBattleWorldV4,
@@ -184,7 +193,8 @@ function commitHeroChosenSlotAction(
   if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
   if (sk.baseCooldownFrames > 0) w.cooldownEndFrames[sk.skillId] = w.frame + sk.baseCooldownFrames;
 
-  const scaledFrames = resolveActionFramesByDomainV43(sk, w.hero, sk.components[0].baseKind);
+  const previewHand = w.hero.activeHandToggle;
+  const scaledFrames = resolveActionFramesByDomainV43(sk, w.hero, sk.components[0].baseKind, previewHand);
   const rootId = `root_${w.nextRootSeq++}`;
   const baseDraft: CreateActionParamsV4 = {
     rootId, actorId: 'hero', skillId: sk.skillId, slot: chosenSlot, baseKind: sk.components[0].baseKind,
@@ -197,18 +207,19 @@ function commitHeroChosenSlotAction(
     spawnsPersistentKind: tags.includes('persistent_field') ? 'field_hit' : undefined,
   };
 
-  if (replacement) return commitInheritedTacticV43(w, replacement.choiceId, baseDraft, events, hostMultiplier);
+  if (replacement) return commitInheritedTacticV43(w, replacement.choiceId, baseDraft, events, hostMultiplier, sk.baseFrames);
   const keystoneDecorated = decorateActionWithDirectedKeystoneV4(w, baseDraft, events);
   const secBeforeCustomize = w.hero.secondaryResource;
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
-  const customized = handler?.customizeActionCreate
+  const rawCustomized = handler?.customizeActionCreate
     ? handler.customizeActionCreate(w, pools, chosenSlot, keystoneDecorated, events)
     : keystoneDecorated;
   if (tags.some((t) => t.endsWith('_spend')) && w.hero.secondaryResource === secBeforeCustomize) {
     w.hero.secondaryResource = 0;
   }
   const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
-  if (customized !== 'handled_instant' && !support) {
+  if (rawCustomized !== 'handled_instant' && !support) {
+    const customized = alignCustomizedActionFramesV43(sk, w.hero, baseDraft, rawCustomized, previewHand);
     w.activeAction = createCommittedActionV4(hostMultiplier === undefined ? customized : {
       ...customized,
       routeMultiplier: customized.routeMultiplier * hostMultiplier,
@@ -276,7 +287,7 @@ function decideAndCommitPhase7Hero(
   } else if (dec.chosenSlot === 'basic_fallback' && dec.targetEnemyId) {
     const pComp = pm.slots.P.components[0];
     if (w.equipmentLoadout && checkActionBaseLoadoutReadyV4(pComp.baseKind, pComp.tags, w.equipmentLoadout)) return;
-    const fbFrames = resolveFallbackStrikeFramesV43(w.hero, pComp.baseKind);
+    const fbFrames = resolveFallbackStrikeFramesV43(w.hero, pComp.baseKind, w.hero.activeHandToggle);
     const rootId = `root_${w.nextRootSeq++}`;
     w.activeAction = createCommittedActionV4({
       rootId, actorId: 'hero', skillId: 'basic_fallback_strike', slot: 'P',

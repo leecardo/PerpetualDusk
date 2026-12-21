@@ -9,7 +9,7 @@ import { channelText, pairEffect, triggerText } from './masteryCopy';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
 import { buildLiveSkillEvalContextV43, buildSlotPointPreviewV43, MASTERY_ALLOC_ORDER_ZH_V43 } from './skillPointBreakdownV43';
 import { secondaryOptionsV4, inspectHostAllocationV4 } from '../../core-sim/v4/hostSession/v41BuildSyncHelperV4';
-import { CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
+import { CAMPFIRE_8_ARC_ORDER_V4, CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { renderV41MainCodexChapter } from './v41MainCodexController';
 /**
@@ -958,20 +958,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   campfireLastClearedSecMsg: '',
 
   getCampfireArcOrder(allPluginsV2: any[]) {
-    const standardOrder = [
-      'valkyrie_ranger',
-      'storm_sorcery',
-      'necrotic_artifice',
-      'horadric_arcanist',
-      'primal_druid',
-      'holy_crusader',
-      'zealot_penitent',
-      'shadow_assassin',
-    ];
     const byId = new Map<string, any>();
     for (const p of allPluginsV2) byId.set(p.id, p);
     const ordered: any[] = [];
-    for (const id of standardOrder) {
+    for (const id of CAMPFIRE_8_ARC_ORDER_V4) {
       if (byId.has(id)) {
         ordered.push(byId.get(id));
         byId.delete(id);
@@ -982,19 +972,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   },
 
   getCampfireActorAnchor(mKey: string, selected: boolean) {
-    const standardOrder = [
-      'valkyrie_ranger',
-      'storm_sorcery',
-      'necrotic_artifice',
-      'horadric_arcanist',
-      'primal_druid',
-      'holy_crusader',
-      'zealot_penitent',
-      'shadow_assassin',
-    ];
     const xFracs = [0.10, 0.20, 0.30, 0.40, 0.60, 0.70, 0.80, 0.90];
     const yFracs = [0.80, 0.71, 0.63, 0.58, 0.58, 0.63, 0.71, 0.80];
-    const idx = standardOrder.indexOf(mKey);
+    const idx = (CAMPFIRE_8_ARC_ORDER_V4 as readonly string[]).indexOf(mKey);
     const baseX = idx >= 0 ? xFracs[idx] : 0.50;
     const baseY = idx >= 0 ? yFracs[idx] : 0.52;
     const stepX = selected ? (0.50 - baseX) * 0.04 : 0;
@@ -1032,7 +1012,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       // 真空档 -> 初见四步向导 (F01)
       this.campfireMode = 'first_sight';
       this.campfireWizardStep = 1;
-      this.campfirePri = this.campfirePri || 'valkyrie_ranger';
+      this.campfirePri = this.campfirePri || CAMPFIRE_8_ARC_ORDER_V4[0];
       this.campfireSec = null;
     }
 
@@ -1280,14 +1260,14 @@ ${v3PriProf.twoLineStory[1]}`
       st1Notice.classList.toggle('hidden', !this.campfireLastClearedSecMsg);
     }
 
-    // 步骤 2：其余七种副专精与 V3 PAIRS.md 56 有序双职预览
-    const recommendedSecId = allPluginsV2.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
+    // 步骤 2：其余七种副专精与 V3 PAIRS.md 56 有序双职预览（严格遵循篝火八职业展示顺序）
+    const recommendedSecId = orderedPlugins.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
     const effSecId = (this.campfireSec && this.campfireSec !== this.campfirePri)
       ? this.campfireSec
       : recommendedSecId;
     const secBox = document.getElementById('campfireSecondaryPills');
     if (secBox) {
-      secBox.innerHTML = allPluginsV2
+      secBox.innerHTML = orderedPlugins
         .filter(plug => plug.id !== this.campfirePri)
         .map(plug => {
           const on = plug.id === effSecId;
@@ -1404,7 +1384,7 @@ ${v3PriProf.twoLineStory[1]}`
       }
       const fireX = Math.round(w * 0.50);
       const fireY = Math.round(h * 0.78);
-      const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
+      const keys = [...CAMPFIRE_8_ARC_ORDER_V4];
       this.campfireHitBoxes = [];
       keys.forEach((mKey, idx) => {
         const selected = mKey === this.campfirePri;
@@ -1494,7 +1474,7 @@ ${v3PriProf.twoLineStory[1]}`
       eCtx.fillRect(fireX - 72, fireY - 82, 144, 98);
     }
 
-    const keys = ['valkyrie_ranger', 'storm_sorcery', 'necrotic_artifice', 'horadric_arcanist', 'primal_druid', 'holy_crusader', 'zealot_penitent', 'shadow_assassin'];
+    const keys = [...CAMPFIRE_8_ARC_ORDER_V4];
     this.campfireHitBoxes = [];
     const labelsToDraw = [];
 

@@ -1,8 +1,7 @@
 /**
  * PerpetualDusk V4.3 · 5-Carrier & Time-Domain Action Frame Router,
  * Inherited T-Slot Tactic Committer, and Hero Slot Readiness Helpers (Pure Zero-DOM).
- * Extracted in Phase 0 (v4.3.0.1) to drop frameStepper <= 21.5 KB
- * and prepare strict carrier/deploy frame routing for v4.3.0.2.
+ * Strictly isolates W(main/off), B(shield), K(boot), C(clawBody), S(cast_fcr), and construct_deploy speeds.
  */
 
 import type {
@@ -37,32 +36,70 @@ export interface HeroActionTimingSpeedsV43 {
 }
 
 /**
+ * Resolves effective IAS % for an `attack_ias` action strictly by isolated carrier (`W` main/off, `B`, `K`, `C`).
+ */
+export function resolveCarrierAttackIasPctV43(
+  heroSpeeds: HeroActionTimingSpeedsV43,
+  baseKind: BaseKindV4 = 'W',
+  activeHand: 'main' | 'off' = 'main',
+): number {
+  const globalIas = heroSpeeds.globalIasPct ?? 0;
+  if (baseKind === 'W') {
+    const handLocal = activeHand === 'off'
+      ? (heroSpeeds.offHandLocalIasPct ?? 0)
+      : (heroSpeeds.mainHandLocalIasPct ?? 0);
+    return globalIas + handLocal;
+  }
+  if (baseKind === 'B') return globalIas + (heroSpeeds.shieldLocalIasPct ?? 0);
+  if (baseKind === 'K') return globalIas + (heroSpeeds.bootLocalIasPct ?? 0);
+  return globalIas;
+}
+
+/**
  * Resolves action frames by time domain (`attack_ias` | `cast_fcr` | `construct_deploy`).
- * Phase 0 (v4.3.0.1) preserves exact baseline behavior; v4.3.0.2 switches per-carrier IAS & deploySpeedPct.
  */
 export function resolveActionFramesByDomainV43(
   sk: Pick<SkillSlotSpecV4, 'baseFrames' | 'timeDomain'>,
   heroSpeeds: HeroActionTimingSpeedsV43,
-  _baseKind?: BaseKindV4,
-  _activeHand?: 'main' | 'off',
+  baseKind: BaseKindV4 = 'W',
+  activeHand: 'main' | 'off' = 'main',
 ): number {
   if (sk.timeDomain === 'attack_ias') {
-    return computeAttackFramesV4(sk.baseFrames, heroSpeeds.globalIasPct ?? 0);
+    return computeAttackFramesV4(sk.baseFrames, resolveCarrierAttackIasPctV43(heroSpeeds, baseKind, activeHand));
   }
   if (sk.timeDomain === 'cast_fcr') {
     return computeCastFramesV4(sk.baseFrames, heroSpeeds.globalFcrPct ?? 0);
   }
   if (sk.timeDomain === 'construct_deploy') {
-    return computeDeployFramesV4(sk.baseFrames, heroSpeeds.globalIasPct ?? 0);
+    return computeDeployFramesV4(sk.baseFrames, heroSpeeds.deploySpeedPct ?? 0);
   }
   return sk.baseFrames;
 }
 
+export function alignCustomizedActionFramesV43(
+  sk: Pick<SkillSlotSpecV4, 'baseFrames' | 'timeDomain'>,
+  heroSpeeds: HeroActionTimingSpeedsV43,
+  baseDraft: CreateActionParamsV4,
+  customized: CreateActionParamsV4,
+  previewHand: 'main' | 'off',
+): CreateActionParamsV4 {
+  const effHand = customized.activeHand ?? 'main';
+  if (
+    customized.totalActionFrames !== baseDraft.totalActionFrames ||
+    (customized.baseKind === baseDraft.baseKind && effHand === previewHand)
+  ) {
+    return customized;
+  }
+  const reFrames = resolveActionFramesByDomainV43(sk, heroSpeeds, customized.baseKind, effHand);
+  return { ...customized, totalActionFrames: reFrames, windupFrames: Math.max(2, Math.floor(reFrames / 2)) };
+}
+
 export function resolveFallbackStrikeFramesV43(
   heroSpeeds: HeroActionTimingSpeedsV43,
-  _baseKind?: BaseKindV4,
+  baseKind: BaseKindV4 = 'W',
+  activeHand: 'main' | 'off' = 'main',
 ): number {
-  return computeAttackFramesV4(12, heroSpeeds.globalIasPct ?? 0);
+  return computeAttackFramesV4(12, resolveCarrierAttackIasPctV43(heroSpeeds, baseKind, activeHand));
 }
 
 export function resolveInheritedTSlotReplacementV43(w: SimBattleWorldV4) {
@@ -79,14 +116,18 @@ export function commitInheritedTacticV43(
   baseDraft: CreateActionParamsV4,
   events: CombatEventV4[],
   hostMultiplier = 1,
+  slotBaseFrames = baseDraft.totalActionFrames,
 ): void {
   const level = evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveInheritanceLevel;
   const baseKind: BaseKindV4 = id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W';
+  const totalFrames = computeAttackFramesV4(slotBaseFrames, resolveCarrierAttackIasPctV43(w.hero, baseKind, 'main'));
   if (id === '7a_inh_skirmish_step') w.hero.shield = Math.min(w.hero.maxLife, w.hero.shield + level * 2);
   w.activeAction = createCommittedActionV4(decorateActionWithDirectedKeystoneV4(w, {
     ...baseDraft,
     skillId: id,
     baseKind,
+    totalActionFrames: totalFrames,
+    windupFrames: Math.max(2, Math.floor(totalFrames / 2)),
     nativeElement: 'phys',
     effectiveSkillLevel: level,
     routeMultiplier: hostMultiplier,

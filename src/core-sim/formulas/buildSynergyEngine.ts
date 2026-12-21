@@ -558,7 +558,7 @@ export const BuildSynergyCore: any = {
   openCampfireHall() { getUiHooks().openCampfireHall(); },
   renderCampfireSelectorUI() { getUiHooks().renderCampfireAndCharIfActive(); },
   renderCharacterSheetView() { getUiHooks().renderCampfireAndCharIfActive(); },
-  campfirePri: 'storm_sorcery',
+  campfirePri: 'necrotic_artifice',
   campfireSec: 'horadric_arcanist',
   campfireRaf: null,
   campfireFrame: 0,

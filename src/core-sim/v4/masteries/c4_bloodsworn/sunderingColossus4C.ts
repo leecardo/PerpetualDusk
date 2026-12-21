@@ -10,7 +10,7 @@ import { computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
-import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
@@ -44,7 +44,7 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const timing = computeHeavyChargeTimingV4({
           baseChargeFrames: 14, baseReleaseSwingFrames: 12,
           chargeSpeed: 0.15 + pools.effectiveSlotLevels.U * 0.01,
-          activeHandIasPct: world.hero.globalIasPct ?? 0, completedChargeStage: 3,
+          activeHandIasPct: resolveCarrierAttackIasPctV43(world.hero, 'W', 'main'), completedChargeStage: 3,
         });
         return {
           ...draft,

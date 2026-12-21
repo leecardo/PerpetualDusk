@@ -71,6 +71,7 @@ export interface SimBattleWorldV4 {
     dodgeReadyFrame?: number;
     gearManaShieldRatio?: number;
     gearBlockChance?: number;
+    gearParryChance?: number;
     manaRegenPerSec: number;
     lifeRegenPerSec: number;
     secondaryResource: number;
@@ -81,8 +82,10 @@ export interface SimBattleWorldV4 {
     pos: { x: number; y: number };
     isHardControlled: boolean;
     hardControlEndFrame: number;
+    lastFhrScaledControlEndFrame?: number;
     overheatLockoutEndFrame: number;
     activeHandToggle: 'main' | 'off';
+    dualWieldWeapons?: boolean;
     lastCastElement: ElementV4 | null;
     activeAuraId: string | null;
     lastConsumedOrbs: number;
@@ -120,6 +123,13 @@ export interface SimBattleWorldV4 {
     dodgeChance?: number;
     globalIasPct?: number;
     globalFcrPct?: number;
+    globalFhrPct?: number;
+    deploySpeedPct?: number;
+    mainHandLocalIasPct?: number;
+    offHandLocalIasPct?: number;
+    shieldLocalIasPct?: number;
+    bootLocalIasPct?: number;
+    manaReservationEfficiency?: number;
     physDrPct?: number;
     physVuln?: number;
     effectiveResistances?: Vec6;
@@ -168,6 +178,19 @@ export interface CreateInitialBattleWorldParamsV4 {
   readonly secondaryResourceMax?: number;
   readonly commandPerm?: number;
   readonly constructCap?: number;
+  readonly deploySpeedPct?: number;
+  readonly globalIasPct?: number;
+  readonly globalFcrPct?: number;
+  readonly globalFhrPct?: number;
+  readonly mainHandLocalIasPct?: number;
+  readonly offHandLocalIasPct?: number;
+  readonly shieldLocalIasPct?: number;
+  readonly bootLocalIasPct?: number;
+  readonly dualWieldWeapons?: boolean;
+  readonly manaReservationEfficiency?: number;
+  readonly weaponParryChance?: number;
+  readonly gearParryChance?: number;
+  readonly gearManaShieldRatio?: number;
   readonly desiredSummonCapUsed?: number;
   readonly desiredPersistentFieldCount?: number;
   readonly manaShieldRatio?: number;
@@ -188,18 +211,34 @@ function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBa
   return {
     life: derived.maxLife, maxLife: derived.maxLife, mana: derived.maxMana, maxMana: derived.maxMana,
     reservedMana: 0, shield: 0, liveArmor: params.liveArmor ?? 360,
-    shieldBlockChance: params.equippedShieldPhys ? 0.35 : 0, weaponParryChance: 0,
-    manaShieldRatio: params.manaShieldRatio ?? 0, manaTacticalFloor: params.manaTacticalFloor ?? 0,
+    shieldBlockChance: params.equippedShieldPhys ? 0.35 : 0,
+    weaponParryChance: params.weaponParryChance ?? params.gearParryChance ?? 0,
+    gearParryChance: params.gearParryChance,
+    manaShieldRatio: params.manaShieldRatio ?? params.gearManaShieldRatio ?? 0,
+    gearManaShieldRatio: params.gearManaShieldRatio,
+    manaTacticalFloor: params.manaTacticalFloor ?? 0,
     manaRegenPerSec: derived.totalManaRegenPerSec, lifeRegenPerSec: 6,
     secondaryResource: 0, secondaryResourceMax: params.secondaryResourceMax ?? defaultSecMax,
     summonCap: cmd.summonCap, unitDamageMult: 1.0, constructCap: params.constructCap ?? 6, pos: { x: 0, y: 0 },
     isHardControlled: false, hardControlEndFrame: 0, overheatLockoutEndFrame: 0,
-    activeHandToggle: 'main', lastCastElement: null, activeAuraId: null, lastConsumedOrbs: 0, lastRetainedOrbs: 0,
+    activeHandToggle: 'main',
+    dualWieldWeapons: params.dualWieldWeapons ?? (params.equipmentLoadout?.offHand?.slotKind === 'weapon' ? true : undefined),
+    lastCastElement: null, activeAuraId: null, lastConsumedOrbs: 0, lastRetainedOrbs: 0,
     selfBurnEnabled: Boolean(params.selfBurnEnabled), selfBurnState: params.selfBurnEnabled ? 'ACTIVE' : 'INACTIVE',
     weaponMainPhys: params.weaponMainPhys ?? 85, weaponMainLocalFlatLight: params.weaponMainLocalFlatLight ?? 0,
     weaponOffPhys: params.weaponOffPhys ?? 80, weaponOffLocalFlatFire: params.weaponOffLocalFlatFire ?? 0,
     equippedShieldPhys: params.equippedShieldPhys ?? 110, equippedBootPhys: params.equippedBootPhys ?? 95,
-    clawBodyOverride: params.clawBodyOverride, desiredSummonCapUsed: params.desiredSummonCapUsed ?? 0,
+    clawBodyOverride: params.clawBodyOverride,
+    globalIasPct: params.globalIasPct,
+    globalFcrPct: params.globalFcrPct,
+    globalFhrPct: params.globalFhrPct,
+    deploySpeedPct: params.deploySpeedPct,
+    mainHandLocalIasPct: params.mainHandLocalIasPct,
+    offHandLocalIasPct: params.offHandLocalIasPct,
+    shieldLocalIasPct: params.shieldLocalIasPct,
+    bootLocalIasPct: params.bootLocalIasPct,
+    manaReservationEfficiency: params.manaReservationEfficiency,
+    desiredSummonCapUsed: params.desiredSummonCapUsed ?? 0,
     desiredPersistentFieldCount: params.desiredPersistentFieldCount ?? 0,
   };
 }

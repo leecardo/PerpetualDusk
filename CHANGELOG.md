@@ -1,3 +1,18 @@
+## [v4.3.0.2] - 2026-12-20（V4.3 Phase 1 批次 A 分片 .2：五载体局部攻速隔离、机关布设速度与容量解锁、光环保留效率、FHR 硬控缩减及三项实机 UI 修复版）
+
+- **五载体局部攻速严格隔离与双持主副手交替算帧（`V4.3-M02`）**：
+  - `v4LiveSession.ts` 与 `actionTimingRouterV43.ts` 停止将主手 `W` 武器局部攻速混入 `hero.globalIasPct`，改为按动作载体严格分流：`W` 载体按 `activeHand` 分别读取 `mainHandLocalIasPct` / `offHandLocalIasPct`（`4A` 双刃狂舞、`7A` 双持手弩、`7B` 双持投掷严格交替主副手算帧与伤害；`4C` 破军蓄力读取主手 `W` 总攻速），`B` 圣盾载体仅读取 `globalIasPct + shieldLocalIasPct`（阻断高攻速主手剑污染 `5B` 盾击帧率），`K` 战靴载体仅读取 `globalIasPct + bootLocalIasPct`（靴部攻速真实加速 `6B` 凤凰踢击），`C` 变形兽躯仅读取 `globalIasPct`（封堵 `8B` 持双手长柄偷取武器局部攻速漏洞）。
+- **刺客 `6A` 机关布设速度、机关容量扩容与圣辉骑士 `5A/5B` 光环法力保留效率（`V4.3-M03`）**：
+  - `actionTimingRouterV43.ts` 将 `construct_deploy` 时域独立绑定至 `hero.deploySpeedPct`（不再误吃武器/全局 IAS）；`assassinHandlers6A6B.ts` 解锁 `constructCapBonus`（哨塔容量 `3 + bonus`、地雷容量 `5 + bonus`，硬顶 `9` 台）并同步 AI 部署阈值。
+  - `paladinHandlers5A5B.ts`、`secondaryInheritanceRuntime.ts` 与 `v4LiveSession.ts` 完整接入 `manaReservationEfficiency`（钳制 `[0, 60%]`），按比例真实降低 `5A/5B` 主光环（`20%`）与副职传承 `5a_inh_blessing`（`15%`）锁蓝量。
+- **非覆盖防御增益合池与 `globalFhrPct` 硬控恢复帧缩减（`V-05` & `I-06`）**：
+  - `thunderArcana1A.ts`（`1A` `U` 能量护盾）与 `twinAndBlood4A4B.ts`（`4A` `T` 刀刃招架）改为与装备词缀基线非覆盖折半合池（上限分别为 `75%` 与 `50%`），并修复穿戴护盾/招架装备时 AI 因 `ratio > 0` 跳过开盾/招架技能的问题。
+  - `frameAilmentAndDefenseV43.ts` 与 `frameStepperHelpers.ts` 接入 `globalFhrPct` 硬控帧缩减公式 `max(3, ceil(rawFrames / (1 + globalFhrPct / 100)))`。
+- **实机试玩三项 UI/UX 问题修复**：
+  - **营地铁匠铺灰白底材直购下拉防自动收起**：新增 `selectDomPreserverV43.ts` 并重构 `v41MainInventoryController.ts` 与 `v41MainWorkshopController.ts` 局部原地刷新逻辑；后台战斗清波触发 `renderAll()` 时仅原地更新金币/粉尘/碎块/余烬数值，保持 `#selV41VendorBase` 等原生 `<select>` 节点及 `<option>` 子树零销毁重建，同时消除行囊与祭坛工坊双视图同 ID 冲突。
+  - **施法长杖/法杖/法器单双手显式标注**：修复 `v41ItemFormatterZh.ts` 此前仅对 `W` 物理兵刃输出单双手标签导致 `S` 施法载体缺失标签的问题；`亮金·星穹长杖` 等双手长杖现于副标题、基础属性行及铁匠直购列表完整显示 `双手长杖（占用副手）`，单手法杖与副手法器分别显示 `单手法杖`、`副手法器`。
+  - **篝火大厅八大先驱展示顺序调整**：`campfireProfilesV4.ts`、`codexAndBuildController.ts` 与 `buildSynergyEngine.ts` 统一按 `死灵法师 → 逐风游侠 → 血誓战士 → 星界术士 → 荒野德鲁伊 → 圣辉骑士 → 元素法师 → 暮影刺客` 排列篝火舞台弧线热区、双画质立绘、键盘左右切换及副专精推荐药丸。
+
 ## [v4.3.0.1] - 2026-12-20（V4.3 Phase 0：临界模块无损预拆、三级并发防踩踏门禁基建、无作弊审计基准与在线波次事务载荷冲突自愈版）
 
 - **在线波次跨库结算「事务 ID 载荷冲突」根因修复与自愈（实机反馈一并收口）**：

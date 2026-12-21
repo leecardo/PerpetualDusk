@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4 · Class 4 Bloodsworn Handlers: 4A 双刃狂舞 & 4B 沸血狂战
- * - 4A: Alternates main/off hand W strictly isolated; L direct edge vs R 4-segment proc whirlwind
+ * - 4A: Alternates main/off hand W strictly isolated; T blade parry merges non-destructively with gear parry (<= 50%)
  * - 4B: Real non-lethal life payment (cannotPayToDeath) + bleed application & lossy bleed rend
  */
 
@@ -13,15 +13,22 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
+function computeMerged4AParryChanceV43(world: SimBattleWorldV4, effT: number): number {
+  const gearParry = world.hero.gearParryChance ?? 0;
+  const merged = Math.min(0.50, Math.max(gearParry, 0.25 + effT * 0.015) + gearParry * 0.5);
+  return Math.min(0.50, Math.max(world.hero.weaponParryChance, merged));
+}
+
 export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '4A',
 
   decideTacticsOverride(
     world: SimBattleWorldV4,
-    _pools: EvaluatedSkillPoolsV4,
+    pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
-    if (world.hero.weaponParryChance <= 0 && isReady('T')) {
+    const targetParry = computeMerged4AParryChanceV43(world, pools.effectiveSlotLevels.T);
+    if (world.hero.weaponParryChance + 1e-6 < targetParry && isReady('T')) {
       return { forcedSlot: 'T', reason: '4a_enable_blade_parry_T' };
     }
     if (world.hero.secondaryResource >= 4 && isReady('Q')) {
@@ -38,7 +45,7 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 | 'handled_instant' {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'T') {
-      world.hero.weaponParryChance = Math.min(0.48, 0.25 + pools.effectiveSlotLevels.T * 0.015);
+      world.hero.weaponParryChance = computeMerged4AParryChanceV43(world, pools.effectiveSlotLevels.T);
       return 'handled_instant';
     }
     const currentHand = world.hero.activeHandToggle;

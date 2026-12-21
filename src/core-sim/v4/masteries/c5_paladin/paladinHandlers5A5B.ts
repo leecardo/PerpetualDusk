@@ -1,7 +1,6 @@
 /**
  * PerpetualDusk V4 · Class 5 Paladin Handlers: 5A 神圣祝锤 & 5B 圣盾裁决
- * - 5A: Aura mana reservation (U), discrete orbiting Blessed Hammers (FCR does not shorten orbit period),
- *   L swift recall burst vs R long-lived 5-hammer array + T reposition timer conservation
+ * - 5A: Aura mana reservation (U, scaled by manaReservationEfficiency [0..0.60]), discrete orbiting Blessed Hammers
  * - 5B: Strictly isolated Shield base 'B' (ignores mainHand ED/flat/IAS), L live-armor smite vs R active thorns exit
  */
 
@@ -11,7 +10,7 @@ import { createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import {
   detonatePersistentObjectLossyV4,
   repositionPersistentObjectV4,
@@ -21,7 +20,8 @@ import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../ru
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
   if (world.hero.activeAuraId) return;
-  const reserve = Math.floor(world.hero.maxMana * 0.20);
+  const eff = Math.max(0, Math.min(0.60, world.hero.manaReservationEfficiency ?? 0));
+  const reserve = Math.floor(world.hero.maxMana * 0.20 * (1 - eff));
   const before = world.hero.mana;
   world.hero.activeAuraId = auraId;
   world.hero.reservedMana = reserve;

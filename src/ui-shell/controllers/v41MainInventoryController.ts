@@ -47,8 +47,10 @@ import {
   renderV41ActiveConditionsBar,
   renderV41MultiSelectBar,
 } from './v41InventoryP2Overlays';
+import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import {
   escHtmlV41,
+  formatBaseHandednessTagZhV43,
   formatCompactItemSubtitleZhV41,
   formatPayloadLinesZhV41,
   formatSocketSummaryZhV41,
@@ -660,23 +662,41 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
           )
           .join('');
 
+  const summaryText = `已占容量 ${used} / ${sat.unlockedCapacity} 格（物理上限 9 格：普通 3 → 首通噩梦 6 → 首通地狱 9）`;
+  const canEquipAnyRelic = Boolean(sess.wallet.relics?.some((r) => r.reqLevel <= sess.build.level));
+  if (card.getAttribute('data-v41-satchel-mounted') === '1' && card.querySelector('#selV41RelicCatalog')) {
+    const sumEl = card.querySelector('#v41RelicSatchelSummary');
+    if (sumEl) sumEl.textContent = summaryText;
+    const gridEl = card.querySelector('[data-v41-satchel-cells]');
+    if (gridEl) gridEl.innerHTML = cells.join('');
+    const selEl = card.querySelector('#selV41RelicCatalog') as HTMLSelectElement | null;
+    syncSelectOptionsPreservingOpenV43(selEl, opts, uiState.selectedRelicUid);
+    const btnEl = card.querySelector('#btnV41EquipRelic') as HTMLButtonElement | null;
+    if (btnEl) btnEl.disabled = !canEquipAnyRelic;
+    const listEl = card.querySelector('#v41EquippedRelicsList');
+    if (listEl) listEl.innerHTML = eqList;
+    return;
+  }
+  card.setAttribute('data-v41-satchel-mounted', '1');
   card.innerHTML = `<div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
       <div>
         <h3 class="gothic-title text-sm font-bold text-amber-200">3×3 赫拉迪姆圣物与破免契石匣</h3>
-        <p id="v41RelicSatchelSummary" class="text-xs mono-num text-emerald-300">已占容量 ${used} / ${sat.unlockedCapacity} 格（物理上限 9 格：普通 3 → 首通噩梦 6 → 首通地狱 9）</p>
+        <p id="v41RelicSatchelSummary" class="text-xs mono-num text-emerald-300">${summaryText}</p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
         <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-[#d5c3a3]">破免上限：最多同时佩挂 2 枚异系破免契石</span>
       </div>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${cells.join('')}</div>
+    <div data-v41-satchel-cells="1" class="grid grid-cols-1 sm:grid-cols-3 gap-2">${cells.join('')}</div>
     <div class="p-2.5 rounded-lg bg-[#14100c] border border-[#3a2f22] flex flex-wrap items-center gap-2">
       <select id="selV41RelicCatalog" aria-label="选择要佩挂的圣物或破免契石" class="flex-1 min-w-[210px] px-2.5 py-1.5 rounded bg-[#0c0a08] border border-[#4a3c2a] text-xs text-amber-100">${opts}</select>
-      <button id="btnV41EquipRelic" type="button" ${sess.wallet.relics?.some(r => r.reqLevel <= sess.build.level) ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">佩挂至圣物匣</button>
+      <button id="btnV41EquipRelic" type="button" ${canEquipAnyRelic ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">佩挂至圣物匣</button>
     </div>
     <div id="v41EquippedRelicsList" class="space-y-1.5">${eqList}</div>
   </div>`;
+  const mountedRelicSel = card.querySelector('#selV41RelicCatalog') as HTMLSelectElement | null;
+  if (mountedRelicSel) (mountedRelicSel as unknown as { _v43OptsHtml?: string })._v43OptsHtml = opts;
 }
 
 function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
@@ -765,7 +785,19 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
   }
 
   const curBox = document.getElementById('invCurrenciesDetailBox');
-  if (curBox && uiState.matSubtab === 'currencies') {
+  if (curBox) {
+    if (uiState.matSubtab !== 'currencies' || Game.activeTab === 'workshop') {
+      if (curBox.getAttribute('data-v41-currencies-mounted') === '1') {
+        curBox.setAttribute('data-v41-currencies-mounted', '0');
+        curBox.innerHTML = '';
+      }
+      return;
+    }
+    const wsSub = document.getElementById('v41WsDynamicSubBench');
+    if (wsSub && wsSub.getAttribute('data-ws-submode-mounted') === 'W10') {
+      wsSub.setAttribute('data-ws-submode-mounted', '');
+      wsSub.innerHTML = '';
+    }
     const { recommended, others } = getProgressiveVendorBasesForHeroV41(v41);
     const firstBase = recommended[0] ?? others[0];
     if (!uiState.selectedVendorSpec && firstBase) {
@@ -774,16 +806,34 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
     const mkVendorOpt = (b: any, prefix = '') => {
       const openSoc = Math.min(2, b.maxSockets);
       const val = `${b.baseId}:${openSoc}`;
-      return `<option value="${escHtmlV41(val)}" ${uiState.selectedVendorSpec === val ? 'selected' : ''}>${prefix}${escHtmlV41(b.label)} (${openSoc > 0 ? `${openSoc}孔底材` : '无孔饰品'} · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}G)</option>`;
+      const handTag = formatBaseHandednessTagZhV43(b, true);
+      const handPart = handTag ? `${handTag} · ` : '';
+      return `<option value="${escHtmlV41(val)}">${prefix}${escHtmlV41(b.label)} (${handPart}${openSoc > 0 ? `${openSoc}孔底材` : '无孔饰品'} · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}G)</option>`;
     };
     const vendorOpts =
       recommended.map((b) => mkVendorOpt(b, '★ [流派推荐] ')).join('') +
       others.map((b) => mkVendorOpt(b)).join('');
+
+    const existingSel = curBox.querySelector('#selV41VendorBase') as HTMLSelectElement | null;
+    if (curBox.getAttribute('data-v41-currencies-mounted') === '1' && existingSel) {
+      const setCurVal = (k: string, val: number) => {
+        const el = curBox.querySelector(`[data-v41-cur-val="${k}"]`);
+        if (el) el.textContent = String(val);
+      };
+      setCurVal('gold', w.gold);
+      setCurVal('arcaneDust', w.arcaneDust);
+      setCurVal('forgeShards', w.forgeShards);
+      setCurVal('worldstoneEmbers', w.worldstoneEmbers);
+      syncSelectOptionsPreservingOpenV43(existingSel, vendorOpts, uiState.selectedVendorSpec);
+      return;
+    }
+
+    curBox.setAttribute('data-v41-currencies-mounted', '1');
     curBox.innerHTML = `
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('gold'), 'w-8 h-8', 'w-6 h-6', 'border-amber-600/70')}<div><strong>金币：</strong>${w.gold}（底材直购、干净拆孔与工艺基础费用）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong>${w.arcaneDust}（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong>${w.forgeShards}（W01 词缀升阶与 W04 定向打孔）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('worldstoneEmbers'), 'w-8 h-8', 'w-6 h-6', 'border-rose-600/75')}<div><strong>世界石余烬：</strong>${w.worldstoneEmbers}（W09 终局瓦尔腐化洗礼）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('gold'), 'w-8 h-8', 'w-6 h-6', 'border-amber-600/70')}<div><strong>金币：</strong><span data-v41-cur-val="gold">${w.gold}</span>（底材直购、干净拆孔与工艺基础费用）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong><span data-v41-cur-val="arcaneDust">${w.arcaneDust}</span>（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong><span data-v41-cur-val="forgeShards">${w.forgeShards}</span>（W01 词缀升阶与 W04 定向打孔）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('worldstoneEmbers'), 'w-8 h-8', 'w-6 h-6', 'border-rose-600/75')}<div><strong>世界石余烬：</strong><span data-v41-cur-val="worldstoneEmbers">${w.worldstoneEmbers}</span>（W09 终局瓦尔腐化洗礼）</div></div>
       <div class="col-span-full p-3 rounded-lg bg-[#17120d] border border-amber-700/50 space-y-2">
         <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 90 种三阶灰白底材直购（完美衔接 36 符语开荒与 W01..W09 锻造）</div>
         <div class="flex flex-wrap items-center gap-2">
@@ -791,6 +841,13 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
           <button id="btnV41BuyVendorBase" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">购买灰白底材</button>
         </div>
       </div>`;
+    const mountedSel = curBox.querySelector('#selV41VendorBase') as HTMLSelectElement | null;
+    if (mountedSel) {
+      (mountedSel as unknown as { _v43OptsHtml?: string })._v43OptsHtml = vendorOpts;
+      if (uiState.selectedVendorSpec && Array.from(mountedSel.options).some((o) => o.value === uiState.selectedVendorSpec)) {
+        mountedSel.value = uiState.selectedVendorSpec;
+      }
+    }
   }
 }
 
@@ -866,6 +923,13 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
 
   renderLeftPaperDollAndSlots(v41);
   renderUnifiedInspector(v41);
+  if (uiState.rightPane !== 'materials' || Game.activeTab === 'workshop') {
+    const staleCurBox = document.getElementById('invCurrenciesDetailBox');
+    if (staleCurBox?.getAttribute('data-v41-currencies-mounted') === '1') {
+      staleCurBox.setAttribute('data-v41-currencies-mounted', '0');
+      staleCurBox.innerHTML = '';
+    }
+  }
   if (uiState.rightPane === 'bag' || uiState.rightPane === 'stash') renderBagOrStashGrid(v41);
   else if (uiState.rightPane === 'charms') renderRelicSatchel3x3Pane(v41);
   else renderMaterialsAndVendorPane(v41);
@@ -1162,7 +1226,7 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnV41BuyVendorBase')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const raw = (document.getElementById('selV41VendorBase') as HTMLSelectElement | null)?.value || uiState.selectedVendorSpec;
+        const raw = (sec.querySelector('#selV41VendorBase') as HTMLSelectElement | null)?.value || uiState.selectedVendorSpec;
         uiState.selectedVendorSpec = raw;
         const [baseId, socStr] = raw.split(':');
         const res = await v41.commitIntent({

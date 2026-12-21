@@ -30,6 +30,7 @@ import {
   type ElementV4,
   type EquipmentInstanceV41,
   type EquipmentStatPayloadV41,
+  type ItemBaseDefinitionV41,
   type ItemTierV41,
   type PrimarySlotIdV4,
   type SocketSlotStateV41,
@@ -236,6 +237,43 @@ const WEAPON_TYPES_ZH: Readonly<Record<string, string>> = {
   two_hand_sword: '巨剑', two_hand_axe: '巨斧', two_hand_mace: '战槌', polearm: '长柄', spear_melee: '长矛', staff: '长杖',
   bow: '弓', heavy_crossbow: '重弩', hand_crossbow: '手弩', javelin: '投枪', throwing_knife: '飞刀', throwing_axe: '飞斧',
 };
+
+const OFFHAND_SUBTYPES_ZH: Readonly<Record<string, string>> = {
+  caster_focus: '副手法器',
+  quiver: '远程箭袋',
+  light_shield: '单手轻盾',
+  round_shield: '单手圆盾',
+  tower_shield: '单手塔盾',
+};
+
+/**
+ * Formats an explicit handedness & subtype tag for any weapon, caster staff/wand, or off-hand base.
+ * Examples:
+ * - `staff` (`星穹长杖`): `双手长杖（占用副手）`
+ * - `wand`: `单手法杖`
+ * - `bow`: `双手弓（可配箭袋）`
+ * - `two_hand_sword`: `双手巨剑（占用副手）`
+ * - `one_hand_sword`: `单手剑`
+ * - `caster_focus`: `副手法器`
+ */
+export function formatBaseHandednessTagZhV43(
+  base?: Pick<ItemBaseDefinitionV41, 'category' | 'twoHanded' | 'actionBaseKind' | 'label' | 'allowedHeroSlots'> | null,
+  compact = false,
+): string {
+  if (!base) return '';
+  const wepType = WEAPON_TYPES_ZH[base.category];
+  if (wepType || base.actionBaseKind === 'W') {
+    const typeName = wepType ?? base.label;
+    const handPrefix = base.twoHanded ? '双手' : '单手';
+    if (compact) return `${handPrefix}${typeName}`;
+    if (base.category === 'bow' || base.category === 'heavy_crossbow') {
+      return `${handPrefix}${typeName}（可配箭袋）`;
+    }
+    return base.twoHanded ? `${handPrefix}${typeName}（占用副手）` : `${handPrefix}${typeName}`;
+  }
+  return OFFHAND_SUBTYPES_ZH[base.category] ?? '';
+}
+
 export function formatCompactItemSubtitleZhV41(it: EquipmentInstanceV41): string {
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const rar = RARITY_LABELS_ZH_V41[it.rarity] ?? it.rarity;
@@ -247,8 +285,8 @@ export function formatCompactItemSubtitleZhV41(it: EquipmentInstanceV41): string
       : '装备';
   const effReqLv = computeItemEffectiveReqsAndPermV41(it, FORMAL_CATALOG_V41).effectiveReqLevel;
   const fp = it.corrupted ? '瓦尔封死' : `潜能 ${it.remainingFp}/${it.maxInitialFp}`;
-  const weapon = base?.actionBaseKind === 'W'
-    ? ` · ${base.twoHanded ? '双手' : '单手'}${WEAPON_TYPES_ZH[base.category] ?? base.label}${base.category === 'bow' || base.category === 'heavy_crossbow' ? '（可配箭袋）' : ''}` : '';
+  const handTag = formatBaseHandednessTagZhV43(base);
+  const weapon = handTag ? ` · ${handTag}` : '';
   return `${rar} · ${tier}${slotZh}${weapon} · 需Lv.${effReqLv} · ${fp}`;
 }
 
@@ -269,7 +307,18 @@ export function renderFullItemTooltipHtmlV41(
   }
 
   const baseCarrierLines: string[] = [];
-  if (base && base.basePhys > 0) baseCarrierLines.push(`基础物理伤害：${base.basePhys} (${base.baseFrames} 帧动作基底)`);
+  const handTag = formatBaseHandednessTagZhV43(base);
+  if (base && base.basePhys > 0) {
+    const handNote = handTag ? ` · ${handTag}` : '';
+    baseCarrierLines.push(`基础物理伤害：${base.basePhys} (${base.baseFrames} 帧动作基底${handNote})`);
+  } else if (base && (base.category === 'staff' || base.category === 'wand')) {
+    const offNote = base.twoHanded ? '双手握持 · 占用副手槽位' : '单手握持 · 可配副手法器或护盾';
+    baseCarrierLines.push(`施法主手载体：${formatBaseHandednessTagZhV43(base, true)} (${base.baseFrames} 帧施法基底 · ${offNote})`);
+  } else if (base && base.category === 'caster_focus') {
+    baseCarrierLines.push('施法副手载体：秘术法器（需搭配单手主手兵刃）');
+  } else if (base && base.category === 'quiver') {
+    baseCarrierLines.push('远程副手载体：战术箭袋（可搭配双手弓或双手重弩）');
+  }
   if (base && base.baseArmor > 0) baseCarrierLines.push(`基础护甲：${base.baseArmor}`);
   if (base && base.baseBlockChance > 0) baseCarrierLines.push(`基础格挡率：${Math.round(base.baseBlockChance * 100)}%`);
 

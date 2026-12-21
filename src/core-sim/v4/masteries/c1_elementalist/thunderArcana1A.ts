@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4 · Vertical Prototype 1: 1A 雷霆秘术 (Thunder Arcana)
- * - Continuous spellcasting + Mana / Merged Mana Shield contention (respects manaTacticalFloor)
+ * - Continuous spellcasting + Mana / Merged Mana Shield contention (respects manaTacticalFloor & never overwrites higher gear MS)
  * - Branch L: Rapid Arc maintains shock vulnerability stacks (up to 5 -> +30% light vuln)
  * - Branch R: Focused Refraction grants bounded single-enemy unused-chain refraction (never on air-miss)
  *   and discharges shock stacks for a lightning reaction burst
@@ -17,6 +17,12 @@ import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../ru
 export const MAX_SHOCK_STACKS_1A = 5;
 export const SHOCK_VULN_PER_STACK_1A = 0.06;
 
+function computeMerged1AManaShieldRatioV43(world: SimBattleWorldV4, effU: number): number {
+  const gearMs = world.hero.gearManaShieldRatio ?? 0;
+  const merged = Math.min(0.75, Math.max(gearMs, 0.38 + effU * 0.015) + Math.min(0.20, gearMs * 0.5));
+  return Math.min(0.75, Math.max(world.hero.manaShieldRatio, merged));
+}
+
 export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '1A',
 
@@ -25,8 +31,9 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
-    // Maintain Mana Shield buff via U when shield ratio not yet active
-    if (world.hero.manaShieldRatio <= 0 && isReady('U')) {
+    // Maintain Mana Shield buff via U whenever merged skill+gear ratio exceeds current ratio
+    const targetMs = computeMerged1AManaShieldRatioV43(world, pools.effectiveSlotLevels.U);
+    if (world.hero.manaShieldRatio + 1e-6 < targetMs && isReady('U')) {
       return { forcedSlot: 'U', reason: '1a_enable_mana_shield' };
     }
     const primaryTarget = world.enemies.find((e) => e.life > 0);
@@ -60,7 +67,7 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const effU = pools.effectiveSlotLevels.U;
     const uPowerMult = 1 + effU * 0.025;
     if (slot === 'U') {
-      world.hero.manaShieldRatio = Math.min(0.65, 0.38 + effU * 0.015);
+      world.hero.manaShieldRatio = computeMerged1AManaShieldRatioV43(world, effU);
       world.hero.skillManaFloor = Math.max(world.hero.skillManaFloor ?? 0, pools.awakeningUnlocked ? 12 : 8);
       world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, world.hero.skillManaFloor);
       return 'handled_instant';

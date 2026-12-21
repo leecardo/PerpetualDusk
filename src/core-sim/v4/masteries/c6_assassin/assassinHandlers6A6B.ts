@@ -1,6 +1,7 @@
 /**
  * PerpetualDusk V4 · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
- * - 6A: L Hive Sentry Upkeep (maintains/reloads without cap_eviction death blast) vs R Synchronized Mine Detonation
+ * - 6A: L Hive Sentry Upkeep (maintains/reloads without cap_eviction death blast) vs R Synchronized Mine Detonation;
+ *   `constructCapBonus` unlocks sentry cap (3 + bonus, max 9) and mine cap (5 + bonus, max 9)
  * - 6B: P Claw/Weapon 'W' builds up to 6 Phoenix Orbs; Q strictly uses Boot base 'K' with per-orb retention
  *   (<= 85% cap, STRICTLY guaranteeing >= 1 orb actually consumed every release!)
  */
@@ -14,6 +15,14 @@ import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
+export function resolveAssassinConstructCapLimitV43(world: SimBattleWorldV4, isMineR: boolean): number {
+  const baseLimit = isMineR ? 5 : 3;
+  const rawCap = world.hero.constructCap ?? 6;
+  if (rawCap < 6) return Math.max(1, Math.min(rawCap, baseLimit));
+  const capBonus = Math.max(0, rawCap - 6);
+  return Math.min(9, baseLimit + capBonus);
+}
+
 export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '6A',
 
@@ -23,16 +32,19 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
     const isMineBlastR = pools.activeBranch === 'R';
+    const capLimit = resolveAssassinConstructCapLimitV43(world, isMineBlastR);
     if (isMineBlastR) {
+      const capBonus = Math.max(0, (world.hero.constructCap ?? 6) - 6);
+      const blastThreshold = Math.min(capLimit, 3 + capBonus);
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
-      if (mines.length >= 3 && isReady('Q')) {
+      if (mines.length >= blastThreshold && isReady('Q')) {
         return { forcedSlot: 'Q', reason: '6a_synchronized_mine_blast_Q' };
       }
       return isReady('P') ? { forcedSlot: 'P', reason: '6a_lay_mine_P' } : null;
     }
 
     const sentries = world.persistentObjects.filter((o) => o.kind === 'sentry' && o.terminationReason === null);
-    if (sentries.length < 3 && isReady('P')) {
+    if (sentries.length < capLimit && isReady('P')) {
       return { forcedSlot: 'P', reason: '6a_deploy_sentry_P' };
     }
     if (isReady('T') && sentries.some((s) => s.endFrame - world.frame < 40)) {
@@ -53,7 +65,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const isMineR = pools.activeBranch === 'R';
     const awkMult = pools.awakeningUnlocked ? 1.25 : 1.0;
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
-    const capLimit = Math.max(1, Math.min(world.hero.constructCap, isMineR ? 5 : 3));
+    const capLimit = resolveAssassinConstructCapLimitV43(world, isMineR);
 
     if (slot === 'P') {
       const kind = isMineR ? 'mine' : 'sentry';

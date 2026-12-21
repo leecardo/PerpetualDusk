@@ -3,14 +3,30 @@ import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
 import type { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { type createFrameResourceLockTableV4, isResourceLockedInFrameV4 } from './contentionLock.js';
-import { type IndependentEffectsV4, applySecondaryDamageV4, stepEnemyAilmentsV4 } from './frameCombatResolution.js';
+import {
+  type IndependentEffectsV4,
+  applySecondaryDamageV4,
+  computeHardControlFramesWithFhrV43,
+  stepEnemyAilmentsV4,
+} from './frameCombatResolution.js';
 import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
 import { stepDownedRevivalsAndCorpsesV4 } from './unitsAndCorpses.js';
 
 function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[], effects?: IndependentEffectsV4): void {
-  if (w.hero.isHardControlled && w.hero.hardControlEndFrame > 0 && w.frame >= w.hero.hardControlEndFrame) {
-    w.hero.isHardControlled = false;
-    w.hero.hardControlEndFrame = 0;
+  if (w.hero.isHardControlled && w.hero.hardControlEndFrame > 0) {
+    const fhr = w.hero.globalFhrPct ?? 0;
+    if (fhr > 0 && w.hero.lastFhrScaledControlEndFrame !== w.hero.hardControlEndFrame && w.hero.hardControlEndFrame > w.frame - 1) {
+      const baseFrame = w.frame - 1;
+      const rawRem = w.hero.hardControlEndFrame - baseFrame;
+      const scaledEnd = baseFrame + computeHardControlFramesWithFhrV43(rawRem, fhr);
+      w.hero.hardControlEndFrame = scaledEnd;
+      w.hero.lastFhrScaledControlEndFrame = scaledEnd;
+    }
+    if (w.frame >= w.hero.hardControlEndFrame) {
+      w.hero.isHardControlled = false;
+      w.hero.hardControlEndFrame = 0;
+      w.hero.lastFhrScaledControlEndFrame = undefined;
+    }
   }
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;

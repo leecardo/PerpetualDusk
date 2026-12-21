@@ -34,8 +34,10 @@ import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
 import { renderOwnedRelicOptionsV41, translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
 import { getV41RuneIconUri, renderV41InlineMiniIconHtml } from './v41IconRenderer';
+import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import {
   escHtmlV41,
+  formatBaseHandednessTagZhV43,
   formatPayloadLinesZhV41,
   renderFullItemTooltipHtmlV41,
 } from './v41ItemFormatterZh';
@@ -195,17 +197,32 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
   if (Game.workshopTab === 'pandemonium') {
     const used = sess.relicSatchel.equippedRelics.reduce((a, r) => a + r.size, 0);
     const sunderOpts = renderOwnedRelicOptionsV41(v41);
+    const canEquip = Boolean(sess.wallet.relics?.some((r) => r.reqLevel <= sess.build.level));
+    const titleText = `🧿 终局破免契石祭礼 · 当前圣物匣容量 ${used} / ${sess.relicSatchel.unlockedCapacity} 格`;
+    const existingQuickSel = subBox.querySelector('#selV41WsQuickRelic') as HTMLSelectElement | null;
+    if (subBox.getAttribute('data-ws-submode-mounted') === 'pandemonium' && existingQuickSel) {
+      const hdrEl = subBox.querySelector('[data-ws-pandemonium-hdr]');
+      if (hdrEl) hdrEl.textContent = titleText;
+      syncSelectOptionsPreservingOpenV43(existingQuickSel, sunderOpts);
+      const btnEl = subBox.querySelector('#btnV41WsQuickEquipRelic') as HTMLButtonElement | null;
+      if (btnEl) btnEl.disabled = !canEquip;
+      return;
+    }
+    subBox.setAttribute('data-ws-submode-mounted', 'pandemonium');
     subBox.innerHTML = `<div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] space-y-2 text-xs">
-      <div class="font-bold text-amber-200">🧿 终局破免契石祭礼 · 当前圣物匣容量 ${used} / ${sess.relicSatchel.unlockedCapacity} 格</div>
+      <div data-ws-pandemonium-hdr="1" class="font-bold text-amber-200">${titleText}</div>
       <div class="flex flex-wrap items-center gap-2">
         <select id="selV41WsQuickRelic" class="flex-1 min-w-[200px] px-2 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-amber-100">${sunderOpts}</select>
-        <button id="btnV41WsQuickEquipRelic" type="button" ${sess.wallet.relics?.some(r => r.reqLevel <= sess.build.level) ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember font-bold">佩挂已持有圣物</button>
+        <button id="btnV41WsQuickEquipRelic" type="button" ${canEquip ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember font-bold">佩挂已持有圣物</button>
       </div>
     </div>`;
+    const mountedQuickSel = subBox.querySelector('#selV41WsQuickRelic') as HTMLSelectElement | null;
+    if (mountedQuickSel) (mountedQuickSel as unknown as { _v43OptsHtml?: string })._v43OptsHtml = sunderOpts;
     return;
   }
 
   if (mode === 'W05_RUNE' || mode === 'W06') {
+    subBox.removeAttribute('data-ws-submode-mounted');
     const rws = base
       ? ALL_36_RUNEWORDS_V41.filter((rw) => rw.allowedCategories.includes(base.category) && base.maxSockets >= rw.sequence.length)
       : ALL_36_RUNEWORDS_V41.slice(0, 12);
@@ -235,6 +252,7 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
   }
 
   if (mode === 'W04') {
+    subBox.removeAttribute('data-ws-submode-mounted');
     const maxS = base ? base.maxSockets : 4;
     const btns = [1, 2, 3, 4]
       .filter((n) => n <= Math.max(1, maxS))
@@ -247,15 +265,35 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
     return;
   }
 
-  if (mode === 'W10' || Game.workshopTab === 'gamble') {
+  if ((mode === 'W10' || Game.workshopTab === 'gamble') && Game.activeTab !== 'inventory') {
+    const invCur = document.getElementById('invCurrenciesDetailBox');
+    if (invCur && invCur.getAttribute('data-v41-currencies-mounted') === '1') {
+      invCur.setAttribute('data-v41-currencies-mounted', '0');
+      invCur.innerHTML = '';
+    }
     const vendorOpts = ALL_90_ITEM_BASES_V41.filter((b) => b.maxSockets >= 2 || b.tier === 'normal')
       .map((b) => {
         const openSoc = Math.min(2, b.maxSockets);
         const val = `${b.baseId}:${openSoc}`;
-        return `<option value="${escHtmlV41(val)}" ${_wsVendorSpec === val ? 'selected' : ''}>${escHtmlV41(b.label)} (${openSoc}孔 · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}金币)</option>`;
+        const handTag = formatBaseHandednessTagZhV43(b, true);
+        const handPart = handTag ? `${handTag} · ` : '';
+        return `<option value="${escHtmlV41(val)}">${escHtmlV41(b.label)} (${handPart}${openSoc}孔 · 需Lv.${b.reqLevel} · ${b.vendorBuyGold}金币)</option>`;
       })
       .join('');
     const unlockedCnt = sess.inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty')).length;
+    const existingVendorSel = subBox.querySelector('#selV41VendorBase') as HTMLSelectElement | null;
+    if (subBox.getAttribute('data-ws-submode-mounted') === 'W10' && existingVendorSel) {
+      syncSelectOptionsPreservingOpenV43(existingVendorSel, vendorOpts, _wsVendorSpec);
+      const cntDesc = subBox.querySelector('[data-v41-ws-salvage-desc]');
+      if (cntDesc) cntDesc.textContent = `当前可安全拆解 ${unlockedCnt} 件（自动保护已锁定与已穿戴装备）`;
+      const salvBtn = subBox.querySelector('#btnV41WsBatchSalvageUnlocked') as HTMLButtonElement | null;
+      if (salvBtn) {
+        salvBtn.disabled = unlockedCnt === 0;
+        salvBtn.textContent = `一键批量拆解 (${unlockedCnt})`;
+      }
+      return;
+    }
+    subBox.setAttribute('data-ws-submode-mounted', 'W10');
     subBox.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 text-xs">
       <div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] space-y-2">
         <div class="font-bold text-amber-200">⚒ 铁匠铺 90 底材直购（购入后自动选为祭坛目标装备）</div>
@@ -267,14 +305,22 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
       <div class="p-2.5 rounded bg-[#14100d] border border-[#3a2f22] flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="font-bold text-rose-200">♻ 背包未锁定无镶嵌装备批量拆解</div>
-          <div class="text-[11px] text-[#a89880]">当前可安全拆解 ${unlockedCnt} 件（自动保护已锁定与已穿戴装备）</div>
+          <div data-v41-ws-salvage-desc="1" class="text-[11px] text-[#a89880]">当前可安全拆解 ${unlockedCnt} 件（自动保护已锁定与已穿戴装备）</div>
         </div>
         <button id="btnV41WsBatchSalvageUnlocked" type="button" ${unlockedCnt === 0 ? 'disabled' : ''} class="px-3 py-1.5 ruin-btn text-rose-200 disabled:opacity-35">一键批量拆解 (${unlockedCnt})</button>
       </div>
     </div>`;
+    const mountedSel = subBox.querySelector('#selV41VendorBase') as HTMLSelectElement | null;
+    if (mountedSel) {
+      (mountedSel as unknown as { _v43OptsHtml?: string })._v43OptsHtml = vendorOpts;
+      if (_wsVendorSpec && Array.from(mountedSel.options).some((o) => o.value === _wsVendorSpec)) {
+        mountedSel.value = _wsVendorSpec;
+      }
+    }
     return;
   }
 
+  subBox.removeAttribute('data-ws-submode-mounted');
   subBox.innerHTML = '';
 }
 
@@ -348,14 +394,14 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   const focusedUid = g.PerpetualDuskV41?.focusedWorkshopItemUid || '';
   if (targetSel) {
     const prev = focusedUid || targetSel.value;
-    targetSel.innerHTML =
+    const nextTargetOpts =
       allItems.length === 0
         ? '<option value="">暂无可锻造装备（可切至「拆解与底材铺」直接购买灰白底材）</option>'
         : allItems
             .map((x) => `<option value="${escHtmlV41(x.uid)}">[${escHtmlV41(x.tag)}] ${escHtmlV41(formatEquipmentDisplayNameV41(x.it, FORMAL_CATALOG_V41))}</option>`)
             .join('');
-    if (prev && allItems.some((x) => x.uid === prev)) {
-      targetSel.value = prev;
+    syncSelectOptionsPreservingOpenV43(targetSel, nextTargetOpts, prev, Boolean(focusedUid));
+    if (focusedUid && allItems.some((x) => x.uid === focusedUid)) {
       if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = '';
     }
   }
@@ -412,11 +458,12 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   const affGemSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
   if (affGemSel) {
     const prev = affGemSel.value;
+    let nextAffGemOpts = '';
     if (mode === 'W01') {
       const compatAffixes = selectedBase
         ? ALL_64_AFFIX_FAMILIES_V41.filter((a) => a.allowedCategories.includes(selectedBase.category))
         : ALL_64_AFFIX_FAMILIES_V41;
-      affGemSel.innerHTML =
+      nextAffGemOpts =
         compatAffixes.length === 0
           ? '<option value="">当前底材无可用词缀</option>'
           : compatAffixes
@@ -426,36 +473,37 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
       const filteredGems = mode === 'W03' || mode === 'W08'
         ? ALL_24_GEMS_V41.filter((gm) => gm.grade === 4)
         : ALL_24_GEMS_V41;
-      affGemSel.innerHTML = filteredGems
+      nextAffGemOpts = filteredGems
         .map((gm) => `<option value="${escHtmlV41(gm.gemId)}">${escHtmlV41(gm.label)}（库存×${w.gems[gm.gemId] ?? 0}）</option>`)
         .join('');
     }
-    if (prev && Array.from(affGemSel.options).some((o) => o.value === prev)) affGemSel.value = prev;
+    syncSelectOptionsPreservingOpenV43(affGemSel, nextAffGemOpts, prev);
   }
 
   const runeJewelSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
   if (runeJewelSel) {
     const prev = runeJewelSel.value;
+    let nextRuneJewelOpts = '';
     if (mode === 'W05_JEWEL') {
-      runeJewelSel.innerHTML =
+      nextRuneJewelOpts =
         w.jewels.length === 0
           ? '<option value="">当前尚未持有可镶嵌宝珠</option>'
           : w.jewels
               .map((j) => `<option value="jewel:${escHtmlV41(j.jewelUid)}">${escHtmlV41(j.label)}</option>`)
               .join('');
     } else if (mode === 'W07_RUNE') {
-      runeJewelSel.innerHTML = ALL_24_RUNES_V41.filter((r) => V41_RUNE_UPGRADE_RECIPES.some((x) => x.outputRuneId === r.runeId))
+      nextRuneJewelOpts = ALL_24_RUNES_V41.filter((r) => V41_RUNE_UPGRADE_RECIPES.some((x) => x.outputRuneId === r.runeId))
         .map((r) => {
           const rec = V41_RUNE_UPGRADE_RECIPES.find((x) => x.outputRuneId === r.runeId)!;
           return `<option value="${escHtmlV41(r.runeId)}">${escHtmlV41(r.label)}（需 ${rec.inputRuneCount}×${rec.inputRuneId} · 现持×${w.runes[rec.inputRuneId] ?? 0}）</option>`;
         })
         .join('');
     } else {
-      runeJewelSel.innerHTML = ALL_24_RUNES_V41.map(
+      nextRuneJewelOpts = ALL_24_RUNES_V41.map(
         (r) => `<option value="${escHtmlV41(r.runeId)}">${escHtmlV41(r.label)}（库存×${w.runes[r.runeId] ?? 0}）</option>`,
       ).join('');
     }
-    if (prev && Array.from(runeJewelSel.options).some((o) => o.value === prev)) runeJewelSel.value = prev;
+    syncSelectOptionsPreservingOpenV43(runeJewelSel, nextRuneJewelOpts, prev);
   }
 
   const cardBox = document.getElementById('v41WsSelectedItemCard');
@@ -542,7 +590,7 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41BuyVendorBase')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const raw = (document.getElementById('selV41VendorBase') as HTMLSelectElement | null)?.value || _wsVendorSpec;
+        const raw = (sec.querySelector('#selV41VendorBase') as HTMLSelectElement | null)?.value || _wsVendorSpec;
         _wsVendorSpec = raw;
         const [baseId, socStr] = raw.split(':');
         const res = await v41.commitIntent({

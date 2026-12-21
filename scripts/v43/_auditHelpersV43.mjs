@@ -65,13 +65,28 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
   h.physDrPct = compiled.physDrPct;
   h.physVuln = compiled.physVuln;
   h.dodgeChance = compiled.dodgeChance;
+  const speeds = m.extractCarrierLocalSpeedsV43(compiled.mainHandCarrier, compiled.offHandCarrier, compiled.bootCarrier);
   h.weaponParryChance = compiled.weaponParryChance;
+  h.gearParryChance = compiled.weaponParryChance;
   h.shieldBlockChance = shield ? shield.blockChance : 0;
   h.gearBlockChance = h.shieldBlockChance;
   h.manaShieldRatio = compiled.manaShieldRatio;
   h.gearManaShieldRatio = compiled.manaShieldRatio;
-  h.globalIasPct = compiled.globalIasPct + (main?.localIasPct ?? 0);
+  h.globalIasPct = compiled.globalIasPct;
+  h.mainHandLocalIasPct = speeds.mainHandLocalIasPct;
+  h.offHandLocalIasPct = speeds.offHandLocalIasPct;
+  h.shieldLocalIasPct = speeds.shieldLocalIasPct;
+  h.bootLocalIasPct = speeds.bootLocalIasPct;
+  h.deploySpeedPct = compiled.deploySpeedPct;
   h.globalFcrPct = compiled.globalFcrPct;
+  h.globalFhrPct = compiled.globalFhrPct;
+  h.manaReservationEfficiency = Math.max(0, Math.min(0.60, compiled.manaReservationEfficiency ?? 0));
+  if (h.activeAuraId) {
+    const baseRatio = h.activeAuraId === 'sec_5a_blessing' ? 0.15 : 0.20;
+    h.reservedMana = Math.floor(h.maxMana * baseRatio * (1 - h.manaReservationEfficiency));
+    h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
+  }
+  h.dualWieldWeapons = Boolean(main && off);
   h.summonCap = Math.max(4, compiled.summonCap);
   h.constructCap = Math.max(3, compiled.constructCap);
   h.softSkills = compiled.softSkills;

@@ -1,8 +1,8 @@
 /**
  * PerpetualDusk V4 · Class 7 Ranger Handlers: 7A 穿云箭术 & 7B 裂变投掷
  * - 7A: Aim stacks (0..3, retained on move/retarget); L 5-arrow volley sharing rootCollisions<=64
- *   + marked-boss scatter-focus extra hits vs R concentrated Hawkeye snipe
- * - 7B: Momentum (0..4); L Arc Fission (chain 3, split 2) vs R Returning Edge (chain 0, outbound->return->catch)
+ *   + marked-boss scatter-focus extra hits vs R concentrated Hawkeye snipe; dual-wield hand crossbows alternate main/off hand
+ * - 7B: Momentum (0..4); L Arc Fission (chain 3, split 2) vs R Returning Edge; dual-wield throwing weapons alternate main/off hand
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -10,6 +10,17 @@ import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+
+function pickRangerActiveHandV43(world: SimBattleWorldV4): 'main' | 'off' {
+  const isDual = world.hero.dualWieldWeapons ?? (world.equipmentLoadout?.offHand?.slotKind === 'weapon');
+  if (!isDual) {
+    world.hero.activeHandToggle = 'main';
+    return 'main';
+  }
+  const current = world.hero.activeHandToggle;
+  world.hero.activeHandToggle = current === 'main' ? 'off' : 'main';
+  return current;
+}
 
 export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '7A',
@@ -46,10 +57,12 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return 'handled_instant';
     }
     if (slot === 'U') world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
+    const activeHand = pickRangerActiveHandV43(world);
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
       return {
         ...draft,
+        activeHand,
         routeMultiplier: draft.routeMultiplier * uBoost,
         spawnsProjectile: true,
         projectileConfig: { count: 1, pierce: 2, chain: 0, split: 0, returnFlight: false },
@@ -61,6 +74,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (pools.activeBranch === 'R') {
         return {
           ...draft,
+          activeHand,
           routeMultiplier: draft.routeMultiplier * (1.35 + aim * 0.25) * uBoost,
           spawnsProjectile: true,
           projectileConfig: { count: 1, pierce: 3, chain: 0, split: 0, returnFlight: false },
@@ -68,6 +82,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       return {
         ...draft,
+        activeHand,
         routeMultiplier: draft.routeMultiplier * uBoost,
         spawnsProjectile: true,
         projectileConfig: {
@@ -80,7 +95,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         },
       };
     }
-    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
+    return { ...draft, activeHand, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };
 
@@ -120,10 +135,12 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     const catchMult = 1 + Math.min(0.45, caughtAxesBonus * 0.15);
     if (slot === 'U') world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
+    const activeHand = pickRangerActiveHandV43(world);
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
       return {
         ...draft,
+        activeHand,
         routeMultiplier: draft.routeMultiplier * uBoost * catchMult,
         spawnsProjectile: true,
         projectileConfig: isReturnR
@@ -136,6 +153,7 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.secondaryResource = pools.awakeningUnlocked ? 1 : 0;
       return {
         ...draft,
+        activeHand,
         routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2) * uBoost * catchMult,
         spawnsProjectile: true,
         projectileConfig: isReturnR
@@ -143,6 +161,6 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           : { count: 1, pierce: 1, chain: 3, split: 3, returnFlight: false },
       };
     }
-    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
+    return { ...draft, activeHand, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };

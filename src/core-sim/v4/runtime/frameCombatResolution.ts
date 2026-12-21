@@ -23,7 +23,9 @@ import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 
 export {
   accumulateChill,
+  applyHeroHardControlV43,
   applySecondaryDamageV4,
+  computeHardControlFramesWithFhrV43,
   drainTriggerQueueV4,
   resolveDefenseReactionV4,
   resolveGearDefenseEventV41,

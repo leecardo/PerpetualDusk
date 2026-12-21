@@ -27,7 +27,8 @@ import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondary
 import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4, type HostSkillChoiceV4 } from '../runtime/frameStepper.js';
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
-import type { V41LiveSession } from '../itemization/index.js';
+import { extractCarrierLocalSpeedsV43, type V41LiveSession } from '../itemization/index.js';
+import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 import { evaluateV4BuildPreviewPanel, type V4BuildPreviewPanelModel } from '../uiProjection/buildPreviewAndMarginal.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 
@@ -81,7 +82,6 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
   };
 }
 
-import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   const v41 = _v41SessionAccessor();
   if (!v41) return;
@@ -95,13 +95,30 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.physDrPct = snap.physDrPct;
   h.physVuln = snap.physVuln;
   h.dodgeChance = snap.dodgeChance;
-  h.weaponParryChance = snap.weaponParryChance;
+  if (snap.weaponParryChance !== h.gearParryChance) {
+    h.weaponParryChance = h.gearParryChance = snap.weaponParryChance;
+  }
   const block = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0;
   if (block !== h.gearBlockChance) h.shieldBlockChance = h.gearBlockChance = block;
-  if (snap.manaShieldRatio !== h.gearManaShieldRatio) h.manaShieldRatio = h.gearManaShieldRatio = snap.manaShieldRatio;
+  if (snap.manaShieldRatio !== h.gearManaShieldRatio) {
+    h.manaShieldRatio = h.gearManaShieldRatio = snap.manaShieldRatio;
+  }
   syncEquipmentEffectsV41(world, snap);
-  h.globalIasPct = snap.globalIasPct + (snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localIasPct : 0);
+  const speeds = extractCarrierLocalSpeedsV43(snap.mainHandCarrier, snap.offHandCarrier, snap.bootCarrier);
+  h.globalIasPct = snap.globalIasPct;
+  h.mainHandLocalIasPct = speeds.mainHandLocalIasPct;
+  h.offHandLocalIasPct = speeds.offHandLocalIasPct;
+  h.shieldLocalIasPct = speeds.shieldLocalIasPct;
+  h.bootLocalIasPct = speeds.bootLocalIasPct;
+  h.deploySpeedPct = snap.deploySpeedPct;
   h.globalFcrPct = snap.globalFcrPct;
+  h.globalFhrPct = snap.globalFhrPct;
+  h.manaReservationEfficiency = Math.max(0, Math.min(0.60, snap.manaReservationEfficiency ?? 0));
+  if (h.activeAuraId) {
+    const baseRatio = h.activeAuraId === 'sec_5a_blessing' ? 0.15 : 0.20;
+    h.reservedMana = Math.floor(h.maxMana * baseRatio * (1 - h.manaReservationEfficiency));
+    h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
+  }
   h.summonCap = Math.max(4, snap.summonCap);
   h.constructCap = Math.max(3, snap.constructCap);
   h.softSkills = snap.softSkills;
@@ -117,6 +134,7 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   const main = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : undefined;
   const off = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : undefined;
   const shield = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : undefined;
+  h.dualWieldWeapons = Boolean(main && off);
   h.globalCritChance = snap.globalCritChance;
   h.globalCritMultiBonus = snap.globalCritMultiBonus;
   h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
@@ -142,7 +160,7 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.clawBodyOverride = (18 + 2.7 * (lvl - 1)) * (1 + effClawScale);
   if (world.build.secondary.kind !== 'none') {
     const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, Math.max(0, (h.summonCap - 6) * 20),
-      h.liveArmor, { fcr: h.globalFcrPct, ias: h.globalIasPct, weaponMass: h.weaponMainPhys });
+      h.liveArmor, { fcr: h.globalFcrPct, ias: (h.globalIasPct ?? 0) + (h.mainHandLocalIasPct ?? 0), weaponMass: h.weaponMainPhys });
     h.manaRegenPerSec += passives.resonanceManaRegenFlat;
     h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
     h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);

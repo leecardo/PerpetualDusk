@@ -1,6 +1,7 @@
 /**
  * PerpetualDusk V4 · Campfire 8-Pioneer Profiles, Hero Name Validator & 56-Pair Previewer
  * Pure Zero-DOM module backed strictly by V4_STATIC_REGISTRY_BUNDLE (V4 finalized names & routes).
+ * Campfire Hall Arc Order (V4.3.0.2): 死灵 -> 游侠 -> 战士 -> 星界 -> 德鲁伊 -> 骑士 -> 元素 -> 刺客.
  */
 
 import { V4_POINT_BUDGET as points, type ClassIdV4 } from '../contracts/index.js';
@@ -15,6 +16,17 @@ export type LegacyUiMasteryKey =
   | 'shadow_assassin'
   | 'valkyrie_ranger'
   | 'primal_druid';
+
+export const CAMPFIRE_8_ARC_ORDER_V4: readonly LegacyUiMasteryKey[] = Object.freeze([
+  'necrotic_artifice',
+  'valkyrie_ranger',
+  'zealot_penitent',
+  'horadric_arcanist',
+  'primal_druid',
+  'holy_crusader',
+  'storm_sorcery',
+  'shadow_assassin',
+]);
 
 export const UI_KEY_TO_V4_CLASS_ID: Readonly<Record<LegacyUiMasteryKey, ClassIdV4>> = Object.freeze({
   storm_sorcery: 'c1_elementalist',
@@ -50,34 +62,35 @@ export interface CampfirePioneerProfileV4 {
 
 const CAMPFIRE_PROFILE_SEEDS: ReadonlyArray<CampfirePioneerProfileV4> = [
   {
-    masteryId: 'valkyrie_ranger', classIdV4: 'c7_ranger', arcIndex: 0,
-    displayName: '逐风游侠', shortName: '游侠', orderTitle: '盲眼姐妹会斥候', defaultHeroName: '弗拉维',
-    gameplayTags: ['穿云箭术', '裂变投掷', '猎物印记'],
-    twoLineStory: ['她曾在没有月亮的夜里追逐猎物。', '如今，猎物开始追逐她。'],
-    silhouettePropLabel: '长弓与投枪筒剪影', accessibleName: '逐风游侠（穿云箭术 / 裂变投掷）',
-    arcAnchor: { xFrac: 0.11, yFrac: 0.76 }, breathPhaseOffsetRad: 0.0, idleGesturePeriodSec: 17, confirmSoundCue: 'footstep_leather',
-    routeASummary: '穿云箭术：穿云箭建势与天羽齐射远程压制',
-    routeBSummary: '裂变投掷：疾掷建势与裂变回旋弹道牵引',
-  },
-  {
-    masteryId: 'storm_sorcery', classIdV4: 'c1_elementalist', arcIndex: 1,
-    displayName: '元素法师', shortName: '法师', orderTitle: '伊苏圣殿司祭', defaultHeroName: '伊森德拉',
-    gameplayTags: ['雷霆秘术', '冰火塑能', '秘术法盾'],
-    twoLineStory: ['雷暴撕开圣堂穹顶的那一夜，他记住了天火的走向。', '灰烬尚未冷却，指尖已再度结霜。'],
-    silhouettePropLabel: '法杖与残卷剪影', accessibleName: '元素法师（雷霆秘术 / 冰火塑能）',
-    arcAnchor: { xFrac: 0.21, yFrac: 0.68 }, breathPhaseOffsetRad: 0.85, idleGesturePeriodSec: 21, confirmSoundCue: 'robe_rustle',
-    routeASummary: '雷霆秘术：电击建势、连弧释放与导雷折光',
-    routeBSummary: '冰火塑能：双极元素建势、塑能释放与调相矩阵',
-  },
-  {
-    masteryId: 'necrotic_artifice', classIdV4: 'c2_necromancer', arcIndex: 2,
+    masteryId: 'necrotic_artifice', classIdV4: 'c2_necromancer', arcIndex: 0,
     displayName: '死灵法师', shortName: '死灵', orderTitle: '拉斯玛祭司', defaultHeroName: '祖尔',
     gameplayTags: ['亡灵统御', '瘟疫遗骸', '零骨重启'],
     twoLineStory: ['墓园比活人的城邦更守秩序。', '他捡起碎裂的指骨，替死者排好队列。'],
     silhouettePropLabel: '骨杖与魂匣剪影', accessibleName: '死灵法师（亡灵统御 / 瘟疫遗骸）',
-    arcAnchor: { xFrac: 0.31, yFrac: 0.62 }, breathPhaseOffsetRad: 1.72, idleGesturePeriodSec: 23, confirmSoundCue: 'robe_rustle',
+    arcAnchor: { xFrac: 0.11, yFrac: 0.76 }, breathPhaseOffsetRad: 0.0, idleGesturePeriodSec: 23, confirmSoundCue: 'robe_rustle',
     routeASummary: '亡灵统御：制骨重启、补员号令与白骨重铸',
     routeBSummary: '瘟疫遗骸：施毒造尸、毒雾扩散与遗骸爆破',
+  },
+  {
+    masteryId: 'valkyrie_ranger', classIdV4: 'c7_ranger', arcIndex: 1,
+    displayName: '逐风游侠', shortName: '游侠', orderTitle: '盲眼姐妹会斥候', defaultHeroName: '弗拉维',
+    gameplayTags: ['穿云箭术', '裂变投掷', '猎物印记'],
+    twoLineStory: ['她曾在没有月亮的夜里追逐猎物。', '如今，猎物开始追逐她。'],
+    silhouettePropLabel: '长弓与投枪筒剪影', accessibleName: '逐风游侠（穿云箭术 / 裂变投掷）',
+    arcAnchor: { xFrac: 0.21, yFrac: 0.68 }, breathPhaseOffsetRad: 0.85, idleGesturePeriodSec: 17, confirmSoundCue: 'footstep_leather',
+    routeASummary: '穿云箭术：穿云箭建势与天羽齐射远程压制',
+    routeBSummary: '裂变投掷：疾掷建势与裂变回旋弹道牵引',
+  },
+  {
+    masteryId: 'zealot_penitent', classIdV4: 'c4_bloodsworn', arcIndex: 2,
+    displayName: '血誓战士', shortName: '战士', orderTitle: '亚瑞特守望者', defaultHeroName: '科力克后裔',
+    gameplayTags: ['双刃狂舞', '沸血狂战', '破军巨武'],
+    twoLineStory: ['铁链磨平了掌纹，却没磨断呼吸。', '只要血还在烧，残垣下就有人守夜。'],
+    silhouettePropLabel: '双战斧与重剑巨武剪影', accessibleName: '血誓战士（双刃狂舞 / 沸血狂战 / 破军巨武）',
+    arcAnchor: { xFrac: 0.31, yFrac: 0.62 }, breathPhaseOffsetRad: 1.72, idleGesturePeriodSec: 18, confirmSoundCue: 'chain_clink',
+    routeASummary: '双刃狂舞：双刃交锋、旋风斩舞与武器招架',
+    routeBSummary: '沸血狂战：渴血猛攻、舍身裂斩与血誓契约',
+    routeCSummary: '破军巨武：破军斩、蓄势重击与战跃接敌',
   },
   {
     masteryId: 'horadric_arcanist', classIdV4: 'c3_astromancer', arcIndex: 3,
@@ -111,15 +124,14 @@ const CAMPFIRE_PROFILE_SEEDS: ReadonlyArray<CampfirePioneerProfileV4> = [
     routeBSummary: '圣盾裁决：圣盾猛击、圣盾裁决与荆棘圣印',
   },
   {
-    masteryId: 'zealot_penitent', classIdV4: 'c4_bloodsworn', arcIndex: 6,
-    displayName: '血誓战士', shortName: '战士', orderTitle: '亚瑞特守望者', defaultHeroName: '科力克后裔',
-    gameplayTags: ['双刃狂舞', '沸血狂战', '破军巨武'],
-    twoLineStory: ['铁链磨平了掌纹，却没磨断呼吸。', '只要血还在烧，残垣下就有人守夜。'],
-    silhouettePropLabel: '双战斧与重剑巨武剪影', accessibleName: '血誓战士（双刃狂舞 / 沸血狂战 / 破军巨武）',
-    arcAnchor: { xFrac: 0.79, yFrac: 0.68 }, breathPhaseOffsetRad: 5.03, idleGesturePeriodSec: 18, confirmSoundCue: 'chain_clink',
-    routeASummary: '双刃狂舞：双刃交锋、旋风斩舞与武器招架',
-    routeBSummary: '沸血狂战：渴血猛攻、舍身裂斩与血誓契约',
-    routeCSummary: '破军巨武：破军斩、蓄势重击与战跃接敌',
+    masteryId: 'storm_sorcery', classIdV4: 'c1_elementalist', arcIndex: 6,
+    displayName: '元素法师', shortName: '法师', orderTitle: '伊苏圣殿司祭', defaultHeroName: '伊森德拉',
+    gameplayTags: ['雷霆秘术', '冰火塑能', '秘术法盾'],
+    twoLineStory: ['雷暴撕开圣堂穹顶的那一夜，他记住了天火的走向。', '灰烬尚未冷却，指尖已再度结霜。'],
+    silhouettePropLabel: '法杖与残卷剪影', accessibleName: '元素法师（雷霆秘术 / 冰火塑能）',
+    arcAnchor: { xFrac: 0.79, yFrac: 0.68 }, breathPhaseOffsetRad: 5.03, idleGesturePeriodSec: 21, confirmSoundCue: 'robe_rustle',
+    routeASummary: '雷霆秘术：电击建势、连弧释放与导雷折光',
+    routeBSummary: '冰火塑能：双极元素建势、塑能释放与调相矩阵',
   },
   {
     masteryId: 'shadow_assassin', classIdV4: 'c6_assassin', arcIndex: 7,
@@ -173,7 +185,6 @@ export function buildCampfireOrderedPairPreviewV4(primaryMastery: LegacyUiMaster
   );
   const secList = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.filter((s) => s.classId === secProf.classIdV4);
   const title = pair?.title ?? `${priProf.shortName}·${secProf.shortName}行者`;
-  const priRoutes = [priProf.routeASummary, priProf.routeBSummary, priProf.routeCSummary].filter(Boolean).join(' ｜ ');
   return {
     primaryMastery,
     secondaryMastery,

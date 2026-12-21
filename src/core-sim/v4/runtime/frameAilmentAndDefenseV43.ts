@@ -1,8 +1,6 @@
 /**
  * PerpetualDusk V4.3 · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
- * Hero Avoidance / Defense Reactions, Enemy Pressure Attacks & Trigger Queue Drain (Pure Zero-DOM).
- * Extracted in Phase 0 (v4.3.0.1) to drop frameCombatResolution <= 21.5 KB
- * and isolate ailment/defense hooks for v4.3.0.2 ~ v4.3.0.6.
+ * Hero Avoidance / Defense Reactions, FHR Hard-Control Scaling, Enemy Pressure Attacks & Trigger Queue Drain (Pure Zero-DOM).
  */
 
 import {
@@ -27,6 +25,23 @@ export interface IndependentEffectsV4 {
     source: 'action' | 'instant' | 'dot' | 'secondary' | 'pulse' | 'companion' | 'projectile' | 'trigger';
     damage: number;
   }[];
+}
+
+export function computeHardControlFramesWithFhrV43(rawControlFrames: number, globalFhrPct = 0): number {
+  const safeRaw = Math.max(0, Math.round(rawControlFrames));
+  if (safeRaw <= 0) return 0;
+  const effFhr = Math.max(0, globalFhrPct);
+  return Math.max(3, Math.ceil(safeRaw / (1 + effFhr / 100)));
+}
+
+export function applyHeroHardControlV43(w: SimBattleWorldV4, rawControlFrames: number): number {
+  const scaled = computeHardControlFramesWithFhrV43(rawControlFrames, w.hero.globalFhrPct ?? 0);
+  if (scaled <= 0) return 0;
+  const nextEnd = Math.max(w.hero.hardControlEndFrame, w.frame + scaled);
+  w.hero.isHardControlled = true;
+  w.hero.hardControlEndFrame = nextEnd;
+  w.hero.lastFhrScaledControlEndFrame = nextEnd;
+  return scaled;
 }
 
 export function resolveSubEntityDamageAgainstEnemyV4(
