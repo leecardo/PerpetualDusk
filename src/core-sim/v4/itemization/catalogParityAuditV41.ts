@@ -1,20 +1,21 @@
 /**
- * PerpetualDusk V4.1 · Endgame Catalog Structural & Same-Budget 4-Archetype Parity Auditor
+ * PerpetualDusk V4.1 / V4.3 · Endgame Catalog Structural, Mastery-Carrier Alignment & Same-Budget 4-Archetype Parity Auditor
  */
 
 import {
   V4_CANONICAL_MASTERY_IDS,
   V4_CLASS_IDS,
   type EquipmentInstanceV41,
+  type EquipmentStatPayloadV41,
 } from '../contracts/index.js';
 import { getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
+import type { UnifiedEndgameCatalogEntryV41 } from './catalogUniquesAndSetsV41.js';
 import { compileLoadoutToBattleWorldV4 } from './loadoutAggregatorV41.js';
 import { ALL_18_MONSTER_INFREQUENTS_V41 } from './monsterInfrequents18V41.js';
 import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
 import { ALL_18_THREE_PIECE_SETS_V41 } from './sets18ThreePieceV41.js';
 import type { EndgameUniqueDefinitionV41 } from './uniquesC1ToC4V41.js';
-import type { UnifiedEndgameCatalogEntryV41 } from './catalogUniquesAndSetsV41.js';
 
 export interface ArchetypeParityMetricsV41 {
   readonly archetype: 'rare' | 'runeword' | 'three_piece_set' | 'scatter_unique';
@@ -29,6 +30,77 @@ export interface EndgameCatalogAuditContextV41 {
   readonly allSetPieces: readonly UnifiedEndgameCatalogEntryV41[];
   readonly allCatalogItems: readonly UnifiedEndgameCatalogEntryV41[];
   readonly catalogById: ReadonlyMap<string, UnifiedEndgameCatalogEntryV41>;
+}
+
+interface MasteryMechanicProfileV43 {
+  readonly elems: readonly number[];
+  readonly deploy?: boolean;
+  readonly constructCap?: boolean;
+  readonly field?: boolean;
+  readonly summon?: boolean;
+  readonly claw?: boolean;
+  readonly heat?: boolean;
+  readonly selfBurn?: boolean;
+}
+
+const MASTERY_PROFILES_V43: Readonly<Record<string, MasteryMechanicProfileV43>> = Object.freeze({
+  '1A': { elems: [3, 5] },
+  '1B': { elems: [1, 2] },
+  '2A': { elems: [0, 5], summon: true },
+  '2B': { elems: [0, 4, 5] },
+  '3A': { elems: [5], field: true, heat: true },
+  '3B': { elems: [5], heat: true },
+  '4A': { elems: [0] },
+  '4B': { elems: [0, 1], selfBurn: true },
+  '4C': { elems: [0, 1] },
+  '5A': { elems: [1, 3, 5] },
+  '5B': { elems: [0, 1, 5] },
+  '6A': { elems: [0, 1, 3, 4], deploy: true, constructCap: true, field: true },
+  '6B': { elems: [0, 1, 2, 3, 4] },
+  '7A': { elems: [0, 1, 2, 3] },
+  '7B': { elems: [0, 3, 4] },
+  '8A': { elems: [1, 2], field: true },
+  '8B': { elems: [0, 1], claw: true },
+  '8C': { elems: [0, 5], summon: true },
+});
+
+function auditPayloadAgainstMasteriesV43(
+  sourceTag: string,
+  targetMasteries: readonly string[],
+  payload: EquipmentStatPayloadV41,
+  strictAllPayloadElements: boolean,
+  errors: string[],
+): void {
+  const profs = targetMasteries.map((m) => MASTERY_PROFILES_V43[m]).filter(Boolean);
+  if (profs.length === 0) {
+    errors.push(`${sourceTag}: unknown targetMasteries [${targetMasteries.join(',')}]`);
+    return;
+  }
+  const anyProf = (fn: (p: MasteryMechanicProfileV43) => boolean) => profs.some(fn);
+  if (payload.deploySpeedPct && !anyProf((p) => Boolean(p.deploy))) errors.push(`${sourceTag}: dead deploySpeedPct on [${targetMasteries.join(',')}]`);
+  if (payload.constructCapBonus && !anyProf((p) => Boolean(p.constructCap))) errors.push(`${sourceTag}: dead constructCapBonus on [${targetMasteries.join(',')}]`);
+  if (payload.fieldAndConstructInc && !anyProf((p) => Boolean(p.field))) errors.push(`${sourceTag}: dead fieldAndConstructInc on [${targetMasteries.join(',')}]`);
+  if ((payload.commandPerm || payload.summonDamageInc || payload.summonIasPct || payload.summonLifeInc) && !anyProf((p) => Boolean(p.summon))) {
+    errors.push(`${sourceTag}: dead summon/command stat on [${targetMasteries.join(',')}]`);
+  }
+  if ((payload.clawBodyScale || payload.clawBodyFlat) && !anyProf((p) => Boolean(p.claw))) errors.push(`${sourceTag}: dead clawBody stat on [${targetMasteries.join(',')}]`);
+  if ((payload.heatGenEfficiencyPct || payload.heatDissipationPct) && !anyProf((p) => Boolean(p.heat))) errors.push(`${sourceTag}: dead heat stat on [${targetMasteries.join(',')}]`);
+  if ((payload.selfBurnDrainReductionPct || payload.grantedSelfBurn) && !anyProf((p) => Boolean(p.selfBurn))) errors.push(`${sourceTag}: dead selfBurn stat on [${targetMasteries.join(',')}]`);
+  if (payload.chillBuildUpPct && !anyProf((p) => p.elems.includes(2))) errors.push(`${sourceTag}: dead chillBuildUpPct on [${targetMasteries.join(',')}]`);
+  if (payload.poisonFasterTickPct && !anyProf((p) => p.elems.includes(4))) errors.push(`${sourceTag}: dead poisonFasterTickPct on [${targetMasteries.join(',')}]`);
+
+  for (const vecKey of ['globalIncByElement', 'sourcePenetration', 'spellAddedFlat', 'attackAddedFlat'] as const) {
+    const vec = payload[vecKey];
+    if (!vec) continue;
+    const activeIndices = [0, 1, 2, 3, 4, 5].filter((idx) => (vec[idx] ?? 0) > 0);
+    if (activeIndices.length === 0) continue;
+    const matched = activeIndices.filter((idx) => anyProf((p) => p.elems.includes(idx)));
+    if (matched.length === 0) {
+      errors.push(`${sourceTag}: ${vecKey} [${activeIndices.join(',')}] has zero overlap with [${targetMasteries.join(',')}]`);
+    } else if (strictAllPayloadElements && matched.length < activeIndices.length) {
+      errors.push(`${sourceTag}: ${vecKey} [${activeIndices.join(',')}] contains dead element index for [${targetMasteries.join(',')}]`);
+    }
+  }
 }
 
 function makeBenchCatalogItem(
@@ -176,6 +248,8 @@ export function runEndgameCatalogParityAuditV41(ctx: EndgameCatalogAuditContextV
     const slots = new Set(s.pieces.map((p) => p.slot));
     if (slots.size !== 3) errors.push(`Set ${s.setId} must span 3 distinct slots`);
     if (s.twoPieceBonus.permStats || s.threePieceBonus.permStats) errors.push(`Set ${s.setId} bonus must not grant permStats`);
+    auditPayloadAgainstMasteriesV43(`${s.setId}:2pc`, [s.primaryMasteryId], s.twoPieceBonus, true, errors);
+    auditPayloadAgainstMasteriesV43(`${s.setId}:3pc`, [s.primaryMasteryId], s.threePieceBonus, true, errors);
   }
   for (const m of ALL_18_MONSTER_INFREQUENTS_V41) {
     if (m.miFpRange[0] < 28 || m.miFpRange[1] > 46 || m.miFpRange[0] > m.miFpRange[1]) {
@@ -195,8 +269,11 @@ export function runEndgameCatalogParityAuditV41(ctx: EndgameCatalogAuditContextV
       if (base && !fam.allowedCategories.includes(base.category)) errors.push(`Affix ${aid} illegal on ${base.category} (${entry.catalogId})`);
       if (seenMtx.has(fam.mutexGroup)) errors.push(`Duplicate mutexGroup ${fam.mutexGroup} on ${entry.catalogId}`);
       seenMtx.add(fam.mutexGroup);
+      auditPayloadAgainstMasteriesV43(`${entry.catalogId}:affix:${aid}`, entry.targetMasteries, fam.buildPayload(fam.tierRanges[3][1]), false, errors);
     }
     if (entry.mechanismPayload.permStats) errors.push(`Entry ${entry.catalogId} mechanismPayload must not carry permStats`);
+    const strictElems = entry.rarity !== 'unique' || entry.targetMasteries.length === 1;
+    auditPayloadAgainstMasteriesV43(`${entry.catalogId}:payload`, entry.targetMasteries, entry.mechanismPayload, strictElems, errors);
   }
 
   const parity = evaluateFourArchetypesParity(catalogById);

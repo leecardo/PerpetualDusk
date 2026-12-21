@@ -73,16 +73,16 @@ export const setsC5ToC8V41 = Object.freeze([
     '3件：物理与闪电穿透 +7%、物/电增伤 +20% 与触发减耗 +15%', { sourcePenetration: [7, 0, 0, 7, 0, 0] as const, globalIncByElement: [0.20, 0, 0, 0.20, 0, 0] as const, triggerManaCostReductionPct: 15 },
     '完全解放主副手投掷武器槽，但不提供高护甲或法力护盾',
   ),
-  // 16. 8A Primal Storm/Earth (helm / bodyArmor / amulet)
+  // 16. 8A Natural Cataclysm Cold-Wind & Volcano-Fire (helm / bodyArmor / amulet)
   mkSet3(
     'v41_set_8A_tempest_grove', '苍林雷暴三件套', 'c8_druid', '8A', 'hell', '地狱第1章翡翠风暴林与全域套装池',
     [
       mkPiece('v41_set_8A_helm', 'v41_set_8A_p1', '苍林呼风灵冠', 'helm', 'v41_base_25_spirit_crown_eli', ['v41_aff_soft_wild_duad', 'v41_aff_loop_global_fcr'], { fieldAndConstructInc: 0.14 }),
       mkPiece('v41_set_8A_armor', 'v41_set_8A_p2', '苍林盘根胸甲', 'bodyArmor', 'v41_base_26_body_armor_exc', ['v41_aff_loop_phys_dr', 'v41_aff_core_res_all_elem'], { lifeRegenPerSec: 14 }),
-      mkPiece('v41_set_8A_amulet', 'v41_set_8A_p3', '苍林雷种护符', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_pen_cold', 'v41_aff_core_mana_regen'], { sourcePenetration: [0, 0, 0, 6, 0, 0] as const }),
+      mkPiece('v41_set_8A_amulet', 'v41_set_8A_p3', '苍林雷种护符', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_pen_cold', 'v41_aff_core_mana_regen'], { sourcePenetration: [0, 6, 0, 0, 0, 0] as const, chillBuildUpPct: 16 }),
     ],
-    '2件：+3.5/s 固定回蓝与 +6% 物理减伤', { manaRegenPerSec: 3.5, physDrPct: 0.06 },
-    '3件：自然风暴领域总伤 +24%、冰/电增伤 +20% 且全主专精技能 +1', { fieldAndConstructInc: 0.24, globalIncByElement: [0, 0, 0.20, 0.20, 0, 0] as const, allPrimarySkills: 1 },
+    '2件：+3.5/s 固定回蓝、+6% 物理减伤与 +16% 冻伤累积', { manaRegenPerSec: 3.5, physDrPct: 0.06, chillBuildUpPct: 16 },
+    '3件：自然灾变领域总伤 +24%、火/冰增伤 +22%、火/冰法术点伤 +16 且全主专精技能 +1', { fieldAndConstructInc: 0.24, globalIncByElement: [0, 0.22, 0.22, 0, 0, 0] as const, spellAddedFlat: [0, 16, 16, 0, 0, 0] as const, allPrimarySkills: 1 },
     '适配单手法杖+盾或双手自然长杖，对兽形 C 无额外身体倍率',
   ),
   // 17. 8B Feral Claw Body C (helm / gloves / belt)

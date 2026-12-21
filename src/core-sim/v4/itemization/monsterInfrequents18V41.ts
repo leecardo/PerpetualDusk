@@ -97,7 +97,7 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
   mkMi(
     'v41_mi_3A_helios_staff', '特绿·日珥熔核星轨杖', 'c3_astromancer', '3A',
     'v41_base_17_staff_exc', 'nightmare', '第2章·日晷神殿炽阳守卫固定高权掉落', [34, 44],
-    ['v41_aff_soft_caster_triad', 'v41_aff_pen_fire'],
+    ['v41_aff_soft_caster_triad', 'v41_aff_pen_magic_poison'],
     '定向词条：星界热量生成 +18% 且主动散热 +16%',
     { heatGenEfficiencyPct: 18, heatDissipationPct: 16 },
     '打孔后最高支持 3 孔（非灰白品质上限 3 孔）镶嵌高阶红/黄宝石',
@@ -106,8 +106,8 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
     'v41_mi_3B_orrery_crown', '特绿·天体仪先知冠', 'c3_astromancer', '3B',
     'v41_base_25_spirit_crown_eli', 'hell', '第4章·星界断层司辰先知固定高权掉落', [36, 46],
     ['v41_aff_loop_global_fcr', 'v41_aff_core_max_mana'],
-    '定向词条：星轨阵列部署提速 +18% 且领域机关总伤 +18%',
-    { deploySpeedPct: 18, fieldAndConstructInc: 0.18 },
+    '定向词条：星界热量生成 +18%、秘法法术平伤 +24 且秘法穿透 +6%',
+    { heatGenEfficiencyPct: 18, spellAddedFlat: [0, 0, 0, 0, 0, 24] as const, sourcePenetration: [0, 0, 0, 0, 0, 6] as const },
     '精华底材满 46 FP 上限，苦痛难度掉落还可自然携带单条 ★T0 词缀',
   ),
   mkMi(

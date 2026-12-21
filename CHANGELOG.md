@@ -1,3 +1,15 @@
+## [v4.3.0.9] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .9：8A 苍林套/世界树长杖冰火双修对齐、3B 星轨套/特绿/暗金零废机关词条重构与 160 件毕业图鉴全专精审计版）
+
+- **`8A 自然灾变` 专属套装与双手长杖冰+火双系对齐及 `105%` 冰免/破免闭环（`V4.3-M05` / `II-01`）**：
+  - `setsC5ToC8V41.ts`（`v41_set_8A_tempest_grove`《苍林雷暴三件套》）将护符与 2/3 件套中的无效闪电穿透与闪电增伤对齐为火+冰双系：`v41_set_8A_amulet` 赋予火焰穿透 `+6%`（与固定词缀 `v41_aff_pen_cold` 组成冰火双穿）及冻伤累积 `+16%`，2 件套补入 `+16%` 冻伤累积，3 件套对齐为 `{ fieldAndConstructInc: 0.24, globalIncByElement: [0, 0.22, 0.22, 0, 0, 0], spellAddedFlat: [0, 16, 16, 0, 0, 0], allPrimarySkills: 1 }`。
+  - `uniquesC5ToC8V41.ts`（`v41_uniq_c8_worldtree_staff`《世界树风雷长杖》）同步切换为 `{ fieldAndConstructInc: 0.26, globalIncByElement: [0, 0.22, 0.22, 0, 0, 0], spellAddedFlat: [0, 22, 22, 0, 0, 0], sourcePenetration: [0, 8, 0, 0, 0, 0], chillBuildUpPct: 22 }`，使 `8A` `P(cold)` 风场与 `Q(fire)` 火山场完整吃满增伤、点伤、双穿透与 `accumulateChill` 冰缓。
+- **`3B 引力坍缩` 套装、特绿（MI）与暗金零无效机关词条重构（`V-01`）**：
+  - `sets18ThreePieceV41.ts`（`v41_set_3B_astrolabe`《星轨阵列三件套》）彻底移除 3B 无法消费的 `deploySpeedPct / constructCapBonus / fieldAndConstructInc`，将 3 件套奖励对齐为 `{ spellAddedFlat: [0, 0, 0, 0, 0, 32], globalIncByElement: [0, 0, 0, 0, 0, 0.24], sourcePenetration: [0, 0, 0, 0, 0, 8] }`，2 件套切换为施法速度 `+14%` 与合并法盾 `+12%`，三部件对齐为热量生成、秘法增伤/点伤与主槽 `Q` 奇点专精。
+  - 同步清理 `v41_mi_3B_orrery_crown`（`monsterInfrequents18V41.ts`）、`v41_uniq_c3_pulsar_wand`、`v41_uniq_c3_constellation_gloves`、`v41_uniq_c3_nebula_band`（`uniquesC1ToC4V41.ts`）与 `v41_uniq_c3_starlance_javelin`（`uniquesWeaponLadder16V41.ts`）上的无效机关词条。
+- **全量 160 件（18 套 × 88 暗金 × 18 件 V4.2 定向 MI）零废词条自动化门禁**：
+  - 同步修正 `3A 星轨运转`（纯秘法热量/星体轨道）单专精装备上的无效火穿/火平伤词条（`v41_set_3A_solstice`、`v41_mi_3A_helios_staff`、`v41_uniq_c3_solar_orrery`、`v41_uniq_c3_corona_astrolabe` 等）以及 `7A 穿云箭术` `v41_uniq_c7_gemini_handxbow` 上的无效机关词条，所有图鉴 ID、底材与槽位保持 100% 向后兼容。
+  - `catalogParityAuditV41.ts` 新增 18 专精机制画像与 160 件图鉴零废词条审计，并新增 `scripts/v43/test_v43_09_set_unique_alignment.mjs`。
+
 ## [v4.3.0.8] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .8：阶段 2 物转词缀 [10%..28%] 收敛、Lv.40 三段斜率与副系传承解锁、FCR/Deploy 终局高阶断点及全量溢出遥测版）
 
 - **阶段 2 物理转元素随机词缀区间收敛与存量存档零篡改（`V4.3-M10` / `V-02`）**：

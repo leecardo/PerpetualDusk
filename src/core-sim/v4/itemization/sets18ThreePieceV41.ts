@@ -61,25 +61,25 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
   mkSet3(
     'v41_set_3A_solstice', '曜变司辰三件套', 'c3_astromancer', '3A', 'hell', '地狱第2章观星圣殿与全域套装池',
     [
-      mkPiece('v41_set_3A_helm', 'v41_set_3A_p1', '曜变日冕灵冠', 'helm', 'v41_base_25_spirit_crown_eli', ['v41_aff_soft_caster_triad', 'v41_aff_pen_fire'], { heatGenEfficiencyPct: 14 }),
+      mkPiece('v41_set_3A_helm', 'v41_set_3A_p1', '曜变日冕灵冠', 'helm', 'v41_base_25_spirit_crown_eli', ['v41_aff_soft_caster_triad', 'v41_aff_caster_arcane_decay_inc'], { heatGenEfficiencyPct: 14 }),
       mkPiece('v41_set_3A_armor', 'v41_set_3A_p2', '曜变星炉秘铠', 'bodyArmor', 'v41_base_26_body_armor_exc', ['v41_aff_loop_mana_shield', 'v41_aff_max_fire_res'], { heatDissipationPct: 14 }),
       mkPiece('v41_set_3A_belt', 'v41_set_3A_p3', '曜变黄道织带', 'belt', 'v41_base_28_belt_exc', ['v41_aff_loop_global_fcr', 'v41_aff_core_max_life'], { manaRegenPerSec: 3.0 }),
     ],
     '2件：+18% 主动散热速率与 +3% 火焰最大抗性', { heatDissipationPct: 18, maxResBonus: [0, 3, 0, 0, 0, 0] as const },
-    '3件：+22% 热量生成率、+22 火/秘法法术平伤与 +12% 施法速度', { heatGenEfficiencyPct: 22, spellAddedFlat: [0, 22, 0, 0, 0, 22] as const, globalFcrPct: 12 },
+    '3件：+22% 热量生成率、+26 秘法法术平伤、+7% 秘法穿透与 +12% 施法速度', { heatGenEfficiencyPct: 22, spellAddedFlat: [0, 0, 0, 0, 0, 26] as const, sourcePenetration: [0, 0, 0, 0, 0, 7] as const, globalFcrPct: 12 },
     '保留主副手自由搭载长杖或法杖+法球，但无闪避与格挡强化',
   ),
-  // 6. 3B Celestial Array (helm / gloves / amulet)
+  // 6. 3B Gravity Collapse (helm / gloves / amulet)
   mkSet3(
     'v41_set_3B_astrolabe', '星轨阵列三件套', 'c3_astromancer', '3B', 'nightmare', '噩梦/地狱第4章星界回廊与全域套装池',
     [
-      mkPiece('v41_set_3B_helm', 'v41_set_3B_p1', '星轨测绘灵冠', 'helm', 'v41_base_25_spirit_crown_exc', ['v41_aff_soft_caster_triad', 'v41_aff_loop_global_fcr'], { fieldAndConstructInc: 0.12 }),
-      mkPiece('v41_set_3B_gloves', 'v41_set_3B_p2', '星轨布阵护手', 'gloves', 'v41_base_27_gloves_exc', ['v41_aff_con_deploy_speed', 'v41_aff_con_cap_bonus'], { deploySpeedPct: 12 }),
-      mkPiece('v41_set_3B_amulet', 'v41_set_3B_p3', '星轨罗盘项链', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_pen_magic_poison', 'v41_aff_core_mana_regen'], { fieldAndConstructInc: 0.12 }),
+      mkPiece('v41_set_3B_helm', 'v41_set_3B_p1', '星轨测绘灵冠', 'helm', 'v41_base_25_spirit_crown_exc', ['v41_aff_soft_caster_triad', 'v41_aff_loop_global_fcr'], { heatGenEfficiencyPct: 16 }),
+      mkPiece('v41_set_3B_gloves', 'v41_set_3B_p2', '星轨布阵护手', 'gloves', 'v41_base_27_gloves_exc', ['v41_aff_loop_global_fcr', 'v41_aff_loop_slot_q_focus'], { globalIncByElement: [0, 0, 0, 0, 0, 0.14] as const }),
+      mkPiece('v41_set_3B_amulet', 'v41_set_3B_p3', '星轨罗盘项链', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_pen_magic_poison', 'v41_aff_core_mana_regen'], { spellAddedFlat: [0, 0, 0, 0, 0, 18] as const }),
     ],
-    '2件：+20% 部署速度与 +10% 合并法盾', { deploySpeedPct: 20, manaShieldRatio: 0.10 },
-    '3件：机关阵列容量 +1、领域机关总伤 +24% 与 +7% 秘法穿透', { constructCapBonus: 1, fieldAndConstructInc: 0.24, sourcePenetration: [0, 0, 0, 0, 0, 7] as const },
-    '专注持续星轨阵列，单发直击爆发低于散装高穿法爷',
+    '2件：+14% 施法速度与 +12% 合并法盾', { globalFcrPct: 14, manaShieldRatio: 0.12 },
+    '3件：秘法法术点伤 +32、秘法增伤 +24% 与 +8% 秘法穿透', { spellAddedFlat: [0, 0, 0, 0, 0, 32] as const, globalIncByElement: [0, 0, 0, 0, 0, 0.24] as const, sourcePenetration: [0, 0, 0, 0, 0, 8] as const },
+    '专注奇点热量积聚与秘法坍缩爆发，物理护甲与闪避需由副手或圣物补足',
   ),
   // 7. 4A Crimson Dual/Bleed (helm / gloves / belt)
   mkSet3(

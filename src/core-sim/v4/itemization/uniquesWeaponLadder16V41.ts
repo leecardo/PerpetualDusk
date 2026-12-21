@@ -49,8 +49,8 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
     'v41_uniq_c3_starlance_javelin', '坠星引力投枪', 'c3_astromancer', ['3B', '7B'], ['W', 'S'],
     'v41_base_13_javelin_norm', 'normal', '普通第2章秘法避难所首领与世界掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_flat_light', 'v41_aff_local_wep_ias'],
-    '引力星标加速星体阵列部署并注入雷秘复合点伤，游侠与随从开荒可穿戴',
-    { deploySpeedPct: 18, fieldAndConstructInc: 0.16, spellAddedFlat: [0, 0, 0, 12, 0, 14] as const },
+    '引力星标加速远程飞掷弹速并注入雷秘法术点伤与增伤，游侠与随从开荒可穿戴',
+    { projectileSpeedPct: 18, globalIncByElement: [0, 0, 0, 0.14, 0, 0.16] as const, spellAddedFlat: [0, 0, 0, 12, 0, 14] as const },
     [11, 20], '投枪不可双持，副手需搭配盾牌或法球',
   ),
   mkUniqueV41(

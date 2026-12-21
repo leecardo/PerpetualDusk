@@ -182,9 +182,9 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   mkUniqueV41(
     'v41_uniq_c7_gemini_handxbow', '双子掠影连弩', 'c7_ranger', ['7A'], ['W'],
     'v41_base_11_hand_xbow_exc', 'nightmare', '噩梦第2章猎魔营地精英与世界掉落', 1,
-    ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_con_deploy_speed'],
-    '9F 极速连弩射击并协同哨卫箭塔部署',
-    { projectileSpeedPct: 20, fieldAndConstructInc: 0.18 },
+    ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_local_wep_crit'],
+    '9F 极速连弩射击提高箭矢弹速并穿透物理与寒冰抗性',
+    { projectileSpeedPct: 20, sourcePenetration: [6, 0, 6, 0, 0, 0] as const },
     [15, 25], '双持手弩严格要求穿云箭术主专精双弩授权',
   ),
   mkUniqueV41(
@@ -257,8 +257,8 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c8_worldtree_staff', '世界树风雷长杖', 'c8_druid', ['8A'], ['S'],
     'v41_base_17_staff_exc', 'nightmare', '噩梦第3章风暴祭坛首领与世界掉落', 1,
     ['v41_aff_soft_wild_duad', 'v41_aff_loop_global_fcr', 'v41_aff_pen_cold'],
-    '自然风暴领域与寒霜闪电法术协同增幅',
-    { fieldAndConstructInc: 0.26, globalIncByElement: [0, 0, 0.20, 0.20, 0, 0] as const, chillBuildUpPct: 20 },
+    '自然灾变领域与寒霜地火双系增伤、点伤、穿透及冻伤协同增幅',
+    { fieldAndConstructInc: 0.26, globalIncByElement: [0, 0.22, 0.22, 0, 0, 0] as const, spellAddedFlat: [0, 22, 22, 0, 0, 0] as const, sourcePenetration: [0, 8, 0, 0, 0, 0] as const, chillBuildUpPct: 22 },
     [16, 26], '双手长杖占位，不能同时佩盾',
   ),
   mkUniqueV41(
