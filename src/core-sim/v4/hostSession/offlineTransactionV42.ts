@@ -155,3 +155,32 @@ export function commitOfflineWaveBatchV42(ctx: EconomyTxBaseContextV42, maxWaves
     return { envelope: curEnv, slot, ledger: curLedger, consumedSec };
   });
 }
+
+export function commitOfflineResyncRngV43(ctx: EconomyTxBaseContextV42) {
+  return mutateOfflineV42(ctx, 'offline_rng_resync', { wave: ctx.sequence }, (snap, slot) => {
+    const plan = snap.envelope.offlinePlan;
+    if (!plan?.snapshotV42 || plan.snapshotV42.batchId !== ctx.runOrBatchId) {
+      throw new Error('OFFLINE_PREFIX_CONFLICT');
+    }
+    const syncedPlan = {
+      ...plan,
+      snapshotV42: { ...plan.snapshotV42, nextRng: { ...snap.envelope.runtime.rng } },
+    };
+    return { envelope: { ...snap.envelope, offlinePlan: syncedPlan }, slot };
+  });
+}
+
+export function commitOfflineAbortSealV43(ctx: EconomyTxBaseContextV42, reason: string) {
+  return mutateOfflineV42(ctx, 'offline_abort_seal', { wave: ctx.sequence, reason }, (snap, slot) => {
+    const plan = snap.envelope.offlinePlan;
+    const rem = snap.oldBundle.unclaimedOfflineSeconds ?? ctx.cr.unclaimedOfflineSeconds ?? 0;
+    if (!plan) return { envelope: snap.envelope, slot, consumedSec: rem };
+    const sealedPlan = {
+      ...plan,
+      done: plan.batches,
+      elapsed: plan.seconds,
+      ...(plan.snapshotV42 ? { snapshotV42: { ...plan.snapshotV42, durationPending: false, nextRng: { ...snap.envelope.runtime.rng } } } : {}),
+    };
+    return { envelope: { ...snap.envelope, offlinePlan: sealedPlan }, slot, consumedSec: rem };
+  });
+}

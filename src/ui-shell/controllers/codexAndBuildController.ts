@@ -1,3 +1,4 @@
+import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { V4_POINT_BUDGET as limits } from '../../core-sim/v4/contracts/ids';
@@ -1069,6 +1070,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     if (typeof StageBridge !== 'undefined') {
       if (!StageBridge.rafId && !StageBridge.pausedByTabLease) StageBridge.startLoopOnce();
       StageBridge.resizeCanvas();
+    }
+    if (!allowEmptyForWiki && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      if ((Game.combat?.tick ?? 0) === 0) syncLiveVitalsToAggregatedCaps();
+      void ChronicleRuntime.accrueOfflineSecondsFromClockGap?.(Date.now());
+      renderAll();
     }
     return true;
   },

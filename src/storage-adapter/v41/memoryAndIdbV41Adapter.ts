@@ -154,6 +154,25 @@ export interface MinimalIdbBackendV41 {
   readonly dbName: string;
   runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T>;
   runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T>;
+  getOne?<T>(storeName: string, key: string, fn: (row: DualBankSlotRecordV41 | undefined) => T): Promise<T>;
+  mutateKeys?<T>(storeName: string, keys: readonly string[], fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T>;
+}
+
+function createTrackedWriteMap(seed: ReadonlyMap<string, DualBankSlotRecordV41>) {
+  const map = new Map<string, DualBankSlotRecordV41>(seed);
+  const dirty = new Set<string>();
+  const deleted = new Set<string>();
+  const origSet = map.set.bind(map);
+  const origDel = map.delete.bind(map);
+  const origClear = map.clear.bind(map);
+  map.set = (k: string, v: DualBankSlotRecordV41) => { dirty.add(k); deleted.delete(k); return origSet(k, v); };
+  map.delete = (k: string) => {
+    const had = origDel(k);
+    if (had || seed.has(k)) { dirty.delete(k); deleted.add(k); }
+    return had;
+  };
+  map.clear = () => { for (const k of seed.keys()) deleted.add(k); dirty.clear(); origClear(); };
+  return { map, dirty, deleted };
 }
 
 class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
@@ -174,6 +193,57 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
       req.onerror = () => reject(req.error);
     });
     return this.dbPromise;
+  }
+
+  public async getOne<T>(storeName: string, key: string, fn: (row: DualBankSlotRecordV41 | undefined) => T): Promise<T> {
+    const db = await this.openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => {
+        try { resolve(fn(req.result as DualBankSlotRecordV41 | undefined)); } catch (error) { reject(error); }
+      };
+      req.onerror = () => reject(req.error ?? new Error('IDB_GET_ERROR'));
+      tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
+      tx.onabort = () => reject(tx.error ?? new Error('IDB_READ_TX_ABORTED'));
+    });
+  }
+
+  public async mutateKeys<T>(storeName: string, keys: readonly string[], fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T> {
+    const db = await this.openDb();
+    const uniq = [...new Set(keys)];
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const st = tx.objectStore(storeName);
+      const seed = new Map<string, DualBankSlotRecordV41>();
+      let out!: T;
+      let pending = uniq.length;
+      const runMutation = () => {
+        const tracked = createTrackedWriteMap(seed);
+        try { out = fn(tracked.map); } catch (error) { tx.abort(); reject(error); return; }
+        for (const k of tracked.deleted) st.delete(k);
+        for (const k of tracked.dirty) {
+          const v = tracked.map.get(k);
+          if (v !== undefined) st.put(v, k);
+        }
+      };
+      if (pending === 0) {
+        runMutation();
+      } else {
+        for (const k of uniq) {
+          const req = st.get(k);
+          req.onsuccess = () => {
+            if (req.result !== undefined) seed.set(k, req.result as DualBankSlotRecordV41);
+            pending -= 1;
+            if (pending === 0) runMutation();
+          };
+          req.onerror = () => reject(req.error ?? new Error('IDB_MUTATE_GET_ERROR'));
+        }
+      }
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = () => reject(tx.error ?? new Error('IDB_RW_TX_ERROR'));
+      tx.onabort = () => reject(tx.error ?? new Error('IDB_RW_TX_ABORTED'));
+    });
   }
 
   public async runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T> {
@@ -202,23 +272,22 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const st = tx.objectStore(storeName);
-      const map = new Map<string, DualBankSlotRecordV41>();
-      const initialKeys = new Set<string>();
+      const seed = new Map<string, DualBankSlotRecordV41>();
       let out!: T;
       const cursorReq = st.openCursor();
       cursorReq.onsuccess = () => {
         const cur = cursorReq.result;
         if (cur) {
-          const k = String(cur.key);
-          initialKeys.add(k);
-          map.set(k, cur.value as DualBankSlotRecordV41);
+          seed.set(String(cur.key), cur.value as DualBankSlotRecordV41);
           cur.continue();
         } else {
-          try { out = fn(map); } catch (error) { tx.abort(); reject(error); return; }
-          for (const oldK of initialKeys) {
-            if (!map.has(oldK)) st.delete(oldK);
+          const tracked = createTrackedWriteMap(seed);
+          try { out = fn(tracked.map); } catch (error) { tx.abort(); reject(error); return; }
+          for (const oldK of tracked.deleted) st.delete(oldK);
+          for (const k of tracked.dirty) {
+            const v = tracked.map.get(k);
+            if (v !== undefined) st.put(v, k);
           }
-          for (const [k, v] of map.entries()) st.put(v, k);
         }
       };
       cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB_RW_CURSOR_ERROR'));
@@ -267,9 +336,21 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
   }
 
   public readReceipt(id: string) {
+    const rKey = `txn42:${id}`;
+    if (this.backend.getOne) {
+      return this.backend.getOne(V41_IDB_STORE_NAME, rKey, (row) => {
+        const single = new Map<string, DualBankSlotRecordV41>();
+        if (row !== undefined) single.set(rKey, row);
+        return readReceiptV42(single, id);
+      });
+    }
     return this.backend.runRead(V41_IDB_STORE_NAME, map => readReceiptV42(map, id));
   }
   public applyIntent(intent: CrossIntentV42, publish: boolean, valid: () => boolean) {
+    if (!intent.archive && this.backend.mutateKeys) {
+      const keys = [`txn42:${intent.receipt.transactionId}`, formatSlotStorageKeyV41(intent.receipt)];
+      return this.backend.mutateKeys(V41_IDB_STORE_NAME, keys, map => applyIntentV42(map, intent, publish, valid));
+    }
     return this.backend.runReadWrite(V41_IDB_STORE_NAME, map => applyIntentV42(map, intent, publish, valid));
   }
 
@@ -282,6 +363,9 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
 
   public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
     const key = formatSlotStorageKeyV41(coord);
+    if (this.backend.getOne) {
+      return this.backend.getOne(V41_IDB_STORE_NAME, key, (row) => evaluateDualBankLoadV41(row ?? null, coord));
+    }
     return this.backend.runRead(V41_IDB_STORE_NAME, (map) => evaluateDualBankLoadV41(map.get(key) ?? null, coord));
   }
 
@@ -291,11 +375,13 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
     options: V41CasCommitOptions,
   ): Promise<V41CasCommitResult> {
     const key = formatSlotStorageKeyV41(coord);
-    return this.backend.runReadWrite(V41_IDB_STORE_NAME, (map) => {
+    const applyCas = (map: Map<string, DualBankSlotRecordV41>) => {
       const { result, nextRecord } = evaluateDualBankCasCommitV41(map.get(key) ?? null, coord, nextDraft, options);
       if (nextRecord) map.set(key, nextRecord);
       return result;
-    });
+    };
+    if (this.backend.mutateKeys) return this.backend.mutateKeys(V41_IDB_STORE_NAME, [key], applyCas);
+    return this.backend.runReadWrite(V41_IDB_STORE_NAME, applyCas);
   }
 
   public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {

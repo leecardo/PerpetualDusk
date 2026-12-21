@@ -373,7 +373,8 @@ async function applySettledReceiptToHostV41(
   let settledFrames: ReturnType<typeof reconcileOfflinePlan> = null;
   if (resuming && v41?.getSession().offlinePlan?.snapshotV42) {
     if (v41 !== getRegisteredV41SessionForHostV4()) return { remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0, hostSaved: false };
-    const remainingSec = cr?.getUnclaimedOfflineSeconds?.() ?? 0;
+    const pNow = v41.getSession().offlinePlan!;
+    const remainingSec = pNow.done >= pNow.batches ? 0 : Math.max(cr?.getUnclaimedOfflineSeconds?.() ?? 0, Math.max(0, pNow.seconds - (pNow.elapsed ?? 0)));
     cr.v4Session?.advanceLiveLevel?.(cr.getActiveSlot?.()?.level);
     cr.v4Session?.refreshShellBuild?.(cr.getActiveSlot?.());
     const rng = v41.getSession().offlinePlan!.snapshotV42!.nextRng;
@@ -424,8 +425,11 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
     cr.captureLiveGameIntoActiveSlot?.();
     await cr.flushToIdb?.(true);
   }
-  const requestedSec = clampOfflineSecondsV41(cr?.getUnclaimedOfflineSeconds?.() ?? 0);
-  const resuming = pendingSnapshotV42(live?.getSession().offlinePlan);
+  const livePlan = live?.getSession().offlinePlan;
+  const resuming = pendingSnapshotV42(livePlan);
+  const hostSec = clampOfflineSecondsV41(cr?.getUnclaimedOfflineSeconds?.() ?? 0);
+  const planRemSec = resuming ? clampOfflineSecondsV41(Math.max(1, (livePlan?.seconds ?? 0) - (livePlan?.elapsed ?? 0))) : 0;
+  const requestedSec = Math.max(hostSec, planRemSec);
   if (requestedSec < (resuming ? 1 : 5)) {
     if (opts?.source !== 'visibility_resume') showToast('当前暂无待领取的真实离线挂机时长。', 'info');
     return {

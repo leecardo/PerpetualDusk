@@ -63,6 +63,7 @@ import {
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 import { isTabLeaseActiveForClocks, setTabLeaseRestartClockHook } from './v41TabLeaseUiController';
+import { kickPendingOfflineIfIdleV43 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 
 
 function SanctuaryBuildAndexHasSuspended(sbc: any): boolean {
@@ -187,6 +188,7 @@ export function restartLoopTimer() {
   const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 32;
   Game.timerId = setInterval(() => {
     if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
+    kickPendingOfflineIfIdleV43(Date.now());
     if (typeof StageBridge !== 'undefined' && !StageBridge.rafId && !StageBridge.pausedByTabLease) {
       StageBridge.startLoopOnce();
     }

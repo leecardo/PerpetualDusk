@@ -1,7 +1,7 @@
 /** .15 / V4.3.0.0 departure/resume bridge. Frozen origins block live RNG only until their committed prefix is drained. */
 import { Game } from '../../state.js';
 import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
-import { getRegisteredV41SessionForHostV4, readActiveLootFilterV41,
+import { getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, readActiveLootFilterV41,
   resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
 import { liveEconomyContextV42, realmRuntimeBusyV42, realmScopeV42, hasLiveRealmV42 } from './realmLiveRuntimeV42.js';
 import { commitOfflinePlanV42, sealOfflineDurationV42 } from './offlineTransactionV42.js';
@@ -15,11 +15,27 @@ let cr: any;
 let preparing: Promise<void> | null = null;
 let resuming: Promise<void> | null = null;
 let away = false;
+let lastAutoKickMs = 0;
 export function bindOfflineLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
 export function liveMercenaryIdentityV42() { return { type: Game.mercType, aura: Game.mercAura, sunderEnabled: Game.sunderEnabled }; }
 export function offlineRuntimeBlockedV42(): boolean {
-  const p = getRegisteredV41SessionForHostV4()?.getSession().offlinePlan;
-  return away || Boolean(preparing) || Boolean(resuming) || isOfflineClaimInFlightV4() || Boolean(p?.snapshotV42 && p.done < p.batches);
+  const live = getRegisteredV41SessionForHostV4();
+  const sess = live?.getSession();
+  const p = sess?.offlinePlan;
+  if (away || Boolean(preparing) || Boolean(resuming) || isOfflineClaimInFlightV4()) return true;
+  if (!p?.snapshotV42 || p.done >= p.batches) return false;
+  if (sess && !p.snapshotV42.durationPending && isEquipmentStorageFullV41(sess)) return false;
+  return true;
+}
+export function kickPendingOfflineIfIdleV43(nowMs: number): void {
+  if (away || preparing || resuming || isOfflineClaimInFlightV4() || Game.paused) return;
+  if (!Number.isSafeInteger(nowMs) || nowMs - lastAutoKickMs < 900) return;
+  const sess = getRegisteredV41SessionForHostV4()?.getSession();
+  const p = sess?.offlinePlan;
+  if (!p?.snapshotV42 || p.done >= p.batches) return;
+  if (sess && !p.snapshotV42.durationPending && isEquipmentStorageFullV41(sess)) return;
+  lastAutoKickMs = nowMs;
+  void resumeLiveOfflineV42(nowMs);
 }
 export function invalidateLiveOfflineV42(reason: Parameters<typeof invalidateOfflineQualificationV42>[1]): void {
   const slot = cr?.getActiveSlot?.();
@@ -96,6 +112,8 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
 }
 export function resumeLiveOfflineV42(nowMs: number): Promise<void> {
   if (resuming) return resuming;
+  const p = getRegisteredV41SessionForHostV4()?.getSession().offlinePlan;
+  if (!preparing && !away && (!p?.snapshotV42 || p.done >= p.batches)) return Promise.resolve();
   resuming = resumeOfflineV42(nowMs).finally(() => { resuming = null; });
   return resuming;
 }
@@ -121,10 +139,10 @@ async function resumeOfflineV42(nowMs: number): Promise<void> {
       await live.reloadFromGateway();
     });
   }
-  for (let pass = 0; pass < 16; pass++) {
+  for (let pass = 0; pass < 24; pass++) {
     if (getShellLeaseHooksV4() && !getShellLeaseHooksV4()?.isActiveForNewWork?.()) break;
     const curPlan = live.getSession().offlinePlan;
-    if (!curPlan?.snapshotV42 || curPlan.done === curPlan.batches) break;
+    if (!curPlan?.snapshotV42 || curPlan.done >= curPlan.batches) break;
     const res = await claimRealOfflineRewardsUnifiedV4({ chronicle: cr, source: 'visibility_resume' });
     if (res.stopReason !== 'batch_limit') break;
   }

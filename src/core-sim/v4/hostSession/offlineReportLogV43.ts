@@ -86,8 +86,9 @@ export function emitOfflineBattleReportLogV43(params: {
   const xpNote = xpTotal > 0 ? `，经验 +${Math.round(xpTotal).toLocaleString()}${lvlNote}` : lvlNote;
   const goldNote = goldDelta > 0 ? `，金币 +${goldDelta.toLocaleString()}` : '';
   const itemNote = itemsDelta > 0 ? `，入袋/入库战利品 +${itemsDelta} 件` : '';
+  const errHint = receipt.errorCode && receipt.errorCode !== 'OFFLINE_CONTINUATION_REQUIRED' ? ` · ${receipt.errorCode}` : '';
   const tail = remainingSec > 0 && receipt.stopReason !== 'completed'
-    ? `（剩余 ${formatOfflineDurationZhV43(remainingSec)} 待续领）`
+    ? `（剩余 ${formatOfflineDurationZhV43(remainingSec)} 待续领${errHint}）`
     : ' · 已恢复实时战斗';
 
   pushLog(

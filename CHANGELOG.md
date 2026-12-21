@@ -1,7 +1,7 @@
 ## [v4.3.0.0] - 2026-12-20（离线长挂防阻塞与只读战报、在线掉落随机流死循环修复、双画质清波零空台刷怪、本职精研全职业称号修正与逐点数值重构版）
 
 - **P0 离线长挂回归不卡帧 & 只读离线战报输出**：
-  - `offlineTransactionV42.ts`、`offlineClaimV42.ts`、`offlineLiveRuntimeV42.ts` 与 `v41OfflineClaimCoordinatorV4.ts` 引入跨库原子自适应批量结算（前 16 波保持逐波细粒度回执，长离线自动扩展至每批最多 64 波并在单次恢复周期内排空最高 72h 上限），修复超过 128 波（约 6～10 分钟）后 `offlinePlan.done < batches` 永久阻塞 `offlineRuntimeBlockedV42()` 导致 8bit/HD2D 角色与怪物静止不动的问题。
+  - `memoryAndIdbV41Adapter.ts` 将浏览器 `IndexedDbV41StorageAdapter` 升级为 `O(1)` 单键 `get` 与仅写脏键 `mutateKeys`（彻底消除随在线波数增长的全库 `txn42:` 回执游标扫描与全表重写延迟）；`offlineClaimV42.ts`、`offlineTransactionV42.ts`、`offlineLiveRuntimeV42.ts` 与 `v41OfflineClaimCoordinatorV4.ts` 对 `>60s` 离线区间立即启用每批 256 波原子批结算，并加入并发 CAS 冲突重试、`OFFLINE_RNG_PREFIX_CONFLICT` 自动对齐、`unclaimedOfflineSeconds=0` 兜底续领与 F5 冷启动自愈（同步刷新 Preact 顶栏职业/属性），彻底根治切页返回结算半途停滞及强制刷新后卡 `0 DPS / Tick #0` 的问题。
   - 新增 `offlineReportLogV43.ts`，在离线结算完成时向 `战斗日志与只读离线战报（72h 上限 · 已结算只读）` 写入离线时长、清剿波数、经验/金币/秘法粉尘/余烬及保留战利品汇总日志。
 - **在线波次掉落 `lootAndForge` 随机流回写死循环修复（解决刷到 15 级仅掉 1 件蓝装）**：
   - 修复 `onlineWaveSettlementV42.ts`、`onlineWaveDispatchV42.ts` 与 `shellLiveCombatDriverV4.ts` 中跨库在线波次结算未将每波初始 `rollByte` 掷骰推进写入 `V41` 存档信封 `runtime.rng.lootAndForge` 的缺陷（避免未掉落波次将 `world.rng.lootAndForge` 反向重置回旧种子导致后续波次永远零装备掉落），与离线逐波结算保持 100% 四随机流同构。

@@ -38,7 +38,8 @@ import { exportBundleArchiveV42, importBundleArchiveV42, publishArchiveToRuntime
 import { nextLogicalClockMsV4 } from '../../core-sim/v4/hostSession/shellDagAndSlotsV4';
 import { runExclusiveHostSaveV42, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
-import { renderAll, showToast } from './hudAndViewsController';
+import { renderAllUi as renderAll, showToast } from './hudAndViewsController';
+import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
 import { bindV41MainGrailEvents, renderV41MainGrailSanctuary } from './v41MainGrailController';
 import {
   bindV41MainInventoryEvents,
@@ -362,6 +363,9 @@ export function refreshAllV41Dom(): void {
     attachDomainVaultSync(active);
     registerActiveV41SessionForHostV4(active);
     projectV41LoadoutToHostGameV4(active);
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && (Game.combat?.tick ?? 0) === 0) {
+      syncLiveVitalsToAggregatedCaps();
+    }
   }
   syncArchiveWipeButtonsDom();
   renderV41LoadoutSummaryDom();
