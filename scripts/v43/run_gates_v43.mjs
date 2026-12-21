@@ -1,0 +1,416 @@
+#!/usr/bin/env node
+/**
+ * PerpetualDusk V4.3 · 3-Tier Concurrent Gate Orchestrator (`scripts/v43/run_gates_v43.mjs`)
+ * Tiers:
+ *   - L1 `npm run verify:fast` (supports `-- --shard=01..12`): hygiene + parallel (tsc --noEmit || targeted memory tests) (<= 15s)
+ *   - L2 `npm run verify:core`: L1 + multi-core worker pool running all deterministic V4/V4.1/V4.2/V4.3 Node suites (0 tracked-file writes)
+ *   - L3 `npm run verify:release` (supports `-- --no-browser` & `-- --write-reports`):
+ *       Stage A (single dual build + dist SHA-256 snapshot) -> Stage B (L2 pool) -> Stage C (statistical & economy pool)
+ *       -> Stage D (shared read-only static HTTP server serial Chromium suites, or honest --no-browser degradation)
+ *       -> Stage E (dist SHA-256 anti-clobber check + V43_RELEASE_AUDIT.json)
+ */
+
+import assert from 'node:assert/strict';
+import { execFileSync, execSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getSafeGitHead, getSafeWorkingTreeDirty, reportPath, resolvePackageVersionMeta } from '../v41/release_version_meta.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '../..');
+
+const V4_CORE_SUITES = [
+  'scripts/v4/test_p0_contracts_and_hygiene.mjs',
+  'scripts/v4/test_p1a_foundation_progression_storage.mjs',
+  'scripts/v4/test_p1b_compiler_and_math.mjs',
+  'scripts/v4/test_p2a_runtime_engine.mjs',
+  'scripts/v4/test_p2b_vertical_prototypes_and_15000f.mjs',
+  'scripts/v4/test_p3a_all_18_primary_masteries.mjs',
+  'scripts/v4/test_p3b_economy_and_normal_campaign.mjs',
+  'scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs',
+  'scripts/v4/test_p4b_full_300_card_matrix.mjs',
+  'scripts/v4/test_v4_roadmap_05_regression.mjs',
+];
+
+const V41_CORE_SUITES = [
+  'scripts/v41/test_v41_m0_foundation.mjs',
+  'scripts/v41/test_v41_m1_bases_affixes_loot.mjs',
+  'scripts/v41/test_v41_m2_gems_jewels_sunder.mjs',
+  'scripts/v41/test_v41_m3_runes_runewords_workshop.mjs',
+  'scripts/v41/test_v41_m4_release_gate.mjs',
+  'scripts/v41/test_v41_p0_bridge_and_whitelists.mjs',
+  'scripts/v41/test_v41_phase2_affixes.mjs',
+  'scripts/v41/test_v41_phase3_uniques_relics_merc.mjs',
+  'scripts/v41/test_v41_gear_effects.mjs',
+  'scripts/v41/test_v41_live_loot.mjs',
+  'scripts/v41/test_v41_live_rescue_regression.mjs',
+  'scripts/v41/test_v41_tab_lease_preemption.mjs',
+  'scripts/v41/test_v41_offline_claim_safety.mjs',
+  'scripts/v41/test_v41_full_ui_integrity.mjs',
+  'scripts/v41/test_v41_e2e_flow_mastery_ui_regression.mjs',
+];
+
+const V42_CORE_SUITES = [
+  'scripts/v42/test_v42_p0_baseline.mjs',
+  'scripts/v42/test_v42_p0_storage.mjs',
+  'scripts/v42/test_v42_04_waypoint_catalog.mjs',
+  'scripts/v42/test_v42_0_5_monsters_and_status.mjs',
+  'scripts/v42/test_v42_0_6_waves_and_combat.mjs',
+  'scripts/v42/test_v42_07_targeted_loot.mjs',
+  'scripts/v42/test_v42_08_material_economy_and_payment.mjs',
+  'scripts/v42/test_v42_11_endgame_realms.mjs',
+  'scripts/v42/test_v42_11_recovery.mjs',
+  'scripts/v42/test_v42_12_offline.mjs',
+  'scripts/v42/test_v42_12_recovery.mjs',
+  'scripts/v42/test_v42_13_bundle_archive.mjs',
+  'scripts/v42/test_v42_15_live_integration.mjs',
+  'scripts/v42/test_v42_16_release_candidate.mjs',
+];
+
+const STATISTICAL_SUITES = [
+  'scripts/v41/test_v41_mf_economy_stats.mjs',
+  'scripts/v41/benchmark_v41_balance_matrix.mjs',
+  'scripts/v42/test_v42_15_m16_and_crash.mjs',
+];
+
+const BROWSER_SUITES = [
+  { script: 'scripts/v42/test_v42_p1_stage.mjs', args: [] },
+  { script: 'scripts/v42/test_v42_09_waypoint_codex_ui.mjs', args: [] },
+  { script: 'scripts/v42/test_v42_p3_targeted_loot.mjs', args: ['--browser-only'] },
+  { script: 'scripts/v42/test_v42_13_bundle_browser.mjs', args: [] },
+  { script: 'scripts/v42/test_v42_14_endgame_ui.mjs', args: [] },
+  { script: 'scripts/v42/test_v42_15_live_browser.mjs', args: [] },
+  { script: 'scripts/v41/test_v41_browser_e2e_journey.mjs', args: [] },
+  { script: 'scripts/v41/verify_v41_browser_tab_lease.mjs', args: [] },
+  { script: 'scripts/v41/test_v41_jewel_relic_lifecycle.mjs', args: [] },
+];
+
+const SHARD_TEST_MAP = Object.freeze({
+  '01': ['scripts/v43/test_v43_01_hygiene_and_gates.mjs', 'scripts/v42/test_v42_p0_baseline.mjs', 'scripts/v42/test_v42_p0_storage.mjs'],
+  '02': ['scripts/v4/test_p2a_runtime_engine.mjs', 'scripts/v4/test_p3a_all_18_primary_masteries.mjs'],
+  '03': ['scripts/v4/test_p3a_all_18_primary_masteries.mjs', 'scripts/v42/test_v42_0_6_waves_and_combat.mjs'],
+  '04': ['scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs'],
+  '05': ['scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs', 'scripts/v4/test_p4b_full_300_card_matrix.mjs'],
+  '06': ['scripts/v41/test_v41_p0_bridge_and_whitelists.mjs', 'scripts/v42/test_v42_12_offline.mjs', 'scripts/v42/test_v42_11_recovery.mjs'],
+  '07': ['scripts/v41/test_v41_m1_bases_affixes_loot.mjs', 'scripts/v41/test_v41_phase2_affixes.mjs'],
+  '08': ['scripts/v4/test_p1b_compiler_and_math.mjs', 'scripts/v41/test_v41_p0_bridge_and_whitelists.mjs'],
+  '09': ['scripts/v41/test_v41_gear_effects.mjs', 'scripts/v42/test_v42_07_targeted_loot.mjs'],
+  '10': ['scripts/v41/test_v41_full_ui_integrity.mjs', 'scripts/v41/test_v41_starter_smart_wear.mjs'],
+  '11': ['scripts/v4/test_p4b_full_300_card_matrix.mjs', 'scripts/v42/test_v42_0_6_waves_and_combat.mjs'],
+  '12': ['scripts/v42/test_v42_16_release_candidate.mjs', 'scripts/v43/test_v43_01_hygiene_and_gates.mjs'],
+});
+
+function discoverV43Suites() {
+  const dir = path.join(ROOT, 'scripts/v43');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((n) => /^test_v43_.*\.mjs$/.test(n))
+    .sort()
+    .map((n) => `scripts/v43/${n}`);
+}
+
+function parseCliOptions(argv) {
+  const tierArg = argv.find((a) => a.startsWith('--tier='))?.split('=')[1] ?? 'fast';
+  const shardRaw = argv.find((a) => a.startsWith('--shard='))?.split('=')[1] ?? null;
+  const shard = shardRaw ? shardRaw.padStart(2, '0') : null;
+  return {
+    tier: tierArg,
+    shard,
+    noBrowser: argv.includes('--no-browser'),
+    writeReports: argv.includes('--write-reports'),
+  };
+}
+
+function resolveFastSuites(shard) {
+  const set = new Set();
+  if (shard && SHARD_TEST_MAP[shard]) {
+    for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
+    for (const s of discoverV43Suites()) if (s.includes(`test_v43_${shard}_`)) set.add(s);
+    return [...set];
+  }
+  let changed = [];
+  try {
+    const out = execSync('git diff --name-only HEAD', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    changed = out.split(/\r?\n/).filter(Boolean);
+  } catch {
+    changed = [];
+  }
+  for (const f of changed) {
+    if (f.includes('itemization/')) {
+      set.add('scripts/v41/test_v41_m1_bases_affixes_loot.mjs');
+      set.add('scripts/v42/test_v42_07_targeted_loot.mjs');
+    } else if (f.includes('runtime/') || f.includes('masteries/')) {
+      set.add('scripts/v4/test_p2a_runtime_engine.mjs');
+      set.add('scripts/v4/test_p3a_all_18_primary_masteries.mjs');
+    } else if (f.includes('storage-adapter/') || f.includes('hostSession/')) {
+      set.add('scripts/v42/test_v42_p0_storage.mjs');
+      set.add('scripts/v42/test_v42_08_material_economy_and_payment.mjs');
+    } else if (f.includes('ui-shell/')) {
+      set.add('scripts/v41/test_v41_full_ui_integrity.mjs');
+    }
+  }
+  set.add('scripts/v43/test_v43_01_hygiene_and_gates.mjs');
+  if (set.size === 1) set.add('scripts/v42/test_v42_p0_baseline.mjs');
+  return [...set].filter((s) => fs.existsSync(path.join(ROOT, s))).slice(0, 4);
+}
+
+function runNodeScriptAsync(scriptRel, args = [], extraEnv = {}) {
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const child = spawn(process.execPath, [path.join(ROOT, scriptRel), ...args], {
+      cwd: ROOT,
+      env: { ...process.env, ...extraEnv },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d.toString(); });
+    child.stderr.on('data', (d) => { stderr += d.toString(); });
+    child.on('close', (code) => {
+      resolve({
+        script: scriptRel,
+        ok: code === 0,
+        code: code ?? 1,
+        durationMs: Math.round(performance.now() - t0),
+        stdout,
+        stderr,
+      });
+    });
+  });
+}
+
+async function runPool(items, concurrency, extraEnv = {}) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      const entry = typeof items[idx] === 'string' ? { script: items[idx], args: [] } : items[idx];
+      const res = await runNodeScriptAsync(entry.script, entry.args, extraEnv);
+      results[idx] = res;
+      const tag = res.ok ? 'PASS' : 'FAIL';
+      console.log(`  [${tag}] ${entry.script.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
+    }
+  }
+  const workers = Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, () => worker());
+  await Promise.all(workers);
+  const failed = results.filter((r) => !r.ok);
+  if (failed.length > 0) {
+    for (const f of failed) {
+      console.error(`\n=== FAILED: ${f.script} (exit ${f.code}) ===\n${f.stdout}\n${f.stderr}`);
+    }
+    throw new Error(`${failed.length} suite(s) failed`);
+  }
+  return results;
+}
+
+function hashDirectoryTree(dirAbs) {
+  if (!fs.existsSync(dirAbs)) return 'MISSING';
+  const h = crypto.createHash('sha256');
+  function walk(cur) {
+    for (const entry of fs.readdirSync(cur, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(cur, entry.name);
+      const rel = path.relative(dirAbs, full).replace(/\\/g, '/');
+      if (entry.isDirectory()) walk(full);
+      else {
+        h.update(rel + '\0');
+        h.update(fs.readFileSync(full));
+        h.update('\0');
+      }
+    }
+  }
+  walk(dirAbs);
+  return h.digest('hex');
+}
+
+function computeWorkspaceTrackedDigest() {
+  const h = crypto.createHash('sha256');
+  for (const rel of ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json']) {
+    const p = path.join(ROOT, rel);
+    if (fs.existsSync(p)) { h.update(rel); h.update(fs.readFileSync(p)); }
+  }
+  for (const dir of ['src', 'scripts', 'docs']) {
+    h.update(`${dir}:${hashDirectoryTree(path.join(ROOT, dir))}`);
+  }
+  return h.digest('hex');
+}
+
+function runHygieneSync() {
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/check_v4_code_hygiene.mjs')], { cwd: ROOT, stdio: 'inherit' });
+}
+
+async function runTscNoEmitAsync() {
+  const res = await runNodeScriptAsync('node_modules/typescript/bin/tsc', ['--noEmit']);
+  if (!res.ok) {
+    console.error(`\n=== FAILED: tsc --noEmit (exit ${res.code}) ===\n${res.stdout}\n${res.stderr}`);
+    throw new Error('TypeScript check failed');
+  }
+  console.log(`  [PASS] ${'tsc --noEmit'.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
+}
+
+const MIME_MAP = Object.freeze({
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+});
+
+function startSharedReadOnlyDistServer(distDir) {
+  return new Promise((resolve, reject) => {
+    const srv = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const safeRel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+      const abs = path.resolve(distDir, safeRel);
+      if (!abs.startsWith(distDir) || !fs.existsSync(abs) || fs.statSync(abs).isDirectory()) {
+        res.writeHead(404); res.end('Not Found'); return;
+      }
+      const ext = path.extname(abs).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME_MAP[ext] ?? 'application/octet-stream' });
+      res.end(fs.readFileSync(abs));
+    });
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      resolve({
+        origin: `http://127.0.0.1:${addr.port}`,
+        close: () => new Promise((r) => { srv.closeAllConnections?.(); srv.close(() => r()); }),
+      });
+    });
+  });
+}
+
+async function executeReleasePipeline(opts, workers) {
+  const t0 = performance.now();
+  console.log('[Stage A] Running static hygiene, typecheck & single clean dual build...');
+  runHygieneSync();
+  await runTscNoEmitAsync();
+  const smokeTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v43-smoke-'));
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'scripts/build_targets.mjs'), '--target=web', `--out-dir=${path.join(smokeTmp, 'dist')}`], { cwd: ROOT, stdio: 'pipe' });
+  } finally {
+    fs.rmSync(smokeTmp, { recursive: true, force: true });
+  }
+  execSync('npm run build && npm run build:singlefile', { cwd: ROOT, stdio: 'inherit' });
+  await runPool(['scripts/v42/test_v42_p0_atlas_integrity.mjs'], 1);
+  const distHashBefore = hashDirectoryTree(path.join(ROOT, 'dist'));
+
+  console.log(`[Stage B] Running deterministic suites across ${workers} worker(s)...`);
+  const heavyFirst = [
+      'scripts/v43/test_v43_00_playtest_fixes.mjs',
+      'scripts/v41/test_v41_m4_release_gate.mjs',
+      'scripts/v41/test_v41_full_ui_integrity.mjs',
+      'scripts/v41/test_v41_live_rescue_regression.mjs',
+    ];
+    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
+    const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
+  const stageB = await runPool(coreSuites, workers);
+
+  console.log('[Stage C] Running heavy statistical & economy benchmarks...');
+  const stageC = await runPool(STATISTICAL_SUITES, Math.min(3, workers));
+
+  const skippedRequiresHostChromium = [];
+  let stageD = [];
+  if (opts.noBrowser) {
+    for (const b of BROWSER_SUITES) skippedRequiresHostChromium.push(b.script);
+    console.log(`[Stage D] --no-browser active: recorded ${skippedRequiresHostChromium.length} suite(s) in skippedRequiresHostChromium (l4ReleaseReady=false).`);
+  } else {
+    console.log('[Stage D] Starting shared read-only static dist/ server & serial Chromium suites...');
+    const srv = await startSharedReadOnlyDistServer(path.join(ROOT, 'dist'));
+    try {
+      stageD = await runPool(BROWSER_SUITES, 1, { STATIC_DIST_ORIGIN: srv.origin });
+    } finally {
+      await srv.close();
+    }
+  }
+
+  console.log('[Stage E] Verifying dist/ snapshot hash anti-clobber invariant...');
+  const distHashAfter = hashDirectoryTree(path.join(ROOT, 'dist'));
+  assert.equal(distHashAfter, distHashBefore, 'Stage E FAILED: dist/ snapshot hash was mutated by test/audit scripts!');
+
+  const vMeta = resolvePackageVersionMeta(ROOT);
+  const auditPayload = {
+    version: vMeta.rawVersion,
+    displayVersion: vMeta.displayVersion,
+    generatedAt: new Date().toISOString(),
+    gitHead: getSafeGitHead(ROOT),
+    workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
+    nodeVersion: process.version,
+    elapsedSec: Number(((performance.now() - t0) / 1000).toFixed(2)),
+    distSha256: distHashAfter,
+    distZeroClobberVerified: true,
+    deterministicPassed: stageB.length,
+    statisticalPassed: stageC.length,
+    browserPassed: stageD.length,
+    skippedRequiresHostChromium,
+    l4ReleaseReady: skippedRequiresHostChromium.length === 0,
+  };
+  const outFile = opts.writeReports
+    ? path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json')
+    : reportPath('V43_RELEASE_AUDIT.json', ROOT);
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, JSON.stringify(auditPayload, null, 2) + '\n', 'utf8');
+  console.log(`[V4.3 verify:release GREEN] deterministic=${stageB.length}, statistical=${stageC.length}, browser=${stageD.length}, skipped=${skippedRequiresHostChromium.length}, l4ReleaseReady=${auditPayload.l4ReleaseReady}`);
+}
+
+async function main() {
+  const opts = parseCliOptions(process.argv.slice(2));
+  const avail = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  const workers = Math.max(1, Math.min(6, avail));
+  const t0 = performance.now();
+
+  if (opts.tier === 'fast') {
+    runHygieneSync();
+    const suites = resolveFastSuites(opts.shard);
+    console.log(`[V4.3 verify:fast] Running tsc --noEmit + ${suites.length} targeted suite(s) in parallel (shard=${opts.shard ?? 'auto'})...`);
+    await Promise.all([
+      runTscNoEmitAsync(),
+      runPool(suites, Math.min(4, workers)),
+    ]);
+    const sec = ((performance.now() - t0) / 1000).toFixed(2);
+    console.log(`[V4.3 verify:fast GREEN] Completed in ${sec}s.`);
+    return;
+  }
+
+  if (opts.tier === 'core') {
+    runHygieneSync();
+    const beforeDigest = computeWorkspaceTrackedDigest();
+    const heavyFirst = [
+      'scripts/v43/test_v43_00_playtest_fixes.mjs',
+      'scripts/v41/test_v41_m4_release_gate.mjs',
+      'scripts/v41/test_v41_full_ui_integrity.mjs',
+      'scripts/v41/test_v41_live_rescue_regression.mjs',
+    ];
+    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
+    const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
+    console.log(`[V4.3 verify:core] Running tsc --noEmit + ${coreSuites.length} deterministic suites across ${workers} worker(s)...`);
+    await Promise.all([
+      runTscNoEmitAsync(),
+      runPool(coreSuites, workers),
+    ]);
+    const afterDigest = computeWorkspaceTrackedDigest();
+    assert.equal(afterDigest, beforeDigest, 'verify:core violated zero-write rule on tracked src/scripts/docs files');
+    const sec = ((performance.now() - t0) / 1000).toFixed(2);
+    console.log(`[V4.3 verify:core GREEN] ${coreSuites.length}/${coreSuites.length} suites passed in ${sec}s (0 tracked-file mutations).`);
+    return;
+  }
+
+  if (opts.tier === 'release') {
+    await executeReleasePipeline(opts, workers);
+    return;
+  }
+  throw new Error(`Unknown --tier=${opts.tier} (expected fast | core | release)`);
+}
+
+main().catch((err) => {
+  console.error('[V4.3 Gate Runner FAILED]', err);
+  process.exit(1);
+});

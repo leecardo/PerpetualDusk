@@ -1,16 +1,20 @@
 /**
- * PerpetualDusk V4.2 / V4.3 (v4.3.0.0) · Online Wave Cross-Store Dispatch & Act Unlock Helpers
+ * PerpetualDusk V4.2 / V4.3 (v4.3.0.1) · Online Wave Cross-Store Dispatch & Act Unlock Helpers
  * Pure Zero-DOM lightweight delegation keeping `shellLiveCombatDriverV4.ts` well below 24 KB.
+ * V4.3.0.1: Per-dispatch monotonic runOrBatchId + transient host/CAS resync retry eliminates
+ * sticky `结算未完成：事务 ID 载荷冲突` when an earlier wave prepare was interrupted or poisoned.
  */
 
 import { getUiHooks, pushLog, renderAll } from '../../ports.js';
 import { Game } from '../../state.js';
-import { holdSlotAtCampV4 } from './shellDagAndSlotsV4.js';
+import { tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
+import { holdSlotAtCampV4, nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { normalizePandemoniumLedgerV42 } from './materialLedgerAndDropsV42.js';
 import {
   applyHostMaterialsToStage7AndRealmV42,
   commitOnlineWaveCrossStoreV42,
   resolvePlannedWaveHostMaterialsV42,
+  type CommitOnlineWaveCrossStoreResultV42,
   type SingleWaveSettlementPlanV42,
 } from './onlineWaveSettlementV42.js';
 import { enqueueTrackedSettlementV4, getShellLeaseHooksV4 } from './shellLeaseRuntimeHooksV4.js';
@@ -28,9 +32,25 @@ import { recordClearedWaveV4 } from './waveProgressionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 let _pendingOnlineWaves = 0;
+let _onlineDispatchOrdinalV43 = 0;
 
 export function hasPendingOnlineWaveSettlementsV42(): boolean {
   return _pendingOnlineWaves > 0;
+}
+
+function nextOnlineWaveBatchIdV43(slotId: string): string {
+  _onlineDispatchOrdinalV43 += 1;
+  return `online-wave-v43:${slotId}:${nextLogicalClockMsV4()}:${_onlineDispatchOrdinalV43}`;
+}
+
+async function resyncHostBufferPointersIfValidV43(chronicle: any, valid: () => boolean): Promise<boolean> {
+  if (!valid() || !chronicle?.getStorageAdapter) return false;
+  const restored = await tryRestoreRollingBuffersV4(chronicle.getStorageAdapter());
+  if (!restored.restored || !valid()) return false;
+  chronicle.lastCrc32 = restored.bundle.checksumCrc32;
+  chronicle.activeBufferTag = restored.bundle.bufferTag === 'A' ? 'B' : 'A';
+  nextLogicalClockMsV4(restored.bundle.savedAt);
+  return true;
 }
 
 export function recordActUnlockOnBossClearV42(sl: any, curr: any, isBossWave: boolean): void {
@@ -103,6 +123,46 @@ function handleFailedOnlineWaveCommitV42(
   throw new Error(errorCode ?? 'ONLINE_WAVE_XSTORE_FAILED');
 }
 
+async function commitOnlineWaveWithSelfHealV43(params: {
+  readonly chronicle: any;
+  readonly v41: any;
+  readonly v41Adapter: any;
+  readonly sl: any;
+  readonly plan: SingleWaveSettlementPlanV42;
+  readonly rollFromEnvelopeRng: boolean;
+  readonly sampleTicks: number;
+  readonly mercenary: unknown;
+  readonly leaseValid: () => boolean;
+}): Promise<{ readonly before: any; readonly res: CommitOnlineWaveCrossStoreResultV42 }> {
+  const { chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid } = params;
+  const attemptOnce = async () => {
+    const before = v41.getSession();
+    const res = await commitOnlineWaveCrossStoreV42({
+      cr: chronicle,
+      v41,
+      adapter: v41Adapter,
+      plan,
+      rollFromEnvelopeRng,
+      lootFilter: readActiveLootFilterV41(),
+      sampleTicks,
+      mercenary,
+      runOrBatchId: nextOnlineWaveBatchIdV43(String(sl.slotId || 'slot_1')),
+      sequence: before.claimWatermark + 1,
+      valid: leaseValid,
+    });
+    return { before, res };
+  };
+
+  const first = await attemptOnce();
+  if (first.res.ok) return first;
+  if ((first.res.errorCode === 'HOST_VERSION_MISMATCH' || first.res.errorCode === 'TX_PAYLOAD_CONFLICT') && leaseValid()) {
+    await resyncHostBufferPointersIfValidV43(chronicle, leaseValid);
+    await v41.reloadFromGateway();
+    return attemptOnce();
+  }
+  return first;
+}
+
 export function dispatchOnlineWaveSettlementV42(
   chronicle: any,
   sess: V4LiveRuntimeSession,
@@ -138,20 +198,9 @@ export function dispatchOnlineWaveSettlementV42(
   const sampleTicks = sl.waveTicks;
   const mercenary = liveMercenaryIdentityV42();
   void enqueueTrackedSettlementV4('online_wave_xstore', async () => {
-    const before = v41.getSession();
     const leaseValid = getShellLeaseHooksV4()?.captureWriteValidityCheck?.() ?? (() => true);
-    const res = await commitOnlineWaveCrossStoreV42({
-      cr: chronicle,
-      v41,
-      adapter: v41Adapter,
-      plan,
-      rollFromEnvelopeRng,
-      lootFilter: readActiveLootFilterV41(),
-      sampleTicks,
-      mercenary,
-      runOrBatchId: `online-claim-v2:${sl.slotId}`,
-      sequence: before.claimWatermark + 1,
-      valid: leaseValid,
+    const { before, res } = await commitOnlineWaveWithSelfHealV43({
+      chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid,
     });
     if (!res.ok) {
       handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sess, sl, v41, plan, releasePending, onWaveDrained);

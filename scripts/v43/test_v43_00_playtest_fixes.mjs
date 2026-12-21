@@ -380,6 +380,26 @@ function buildOfflineApiBundle(tmp) {
   return createRequire(import.meta.url)(path.join(tmp, 'api.cjs'));
 }
 
+async function verifyF5StuckPartialPlanSelfHeal(api, f, live, cr) {
+  await api.beginLiveOfflineV42(600_000_000);
+  await api.resumeLiveOfflineV42(600_000_000 + 25 * 1000);
+  const curS = live.getSession();
+  const stuckPlan = {
+    ...curS.offlinePlan, done: 0, waves: 10, seconds: 1264, elapsed: 37, frames: 1264 * 25,
+    snapshotV42: { ...curS.offlinePlan.snapshotV42, durationPending: false, consumedTicks: 37 * 25, nextRng: api.createRngStreamsV4(98765) },
+  };
+  const { payloadSha256: _sh, ...envRest } = (await f.cold()).envelope;
+  await f.adapter.commitSlotCas(f.coord, { ...envRest, rev: envRest.rev + 1, offlinePlan: stuckPlan }, { expectedRev: envRest.rev });
+  await live.reloadFromGateway();
+  cr.unclaimedOfflineSeconds = 0;
+  await cr.flushToIdb(true);
+  assert.equal(api.offlineRuntimeBlockedV42(), true, '[P0 Self-Heal] Precondition: partial stuck plan initially blocks live tick');
+  await api.resumeLiveOfflineV42(600_000_000 + 1300 * 1000);
+  const healed = (await f.cold()).envelope;
+  assert.equal(healed.offlinePlan.done, 1, '[P0 Self-Heal] Stuck partial plan with drifted RNG & 0 host unclaimed must drain to done=1');
+  assert.equal(api.offlineRuntimeBlockedV42(), false, '[P0 Self-Heal] Live combat must unblock after self-heal');
+}
+
 async function verifyP0FourHourOfflineDrainAndReport() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v43-p0-'));
   try {
@@ -451,34 +471,7 @@ async function verifyP0FourHourOfflineDrainAndReport() {
     assert.ok(api.Game.combat.tick > tickBefore, '[P0] Live combat tick must resume immediately after offline settlement');
     assert.ok(api.Game.combat.enemies.length > 0, '[P0] Live wave enemies must spawn immediately after offline settlement');
 
-    // Also verify F5 stuck-save self-heal when partial waves=10, remaining=20m27s, runtime.rng drifted, AND host unclaimedOfflineSeconds=0
-    await api.beginLiveOfflineV42(600_000_000);
-    await api.resumeLiveOfflineV42(600_000_000 + 25 * 1000); // short interval first, then inject stuck 21m partial state
-    const curS = live.getSession();
-    const stuckPlan = {
-      ...curS.offlinePlan,
-      done: 0,
-      waves: 10,
-      seconds: 1264,
-      elapsed: 37,
-      frames: 1264 * 25,
-      snapshotV42: {
-        ...curS.offlinePlan.snapshotV42,
-        durationPending: false,
-        consumedTicks: 37 * 25,
-        nextRng: api.createRngStreamsV4(98765),
-      },
-    };
-    const { payloadSha256: _sh, ...envRest } = (await f.cold()).envelope;
-    await f.adapter.commitSlotCas(f.coord, { ...envRest, rev: envRest.rev + 1, offlinePlan: stuckPlan }, { expectedRev: envRest.rev });
-    await live.reloadFromGateway();
-    cr.unclaimedOfflineSeconds = 0;
-    await cr.flushToIdb(true);
-    assert.equal(api.offlineRuntimeBlockedV42(), true, '[P0 Self-Heal] Precondition: partial stuck plan initially blocks live tick');
-    await api.resumeLiveOfflineV42(600_000_000 + 1300 * 1000);
-    const healed = (await f.cold()).envelope;
-    assert.equal(healed.offlinePlan.done, 1, '[P0 Self-Heal] Stuck partial plan with drifted RNG & 0 host unclaimed must drain to done=1');
-    assert.equal(api.offlineRuntimeBlockedV42(), false, '[P0 Self-Heal] Live combat must unblock after self-heal');
+    await verifyF5StuckPartialPlanSelfHeal(api, f, live, cr);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

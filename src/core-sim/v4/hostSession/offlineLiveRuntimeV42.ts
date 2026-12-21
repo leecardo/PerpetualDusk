@@ -1,4 +1,4 @@
-/** .15 / V4.3.0.0 departure/resume bridge. Frozen origins block live RNG only until their committed prefix is drained. */
+/** .15 / V4.3.0.1 departure/resume bridge. Frozen origins block live RNG only until their committed prefix is drained. */
 import { Game } from '../../state.js';
 import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
 import { getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, readActiveLootFilterV41,
@@ -16,6 +16,7 @@ let preparing: Promise<void> | null = null;
 let resuming: Promise<void> | null = null;
 let away = false;
 let lastAutoKickMs = 0;
+let durationSealAttemptSeqV43 = 0;
 export function bindOfflineLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
 export function liveMercenaryIdentityV42() { return { type: Game.mercType, aura: Game.mercAura, sunderEnabled: Game.sunderEnabled }; }
 export function offlineRuntimeBlockedV42(): boolean {
@@ -133,7 +134,8 @@ async function resumeOfflineV42(nowMs: number): Promise<void> {
     const seconds = hasMatchingDeparture
       ? Math.min(259200, Math.max(1, Math.floor((nowMs - departure.atMs) / 1000)))
       : 1;
-    const ctx = liveEconomyContextV42(p.snapshotV42.batchId);
+    durationSealAttemptSeqV43 += 1;
+    const ctx = liveEconomyContextV42(p.snapshotV42.batchId, durationSealAttemptSeqV43);
     await enqueueTrackedSettlementV4('offline_resume', async () => {
       await sealOfflineDurationV42(ctx, seconds);
       await live.reloadFromGateway();

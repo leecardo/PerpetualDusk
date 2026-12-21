@@ -120,6 +120,13 @@ async function browserChecks(browser, origin, viewport) {
     assert.equal(await js('return fixture.wallet.worldstoneEmbers;'), paidEmbers, 'Abandon never refunds');
     await js(`fixture.encounter = { runId: 'paid-reload', title: '恢复场次', phase: 'active', waveNumber: 1, totalWaves: 2, pendingRewards: [] }; fixture.bind();`);
     assert.match(await text(), /已支付场次/);
+    await verifySettlingChoiceOfflineAndXss(cdp, { js, click, text, modal, commitDisabled }, viewport);
+    console.log(`[.14 GREEN] ${viewport.width}px cancel/stale/lease/duplicate/recovery/full/choice/offline/focus/XSS`);
+  } finally { await browser.closeTab(targetId, cdp); }
+}
+
+async function verifySettlingChoiceOfflineAndXss(cdp, h, viewport) {
+  const { js, click, text, modal, commitDisabled } = h;
     // Settling exposes only delivery, never abandon or a new payment.
     await js(`fixture.encounter.phase = 'settling'; fixture.encounter.pendingRewards = ['天然 ★T0 长剑', '暗金刻面宝珠']; fixture.full = true; fixture.render();`);
     assert.equal(await js('return !!document.querySelector("[data-eg-action=abandon]");'), false);
@@ -178,8 +185,6 @@ async function browserChecks(browser, origin, viewport) {
     await click('cancel');
     await js('fixture.bind = null;');
     assert.deepEqual(cdp.getPageErrors(), []);
-    console.log(`[.14 GREEN] ${viewport.width}px cancel/stale/lease/duplicate/recovery/full/choice/offline/focus/XSS`);
-  } finally { await browser.closeTab(targetId, cdp); }
 }
 
 async function productionChecks(browser, origin, viewport) {

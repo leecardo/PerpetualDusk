@@ -11,7 +11,6 @@ import {
   type ElementV4,
   type EquipmentInstanceV41,
   type EquipmentStatPayloadV41,
-  type FourAttrMapV41,
   type HeroEquipSlotV41,
   type MercEquipSlotV41,
   type RelicSatchelV41,
@@ -22,38 +21,31 @@ import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
 import type { RegisteredTriggerV4 } from '../runtime/triggerEngine.js';
-import { getEndgameCatalogEntryByIdV41, getThreePieceSetByIdV41 } from './catalogUniquesAndSetsV41.js';
+import { getThreePieceSetByIdV41 } from './catalogUniquesAndSetsV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { buildSunderAuthorizedMaskV41, type SunderAuthorizedMaskV41 } from './relicSatchelAndSunderV41.js';
 import { solveWearLeastFixedPointV41, type FixedPointWearResultV41 } from './wearFixedPointV41.js';
+import {
+  ZERO6_V43,
+  addVec6V43,
+  buildBootCarrierV43,
+  buildCompilerLoadoutViewV43,
+  buildHandCarrierV43,
+  collectItemPayloadsV43,
+  deriveSatchelPermStatsV43,
+  type BootCarrierStatsV41,
+  type HandCarrierStatsV41,
+} from './loadoutCapsAndCarriersV43.js';
 
 export { applyCompiledLoadoutWithConservationV41 } from './loadoutConservationV41.js';
-
-export interface HandCarrierStatsV41 {
-  readonly itemUid: string;
-  readonly baseId: string;
-  readonly category: string;
-  readonly actionBaseKind: string;
-  readonly twoHanded: boolean;
-  readonly basePhys: number;
-  readonly localEd: number;
-  readonly effectivePhys: number;
-  readonly localFlat: Vec6;
-  readonly localIasPct: number;
-  readonly localCritChance: number;
-  readonly blockChance: number;
-}
-
-export interface BootCarrierStatsV41 {
-  readonly itemUid: string;
-  readonly baseId: string;
-  readonly bootStyle: 'light_boot' | 'iron_boot';
-  readonly baseKickPhys: number;
-  readonly localBootEd: number;
-  readonly effectiveKickPhys: number;
-  readonly localBootFlat: Vec6;
-  readonly localBootIasPct: number;
-}
+export {
+  extractCarrierLocalSpeedsV43,
+  evaluateLoadoutOverflowTelemetryV43,
+  type BootCarrierStatsV41,
+  type CarrierLocalSpeedSummaryV43,
+  type HandCarrierStatsV41,
+  type LoadoutOverflowTelemetryV43,
+} from './loadoutCapsAndCarriersV43.js';
 
 export interface CompiledLoadoutSnapshotV41 {
   readonly combatEffects: CombatEffectsV41;
@@ -110,107 +102,6 @@ export interface CompiledLoadoutSnapshotV41 {
   readonly sourceBreakdown: readonly string[];
 }
 
-const ZERO6: Vec6 = [0, 0, 0, 0, 0, 0];
-
-function addVec6(a: Vec6, b?: Vec6): Vec6 {
-  if (!b) return a;
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4], a[5] + b[5]];
-}
-
-function collectItemPayloads(
-  item: EquipmentInstanceV41,
-  catalog: ItemCatalogLookupV41,
-): readonly { readonly sourceTag: string; readonly payload: EquipmentStatPayloadV41 }[] {
-  const base = catalog.getBaseById(item.baseId);
-  if (!base) return [];
-  const list: { readonly sourceTag: string; readonly payload: EquipmentStatPayloadV41 }[] = [];
-  if (base.implicitPayload) list.push({ sourceTag: `${item.itemUid}:implicit`, payload: base.implicitPayload });
-  const catEntry = getEndgameCatalogEntryByIdV41(item.catalogRefId);
-  if (catEntry) list.push({ sourceTag: `${item.itemUid}:catalog:${catEntry.catalogId}`, payload: catEntry.mechanismPayload });
-  for (const aff of item.affixes) list.push({ sourceTag: `${item.itemUid}:affix:${aff.affixId}`, payload: aff.payload });
-  if (item.runewordPayload) list.push({ sourceTag: `${item.itemUid}:runeword`, payload: item.runewordPayload });
-  if (item.corruptionPayload) list.push({ sourceTag: `${item.itemUid}:corrupt`, payload: item.corruptionPayload });
-  item.sockets.forEach((soc, idx) => {
-    if (soc.kind === 'gem') {
-      const g = catalog.getGemById(soc.gemId);
-      if (g) list.push({ sourceTag: `${item.itemUid}:soc${idx}:${soc.gemId}`, payload: g.byHost[base.socketHostContext] });
-    } else if (soc.kind === 'rune') {
-      const r = catalog.getRuneById(soc.runeId);
-      if (r) list.push({ sourceTag: `${item.itemUid}:soc${idx}:${soc.runeId}`, payload: r.byHost[base.socketHostContext] });
-    } else if (soc.kind === 'jewel') {
-      list.push({ sourceTag: `${item.itemUid}:soc${idx}:${soc.jewel.jewelUid}`, payload: soc.jewel.payload });
-    }
-  });
-  return list;
-}
-
-function buildHandCarrier(
-  item: EquipmentInstanceV41 | undefined,
-  isActive: boolean,
-  catalog: ItemCatalogLookupV41,
-): HandCarrierStatsV41 | null {
-  if (!item || !isActive) return null;
-  const base = catalog.getBaseById(item.baseId);
-  if (!base) return null;
-  let localEd = 0; let localFlat: Vec6 = ZERO6; let localIasPct = 0; let localCrit = 0; let blockBonus = 0;
-  for (const { payload } of collectItemPayloads(item, catalog)) {
-    if (base.actionBaseKind === 'W' || base.actionBaseKind === 'B') {
-      localEd += payload.localEd ?? 0;
-      localFlat = addVec6(localFlat, payload.localFlat);
-      localIasPct += payload.localIasPct ?? 0;
-      localCrit += payload.localCritChance ?? 0;
-    }
-    if (base.actionBaseKind === 'B') blockBonus += payload.localBlockBonus ?? 0;
-  }
-  return {
-    itemUid: item.itemUid, baseId: base.baseId, category: base.category,
-    actionBaseKind: base.actionBaseKind, twoHanded: base.twoHanded,
-    basePhys: base.basePhys, localEd, effectivePhys: base.basePhys * (1 + localEd) + localFlat[0],
-    localFlat, localIasPct, localCritChance: localCrit, blockChance: Math.min(0.75, base.baseBlockChance + blockBonus),
-  };
-}
-
-function buildBootCarrier(
-  item: EquipmentInstanceV41 | undefined,
-  isActive: boolean,
-  catalog: ItemCatalogLookupV41,
-): BootCarrierStatsV41 | null {
-  if (!item || !isActive) return null;
-  const base = catalog.getBaseById(item.baseId);
-  if (!base || base.actionBaseKind !== 'K') return null;
-  let localEd = 0; let localFlat: Vec6 = ZERO6; let localIas = 0;
-  for (const { payload } of collectItemPayloads(item, catalog)) {
-    localEd += payload.localEd ?? 0;
-    localFlat = addVec6(localFlat, payload.localFlat);
-    localIas += payload.localIasPct ?? 0;
-  }
-  return {
-    itemUid: item.itemUid, baseId: base.baseId,
-    bootStyle: base.category === 'light_boot' ? 'light_boot' : 'iron_boot',
-    baseKickPhys: base.basePhys, localBootEd: localEd,
-    effectiveKickPhys: base.basePhys * (1 + localEd) + localFlat[0],
-    localBootFlat: localFlat, localBootIasPct: localIas,
-  };
-}
-
-function mapCategoryForV4Compiler(cat: string): any {
-  return cat === 'light_shield' || cat === 'round_shield' || cat === 'tower_shield' ? 'shield' : cat;
-}
-
-function deriveSatchelPermStats(satchel: RelicSatchelV41, heroLevel: number): FourAttrMapV41 {
-  let out: FourAttrMapV41 = { str: 0, dex: 0, vit: 0, ene: 0 };
-  for (const r of satchel.equippedRelics) {
-    if (heroLevel < r.reqLevel) continue;
-    out = {
-      str: out.str + Math.max(0, Math.floor(r.payload.permStats?.str ?? 0)),
-      dex: out.dex + Math.max(0, Math.floor(r.payload.permStats?.dex ?? 0)),
-      vit: out.vit + Math.max(0, Math.floor(r.payload.permStats?.vit ?? 0)),
-      ene: out.ene + Math.max(0, Math.floor(r.payload.permStats?.ene ?? 0)),
-    };
-  }
-  return out;
-}
-
 interface GlobalAccumV41 {
   combatEffects: CombatEffectsV41;
   spellAddedFlat: Vec6; globalIncByElement: Vec6; globalIas: number; moveSpeed: number; magicFind: number;
@@ -232,15 +123,15 @@ interface GlobalAccumV41 {
 function createEmptyGlobalAccum(): GlobalAccumV41 {
   return {
     combatEffects: readCombatEffectsV41({}),
-    spellAddedFlat: ZERO6, globalIncByElement: ZERO6, globalIas: 0, moveSpeed: 0, magicFind: 0,
+    spellAddedFlat: ZERO6_V43, globalIncByElement: ZERO6_V43, globalIas: 0, moveSpeed: 0, magicFind: 0,
     lifeOnHit: 0, lifeLeechPct: 0, manaLeechPct: 0,
     globalCritChance: 0, globalCritMultiBonus: 0, globalFhrPct: 0,
     summonDamageInc: 0, summonIasPct: 0, summonLifeInc: 0,
-    clawBodyScale: 0, clawBodyFlat: ZERO6, flatLife: 0, flatMana: 0, incManaPct: 0,
-    flatManaRegen: 0, lifeRegen: 6, flatArmor: 0, rawRes: ZERO6, maxResBonus: ZERO6,
+    clawBodyScale: 0, clawBodyFlat: ZERO6_V43, flatLife: 0, flatMana: 0, incManaPct: 0,
+    flatManaRegen: 0, lifeRegen: 6, flatArmor: 0, rawRes: ZERO6_V43, maxResBonus: ZERO6_V43,
     physDr: 0, physVuln: 0, dodge: 0, parry: 0, fcr: 0, msRatio: 0, resvEff: 0,
     cmdPerm: 0, constructCapBonus: 0, deploySpeed: 0, allSkills: 0, inhSoft: 0,
-    classSkills: {}, slotSoft: {}, stage2Conversions: [], sourcePen: ZERO6,
+    classSkills: {}, slotSoft: {}, stage2Conversions: [], sourcePen: ZERO6_V43,
     sunderSet: new Set(), selfBurn: false, setPiecesBySet: new Map(), triggers: [], breakdown: [],
   };
 }
@@ -253,8 +144,8 @@ function absorbOnePayload(
   triggerKeyPrefix?: string,
 ): void {
   readCombatEffectsV41(p, acc.combatEffects);
-  acc.spellAddedFlat = addVec6(acc.spellAddedFlat, p.spellAddedFlat);
-  acc.globalIncByElement = addVec6(acc.globalIncByElement, p.globalIncByElement);
+  acc.spellAddedFlat = addVec6V43(acc.spellAddedFlat, p.spellAddedFlat);
+  acc.globalIncByElement = addVec6V43(acc.globalIncByElement, p.globalIncByElement);
   acc.globalIas += p.globalIasPct ?? 0;
   acc.moveSpeed += p.moveSpeedPct ?? 0;
   acc.magicFind += p.magicFindPct ?? 0;
@@ -268,15 +159,15 @@ function absorbOnePayload(
   acc.summonIasPct += p.summonIasPct ?? 0;
   acc.summonLifeInc += p.summonLifeInc ?? 0;
   acc.clawBodyScale += p.clawBodyScale ?? 0;
-  acc.clawBodyFlat = addVec6(acc.clawBodyFlat, p.clawBodyFlat);
+  acc.clawBodyFlat = addVec6V43(acc.clawBodyFlat, p.clawBodyFlat);
   acc.flatLife += p.flatMaxLife ?? 0;
   acc.flatMana += p.flatMaxMana ?? 0;
   acc.incManaPct += p.incMaxManaPct ?? 0;
   acc.flatManaRegen += p.manaRegenPerSec ?? 0;
   acc.lifeRegen += p.lifeRegenPerSec ?? 0;
   acc.flatArmor += p.flatArmor ?? 0;
-  acc.rawRes = addVec6(acc.rawRes, p.resistances);
-  acc.maxResBonus = addVec6(acc.maxResBonus, p.maxResBonus);
+  acc.rawRes = addVec6V43(acc.rawRes, p.resistances);
+  acc.maxResBonus = addVec6V43(acc.maxResBonus, p.maxResBonus);
   acc.physDr += p.physDrPct ?? 0;
   acc.physVuln += p.physVuln ?? 0;
   acc.dodge += p.dodgeChance ?? 0;
@@ -292,7 +183,7 @@ function absorbOnePayload(
   for (const [cid, val] of Object.entries(p.classPrimarySkills ?? {})) acc.classSkills[cid] = (acc.classSkills[cid] ?? 0) + (val ?? 0);
   for (const [sid, val] of Object.entries(p.primarySlotSkills ?? {})) acc.slotSoft[sid] = (acc.slotSoft[sid] ?? 0) + (val ?? 0);
   for (const e of p.stage2Conversions ?? []) acc.stage2Conversions.push({ ...e, stage: 2 });
-  acc.sourcePen = addVec6(acc.sourcePen, p.sourcePenetration);
+  acc.sourcePen = addVec6V43(acc.sourcePen, p.sourcePenetration);
   if (p.sunderElement) acc.sunderSet.add(p.sunderElement);
   if (p.grantedSelfBurn) acc.selfBurn = true;
   if (p.grantedTrigger && triggerKeyPrefix) {
@@ -305,33 +196,6 @@ function absorbOnePayload(
     });
   }
   acc.breakdown.push(tag);
-}
-
-function buildCompilerLoadoutView(
-  build: CharacterBuildSpecV4,
-  mh: HandCarrierStatsV41 | null,
-  oh: HandCarrierStatsV41 | null,
-  bt: BootCarrierStatsV41 | null,
-): EquipmentLoadoutV4 {
-  return {
-    mainHand: mh ? {
-      itemId: mh.itemUid, slotKind: 'weapon', category: mapCategoryForV4Compiler(mh.category),
-      twoHanded: mh.twoHanded, basePhys: mh.basePhys, localEd: mh.localEd,
-      localFlat: mh.localFlat, localIasPct: mh.localIasPct, localCritChance: mh.localCritChance,
-    } : undefined,
-    offHand: oh ? {
-      itemId: oh.itemUid, slotKind: oh.actionBaseKind === 'W' ? 'weapon' : 'offhand',
-      category: mapCategoryForV4Compiler(oh.category), basePhys: oh.basePhys,
-      localEd: oh.localEd, localFlat: oh.localFlat, localIasPct: oh.localIasPct, blockChance: oh.blockChance,
-    } : undefined,
-    boots: bt ? {
-      itemId: bt.itemUid, bootStyle: bt.bootStyle, baseKickPhys: bt.baseKickPhys,
-      localBootEd: bt.localBootEd, bootFlat: bt.localBootFlat,
-    } : undefined,
-    allowShapeshiftClawBody: build.primaryMasteryId === '8B',
-    allowDualCrossbows: build.primaryMasteryId === '7A',
-    allowUnarmedMainWithShield: build.primaryMasteryId === '5B',
-  };
 }
 
 function collectActiveGlobalAccum(params: {
@@ -355,7 +219,7 @@ function collectActiveGlobalAccum(params: {
       if (!acc.setPiecesBySet.has(item.setId)) acc.setPiecesBySet.set(item.setId, new Set());
       acc.setPiecesBySet.get(item.setId)!.add(item.setPieceId);
     }
-    for (const entry of collectItemPayloads(item, params.catalog)) {
+    for (const entry of collectItemPayloadsV43(item, params.catalog)) {
       absorbOnePayload(acc, `${slot}:${entry.sourceTag}`, entry.payload, slotIdx + 1, `hero:${entry.sourceTag}`);
     }
   });
@@ -371,7 +235,7 @@ function collectActiveGlobalAccum(params: {
   for (const mSlot of params.mercActiveSlots) {
     const mItem = params.mercEquippedBySlot?.[mSlot];
     if (!mItem) continue;
-    for (const entry of collectItemPayloads(mItem, params.catalog)) {
+    for (const entry of collectItemPayloadsV43(mItem, params.catalog)) {
       if (entry.payload.allyAuraAuthorized) absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30);
     }
   }
@@ -386,7 +250,7 @@ export function compileLoadoutToBattleWorldV4(params: {
   readonly catalog: ItemCatalogLookupV41;
 }): CompiledLoadoutSnapshotV41 {
   const { build, catalog } = params;
-  const satchelPerm = deriveSatchelPermStats(params.relicSatchel, build.level);
+  const satchelPerm = deriveSatchelPermStatsV43(params.relicSatchel, build.level);
   const heroWear = solveWearLeastFixedPointV41({
     canonicalSlotOrder: HERO_EQUIP_SLOTS_V41,
     equippedBySlot: params.equippedBySlot,
@@ -409,9 +273,9 @@ export function compileLoadoutToBattleWorldV4(params: {
   });
 
   const activeSet = new Set<HeroEquipSlotV41>(heroWear.activeSlots);
-  const mhCarrier = buildHandCarrier(params.equippedBySlot.mainHand, activeSet.has('mainHand'), catalog);
-  const ohCarrier = buildHandCarrier(params.equippedBySlot.offHand, activeSet.has('offHand'), catalog);
-  const btCarrier = buildBootCarrier(params.equippedBySlot.boots, activeSet.has('boots'), catalog);
+  const mhCarrier = buildHandCarrierV43(params.equippedBySlot.mainHand, activeSet.has('mainHand'), catalog);
+  const ohCarrier = buildHandCarrierV43(params.equippedBySlot.offHand, activeSet.has('offHand'), catalog);
+  const btCarrier = buildBootCarrierV43(params.equippedBySlot.boots, activeSet.has('boots'), catalog);
   const acc = collectActiveGlobalAccum({ ...params, activeSet, mercActiveSlots: mercWear.activeSlots, ohCarrier });
 
   const derivedPools = deriveAttributesAndPoolsV4({
@@ -441,7 +305,7 @@ export function compileLoadoutToBattleWorldV4(params: {
 
   return Object.freeze({
     heroWear, mercWear, combatEffects: acc.combatEffects,
-    compilerLoadout: buildCompilerLoadoutView(build, mhCarrier, ohCarrier, btCarrier),
+    compilerLoadout: buildCompilerLoadoutViewV43(build, mhCarrier, ohCarrier, btCarrier),
     mainHandCarrier: mhCarrier, offHandCarrier: ohCarrier, bootCarrier: btCarrier,
     spellAddedFlat: acc.spellAddedFlat, globalIncByElement: acc.globalIncByElement,
     globalIasPct: acc.globalIas, moveSpeedPct: acc.moveSpeed, magicFindPct: acc.magicFind,

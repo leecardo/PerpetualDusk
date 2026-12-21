@@ -117,6 +117,11 @@ function testM14FiveWaveLoopAndDeterminism(api) {
     }
   }
 
+  verifyM14KeywardensThroneAndAndariel(api, streams);
+  console.log('[M14] 20-waypoint 5-wave loop, WT3 1/1/1/2, Wave 5 exclusive targets & RNG isolation OK');
+}
+
+function verifyM14KeywardensThroneAndAndariel(api, streams) {
   // Summoner (3A) & High Priest (5A) keep boss portrait/identity AND carry MI eligibility
   const arcaneFinal = api.spawnWaypointWaveV42({ waypointId: 'wp_a2_arcane', difficulty: 'hell', tormentTier: 3, heroLevel: 90, waveNumber: 5, streams });
   const summoner = arcaneFinal.uiEnemies.find((u) => u.bossId === 'boss_mini_summoner');
@@ -141,7 +146,25 @@ function testM14FiveWaveLoopAndDeterminism(api) {
   const andyFinal = api.spawnWaypointWaveV42({ waypointId: 'wp_a1_andariel', difficulty: 'hell', tormentTier: 0, heroLevel: 85, waveNumber: 5, streams });
   const andy = andyFinal.uiEnemies.find((u) => u.bossId === 'boss_act1_andariel');
   assert.equal(andy.resProfile.fire, -50, 'Andariel must keep -50% fire resistance');
-  console.log('[M14] 20-waypoint 5-wave loop, WT3 1/1/1/2, Wave 5 exclusive targets & RNG isolation OK');
+}
+
+function verifyOneWaypointImmunityUnitList(wp, wt, units, covered) {
+  let dual = 0;
+  for (const u of units) {
+    for (const forb of wp.noImmuneElements) {
+      assert.ok(u.resProfile[forb] < 100, `${wp.waypointId} WT${wt} TZ violated noImmune ${forb}`);
+    }
+    if (u.identity === 'key_boss') {
+      assert.equal(u.immuneElements.length, 0, `keywarden ${u.bossId} must have zero forced immunity`);
+    } else if (u.isElite) {
+      assert.ok(wt <= 1 ? u.immuneElements.length === 1 : u.immuneElements.length >= 1 && u.immuneElements.length <= 2);
+      if (wt === 3 && u.immuneElements.length === 2) dual++;
+      u.immuneElements.forEach((el) => covered.add(el));
+    } else if (!u.isBoss) {
+      assert.ok(u.resistances.every((r) => r <= 90));
+    }
+  }
+  return dual;
 }
 
 function testM04ImmunityAndPureSingleElementCampaign(api) {
@@ -183,21 +206,7 @@ function testM04ImmunityAndPureSingleElementCampaign(api) {
           waveNumber, tzUnlocked: true, activeTerrorAct: wp.act, streams,
         });
         streams = sp.streams;
-        for (const u of sp.uiEnemies) {
-          for (const forb of wp.noImmuneElements) {
-            assert.ok(u.resProfile[forb] < 100, `${wp.waypointId} WT${wt} TZ violated noImmune ${forb}`);
-          }
-          if (u.identity === 'key_boss') {
-            assert.equal(u.immuneElements.length, 0, `keywarden ${u.bossId} must have zero forced immunity`);
-          } else if (u.isElite) {
-            if (wt <= 1) assert.equal(u.immuneElements.length, 1);
-            else assert.ok(u.immuneElements.length >= 1 && u.immuneElements.length <= 2);
-            if (wt === 3 && u.immuneElements.length === 2) wt3DualSeen++;
-            u.immuneElements.forEach((el) => covered.add(el));
-          } else if (!u.isBoss) {
-            assert.ok(u.resistances.every((r) => r <= 90));
-          }
-        }
+        wt3DualSeen += verifyOneWaypointImmunityUnitList(wp, wt, sp.uiEnemies, covered);
       }
     }
   }
@@ -341,6 +350,10 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   assert.equal(bm.nextHp, 1, 'blood_mana must never kill hero (min 1 HP)');
   assert.equal(bm.hpLost, 4);
 
+  verifyM13CleanseCheckpointReplayAndDeathCleanup(api, makeCombat, sl, heroSt);
+}
+
+function verifyM13CleanseCheckpointReplayAndDeathCleanup(api, makeCombat, sl, heroSt) {
   // Cleanse priority BEFORE same-frame DoT tick + checkpoint replay parity + wave cleanup
   const cA = makeCombat();
   const cB = makeCombat();

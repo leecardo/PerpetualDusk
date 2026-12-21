@@ -5,10 +5,9 @@
  */
 
 import {
-  ELEMENT_INDEX_V4,
   V4_ELEMENTS,
-  type ActionComponentSpecV4,
   type PrimarySlotIdV4,
+  type RngFourStreamsStateV4,
 } from '../contracts/index.js';
 import {
   getThreePieceSetByIdV41,
@@ -22,10 +21,21 @@ import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
-import type { RngFourStreamsStateV4 } from '../contracts/index.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
+import {
+  buildIsolatedCarrierVectorV41,
+  projectAttributesAndResistancesV41,
+  resolveEffectiveLocalEdV41,
+  resolveEffectiveLocalIasV41,
+  sumVecSliceV43,
+  type MutableVec6V43,
+  type ProjectedHeroStats,
+} from './v41CarrierAndSoftCurveProjectionV43.js';
 
-type MutableVec6 = [number, number, number, number, number, number];
+export {
+  compressClawBodyScaleV43,
+  evaluateEffectiveClawBodyPhysV43,
+} from './v41CarrierAndSoftCurveProjectionV43.js';
 
 export const HOTBAR_TO_V4_SLOT: Readonly<Record<HotbarSkillSlotKey, PrimarySlotIdV4>> = Object.freeze({
   curse_lr: 'T',
@@ -33,108 +43,6 @@ export const HOTBAR_TO_V4_SLOT: Readonly<Record<HotbarSkillSlotKey, PrimarySlotI
   chain_light: 'Q',
   light_bolt: 'U',
 });
-
-function sumVecSlice(v: readonly number[] | undefined, fromIdx = 0, toIdx = 5): number {
-  if (!v) return 0;
-  let total = 0;
-  for (let i = fromIdx; i <= toIdx; i++) total += v[i] ?? 0;
-  return total;
-}
-
-function resolveEffectiveLocalIasV41(snap: CompiledLoadoutSnapshotV41, masteryId: string): number {
-  if (masteryId === '5B' || masteryId === '8B') return 0;
-  const mhIas = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localIasPct : 0;
-  const ohIas = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localIasPct : 0;
-  const bootIas = snap.bootCarrier?.localBootIasPct ?? 0;
-  if (masteryId === '6B') {
-    const clawIas = ohIas > 0 ? (mhIas + ohIas) * 0.5 : mhIas;
-    return Math.max(clawIas, bootIas) + Math.min(clawIas, bootIas) * 0.5;
-  }
-  return ohIas > 0 ? (mhIas + ohIas) * 0.5 : mhIas;
-}
-
-function resolveEffectiveLocalEdV41(snap: CompiledLoadoutSnapshotV41, masteryId: string): number {
-  if (masteryId === '5B') {
-    return snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.localEd : 0;
-  }
-  if (masteryId === '8B') return snap.clawBodyScale;
-  if (masteryId === '6B') {
-    const wepEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
-    const bootEd = snap.bootCarrier?.localBootEd ?? 0;
-    return Math.max(wepEd, bootEd);
-  }
-  const mhEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
-  const ohEd = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localEd : 0;
-  return ohEd > 0 ? (mhEd + ohEd) * 0.5 : mhEd;
-}
-
-interface ProjectedHeroStats extends Record<string, unknown> {
-  max_fire_resist_cap?: number;
-  max_cold_resist_cap?: number;
-  max_lightning_resist_cap?: number;
-  max_poison_resist_cap?: number;
-  max_magic_resist_cap?: number;
-  all_skills?: number;
-  pierce_by_elem?: Record<string, number>;
-  inc_dmg_by_elem?: Record<string, number>;
-  totalDefense?: number;
-  v41_weapon_parry_pct?: number;
-}
-function projectAttributesAndResistancesV41(
-  st: ProjectedHeroStats,
-  sess: V41SessionState,
-  snap: CompiledLoadoutSnapshotV41,
-): void {
-  const alloc = sess.build.allocatedAttributes;
-  const perm = snap.heroWear.finalPermStats;
-  const gearStr = Math.max(0, perm.str - (10 + alloc.str));
-  const gearDex = Math.max(0, perm.dex - (10 + alloc.dex));
-  const gearVit = Math.max(0, perm.vit - (10 + alloc.vit));
-  const gearEne = Math.max(0, perm.ene - (10 + alloc.ene));
-
-  // V4.1 permanent stats (base 10 + allocated + active gear/relics) are the single source of truth.
-  st.v41_attr_base = 10;
-  st.v41_alloc_attrs = { ...alloc };
-  st.v41_gear_attrs = { str: gearStr, dex: gearDex, vit: gearVit, ene: gearEne };
-  st.total_strength = perm.str;
-  st.total_dexterity = perm.dex;
-  st.total_vitality = perm.vit;
-  st.total_energy = perm.ene;
-  // Legacy threshold rewards are not part of the V4.1 battle kernel.
-  st.monarch_156_unlocked = false;
-  st.dex_136_unlocked = false;
-  st.ene_120_unlocked = false;
-
-  const diffPen =
-    sess.difficulty === 'torment' ? -120 :
-    sess.difficulty === 'hell' ? -100 :
-    sess.difficulty === 'nightmare' ? -40 : 0;
-
-  const caps = snap.maxResCaps;
-  st.max_fire_resist_cap = Math.round(caps[1]);
-  st.max_cold_resist_cap = Math.round(caps[2]);
-  st.max_lightning_resist_cap = Math.round(caps[3]);
-  st.max_poison_resist_cap = Math.round(caps[4]);
-  st.max_magic_resist_cap = Math.round(caps[5]);
-  st.max_resist_cap = Math.max(caps[1], caps[2], caps[3], caps[4]);
-
-  const uncapF = Math.round(snap.uncappedResistances[1] + diffPen);
-  const uncapC = Math.round(snap.uncappedResistances[2] + diffPen);
-  const uncapL = Math.round(snap.uncappedResistances[3] + diffPen);
-  const uncapP = Math.round(snap.uncappedResistances[4] + diffPen);
-  const uncapM = Math.round(snap.uncappedResistances[5] + diffPen);
-
-  st.uncapped_fire_resist = uncapF;
-  st.uncapped_cold_resist = uncapC;
-  st.uncapped_lightning_resist = uncapL;
-  st.uncapped_poison_resist = uncapP;
-  st.fire_resist = Math.max(-100, Math.min(st.max_fire_resist_cap, uncapF));
-  st.cold_resist = Math.max(-100, Math.min(st.max_cold_resist_cap, uncapC));
-  st.lightning_resist = Math.max(-100, Math.min(st.max_lightning_resist_cap, uncapL));
-  st.poison_resist = Math.max(-100, Math.min(st.max_poison_resist_cap, uncapP));
-  st.magic_resist = Math.max(-100, Math.min(st.max_magic_resist_cap, uncapM));
-  st.v41Res = [snap.effectiveResistances[0], st.fire_resist, st.cold_resist, st.lightning_resist, st.poison_resist, st.magic_resist];
-}
 
 function projectCarriersSkillsAndPierceV41(
   st: ProjectedHeroStats,
@@ -202,20 +110,20 @@ function projectCarriersSkillsAndPierceV41(
   );
 
   st.v41WeaponPhys = Math.round(snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.effectivePhys : 0);
-  st.v41WeaponElemFlatSum = Math.round(snap.mainHandCarrier?.actionBaseKind === 'W' ? sumVecSlice(snap.mainHandCarrier.localFlat, 1, 5) : 0);
+  st.v41WeaponElemFlatSum = Math.round(snap.mainHandCarrier?.actionBaseKind === 'W' ? sumVecSliceV43(snap.mainHandCarrier.localFlat, 1, 5) : 0);
   st.v41OffWeaponPhys = Math.round(snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.effectivePhys : 0);
-  st.v41OffWeaponElemFlatSum = Math.round(snap.offHandCarrier?.actionBaseKind === 'W' ? sumVecSlice(snap.offHandCarrier.localFlat, 1, 5) : 0);
+  st.v41OffWeaponElemFlatSum = Math.round(snap.offHandCarrier?.actionBaseKind === 'W' ? sumVecSliceV43(snap.offHandCarrier.localFlat, 1, 5) : 0);
   st.v41ShieldSmitePhys = Math.round(snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.effectivePhys : 0);
-  st.v41ShieldSmiteElemFlatSum = Math.round(snap.offHandCarrier?.actionBaseKind === 'B' ? sumVecSlice(snap.offHandCarrier.localFlat, 1, 5) : 0);
+  st.v41ShieldSmiteElemFlatSum = Math.round(snap.offHandCarrier?.actionBaseKind === 'B' ? sumVecSliceV43(snap.offHandCarrier.localFlat, 1, 5) : 0);
   st.v41BootKickPhys = Math.round(snap.bootCarrier?.effectiveKickPhys ?? 0);
-  st.v41BootKickElemFlatSum = Math.round(sumVecSlice(snap.bootCarrier?.localBootFlat, 1, 5));
+  st.v41BootKickElemFlatSum = Math.round(sumVecSliceV43(snap.bootCarrier?.localBootFlat, 1, 5));
   st.v41BootLocalIasPct = Math.round(snap.bootCarrier?.localBootIasPct ?? 0);
   st.v41ClawBodyPhys = Math.round((20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0]);
-  st.v41ClawBodyElemFlatSum = Math.round(sumVecSlice(snap.clawBodyFlat, 1, 5));
+  st.v41ClawBodyElemFlatSum = Math.round(sumVecSliceV43(snap.clawBodyFlat, 1, 5));
   st.v41ClawBodyScalePct = Math.round(snap.clawBodyScale * 100);
   st.v41SpellBaseScalar = Math.round(24 + 4.5 * (lvl - 1));
   st.v41SpellAddedFlat = snap.spellAddedFlat;
-  st.v41SpellAddedFlatSum = Math.round(sumVecSlice(snap.spellAddedFlat, 0, 5));
+  st.v41SpellAddedFlatSum = Math.round(sumVecSliceV43(snap.spellAddedFlat, 0, 5));
   st.v41_sunder_mask = snap.sunderAuthorizedMask;
   const sunderCn = { phys: '物', fire: '火', cold: '冰', light: '电', poison: '毒', magic: '魔' } as const;
   st.sunderBadgeTag = snap.sunderElements.length > 0
@@ -307,47 +215,6 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.activeSetSummary = setTags.join(' + ');
 }
 
-function buildIsolatedCarrierVectorV41(
-  snap: CompiledLoadoutSnapshotV41,
-  { baseKind, nativeElement }: ActionComponentSpecV4,
-  lvl: number,
-): MutableVec6 {
-  if (baseKind === 'B') {
-    const sh = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : null;
-    const armorBonus = Math.min(180, Math.sqrt(Math.max(0, snap.liveArmor)) * 2.1);
-    const phys = (sh ? sh.effectivePhys : 10 + lvl * 1.6) + armorBonus;
-    const f = sh?.localFlat ?? [0, 0, 0, 0, 0, 0];
-    return [phys, f[1], f[2], f[3], f[4], f[5]];
-  }
-  if (baseKind === 'K') {
-    const bt = snap.bootCarrier;
-    const phys = bt ? bt.effectiveKickPhys : 12 + lvl * 2.0;
-    const f = bt?.localBootFlat ?? [0, 0, 0, 0, 0, 0];
-    return [phys, f[1], f[2], f[3], f[4], f[5]];
-  }
-  if (baseKind === 'C') {
-    const phys = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0];
-    const f = snap.clawBodyFlat;
-    return [phys, f[1], f[2], f[3], f[4], f[5]];
-  }
-  if (baseKind === 'S') {
-    const out: MutableVec6 = [0, 0, 0, 0, 0, 0];
-    out[ELEMENT_INDEX_V4[nativeElement]] = 24 + 4.5 * (lvl - 1);
-    return out;
-  }
-  const mh = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : null;
-  const oh = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : null;
-  const mhVec: MutableVec6 = mh
-    ? [mh.effectivePhys, mh.localFlat[1], mh.localFlat[2], mh.localFlat[3], mh.localFlat[4], mh.localFlat[5]]
-    : [8 + lvl * 2.2, 0, 0, 0, 0, 0];
-  if (!oh) return mhVec;
-  const ohVec: MutableVec6 = [
-    oh.effectivePhys, oh.localFlat[1], oh.localFlat[2], oh.localFlat[3], oh.localFlat[4], oh.localFlat[5],
-  ];
-  return [0, 1, 2, 3, 4, 5].map((i) => (mhVec[i] + ohVec[i]) * 0.58) as MutableVec6;
-}
-
-
 export function computeV41AwareHeroSkillHitV4(params: {
   readonly sess: V41SessionState;
   readonly snap: CompiledLoadoutSnapshotV41;
@@ -372,7 +239,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
   const components = plan.resolvedSlots?.[slot].skill.components;
   if (!components?.length || components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) return 0;
-  const convertedVec: MutableVec6 = [0, 0, 0, 0, 0, 0];
+  const convertedVec: MutableVec6V43 = [0, 0, 0, 0, 0, 0];
   for (const component of components) {
     const base = buildIsolatedCarrierVectorV41(snap, component, lvl);
     for (let i = 0; i < 6; i++) {
@@ -387,7 +254,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const attrPhysPct = Math.max(0, Number(heroSt.total_strength || attrBase) - attrBase) * 0.009 +
     (mCode.startsWith('7') ? Math.max(0, Number(heroSt.total_dexterity || attrBase) - attrBase) * 0.01 : 0);
   const attrCasterPct = Math.max(0, Number(heroSt.v2_caster_ene_inc_pct || 0)) / 100;
-  const pierceMap = heroSt.pierce_by_elem ?? { phys: 0, fire: 0, cold: 0, light: 0, poison: 0, magic: 0 };
+  const pierceMap = (heroSt.pierce_by_elem as Record<string, number> | undefined) ?? { phys: 0, fire: 0, cold: 0, light: 0, poison: 0, magic: 0 };
   const triAll = Number(heroSt.pierce_all_elem || 0);
   const debuffStrip =
     ((targetEnemy?.lowerResistTicks || 0) > 0 ? 32 : 0) +
@@ -421,7 +288,6 @@ export function computeV41AwareHeroSkillHitV4(params: {
       snap.deploySpeedPct * (isConstruct ? 0.0035 : 0.001);
   }
 
-  // Estimator callers sample the session seed; combat callers pass their mutable world to advance it.
   const rngState = params.rngState ?? { rng: sess.runtime?.rng ?? createRngStreamsV4(4206) };
   const variance = 0.88 + ((drawCombatUint32V4(rngState) % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;

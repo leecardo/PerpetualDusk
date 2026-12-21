@@ -98,6 +98,12 @@ async function runUnitChecks() {
   assert.ok(nonTzPitHtml.includes('Lv.85'));
   assert.doesNotMatch(nonTzPitHtml, /⚡TZ 生效/, 'type:tz map outside activeTerrorAct must not claim TZ active');
 
+  verifyWaypointLockedQualAndConfirmGuards(ui, unlockedSlot);
+  verifyCodexMiReverseLookupAndBadges(ui, unlockedSlot);
+  console.log('[V4.2.0.9 Unit GREEN] M03 UI parity, 18 MI reverse lookups, offline qual & combat status badges passed.');
+}
+
+function verifyWaypointLockedQualAndConfirmGuards(ui, unlockedSlot) {
   // 2. Locked map preview + reward separation + MI threshold note
   const lockedPioneer = {
     seasonId: 'pioneer_s1', startMode: 'pure_zero_legacy_lv1', level: 12,
@@ -141,6 +147,10 @@ async function runUnitChecks() {
   assert.ok(baalHtml.includes('清关固定保底'));
   assert.ok(baalHtml.includes('世界石余烬 +1'));
 
+  verifyWaypointQualAndSwitchConfirmGuards(ui, unlockedSlot);
+}
+
+function verifyWaypointQualAndSwitchConfirmGuards(ui, unlockedSlot) {
   // 3. Offline qualification read-only states (never resets unlocked to 0/3 on reverify!)
   const qualCases = [
     [{}, 'locked', '尚未解锁 0/3', false],
@@ -189,6 +199,9 @@ async function runUnitChecks() {
   assert.equal(ui.cancelWaypointSwitchConfirmV42(), '[data-wp-request-go="wp_a2_tunnels"]');
   assert.equal(ui.getWaypointUiStateV42().confirmDraft, null);
 
+}
+
+function verifyCodexMiReverseLookupAndBadges(ui, unlockedSlot) {
   // 5. All 18 MIs Codex reverse-lookup + dual-named highlight isolation + return restoration
   for (const mi of ui.ALL_18_MONSTER_INFREQUENTS_V41) {
     const btnHtml = ui.renderCodexMiSourceButtonHtmlV42(mi.catalogId);
@@ -234,8 +247,6 @@ async function runUnitChecks() {
   assert.ok(timed.includes('☠ 降抗 3.0s') && timed.includes('🧪 剧毒 2.0s') && timed.includes('🔥 灼烧 1.0s'));
   assert.ok(ui.formatWorldEventStatusBadgeV42('hell', 100, true).includes('待上线遭遇'));
   assert.equal(ui.formatWorldEventStatusBadgeV42('normal', 100, true), '');
-
-  console.log('[V4.2.0.9 Unit GREEN] M03 UI parity, 18 MI reverse lookups, offline qual & combat status badges passed.');
 }
 
 async function runBrowserFlow(browser, origin, viewport, label) {

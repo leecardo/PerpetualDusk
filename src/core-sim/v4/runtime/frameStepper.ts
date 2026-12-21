@@ -10,11 +10,6 @@ import {
   type StageProjectionV4,
   type TelemetryProjectionV4,
 } from '../contracts/index.js';
-import {
-  computeAttackFramesV4,
-  computeCastFramesV4,
-  computeDeployFramesV4,
-} from '../foundation/breakpoints.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { decorateActionWithDirectedKeystoneV4, stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
@@ -30,6 +25,13 @@ import {
   interruptActionIfControlledV4,
   type CreateActionParamsV4,
 } from './actionLifecycle.js';
+import {
+  commitInheritedTacticV43,
+  isHeroSlotActionReadyV43,
+  resolveActionFramesByDomainV43,
+  resolveFallbackStrikeFramesV43,
+  resolveInheritedTSlotReplacementV43,
+} from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
@@ -47,6 +49,7 @@ import { exportTriggerTelemetryV4, type TriggerEventCandidateV4 } from './trigge
 import { spawnBattlefieldCorpseV4 } from './unitsAndCorpses.js';
 
 export * from './battleWorld.js';
+export { resolveActionFramesByDomainV43 } from './actionTimingRouterV43.js';
 
 function runPhase3And4ActionsAndProjectiles(
   w: SimBattleWorldV4,
@@ -54,7 +57,6 @@ function runPhase3And4ActionsAndProjectiles(
   events: CombatEventV4[],
   effects?: IndependentEffectsV4,
 ): void {
-  // Live enemies attack once through the wave's counter and potion phase.
   if (!effects) stepEnemyPressureAttacksV4(w, events);
   const act = w.activeAction;
   if (act) {
@@ -138,24 +140,6 @@ function runPhase3And4ActionsAndProjectiles(
   resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
 }
 
-function inheritedTactic(w: SimBattleWorldV4) {
-  if (w.build.secondaryPoints.inh < 1) return;
-  const secondary = w.build.secondary;
-  return V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find(m => m.masteryId === secondary.secondaryMasteryId)
-    ?.inheritanceChoices.find(c => c.choiceId === secondary.inheritanceChoiceId && c.replacesSlot === 'T');
-}
-
-function commitInheritedTactic(w: SimBattleWorldV4, id: string, baseDraft: CreateActionParamsV4,
-  events: CombatEventV4[], hostMultiplier = 1): void {
-  const level = evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveInheritanceLevel;
-  const baseKind = id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W';
-  if (id === '7a_inh_skirmish_step') w.hero.shield = Math.min(w.hero.maxLife, w.hero.shield + level * 2);
-  w.activeAction = createCommittedActionV4(decorateActionWithDirectedKeystoneV4(w, {
-    ...baseDraft, skillId: id, baseKind, nativeElement: 'phys', effectiveSkillLevel: level,
-    routeMultiplier: hostMultiplier, totalSegments: id === '7b_inh_throw_skill' ? 2 : 1,
-  }, events));
-  events.push({frame:w.frame,eventSeq:w.nextEventSeq++,rootId:baseDraft.rootId,parentEventId:null,kind:'action_committed',actorId:'hero',detail:id});
-}
 function commitHeroChosenSlotAction(
   w: SimBattleWorldV4,
   chosenSlot: PrimarySlotIdV4,
@@ -169,9 +153,9 @@ function commitHeroChosenSlotAction(
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const sk = pm.slots[chosenSlot];
 
-  const replacement = chosenSlot === 'T' ? inheritedTactic(w) : undefined;
+  const replacement = chosenSlot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
   const tags = replacement ? ['inherited_tactic'] : sk.components[0].tags;
-  if (w.equipmentLoadout && !replacement && sk.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return;
+  if (w.equipmentLoadout && !replacement && sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return;
   let resolvedCorpseUid = targetCorpseUid;
   if (!resolvedCorpseUid && needsCorpseV4(w, tags, pools)) {
     resolvedCorpseUid = availableCorpseV4(w, lockTable)?.corpseUid ?? null;
@@ -200,13 +184,7 @@ function commitHeroChosenSlotAction(
   if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
   if (sk.baseCooldownFrames > 0) w.cooldownEndFrames[sk.skillId] = w.frame + sk.baseCooldownFrames;
 
-  const scaledFrames = sk.timeDomain === 'attack_ias'
-    ? computeAttackFramesV4(sk.baseFrames, w.hero.globalIasPct ?? 0)
-    : sk.timeDomain === 'cast_fcr'
-      ? computeCastFramesV4(sk.baseFrames, w.hero.globalFcrPct ?? 0)
-      : sk.timeDomain === 'construct_deploy'
-        ? computeDeployFramesV4(sk.baseFrames, w.hero.globalIasPct ?? 0)
-        : sk.baseFrames;
+  const scaledFrames = resolveActionFramesByDomainV43(sk, w.hero, sk.components[0].baseKind);
   const rootId = `root_${w.nextRootSeq++}`;
   const baseDraft: CreateActionParamsV4 = {
     rootId, actorId: 'hero', skillId: sk.skillId, slot: chosenSlot, baseKind: sk.components[0].baseKind,
@@ -219,7 +197,7 @@ function commitHeroChosenSlotAction(
     spawnsPersistentKind: tags.includes('persistent_field') ? 'field_hit' : undefined,
   };
 
-  if (replacement) return commitInheritedTactic(w, replacement.choiceId, baseDraft, events, hostMultiplier);
+  if (replacement) return commitInheritedTacticV43(w, replacement.choiceId, baseDraft, events, hostMultiplier);
   const keystoneDecorated = decorateActionWithDirectedKeystoneV4(w, baseDraft, events);
   const secBeforeCustomize = w.hero.secondaryResource;
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
@@ -229,7 +207,6 @@ function commitHeroChosenSlotAction(
   if (tags.some((t) => t.endsWith('_spend')) && w.hero.secondaryResource === secBeforeCustomize) {
     w.hero.secondaryResource = 0;
   }
-  // The live support transition follows customization, without a generic attack or on-hit procs.
   const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
   if (customized !== 'handled_instant' && !support) {
     w.activeAction = createCommittedActionV4(hostMultiplier === undefined ? customized : {
@@ -248,6 +225,7 @@ function commitHeroChosenSlotAction(
 }
 
 export type HostSkillChoiceV4 = (ready: (slot: PrimarySlotIdV4) => boolean) => { slot: PrimarySlotIdV4; multiplier: number } | null;
+
 function decideAndCommitPhase7Hero(
   w: SimBattleWorldV4,
   lockTable: ReturnType<typeof createFrameResourceLockTableV4>,
@@ -259,22 +237,13 @@ function decideAndCommitPhase7Hero(
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
 
-  const isSlotReady = (s: PrimarySlotIdV4): boolean => {
-    if (!pools.slotUnlocked[s]) return false;
-    const sk = pm.slots[s];
-    if (w.equipmentLoadout && !(s === 'T' && inheritedTactic(w)) && sk.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return false;
-    if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
-    if (s === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) return false;
-    if (choose && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
-    if (choose && !inheritedTactic(w) && sk.skillId === '8a_storm_eye' && !w.persistentObjects.some(o => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) return false;
-    if (choose && !inheritedTactic(w) && sk.skillId === '6a_retarget_calibrate' && !w.persistentObjects.some(o => o.kind === (pools.activeBranch === 'R' ? 'mine' : 'sentry') && !o.terminationReason)) return false;
-    const floor = s === 'P' ? 0 : w.hero.manaTacticalFloor;
-    return w.hero.mana >= sk.manaCost && (w.hero.mana - sk.manaCost) >= floor;
-  };
+  const isSlotReady = (slot: PrimarySlotIdV4): boolean =>
+    isHeroSlotActionReadyV43({ w, pm, pools, slot, lockTable, hasHostChooser: Boolean(choose) });
+
   if (choose) {
     const choice = choose(isSlotReady);
     if (choice && isSlotReady(choice.slot)) {
-      const target = w.enemies.find(e => e.life > 0)!;
+      const target = w.enemies.find((e) => e.life > 0)!;
       commitHeroChosenSlotAction(w, choice.slot, target.id, null, lockTable, events, choice.multiplier);
     }
     return;
@@ -307,7 +276,7 @@ function decideAndCommitPhase7Hero(
   } else if (dec.chosenSlot === 'basic_fallback' && dec.targetEnemyId) {
     const pComp = pm.slots.P.components[0];
     if (w.equipmentLoadout && checkActionBaseLoadoutReadyV4(pComp.baseKind, pComp.tags, w.equipmentLoadout)) return;
-    const fbFrames = computeAttackFramesV4(12, w.hero.globalIasPct ?? 0);
+    const fbFrames = resolveFallbackStrikeFramesV43(w.hero, pComp.baseKind);
     const rootId = `root_${w.nextRootSeq++}`;
     w.activeAction = createCommittedActionV4({
       rootId, actorId: 'hero', skillId: 'basic_fallback_strike', slot: 'P',
@@ -341,7 +310,7 @@ export function stepFrameV4(
   const triggerQueue: TriggerEventCandidateV4[] = [];
 
   const effects = options.shellEffects;
-  const openingLife = effects && new Map(world.enemies.map(e => [e.id, e.life]));
+  const openingLife = effects && new Map(world.enemies.map((e) => [e.id, e.life]));
   runPhase1And2ContinuousAndExpiry(world, events, effects);
   runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
   drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
@@ -351,7 +320,6 @@ export function stepFrameV4(
   }
   const lockTable = createFrameResourceLockTableV4(world.frame);
   stepSecondaryFrameHooksV4(world, lockTable, events, world.corpseContentionOrder ?? 'hero_first');
-  // Mastery and inheritance hooks can change HP outside the original hit (rend, aftershock, etc.).
   if (effects && openingLife) {
     for (const hit of effects.hits) openingLife.set(hit.targetId, (openingLife.get(hit.targetId) ?? 0) - hit.damage);
     for (const e of world.enemies) {
@@ -359,9 +327,8 @@ export function stepFrameV4(
       if (damage > 1e-8) effects.hits.push({ targetId: e.id, source: 'secondary', damage });
     }
   }
-  const beforeCommit = options.shellEffects && !world.activeAction ? world.enemies.map(e => e.life) : null;
+  const beforeCommit = options.shellEffects && !world.activeAction ? world.enemies.map((e) => e.life) : null;
   decideAndCommitPhase7Hero(world, lockTable, events, options.choose);
-  // Instant handlers can deal damage themselves (e.g. mine detonation), or only change state.
   if (beforeCommit && world.activeAction) {
     world.enemies.forEach((e, i) => {
       const damage = beforeCommit[i] - e.life;

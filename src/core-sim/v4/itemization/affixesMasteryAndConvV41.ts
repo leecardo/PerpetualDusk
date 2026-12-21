@@ -1,9 +1,8 @@
 /**
- * PerpetualDusk V4.1 · Affix Family Catalog Part 2/3 & Unified 86-Family Registry
- * Combined Total = 32 (Local/Core) + 32 (Mastery/Conv) + 22 (Progression/Chase) = 86 Scoped Affix Families.
+ * PerpetualDusk V4.1 · Affix Family Catalog Part 2/3 & Unified Formal Affix Registry
+ * Combined Total = 32 (Local/Core) + 32 (Mastery/Conv) + 22 (Progression/Chase) (+ V4.3 extension slice).
  */
 
-import type { AffixScopeV41 } from '../contracts/index.js';
 import {
   CATS_BOOT_K,
   CATS_CASTER_S,
@@ -12,33 +11,18 @@ import {
   CATS_WEAPON_W,
   V41_AFFIXES_LOCAL_AND_CORE_32,
   type AffixFamilyDefinitionV41,
-  type FiveTierScalarRangesV41,
 } from './affixesLocalAndCoreV41.js';
 import { V41_AFFIXES_PROGRESSION_AND_CHASE_22 } from './affixesProgressionAndChaseV41.js';
-import { ALL_90_ITEM_BASES_V41 } from './basesArmorJewelryV41.js';
-import { assertNoTestFixturesInFormalListV41 } from './m0FixturesV41.js';
+import {
+  EXPECTED_AFFIX_FAMILY_COUNT_V43,
+  SKILL_1_TO_2_V43,
+  SKILL_1_TO_3_V43,
+  V43_AFFIXES_PHYSICAL_AND_AILMENT,
+  mkAdvAffixV43 as mkAdvAffix,
+  validateFormalItemAndAffixCatalogV43,
+} from './affixesPhysicalAndAilmentV43.js';
 
-const MID_REQ_LVLS = [8, 24, 40, 56, 72] as const;
-
-function mkAdvAffix(
-  spec: Omit<AffixFamilyDefinitionV41, 'tierReqLevels' | 'fpCostRange' | 'goldCraftCost' | 'dustCraftCost'> & {
-    readonly tierReqLevels?: readonly [number, number, number, number, number];
-    readonly fpCostRange?: readonly [number, number];
-    readonly goldCraftCost?: number;
-    readonly dustCraftCost?: number;
-  },
-): AffixFamilyDefinitionV41 {
-  return Object.freeze({
-    tierReqLevels: spec.tierReqLevels ?? MID_REQ_LVLS,
-    fpCostRange: spec.fpCostRange ?? ([5, 8] as const),
-    goldCraftCost: spec.goldCraftCost ?? 120,
-    dustCraftCost: spec.dustCraftCost ?? 8,
-    ...spec,
-  });
-}
-
-const SKILL_1_TO_2: FiveTierScalarRangesV41 = [[1, 1], [1, 1], [1, 1], [2, 2], [2, 2]];
-const SKILL_1_TO_3: FiveTierScalarRangesV41 = [[1, 1], [1, 1], [2, 2], [2, 2], [3, 3]];
+export { EXPECTED_AFFIX_FAMILY_COUNT_V43, V43_AFFIXES_PHYSICAL_AND_AILMENT };
 
 export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[] = Object.freeze([
   // === 33..35: Claw Body C Special Domain (claw_body_special) ===
@@ -72,7 +56,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
     affixId: 'v41_aff_soft_all_primary', label: '大宗师之（所有已解锁主专精技能）', slotType: 'prefix',
     mutexGroup: 'mtx_soft_all_pri', scope: 'soft_skill_bonus',
     allowedCategories: [...CATS_CASTER_S, 'spirit_crown', 'heavy_helm', 'amulet'],
-    tierReqLevels: [22, 36, 48, 62, 74], spawnWeight: 45, tierRanges: SKILL_1_TO_2,
+    tierReqLevels: [22, 36, 48, 62, 74], spawnWeight: 45, tierRanges: SKILL_1_TO_2_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => ({ allPrimarySkills: Math.round(v) }),
   }),
@@ -80,7 +64,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
     affixId: 'v41_aff_soft_caster_triad', label: '奥术秘传之（元素/死灵/星界主专精技能）', slotType: 'prefix',
     mutexGroup: 'mtx_soft_class_pri', scope: 'soft_skill_bonus',
     allowedCategories: [...CATS_CASTER_S, 'dagger', 'spirit_crown', 'amulet'],
-    tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3,
+    tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {
       const n = Math.round(v);
@@ -95,7 +79,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
       'two_hand_sword', 'two_hand_mace', 'polearm', 'hand_crossbow',
       ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'gloves', 'amulet',
     ],
-    tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3,
+    tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {
       const n = Math.round(v);
@@ -111,7 +95,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
       'two_hand_mace', 'polearm', 'staff', 'wand',
       'spirit_crown', 'quiver', 'amulet',
     ],
-    tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3,
+    tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {
       const n = Math.round(v);
@@ -122,7 +106,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
     affixId: 'v41_aff_soft_inheritance', label: '古契传承之（已解锁副系传承技艺等级）', slotType: 'suffix',
     mutexGroup: 'mtx_soft_inh', scope: 'soft_skill_bonus',
     allowedCategories: ['amulet', 'ring', 'spirit_crown', 'caster_focus'],
-    tierReqLevels: [16, 30, 46, 60, 74], spawnWeight: 50, tierRanges: SKILL_1_TO_3,
+    tierReqLevels: [16, 30, 46, 60, 74], spawnWeight: 50, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => ({ inheritanceSkillBonus: Math.round(v) }),
   }),
@@ -180,7 +164,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
     affixId: 'v41_aff_loop_slot_p_focus', label: '建势专精（主槽 P 技能软加成）', slotType: 'prefix',
     mutexGroup: 'mtx_slot_p', scope: 'mastery_loop',
     allowedCategories: ['gloves', 'ring', 'quiver'],
-    tierReqLevels: [18, 32, 48, 62, 74], spawnWeight: 55, tierRanges: SKILL_1_TO_2,
+    tierReqLevels: [18, 32, 48, 62, 74], spawnWeight: 55, tierRanges: SKILL_1_TO_2_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => ({ primarySlotSkills: { P: Math.round(v) } }),
   }),
@@ -188,7 +172,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
     affixId: 'v41_aff_loop_slot_q_focus', label: '兑现专精（主槽 Q 技能软加成）', slotType: 'prefix',
     mutexGroup: 'mtx_slot_q', scope: 'mastery_loop',
     allowedCategories: ['gloves', 'amulet', 'caster_focus'],
-    tierReqLevels: [18, 32, 48, 62, 74], spawnWeight: 55, tierRanges: SKILL_1_TO_2,
+    tierReqLevels: [18, 32, 48, 62, 74], spawnWeight: 55, tierRanges: SKILL_1_TO_2_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => ({ primarySlotSkills: { Q: Math.round(v) } }),
   }),
@@ -344,74 +328,25 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
   }),
 ]);
 
-export const ALL_86_AFFIX_FAMILIES_V41: readonly AffixFamilyDefinitionV41[] = Object.freeze([
+export const ALL_AFFIX_FAMILIES_V43: readonly AffixFamilyDefinitionV41[] = Object.freeze([
   ...V41_AFFIXES_LOCAL_AND_CORE_32,
   ...V41_AFFIXES_MASTERY_AND_CONV_32,
   ...V41_AFFIXES_PROGRESSION_AND_CHASE_22,
+  ...V43_AFFIXES_PHYSICAL_AND_AILMENT,
 ]);
 
-export const ALL_AFFIX_FAMILIES_V41 = ALL_86_AFFIX_FAMILIES_V41;
-/** Backward-compatible symbol referencing the unified 86-family formal affix pool. */
-export const ALL_64_AFFIX_FAMILIES_V41 = ALL_86_AFFIX_FAMILIES_V41;
+export const ALL_86_AFFIX_FAMILIES_V41 = ALL_AFFIX_FAMILIES_V43;
+export const ALL_AFFIX_FAMILIES_V41 = ALL_AFFIX_FAMILIES_V43;
+export const ALL_64_AFFIX_FAMILIES_V41 = ALL_AFFIX_FAMILIES_V43;
 
 const AFFIX_MAP_V41 = new Map<string, AffixFamilyDefinitionV41>(
-  ALL_86_AFFIX_FAMILIES_V41.map((a) => [a.affixId, a]),
+  ALL_AFFIX_FAMILIES_V43.map((a) => [a.affixId, a]),
 );
 
 export function getAffixFamilyByIdV41(affixId: string): AffixFamilyDefinitionV41 | undefined {
   return AFFIX_MAP_V41.get(affixId);
 }
 
-const REQUIRED_AFFIX_SCOPES_V41: readonly AffixScopeV41[] = [
-  'local_weapon', 'local_shield', 'local_boot', 'claw_body_special',
-  'soft_skill_bonus', 'mastery_loop', 'conversion_and_pen',
-  'summon_whitelist', 'construct_whitelist', 'granted_mechanism', 'global_character',
-];
-
-export function auditM1CatalogSchemaV41(): {
-  readonly ok: boolean;
-  readonly baseCount: number;
-  readonly weaponAndOffhandCount: number;
-  readonly armorAndJewelryCount: number;
-  readonly prototypeCount: number;
-  readonly affixFamilyCount: number;
-  readonly errors: readonly string[];
-} {
-  const errors: string[] = [];
-  assertNoTestFixturesInFormalListV41(ALL_90_ITEM_BASES_V41);
-  if (ALL_90_ITEM_BASES_V41.length !== 90) errors.push(`Expected 90 bases, got ${ALL_90_ITEM_BASES_V41.length}`);
-  const baseIds = new Set(ALL_90_ITEM_BASES_V41.map((b) => b.baseId));
-  if (baseIds.size !== 90) errors.push(`Duplicate baseId detected (${baseIds.size}/90)`);
-  const protoIds = new Set(ALL_90_ITEM_BASES_V41.map((b) => b.prototypeId));
-  if (protoIds.size !== 30) errors.push(`Expected 30 prototypes, got ${protoIds.size}`);
-
-  if (ALL_86_AFFIX_FAMILIES_V41.length !== 86) {
-    errors.push(`Expected 86 affix families, got ${ALL_86_AFFIX_FAMILIES_V41.length}`);
-  }
-  const affixIds = new Set(ALL_86_AFFIX_FAMILIES_V41.map((a) => a.affixId));
-  if (affixIds.size !== 86) errors.push(`Duplicate affixId detected (${affixIds.size}/86)`);
-
-  const scopeSet = new Set(ALL_86_AFFIX_FAMILIES_V41.map((a) => a.scope));
-  for (const reqScope of REQUIRED_AFFIX_SCOPES_V41) {
-    if (!scopeSet.has(reqScope)) errors.push(`Missing required affix scope: ${reqScope}`);
-  }
-  for (const a of ALL_86_AFFIX_FAMILIES_V41) {
-    if (a.allowedCategories.length === 0) errors.push(`${a.affixId}: empty allowedCategories`);
-    for (let t = 0; t < 5; t++) {
-      const [lo, hi] = a.tierRanges[t];
-      if (!(lo <= hi)) errors.push(`${a.affixId} tier ${t + 1}: invalid range [${lo}, ${hi}]`);
-      if (t > 0 && a.tierReqLevels[t] < a.tierReqLevels[t - 1]) {
-        errors.push(`${a.affixId}: non-monotonic tierReqLevels`);
-      }
-    }
-  }
-  return {
-    ok: errors.length === 0,
-    baseCount: ALL_90_ITEM_BASES_V41.length,
-    weaponAndOffhandCount: 54,
-    armorAndJewelryCount: 36,
-    prototypeCount: protoIds.size,
-    affixFamilyCount: ALL_86_AFFIX_FAMILIES_V41.length,
-    errors,
-  };
+export function auditM1CatalogSchemaV41() {
+  return validateFormalItemAndAffixCatalogV43(ALL_AFFIX_FAMILIES_V43);
 }

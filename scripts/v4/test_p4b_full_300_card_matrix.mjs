@@ -55,8 +55,11 @@ assert.equal(totalExp, 18, 'Must cover all 18 class expertise cards');
 assert.equal(totalPassed, 300, 'All 300 validation cards must achieve live-simulated passed state');
 assert.equal(allCardIds.size, 300, 'All 300 card IDs must be unique');
 
-// Archive compact machine-verifiable P4 matrix summary JSON in docs/v4/P4_MATRIX_SUMMARY.json
-const summaryJsonPath = path.join(ROOT, 'docs/v4/P4_MATRIX_SUMMARY.json');
+// Write runtime summary to gitignored reports/ by default; only touch tracked docs/v4/ with --write-reports
+const writeTracked = process.argv.includes('--write-reports');
+const summaryDir = writeTracked ? path.join(ROOT, 'docs/v4') : path.join(ROOT, 'reports');
+fs.mkdirSync(summaryDir, { recursive: true });
+const summaryJsonPath = path.join(summaryDir, 'P4_MATRIX_SUMMARY.json');
 fs.writeFileSync(summaryJsonPath, JSON.stringify({
   engineVersion: '4.0.0',
   totalCards: 300,

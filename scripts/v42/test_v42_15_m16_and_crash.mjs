@@ -203,10 +203,95 @@ try {
   }).v41.getSession();
   const keyWps = api.WAYPOINT_HUNT_ZONES_V42.filter((w) => w.bossMaterialDrop?.kind === 'key');
 
+  function stepFiveKeywardenWaves(sess0, ledger0, wp, isTz, cyc, collected, stats) {
+    let sess = sess0, ledger = ledger0;
+    for (let w = 1; w <= 5; w++) {
+      const draw = api.drawUint32V4(sess.runtime.rng, 'lootAndForge');
+      sess = { ...sess, runtime: { ...sess.runtime, rng: draw.streams } };
+      const plan = api.planSingleWaveSettlementV42({
+        sourceKind: 'waypoint', waypointId: wp.waypointId, difficulty: 'hell', tormentTier: 0,
+        heroLevel: 82, zoneLevel: isTz ? 84 : wp.levels.hell, dropLevel: isTz ? 84 : wp.levels.hell,
+        isTz, waveNumber: w, cycleIndex: cyc + 1, isFinalWave: w === 5, isBossWave: w === 5,
+        playersCount: 1, killedEliteCount: w < 5 ? 1 : 0, killedBossCount: w === 5 ? 1 : 0,
+        killedBossId: w === 5 ? wp.boss.bossId : null, rollByte: draw.value % 100,
+      });
+      const intent = api.buildSingleWaveLootIntentV42({
+        areaLevel: isTz ? 84 : wp.levels.hell, isBoss: w === 5, playersCount: 1, rollByte: draw.value % 100,
+        expectedRev: sess.rev, claimId: sess.claimWatermark + 1,
+        lootFilter: { salvageWhite: true, salvageOneSocketWhite: true },
+        lootContextV42: plan.lootContextV42, guaranteedFixedEmbers: plan.emberSettlement.guaranteedEmber,
+      });
+      const prevJewels = sess.wallet.jewels?.length ?? 0, prevInv = sess.inventory.length;
+      let next = api.applyStashOrCombatIntentV41(sess, intent, 120).next;
+      for (const el of (next.lootProgress?.collectedSunderElements ?? [])) if (!collected.has(el)) { collected.add(el); stats.nat++; }
+      for (const j of (next.wallet.jewels ?? []).slice(prevJewels)) if (j.rarity === 'unique') stats.facets++;
+      for (const it of next.inventory.slice(prevInv)) if (it.isNaturalT0) stats.natT0++;
+      if (next.inventory.length > 20) next = { ...next, inventory: [], wallet: { ...next.wallet, relics: [], jewels: [] } };
+      const prevKeys = ledger.keys.terror + ledger.keys.hate + ledger.keys.destruction;
+      const hm = api.resolvePlannedWaveHostMaterialsV42(plan, ledger, next.runtime.rng);
+      ledger = hm.nextLedger;
+      stats.directKeys += (ledger.keys.terror + ledger.keys.hate + ledger.keys.destruction) - prevKeys;
+      sess = { ...next, runtime: { ...next.runtime, rng: hm.nextStreams } };
+    }
+    return { sess, ledger };
+  }
+
+  function stepWorldEventAndUbers(sess0, ledger0, includeWorldEvent, t, cyc, collected, stats) {
+    let sess = sess0, ledger = ledger0, secAdd = 0;
+    if (includeWorldEvent && ledger.worldEventPct >= 100 && collected.size < 6) {
+      secAdd += 60;
+      const dw = api.drawFloat01V4(sess.runtime.rng, 'lootAndForge');
+      sess = { ...sess, runtime: { ...sess.runtime, rng: dw.streams } };
+      if (dw.value < 0.80) {
+        ledger = api.resolveWorldEventOutcomeV42(ledger, 'victory').nextLedger;
+        const weRes = api.resolveGuaranteedRealmRewardsV42({
+          rngStreams: sess.runtime.rng, classId: 'c1_elementalist', areaLevel: 90, nextItemSequence: 1, uidPrefix: `we_${t}_${cyc}`,
+          lootProgress: { ...sess.lootProgress, collectedSunderElements: [...collected] },
+          grail: sess.grail, walletRelics: [], equippedRelics: [], ownedFacetFamilies: new Set(),
+          lootContextV42: { sourceKind: 'realm', realmKind: 'world_dclone', guaranteedRealmReward: { bonusEmbers: 3 } },
+        });
+        for (const el of weRes.nextLootProgress.collectedSunderElements ?? []) if (!collected.has(el)) { collected.add(el); stats.we++; }
+        sess = { ...sess, lootProgress: { ...sess.lootProgress, collectedSunderElements: [...collected] },
+          wallet: { ...sess.wallet, worldstoneEmbers: sess.wallet.worldstoneEmbers + 3 }, runtime: { ...sess.runtime, rng: weRes.nextRng } };
+      } else {
+        ledger = api.resolveWorldEventOutcomeV42(ledger, 'defeat').nextLedger;
+      }
+    }
+    while (sess.wallet.arcaneDust >= api.DEFAULT_MATERIAL_ECONOMY_CONFIG_V42.singleKeyDustCost) {
+      const sk = ['terror', 'hate', 'destruction'].sort((a, b) => ledger.keys[a] - ledger.keys[b])[0];
+      sess = { ...sess, wallet: { ...sess.wallet, arcaneDust: sess.wallet.arcaneDust - api.DEFAULT_MATERIAL_ECONOMY_CONFIG_V42.singleKeyDustCost } };
+      ledger = { ...ledger, keys: { ...ledger.keys, [sk]: ledger.keys[sk] + 1 } };
+      stats.dustKeys++;
+    }
+    while (ledger.keys.terror >= 1 && ledger.keys.hate >= 1 && ledger.keys.destruction >= 1 && collected.size < 6) {
+      ledger = { ...ledger, keys: { terror: ledger.keys.terror - 1, hate: ledger.keys.hate - 1, destruction: ledger.keys.destruction - 1 } };
+      secAdd += 180;
+      const d = api.drawFloat01V4(sess.runtime.rng, 'lootAndForge');
+      sess = { ...sess, runtime: { ...sess.runtime, rng: d.streams } };
+      if (d.value < 0.85) {
+        const missOrg = ['horn', 'eye', 'brain'].sort((a, b) => ledger.organs[a] - ledger.organs[b])[0];
+        ledger = { ...ledger, organs: { ...ledger.organs, [missOrg]: ledger.organs[missOrg] + 1 } };
+      }
+      if (ledger.organs.horn >= 1 && ledger.organs.eye >= 1 && ledger.organs.brain >= 1 && collected.size < 6) {
+        ledger = { ...ledger, organs: { horn: ledger.organs.horn - 1, eye: ledger.organs.eye - 1, brain: ledger.organs.brain - 1 } };
+        secAdd += 320;
+        const d2 = api.drawFloat01V4(sess.runtime.rng, 'lootAndForge');
+        sess = { ...sess, runtime: { ...sess.runtime, rng: d2.streams } };
+        const missing = d2.value < 0.80 ? api.V4_ELEMENTS.filter((e) => !collected.has(e)) : [];
+        if (missing.length > 0) {
+          collected.add(missing[Math.floor(d2.value * missing.length) % missing.length]);
+          stats.uber++;
+          sess = { ...sess, wallet: { ...sess.wallet, worldstoneEmbers: sess.wallet.worldstoneEmbers + 3 } };
+        }
+      }
+    }
+    return { sess, ledger, secAdd };
+  }
+
   function evaluateSixSunderAndHourlyEconomy(seedBase, trials = 120, includeWorldEvent = true) {
     const hours = [];
-    let natContrib = 0, uberContrib = 0, worldEventContrib = 0, directKeys = 0, dustKeys = 0, totalSimHours = 0;
-    let totalEssences = 0, totalEmbers = 0, totalSigilsWt3 = 0, totalNatT0 = 0, totalFacets = 0, totalG4Direct = 0, totalG3ForCraft = 0;
+    const stats = { nat: 0, uber: 0, we: 0, directKeys: 0, dustKeys: 0, natT0: 0, facets: 0 };
+    let totalSimHours = 0, totalEssences = 0, totalEmbers = 0, totalSigilsWt3 = 0, totalG4Direct = 0, totalG3ForCraft = 0;
 
     for (let t = 0; t < trials; t++) {
       let sess = {
@@ -215,103 +300,16 @@ try {
         lootProgress: { ...baseSess.lootProgress, collectedSunderElements: [] },
         runtime: { ...baseSess.runtime, rng: api.createRngStreamsV4((seedBase + t * 131) >>> 0) },
       };
-      let ledger = api.normalizePandemoniumLedgerV42(null);
-      let sec = 0, cyc = 0;
+      let ledger = api.normalizePandemoniumLedgerV42(null), sec = 0, cyc = 0;
       const collected = new Set();
       while (collected.size < 6 && cyc < 2500) {
         const sortedK = ['terror', 'hate', 'destruction'].sort((a, b) => ledger.keys[a] - ledger.keys[b]);
         const wp = keyWps.find((w) => w.bossMaterialDrop.materialId === sortedK[0]);
-        const isTz = (cyc % 5 === 0);
-        for (let w = 1; w <= 5; w++) {
-          const draw = api.drawUint32V4(sess.runtime.rng, 'lootAndForge');
-          sess = { ...sess, runtime: { ...sess.runtime, rng: draw.streams } };
-          const plan = api.planSingleWaveSettlementV42({
-            sourceKind: 'waypoint', waypointId: wp.waypointId, difficulty: 'hell', tormentTier: 0,
-            heroLevel: 82, zoneLevel: isTz ? 84 : wp.levels.hell, dropLevel: isTz ? 84 : wp.levels.hell,
-            isTz, waveNumber: w, cycleIndex: cyc + 1, isFinalWave: w === 5, isBossWave: w === 5,
-            playersCount: 1, killedEliteCount: w < 5 ? 1 : 0, killedBossCount: w === 5 ? 1 : 0,
-            killedBossId: w === 5 ? wp.boss.bossId : null, rollByte: draw.value % 100,
-          });
-          const intent = api.buildSingleWaveLootIntentV42({
-            areaLevel: isTz ? 84 : wp.levels.hell, isBoss: w === 5, playersCount: 1, rollByte: draw.value % 100,
-            expectedRev: sess.rev, claimId: sess.claimWatermark + 1,
-            lootFilter: { salvageWhite: true, salvageOneSocketWhite: true },
-            lootContextV42: plan.lootContextV42, guaranteedFixedEmbers: plan.emberSettlement.guaranteedEmber,
-          });
-          const prevJewels = sess.wallet.jewels?.length ?? 0;
-          const prevInv = sess.inventory.length;
-          const res = api.applyStashOrCombatIntentV41(sess, intent, 120);
-          let next = res.next;
-          for (const el of (next.lootProgress?.collectedSunderElements ?? [])) {
-            if (!collected.has(el)) { collected.add(el); natContrib++; }
-          }
-          for (const j of (next.wallet.jewels ?? []).slice(prevJewels)) if (j.rarity === 'unique') totalFacets++;
-          for (const it of next.inventory.slice(prevInv)) if (it.isNaturalT0) totalNatT0++;
-          if (next.inventory.length > 20) next = { ...next, inventory: [], wallet: { ...next.wallet, relics: [], jewels: [] } };
-          const prevKeys = ledger.keys.terror + ledger.keys.hate + ledger.keys.destruction;
-          const hm = api.resolvePlannedWaveHostMaterialsV42(plan, ledger, next.runtime.rng);
-          ledger = hm.nextLedger;
-          directKeys += (ledger.keys.terror + ledger.keys.hate + ledger.keys.destruction) - prevKeys;
-          sess = { ...next, runtime: { ...next.runtime, rng: hm.nextStreams } };
-        }
+        const wStep = stepFiveKeywardenWaves(sess, ledger, wp, cyc % 5 === 0, cyc, collected, stats);
         cyc++;
         sec += meanHellCycleSec;
-        if (includeWorldEvent && ledger.worldEventPct >= 100 && collected.size < 6) {
-          sec += 60;
-          const dw = api.drawFloat01V4(sess.runtime.rng, 'lootAndForge');
-          sess = { ...sess, runtime: { ...sess.runtime, rng: dw.streams } };
-          if (dw.value < 0.80) {
-            ledger = api.resolveWorldEventOutcomeV42(ledger, 'victory').nextLedger;
-            const weRes = api.resolveGuaranteedRealmRewardsV42({
-              rngStreams: sess.runtime.rng, classId: 'c1_elementalist', areaLevel: 90,
-              nextItemSequence: 1, uidPrefix: `we_${t}_${cyc}`,
-              lootProgress: { ...sess.lootProgress, collectedSunderElements: [...collected] },
-              grail: sess.grail, walletRelics: [], equippedRelics: [], ownedFacetFamilies: new Set(),
-              lootContextV42: { sourceKind: 'realm', realmKind: 'world_dclone', guaranteedRealmReward: { bonusEmbers: 3 } },
-            });
-            for (const el of weRes.nextLootProgress.collectedSunderElements ?? []) {
-              if (!collected.has(el)) { collected.add(el); worldEventContrib++; }
-            }
-            sess = {
-              ...sess,
-              lootProgress: { ...sess.lootProgress, collectedSunderElements: [...collected] },
-              wallet: { ...sess.wallet, worldstoneEmbers: sess.wallet.worldstoneEmbers + 3 },
-              runtime: { ...sess.runtime, rng: weRes.nextRng },
-            };
-          } else {
-            ledger = api.resolveWorldEventOutcomeV42(ledger, 'defeat').nextLedger;
-          }
-        }
-        while (sess.wallet.arcaneDust >= api.DEFAULT_MATERIAL_ECONOMY_CONFIG_V42.singleKeyDustCost) {
-          const sk = ['terror', 'hate', 'destruction'].sort((a, b) => ledger.keys[a] - ledger.keys[b])[0];
-          sess = { ...sess, wallet: { ...sess.wallet, arcaneDust: sess.wallet.arcaneDust - api.DEFAULT_MATERIAL_ECONOMY_CONFIG_V42.singleKeyDustCost } };
-          ledger = { ...ledger, keys: { ...ledger.keys, [sk]: ledger.keys[sk] + 1 } };
-          dustKeys++;
-        }
-        while (ledger.keys.terror >= 1 && ledger.keys.hate >= 1 && ledger.keys.destruction >= 1 && collected.size < 6) {
-          ledger = { ...ledger, keys: { terror: ledger.keys.terror - 1, hate: ledger.keys.hate - 1, destruction: ledger.keys.destruction - 1 } };
-          sec += 180;
-          const d = api.drawFloat01V4(sess.runtime.rng, 'lootAndForge');
-          sess = { ...sess, runtime: { ...sess.runtime, rng: d.streams } };
-          if (d.value < 0.85) { // 10% mini-uber failure cost (non-refundable keys)
-            const missOrg = ['horn', 'eye', 'brain'].sort((a, b) => ledger.organs[a] - ledger.organs[b])[0];
-            ledger = { ...ledger, organs: { ...ledger.organs, [missOrg]: ledger.organs[missOrg] + 1 } };
-          }
-          if (ledger.organs.horn >= 1 && ledger.organs.eye >= 1 && ledger.organs.brain >= 1 && collected.size < 6) {
-            ledger = { ...ledger, organs: { horn: ledger.organs.horn - 1, eye: ledger.organs.eye - 1, brain: ledger.organs.brain - 1 } };
-            sec += 320;
-            const d2 = api.drawFloat01V4(sess.runtime.rng, 'lootAndForge');
-            sess = { ...sess, runtime: { ...sess.runtime, rng: d2.streams } };
-            if (d2.value < 0.80) { // 12% Chaos Tristram failure cost (non-refundable organs)
-              const missing = api.V4_ELEMENTS.filter((e) => !collected.has(e));
-              if (missing.length > 0) {
-                collected.add(missing[Math.floor(d2.value * missing.length) % missing.length]);
-                uberContrib++;
-                sess = { ...sess, wallet: { ...sess.wallet, worldstoneEmbers: sess.wallet.worldstoneEmbers + 3 } };
-              }
-            }
-          }
-        }
+        const rStep = stepWorldEventAndUbers(wStep.sess, wStep.ledger, includeWorldEvent, t, cyc, collected, stats);
+        sess = rStep.sess; ledger = rStep.ledger; sec += rStep.secAdd;
       }
       for (const [gid, cnt] of Object.entries(sess.wallet.gems ?? {})) {
         if (gid.endsWith('_g4')) totalG4Direct += cnt;
@@ -346,18 +344,18 @@ try {
       p90h: +hours[Math.floor(trials * 0.9)].toFixed(2),
       unobtainedRate: +(hours.filter((h) => h >= (2500 * meanHellCycleSec) / 3600).length / trials).toFixed(4),
       contributions: {
-        naturalDrops: +(natContrib / trials).toFixed(2),
-        uberGuarantee: +(uberContrib / trials).toFixed(2),
-        worldEventDrops: +(worldEventContrib / trials).toFixed(2),
-        directKeysPerChar: +(directKeys / trials).toFixed(2),
-        dustExchangeKeysPerChar: +(dustKeys / trials).toFixed(2),
+        naturalDrops: +(stats.nat / trials).toFixed(2),
+        uberGuarantee: +(stats.uber / trials).toFixed(2),
+        worldEventDrops: +(stats.we / trials).toFixed(2),
+        directKeysPerChar: +(stats.directKeys / trials).toFixed(2),
+        dustExchangeKeysPerChar: +(stats.dustKeys / trials).toFixed(2),
       },
       hourlyRates: {
         essencesPerHourOnBossWp: +(totalEssences / wt3Hours).toFixed(2),
         sigilsPerHourOnWt3Alvl85: +(totalSigilsWt3 / wt3Hours).toFixed(2),
         embersPerHour: +(totalEmbers / totalSimHours).toFixed(2),
-        naturalT0PerHour: +(totalNatT0 / totalSimHours).toFixed(3),
-        uniqueFacetsPerHour: +(totalFacets / totalSimHours).toFixed(3),
+        naturalT0PerHour: +(stats.natT0 / totalSimHours).toFixed(3),
+        uniqueFacetsPerHour: +(stats.facets / totalSimHours).toFixed(3),
         g4DirectPerHour: +(totalG4Direct / totalSimHours).toFixed(2),
         g4CraftedEquivPerHour: +(totalG3ForCraft / 3 / totalSimHours).toFixed(2),
       },

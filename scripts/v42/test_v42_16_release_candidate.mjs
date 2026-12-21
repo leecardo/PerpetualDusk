@@ -84,7 +84,17 @@ try {
 const atlasMeta = JSON.parse(read('src/render-stage/assets/spriteAtlasMeta.json'));
 const expectedAtlasCount = Object.values(atlasMeta).reduce((sum, bank) => sum + Object.keys(bank || {}).length, 0);
 assert.ok(expectedAtlasCount >= 564, `Atlas count ${expectedAtlasCount} >= 564`);
-const webBuildOut = execFileSync(process.execPath, ['scripts/build_targets.mjs', '--target=web'], { cwd: ROOT, encoding: 'utf8' });
+const tmpSmokeDist = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-f09-web-'));
+let webBuildOut = '';
+try {
+  webBuildOut = execFileSync(
+    process.execPath,
+    ['scripts/build_targets.mjs', '--target=web', `--out-dir=${path.join(tmpSmokeDist, 'dist')}`],
+    { cwd: ROOT, encoding: 'utf8' },
+  );
+} finally {
+  fs.rmSync(tmpSmokeDist, { recursive: true, force: true });
+}
 assert.ok(webBuildOut.includes(`${expectedAtlasCount} binary .webp files`), `F-09 build_targets.mjs output must report ${expectedAtlasCount} .webp files`);
 
 const tmpBundle = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-f09-'));

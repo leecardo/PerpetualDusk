@@ -114,8 +114,11 @@ function copyDirRecursive(srcDir, dstDir) {
   }
 }
 
+const customOutDirArg = process.argv.find((a) => a.startsWith('--out-dir='));
+const CUSTOM_OUT_DIR = customOutDirArg ? path.resolve(ROOT, customOutDirArg.slice('--out-dir='.length)) : null;
+
 async function buildStandardWebTarget() {
-  const distDir = path.join(ROOT, 'dist');
+  const distDir = CUSTOM_OUT_DIR ?? path.join(ROOT, 'dist');
   fs.rmSync(distDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(distDir, 'assets'), { recursive: true });
 
@@ -162,7 +165,7 @@ async function buildStandardWebTarget() {
 }
 
 async function buildSingleFileTarget() {
-  const outDir = path.join(ROOT, 'dist-singlefile');
+  const outDir = CUSTOM_OUT_DIR ?? path.join(ROOT, 'dist-singlefile');
   fs.mkdirSync(outDir, { recursive: true });
 
   const ssrBodyHtml = await renderSsrAppShellHtml();
@@ -211,8 +214,10 @@ ${safeJs}
   const outPath = path.join(outDir, 'd2_roguelike_idle.html');
   fs.writeFileSync(outPath, singleHtml, 'utf8');
   fs.writeFileSync(path.join(outDir, 'index.html'), singleHtml, 'utf8');
-  fs.mkdirSync(path.join(ROOT, 'prototype'), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, 'prototype/d2_roguelike_idle.html'), singleHtml, 'utf8');
+  if (!CUSTOM_OUT_DIR) {
+    fs.mkdirSync(path.join(ROOT, 'prototype'), { recursive: true });
+    fs.writeFileSync(path.join(ROOT, 'prototype/d2_roguelike_idle.html'), singleHtml, 'utf8');
+  }
   console.log(`[Build:SingleFile] Built standalone HTML -> ${outPath} (${(singleHtml.length / (1024 * 1024)).toFixed(2)} MB)`);
 }
 

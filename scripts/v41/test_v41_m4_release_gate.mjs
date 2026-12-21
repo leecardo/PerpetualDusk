@@ -233,11 +233,16 @@ async function main() {
   // Verify original V4-M01..M12 golden math vectors script passes 100%
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/v4/test_p1b_compiler_and_math.mjs')], { cwd: ROOT, stdio: 'pipe' });
 
-  // Ensure web build exists for Zero-404 HTTP static asset check
-  execFileSync(process.execPath, [path.join(ROOT, 'scripts/build_targets.mjs'), '--target=web'], { cwd: ROOT, stdio: 'pipe' });
-
   const { tmpDir, coreOut, uiOut } = buildM4Bundles();
   try {
+    // Build isolated web target inside tmpDir/dist so main dist/ is never clobbered
+    const isolatedRoot = path.join(tmpDir, 'webroot');
+    const isolatedDist = path.join(isolatedRoot, 'dist');
+    execFileSync(
+      process.execPath,
+      [path.join(ROOT, 'scripts/build_targets.mjs'), '--target=web', `--out-dir=${isolatedDist}`],
+      { cwd: ROOT, stdio: 'pipe' },
+    );
     const coreMod = await import(pathToFileURL(coreOut).href);
     const uiMod = await import(pathToFileURL(uiOut).href);
 
@@ -258,7 +263,7 @@ async function main() {
     const perf = measureV41CompiledLoadoutThroughput(coreMod);
     const uiClosure = await assertDesktopAndMobileUiClosure(uiMod, ROOT);
     execFileSync(process.execPath, [path.join(ROOT, 'scripts/v41/test_v41_full_ui_integrity.mjs')], { cwd: ROOT, stdio: 'pipe' });
-    const httpCheck = await verifyDistStaticHttpZero404(ROOT);
+    const httpCheck = await verifyDistStaticHttpZero404(isolatedRoot);
 
     const report = {
       engineVersion: '4.1.0',

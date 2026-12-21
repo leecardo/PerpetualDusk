@@ -1,3 +1,14 @@
+## [v4.3.0.1] - 2026-12-20（V4.3 Phase 0：临界模块无损预拆、三级并发防踩踏门禁基建、无作弊审计基准与在线波次事务载荷冲突自愈版）
+
+- **在线波次跨库结算「事务 ID 载荷冲突」根因修复与自愈（实机反馈一并收口）**：
+  - **根因定位**：旧版 `onlineWaveDispatchV42.ts` 使用静态固定批次号 `online-claim-v2:<slotId>` + `claimWatermark + 1` 生成 `transactionId`，而 `crossStoreV42.ts` 在校验宿主双缓冲版本（`hostRevision`）之前即提前向 `V41` 库写入 `status: 'pending'` 预提交回执；一旦中途遭遇后台自动存盘、切页或刷新中断，该未提交的孤儿 `pending` 回执将永久占据 `claimWatermark + 1` 槽位，导致后续每波（如 `D1 精英裂隙 · 冰冷之原 第 76/2、77/2 波`）因新 `hostBundle` 哈希变化反复抛出 `结算未完成：事务 ID 载荷冲突`。
+  - **三层闭合修复**：① `crossStoreV42.ts` 将已提交幂等回执核对与宿主双缓冲 `savedAt === hostRevision` 校验前移至写入 `pending` 回执之前，宿主版本漂移零孤儿回执残留；② `onlineWaveDispatchV42.ts` 升级为单次派发单调隔离批次号 `online-wave-v43:<slotId>:<logicalMs>:<ordinal>`（旧存档已残留孤儿回执无需清档即自动跨过自愈），并对单标签瞬时 `HOST_VERSION_MISMATCH / TX_PAYLOAD_CONFLICT` 自动对齐双缓冲指针重试一次；③ `offlineLiveRuntimeV42.ts` 为看门狗重入 `sealOfflineDurationV42` 递增尝试序号，杜绝跨秒重试哈希冲突。
+- **V4.3 Phase 0 六大临界核心模块无损预拆分（全部压至 `<= 21.5 KB`，纯重构零数值改动，`V4.3-M01`）**：
+  - 拆出 `v41CarrierAndSoftCurveProjectionV43.ts`（`v41BridgeCombatProjectionV4.ts` `24.0 KB -> 18.0 KB`）、`shellSecondaryFormatV43.ts`（`shellMasteryProjectionV4.ts` `23.9 KB -> 15.5 KB`）、`affixesPhysicalAndAilmentV43.ts`（`affixesMasteryAndConvV41.ts` `22.8 KB -> 19.8 KB`，预留 `.7` 词缀扩容容器）、`loadoutCapsAndCarriersV43.ts`（`loadoutAggregatorV41.ts` `23.0 KB -> 16.5 KB`）、`frameAilmentAndDefenseV43.ts`（`frameCombatResolution.ts` `22.9 KB -> 12.3 KB`）与 `actionTimingRouterV43.ts`（`frameStepper.ts` `22.2 KB -> 19.4 KB`）。
+- **代码卫生全代覆盖与三级并发防踩踏门禁总控（`V4.3-M01` & `V4.3-M12`）**：
+  - `scripts/check_v4_code_hygiene.mjs` 扩展覆盖 `scripts/v42/` 与 `scripts/v43/`（全仓 333 个受控文件 0 违例）；`scripts/build_targets.mjs` 支持 `--out-dir=<tmpDir>` 彻底隔离测试冒烟构建，禁止任何单测或审计覆写主 `dist/` 或跟踪文档。
+  - 新增 `scripts/v43/_auditHelpersV43.mjs`（剥离虚拟闪避/格挡注入的真实 10 槽毕业装无作弊基线工具）、`scripts/v43/run_gates_v43.mjs` 与 `package.json` 标准门禁 `verify:fast`（`<= 15s`）、`verify:core`（多核进程池零写盘）与 `verify:release`（五阶段防踩踏总控）。
+
 ## [v4.3.0.0] - 2026-12-20（离线长挂防阻塞与只读战报、在线掉落随机流死循环修复、双画质清波零空台刷怪、本职精研全职业称号修正与逐点数值重构版）
 
 - **P0 离线长挂回归不卡帧 & 只读离线战报输出**：

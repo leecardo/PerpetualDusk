@@ -87,8 +87,12 @@ export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41St
     v41Revision: (next?.rev ?? 1) - 1, status: 'pending', payloadHash: '' } };
   if (archive) intent.archive = archive;
   intent.receipt = { ...intent.receipt, payloadHash: hashIntent(bundle, intent) };
-  const prepared = await adapter.applyIntent(intent, false, valid);
-  if (prepared.status === 'committed') return prepared;
+  // Check committed replay and host rolling buffer BEFORE persisting a pending receipt so host-version aborts never orphan pending receipts.
+  const prior = await adapter.readReceipt(operation.transactionId);
+  if (prior) {
+    if (prior.payloadHash !== intent.receipt.payloadHash) throw new Error('事务 ID 载荷冲突');
+    if (prior.status === 'committed') return prior;
+  }
   const previousRes = await host.loadRollingBufferDetailed(bundle.bufferTag === 'A' ? 'B' : 'A');
   const inactiveRes = await host.loadRollingBufferDetailed(bundle.bufferTag);
   if (previousRes.status !== 'OK' || inactiveRes.status === 'READ_ERROR' ||
@@ -96,6 +100,8 @@ export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41St
       (inactiveRes.status === 'OK' && inactiveRes.bundle.savedAt >= previousRes.bundle.savedAt)) {
     throw new Error('宿主版本已变化');
   }
+  const prepared = await adapter.applyIntent(intent, false, valid);
+  if (prepared.status === 'committed') return prepared;
   const previous = previousRes.bundle;
   const staged: StagedHostV42 = { ...bundle, pendingV42: intent };
   if (!valid() || !await host.saveRollingBuffer(bundle.bufferTag, staged)) throw new Error('宿主暂存失败');

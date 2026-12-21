@@ -163,6 +163,10 @@ function testM05TargetedMiDropsAndSoftPity() {
     assert.equal(s.lootProgress.miMissCounts[entry.catalogId], 0);
   }
 
+  verifyM05EmpiricalRateDualCountersAndRetry();
+}
+
+function verifyM05EmpiricalRateDualCountersAndRetry() {
   // Empirical Hell conditional same-target rate near 0.85 + 0.15/18 = 0.8583 (do NOT assert === 0.85)
   const targetH = 'v41_mi_3B_orrery_crown';
   let rngE = m.createRngStreamsV4(202607);
@@ -268,6 +272,10 @@ function testM06SpecialtyBiasesG4AndCountess() {
   assert.equal(m.rollGemGradeV42({ difficulty: 'hell', areaLevel: 85, gradeRoll01: 0.25 }), 3);
   assert.equal(m.rollGemGradeV42({ difficulty: 'hell', areaLevel: 75, gradeRoll01: 0.01 }), 3);
 
+  verifyM06AstralRelicsAndEquipBiases();
+}
+
+function verifyM06AstralRelicsAndEquipBiases() {
   // Astral Plains normalized facet weight
   const astralBias = m.getWaypointByIdV42('wp_a4_astral_plains').specialtyBias;
   const wA = m.computeNormalizedMaterialWeightsV42({ difficulty: 'hell', areaLevel: 85, specialtyBias: astralBias });
@@ -389,6 +397,10 @@ function testSpecialRealmRewardsAndEmbers() {
   });
   assert.equal(sFacet18.wallet.jewels.at(-1).uniqueJewelFamilyId, m.ALL_18_UNIQUE_FACET_JEWELS_V41[17].uniqueJewelFamilyId);
 
+  verifyUberDcloneAndDeterministicReplay();
+}
+
+function verifyUberDcloneAndDeterministicReplay() {
   // Uber Tristram: 6 clears yield 6 distinct sunders even after discarding from wallet; 7th => class skiller
   let sUber = makeSession('hell', 82001, 'c4_bloodsworn', '4A');
   const gotElems = [];
