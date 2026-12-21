@@ -1,3 +1,12 @@
+## [v4.3.0.12] - 2026-12-21（V4.3 Phase 5 终局候选发布版 RC：四源元数据同步、共享静态服务 Stage D 接线、跨版本 CDP 回环兼容与五阶段零踩踏发布门禁归档版）
+
+- **四处版本源与候选发布元数据同步（`V4.3-M13` RC）**：
+  - `package.json`、`package-lock.json`、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json` 四处版本源统一同步至候选分片版号 **`4.3.0.12`**（待宿主机跑通真机 Chromium Stage D 10 项套件后可一键切换正式版 `4.3.0`）；新增终局候选门禁 `scripts/v43/test_v43_12_release_candidate.mjs`（校验四源一致性、八职业标准译名与排序、全仓零禁用旧称呼及零 `404` 静态资源响应）。
+- **L3 `verify:release` 五阶段防踩踏流水线与共享只读静态服务闭环（`V4.3-M12`）**：
+  - `cdp_browser_harness.mjs`（`startStaticDistServer`）与 `cdp_browser_helper.mjs`（`startVitePreviewServer`）正式消费 `STATIC_DIST_ORIGIN` 共享只读 `dist/` 服务（同时严格保留非 `dist/` 临时夹具目录独立建服隔离）；`test_v42_p2_waypoints_and_ecology.mjs` 与 `test_v42_p3_targeted_loot.mjs` 支持 `--browser-only` 消除与 Stage B 内核单测的重复执行。
+  - 新增零依赖本地回环 RFC-6455 客户端 `scripts/v41/cdp_minimal_ws.mjs` 并更新 `test_v42_p1_stage.mjs` 通过 `esbuild` 加载 `fixturesV42.ts`，兼容无外部 `ws` 或不同 Node 运行时环境。
+  - 严格执行诚实降级契约：受限容器以 `--no-browser` 执行 `verify:release` 时将 10 项真浏览器套件显式记入 `docs/v4.3/V43_RELEASE_AUDIT.json` 的 `skippedRequiresHostChromium` 并保持 `l4ReleaseReady: false`；宿主机执行 `npm run verify:release -- --write-reports` 实跑 Stage A～E 全绿且 `0` 跳过后自动置 `l4ReleaseReady: true`。
+
 ## [v4.3.0.11] - 2026-12-21（V4.3 Phase 4 集成分片 .11：1080 场无作弊全职业平衡校准、300 卡零虚拟注入复核、六系 105% 真实破免与 M16 经济节律对齐版）
 
 - **剥离虚拟格挡/闪避兜底与 300 张验收卡全量无作弊接线（`V4.3-M11`）**：
@@ -244,7 +253,7 @@
 - **全界面开发路线标号（1A..8C）隐藏 & 副专精开发术语净化**：移除面向玩家界面的 `1A`..`8C`、`路线 A/B/C` 标号以及 `焦点`、`联动转译/显式转译`、`24.5BP`、`桶3乘区`、`Strike×Tempest` 等开发术语；在游戏内【圣典】（Wiki）`双专精百科` 章节完整收录 18 条副专精流派与 56 种双职契印机制，并在角色副专精面板提供一键跳转按钮。
 - **彻底剥离并物理删除 5 个遗留装备 JSON**：移除 Stage-7 `InvariantAuditorCore`、`devInspectorController`、`shellDagAndSlotsV4` 与 `data/index.ts` 对 `uniques.json`、`sets.json`、`runes.json`、`runewords.json`、`jewels.json` 的静态依赖（统一派生自 V4.1 单一数据源），物理删除上述 5 个文件并写入 M4 发布门禁永久防回退。
 
-# 庇护所编年史（PerpetualDusk）· 版本演进与架构升级变更日志
+# 永暮（PerpetualDusk）· 版本演进与架构升级变更日志
 
 ## [2.0.0-v102] - V3 · S7 终局与发布验收阶段 (v3.s7.r1)
 
@@ -268,7 +277,7 @@
 - **5 态离线状态机与单变量推演分离 (`offlineStateMachine.ts`, `combatProjectionsAndPerturbation.ts`)**：落地 `idle -> reserved -> simulating -> committed -> read` 幂等事务结算、`72h` 上限与时钟回拨防刷、三处崩溃故障注入恢复、普通域 `20` 波精算预热后最多连续 `10` 波同构分层抽样回放（`30` 种子在线/离线配对最大相对误差普通 `0.06% <= 15%`、复杂 `0.00% <= 20%`）、专家域纯精算危险停机（`X11`），以及 `13 角色`、`14 征战` 页面重构与实测账本 / `+10% T1` 单变量推演严格分离（`X10`）。
 
 
-本文档专门记录《庇护所编年史（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
+本文档专门记录《永暮（PerpetualDusk）》各里程碑版本的功能演进、数值校准、引擎修复与装备/专精扩充明细（项目架构与快速启动指南请参阅 `README.md`）。
 
 ## V3-S5 — Build 构筑与装备生态升级 S5 成长与经济阶段：D0–D15 与 WT0–3 产区及三大终局挑战、入场冻结五步掉落+追踪+10格暂存、13键材料×10工艺×10橙方零套利工坊与397全可达图、游侠三阶成型与30种子分位验证、15圣杯/16圣典/8层Location跨页联动及全仓24文件LP与离线时长上限清零 (2026-12-14)
 
@@ -854,7 +863,7 @@
 ## v75 — 全站原创世界观去侵权文案重构、四幕佣兵三连招牌技与突进演出、Gambit 三姿态真实战术分化、瞬发技能修复、舞台去彩圈净画及低级词缀/带孔底材掉率校准
 
 1. **全界面与数据层去侵权原创哥特世界观重构（全库 HTML / TSX / TS / JSON）**
-   * 全面清理并替换所有涉及外部 IP 的“暗黑 / 暗黑2 / 暗黑破坏神 / 迪亚波罗 / Diablo Clone / D2R / D2CHRONICLE”界面文案、首领名号、器官精华描述、画风提示与分享码前缀，统一收束为《庇护所编年史》原创深渊圣殿设定（同时在底层解析器中无缝兼容旧版 `PD-CHRONICLE-V2- / D2CHRONICLE-V2-` 与 `PD-BUILD- / D2R-IDLE-` 历史存档/构建码导入）。
+   * 全面清理并替换所有涉及外部 IP 的“暗黑 / 暗黑2 / 暗黑破坏神 / 迪亚波罗 / Diablo Clone / D2R / D2CHRONICLE”界面文案、首领名号、器官精华描述、画风提示与分享码前缀，统一收束为《永暮》原创深渊圣殿设定（同时在底层解析器中无缝兼容旧版 `PD-CHRONICLE-V2- / D2CHRONICLE-V2-` 与 `PD-BUILD- / D2R-IDLE-` 历史存档/构建码导入）。
 
 2. **四幕契约佣兵攻击动作与每 3 击招牌主动技能全面进化（`combatTickEngine.ts` / `stageBridge.ts`）**
    * **四大佣兵三击招牌技循环**：第一幕修女游侠每 3 击释放 **【★内视破甲箭雨 / ★极寒霜爆箭雨】**（3 目标齐射 + 削减敌方物抗与行动条）；第二幕沙漠枪卫每 3 击释放 **【★破阵穿云三连刺】**（1.55× 高倍率穿刺前排并 65% 溅射次目标）；第三幕铁狼秘法师修复极寒姿态匹配并每 3 击轰出 **【★极寒冰封球 / ★炽炎陨星爆 / ★雷暴连锁新星】** 全场轰击；第五幕亚瑞特狂卫每 3 击释放 **【★战吼震慑顺劈】**（双目标重斩并附加 4 秒战吼减攻破甲）。

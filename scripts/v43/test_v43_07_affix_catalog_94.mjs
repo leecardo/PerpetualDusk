@@ -112,7 +112,7 @@ function verifyChineseFormattingAndCodex(api) {
       assert.ok(lines.length >= 1, `Empty Chinese tooltip for ${fam.affixId} T${t + 1}`);
       for (const ln of lines) {
         assert.ok(!ln.includes('undefined') && !ln.includes('NaN'), `Malformed line on ${fam.affixId}: ${ln}`);
-        assert.ok(!ln.includes('庇护所编年史'), `Forbidden legacy title in ${fam.affixId}`);
+        assert.ok(!ln.includes('\u5e87\u62a4\u6240\u7f16\u5e74\u53f2'), `Forbidden legacy title in ${fam.affixId}`);
       }
     }
   }

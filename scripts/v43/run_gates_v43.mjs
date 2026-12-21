@@ -85,13 +85,14 @@ const STATISTICAL_SUITES = [
   'scripts/v42/test_v42_15_m16_and_crash.mjs',
 ];
 
-const BROWSER_SUITES = [
+export const BROWSER_SUITES = [
   { script: 'scripts/v42/test_v42_p1_stage.mjs', args: [] },
-  { script: 'scripts/v42/test_v42_09_waypoint_codex_ui.mjs', args: [] },
+  { script: 'scripts/v42/test_v42_p2_waypoints_and_ecology.mjs', args: ['--browser-only'] },
   { script: 'scripts/v42/test_v42_p3_targeted_loot.mjs', args: ['--browser-only'] },
   { script: 'scripts/v42/test_v42_13_bundle_browser.mjs', args: [] },
   { script: 'scripts/v42/test_v42_14_endgame_ui.mjs', args: [] },
   { script: 'scripts/v42/test_v42_15_live_browser.mjs', args: [] },
+  { script: 'scripts/v42/test_v42_15_offline_browser.mjs', args: [] },
   { script: 'scripts/v41/test_v41_browser_e2e_journey.mjs', args: [] },
   { script: 'scripts/v41/verify_v41_browser_tab_lease.mjs', args: [] },
   { script: 'scripts/v41/test_v41_jewel_relic_lifecycle.mjs', args: [] },
@@ -263,16 +264,18 @@ async function runTscNoEmitAsync() {
 const MIME_MAP = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.webp': 'image/webp',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 });
 
-function startSharedReadOnlyDistServer(distDir) {
+export function startSharedReadOnlyDistServer(distDir) {
   return new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -357,6 +360,7 @@ async function executeReleasePipeline(opts, workers) {
     gitHead: getSafeGitHead(ROOT),
     workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
     nodeVersion: process.version,
+    platform: `${process.platform}-${process.arch}`,
     elapsedSec: Number(((performance.now() - t0) / 1000).toFixed(2)),
     distSha256: distHashAfter,
     distZeroClobberVerified: true,
@@ -364,6 +368,7 @@ async function executeReleasePipeline(opts, workers) {
     statisticalPassed: stageC.length,
     browserPassed: stageD.length,
     skippedRequiresHostChromium,
+    hostL4Command: 'npm run verify:release -- --write-reports',
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
   const outFile = opts.writeReports
@@ -421,7 +426,10 @@ async function main() {
   throw new Error(`Unknown --tier=${opts.tier} (expected fast | core | release)`);
 }
 
-main().catch((err) => {
-  console.error('[V4.3 Gate Runner FAILED]', err);
-  process.exit(1);
-});
+const isDirectCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectCli) {
+  main().catch((err) => {
+    console.error('[V4.3 Gate Runner FAILED]', err);
+    process.exit(1);
+  });
+}

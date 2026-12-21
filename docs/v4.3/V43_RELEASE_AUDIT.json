@@ -1,0 +1,29 @@
+{
+  "version": "4.3.0.12",
+  "displayVersion": "v4.3.0.12",
+  "generatedAt": "2026-12-21T16:07:52.473Z",
+  "gitHead": "unknown",
+  "workingTreeDirty": null,
+  "nodeVersion": "v18.20.4",
+  "platform": "linux-x64",
+  "elapsedSec": 488.16,
+  "distSha256": "20c9aafb1ab71e5522201e98b28fa6ad31648b04abcded9d652b6827240889f1",
+  "distZeroClobberVerified": true,
+  "deterministicPassed": 60,
+  "statisticalPassed": 3,
+  "browserPassed": 0,
+  "skippedRequiresHostChromium": [
+    "scripts/v42/test_v42_p1_stage.mjs",
+    "scripts/v42/test_v42_p2_waypoints_and_ecology.mjs",
+    "scripts/v42/test_v42_p3_targeted_loot.mjs",
+    "scripts/v42/test_v42_13_bundle_browser.mjs",
+    "scripts/v42/test_v42_14_endgame_ui.mjs",
+    "scripts/v42/test_v42_15_live_browser.mjs",
+    "scripts/v42/test_v42_15_offline_browser.mjs",
+    "scripts/v41/test_v41_browser_e2e_journey.mjs",
+    "scripts/v41/verify_v41_browser_tab_lease.mjs",
+    "scripts/v41/test_v41_jewel_relic_lifecycle.mjs"
+  ],
+  "hostL4Command": "npm run verify:release -- --write-reports",
+  "l4ReleaseReady": false
+}

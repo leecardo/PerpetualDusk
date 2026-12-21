@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 341,
+  "v4FilesAudited": 348,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 312,
+  "totalSrcFilesClean": 313,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -69,8 +69,8 @@
       "ablatedMechanismZh": "移除回蓝光环/秘法续航补给 (24/s -> 5/s)",
       "metricName": "manaSupplyToDemandRatio",
       "baselineValue": 1.463,
-      "ablatedValue": 0.576,
-      "deltaRatio": 0.607,
+      "ablatedValue": 0.548,
+      "deltaRatio": 0.625,
       "expectedHypothesisZh": "移除回蓝续航机制后，魔力供需比显著下降并触发低蓝回退节奏",
       "passed": true
     },
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 1.974,
-    "singleCoreFps": 364683
+    "elapsed8hSec": 2.729,
+    "singleCoreFps": 263819
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

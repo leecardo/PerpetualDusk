@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { MinimalLoopbackWebSocket } from './cdp_minimal_ws.mjs';
 
 const MIME = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -31,7 +32,8 @@ async function createCdpWebSocket(wsUrl) {
   } catch {
     // Fall back to built-in global WebSocket when external `ws` is not installed.
   }
-  return new WebSocket(wsUrl);
+  if (typeof globalThis.WebSocket === 'function') return new globalThis.WebSocket(wsUrl);
+  return new MinimalLoopbackWebSocket(wsUrl);
 }
 
 export function findLocalChromiumBinary() {
@@ -52,6 +54,11 @@ export function findLocalChromiumBinary() {
 }
 
 export async function startStaticDistServer(distDir) {
+  const sharedOrigin = process.env.STATIC_DIST_ORIGIN;
+  const mainDist = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist');
+  if (sharedOrigin && path.resolve(distDir) === mainDist) {
+    return { server: null, origin: sharedOrigin.replace(/\/+$/, ''), close: async () => {} };
+  }
   const server = http.createServer((req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0];
     const rel = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
@@ -159,7 +166,7 @@ class CdpSession {
   }
 
   close() {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.close();
+    if (this.ws && this.ws.readyState === 1) this.ws.close();
   }
 }
 

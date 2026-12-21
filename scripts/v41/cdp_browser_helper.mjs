@@ -6,6 +6,7 @@
 
 import { spawn } from 'node:child_process';
 import { removeBrowserProfile, startChromiumProcess } from './cdp_browser_harness.mjs';
+import { MinimalLoopbackWebSocket } from './cdp_minimal_ws.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -20,7 +21,8 @@ async function createCdpWebSocket(wsUrl) {
   } catch {
     // Fall back to built-in global WebSocket when external `ws` is not installed.
   }
-  return new WebSocket(wsUrl);
+  if (typeof globalThis.WebSocket === 'function') return new globalThis.WebSocket(wsUrl);
+  return new MinimalLoopbackWebSocket(wsUrl);
 }
 
 export function findChromiumBinary() {
@@ -61,6 +63,11 @@ export function getFreePort() {
 }
 
 export async function startVitePreviewServer(cwd, port) {
+  const sharedOrigin = process.env.STATIC_DIST_ORIGIN;
+  const mainRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+  if (sharedOrigin && path.resolve(cwd) === mainRoot) {
+    return { url: `${sharedOrigin.replace(/\/+$/, '')}/`, close: () => {} };
+  }
   const viteBin = path.join(cwd, 'node_modules', '.bin', 'vite');
   const child = spawn(viteBin, ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
     cwd, stdio: ['ignore', 'pipe', 'pipe'],

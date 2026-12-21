@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { launchChromiumBrowser, startStaticDistServer } from '../v41/cdp_browser_harness.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-for (const script of ['test_v42_07_targeted_loot.mjs', 'test_v42_08_material_economy_and_payment.mjs']) {
-  execFileSync(process.execPath, [`scripts/v42/${script}`], { cwd: root, stdio: 'inherit' });
+if (!process.argv.includes('--browser-only')) {
+  for (const script of ['test_v42_07_targeted_loot.mjs', 'test_v42_08_material_economy_and_payment.mjs']) {
+    execFileSync(process.execPath, [`scripts/v42/${script}`], { cwd: root, stdio: 'inherit' });
+  }
 }
 
 const server = await startStaticDistServer(`${root}dist`);

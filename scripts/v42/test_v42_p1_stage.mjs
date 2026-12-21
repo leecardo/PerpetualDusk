@@ -3,8 +3,20 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildSync } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import { getFreePort, launchChromiumCdp, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
-import { display } from './fixturesV42.ts';
+
+const _fixRes = buildSync({
+  entryPoints: [fileURLToPath(new URL('./fixturesV42.ts', import.meta.url))],
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  write: false,
+});
+const _fixMod = { exports: {} };
+new Function('module', 'exports', _fixRes.outputFiles[0].text)(_fixMod, _fixMod.exports);
+const { display } = _fixMod.exports;
 
 async function checkHeroesAndDruidFlip(s, ctx, heroes, check) {
   const raws = s.nanoBananaRaw, cache = s.imgCache;
