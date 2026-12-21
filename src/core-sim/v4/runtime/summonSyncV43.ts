@@ -41,6 +41,7 @@ export function computeHeroSummonMultipliersV43(world: SimBattleWorldV4): {
     {
       fcr: world.hero.globalFcrPct,
       ias: (world.hero.globalIasPct ?? 0) + (world.hero.mainHandLocalIasPct ?? 0),
+      deploySpeed: world.hero.deploySpeedPct ?? 0,
       weaponMass: world.hero.weaponMainPhys,
     },
   );

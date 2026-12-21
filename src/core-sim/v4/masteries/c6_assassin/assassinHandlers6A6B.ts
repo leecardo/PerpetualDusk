@@ -3,7 +3,7 @@
  * - 6A: L Hive Sentry Upkeep (maintains/reloads without cap_eviction death blast) vs R Synchronized Mine Detonation;
  *   `constructCapBonus` unlocks sentry cap (3 + bonus, max 9) and mine cap (5 + bonus, max 9)
  * - 6B: P Claw/Weapon 'W' builds up to 6 Phoenix Orbs; Q strictly uses Boot base 'K' with per-orb retention
- *   (<= 85% cap, STRICTLY guaranteeing >= 1 orb actually consumed every release!)
+ *   (<= 85% cap incl. `6b_t_ias_retain`, STRICTLY guaranteeing >= 1 orb actually consumed every release!)
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -13,6 +13,7 @@ import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export function resolveAssassinConstructCapLimitV43(world: SimBattleWorldV4, isMineR: boolean): number {
@@ -149,7 +150,11 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'Q') {
       const heldOrbs = world.hero.secondaryResource;
-      const retainProb = Math.min(0.85, (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012);
+      const retainBonus = Math.max(0, evaluateWorldSecondaryPassivesV43(world).chargeRetainBonus);
+      const retainProb = Math.min(
+        0.85,
+        (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012 + retainBonus,
+      );
       let retained = 0;
       let rng = world.rng;
       for (let i = 0; i < heldOrbs; i++) {

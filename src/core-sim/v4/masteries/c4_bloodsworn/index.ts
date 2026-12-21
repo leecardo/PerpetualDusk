@@ -74,7 +74,7 @@ export const C4_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c4_bloodsworn',
     label: '副专精·双刃狂舞',
     resonanceChoices: [{"choiceId":"4a_r_combo","label":"连续攻击","focusTags":["melee"]},{"choiceId":"4a_r_onhit","label":"命中利用","focusTags":["proc"]},{"choiceId":"4a_r_sustain","label":"战斗恢复","focusTags":["leech"]}],
-    transmutationChannels: [{"channelId":"4a_t_life_melee","label":"生命→近战点伤","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"flat_melee_phys","xMin":100,"xMax":3000,"slopePerPoint":0.008}],
+    transmutationChannels: [{"channelId":"4a_t_life_melee","label":"生命→近战点伤","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"flat_melee_phys","xMin":100,"xMax":3200,"slopePerPoint":0.0029}],
     inheritanceChoices: [{"choiceId":"4a_inh_combo","label":"连战技艺","milestones":[1,5,10,15]},{"choiceId":"4a_inh_dual_sync","label":"双持协同","milestones":[1,5,10,15]},{"choiceId":"4a_inh_rage_art","label":"怒气战法","milestones":[1,5,10,15],"grantsSecondResource":"warrior_rage"}],
   },
   {
@@ -82,7 +82,7 @@ export const C4_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c4_bloodsworn',
     label: '副专精·沸血狂战',
     resonanceChoices: [{"choiceId":"4b_r_bulk","label":"厚血承压","focusTags":["max_life"]},{"choiceId":"4b_r_regen","label":"持续恢复","focusTags":["leech","regen"]},{"choiceId":"4b_r_lowlife","label":"绝境抗压","focusTags":["low_life"]}],
-    transmutationChannels: [{"channelId":"4b_t_life_atk","label":"生命→指定攻击点伤","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"flat_atk_phys","xMin":100,"xMax":3000,"slopePerPoint":0.008},{"channelId":"4b_t_regen_mit","label":"恢复投资→承压减伤","kind":"attribute_transmute","inputStat":"perm_regen_invest","outputStat":"pressure_mitigation","xMin":0,"xMax":200,"slopePerPoint":0.005}],
+    transmutationChannels: [{"channelId":"4b_t_life_atk","label":"生命→指定攻击点伤","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"flat_atk_phys","xMin":100,"xMax":3200,"slopePerPoint":0.0029},{"channelId":"4b_t_regen_mit","label":"恢复投资→承压减伤","kind":"attribute_transmute","inputStat":"perm_regen_invest","outputStat":"pressure_mitigation","xMin":0,"xMax":220,"slopePerPoint":0.0072}],
     inheritanceChoices: [{"choiceId":"4b_inh_life_pay","label":"生命献力","milestones":[1,5,10,15]},{"choiceId":"4b_inh_combat_leech","label":"战斗汲取","milestones":[1,5,10,15]},{"choiceId":"4b_inh_last_stand","label":"绝境守势","milestones":[1,5,10,15]}],
   },
   {
@@ -90,7 +90,7 @@ export const C4_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c4_bloodsworn',
     label: '副专精·破军巨武',
     resonanceChoices: [{"choiceId":"4c_r_heavy","label":"重型攻击","focusTags":["slam"]},{"choiceId":"4c_r_breach","label":"破阵覆盖","focusTags":["aoe"]},{"choiceId":"4c_r_charge","label":"蓄势专注","focusTags":["heavy_charge"]}],
-    transmutationChannels: [{"channelId":"4c_t_str_slam","label":"力量→重击质量","kind":"attribute_transmute","inputStat":"perm_str","outputStat":"slam_quality","xMin":10,"xMax":500,"slopePerPoint":0.01},{"channelId":"4c_t_mass_wave","label":"武器质量→有限震荡","kind":"attribute_transmute","inputStat":"perm_weapon_mass","outputStat":"shockwave_quality","xMin":0,"xMax":250,"slopePerPoint":0.012}],
+    transmutationChannels: [{"channelId":"4c_t_str_slam","label":"力量→重击质量","kind":"attribute_transmute","inputStat":"perm_str","outputStat":"slam_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"4c_t_mass_wave","label":"武器质量→有限震荡","kind":"attribute_transmute","inputStat":"perm_weapon_mass","outputStat":"shockwave_quality","xMin":20,"xMax":320,"slopePerPoint":0.027}],
     inheritanceChoices: [{"choiceId":"4c_inh_heavy_strike","label":"重击技艺","milestones":[1,5,10,15]},{"choiceId":"4c_inh_charge_art","label":"蓄势战法","milestones":[1,5,10,15]},{"choiceId":"4c_inh_shockwave","label":"破阵震荡","milestones":[1,5,10,15]}],
   }
 ]);
@@ -100,7 +100,7 @@ export const C4_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<Clas
   classId: 'c4_bloodsworn',
   label: '血誓战士·本职精研',
   resonanceChoices: [{"choiceId":"exp4_r_weapon","label":"兵刃质量","focusTags":["attack"]},{"choiceId":"exp4_r_sustain","label":"战地恢复","focusTags":["leech"]},{"choiceId":"exp4_r_might","label":"破阵重威","focusTags":["slam"]}],
-  transmutationChannels: [{"channelId":"exp4_t_str_atk","label":"力量→武器专项点伤","kind":"attribute_transmute","inputStat":"perm_str","outputStat":"flat_melee_phys","xMin":10,"xMax":550,"slopePerPoint":0.01}],
+  transmutationChannels: [{"channelId":"exp4_t_str_atk","label":"力量→武器专项点伤","kind":"attribute_transmute","inputStat":"perm_str","outputStat":"flat_melee_phys","xMin":10,"xMax":550,"slopePerPoint":0.0205}],
   inheritanceChoices: [{"choiceId":"exp4_inh_tempo","label":"连战续航","milestones":[1,5,10,15]},{"choiceId":"exp4_inh_bloodline","label":"血线护持","milestones":[1,5,10,15]},{"choiceId":"exp4_inh_charge","label":"重击凝聚","milestones":[1,5,10,15]}],
   keystoneAdaptations: {"4A":{"adaptationId":"exp_4_4A","template":"Count","summary":"主副手交替交锋与旋风周期的连战怒气衔接"},"4B":{"adaptationId":"exp_4_4B","template":"ActualPaid","summary":"真实生命实付账单与安全线吸血恢复闭环"},"4C":{"adaptationId":"exp_4_4C","template":"Transform","summary":"战跃接敌与蓄势重击阶梯的节奏锁定"}},
 });

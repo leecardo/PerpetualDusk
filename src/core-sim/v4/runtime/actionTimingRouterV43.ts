@@ -16,8 +16,12 @@ import {
   computeCastFramesV4,
   computeDeployFramesV4,
 } from '../foundation/breakpoints.js';
+import { rollChanceV4 } from '../foundation/rng.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
-import { decorateActionWithDirectedKeystoneV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import {
+  decorateActionWithDirectedKeystoneV4,
+  evaluateWorldSecondaryPassivesV43,
+} from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
 import { createCommittedActionV4, type CreateActionParamsV4 } from './actionLifecycle.js';
@@ -74,6 +78,46 @@ export function resolveActionFramesByDomainV43(
     return computeDeployFramesV4(sk.baseFrames, heroSpeeds.deploySpeedPct ?? 0);
   }
   return sk.baseFrames;
+}
+
+/**
+ * Resolves effective skill cooldown frames after `3a_t_fcr_cdr` (`transmutedCooldownRecovery`, capped at 20%).
+ */
+export function resolveSkillCooldownFramesV43(w: SimBattleWorldV4, baseCooldownFrames: number): number {
+  if (baseCooldownFrames <= 0) return 0;
+  const cdr = Math.min(0.20, Math.max(0, evaluateWorldSecondaryPassivesV43(w).transmutedCooldownRecovery));
+  if (cdr <= 0) return baseCooldownFrames;
+  const floorFrames = Math.min(baseCooldownFrames, 4);
+  return Math.max(floorFrames, Math.round(baseCooldownFrames * (1 - cdr)));
+}
+
+/**
+ * Settles generic `*_spend` discrete charge consumption across non-6B primary masteries, applying
+ * `6b_t_ias_retain` (`chargeRetainBonus`) when active (<= 85% cap, strictly consuming >= 1 charge;
+ * zero RNG draws when `chargeRetainBonus === 0`).
+ */
+export function settleDefaultSecondaryResourceSpendV43(w: SimBattleWorldV4, heldBefore: number): void {
+  if (w.build.primaryMasteryId === '6B') return;
+  if (w.hero.secondaryResource === heldBefore) {
+    w.hero.secondaryResource = 0;
+  }
+  if (heldBefore <= 1 || w.hero.secondaryResourceMax > 12) return;
+  const consumed = heldBefore - w.hero.secondaryResource;
+  if (consumed <= 1) return;
+  const retainBonus = Math.min(0.85, Math.max(0, evaluateWorldSecondaryPassivesV43(w).chargeRetainBonus));
+  if (retainBonus <= 0) return;
+  let refunded = 0;
+  let rng = w.rng;
+  for (let i = 0; i < consumed; i++) {
+    const r = rollChanceV4(rng, 'triggerAndProc', retainBonus);
+    rng = r.streams;
+    if (r.hit) refunded += 1;
+  }
+  w.rng = rng;
+  if (refunded >= consumed) refunded = consumed - 1;
+  w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + refunded);
+  w.hero.lastConsumedOrbs = consumed - refunded;
+  w.hero.lastRetainedOrbs = refunded;
 }
 
 export function alignCustomizedActionFramesV43(

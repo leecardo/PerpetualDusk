@@ -1,3 +1,17 @@
+## [v4.3.0.4] - 2026-12-21（V4.3 Phase 1 批次 B 分片 .4：42 条副专精质变通道全域归一化与功能接线、副手双持职业/武器组限制及持盾预览高阶单手兵刃诊断修复版）
+
+- **全 42 条副专精与本职精研质变通道数值归一化与编译/运行时同源对齐（`V4.3-M06` / `III-01..02`）**：
+  - `secondaryResonanceAndTransmute.ts`（`buildPermStatSnapshotV43`）与 `buildCompiler.ts`（`compileBuildV4`）统一 `perm_*` 永久属性快照口径：`perm_command` 校准为 `40 + primaryPoints.U * 3 + commandPerm`（彻底消除 `2B`、`8A`、`8B` 等非纯召唤流派 `0%` 输入饥饿），`perm_deploy_speed` 升级为 `max(deployPerm + iasPerm, round(fcrPerm * 0.6))` 双源折算（彻底消除施法系混搭 `6A` 机关流派 `0%` 饥饿），编译器预览与战斗帧循环 `1:1` 严格一致。
+  - 归一化 `c1_elementalist/index.ts` 至 `c8_druid/index.ts` 全部 **42 条质变通道**（18 副专精 + 8 本职精研）的 `inputRange` 与 `slopePerPoint`：保持 `7a_t_pierce_chain` 斜率 `0.08`（`+2` 额外弹射），将 `7b_t_pierce_split` 斜率由 `0.09` 校准至 `1.7`，按千量级池缩比 `perm_max_mana` / `perm_max_life` / `perm_armor` 并提升四维属性、光环投入、武器质量、极速与统御通道斜率，确保 `Lv.99` 常规与重投档下 **0 条 `0%` 饥饿通道**、**0 条前 10 点提前撞顶 `+45%` 废点通道**（第 11～15 点全程有效递增）。
+- **3 条功能型质变通道帧循环真实接线与战中重召单位生命存续加成同步（`V4.3-M06` / `III-03`）**：
+  - `3a_t_fcr_cdr`（`transmutedCooldownRecovery`，上限 `20%` 冷却恢复）：接入 `actionTimingRouterV43.ts`（`resolveSkillCooldownFramesV43`）与 `frameStepper.ts`，真实缩短技能冷却写入帧数。
+  - `6b_t_ias_retain`（`chargeRetainBonus`，上限 `+15%` 充能保留，总保留硬顶 `<= 85%` 且单次至少消耗 `>= 1` 层充能）：同时接入 `assassinHandlers6A6B.ts`（`6B` 凤凰踢击）与跨职业离散充能消耗结算 `settleDefaultSecondaryResourceSpendV43`（未点出时零随机流推进，100% 保持既有确定性回放）。
+  - `8a_t_cmd_period`（`fieldPeriodSpeedBonus`，上限 `25%` 周期加速，下限 `8F`）：同时接入 `naturalCataclysm8A.ts`（`8A` 主专精冰风/地火驻场 `15F -> 11F`）与 `secondaryInheritanceRuntime.ts`（跨职业 `8a_inh_cataclysm` / `8a_inh_carrier_field` 自然灾变副职驻场 `20F -> 15F`）。
+  - `2a_t_life_unit` / `8c_t_life_survive`（`unitLifeSurvivalBonus`，上限 `+35%`）：在开场 `bootstrapSecondaryAndKeystoneWorldV4` 与战中每次重召骷髅/魔像/猎狼（`buildHeroSummonUnitV43`）全链路实时生效。
+- **实机试玩两项装备与双持规则修复**：
+  - **副手武器（`W`）双持职业授权、主副手武器组配对与旧存档无损兜底**：新增 `handOccupancyRulesV43.ts`，打通 `equipmentEligibility.ts`、`wearFixedPointV41.ts`、`loadoutCapsAndCarriersV43.ts`、`loadoutAggregatorV41.ts`、`equipmentEvaluationV41.ts`、`intentPlannerV41.ts`、`v41EquipCompareAndSmartWear.ts` 与 `v41MainInventoryController.ts`；严格限定仅 `血誓战士`（单手剑/斧/锤/匕首配单手近战主手）、`暮影刺客`（拳爪/匕首互配或双飞刀）与 `逐风游侠`（`7A` 双手弩、双飞刀或双飞斧）可在 `副手盾匣` 穿戴 `W` 兵刃；`元素法师`、`死灵法师`、`星界术士`、`圣辉骑士` 与 `荒野德鲁伊` 副手仅允许法器、盾牌或箭袋（拦截手动穿戴、「⚡ 一键换装」推荐及详情面板多余副手按钮）；对旧存档已穿戴非法副手兵刃的角色保持存档 SHA-256 哈希零破坏，自动将该副手标记为未生效（`offHandCarrier = null`，纸娃娃恢复单手态并提示原因）且不阻塞任何穿戴防具、卸下或入库操作。
+  - **持盾状态下预览未达等级/属性单手兵刃误报 `操作受阻 (BUILD_SPEC_ILLEGAL)` 修复**：修复 `intentPlannerV41.ts` 在干跑预演未达标单手剑/权杖（`mainHand` 进入 `disabledSlots`）且副手已装备生效盾牌/配对副手时，被下游编译器派生的 `UNARMED_SHIELD_UNAUTHORIZED` / `OFFHAND_DUAL_PAIR_MISMATCH` / `QUIVER_REQUIRES_BOW_OR_XBOW` 抢先拦截为 `BUILD_SPEC_ILLEGAL` 的问题，现统一准确显示 `× 未达属性要求（需Lv.XX / 差力量XX）`。
+
 ## [v4.3.0.3] - 2026-12-21（V4.3 Phase 1 批次 A 分片 .3：召唤四维与在场比例刷新、驻场物与 8A 风火双元素闭环、持续异常缩放及全局 UI 焦点守卫/圣杯圣典单双手统一收口版）
 
 - **召唤体系四维词缀、Domain-4 攻速断点、穿透继承与战中按比例实时刷新（`V4.3-M04` / `I-01`）**：

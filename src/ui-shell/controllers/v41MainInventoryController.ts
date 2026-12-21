@@ -11,6 +11,7 @@ import {
   BAG_CAPACITY_V41,
   STASH_CAPACITY_V41,
   ChronicleRuntime,
+  canClassEquipBaseInHeroSlotV43,
   compareMercSlotCandidateV41,
   computeSalvageYieldV41,
   isValuableRunewordBaseV41,
@@ -378,7 +379,7 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   const actions: string[] = [];
 
   if (location === 'bag' || location === 'stash') {
-    for (const hs of base?.allowedHeroSlots ?? []) {
+    for (const hs of (base?.allowedHeroSlots ?? []).filter((s) => base ? canClassEquipBaseInHeroSlotV43(base, s, sess.build) : true)) {
       actions.push(
         `<button type="button" data-v41-equip-hero="${escHtmlV41(item.itemUid)}" data-v41-slot="${escHtmlV41(hs)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hs])})</button>`,
       );

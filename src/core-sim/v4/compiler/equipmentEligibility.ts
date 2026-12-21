@@ -2,7 +2,8 @@
  * PerpetualDusk V4 · Gear Wear Requirements (Acyclic X_perm) & Action Base Loadout Eligibility
  */
 
-import type { BaseKindV4, Vec6 } from '../contracts/index.js';
+import type { BaseKindV4, ClassIdV4, Vec6 } from '../contracts/index.js';
+import { checkDualWieldWeaponPairErrorV43 } from '../itemization/handOccupancyRulesV43.js';
 import type { FourAttributesV4 } from '../progression/attributesAndCommand.js';
 
 export type WeaponCategoryV4 =
@@ -58,6 +59,7 @@ export interface EquipmentLoadoutV4 {
   readonly mainHand?: EquippedHandItemV4;
   readonly offHand?: EquippedHandItemV4;
   readonly boots?: EquippedBootsItemV4;
+  readonly primaryClassId?: ClassIdV4;
   readonly allowUnarmedMainWithShield?: boolean;
   readonly allowDualCrossbows?: boolean;
   readonly allowShapeshiftClawBody?: boolean;
@@ -146,22 +148,17 @@ export function validateLoadoutOccupancyV4(
   if (!mh && oh?.category === 'shield' && !loadout.allowUnarmedMainWithShield) {
     issues.push({ severity: 'illegal', slot: 'mainHand', code: 'UNARMED_SHIELD_UNAUTHORIZED', remediation: '空主手持盾需专项授权，请装备主手武器或启用空手持盾专项' });
   }
-  if (mh?.category === 'hand_crossbow' && oh?.category === 'hand_crossbow' && !loadout.allowDualCrossbows) {
-    issues.push({ severity: 'illegal', slot: 'offHand', code: 'DUAL_CROSSBOW_UNAUTHORIZED', remediation: '双持手弩需穿云箭术或相关专项授权' });
-  }
-  if (mh && oh && (THROWING_CATEGORIES.has(mh.category) || THROWING_CATEGORIES.has(oh.category))) {
-    if (oh.slotKind === 'weapon') {
-      const validTwinKnives = mh.category === 'throwing_knife' && oh.category === 'throwing_knife';
-      const validTwinAxes = mh.category === 'throwing_axe' && oh.category === 'throwing_axe';
-      if (!validTwinKnives && !validTwinAxes) {
-        issues.push({
-          severity: 'illegal',
-          slot: 'offHand',
-          code: 'ILLEGAL_DUAL_THROWING_PAIR',
-          remediation: '投掷双持仅允许同类双飞刀或同类双飞斧，禁止双投枪或异类投掷混持',
-        });
-      }
-    }
+  const dwErr = checkDualWieldWeaponPairErrorV43({
+    mhCategory: mh?.category,
+    mhIsWeapon: Boolean(mh && mh.slotKind === 'weapon' && mh.category !== 'wand' && mh.category !== 'staff'),
+    mhTwoHanded: mhIs2H,
+    ohCategory: oh?.category,
+    ohIsWeapon: Boolean(oh && oh.slotKind === 'weapon' && oh.category !== 'wand' && oh.category !== 'staff'),
+    primaryClassId: loadout.primaryClassId,
+    allowDualCrossbows: loadout.allowDualCrossbows,
+  });
+  if (dwErr) {
+    issues.push({ severity: 'illegal', slot: 'offHand', code: dwErr.code, remediation: dwErr.message });
   }
   return issues;
 }

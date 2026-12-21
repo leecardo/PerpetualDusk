@@ -58,7 +58,7 @@ export const C7_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c7_ranger',
     label: '副专精·穿云箭术',
     resonanceChoices: [{"choiceId":"7a_r_precision","label":"精准打击","focusTags":["ranged","crit"]},{"choiceId":"7a_r_cover","label":"远程覆盖","focusTags":["projectile"]},{"choiceId":"7a_r_mobility","label":"追猎机动","focusTags":["movement"]}],
-    transmutationChannels: [{"channelId":"7a_t_pierce_chain","label":"穿刺→有限连锁加成","kind":"attribute_transmute","inputStat":"perm_pierce_count","outputStat":"limited_chain_bonus","xMin":0,"xMax":6,"slopePerPoint":0.08},{"channelId":"7a_t_dex_precision","label":"敏捷→精准攻击质量","kind":"attribute_transmute","inputStat":"perm_dex","outputStat":"precision_atk_quality","xMin":10,"xMax":500,"slopePerPoint":0.01}],
+    transmutationChannels: [{"channelId":"7a_t_pierce_chain","label":"穿刺→有限连锁加成","kind":"attribute_transmute","inputStat":"perm_pierce_count","outputStat":"limited_chain_bonus","xMin":0,"xMax":6,"slopePerPoint":0.08},{"channelId":"7a_t_dex_precision","label":"敏捷→精准攻击质量","kind":"attribute_transmute","inputStat":"perm_dex","outputStat":"precision_atk_quality","xMin":10,"xMax":520,"slopePerPoint":0.02}],
     inheritanceChoices: [{"choiceId":"7a_inh_prey_mark","label":"猎物印记","milestones":[1,5,10,15]},{"choiceId":"7a_inh_aim_art","label":"瞄准战法","milestones":[1,5,10,15],"grantsSecondResource":"ranger_aim"},{"choiceId":"7a_inh_skirmish_step","label":"游击步法","milestones":[1,5,10,15],"replacesSlot":"T"}],
   },
   {
@@ -66,7 +66,7 @@ export const C7_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c7_ranger',
     label: '副专精·裂变投掷',
     resonanceChoices: [{"choiceId":"7b_r_pierce","label":"贯穿路径","focusTags":["pierce"]},{"choiceId":"7b_r_split","label":"派生覆盖","focusTags":["split","chain"]},{"choiceId":"7b_r_return","label":"折返回程","focusTags":["return_proj"]}],
-    transmutationChannels: [{"channelId":"7b_t_pierce_split","label":"穿刺→分裂子弹质量","kind":"attribute_transmute","inputStat":"perm_pierce_count","outputStat":"split_child_quality","xMin":0,"xMax":6,"slopePerPoint":0.09}],
+    transmutationChannels: [{"channelId":"7b_t_pierce_split","label":"穿刺→分裂子弹质量","kind":"attribute_transmute","inputStat":"perm_pierce_count","outputStat":"split_child_quality","xMin":0,"xMax":6,"slopePerPoint":1.7}],
     inheritanceChoices: [{"choiceId":"7b_inh_ballistic_mod","label":"弹道改造","milestones":[1,5,10,15]},{"choiceId":"7b_inh_return_art","label":"折返技艺","milestones":[1,5,10,15]},{"choiceId":"7b_inh_throw_skill","label":"有限投掷战技","milestones":[1,5,10,15],"replacesSlot":"T"}],
   }
 ]);
@@ -76,7 +76,7 @@ export const C7_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<Clas
   classId: 'c7_ranger',
   label: '逐风游侠·本职精研',
   resonanceChoices: [{"choiceId":"exp7_r_aim","label":"神射精准","focusTags":["ranged"]},{"choiceId":"exp7_r_path","label":"弹道派生","focusTags":["projectile"]},{"choiceId":"exp7_r_hunt","label":"追猎专精","focusTags":["mark"]}],
-  transmutationChannels: [{"channelId":"exp7_t_dex_ranged","label":"敏捷→远程与弹道质量","kind":"attribute_transmute","inputStat":"perm_dex","outputStat":"precision_atk_quality","xMin":10,"xMax":520,"slopePerPoint":0.011}],
+  transmutationChannels: [{"channelId":"exp7_t_dex_ranged","label":"敏捷→远程与弹道质量","kind":"attribute_transmute","inputStat":"perm_dex","outputStat":"precision_atk_quality","xMin":10,"xMax":550,"slopePerPoint":0.0205}],
   inheritanceChoices: [{"choiceId":"exp7_inh_snipe","label":"聚瞄窗口","milestones":[1,5,10,15]},{"choiceId":"exp7_inh_return","label":"回锋掌控","milestones":[1,5,10,15]},{"choiceId":"exp7_inh_mark","label":"猎印锁定","milestones":[1,5,10,15]}],
   keystoneAdaptations: {"7A":{"adaptationId":"exp_7_7A","template":"Count","summary":"猎物印记与瞄准射击窗口的集中收束"},"7B":{"adaptationId":"exp_7_7B","template":"Cooldown","summary":"去程建态、回程兑现与接斧回收的三段路径节律"}},
 });

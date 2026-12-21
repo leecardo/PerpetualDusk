@@ -23,6 +23,10 @@ import { compileBuildV4, type CompiledBuildPlanV4 } from '../compiler/buildCompi
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { createRngStreamsV4 } from '../foundation/rng.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
+import {
+  isDisabledHandInducedIllegalDiagV43,
+  shouldSmartUnloadCounterpartHandV43,
+} from './handOccupancyRulesV43.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import {
@@ -181,6 +185,7 @@ export function evaluateSessionCompilationV41(session: V41SessionState, catalog:
   const hardErrors = validateLoadoutHardConstraintsV41({
     heroLevel: session.build.level, equippedBySlot: session.equippedBySlot,
     mercEquippedBySlot: session.mercEquippedBySlot, relicSatchel: session.relicSatchel, catalog,
+    primaryClassId: session.build.primaryClassId,
     allowUnarmedShield: session.build.primaryMasteryId === '5B',
     allowDualCrossbows: session.build.primaryMasteryId === '7A',
   });
@@ -305,16 +310,8 @@ function applyIntentToClonedSession(
     if (intent.smartSwap && mainHand && offHand && (intent.targetSlot === 'mainHand' || intent.targetSlot === 'offHand')) {
       const mh = catalog.getBaseById(mainHand.baseId);
       const oh = catalog.getBaseById(offHand.baseId);
-      const compatible = (mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh?.category === 'quiver';
-      const throwSet = new Set(['javelin', 'throwing_knife', 'throwing_axe']);
-      const badThrow = Boolean(
-        mh && oh && oh.actionBaseKind === 'W' && (throwSet.has(mh.category) || throwSet.has(oh.category)) &&
-        !(mh.category === 'throwing_knife' && oh.category === 'throwing_knife') &&
-        !(mh.category === 'throwing_axe' && oh.category === 'throwing_axe'),
-      );
-      if ((mh?.twoHanded && !compatible) || badThrow) {
+      if (shouldSmartUnloadCounterpartHandV43({ targetSlot: intent.targetSlot, mhBase: mh, ohBase: oh, build: cur.build })) {
         const extra = intent.targetSlot === 'mainHand' ? 'offHand' : 'mainHand';
-        // Non-5B masteries cannot hold a shield unarmed; preserve mainHand so validation reports TWO_HAND_OFFHAND_CONFLICT.
         const wouldLeaveUnarmedShield =
           extra === 'mainHand' && oh?.actionBaseKind === 'B' && cur.build.primaryMasteryId !== '5B';
         if (!wouldLeaveUnarmedShield) {
@@ -385,11 +382,18 @@ export function planIntentV41(
   if (!applied.next) return makeRejectedPlan(applied.errorCode ?? 'INTENT_REJECTED', [], beforeEval, true);
 
   const afterEval = evaluateSessionCompilationV41(applied.next, catalog);
-  if (afterEval.hardErrors.length > 0) {
-    return makeRejectedPlan(afterEval.hardErrors[0].code, afterEval.hardErrors, afterEval, false);
+  const preLegacyOffHand = !(intent.kind === 'equip_hero_item' && intent.targetSlot === 'offHand') &&
+    current.equippedBySlot.offHand?.itemUid === applied.next.equippedBySlot.offHand?.itemUid &&
+    beforeEval.hardErrors.some((e) => e.slotOrField === 'offHand' && (e.code === 'OFFHAND_WEAPON_CLASS_FORBIDDEN' || e.code === 'OFFHAND_DUAL_PAIR_MISMATCH'));
+  const effHardErrors = preLegacyOffHand
+    ? afterEval.hardErrors.filter((e) => !(e.slotOrField === 'offHand' && (e.code === 'OFFHAND_WEAPON_CLASS_FORBIDDEN' || e.code === 'OFFHAND_DUAL_PAIR_MISMATCH')))
+    : afterEval.hardErrors;
+  if (effHardErrors.length > 0) {
+    return makeRejectedPlan(effHardErrors[0].code, effHardErrors, afterEval, false);
   }
+  const disabledHeroSlots = afterEval.compiledLoadout.heroWear.disabledSlots;
   const buildSchemaIllegal = afterEval.compiledBuild.diagnostics.some(
-    (d) => d.severity === 'illegal' && d.code !== 'DISABLED_UNMET_REQ',
+    (d) => d.severity === 'illegal' && !isDisabledHandInducedIllegalDiagV43(d.code, applied.next!.equippedBySlot, disabledHeroSlots),
   );
   if (buildSchemaIllegal) return makeRejectedPlan('BUILD_SPEC_ILLEGAL', [], afterEval, false);
 

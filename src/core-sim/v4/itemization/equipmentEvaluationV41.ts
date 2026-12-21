@@ -1,5 +1,5 @@
 /** Read-only, build-aware equipment comparison using the shared wear and combat math. */
-import type { EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
+import type { CharacterBuildSpecV4, EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/actionBases.js';
@@ -7,6 +7,7 @@ import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { computeDeployFramesV4 } from '../foundation/breakpoints.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { canClassEquipBaseInHeroSlotV43, shouldSmartUnloadCounterpartHandV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
@@ -30,21 +31,17 @@ export interface EquipmentEvaluationV41 {
 export function simulateEquipmentSwapV41(
   equipped: V41SessionState['equippedBySlot'], item: EquipmentInstanceV41, slot: HeroEquipSlotV41,
   catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41,
+  build?: Pick<CharacterBuildSpecV4, 'primaryClassId' | 'primaryMasteryId'>,
 ): { nextEquipped: Partial<Record<HeroEquipSlotV41, EquipmentInstanceV41>>; displacedExtraSlot: HeroEquipSlotV41 | null } {
   const nextEquipped = { ...equipped, [slot]: item };
   let displacedExtraSlot: HeroEquipSlotV41 | null = null;
-  const mh = nextEquipped.mainHand && catalog.getBaseById(nextEquipped.mainHand.baseId);
-  const oh = nextEquipped.offHand && catalog.getBaseById(nextEquipped.offHand.baseId);
-  const quiverPair = (mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh?.category === 'quiver';
-  const throwSet = new Set(['javelin', 'throwing_knife', 'throwing_axe']);
-  const badThrow = Boolean(
-    mh && oh && oh.actionBaseKind === 'W' && (throwSet.has(mh.category) || throwSet.has(oh.category)) &&
-    !(mh.category === 'throwing_knife' && oh.category === 'throwing_knife') &&
-    !(mh.category === 'throwing_axe' && oh.category === 'throwing_axe'),
-  );
-  if ((mh?.twoHanded && oh && !quiverPair) || badThrow) {
-    displacedExtraSlot = slot === 'offHand' ? 'mainHand' : 'offHand';
-    delete nextEquipped[displacedExtraSlot];
+  if (slot === 'mainHand' || slot === 'offHand') {
+    const mh = nextEquipped.mainHand && catalog.getBaseById(nextEquipped.mainHand.baseId);
+    const oh = nextEquipped.offHand && catalog.getBaseById(nextEquipped.offHand.baseId);
+    if (shouldSmartUnloadCounterpartHandV43({ targetSlot: slot, mhBase: mh, ohBase: oh, build })) {
+      displacedExtraSlot = slot === 'offHand' ? 'mainHand' : 'offHand';
+      delete nextEquipped[displacedExtraSlot];
+    }
   }
   return { nextEquipped, displacedExtraSlot };
 }
@@ -139,10 +136,13 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
     if (cached) return cached;
     let best: EquipmentEvaluationV41 = { wearable: false, upgrade: false, collectible: isEquipmentCollectibleV41(item),
       bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0 };
-    for (const slot of catalog.getBaseById(item.baseId)?.allowedHeroSlots ?? []) {
-      const { nextEquipped, displacedExtraSlot } = simulateEquipmentSwapV41(session.equippedBySlot, item, slot, catalog);
+    const base = catalog.getBaseById(item.baseId);
+    for (const slot of base?.allowedHeroSlots ?? []) {
+      if (base && !canClassEquipBaseInHeroSlotV43(base, slot, session.build)) continue;
+      const { nextEquipped, displacedExtraSlot } = simulateEquipmentSwapV41(session.equippedBySlot, item, slot, catalog, session.build);
       const errors = validateLoadoutHardConstraintsV41({ heroLevel: session.build.level, equippedBySlot: nextEquipped,
         mercEquippedBySlot: session.mercEquippedBySlot, relicSatchel: session.relicSatchel, catalog,
+        primaryClassId: session.build.primaryClassId,
         allowUnarmedShield: session.build.primaryMasteryId === '5B', allowDualCrossbows: session.build.primaryMasteryId === '7A' });
       if (errors.length) continue;
       const snap = compileLoadoutToBattleWorldV4({ ...session, equippedBySlot: nextEquipped, catalog });

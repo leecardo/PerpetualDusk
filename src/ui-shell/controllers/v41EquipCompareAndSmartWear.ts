@@ -6,6 +6,7 @@
 import {
   ALL_90_ITEM_BASES_V41,
   BAG_CAPACITY_V41,
+  canClassEquipBaseInHeroSlotV43,
   compareMercSlotCandidateV41,
   computeItemEffectiveReqsAndPermV41,
   createEquipmentEvaluatorV41,
@@ -62,6 +63,10 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   UNARMED_SHIELD_UNAUTHORIZED: '当前流派不支持空主手单持盾牌，请先在主手装备单手武器',
   DUAL_CROSSBOW_UNAUTHORIZED: '仅逐风游侠「穿云箭术」流派支持双持手弩',
   ILLEGAL_DUAL_THROWING_PAIR: '双持投掷武器须为同类型双飞刀或双飞斧',
+  OFFHAND_WEAPON_CLASS_FORBIDDEN: '当前职业不支持副手双持该类兵刃，副手请穿戴法器、盾牌或箭袋',
+  OFFHAND_DUAL_PAIR_MISMATCH: '副手双持兵刃需主手同时装备同体系单手武器（不可空主手或配法杖双持）',
+  WRONG_EQUIP_SLOT: '该装备不可穿戴于目标槽位',
+  BUILD_SPEC_ILLEGAL: '当前专精或技能构筑配置不合法',
   DUPLICATE_UNIQUE_FACET_FAMILY: '同系独特彩虹刻面宝珠全身限嵌 1 颗',
   ITEM_LOCKED: '该装备处于 🔒 锁定保护状态，请先解锁后再拆解',
   SOCKETED_ITEM_REQUIRES_CONFIRM: '该装备孔内含有宝石/符文/宝珠，请先前往祭坛无损清孔 (W06)',
@@ -118,6 +123,10 @@ export function describeHeroEquipBlockReasonZhV41(
   }
   const candDiag = plan.compiledLoadout.heroWear.bySlot[targetSlot];
   if (candDiag?.status === 'disabled_unmet_req') {
+    if (candDiag.customReasonZh) {
+      const clean = candDiag.customReasonZh.replace(/^未生效：/, '');
+      return { message: clean, badge: `不可穿戴：${clean}` };
+    }
     const reasons: string[] = [];
     const shortParts: string[] = [];
     if (candDiag.missingLevel > 0) {
@@ -275,7 +284,9 @@ export function renderEquippedComparisonHtmlV41(params: {
 
   if (base.allowedHeroSlots.length === 0) return '';
   const beforeSnap = v41.getCompiledLoadout();
-  const slotsToShow = compact ? [base.allowedHeroSlots[0]] : base.allowedHeroSlots;
+  const classLegalSlots = base.allowedHeroSlots.filter((s) => canClassEquipBaseInHeroSlotV43(base, s, sess.build));
+  const candidateSlots = classLegalSlots.length > 0 ? classLegalSlots : [base.allowedHeroSlots[0]];
+  const slotsToShow = compact ? [candidateSlots[0]] : candidateSlots;
 
   let firstBlockReason: string | null = null;
   const rowsHtml = slotsToShow.map((slot) => {
@@ -293,11 +304,15 @@ export function renderEquippedComparisonHtmlV41(params: {
     const isUnmet = slotDiag?.status === 'disabled_unmet_req';
     const unmetParts: string[] = [];
     if (isUnmet && slotDiag) {
-      if (slotDiag.missingLevel > 0) unmetParts.push(`差等级 ${slotDiag.missingLevel} (需Lv.${slotDiag.effectiveReqLevel})`);
-      if (slotDiag.missingStats.str > 0) unmetParts.push(`差力量 ${slotDiag.missingStats.str}`);
-      if (slotDiag.missingStats.dex > 0) unmetParts.push(`差敏捷 ${slotDiag.missingStats.dex}`);
-      if (slotDiag.missingStats.vit > 0) unmetParts.push(`差体力 ${slotDiag.missingStats.vit}`);
-      if (slotDiag.missingStats.ene > 0) unmetParts.push(`差精力 ${slotDiag.missingStats.ene}`);
+      if (slotDiag.customReasonZh) {
+        unmetParts.push(slotDiag.customReasonZh.replace(/^未生效：/, ''));
+      } else {
+        if (slotDiag.missingLevel > 0) unmetParts.push(`差等级 ${slotDiag.missingLevel} (需Lv.${slotDiag.effectiveReqLevel})`);
+        if (slotDiag.missingStats.str > 0) unmetParts.push(`差力量 ${slotDiag.missingStats.str}`);
+        if (slotDiag.missingStats.dex > 0) unmetParts.push(`差敏捷 ${slotDiag.missingStats.dex}`);
+        if (slotDiag.missingStats.vit > 0) unmetParts.push(`差体力 ${slotDiag.missingStats.vit}`);
+        if (slotDiag.missingStats.ene > 0) unmetParts.push(`差精力 ${slotDiag.missingStats.ene}`);
+      }
     }
 
     const extraDisplacedItem = displacedExtraSlot ? sess.equippedBySlot[displacedExtraSlot] : undefined;

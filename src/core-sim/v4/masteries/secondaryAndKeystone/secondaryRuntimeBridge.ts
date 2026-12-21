@@ -7,7 +7,10 @@ import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
 import type { FrameResourceLockTableV4 } from '../../runtime/contentionLock.js';
-import { computeHeroSummonMultipliersV43 } from '../../runtime/summonSyncV43.js';
+import {
+  computeHeroSummonMultipliersV43,
+  syncActiveCompanionStatsOnLoadoutChangeV43,
+} from '../../runtime/summonSyncV43.js';
 import {
   applyDirectedKeystoneOnActionV4,
   resolveActiveKeystoneConfigV4,
@@ -23,19 +26,31 @@ import {
   type EvaluatedSecondaryPassiveBonusesV4,
 } from './secondaryResonanceAndTransmute.js';
 
+export function evaluateWorldSecondaryPassivesV43(world: SimBattleWorldV4): EvaluatedSecondaryPassiveBonusesV4 {
+  const permArmor = Math.max(world.hero.liveArmor || 0, 360 + Math.max(0, world.build.level - 1) * 14);
+  const cmdPerm =
+    typeof world.hero.commandPerm === 'number' && Number.isFinite(world.hero.commandPerm)
+      ? Math.max(0, world.hero.commandPerm)
+      : Math.max(0, (world.hero.summonCap - 6) * 20);
+  return evaluateSecondaryResonanceAndTransmuteV4(
+    world.build,
+    cmdPerm,
+    permArmor,
+    {
+      fcr: world.hero.globalFcrPct,
+      ias: (world.hero.globalIasPct ?? 0) + (world.hero.mainHandLocalIasPct ?? 0),
+      deploySpeed: world.hero.deploySpeedPct ?? 0,
+      weaponMass: world.hero.weaponMainPhys,
+    },
+  );
+}
+
 export function bootstrapSecondaryAndKeystoneWorldV4(
   world: SimBattleWorldV4,
   hasMercenaryRecruited = true,
 ): EvaluatedSecondaryPassiveBonusesV4 {
   const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
-  const permArmor = 360 + Math.max(0, world.build.level - 1) * 14;
-  const cmdPerm = world.hero.commandPerm ?? Math.max(0, (world.hero.summonCap - 6) * 20);
-  const passives = evaluateSecondaryResonanceAndTransmuteV4(
-    world.build,
-    cmdPerm,
-    permArmor,
-    { fcr: world.hero.globalFcrPct, ias: world.hero.globalIasPct, weaponMass: world.hero.weaponMainPhys },
-  );
+  const passives = evaluateWorldSecondaryPassivesV43(world);
 
   world.hero.manaRegenPerSec += passives.resonanceManaRegenFlat;
   computeHeroSummonMultipliersV43(world);
@@ -64,6 +79,9 @@ export function bootstrapSecondaryAndKeystoneWorldV4(
       return { ...u, maxLife: nextMax, life: nextMax };
     });
   }
+  if (world.companions.some((u) => u.category === 'Beast' || u.category === 'Undead')) {
+    syncActiveCompanionStatsOnLoadoutChangeV43(world);
+  }
   sync7Plus8SingleWolfEntityV4(world, pools);
   return passives;
 }
@@ -86,14 +104,7 @@ export function decorateActionWithDirectedKeystoneV4(
   events: CombatEventV4[],
 ): CreateActionParamsV4 {
   const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
-  const permArmor = 360 + Math.max(0, world.build.level - 1) * 14;
-  const cmdPerm = world.hero.commandPerm ?? Math.max(0, (world.hero.summonCap - 6) * 20);
-  const passives = evaluateSecondaryResonanceAndTransmuteV4(
-    world.build,
-    cmdPerm,
-    permArmor,
-    { fcr: world.hero.globalFcrPct, ias: world.hero.globalIasPct, weaponMass: world.hero.weaponMainPhys },
-  );
+  const passives = evaluateWorldSecondaryPassivesV43(world);
   const boostedDraft: CreateActionParamsV4 = {
     ...draft,
     limitedChainBonus: passives.limitedChainBonus,

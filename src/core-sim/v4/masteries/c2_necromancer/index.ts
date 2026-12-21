@@ -58,7 +58,7 @@ export const C2_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c2_necromancer',
     label: '副专精·亡灵统御',
     resonanceChoices: [{"choiceId":"2a_r_off","label":"单位进攻","focusTags":["summon"]},{"choiceId":"2a_r_guard","label":"单位守护","focusTags":["summon_life"]},{"choiceId":"2a_r_sync","label":"主从协同","focusTags":["command"]}],
-    transmutationChannels: [{"channelId":"2a_t_cmd_ias","label":"统御→单位攻速质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":240,"slopePerPoint":0.015},{"channelId":"2a_t_life_unit","label":"生命→单位生存","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"unit_life_survive","xMin":100,"xMax":2500,"slopePerPoint":0.006}],
+    transmutationChannels: [{"channelId":"2a_t_cmd_ias","label":"统御→单位攻速质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":300,"slopePerPoint":0.026},{"channelId":"2a_t_life_unit","label":"生命→单位生存","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"unit_life_survive","xMin":100,"xMax":3200,"slopePerPoint":0.0009}],
     inheritanceChoices: [{"choiceId":"2a_inh_undead","label":"有限亡灵","milestones":[1,5,10,15]},{"choiceId":"2a_inh_bone_ward","label":"骨卫护身","milestones":[1,5,10,15]},{"choiceId":"2a_inh_bone_salvage","label":"骨材回收","milestones":[1,5,10,15],"grantsSecondResource":"bone_stock"}],
   },
   {
@@ -66,7 +66,7 @@ export const C2_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c2_necromancer',
     label: '副专精·瘟疫遗骸',
     resonanceChoices: [{"choiceId":"2b_r_dot","label":"持续毒素","focusTags":["poison","dot"]},{"choiceId":"2b_r_consume","label":"异常兑现","focusTags":["ailment_consume"]},{"choiceId":"2b_r_ce","label":"遗骸爆破","focusTags":["corpse_consume"]}],
-    transmutationChannels: [{"channelId":"2b_t_phys_to_poison","label":"物理转毒","kind":"stage3_conversion","fromElement":"phys","toElement":"poison","maxConversionAt15":0.6},{"channelId":"2b_t_ene_poison","label":"能量→施毒质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"poison_quality","xMin":10,"xMax":400,"slopePerPoint":0.01},{"channelId":"2b_t_cmd_poison","label":"统御→施毒质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"poison_quality","xMin":0,"xMax":240,"slopePerPoint":0.012}],
+    transmutationChannels: [{"channelId":"2b_t_phys_to_poison","label":"物理转毒","kind":"stage3_conversion","fromElement":"phys","toElement":"poison","maxConversionAt15":0.6},{"channelId":"2b_t_ene_poison","label":"能量→施毒质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"poison_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"2b_t_cmd_poison","label":"统御→施毒质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"poison_quality","xMin":0,"xMax":300,"slopePerPoint":0.026}],
     inheritanceChoices: [{"choiceId":"2b_inh_venom","label":"瘟毒附着","milestones":[1,5,10,15]},{"choiceId":"2b_inh_corpse_explosion","label":"遗骸爆破","milestones":[1,5,10,15]},{"choiceId":"2b_inh_toxin_extract","label":"毒素萃取","milestones":[1,5,10,15]}],
   }
 ]);
@@ -76,7 +76,7 @@ export const C2_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<Clas
   classId: 'c2_necromancer',
   label: '死灵法师·本职精研',
   resonanceChoices: [{"choiceId":"exp2_r_survive","label":"亡灵存续","focusTags":["summon"]},{"choiceId":"exp2_r_toxin","label":"疫毒侵蚀","focusTags":["poison"]},{"choiceId":"exp2_r_salvage","label":"残骸利用","focusTags":["bone"]}],
-  transmutationChannels: [{"channelId":"exp2_t_cmd_toxin","label":"统御→死灵专项质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":260,"slopePerPoint":0.014}],
+  transmutationChannels: [{"channelId":"exp2_t_cmd_toxin","label":"统御→死灵专项质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":310,"slopePerPoint":0.027}],
   inheritanceChoices: [{"choiceId":"exp2_inh_reinforce","label":"紧急续编","milestones":[1,5,10,15]},{"choiceId":"exp2_inh_plague","label":"深层疫毒","milestones":[1,5,10,15]},{"choiceId":"exp2_inh_corpse","label":"定量造尸","milestones":[1,5,10,15]}],
   keystoneAdaptations: {"2A":{"adaptationId":"exp_2_2A","template":"Unit","summary":"军团续编与精锐魔像修补的骨材调度联动"},"2B":{"adaptationId":"exp_2_2B","template":"Cooldown","summary":"维毒深度与人造尸周期的内部双循环"}},
 });

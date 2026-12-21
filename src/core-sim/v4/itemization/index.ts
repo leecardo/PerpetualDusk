@@ -24,6 +24,7 @@ export * from './economyArbitrageAuditV41.js';
 export * from './lootPipelineV41.js';
 export * from './targetedLootResolverV42.js';
 export * from './normalAcquisitionV41.js';
+export * from './handOccupancyRulesV43.js';
 export * from './wearFixedPointV41.js';
 export * from './loadoutConservationV41.js';
 export * from './loadoutAggregatorV41.js';

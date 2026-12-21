@@ -58,7 +58,7 @@ export const C5_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c5_paladin',
     label: '副专精·神圣祝锤',
     resonanceChoices: [{"choiceId":"5a_r_hammer","label":"祝锤输出","focusTags":["hammer_orbit"]},{"choiceId":"5a_r_sanctum","label":"持续布阵","focusTags":["holy","area"]},{"choiceId":"5a_r_aura","label":"祝福效率","focusTags":["aura"]}],
-    transmutationChannels: [{"channelId":"5a_t_aura_magic","label":"光环投资→法术魔法点伤","kind":"attribute_transmute","inputStat":"perm_aura_invest","outputStat":"flat_spell_magic","xMin":0,"xMax":150,"slopePerPoint":0.02}],
+    transmutationChannels: [{"channelId":"5a_t_aura_magic","label":"光环投资→法术魔法点伤","kind":"attribute_transmute","inputStat":"perm_aura_invest","outputStat":"flat_spell_magic","xMin":0,"xMax":150,"slopePerPoint":0.06}],
     inheritanceChoices: [{"choiceId":"5a_inh_hammers","label":"有限祝锤","milestones":[1,5,10,15]},{"choiceId":"5a_inh_blessing","label":"战斗祝福","milestones":[1,5,10,15]},{"choiceId":"5a_inh_sanctum","label":"圣域守护","milestones":[1,5,10,15]}],
   },
   {
@@ -66,7 +66,7 @@ export const C5_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c5_paladin',
     label: '副专精·圣盾裁决',
     resonanceChoices: [{"choiceId":"5b_r_bastion","label":"坚壁护甲","focusTags":["armor","block"]},{"choiceId":"5b_r_counter","label":"真实反制","focusTags":["thorns"]},{"choiceId":"5b_r_aegis","label":"圣盾守护","focusTags":["defense"]}],
-    transmutationChannels: [{"channelId":"5b_t_armor_thorns","label":"护甲→反伤基数","kind":"attribute_transmute","inputStat":"perm_armor","outputStat":"thorns_base","xMin":50,"xMax":4000,"slopePerPoint":0.01},{"channelId":"5b_t_armor_shield_atk","label":"护甲→指定盾攻点伤","kind":"attribute_transmute","inputStat":"perm_armor","outputStat":"flat_shield_atk","xMin":50,"xMax":4000,"slopePerPoint":0.008}],
+    transmutationChannels: [{"channelId":"5b_t_armor_thorns","label":"护甲→反伤基数","kind":"attribute_transmute","inputStat":"perm_armor","outputStat":"thorns_base","xMin":50,"xMax":4200,"slopePerPoint":0.0024},{"channelId":"5b_t_armor_shield_atk","label":"护甲→指定盾攻点伤","kind":"attribute_transmute","inputStat":"perm_armor","outputStat":"flat_shield_atk","xMin":50,"xMax":4200,"slopePerPoint":0.0023}],
     inheritanceChoices: [{"choiceId":"5b_inh_shield_art","label":"盾牌战技","milestones":[1,5,10,15],"replacesSlot":"T"},{"choiceId":"5b_inh_bastion","label":"坚壁守护","milestones":[1,5,10,15]},{"choiceId":"5b_inh_thorns_active","label":"荆棘反制","milestones":[1,5,10,15]}],
   }
 ]);
@@ -76,7 +76,7 @@ export const C5_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<Clas
   classId: 'c5_paladin',
   label: '圣辉骑士·本职精研',
   resonanceChoices: [{"choiceId":"exp5_r_aura","label":"祝福统合","focusTags":["aura"]},{"choiceId":"exp5_r_aegis","label":"圣盾壁垒","focusTags":["block"]},{"choiceId":"exp5_r_holy","label":"圣光审断","focusTags":["holy"]}],
-  transmutationChannels: [{"channelId":"exp5_t_armor_holy","label":"护甲→神圣打击附加","kind":"attribute_transmute","inputStat":"perm_armor","outputStat":"flat_shield_atk","xMin":50,"xMax":4500,"slopePerPoint":0.009}],
+  transmutationChannels: [{"channelId":"exp5_t_armor_holy","label":"护甲→神圣打击附加","kind":"attribute_transmute","inputStat":"perm_armor","outputStat":"flat_shield_atk","xMin":50,"xMax":4500,"slopePerPoint":0.0024}],
   inheritanceChoices: [{"choiceId":"exp5_inh_array","label":"久驻锤阵","milestones":[1,5,10,15]},{"choiceId":"exp5_inh_verdict","label":"主动裁决","milestones":[1,5,10,15]},{"choiceId":"exp5_inh_vow","label":"守护誓约","milestones":[1,5,10,15]}],
   keystoneAdaptations: {"5A":{"adaptationId":"exp_5_5A","template":"Upkeep","summary":"光环保留与祝锤长期阵地的同频圣域脉冲"},"5B":{"adaptationId":"exp_5_5B","template":"DefenseReaction","summary":"真实盾牌格挡与主动裁决双出口联动"}},
 });

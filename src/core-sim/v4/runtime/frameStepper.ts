@@ -33,6 +33,8 @@ import {
   resolveCarrierAttackIasPctV43,
   resolveFallbackStrikeFramesV43,
   resolveInheritedTSlotReplacementV43,
+  resolveSkillCooldownFramesV43,
+  settleDefaultSecondaryResourceSpendV43,
 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
@@ -57,6 +59,7 @@ export * from './battleWorld.js';
 export {
   resolveActionFramesByDomainV43,
   resolveCarrierAttackIasPctV43,
+  resolveSkillCooldownFramesV43,
   applyHeroHardControlV43,
   computeHardControlFramesWithFhrV43,
 };
@@ -205,7 +208,7 @@ function commitHeroChosenSlotAction(
 
   w.hero.mana = spend.nextPool;
   if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
-  if (sk.baseCooldownFrames > 0) w.cooldownEndFrames[sk.skillId] = w.frame + sk.baseCooldownFrames;
+  if (sk.baseCooldownFrames > 0) w.cooldownEndFrames[sk.skillId] = w.frame + resolveSkillCooldownFramesV43(w, sk.baseCooldownFrames);
 
   const previewHand = w.hero.activeHandToggle;
   const scaledFrames = resolveActionFramesByDomainV43(sk, w.hero, sk.components[0].baseKind, previewHand);
@@ -228,9 +231,7 @@ function commitHeroChosenSlotAction(
   const rawCustomized = handler?.customizeActionCreate
     ? handler.customizeActionCreate(w, pools, chosenSlot, keystoneDecorated, events)
     : keystoneDecorated;
-  if (tags.some((t) => t.endsWith('_spend')) && w.hero.secondaryResource === secBeforeCustomize) {
-    w.hero.secondaryResource = 0;
-  }
+  if (tags.some((t) => t.endsWith('_spend'))) settleDefaultSecondaryResourceSpendV43(w, secBeforeCustomize);
   const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
   if (rawCustomized !== 'handled_instant' && !support) {
     const customized = alignCustomizedActionFramesV43(sk, w.hero, baseDraft, rawCustomized, previewHand);

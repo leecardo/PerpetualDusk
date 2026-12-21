@@ -14,6 +14,7 @@ import type {
 } from '../contracts/index.js';
 import { validateBuildSpecV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { buildPermStatSnapshotV43 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
 import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4, type SoftSkillBonusesV4 } from '../progression/skillPools.js';
@@ -210,31 +211,36 @@ function buildSlotConversionPreviews(
   return out;
 }
 
-function deriveBuildPermAttributes(build: CharacterBuildSpecV4, loadout: EquipmentLoadoutV4) {
-  return deriveAttributesAndPoolsV4({
-    level: build.level,
-    allocated: build.allocatedAttributes,
-    permGear: {
-      str: (loadout.mainHand?.permAttrBonuses?.str ?? 0) + (loadout.offHand?.permAttrBonuses?.str ?? 0),
-      dex: (loadout.mainHand?.permAttrBonuses?.dex ?? 0) + (loadout.offHand?.permAttrBonuses?.dex ?? 0),
-      vit: (loadout.mainHand?.permAttrBonuses?.vit ?? 0) + (loadout.offHand?.permAttrBonuses?.vit ?? 0),
-      ene: (loadout.mainHand?.permAttrBonuses?.ene ?? 0) + (loadout.offHand?.permAttrBonuses?.ene ?? 0),
-    },
-  });
+function deriveBuildPermGear(loadout: EquipmentLoadoutV4) {
+  return {
+    str: (loadout.mainHand?.permAttrBonuses?.str ?? 0) + (loadout.offHand?.permAttrBonuses?.str ?? 0),
+    dex: (loadout.mainHand?.permAttrBonuses?.dex ?? 0) + (loadout.offHand?.permAttrBonuses?.dex ?? 0),
+    vit: (loadout.mainHand?.permAttrBonuses?.vit ?? 0) + (loadout.offHand?.permAttrBonuses?.vit ?? 0),
+    ene: (loadout.mainHand?.permAttrBonuses?.ene ?? 0) + (loadout.offHand?.permAttrBonuses?.ene ?? 0),
+  };
 }
 
 export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 {
   const registry = input.registry ?? V4_STATIC_REGISTRY_BUNDLE;
   const diagnostics: BuildCompilerDiagnosticV4[] = [];
   const { build } = input;
-  const loadout: EquipmentLoadoutV4 = input.loadout ?? {
+  const rawLoadout: EquipmentLoadoutV4 = input.loadout ?? {
     allowShapeshiftClawBody: build.primaryMasteryId === '8B',
     allowDualCrossbows: build.primaryMasteryId === '7A',
+    allowUnarmedMainWithShield: build.primaryMasteryId === '5B',
   };
+  const loadout: EquipmentLoadoutV4 = rawLoadout.primaryClassId
+    ? rawLoadout
+    : { ...rawLoadout, primaryClassId: build.primaryClassId };
 
   collectBudgetAndSchemaDiagnostics(build, registry, diagnostics);
 
-  const derivedAttrs = deriveBuildPermAttributes(build, loadout);
+  const permGear = deriveBuildPermGear(loadout);
+  const derivedAttrs = deriveAttributesAndPoolsV4({
+    level: build.level,
+    allocated: build.allocatedAttributes,
+    permGear,
+  });
 
   for (const eqIssue of validateLoadoutOccupancyV4(loadout, build.level, derivedAttrs.perm)) {
     diagnostics.push({ severity: eqIssue.severity, slotOrField: eqIssue.slot, code: eqIssue.code, remediation: eqIssue.remediation });
@@ -255,15 +261,11 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
   }
 
   const commandModel = deriveCommandModelV4({ commandPerm: input.commandPerm ?? 0 });
-  const permRecord: Record<string, number> = {
-    perm_str: derivedAttrs.perm.str,
-    perm_dex: derivedAttrs.perm.dex,
-    perm_vit: derivedAttrs.perm.vit,
-    perm_ene: derivedAttrs.perm.ene,
-    perm_max_life: derivedAttrs.nakedPermLife,
-    perm_max_mana: derivedAttrs.baseMana,
-    perm_command: commandModel.commandPerm,
-  };
+  const permArmor = 360 + Math.max(0, build.level - 1) * 14;
+  const permRecord = buildPermStatSnapshotV43(build, commandModel.commandPerm, permArmor, {
+    permGear,
+    weaponMass: loadout.mainHand?.basePhys,
+  });
   const { transmutationSummary, stage3Edges } = collectSecondaryTransmuteAndInh(input, registry, permRecord, diagnostics);
 
   const pools = evaluateSkillPoolsV4(build, input.softSkills);

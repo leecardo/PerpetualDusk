@@ -74,7 +74,7 @@ export const C8_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c8_druid',
     label: '副专精·自然灾变',
     resonanceChoices: [{"choiceId":"8a_r_hit","label":"自然直击","focusTags":["nature","spell"]},{"choiceId":"8a_r_field","label":"持续灾变","focusTags":["persistent_field"]},{"choiceId":"8a_r_area","label":"区域覆盖","focusTags":["aoe"]}],
-    transmutationChannels: [{"channelId":"8a_t_cmd_period","label":"统御→自然场周期加速","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"field_period_speed","xMin":0,"xMax":240,"slopePerPoint":0.008},{"channelId":"8a_t_ene_disaster","label":"能量→灾变质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"disaster_quality","xMin":10,"xMax":450,"slopePerPoint":0.01}],
+    transmutationChannels: [{"channelId":"8a_t_cmd_period","label":"统御→自然场周期加速","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"field_period_speed","xMin":0,"xMax":280,"slopePerPoint":0.0075},{"channelId":"8a_t_ene_disaster","label":"能量→灾变质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"disaster_quality","xMin":10,"xMax":520,"slopePerPoint":0.02}],
     inheritanceChoices: [{"choiceId":"8a_inh_cataclysm","label":"有限灾变","milestones":[1,5,10,15]},{"choiceId":"8a_inh_carrier_field","label":"依附灾变","milestones":[1,5,10,15]}],
   },
   {
@@ -82,7 +82,7 @@ export const C8_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c8_druid',
     label: '副专精·野性变形',
     resonanceChoices: [{"choiceId":"8b_r_chase","label":"近战追猎","focusTags":["melee"]},{"choiceId":"8b_r_body","label":"身体承压","focusTags":["max_life","armor"]},{"choiceId":"8b_r_regen","label":"持续恢复","focusTags":["regen","leech"]}],
-    transmutationChannels: [{"channelId":"8b_t_cmd_pack_hit","label":"统御→兽群协击质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"pack_assist_quality","xMin":0,"xMax":240,"slopePerPoint":0.012}],
+    transmutationChannels: [{"channelId":"8b_t_cmd_pack_hit","label":"统御→兽群协击质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"pack_assist_quality","xMin":0,"xMax":300,"slopePerPoint":0.026}],
     inheritanceChoices: [{"choiceId":"8b_inh_feral_chase","label":"兽性追猎","milestones":[1,5,10,15]},{"choiceId":"8b_inh_stout_hide","label":"强健兽躯","milestones":[1,5,10,15]},{"choiceId":"8b_inh_ferocity","label":"有限野性","milestones":[1,5,10,15],"grantsSecondResource":"feral_ferocity"}],
   },
   {
@@ -90,7 +90,7 @@ export const C8_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c8_druid',
     label: '副专精·野兽统御',
     resonanceChoices: [{"choiceId":"8c_r_off","label":"单位进攻","focusTags":["summon"]},{"choiceId":"8c_r_guard","label":"单位守护","focusTags":["summon_life"]},{"choiceId":"8c_r_cmd","label":"协同指挥","focusTags":["command"]}],
-    transmutationChannels: [{"channelId":"8c_t_cmd_quality","label":"统御→单位质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":260,"slopePerPoint":0.014},{"channelId":"8c_t_life_survive","label":"生命→指定单位生存","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"unit_life_survive","xMin":100,"xMax":2800,"slopePerPoint":0.006}],
+    transmutationChannels: [{"channelId":"8c_t_cmd_quality","label":"统御→单位质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"unit_ias_quality","xMin":0,"xMax":300,"slopePerPoint":0.026},{"channelId":"8c_t_life_survive","label":"生命→指定单位生存","kind":"attribute_transmute","inputStat":"perm_max_life","outputStat":"unit_life_survive","xMin":100,"xMax":3200,"slopePerPoint":0.0009}],
     inheritanceChoices: [{"choiceId":"8c_inh_focus_order","label":"集火号令","milestones":[1,5,10,15],"requiresCompanionOrMercenary":true},{"choiceId":"8c_inh_pack_mend","label":"护群恢复","milestones":[1,5,10,15],"requiresCompanionOrMercenary":true},{"choiceId":"8c_inh_master_sync","label":"主从协作","milestones":[1,5,10,15],"requiresCompanionOrMercenary":true}],
   }
 ]);
@@ -100,7 +100,7 @@ export const C8_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<Clas
   classId: 'c8_druid',
   label: '荒野德鲁伊·本职精研',
   resonanceChoices: [{"choiceId":"exp8_r_nature","label":"自然覆盖","focusTags":["nature"]},{"choiceId":"exp8_r_feral","label":"兽躯本能","focusTags":["shapeshift"]},{"choiceId":"exp8_r_pack","label":"荒野统御","focusTags":["command"]}],
-  transmutationChannels: [{"channelId":"exp8_t_cmd_wild","label":"统御→荒野协同质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"pack_assist_quality","xMin":0,"xMax":260,"slopePerPoint":0.013}],
+  transmutationChannels: [{"channelId":"exp8_t_cmd_wild","label":"统御→荒野协同质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"pack_assist_quality","xMin":0,"xMax":310,"slopePerPoint":0.027}],
   inheritanceChoices: [{"choiceId":"exp8_inh_storm","label":"驻场灾变","milestones":[1,5,10,15]},{"choiceId":"exp8_inh_alpha","label":"独行兽魄","milestones":[1,5,10,15]},{"choiceId":"exp8_inh_pack","label":"兽群默契","milestones":[1,5,10,15]}],
   keystoneAdaptations: {"8A":{"adaptationId":"exp_8_8A","template":"Upkeep","summary":"风眼迁移不刷首跳与长期自然场维持增效"},"8B":{"adaptationId":"exp_8_8B","template":"Count","summary":"常驻兽躯有效命中积野性与真实多段释放闭环"},"8C":{"adaptationId":"exp_8_8C","template":"Unit","summary":"在场四物种倒地复苏管理与同种/共生号令深化"}},
 });

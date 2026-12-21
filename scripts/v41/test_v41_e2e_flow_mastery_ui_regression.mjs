@@ -359,12 +359,18 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
   await v41.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: v41.getSession().rev, sharedStash: [...(v41.getSession().stash ?? []), cmpGlv, tk1, tk2, sw1] });
   const cmpHtml = SmartWear.renderEquippedComparisonHtmlV41({ v41, item: cmpGlv, location: 'stash' });
   assert.ok(cmpHtml.includes('击回') && cmpHtml.includes('寻宝') && cmpHtml.includes('暴击率'));
+  const savedNonDwBuild = v41.getSession().build;
   assert.ok((await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'tk_mh', targetSlot: 'mainHand' })).ok);
+  const blockedCasterDw = await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'tk_oh', targetSlot: 'offHand' });
+  assert.equal(blockedCasterDw.ok, false, 'Non-dual-wield caster/summoner must block offHand weapon');
+  const ranger7B = { ...savedNonDwBuild, primaryClassId: 'c7_ranger', primaryMasteryId: '7B', secondary: { kind: 'none', transmutationChannels: [] }, secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 }, activeSlotReplacements: [] };
+  assert.ok((await v41.commitIntent({ kind: 'town_update_build', expectedRev: v41.getSession().rev, nextBuild: ranger7B, confirmDisableRisk: true })).ok);
   assert.ok((await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'tk_oh', targetSlot: 'offHand' })).ok);
   assert.equal(v41.getSession().equippedBySlot.offHand?.itemUid, 'tk_oh');
   assert.ok((await v41.commitIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: v41.getSession().rev, itemUid: 'sw_mh', targetSlot: 'mainHand' })).ok);
   assert.equal(v41.getSession().equippedBySlot.mainHand?.itemUid, 'sw_mh');
   assert.equal(v41.getSession().equippedBySlot.offHand, undefined);
+  assert.ok((await v41.commitIntent({ kind: 'town_update_build', expectedRev: v41.getSession().rev, nextBuild: savedNonDwBuild, confirmDisableRisk: true })).ok);
 
   // 6) Relic Satchel 3->6->9 + Natural Drop Check + Deterministic Skiller & Small Charm UI Equip
   for (const clearedDifficulty of ['nightmare', 'hell']) await v41.commitIntent({ kind: 'record_difficulty_clear_v41', expectedRev: v41.getSession().rev, clearedDifficulty });

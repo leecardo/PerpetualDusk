@@ -6,6 +6,7 @@
 import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
+  type ClassIdV4,
   type EquipmentInstanceV41,
   type FourAttrMapV41,
   type HeroEquipSlotV41,
@@ -13,6 +14,7 @@ import {
   type MercEquipSlotV41,
   type RelicSatchelV41,
 } from '../contracts/index.js';
+import { checkDualWieldWeaponPairErrorV43 } from './handOccupancyRulesV43.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 
 export interface HardLoadoutErrorV41 {
@@ -26,6 +28,8 @@ export interface HardLoadoutErrorV41 {
     | 'UNARMED_SHIELD_UNAUTHORIZED'
     | 'DUAL_CROSSBOW_UNAUTHORIZED'
     | 'ILLEGAL_DUAL_THROWING_PAIR'
+    | 'OFFHAND_WEAPON_CLASS_FORBIDDEN'
+    | 'OFFHAND_DUAL_PAIR_MISMATCH'
     | 'DUPLICATE_UNIQUE_FACET_FAMILY'
     | 'SATCHEL_CAPACITY_EXCEEDED'
     | 'SATCHEL_REQ_LEVEL_UNMET'
@@ -43,13 +47,17 @@ export interface SlotWearDiagnosticV41<TSlot extends string> {
   readonly effectiveReqStats: FourAttrMapV41;
   readonly missingLevel: number;
   readonly missingStats: FourAttrMapV41;
+  readonly customReasonZh?: string;
 }
 
-export function missingRequirementsZhV41({ missingLevel, missingStats: s }: SlotWearDiagnosticV41<string>) {
+export function missingRequirementsZhV41(diag: SlotWearDiagnosticV41<string>) {
+  if (diag.customReasonZh) return diag.customReasonZh;
+  const { missingLevel, missingStats: s } = diag;
   const gaps = [missingLevel && `${missingLevel} 级`, s.str && `${s.str} 点力量`, s.dex && `${s.dex} 点敏捷`,
     s.vit && `${s.vit} 点体力`, s.ene && `${s.ene} 点精力`].filter(Boolean);
   return gaps.length ? `未生效：还差 ${gaps.join('、')}` : '未生效：请检查其他装备是否满足穿戴要求';
 }
+
 export interface FixedPointWearResultV41<TSlot extends string> {
   readonly activeSlots: readonly TSlot[];
   readonly disabledSlots: readonly TSlot[];
@@ -58,7 +66,6 @@ export interface FixedPointWearResultV41<TSlot extends string> {
   readonly bySlot: Partial<Readonly<Record<TSlot, SlotWearDiagnosticV41<TSlot>>>>;
 }
 
-const THROWING_CATS = new Set<ItemBaseCategoryV41>(['javelin', 'throwing_knife', 'throwing_axe']);
 const SHIELD_CATS = new Set<ItemBaseCategoryV41>(['light_shield', 'round_shield', 'tower_shield']);
 
 function addAttrs(a: FourAttrMapV41, b?: Partial<FourAttrMapV41>): FourAttrMapV41 {
@@ -164,7 +171,7 @@ function checkUniqueFacetsOnEquipped(
 function checkHeroHandOccupancy(
   equipped: Partial<Readonly<Record<HeroEquipSlotV41, EquipmentInstanceV41>>>,
   catalog: ItemCatalogLookupV41,
-  opts: { readonly allowUnarmedShield?: boolean; readonly allowDualCrossbows?: boolean },
+  opts: { readonly primaryClassId?: ClassIdV4; readonly allowUnarmedShield?: boolean; readonly allowDualCrossbows?: boolean },
   errors: HardLoadoutErrorV41[],
 ): void {
   const mh = equipped.mainHand ? catalog.getBaseById(equipped.mainHand.baseId) : undefined;
@@ -181,16 +188,17 @@ function checkHeroHandOccupancy(
   if (!mh && oh && SHIELD_CATS.has(oh.category) && !opts.allowUnarmedShield) {
     errors.push({ code: 'UNARMED_SHIELD_UNAUTHORIZED', slotOrField: 'offHand', message: '空主手持盾需专项授权' });
   }
-  if (mh?.category === 'hand_crossbow' && oh?.category === 'hand_crossbow' && !opts.allowDualCrossbows) {
-    errors.push({ code: 'DUAL_CROSSBOW_UNAUTHORIZED', slotOrField: 'offHand', message: '双持手弩需专项授权' });
-  }
-  const ohIsWeapon = Boolean(oh && oh.actionBaseKind === 'W');
-  if (mh && oh && ohIsWeapon && (THROWING_CATS.has(mh.category) || THROWING_CATS.has(oh.category))) {
-    const twinKnives = mh.category === 'throwing_knife' && oh.category === 'throwing_knife';
-    const twinAxes = mh.category === 'throwing_axe' && oh.category === 'throwing_axe';
-    if (!twinKnives && !twinAxes) {
-      errors.push({ code: 'ILLEGAL_DUAL_THROWING_PAIR', slotOrField: 'offHand', message: '投掷双持仅限同类双飞刀或同类双飞斧' });
-    }
+  const dwErr = checkDualWieldWeaponPairErrorV43({
+    mhCategory: mh?.category,
+    mhIsWeapon: mh?.actionBaseKind === 'W',
+    mhTwoHanded: mh?.twoHanded,
+    ohCategory: oh?.category,
+    ohIsWeapon: oh?.actionBaseKind === 'W',
+    primaryClassId: opts.primaryClassId,
+    allowDualCrossbows: opts.allowDualCrossbows,
+  });
+  if (dwErr) {
+    errors.push({ code: dwErr.code, slotOrField: 'offHand', message: dwErr.message });
   }
 }
 
@@ -200,6 +208,7 @@ export function validateLoadoutHardConstraintsV41(params: {
   readonly mercEquippedBySlot: Partial<Readonly<Record<MercEquipSlotV41, EquipmentInstanceV41>>>;
   readonly relicSatchel: RelicSatchelV41;
   readonly catalog: ItemCatalogLookupV41;
+  readonly primaryClassId?: ClassIdV4;
   readonly allowUnarmedShield?: boolean;
   readonly allowDualCrossbows?: boolean;
 }): readonly HardLoadoutErrorV41[] {
@@ -285,6 +294,7 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
   readonly level: number;
   readonly initialIndependentPermStats: FourAttrMapV41;
   readonly catalog: ItemCatalogLookupV41;
+  readonly forceDisabledReasons?: Partial<Readonly<Record<TSlot, string>>>;
 }): FixedPointWearResultV41<TSlot> {
   const presentSlots = params.canonicalSlotOrder.filter((s) => Boolean(params.equippedBySlot[s]));
   const metaMap = new Map<TSlot, ReturnType<typeof computeItemEffectiveReqsAndPermV41>>();
@@ -301,7 +311,7 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
     rounds += 1;
     const newlyActivated: TSlot[] = [];
     for (const s of presentSlots) {
-      if (activeSet.has(s)) continue;
+      if (activeSet.has(s) || params.forceDisabledReasons?.[s]) continue;
       const m = metaMap.get(s)!;
       const meetsLvl = params.level >= m.effectiveReqLevel;
       const meetsStats =
@@ -326,6 +336,7 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
     const item = params.equippedBySlot[s]!;
     const m = metaMap.get(s)!;
     const isAct = activeSet.has(s);
+    const forcedReason = params.forceDisabledReasons?.[s];
     bySlot[s] = {
       slot: s,
       itemUid: item.itemUid,
@@ -341,6 +352,7 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
             vit: Math.max(0, m.effectiveReqStats.vit - curStats.vit),
             ene: Math.max(0, m.effectiveReqStats.ene - curStats.ene),
           },
+      ...(forcedReason ? { customReasonZh: forcedReason } : {}),
     };
   }
 

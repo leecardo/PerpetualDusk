@@ -16,6 +16,7 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function applyCalderaDetonationSplash(world: SimBattleWorldV4, origin: { x: number; y: number }, rawDmg: number): void {
@@ -115,6 +116,8 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const slotLvl = slot === 'Q' ? pools.effectiveSlotLevels.Q : pools.effectiveSlotLevels.P;
       const scaledCore = isCalderaR ? (42 + world.build.level * 1.6 + slotLvl * 4.2) : (22 + world.build.level * 0.9 + slotLvl * 2.5);
       const baseScalar = (scaledCore + elemFlat * 0.65) * elemInc * routeScale * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost;
+      const periodHaste = Math.min(0.25, Math.max(0, evaluateWorldSecondaryPassivesV43(world).fieldPeriodSpeedBonus));
+      const fieldPeriod = Math.max(8, Math.round(15 * (1 - periodHaste)));
       spawnOrMaintainPersistentObjectV4(
         world.persistentObjects,
         {
@@ -125,8 +128,8 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           pos: { x: target.x, y: target.y },
           spawnFrame: world.frame,
           endFrame: world.frame + 150,
-          periodFrames: 15,
-          nextTickFrame: world.frame + 15,
+          periodFrames: fieldPeriod,
+          nextTickFrame: world.frame + fieldPeriod,
           maxCountGroup: '8a_cataclysm_fields',
           maxGroupInstances: maxGroup,
           element: elem,

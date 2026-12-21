@@ -22,6 +22,7 @@ import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
 import type { RegisteredTriggerV4 } from '../runtime/triggerEngine.js';
 import { getThreePieceSetByIdV41 } from './catalogUniquesAndSetsV41.js';
+import { resolveLegacyOffHandForceDisableReasonV43 } from './handOccupancyRulesV43.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { buildSunderAuthorizedMaskV41, type SunderAuthorizedMaskV41 } from './relicSatchelAndSunderV41.js';
 import { solveWearLeastFixedPointV41, type FixedPointWearResultV41 } from './wearFixedPointV41.js';
@@ -250,55 +251,36 @@ export function compileLoadoutToBattleWorldV4(params: {
   readonly catalog: ItemCatalogLookupV41;
 }): CompiledLoadoutSnapshotV41 {
   const { build, catalog } = params;
-  const satchelPerm = deriveSatchelPermStatsV43(params.relicSatchel, build.level);
+  const sp = deriveSatchelPermStatsV43(params.relicSatchel, build.level);
+  const a = build.allocatedAttributes;
+  const offForce = resolveLegacyOffHandForceDisableReasonV43(params.equippedBySlot, build, catalog);
   const heroWear = solveWearLeastFixedPointV41({
-    canonicalSlotOrder: HERO_EQUIP_SLOTS_V41,
-    equippedBySlot: params.equippedBySlot,
-    level: build.level,
-    initialIndependentPermStats: {
-      str: 10 + build.allocatedAttributes.str + satchelPerm.str,
-      dex: 10 + build.allocatedAttributes.dex + satchelPerm.dex,
-      vit: 10 + build.allocatedAttributes.vit + satchelPerm.vit,
-      ene: 10 + build.allocatedAttributes.ene + satchelPerm.ene,
-    },
-    catalog,
+    canonicalSlotOrder: HERO_EQUIP_SLOTS_V41, equippedBySlot: params.equippedBySlot, level: build.level, catalog,
+    initialIndependentPermStats: { str: 10 + a.str + sp.str, dex: 10 + a.dex + sp.dex, vit: 10 + a.vit + sp.vit, ene: 10 + a.ene + sp.ene },
+    ...(offForce ? { forceDisabledReasons: { offHand: offForce } } : {}),
   });
   const mLvl = Math.max(1, build.level);
   const mercWear = solveWearLeastFixedPointV41({
-    canonicalSlotOrder: MERC_EQUIP_SLOTS_V41,
-    equippedBySlot: params.mercEquippedBySlot ?? {},
-    level: mLvl,
+    canonicalSlotOrder: MERC_EQUIP_SLOTS_V41, equippedBySlot: params.mercEquippedBySlot ?? {}, level: mLvl, catalog,
     initialIndependentPermStats: { str: 20 + mLvl * 2, dex: 20 + mLvl * 2, vit: 20 + mLvl * 2, ene: 15 + mLvl },
-    catalog,
   });
-
   const activeSet = new Set<HeroEquipSlotV41>(heroWear.activeSlots);
   const mhCarrier = buildHandCarrierV43(params.equippedBySlot.mainHand, activeSet.has('mainHand'), catalog);
   const ohCarrier = buildHandCarrierV43(params.equippedBySlot.offHand, activeSet.has('offHand'), catalog);
   const btCarrier = buildBootCarrierV43(params.equippedBySlot.boots, activeSet.has('boots'), catalog);
   const acc = collectActiveGlobalAccum({ ...params, activeSet, mercActiveSlots: mercWear.activeSlots, ohCarrier });
-
+  const fp = heroWear.finalPermStats;
   const derivedPools = deriveAttributesAndPoolsV4({
-    level: build.level,
-    allocated: build.allocatedAttributes,
-    permGear: {
-      str: heroWear.finalPermStats.str - (10 + build.allocatedAttributes.str),
-      dex: heroWear.finalPermStats.dex - (10 + build.allocatedAttributes.dex),
-      vit: heroWear.finalPermStats.vit - (10 + build.allocatedAttributes.vit),
-      ene: heroWear.finalPermStats.ene - (10 + build.allocatedAttributes.ene),
-    },
-    flatMaxLife: acc.flatLife,
+    level: build.level, allocated: a, flatMaxLife: acc.flatLife,
+    permGear: { str: fp.str - (10 + a.str), dex: fp.dex - (10 + a.dex), vit: fp.vit - (10 + a.vit), ene: fp.ene - (10 + a.ene) },
   });
-
   const maxMana = Math.max(1, Math.floor((derivedPools.baseMana + acc.flatMana) * Math.max(0.10, 1 + acc.incManaPct)));
   const manaRegenPerSec = 3.5 + 0.04 * build.level + 0.035 * derivedPools.perm.ene + 0.012 * maxMana + acc.flatManaRegen;
   const maxResCaps: Vec6 = [
     75, Math.min(95, 75 + acc.maxResBonus[1]), Math.min(95, 75 + acc.maxResBonus[2]),
     Math.min(95, 75 + acc.maxResBonus[3]), Math.min(95, 75 + acc.maxResBonus[4]), Math.min(95, 75 + acc.maxResBonus[5]),
   ];
-  const effectiveResistances: Vec6 = [0, 1, 2, 3, 4, 5].map(
-    (i) => Math.max(-100, Math.min(maxResCaps[i], acc.rawRes[i])),
-  ) as unknown as Vec6;
+  const effectiveResistances = [0, 1, 2, 3, 4, 5].map((i) => Math.max(-100, Math.min(maxResCaps[i], acc.rawRes[i]))) as unknown as Vec6;
   const activeSetCounts: Record<string, number> = {};
   for (const [sid, pSet] of acc.setPiecesBySet.entries()) activeSetCounts[sid] = pSet.size;
   const sunderElements = Array.from(acc.sunderSet);
@@ -311,12 +293,9 @@ export function compileLoadoutToBattleWorldV4(params: {
     globalIasPct: acc.globalIas, moveSpeedPct: acc.moveSpeed, magicFindPct: acc.magicFind,
     lifeOnHit: acc.lifeOnHit, lifeLeechPct: acc.lifeLeechPct, manaLeechPct: acc.manaLeechPct,
     globalCritChance: Math.min(0.85, Math.max(0, acc.globalCritChance)),
-    globalCritMultiBonus: Math.max(0, acc.globalCritMultiBonus),
-    globalFhrPct: Math.max(0, acc.globalFhrPct),
-    summonDamageInc: Math.max(0, acc.summonDamageInc),
-    summonIasPct: Math.max(0, acc.summonIasPct),
-    summonLifeInc: Math.max(0, acc.summonLifeInc),
-    clawBodyScale: acc.clawBodyScale, clawBodyFlat: acc.clawBodyFlat,
+    globalCritMultiBonus: Math.max(0, acc.globalCritMultiBonus), globalFhrPct: Math.max(0, acc.globalFhrPct),
+    summonDamageInc: Math.max(0, acc.summonDamageInc), summonIasPct: Math.max(0, acc.summonIasPct),
+    summonLifeInc: Math.max(0, acc.summonLifeInc), clawBodyScale: acc.clawBodyScale, clawBodyFlat: acc.clawBodyFlat,
     maxLife: derivedPools.maxLife, maxMana, nakedBaseMana: derivedPools.baseMana,
     manaRegenPerSec, lifeRegenPerSec: acc.lifeRegen, liveArmor: acc.flatArmor,
     uncappedResistances: acc.rawRes, effectiveResistances, maxResCaps,

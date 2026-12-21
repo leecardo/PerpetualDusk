@@ -221,6 +221,7 @@ export function buildCompilerLoadoutViewV43(
       itemId: bt.itemUid, bootStyle: bt.bootStyle, baseKickPhys: bt.baseKickPhys,
       localBootEd: bt.localBootEd, bootFlat: bt.localBootFlat,
     } : undefined,
+    primaryClassId: build.primaryClassId,
     allowShapeshiftClawBody: build.primaryMasteryId === '8B',
     allowDualCrossbows: build.primaryMasteryId === '7A',
     allowUnarmedMainWithShield: build.primaryMasteryId === '5B',

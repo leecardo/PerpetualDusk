@@ -12,6 +12,7 @@ import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '..
 import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4, DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
+import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
 
 export function inheritanceContinuousFactorV4(
   milestoneTier: 0 | 1 | 5 | 10 | 15,
@@ -190,6 +191,13 @@ export function attachSecondaryInheritanceOnInitV4(
   }
 }
 
+function resolveSecondaryNatureFieldPeriodV43(world: SimBattleWorldV4, basePeriod: number): number {
+  const cmdPerm = world.hero.commandPerm ?? Math.max(0, (world.hero.summonCap - 6) * 20);
+  const permArmor = Math.max(world.hero.liveArmor || 0, 360 + Math.max(0, world.build.level - 1) * 14);
+  const haste = Math.min(0.25, Math.max(0, evaluateSecondaryResonanceAndTransmuteV4(world.build, cmdPerm, permArmor).fieldPeriodSpeedBonus));
+  return haste > 0 ? Math.max(8, Math.round(basePeriod * (1 - haste))) : basePeriod;
+}
+
 function stepPeriodicSecondaryObjectsAnd8C(
   world: SimBattleWorldV4,
   inhId: string,
@@ -213,10 +221,12 @@ function stepPeriodicSecondaryObjectsAnd8C(
       const carrier = inhId === '8a_inh_carrier_field'
         ? (world.companions.find((u) => u.state === 'ACTIVE')?.uid ?? 'hero')
         : null;
+      const isNatureField = inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field';
+      const period = isNatureField ? resolveSecondaryNatureFieldPeriodV43(world, 20) : 20;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `sec_${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: carrier,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 120,
-        periodFrames: 20, nextTickFrame: world.frame + 20, maxCountGroup: `sec_${inhId}`, maxGroupInstances: 1,
+        periodFrames: period, nextTickFrame: world.frame + period, maxCountGroup: `sec_${inhId}`, maxGroupInstances: 1,
         element: resolveInheritanceElement(inhId), basePulseScalar: Math.round((18 + world.build.level * 0.9) * factor),
         radius: 4, remainingCharges: null, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,

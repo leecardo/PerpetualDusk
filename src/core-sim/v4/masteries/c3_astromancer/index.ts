@@ -58,7 +58,7 @@ export const C3_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c3_astromancer',
     label: '副专精·星轨运转',
     resonanceChoices: [{"choiceId":"3a_r_cadence","label":"行动节律","focusTags":["cooldown"]},{"choiceId":"3a_r_orbit","label":"轨道输出","focusTags":["persistent_orbit"]},{"choiceId":"3a_r_steady","label":"稳态维持","focusTags":["heat_steady"]}],
-    transmutationChannels: [{"channelId":"3a_t_fcr_cdr","label":"施速→合法冷却恢复","kind":"attribute_transmute","inputStat":"perm_fcr","outputStat":"cd_recovery","xMin":0,"xMax":180,"slopePerPoint":0.0025},{"channelId":"3a_t_ene_orbit","label":"能量→星体质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"orbit_quality","xMin":10,"xMax":400,"slopePerPoint":0.01}],
+    transmutationChannels: [{"channelId":"3a_t_fcr_cdr","label":"施速→合法冷却恢复","kind":"attribute_transmute","inputStat":"perm_fcr","outputStat":"cd_recovery","xMin":0,"xMax":200,"slopePerPoint":0.008},{"channelId":"3a_t_ene_orbit","label":"能量→星体质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"orbit_quality","xMin":10,"xMax":520,"slopePerPoint":0.02}],
     inheritanceChoices: [{"choiceId":"3a_inh_cadence","label":"星律衔接","milestones":[1,5,10,15]},{"choiceId":"3a_inh_orbit_body","label":"轨道星体","milestones":[1,5,10,15]},{"choiceId":"3a_inh_thermal_loop","label":"稳态热循","milestones":[1,5,10,15],"grantsSecondResource":"astral_heat"}],
   },
   {
@@ -66,7 +66,7 @@ export const C3_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c3_astromancer',
     label: '副专精·引力坍缩',
     resonanceChoices: [{"choiceId":"3b_r_focus","label":"集中释放","focusTags":["aoe"]},{"choiceId":"3b_r_pull","label":"引力覆盖","focusTags":["pull"]},{"choiceId":"3b_r_entropy","label":"熵盾防护","focusTags":["shield"]}],
-    transmutationChannels: [{"channelId":"3b_t_ene_shield","label":"能量→实付后护盾质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"post_pay_shield_quality","xMin":10,"xMax":400,"slopePerPoint":0.01},{"channelId":"3b_t_mana_singularity","label":"魔力→奇点质量","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"singularity_quality","xMin":50,"xMax":1200,"slopePerPoint":0.008}],
+    transmutationChannels: [{"channelId":"3b_t_ene_shield","label":"能量→实付后护盾质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"post_pay_shield_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"3b_t_mana_singularity","label":"魔力→奇点质量","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"singularity_quality","xMin":50,"xMax":1600,"slopePerPoint":0.005}],
     inheritanceChoices: [{"choiceId":"3b_inh_gravity","label":"引力牵制","milestones":[1,5,10,15]},{"choiceId":"3b_inh_heat_dump","label":"热量倾泻","milestones":[1,5,10,15],"grantsSecondResource":"astral_heat"},{"choiceId":"3b_inh_entropy_shield","label":"熵盾回收","milestones":[1,5,10,15]}],
   }
 ]);
@@ -76,7 +76,7 @@ export const C3_CLASS_EXPERTISE: ClassExpertiseDefinitionV4 = Object.freeze<Clas
   classId: 'c3_astromancer',
   label: '星界术士·本职精研',
   resonanceChoices: [{"choiceId":"exp3_r_cover","label":"星域覆盖","focusTags":["orbit"]},{"choiceId":"exp3_r_focus","label":"坍缩集中","focusTags":["aoe"]},{"choiceId":"exp3_r_entropy","label":"熵流护盾","focusTags":["shield"]}],
-  transmutationChannels: [{"channelId":"exp3_t_ene_astral","label":"能量→轨道与奇点质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"orbit_quality","xMin":10,"xMax":450,"slopePerPoint":0.011}],
+  transmutationChannels: [{"channelId":"exp3_t_ene_astral","label":"能量→轨道与奇点质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"orbit_quality","xMin":10,"xMax":550,"slopePerPoint":0.0205}],
   inheritanceChoices: [{"choiceId":"exp3_inh_trim","label":"精密校温","milestones":[1,5,10,15]},{"choiceId":"exp3_inh_collapse","label":"定点坍缩","milestones":[1,5,10,15]},{"choiceId":"exp3_inh_ward","label":"熵盾稳固","milestones":[1,5,10,15]}],
   keystoneAdaptations: {"3A":{"adaptationId":"exp_3_3A","template":"Upkeep","summary":"稳态热窗与轨道星体重合期间的周期协同"},"3B":{"adaptationId":"exp_3_3B","template":"ActualPaid","summary":"真实消热与实付魔力双账本驱动熵盾与奇点余波"}},
 });
