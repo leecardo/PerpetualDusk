@@ -3,6 +3,7 @@
  * Extracted from `loadoutAggregatorV41.ts` to keep module size comfortably under V4 hygiene caps.
  */
 
+import { evaluateEffectiveClawBodyPhysV43 } from '../foundation/softCurves.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
@@ -87,7 +88,7 @@ export function applyCompiledLoadoutWithConservationV41(
   h.equippedBootPhys = snapshot.bootCarrier ? snapshot.bootCarrier.effectiveKickPhys : 0;
   h.equippedBootLocalEd = snapshot.bootCarrier?.localBootEd ?? 0;
   h.bootFlat = snapshot.bootCarrier?.localBootFlat;
-  h.clawBodyOverride = (20 + 4.2 * (world.build.level - 1)) * (1 + snapshot.clawBodyScale) + snapshot.clawBodyFlat[0];
+  h.clawBodyOverride = evaluateEffectiveClawBodyPhysV43(world.build.level, snapshot.clawBodyScale, 0);
   h.bodyFlat = snapshot.clawBodyFlat;
   h.softSkills = snapshot.softSkills;
   h.sunderAuthorized = snapshot.sunderAuthorizedMask;
@@ -99,6 +100,10 @@ export function applyCompiledLoadoutWithConservationV41(
   h.physVuln = snapshot.physVuln;
   h.effectiveResistances = snapshot.effectiveResistances;
   h.maxResCaps = snapshot.maxResCaps;
+  h.finalPermStats = snapshot.heroWear.finalPermStats;
+  h.attackLeechRate = (Math.max(0, snapshot.lifeLeechPct) / 100) * 0.35;
+  h.manaLeechRate = (Math.max(0, snapshot.manaLeechPct) / 100) * 0.22;
+  h.lifeOnHitFlat = Math.max(0, snapshot.lifeOnHit);
   h.v41DefenseWired = true;
 
   syncEquipmentEffectsV41(world, snapshot);

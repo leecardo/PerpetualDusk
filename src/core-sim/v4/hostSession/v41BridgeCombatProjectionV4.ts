@@ -17,6 +17,7 @@ import {
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
+import { extractPermGearFromFinalStatsV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
@@ -24,6 +25,9 @@ import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 import {
   buildIsolatedCarrierVectorV41,
+  compressClawBodyScaleV43,
+  computeKernelEffectiveCritChanceV43,
+  evaluateEffectiveClawBodyPhysV43,
   projectAttributesAndResistancesV41,
   resolveEffectiveLocalEdV41,
   resolveEffectiveLocalIasV41,
@@ -34,6 +38,7 @@ import {
 
 export {
   compressClawBodyScaleV43,
+  computeKernelEffectiveCritChanceV43,
   evaluateEffectiveClawBodyPhysV43,
 } from './v41CarrierAndSoftCurveProjectionV43.js';
 
@@ -118,9 +123,12 @@ function projectCarriersSkillsAndPierceV41(
   st.v41BootKickPhys = Math.round(snap.bootCarrier?.effectiveKickPhys ?? 0);
   st.v41BootKickElemFlatSum = Math.round(sumVecSliceV43(snap.bootCarrier?.localBootFlat, 1, 5));
   st.v41BootLocalIasPct = Math.round(snap.bootCarrier?.localBootIasPct ?? 0);
-  st.v41ClawBodyPhys = Math.round((20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0]);
+  const exactClawPhys = evaluateEffectiveClawBodyPhysV43(lvl, snap.clawBodyScale, snap.clawBodyFlat[0]);
+  st.v41ClawBodyPhysExact = exactClawPhys;
+  st.v41ClawBodyPhys = Math.round(exactClawPhys);
   st.v41ClawBodyElemFlatSum = Math.round(sumVecSliceV43(snap.clawBodyFlat, 1, 5));
-  st.v41ClawBodyScalePct = Math.round(snap.clawBodyScale * 100);
+  st.v41RawClawBodyScalePct = Math.round(snap.clawBodyScale * 100);
+  st.v41ClawBodyScalePct = Math.round(compressClawBodyScaleV43(snap.clawBodyScale) * 100);
   st.v41SpellBaseScalar = Math.round(24 + 4.5 * (lvl - 1));
   st.v41SpellAddedFlat = snap.spellAddedFlat;
   st.v41SpellAddedFlatSum = Math.round(sumVecSliceV43(snap.spellAddedFlat, 0, 5));
@@ -199,7 +207,10 @@ export function applyV41FullOverlayToHeroStatsV4(
 
   const mhCrit = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localCritChance : 0;
   const ohCrit = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localCritChance * 0.5 : 0;
-  st.crit_deadly_pct = Math.min(95, Math.round(Number(st.crit_deadly_pct || 8) + (mhCrit + ohCrit + snap.globalCritChance) * 100));
+  const kernelCrit = computeKernelEffectiveCritChanceV43(snap, mCode);
+  st.v41EffectiveCritChance = kernelCrit;
+  st.v41EffectiveCritPct = Math.round(kernelCrit * 100);
+  st.crit_deadly_pct = Math.min(80, Math.round(Number(st.crit_deadly_pct || 8) + (mhCrit + ohCrit + snap.globalCritChance) * 100));
   st.v41_crit_multi_bonus_pct = Math.round(snap.globalCritMultiBonus * 100);
   st.magic_find = Math.round(50 + snap.magicFindPct);
   st.v41DisabledSlotCount = snap.heroWear.disabledSlots.length;
@@ -235,7 +246,8 @@ export function computeV41AwareHeroSkillHitV4(params: {
   if (!pools.slotUnlocked[slot]) return 0;
   const slotMult = pools.slotGrowthMultipliers[slot];
 
-  const plan = compileBuildV4({ build: syncedBuild, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+  const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, syncedBuild.allocatedAttributes);
+  const plan = compileBuildV4({ build: syncedBuild, loadout: snap.compilerLoadout, permGear, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
   const components = plan.resolvedSlots?.[slot].skill.components;
   if (!components?.length || components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) return 0;
@@ -292,7 +304,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const variance = 0.88 + ((drawCombatUint32V4(rngState) % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;
   const basePower = ((12 + lvl * 5.2) * slotMult + mitigatedTotal * 1.48) * domainMult * variance * shapeFactor;
-  const isCrit = (drawCombatUint32V4(rngState) % 100) < Math.min(85, Math.max(8, Number(heroSt.crit_deadly_pct || 10)));
+  const isCrit = (drawCombatUint32V4(rngState) % 100) < Math.min(80, Math.max(5, Number(heroSt.crit_deadly_pct || 8)));
   const critMult = 1.55 + Math.max(0, snap.globalCritMultiBonus);
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));
   return Math.max(10, Math.round(basePower * subMult * (isCrit ? critMult : 1.0)));

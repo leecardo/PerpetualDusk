@@ -6,6 +6,7 @@
 
 import {
   V4_ELEMENTS,
+  type BaseKindV4,
   type CombatEventV4,
   type Vec6,
 } from '../contracts/index.js';
@@ -50,19 +51,40 @@ function buildDirectHitModsForWorldV4(w: SimBattleWorldV4) {
   const moreModifiers: MoreModifierV4[] = (w.hero.moreMultipliers ?? [])
     .filter((v) => v !== 0)
     .map((value, idx) => ({ effectId: `hero_more_${idx}`, moreGroup: `hero_grp_${idx}`, value }));
+  const fallbackAttrs = w.hero.v41DefenseWired
+    ? {
+        str: 10 + w.build.allocatedAttributes.str,
+        dex: 10 + w.build.allocatedAttributes.dex,
+        vit: 10 + w.build.allocatedAttributes.vit,
+        ene: 10 + w.build.allocatedAttributes.ene,
+      }
+    : undefined;
   return {
     conversionEdges: conversionEdges.length > 0 ? conversionEdges : undefined,
     incModifiers: incModifiers.length > 0 ? incModifiers : undefined,
     moreModifiers: moreModifiers.length > 0 ? moreModifiers : undefined,
-    attributes: w.hero.v41DefenseWired
-      ? {
-          str: 10 + w.build.allocatedAttributes.str,
-          dex: 10 + w.build.allocatedAttributes.dex,
-          vit: 10 + w.build.allocatedAttributes.vit,
-          ene: 10 + w.build.allocatedAttributes.ene,
-        }
-      : undefined,
+    attributes: w.hero.finalPermStats ?? fallbackAttrs,
   };
+}
+
+function applyKernelAttackHitSustainV43(
+  w: SimBattleWorldV4,
+  baseKind: BaseKindV4,
+  tags: readonly string[],
+  actualLifeLost: number,
+  lifeRecovered: number,
+): boolean {
+  if (w.hero.life <= 0 || baseKind === 'S' || tags.includes('spell')) return true;
+  const healEff = Math.max(0, w.hero.healEfficiencyMult ?? 1);
+  if (lifeRecovered > 0) {
+    w.hero.life = Math.min(w.hero.maxLife, w.hero.life + lifeRecovered * healEff);
+  }
+  const manaRate = Math.max(0, w.hero.manaLeechRate ?? 0);
+  if (actualLifeLost > 0 && manaRate > 0) {
+    const cap = Math.max(0, w.hero.maxMana - (w.hero.reservedMana ?? 0));
+    w.hero.mana = Math.min(cap, w.hero.mana + actualLifeLost * manaRate);
+  }
+  return true;
 }
 
 function hitPenetration(w: SimBattleWorldV4, enemy: SimEnemyEntityV4): Vec6 | undefined {
@@ -144,6 +166,8 @@ export function executeSingleHitAgainstEnemyV4(
     sunderAuthorized: w.hero.sunderAuthorized,
     critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
     sourcePenetration: hitPenetration(w, enemy),
+    attackLeechRate: w.hero.attackLeechRate,
+    lifeOnHitFlat: w.hero.lifeOnHitFlat,
     target: {
       isMonster: true, resistances: enemy.resistances,
       vulnerabilityByElement: [sunderPhysVuln, 0, 0, shockVuln, 0, 0],
@@ -153,7 +177,9 @@ export function executeSingleHitAgainstEnemyV4(
   if (hit.nextRngStreams) w.rng = hit.nextRngStreams;
   if (!hit.isEffectiveHit || !hit.mitigation) return false;
 
-  effects?.hits.push({ rootId: act.rootId, targetId: enemy.id, source: 'action', damage: enemy.life - hit.mitigation.nextLife });
+  const dealt = enemy.life - hit.mitigation.nextLife;
+  const kernelSustainApplied = applyKernelAttackHitSustainV43(w, act.baseKind, act.tags, hit.mitigation.actualLifeLost, hit.lifeRecoveredByLeechAndLoh);
+  effects?.hits.push({ rootId: act.rootId, targetId: enemy.id, source: 'action', baseKind: act.baseKind, kernelSustainApplied, damage: dealt });
   enemy.life = hit.mitigation.nextLife;
   accumulateChill(w, enemy, hit.mitigation.postResByElement[2]);
   events.push({
@@ -237,6 +263,8 @@ export function resolveProjectileHitsV4(
       sunderAuthorized: w.hero.sunderAuthorized,
       critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
       sourcePenetration: hitPenetration(w, enemy),
+      attackLeechRate: w.hero.attackLeechRate,
+      lifeOnHitFlat: w.hero.lifeOnHitFlat,
       target: {
         isMonster: true, resistances: enemy.resistances,
         vulnerabilityByElement: [sunderPhysVuln, 0, 0, shockVuln, 0, 0],
@@ -246,7 +274,9 @@ export function resolveProjectileHitsV4(
     if (hit.nextRngStreams) w.rng = hit.nextRngStreams;
     if (!hit.isEffectiveHit || !hit.mitigation) continue;
 
-    effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', damage: enemy.life - hit.mitigation.nextLife });
+    const dealt = enemy.life - hit.mitigation.nextLife;
+    const kernelSustainApplied = applyKernelAttackHitSustainV43(w, baseKind, tags, hit.mitigation.actualLifeLost, hit.lifeRecoveredByLeechAndLoh);
+    effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', baseKind, kernelSustainApplied, damage: dealt });
     enemy.life = hit.mitigation.nextLife;
     accumulateChill(w, enemy, hit.mitigation.postResByElement[2]);
     events.push({

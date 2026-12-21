@@ -67,6 +67,14 @@ export function restoreRealmCheckpointV42(encounter: RealmEncounterV42, world: S
   for (const key of Object.keys(world)) delete (world as any)[key];
   for (const key of Object.keys(combat)) delete combat[key];
   Object.assign(world, snapshot.world);
+  world.companions ??= [];
+  world.corpses ??= [];
+  world.projectiles ??= [];
+  world.projectileBatches ??= {};
+  world.persistentObjects ??= [];
+  world.terminationsLog ??= [];
+  world.triggers ??= [];
+  world.cooldownEndFrames ??= {};
   Object.assign(combat, snapshot.combat);
 }
 

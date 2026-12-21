@@ -5,6 +5,7 @@
 
 import {
   ELEMENT_INDEX_V4,
+  type BaseKindV4,
   type CombatEventV4,
   type ElementV4,
   type Vec6,
@@ -23,6 +24,8 @@ export interface IndependentEffectsV4 {
     rootId?: string;
     targetId: string;
     source: 'action' | 'instant' | 'dot' | 'secondary' | 'pulse' | 'companion' | 'projectile' | 'trigger';
+    baseKind?: BaseKindV4;
+    kernelSustainApplied?: boolean;
     damage: number;
   }[];
 }

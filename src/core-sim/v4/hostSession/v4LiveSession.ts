@@ -18,17 +18,25 @@ import { getItemBaseByIdV4 } from '../economy/itemBasesV4.js';
 import { provisionDeterministicNormalKitV4 } from '../economy/normalAcquisition.js';
 import { createNewSessionStateV4, type V4DomainSessionState } from '../economy/saveProtocol.js';
 import { createRngStreamsV4 } from '../foundation/rng.js';
+import {
+  evaluateEffectiveClawBodyPhysV43,
+  resolveBaseDifficultyLeechMultV43,
+} from '../foundation/softCurves.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
-import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { createInitialBattleWorldV4, stepFrameV4, type SimBattleWorldV4, type HostSkillChoiceV4 } from '../runtime/frameStepper.js';
 import { runFramesContinuousV4 } from '../runtime/offlineRunner.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
-import { extractCarrierLocalSpeedsV43, type V41LiveSession } from '../itemization/index.js';
+import {
+  extractCarrierLocalSpeedsV43,
+  type CompiledLoadoutSnapshotV41,
+  type V41LiveSession,
+} from '../itemization/index.js';
 import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 import { evaluateV4BuildPreviewPanel, type V4BuildPreviewPanelModel } from '../uiProjection/buildPreviewAndMarginal.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
@@ -60,11 +68,11 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
     (p) => p.primaryClassId === 'c1_elementalist' && p.secondaryClassId === 'c3_astromancer',
   )!;
   return {
-    level: 33,
-    normalMilestonesCleared: 5,
+    level: 36,
+    normalMilestonesCleared: 2,
     primaryClassId: 'c1_elementalist',
     primaryMasteryId: '1A',
-    primaryPoints: { P: 14, Q: 14, T: 4, U: 4 },
+    primaryPoints: { P: 8, Q: 8, T: 4, U: 4 },
     branchChoice: 'L',
     secondary: {
       kind: 'dual_class',
@@ -81,6 +89,35 @@ function createDefaultStarterBuild(): CharacterBuildSpecV4 {
     allocatedAttributes: { str: 30, dex: 30, vit: 60, ene: 40 },
     activeSlotReplacements: [],
   };
+}
+
+function syncWorldHeroCarriersFromV41Snapshot(world: SimBattleWorldV4, snap: CompiledLoadoutSnapshotV41): void {
+  const h = world.hero;
+  const lvl = Math.max(1, world.build.level);
+  const main = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : undefined;
+  const off = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : undefined;
+  const shield = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : undefined;
+  h.dualWieldWeapons = Boolean(main && off);
+  h.globalCritChance = snap.globalCritChance;
+  h.globalCritMultiBonus = snap.globalCritMultiBonus;
+  h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
+  h.weaponOffCrit = 0.05 + (off?.localCritChance ?? 0);
+  h.weaponMainPhys = main?.basePhys ?? 8 + lvl * 2.2;
+  h.weaponMainLocalEd = main?.localEd ?? 0;
+  h.weaponMainLocalFlat = main?.localFlat;
+  h.weaponMainLocalFlatLight = main?.localFlat[3] ?? 0;
+  h.weaponOffPhys = off?.basePhys ?? 8 + lvl * 2.2;
+  h.weaponOffLocalEd = off?.localEd ?? 0;
+  h.weaponOffLocalFlat = off?.localFlat;
+  h.weaponOffLocalFlatFire = off?.localFlat[1] ?? 0;
+  h.equippedShieldPhys = shield?.basePhys ?? 10 + lvl * 1.6;
+  h.equippedShieldLocalEd = shield?.localEd ?? 0;
+  h.shieldFlat = shield?.localFlat;
+  h.equippedBootPhys = snap.bootCarrier?.baseKickPhys ?? 12 + lvl * 2;
+  h.equippedBootLocalEd = snap.bootCarrier?.localBootEd ?? 0;
+  h.bootFlat = snap.bootCarrier?.localBootFlat;
+  h.clawBodyOverride = evaluateEffectiveClawBodyPhysV43(lvl, snap.clawBodyScale, 0);
+  h.bodyFlat = snap.clawBodyFlat;
 }
 
 function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
@@ -130,42 +167,21 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
   h.stage2Conversions = snap.stage2Conversions;
   h.effectiveResistances = snap.effectiveResistances;
   h.maxResCaps = snap.maxResCaps;
+  h.finalPermStats = snap.heroWear.finalPermStats;
+  const leechMult = resolveBaseDifficultyLeechMultV43(v41.getSession()?.difficulty);
+  h.attackLeechRate = (Math.max(0, snap.lifeLeechPct) / 100) * 0.35 * leechMult;
+  h.manaLeechRate = (Math.max(0, snap.manaLeechPct) / 100) * 0.22;
+  h.lifeOnHitFlat = Math.max(0, snap.lifeOnHit);
   h.v41DefenseWired = true;
-  const lvl = Math.max(1, world.build.level);
-  const main = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : undefined;
-  const off = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : undefined;
-  const shield = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : undefined;
-  h.dualWieldWeapons = Boolean(main && off);
-  h.globalCritChance = snap.globalCritChance;
-  h.globalCritMultiBonus = snap.globalCritMultiBonus;
-  h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
-  h.weaponOffCrit = 0.05 + (off?.localCritChance ?? 0);
-  h.weaponMainPhys = main?.basePhys ?? 8 + lvl * 2.2;
-  h.weaponMainLocalEd = main?.localEd ?? 0;
-  h.weaponMainLocalFlat = main?.localFlat;
-  h.weaponMainLocalFlatLight = main?.localFlat[3] ?? 0;
-  h.weaponOffPhys = off?.basePhys ?? 8 + lvl * 2.2;
-  h.weaponOffLocalEd = off?.localEd ?? 0;
-  h.weaponOffLocalFlat = off?.localFlat;
-  h.weaponOffLocalFlatFire = off?.localFlat[1] ?? 0;
-  h.equippedShieldPhys = shield?.basePhys ?? 10 + lvl * 1.6;
-  h.equippedShieldLocalEd = shield?.localEd ?? 0;
-  h.shieldFlat = shield?.localFlat;
-  h.equippedBootPhys = snap.bootCarrier?.baseKickPhys ?? 12 + lvl * 2;
-  h.equippedBootLocalEd = snap.bootCarrier?.localBootEd ?? 0;
-  h.bootFlat = snap.bootCarrier?.localBootFlat;
-  const rawClaw = Math.max(0, snap.clawBodyScale);
-  const effClaw = rawClaw <= 0.6 ? rawClaw : 0.6 + (rawClaw - 0.6) / (1 + (rawClaw - 0.6) * 1.4);
-  h.clawBodyOverride = (18 + 2.7 * (lvl - 1)) * (1 + effClaw);
+  syncWorldHeroCarriersFromV41Snapshot(world, snap);
   if (world.build.secondary.kind !== 'none') {
-    const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, h.commandPerm ?? Math.max(0, (h.summonCap - 6) * 20),
-      h.liveArmor, { fcr: h.globalFcrPct, ias: (h.globalIasPct ?? 0) + (h.mainHandLocalIasPct ?? 0), weaponMass: h.weaponMainPhys });
+    const passives = evaluateWorldSecondaryPassivesV43(world);
     h.manaRegenPerSec += passives.resonanceManaRegenFlat;
     h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
     h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);
+    if (passives.stage3ConversionEdges.length > 0) h.stage3Conversions = [...passives.stage3ConversionEdges];
     refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   }
-  h.bodyFlat = snap.clawBodyFlat;
   syncActiveCompanionStatsOnLoadoutChangeV43(world);
 }
 
@@ -383,6 +399,15 @@ export class V4LiveRuntimeSession {
     const v41Sess = v41?.getSession();
     const v41Catalog = v41?.getCatalog();
     const activeBuild = v41Sess?.build ?? sess.build;
+    const v41Snap = v41?.getCompiledLoadout();
+    const permGear = v41Snap
+      ? {
+          str: Math.max(0, v41Snap.heroWear.finalPermStats.str - (10 + activeBuild.allocatedAttributes.str)),
+          dex: Math.max(0, v41Snap.heroWear.finalPermStats.dex - (10 + activeBuild.allocatedAttributes.dex)),
+          vit: Math.max(0, v41Snap.heroWear.finalPermStats.vit - (10 + activeBuild.allocatedAttributes.vit)),
+          ene: Math.max(0, v41Snap.heroWear.finalPermStats.ene - (10 + activeBuild.allocatedAttributes.ene)),
+        }
+      : undefined;
     const v41Mh = v41Sess?.equippedBySlot.mainHand;
     const v41MhBase = v41Mh && v41Catalog ? v41Catalog.getBaseById(v41Mh.baseId) : undefined;
     const mhBase = v41MhBase ?? (sess.equippedBySlot.mainHand ? getItemBaseByIdV4(sess.equippedBySlot.mainHand.baseId) : undefined);
@@ -393,6 +418,7 @@ export class V4LiveRuntimeSession {
     return evaluateV4BuildPreviewPanel({
       compileInput: {
         build: activeBuild,
+        permGear,
         loadout: {
           mainHand: mhBase
             ? {

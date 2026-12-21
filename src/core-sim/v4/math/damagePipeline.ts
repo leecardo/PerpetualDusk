@@ -243,14 +243,14 @@ export function resolveDirectHit12StepsV4(input: DirectHit12StepInputV4): Direct
     }
   });
 
-  // Step 7: Single Crit Roll per segment x target
+  // Step 7: Single Crit Roll per segment x target (Unified V4.3 80% Crit Cap)
   let curRng = avoid.rng;
   let isCrit = false;
   if (!input.cannotCrit) {
     if (input.forceCritRoll !== undefined) {
       isCrit = input.forceCritRoll;
     } else if (curRng) {
-      const critCap = Math.min(0.75, Math.max(0, primaryBaseCrit + (input.critChanceBonus ?? 0)));
+      const critCap = Math.min(0.80, Math.max(0, primaryBaseCrit + (input.critChanceBonus ?? 0)));
       const r = rollChanceV4(curRng, 'combatHitAndCrit', critCap);
       curRng = r.streams;
       isCrit = r.hit;

@@ -1,3 +1,17 @@
+## [v4.3.0.6] - 2026-12-21（V4.3 Phase 2 集成分片 .6：内核单源四维属性/攻击双吸合龙、8B 兽爪双曲压缩与 80% 暴击面板 1:1 零误差对齐及 V4.2 秘境检查点向后兼容版）
+
+- **装备与圣物四维属性（`finalPermStats` / `permGear`）进攻增伤与副系转化全链路贯通（`V4.3-M09` / `I-05`）**：
+  - `battleWorld.ts` 在 `SimBattleWorldV4.hero` 缓存可选 `finalPermStats`，由 `v4LiveSession.ts`、`loadoutConservationV41.ts` 与 `_auditHelpersV43.mjs` 统一同步 10 槽装备与圣物匣最小不动点结算属性。
+  - `frameCombatResolution.ts`（`buildDirectHitModsForWorldV4`）将 `w.hero.finalPermStats` 传入 12 步直击与投射物管线 `computeGenericAttributeIncV4`（`f_soft`），使装备上的力量、敏捷、能量真实放大实战直击/弹道伤害。
+  - `secondaryRuntimeBridge.ts`（`evaluateWorldSecondaryPassivesV43` / `extractPermGearFromFinalStatsV43`）、`buildCompiler.ts`、`intentPlannerV41.ts`、`equipmentEvaluationV41.ts` 与 `v41BridgeCombatProjectionV4.ts` 统一将激活装备与圣物的 `permGear`、`liveArmor` 及速度项注入 `buildPermStatSnapshotV43`，编译预览与战斗内核副系转化输出 `1:1` 零误差。
+- **攻击载体（`W / B / K / C`，严格排除法术载体 `S`）双吸与击回内核单源闭环（`V4.3-M09` / `I-06`）**：
+  - `frameCombatResolution.ts`（`applyKernelAttackHitSustainV43`）在直击与投射物命中结算中统一按载体类型过滤（`baseKind !== 'S'` 且非 `spell`），单源结算含难度/苦痛誓约折算的 `attackLeechRate`、`lifeOnHitFlat` 与 `manaLeechRate`。
+  - `shellCommittedActionV4.ts` 与 `shellLiveCombatDriverV4.ts`（`projectHeroHits` / `applyHeroHitSustainV4`）与内核 `kernelSustainApplied` 标记无缝衔接，消除重复回血、阻断法术 `S` 偷取攻击双吸/击回，并确保在线战斗与离线同核分片模拟（`runOfflineSlicedSameKernelV4`）SHA-256 状态哈希完全一致且不改动 `offlineBuildFingerprintV42` 键集。
+- **`8B` 兽爪双曲压缩与统一 `80%` 暴击率上限面板 <-> 内核 `0` 误差对齐及 V4.2 秘境恢复兼容（`V4.3-M09` / `V-06`）**：
+  - `loadoutCapsAndCarriersV43.ts`（`UNIFIED_CRIT_CHANCE_CAP_V43 = 0.80`）、`loadoutAggregatorV41.ts`、`damagePipeline.ts`、`equipmentEvaluationV41.ts` 与 `v41BridgeCombatProjectionV4.ts` 全链路统一暴击率上限为 **`80%`**（消除旧版面板 `95%` / 聚合器 `85%` / 内核 `75%` 三重分裂）。
+  - `v41BridgeCombatProjectionV4.ts`、`v41CarrierAndSoftCurveProjectionV43.ts`、`v4LiveSession.ts`、`loadoutConservationV41.ts` 与 `equipmentEvaluationV41.ts` 全部统一调用 `evaluateEffectiveClawBodyPhysV43` 与 `compressClawBodyScaleV43` 双曲压缩函数，面板兽爪底伤与内核 `resolveIsolatedActionBaseV4('C', ...)` 误差恒为 `0`。
+  - `realmEncounterStateV42.ts`（`restoreRealmCheckpointV42`）加固旧版 V4.2 秘境战斗检查点容器与缺省可选字段兜底，老存档秘境断点无损恢复推进。
+
 ## [v4.3.0.5] - 2026-12-21（V4.3 Phase 1 批次 B 分片 .5：300 张有向基石卡与 77 项副专精/本职精研传承断链全面清零版）
 
 - **全 300 张有向基石卡（`V4_VALIDATION_CARDS`）零失活、零空转、零负收益闭环（`V4.3-M07` / `IV-01..04`）**：

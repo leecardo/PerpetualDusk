@@ -2,10 +2,12 @@
 import type { CharacterBuildSpecV4, EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
+import { computeDeployFramesV4 } from '../foundation/breakpoints.js';
+import { evaluateEffectiveClawBodyPhysV43, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
+import { extractPermGearFromFinalStatsV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/actionBases.js';
 import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
-import { computeDeployFramesV4 } from '../foundation/breakpoints.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { canClassEquipBaseInHeroSlotV43, shouldSmartUnloadCounterpartHandV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
@@ -49,7 +51,9 @@ export function simulateEquipmentSwapV41(
 export function measureLoadoutBenefitV41(session: V41SessionState, snap: CompiledLoadoutSnapshotV41): LoadoutBenefitV41 {
   const build = session.build;
   const isSummoner = build.primaryMasteryId === '2A' || build.primaryMasteryId === '8C';
-  const plan = compileBuildV4({ build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+  const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, build.allocatedAttributes);
+  const plan = compileBuildV4({ build, loadout: snap.compilerLoadout, permGear, liveArmor: snap.liveArmor,
+    fcr: snap.globalFcrPct, ias: snap.globalIasPct, deploySpeed: snap.deploySpeedPct, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
   const pools = evaluateSkillPoolsV4(build, snap.softSkills);
   const hand = (h: CompiledLoadoutSnapshotV41['mainHandCarrier']) => h?.actionBaseKind === 'W'
@@ -61,7 +65,7 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
       localShieldEd: snap.offHandCarrier.localEd, shieldFlat: snap.offHandCarrier.localFlat } : undefined,
     boots: snap.bootCarrier ? { bootBasePhys: snap.bootCarrier.baseKickPhys,
       localBootEd: snap.bootCarrier.localBootEd, bootFlat: snap.bootCarrier.localBootFlat } : undefined,
-    clawBody: { level: build.level, bodyScale: snap.clawBodyScale, bodyFlat: snap.clawBodyFlat },
+    clawBody: { level: build.level, bodyBaseOverride: evaluateEffectiveClawBodyPhysV43(build.level, snap.clawBodyScale, 0), bodyFlat: snap.clawBodyFlat },
     globalIasPct: snap.globalIasPct, globalFcrPct: snap.globalFcrPct,
   };
   const resistance = session.difficulty === 'normal' ? 8 : session.difficulty === 'nightmare' ? 22 : 45;
@@ -69,7 +73,6 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
   const summonOffMult = (isSummoner || snap.commandPerm > 0)
     ? 1 + (snap.summonDamageInc + snap.summonIasPct / 100 * 0.65) * (isSummoner ? 1 : 0.35) : 1;
   let damagePerSecond = 0;
-  // shortcut: fixed-target skill throughput, not a full rotation/AI simulation; use replay sampling for exact encounter rankings.
   for (const slot of ['P', 'Q', 'T', 'U'] as const) {
     const resolved = plan.resolvedSlots?.[slot];
     if (!resolved || !pools.slotUnlocked[slot]) continue;
@@ -90,7 +93,7 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     }).mitigation?.totalMitigatedDamage ?? 0), 0) / hands.length;
     const kind = components[0]?.baseKind ?? 'S';
     const action = resolveIsolatedActionBaseV4(kind, actor);
-    const critChance = Math.min(0.75, Math.max(0, action.baseCritChance + snap.globalCritChance));
+    const critChance = Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, action.baseCritChance + snap.globalCritChance));
     const critHit = hit(true) * (1 + snap.globalCritMultiBonus * 0.65);
     const frames = skill.timeDomain === 'construct_deploy' ? computeDeployFramesV4(skill.baseFrames, snap.deploySpeedPct)
       : Math.max(4, skill.baseFrames + action.actionFrames - (kind === 'S' ? 14 : kind === 'C' ? 9 : kind === 'K' ? 10 : 11));
@@ -126,7 +129,6 @@ export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {
   return Boolean(item.locked || item.catalogRefId || item.isNaturalT0 || item.activeRunewordId);
 }
 
-// shortcut: full benefit filters scan all items synchronously; batch this work if larger caps or device traces show long tasks.
 export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41) {
   const beforeSnap = compileLoadoutToBattleWorldV4({ ...session, catalog });
   const before = measureLoadoutBenefitV41(session, beforeSnap);
@@ -155,7 +157,8 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       const isEmptySlotFill = !session.equippedBySlot[slot] && !displacedExtraSlot
         && rawGain >= -0.01 && damageGainPct >= -0.01 && survivalGainPct >= -0.01;
       const gain = isEmptySlotFill ? Math.max(0.6, rawGain + 0.6) : rawGain;
-      const legalBuild = compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, softSkills: snap.softSkills,
+      const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, session.build.allocatedAttributes);
+      const legalBuild = compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, permGear, softSkills: snap.softSkills,
         hasCompanionOrMercenaryConfigured: true }).readiness !== 'illegal';
       if (gain > best.gain) best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct,
         upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 && legalBuild };

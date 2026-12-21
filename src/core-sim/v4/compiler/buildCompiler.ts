@@ -15,7 +15,7 @@ import type {
 import { validateBuildSpecV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { buildPermStatSnapshotV43 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
-import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
+import { deriveAttributesAndPoolsV4, deriveCommandModelV4, type FourAttributesV4 } from '../progression/attributesAndCommand.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
 import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4, type SoftSkillBonusesV4 } from '../progression/skillPools.js';
 import { resolveSlotReplacementsV4, type ResolvedSlotActionV4 } from '../progression/slotReplacement.js';
@@ -52,6 +52,11 @@ export interface CompiledBuildPlanV4 {
 export interface CompileBuildInputV4 {
   readonly build: CharacterBuildSpecV4;
   readonly loadout?: EquipmentLoadoutV4;
+  readonly permGear?: Partial<FourAttributesV4>;
+  readonly liveArmor?: number;
+  readonly fcr?: number;
+  readonly ias?: number;
+  readonly deploySpeed?: number;
   readonly softSkills?: SoftSkillBonusesV4;
   readonly requestedReplacements?: readonly SlotReplacementSpecV4[];
   readonly requestedEnchantments?: readonly PrimaryEnchantmentRequestV4[];
@@ -211,7 +216,15 @@ function buildSlotConversionPreviews(
   return out;
 }
 
-function deriveBuildPermGear(loadout: EquipmentLoadoutV4) {
+function deriveBuildPermGear(loadout: EquipmentLoadoutV4, explicitPermGear?: Partial<FourAttributesV4>): FourAttributesV4 {
+  if (explicitPermGear) {
+    return {
+      str: Math.max(0, explicitPermGear.str ?? 0),
+      dex: Math.max(0, explicitPermGear.dex ?? 0),
+      vit: Math.max(0, explicitPermGear.vit ?? 0),
+      ene: Math.max(0, explicitPermGear.ene ?? 0),
+    };
+  }
   return {
     str: (loadout.mainHand?.permAttrBonuses?.str ?? 0) + (loadout.offHand?.permAttrBonuses?.str ?? 0),
     dex: (loadout.mainHand?.permAttrBonuses?.dex ?? 0) + (loadout.offHand?.permAttrBonuses?.dex ?? 0),
@@ -235,7 +248,7 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
 
   collectBudgetAndSchemaDiagnostics(build, registry, diagnostics);
 
-  const permGear = deriveBuildPermGear(loadout);
+  const permGear = deriveBuildPermGear(loadout, input.permGear);
   const derivedAttrs = deriveAttributesAndPoolsV4({
     level: build.level,
     allocated: build.allocatedAttributes,
@@ -261,9 +274,12 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
   }
 
   const commandModel = deriveCommandModelV4({ commandPerm: input.commandPerm ?? 0 });
-  const permArmor = 360 + Math.max(0, build.level - 1) * 14;
+  const permArmor = Math.max(input.liveArmor ?? 0, 360 + Math.max(0, build.level - 1) * 14);
   const permRecord = buildPermStatSnapshotV43(build, commandModel.commandPerm, permArmor, {
     permGear,
+    fcr: input.fcr,
+    ias: input.ias,
+    deploySpeed: input.deploySpeed,
     weaponMass: loadout.mainHand?.basePhys,
   });
   const { transmutationSummary, stage3Edges } = collectSecondaryTransmuteAndInh(input, registry, permRecord, diagnostics);

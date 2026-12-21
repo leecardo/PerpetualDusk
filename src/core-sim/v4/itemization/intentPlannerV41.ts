@@ -22,6 +22,7 @@ import {
 import { compileBuildV4, type CompiledBuildPlanV4 } from '../compiler/buildCompiler.js';
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { createRngStreamsV4 } from '../foundation/rng.js';
+import { extractPermGearFromFinalStatsV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
 import {
   isDisabledHandInducedIllegalDiagV43,
@@ -193,8 +194,11 @@ export function evaluateSessionCompilationV41(session: V41SessionState, catalog:
     build: session.build, equippedBySlot: session.equippedBySlot,
     relicSatchel: session.relicSatchel, mercEquippedBySlot: session.mercEquippedBySlot, catalog,
   });
+  const permGear = extractPermGearFromFinalStatsV43(compiledLoadout.heroWear.finalPermStats, session.build.allocatedAttributes);
   const rawBuildPlan = compileBuildV4({
-    build: session.build, loadout: compiledLoadout.compilerLoadout,
+    build: session.build, loadout: compiledLoadout.compilerLoadout, permGear,
+    liveArmor: compiledLoadout.liveArmor, fcr: compiledLoadout.globalFcrPct,
+    ias: compiledLoadout.globalIasPct, deploySpeed: compiledLoadout.deploySpeedPct,
     softSkills: compiledLoadout.softSkills, stage1And2Conversions: compiledLoadout.stage2Conversions,
     commandPerm: compiledLoadout.commandPerm, hasCompanionOrMercenaryConfigured: true,
   });

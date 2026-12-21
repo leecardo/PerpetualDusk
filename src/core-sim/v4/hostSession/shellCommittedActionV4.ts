@@ -4,6 +4,7 @@ import { HOTBAR_TO_V4_SLOT } from './v41BridgeCombatProjectionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { Game } from '../../state.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
+import { getActiveHellTormentOathV42 } from './zoneEcologyTypesV42.js';
 
 const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
 
@@ -23,6 +24,12 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   w.hero.shield = c.hero.absorbShield ?? 0;
   w.hero.maxMana = c.hero.maxMana;
   w.hero.mana = Math.min(cap, c.hero.mana);
+  const oath = getActiveHellTormentOathV42(sl?.difficulty || 'normal', sl?.hellTormentTier ?? 0);
+  const atkLeechPct = Math.max(0, Number(heroSt.life_leech_pct || 0) + (brFeel?.leechBonusPct ?? 0));
+  w.hero.attackLeechRate = (atkLeechPct / 100) * 0.35 * oath.leechMult;
+  w.hero.manaLeechRate = (Math.max(0, Number(heroSt.mana_leech_pct || 0)) / 100) * 0.22;
+  w.hero.lifeOnHitFlat = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
+  w.hero.healEfficiencyMult = c.heroStatusModifiersV42?.healEfficiencyMult ?? 1;
   const previous = w.activeAction;
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
   const stepped = sess.stepLiveFrame(true, 'shell', ready => {
@@ -40,7 +47,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
   c.hero.hp = w.hero.life;
   c.hero.absorbShield = w.hero.shield;
-  c.hero.mana = w.hero.mana;
+  c.hero.mp = c.hero.mana = w.hero.mana;
   c.hero.state = act ? 'casting' : 'idle';
   c.hero.elapsed = act ? w.frame - act.startFrame : 0;
   if (act) {

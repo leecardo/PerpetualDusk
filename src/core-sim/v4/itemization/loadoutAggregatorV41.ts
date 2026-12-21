@@ -27,6 +27,7 @@ import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { buildSunderAuthorizedMaskV41, type SunderAuthorizedMaskV41 } from './relicSatchelAndSunderV41.js';
 import { solveWearLeastFixedPointV41, type FixedPointWearResultV41 } from './wearFixedPointV41.js';
 import {
+  UNIFIED_CRIT_CHANCE_CAP_V43,
   ZERO6_V43,
   addVec6V43,
   buildBootCarrierV43,
@@ -40,6 +41,7 @@ import {
 
 export { applyCompiledLoadoutWithConservationV41 } from './loadoutConservationV41.js';
 export {
+  UNIFIED_CRIT_CHANCE_CAP_V43,
   extractCarrierLocalSpeedsV43,
   evaluateLoadoutOverflowTelemetryV43,
   type BootCarrierStatsV41,
@@ -292,7 +294,7 @@ export function compileLoadoutToBattleWorldV4(params: {
     spellAddedFlat: acc.spellAddedFlat, globalIncByElement: acc.globalIncByElement,
     globalIasPct: acc.globalIas, moveSpeedPct: acc.moveSpeed, magicFindPct: acc.magicFind,
     lifeOnHit: acc.lifeOnHit, lifeLeechPct: acc.lifeLeechPct, manaLeechPct: acc.manaLeechPct,
-    globalCritChance: Math.min(0.85, Math.max(0, acc.globalCritChance)),
+    globalCritChance: Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, acc.globalCritChance)),
     globalCritMultiBonus: Math.max(0, acc.globalCritMultiBonus), globalFhrPct: Math.max(0, acc.globalFhrPct),
     summonDamageInc: Math.max(0, acc.summonDamageInc), summonIasPct: Math.max(0, acc.summonIasPct),
     summonLifeInc: Math.max(0, acc.summonLifeInc), clawBodyScale: acc.clawBodyScale, clawBodyFlat: acc.clawBodyFlat,

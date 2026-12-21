@@ -2,7 +2,8 @@
  * PerpetualDusk V4 · Secondary Mastery, Class Expertise & Directed Keystone Runtime Bridge
  */
 
-import type { CombatEventV4 } from '../../contracts/index.js';
+import type { CombatEventV4, FourAttrMapV41 } from '../../contracts/index.js';
+import type { FourAttributesV4 } from '../../progression/attributesAndCommand.js';
 import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
@@ -27,17 +28,32 @@ import {
   type EvaluatedSecondaryPassiveBonusesV4,
 } from './secondaryResonanceAndTransmute.js';
 
+export function extractPermGearFromFinalStatsV43(
+  finalPermStats: FourAttrMapV41 | undefined,
+  allocated: FourAttributesV4,
+): FourAttributesV4 | undefined {
+  if (!finalPermStats) return undefined;
+  return {
+    str: Math.max(0, finalPermStats.str - (10 + allocated.str)),
+    dex: Math.max(0, finalPermStats.dex - (10 + allocated.dex)),
+    vit: Math.max(0, finalPermStats.vit - (10 + allocated.vit)),
+    ene: Math.max(0, finalPermStats.ene - (10 + allocated.ene)),
+  };
+}
+
 export function evaluateWorldSecondaryPassivesV43(world: SimBattleWorldV4): EvaluatedSecondaryPassiveBonusesV4 {
   const permArmor = Math.max(world.hero.liveArmor || 0, 360 + Math.max(0, world.build.level - 1) * 14);
   const cmdPerm =
     typeof world.hero.commandPerm === 'number' && Number.isFinite(world.hero.commandPerm)
       ? Math.max(0, world.hero.commandPerm)
       : Math.max(0, (world.hero.summonCap - 6) * 20);
+  const permGear = extractPermGearFromFinalStatsV43(world.hero.finalPermStats, world.build.allocatedAttributes);
   return evaluateSecondaryResonanceAndTransmuteV4(
     world.build,
     cmdPerm,
     permArmor,
     {
+      permGear,
       fcr: world.hero.globalFcrPct,
       ias: (world.hero.globalIasPct ?? 0) + (world.hero.mainHandLocalIasPct ?? 0),
       deploySpeed: world.hero.deploySpeedPct ?? 0,

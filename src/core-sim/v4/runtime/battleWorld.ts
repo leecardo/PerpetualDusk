@@ -6,6 +6,7 @@ import type {
   CharacterBuildSpecV4,
   ConversionEdgeSpecV4,
   ElementV4,
+  FourAttrMapV41,
   ResourceDeltaRecordV4,
   RngFourStreamsStateV4,
   SelfBurnHysteresisStateV4,
@@ -140,6 +141,11 @@ export interface SimBattleWorldV4 {
     physVuln?: number;
     effectiveResistances?: Vec6;
     maxResCaps?: Vec6;
+    finalPermStats?: FourAttrMapV41;
+    attackLeechRate?: number;
+    manaLeechRate?: number;
+    lifeOnHitFlat?: number;
+    healEfficiencyMult?: number;
     v41DefenseWired?: boolean;
     desiredSummonCapUsed: number;
     desiredPersistentFieldCount: number;

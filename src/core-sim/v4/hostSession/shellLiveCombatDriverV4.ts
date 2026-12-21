@@ -290,10 +290,13 @@ export function applyHeroHitSustainV4(
   hitCount: number,
   heroDmgSum: number,
   sl?: any,
+  baseKind?: string,
 ): void {
   if (heroDmgSum <= 0) return;
-  const lifeLeech = Math.max(0, Number(heroSt.life_leech_pct || 0) + Number(heroSt.spell_vamp_pct || 0) + (brFeel?.leechBonusPct ?? 0));
-  const loh = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
+  const isSpell = baseKind === 'S';
+  const atkLeech = isSpell ? 0 : Math.max(0, Number(heroSt.life_leech_pct || 0) + (brFeel?.leechBonusPct ?? 0));
+  const lifeLeech = atkLeech + Math.max(0, Number(heroSt.spell_vamp_pct || 0));
+  const loh = isSpell ? 0 : Math.max(0, Number(heroSt.v41_life_on_hit || 0));
   if (lifeLeech > 0 || loh > 0) {
     const heal = calcHeroEffectiveLeechHealV42({
       damageDealt: heroDmgSum,
@@ -306,7 +309,7 @@ export function applyHeroHitSustainV4(
     });
     c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + heal);
   }
-  const manaLeech = Math.max(0, Number(heroSt.mana_leech_pct || 0));
+  const manaLeech = isSpell ? 0 : Math.max(0, Number(heroSt.mana_leech_pct || 0));
   if (manaLeech > 0) {
     c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + heroDmgSum * (manaLeech / 100) * 0.22);
     c.hero.mp = c.hero.mana;
@@ -323,7 +326,9 @@ function projectHeroHits(c: any, sl: any, heroSt: any, brFeel: any, world: Retur
     host.hp = enemy.life;
   }
   for (const hit of effects?.hits ?? []) {
-    if (c.hero.hp > 0 && hit.source === 'action' && hit.damage > 0) applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage, sl);
+    if (c.hero.hp > 0 && hit.source === 'action' && hit.damage > 0 && !hit.kernelSustainApplied) {
+      applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage, sl, hit.baseKind);
+    }
   }
   return total;
 }

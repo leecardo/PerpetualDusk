@@ -102,6 +102,10 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
   h.effectiveResistances = compiled.effectiveResistances;
   h.maxResCaps = compiled.maxResCaps;
   h.combatEffects = compiled.combatEffects;
+  h.finalPermStats = compiled.heroWear.finalPermStats;
+  h.attackLeechRate = (Math.max(0, compiled.lifeLeechPct) / 100) * 0.35;
+  h.manaLeechRate = (Math.max(0, compiled.manaLeechPct) / 100) * 0.22;
+  h.lifeOnHitFlat = Math.max(0, compiled.lifeOnHit);
   h.v41DefenseWired = true;
   h.globalCritChance = compiled.globalCritChance;
   h.globalCritMultiBonus = compiled.globalCritMultiBonus;
@@ -131,15 +135,18 @@ export function wireRealCompiledLoadoutToWorldV43(m, world, compiled) {
 function refreshSecondaryStatsOnWiredWorldV43(m, world) {
   const h = world.hero;
   if (world.build.secondary.kind !== 'none' && typeof m.refreshInheritanceGearBonusesV4 === 'function') {
-    const passives = m.evaluateSecondaryResonanceAndTransmuteV4(
-      world.build,
-      h.commandPerm,
-      h.liveArmor,
-      { fcr: h.globalFcrPct, ias: (h.globalIasPct ?? 0) + (h.mainHandLocalIasPct ?? 0), deploySpeed: h.deploySpeedPct, weaponMass: h.weaponMainPhys },
-    );
+    const passives = typeof m.evaluateWorldSecondaryPassivesV43 === 'function'
+      ? m.evaluateWorldSecondaryPassivesV43(world)
+      : m.evaluateSecondaryResonanceAndTransmuteV4(
+          world.build,
+          h.commandPerm,
+          h.liveArmor,
+          { fcr: h.globalFcrPct, ias: (h.globalIasPct ?? 0) + (h.mainHandLocalIasPct ?? 0), deploySpeed: h.deploySpeedPct, weaponMass: h.weaponMainPhys },
+        );
     h.manaRegenPerSec += passives.resonanceManaRegenFlat;
     h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
     h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);
+    if (passives.stage3ConversionEdges?.length > 0) h.stage3Conversions = [...passives.stage3ConversionEdges];
     m.refreshInheritanceGearBonusesV4(world, m.evaluateSkillPoolsV4(world.build, h.softSkills));
   }
   if (typeof m.syncActiveCompanionStatsOnLoadoutChangeV43 === 'function') {

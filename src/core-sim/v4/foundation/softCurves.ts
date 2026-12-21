@@ -1,10 +1,28 @@
 /**
- * PerpetualDusk V4 · Offensive Attribute Piecewise Soft-Diminishing Curve (f_soft)
+ * PerpetualDusk V4 · Offensive Attribute Piecewise Soft-Diminishing Curve (f_soft),
+ * 8B Claw Body Hyperbolic Compression, and Unified Crit Cap Foundation Constants.
  * Enforces 100 / 80 / 60 / 40 / 25% slopes and single-count anti-double-dipping
  * (e.g. melee + slam counts Strength ONCE -> V4-M07).
  */
 
 export const ATTRIBUTE_INC_PER_EFFECTIVE_PT_V4 = 0.004;
+export const UNIFIED_CRIT_CHANCE_CAP_V43 = 0.80;
+
+export function compressClawBodyScaleV43(rawClawScale: number): number {
+  const safe = Math.max(0, rawClawScale || 0);
+  if (safe <= 0.6) return safe;
+  return 0.6 + (safe - 0.6) / (1 + (safe - 0.6) * 1.4);
+}
+
+export function evaluateEffectiveClawBodyPhysV43(level: number, rawClawScale: number, flatPhys = 0): number {
+  const lvl = Math.max(1, level);
+  const effScale = compressClawBodyScaleV43(rawClawScale);
+  return (18 + 2.7 * (lvl - 1)) * (1 + effScale) + flatPhys;
+}
+
+export function resolveBaseDifficultyLeechMultV43(difficulty?: string): number {
+  return difficulty === 'hell' || difficulty === 'torment' ? 0.45 : 1.0;
+}
 
 export function computeSoftOffensivePointsV4(rawAttribute: number): number {
   if (!Number.isFinite(rawAttribute) || rawAttribute <= 0) return 0;

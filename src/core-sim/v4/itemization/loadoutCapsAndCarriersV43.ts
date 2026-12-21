@@ -15,9 +15,11 @@ import type {
   Vec6,
 } from '../contracts/index.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
+import { UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 import { getEndgameCatalogEntryByIdV41 } from './catalogUniquesAndSetsV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 
+export { UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 export const ZERO6_V43: Vec6 = [0, 0, 0, 0, 0, 0];
 
 export function addVec6V43(a: Vec6, b?: Vec6): Vec6 {
@@ -93,7 +95,7 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
   readonly critCap?: number;
 }): LoadoutOverflowTelemetryV43 {
   const s2Sum = raw.stage2Conversions.reduce((acc, e) => acc + Math.max(0, e.ratio || 0), 0);
-  const critCap = raw.critCap ?? 0.85;
+  const critCap = raw.critCap ?? UNIFIED_CRIT_CHANCE_CAP_V43;
   return Object.freeze({
     stage2ConversionSumRatio: s2Sum,
     stage2ConversionOverflowRatio: Math.max(0, s2Sum - 1.0),

@@ -6,7 +6,14 @@
  */
 
 import { ELEMENT_INDEX_V4, type ActionComponentSpecV4 } from '../contracts/index.js';
+import {
+  compressClawBodyScaleV43,
+  evaluateEffectiveClawBodyPhysV43,
+  UNIFIED_CRIT_CHANCE_CAP_V43,
+} from '../foundation/softCurves.js';
 import type { CompiledLoadoutSnapshotV41, V41SessionState } from '../itemization/index.js';
+
+export { compressClawBodyScaleV43, evaluateEffectiveClawBodyPhysV43 } from '../foundation/softCurves.js';
 
 export type MutableVec6V43 = [number, number, number, number, number, number];
 
@@ -30,20 +37,28 @@ export function sumVecSliceV43(v: readonly number[] | undefined, fromIdx = 0, to
   return total;
 }
 
-/**
- * Hyperbolic clawBodyScale compression above 60% (asymptotic ceiling ~+131.43%).
- * Shared contract ready for v4.3.0.6 panel <-> kernel 1:1 unification.
- */
-export function compressClawBodyScaleV43(rawClawScale: number): number {
-  const safe = Math.max(0, rawClawScale || 0);
-  if (safe <= 0.6) return safe;
-  return 0.6 + (safe - 0.6) / (1 + (safe - 0.6) * 1.4);
-}
-
-export function evaluateEffectiveClawBodyPhysV43(level: number, rawClawScale: number, flatPhys = 0): number {
-  const lvl = Math.max(1, level);
-  const effScale = compressClawBodyScaleV43(rawClawScale);
-  return (18 + 2.7 * (lvl - 1)) * (1 + effScale) + flatPhys;
+export function computeKernelEffectiveCritChanceV43(
+  snap: CompiledLoadoutSnapshotV41,
+  masteryId: string,
+  activeHand?: 'main' | 'off',
+): number {
+  const isNonWeaponPrimary =
+    masteryId === '5B' || masteryId === '8B' ||
+    masteryId === '1A' || masteryId === '1B' ||
+    masteryId === '2A' || masteryId === '2B' ||
+    masteryId === '3A' || masteryId === '3B' ||
+    masteryId === '5A' || masteryId === '6A' ||
+    masteryId === '8A' || masteryId === '8C';
+  let localCrit = 0;
+  if (!isNonWeaponPrimary) {
+    const mh = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localCritChance : 0;
+    const hasOffW = snap.offHandCarrier?.actionBaseKind === 'W';
+    const oh = hasOffW ? snap.offHandCarrier!.localCritChance : 0;
+    if (activeHand === 'off' && hasOffW) localCrit = oh;
+    else if (activeHand === 'main' || !hasOffW) localCrit = mh;
+    else localCrit = (mh + oh) * 0.5;
+  }
+  return Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, 0.05 + localCrit + snap.globalCritChance));
 }
 
 export function resolveEffectiveLocalIasV41(snap: CompiledLoadoutSnapshotV41, masteryId: string): number {
@@ -62,7 +77,7 @@ export function resolveEffectiveLocalEdV41(snap: CompiledLoadoutSnapshotV41, mas
   if (masteryId === '5B') {
     return snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.localEd : 0;
   }
-  if (masteryId === '8B') return snap.clawBodyScale;
+  if (masteryId === '8B') return compressClawBodyScaleV43(snap.clawBodyScale);
   if (masteryId === '6B') {
     const wepEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
     const bootEd = snap.bootCarrier?.localBootEd ?? 0;
@@ -146,7 +161,7 @@ export function buildIsolatedCarrierVectorV41(
     return [phys, f[1], f[2], f[3], f[4], f[5]];
   }
   if (baseKind === 'C') {
-    const phys = (20 + 4.2 * (lvl - 1)) * (1 + snap.clawBodyScale) + snap.clawBodyFlat[0];
+    const phys = evaluateEffectiveClawBodyPhysV43(lvl, snap.clawBodyScale, snap.clawBodyFlat[0]);
     const f = snap.clawBodyFlat;
     return [phys, f[1], f[2], f[3], f[4], f[5]];
   }
