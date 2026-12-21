@@ -1,19 +1,25 @@
-/** Read-only, build-aware equipment comparison using the shared wear and combat math. */
-import type { CharacterBuildSpecV4, EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
+/** Read-only, build-aware equipment comparison using the shared wear and combat math (effective marginal scoring). */
+import type { BaseKindV4, CharacterBuildSpecV4, EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
-import { computeDeployFramesV4 } from '../foundation/breakpoints.js';
+import { computeAttackFramesV4, computeCastFramesV4, computeDeployFramesV4 } from '../foundation/breakpoints.js';
 import { evaluateEffectiveClawBodyPhysV43, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 import { extractPermGearFromFinalStatsV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/actionBases.js';
 import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import { canClassEquipBaseInHeroSlotV43, shouldSmartUnloadCounterpartHandV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
-import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import {
+  computeMasterySpeedCapProfileV43,
+  filterComparisonCapWarningsV43,
+  resolveCarrierIasForBaseKindV43,
+  type CapOverflowWarningV43,
+} from './overflowCapWarningsV43.js';
 import { validateLoadoutHardConstraintsV41 } from './wearFixedPointV41.js';
 
 export interface LoadoutBenefitV41 {
@@ -28,6 +34,7 @@ export interface EquipmentEvaluationV41 {
   readonly gain: number;
   readonly damageGainPct: number;
   readonly survivalGainPct: number;
+  readonly capWarnings?: readonly CapOverflowWarningV43[];
 }
 
 export function simulateEquipmentSwapV41(
@@ -69,6 +76,7 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     fcr: snap.globalFcrPct, ias: snap.globalIasPct, deploySpeed: snap.deploySpeedPct, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
   const pools = evaluateSkillPoolsV4(build, snap.softSkills);
+  const speedProf = computeMasterySpeedCapProfileV43(build, snap);
   const hand = (h: CompiledLoadoutSnapshotV41['mainHandCarrier']) => h?.actionBaseKind === 'W'
     ? { basePhys: h.basePhys, localEd: h.localEd, localFlat: h.localFlat, localIasPct: h.localIasPct,
       localCritChance: 0.05 + h.localCritChance } : undefined;
@@ -104,19 +112,25 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
       sourcePenetration: snap.sourcePenetration, sunderAuthorized: snap.sunderAuthorizedMask,
       target: { isMonster: true, resistances: targetRes, currentLife: 1e12, currentMana: 0, currentShield: 0 },
     }).mitigation?.totalMitigatedDamage ?? 0), 0) / hands.length;
-    const kind = components[0]?.baseKind ?? 'S';
+    const kind = (components[0]?.baseKind ?? 'S') as BaseKindV4;
     const action = resolveIsolatedActionBaseV4(kind, actor);
     const critChance = Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, action.baseCritChance + snap.globalCritChance));
     const critHit = hit(true) * (1 + snap.globalCritMultiBonus * 0.65);
-    const frames = skill.timeDomain === 'construct_deploy' ? computeDeployFramesV4(skill.baseFrames, snap.deploySpeedPct)
-      : Math.max(4, skill.baseFrames + action.actionFrames - (kind === 'S' ? 14 : kind === 'C' ? 9 : kind === 'K' ? 10 : 11));
+    const carrierIas = resolveCarrierIasForBaseKindV43(kind, build, snap, 'avg');
+    const frames = skill.timeDomain === 'construct_deploy'
+      ? computeDeployFramesV4(skill.baseFrames, snap.deploySpeedPct)
+      : kind === 'S'
+        ? computeCastFramesV4(skill.baseFrames, snap.globalFcrPct)
+        : computeAttackFramesV4(skill.baseFrames, carrierIas);
     const cycle = Math.max(frames, skill.baseCooldownFrames, 1);
     const manaDemand = skill.manaCost * 25 / cycle;
     const manaRecover = (snap.manaRegenPerSec + snap.maxMana / 20) * (1 + snap.manaReservationEfficiency * 0.25)
       + (kind !== 'S' ? snap.manaLeechPct * 0.45 : 0);
     const sustain = manaDemand > 0 ? Math.min(1, manaRecover / manaDemand) : 1;
-    const subBpRate = 1 + (kind === 'S' ? snap.globalFcrPct * 0.002 : snap.globalIasPct * 0.002)
-      + (skill.timeDomain === 'construct_deploy' ? snap.deploySpeedPct * 0.0025 : 0)
+    const effFcr = Math.min(Math.max(0, snap.globalFcrPct), speedProf.slotFcrCapBySlot[slot]);
+    const effIas = Math.min(Math.max(0, carrierIas), speedProf.slotIasCapBySlot[slot]);
+    const effDep = Math.min(Math.max(0, snap.deploySpeedPct), speedProf.slotDeployCapBySlot[slot]);
+    const subBpRate = 1 + effFcr * 0.002 + effIas * 0.002 + effDep * 0.0025
       + snap.manaReservationEfficiency * 0.08 + combatEffectSkillRateV43(build, skill, snap);
     damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * subBpRate * 25 / cycle * sustain;
   }
@@ -138,6 +152,7 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     * fhrFactor * 100 / Math.max(1, mitigated * avoidance);
   return { damagePerSecond, effectiveLife };
 }
+
 export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {
   return Boolean(item.locked || item.catalogRefId || item.isNaturalT0 || item.activeRunewordId);
 }
@@ -150,7 +165,7 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
     const cached = cache.get(item);
     if (cached) return cached;
     let best: EquipmentEvaluationV41 = { wearable: false, upgrade: false, collectible: isEquipmentCollectibleV41(item),
-      bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0 };
+      bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0, capWarnings: [] };
     const base = catalog.getBaseById(item.baseId);
     for (const slot of base?.allowedHeroSlots ?? []) {
       if (base && !canClassEquipBaseInHeroSlotV43(base, slot, session.build)) continue;
@@ -173,8 +188,11 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, session.build.allocatedAttributes);
       const legalBuild = compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, permGear, softSkills: snap.softSkills,
         hasCompanionOrMercenaryConfigured: true }).readiness !== 'illegal';
-      if (gain > best.gain) best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct,
-        upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 && legalBuild };
+      if (gain > best.gain) {
+        const capWarnings = filterComparisonCapWarningsV43({ beforeSnap, afterSnap: snap, item, build: session.build, catalog });
+        best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct, capWarnings,
+          upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 && legalBuild };
+      }
     }
     cache.set(item, best);
     return best;

@@ -2,7 +2,7 @@ import { h, Fragment } from '../jsx-runtime';
 import { V41CharacterBreakdownCard } from './V41SanctuaryPanels';
 
 /**
- * PerpetualDusk V4.1 · Player-Friendly Advanced Combat Breakdown & Element Conversion Sheet
+ * PerpetualDusk V4.1 / V4.3 · Player-Friendly Advanced Combat Breakdown, Cap/Overflow Monitor & Element Conversion Sheet
  * Tucked inside Character -> `战斗详情` collapsible advanced drawer (zero raw B(0)/R(1)/CAS debug jargon).
  */
 export function V4BuildTelemetryPanel() {
@@ -52,6 +52,13 @@ export function V4BuildTelemetryPanel() {
           <div className="text-[11px] font-semibold text-amber-200">全身十部位穿戴生效概览</div>
           <div id="v41LoadoutSummaryLine" className="text-[11px] mono-num text-[#CBB896]">
             生效部位 0 / 10 · 属性不足失活 0 · 背包藏品 0 件 · 出征状态：就绪
+          </div>
+        </div>
+
+        <div id="v43OverflowWarningsBox" className="p-2.5 bg-[#19140E] border border-amber-700/45 space-y-1.5">
+          <div className="text-[11px] font-semibold text-amber-200">有效上限与溢出截断提示（转伤 / 帧底线 / Lv.40 / 硬上限）</div>
+          <div id="v43OverflowWarningsList" className="flex flex-wrap gap-1.5 text-[11px] mono-num text-[#B8AA93]">
+            ✓ 当前全身词缀均处于有效收益区间，无上限截断或帧底线溢出。
           </div>
         </div>
 

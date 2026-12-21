@@ -12,6 +12,8 @@ import { secondaryOptionsV4, inspectHostAllocationV4 } from '../../core-sim/v4/h
 import { CAMPFIRE_8_ARC_ORDER_V4, CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { renderV41MainCodexChapter } from './v41MainCodexController';
+import { renderActiveSessionCapBadgesCardHtmlV43 } from './v41EquipCompareAndSmartWear';
+import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
 /**
  * Campfire Lobby, 65/35 Character Skill Sheet & Official Horadric Codex UI Controller (`codexAndBuildController.ts`)
  * Extends pure headless `BuildSynergyCore` (`src/core-sim/formulas/buildSynergyEngine.ts`).
@@ -471,6 +473,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { lbl: '☣毒素抗性', d: bp.res.pois,  bar: 'bg-lime-400',  txt: 'text-lime-300' }
     ];
     document.getElementById('charDerivedMetricsGrid').innerHTML = `
+      ${renderActiveSessionCapBadgesCardHtmlV43()}
       <!-- Zone 1: 核心生存与爆发四宫格大字卡 -->
       <div class="p-2.5 rounded-lg bg-[#14100e] border border-red-900/50 space-y-0.5">
         <div class="text-[10px] text-[#a89984] flex justify-between"><span>❤ 生命上限 / 吸血续航</span><span class="text-rose-300">物吸${st.life_leech_pct || 0}%·法吸${st.spell_vamp_pct || 0}%</span></div>
@@ -553,6 +556,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       ${(st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl) ? `<div class="p-2 rounded-lg bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">★跨系构建特效:</span> ${[st.rata_flat_damage ? `🛡RATA荆棘护甲转攻 +${st.rata_flat_damage} 点伤` : '', st.spell_vamp_pct ? `🩸法术伤害吸血 ${st.spell_vamp_pct}%` : '', st.inquisitor_seal_lvl ? `🔯审判官封印阵 Lv.${st.inquisitor_seal_lvl}(定额减伤≤45%+14%增伤)` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       ${this.renderCharacterDerivedV2SummaryHtml(st, sl)}
     `;
+    renderV4BuildTelemetryDom();
 
     // Core-Sim v2 动态可扩展多流派路线切换器 (支持 A / B / C ... 任意数量路线!) + 主专精技能树
     const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || 'storm_sorcery');
@@ -612,7 +616,11 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const required = limits.slotUnlockHardPoints[slot];
       const unlocked = priSum >= required;
       const bonus = gearBonus + Math.max(0, Math.floor(Number(st.v41_slot_soft?.[slot] || 0)));
-      const effRk = Math.min(limits.maxEffectiveSkillLevel, 1 + baseRk + bonus);
+      const rawRk = 1 + baseRk + bonus;
+      const effRk = Math.min(limits.maxEffectiveSkillLevel, rawRk);
+      const rkCapWarn = unlocked && rawRk >= limits.maxEffectiveSkillLevel
+        ? `<span data-v43-overflow-badge="skill_slot_${slot}" class="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/75 bg-amber-950/65 text-amber-300 text-[10px] mono-num font-semibold">⚠ 主技能[${slot}槽]：已达上限 (有效 Lv.${limits.maxEffectiveSkillLevel} / 溢出 +${Math.max(0, rawRk - limits.maxEffectiveSkillLevel)}级)</span>`
+        : '';
       const growth = (level: number) => `${Number((skillLevelGrowthMultiplierV4(level) * 100).toFixed(1))}%`;
       const skEmblem = StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc, activeBrProf?.branch ?? 'none', b.priSkills);
       const isPixEmb = StageBridge.tier === 'fc_8bit';
@@ -637,7 +645,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <p class="text-xs text-[#d8c7ab]"><strong class="text-amber-200">${skillRoles[curPriDocV2.masteryCodeV4][slot]}</strong> · ${description}</p>
             <p class="text-[11px] text-[#b8a586]">魔力 ${spec.manaCost}${spec.cooldownTicks ? ` · 基础冷却 ${spec.cooldownTicks / 25} 秒` : ''} · 已投入 ${baseRk}/${maxCap}</p>
             <div class="p-1.5 rounded bg-black/45 border border-[#32271b] text-[11px] space-y-0.5 mono-num">
-              <div class="text-amber-100">当前(${unlocked ? `Lv.${effRk}` : '解锁1级'}): <strong>${preview.atCur}</strong></div>
+              <div class="text-amber-100 flex flex-wrap items-center justify-between gap-1"><span>当前(${unlocked ? `Lv.${effRk}` : '解锁1级'}): <strong>${preview.atCur}</strong></span>${rkCapWarn}</div>
               <div class="text-emerald-300">+1点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 1)}级): ${preview.atPlus1}</div>
               <div class="text-sky-300">+2点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 2)}级): ${preview.atPlus2}</div>
             </div>

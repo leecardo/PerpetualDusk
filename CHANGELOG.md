@@ -1,3 +1,13 @@
+## [v4.3.0.10] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .10：UI 词缀有效上限/溢出截断琥珀色徽标与智能穿戴真实边际增益计分版）
+
+- **全流派五维有效上限与帧底线溢出预警引擎（`overflowCapWarningsV43.ts`）**：
+  - 新增零 DOM 纯函数模块 `src/core-sim/v4/itemization/overflowCapWarningsV43.ts`（同步扩展 `loadoutCapsAndCarriersV43.ts` 盾牌格挡与最大抗性上限溢出计量），统一输出标准化中文文案 `已达上限 (有效 X / 溢出 +Y)`，完整覆盖：① 阶段 2 物理转元素总和超 `100%`；② `FCR / IAS（按载体隔离）/ Deploy` 触及技能帧底线（`4F` / `5F`）或最高断点（`280% / 180% / 195%`）；③ 主专精四槽与副系传承技能达 `Lv.40` 上限；④ 物理减伤（`50%`）、闪避（`60%`）、招架（`50%`）、格挡（`75%`）、合并法盾（`75%`）、保留效率（`60%`）、最大抗性上限（`95%`）硬上限；⑤ 统一暴击率上限（`80%`）。
+- **角色详情面板、高阶遥测抽屉与装备悬浮对比卡琥珀色徽标联动**：
+  - `V4BuildTelemetryPanel.tsx` 与 `v4UiBridgeController.ts` 新增 `#v43OverflowWarningsBox` / `#v43OverflowWarningsList` 实时监控条；`codexAndBuildController.ts` 在角色「战斗详情」顶栏 `#charOverflowCapBadgesStrip` 及「专精技能」达 `Lv.40` 技能卡同步渲染琥珀色上限/溢出徽标。
+  - `v41EquipCompareAndSmartWear.ts`（`renderEquippedComparisonHtmlV41`）按候选装备实际触及或推高的上限域精准过滤并展示琥珀色 `已达上限 (有效 X% / 溢出 +Y%)` 徽标，无关普通装备保持零噪音。
+- **智能穿戴（Smart Wear）真实有效边际增益计分（`equipmentEvaluationV41.ts`）**：
+  - `measureLoadoutBenefitV41` 接入分载体攻速帧数与每槽帧底线有效速度截断（`slotFcrCapBySlot / slotIasCapBySlot / slotDeployCapBySlot`），消除触及帧底线或硬上限后虚增评分的问题，使一键智能穿戴与推荐箭头严格仅对未溢出的真实有效边际增量计分；新增 `scripts/v43/test_v43_10_ui_overflow_and_marginal.mjs`。
+
 ## [v4.3.0.9] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .9：8A 苍林套/世界树长杖冰火双修对齐、3B 星轨套/特绿/暗金零废机关词条重构与 160 件毕业图鉴全专精审计版）
 
 - **`8A 自然灾变` 专属套装与双手长杖冰+火双系对齐及 `105%` 冰免/破免闭环（`V4.3-M05` / `II-01`）**：

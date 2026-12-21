@@ -1,11 +1,17 @@
 /**
- * PerpetualDusk V4 / V4.1 · Player-Friendly UI Controller Bridge for Advanced Combat Breakdown
+ * PerpetualDusk V4 / V4.1 / V4.3 · Player-Friendly UI Controller Bridge for Advanced Combat Breakdown & Overflow Warnings
  */
 
-import { BuildSynergyCore, ChronicleRuntime, type V41LiveSession } from '../../core-sim';
+import {
+  BuildSynergyCore,
+  ChronicleRuntime,
+  evaluateLoadoutCapWarningsV43,
+  type V41LiveSession,
+} from '../../core-sim';
 import type { PrimarySlotIdV4 } from '../../core-sim/v4';
 import { switchMainTab } from './eventRouter';
 import { showToast } from './hudAndViewsController';
+import { renderCapOverflowBadgesHtmlV43 } from './v41EquipCompareAndSmartWear';
 import { renderV41AllPanelsDom, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
 const ELEMENT_LABELS_ZH: Readonly<Record<string, string>> = {
@@ -41,16 +47,25 @@ export function renderV41LoadoutSummaryDom(): void {
   if (typeof document === 'undefined') return;
   const line = document.getElementById('v41LoadoutSummaryLine');
   const v41 = getGlobalV41Session();
-  if (!line || !v41) return;
+  if (!v41) return;
   const sess = v41.getSession();
   const snap = v41.getCompiledLoadout();
   const plan = v41.getCompiledBuild();
-  line.textContent =
-    `存档进度 Rev #${sess.rev} · 激活槽 ${snap.heroWear.activeSlots.length}/10` +
-    ` · 属性不足失活 ${snap.heroWear.disabledSlots.length}` +
-    ` · 背包 ${sess.inventory.length} 件 / 共享仓库 ${(sess.stash ?? []).length} 件` +
-    ` · 武器基数 ${Math.round(snap.mainHandCarrier?.effectivePhys ?? 0)} · 护甲 ${snap.liveArmor}` +
-    ` · 出征：${plan.canStartExpedition ? '就绪' : '需调整失活装备'}`;
+  if (line) {
+    line.textContent =
+      `存档进度 Rev #${sess.rev} · 激活槽 ${snap.heroWear.activeSlots.length}/10` +
+      ` · 属性不足失活 ${snap.heroWear.disabledSlots.length}` +
+      ` · 背包 ${sess.inventory.length} 件 / 共享仓库 ${(sess.stash ?? []).length} 件` +
+      ` · 武器基数 ${Math.round(snap.mainHandCarrier?.effectivePhys ?? 0)} · 护甲 ${snap.liveArmor}` +
+      ` · 出征：${plan.canStartExpedition ? '就绪' : '需调整失活装备'}`;
+  }
+  const ovBox = document.getElementById('v43OverflowWarningsList');
+  if (ovBox) {
+    const warnings = evaluateLoadoutCapWarningsV43(snap, sess.build);
+    ovBox.innerHTML = warnings.length > 0
+      ? renderCapOverflowBadgesHtmlV43(warnings)
+      : '✓ 当前全身词缀均处于有效收益区间，无上限截断或帧底线溢出。';
+  }
   renderV41AllPanelsDom();
 }
 

@@ -43,6 +43,7 @@ export interface HandCarrierStatsV41 {
   readonly localIasPct: number;
   readonly localCritChance: number;
   readonly blockChance: number;
+  readonly blockOverflowRatio?: number;
 }
 
 export interface BootCarrierStatsV41 {
@@ -72,6 +73,7 @@ export interface LoadoutOverflowTelemetryV43 {
   readonly manaShieldOverflowRatio: number;
   readonly reservationEfficiencyOverflowRatio: number;
   readonly globalCritOverflowRatio: number;
+  readonly maxResOverflowByElement: Vec6;
   readonly skillLevelOverflowBySlot: Readonly<Record<PrimarySlotIdV4, number>>;
   readonly inheritanceLevelOverflow: number;
   readonly fcrOverflowPct: number;
@@ -101,6 +103,7 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
   readonly msRatio: number;
   readonly resvEff: number;
   readonly globalCritChance: number;
+  readonly maxResBonus?: Vec6;
   readonly critCap?: number;
   readonly build?: CharacterBuildSpecV4;
   readonly allSkills?: number;
@@ -133,6 +136,15 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
   const maxFcrBp = CAST_FCR_BREAKPOINTS_V4[CAST_FCR_BREAKPOINTS_V4.length - 1];
   const maxDeployBp = DEPLOY_SPEED_BREAKPOINTS_V4[DEPLOY_SPEED_BREAKPOINTS_V4.length - 1];
   const cmdPerm = Math.max(0, raw.commandPerm ?? 0);
+  const mrb = raw.maxResBonus ?? ZERO6_V43;
+  const maxResOv: Vec6 = [
+    0,
+    Math.max(0, (mrb[1] ?? 0) - 20),
+    Math.max(0, (mrb[2] ?? 0) - 20),
+    Math.max(0, (mrb[3] ?? 0) - 20),
+    Math.max(0, (mrb[4] ?? 0) - 20),
+    Math.max(0, (mrb[5] ?? 0) - 20),
+  ];
   return Object.freeze({
     stage2ConversionSumRatio: s2Sum,
     stage2ConversionOverflowRatio: Math.max(0, s2Sum - 1.0),
@@ -142,6 +154,7 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
     manaShieldOverflowRatio: Math.max(0, raw.msRatio - 0.75),
     reservationEfficiencyOverflowRatio: Math.max(0, raw.resvEff - 0.60),
     globalCritOverflowRatio: Math.max(0, raw.globalCritChance - critCap),
+    maxResOverflowByElement: Object.freeze(maxResOv),
     skillLevelOverflowBySlot: Object.freeze(slotOv),
     inheritanceLevelOverflow: inhOv,
     fcrOverflowPct: Math.max(0, (raw.globalFcrPct ?? 0) - maxFcrBp),
@@ -196,11 +209,14 @@ export function buildHandCarrierV43(
     }
     if (base.actionBaseKind === 'B') blockBonus += payload.localBlockBonus ?? 0;
   }
+  const rawBlock = base.actionBaseKind === 'B' ? base.baseBlockChance + blockBonus : 0;
   return {
     itemUid: item.itemUid, baseId: base.baseId, category: base.category,
     actionBaseKind: base.actionBaseKind, twoHanded: base.twoHanded,
     basePhys: base.basePhys, localEd, effectivePhys: base.basePhys * (1 + localEd) + localFlat[0],
-    localFlat, localIasPct, localCritChance: localCrit, blockChance: Math.min(0.75, base.baseBlockChance + blockBonus),
+    localFlat, localIasPct, localCritChance: localCrit,
+    blockChance: Math.min(0.75, rawBlock),
+    blockOverflowRatio: Math.max(0, rawBlock - 0.75),
   };
 }
 

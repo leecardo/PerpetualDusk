@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.1 · Live Equipped Stat Comparison, Smart 2H/1H/Stash Equip Orchestrator,
- * Build-Aware Auto-Equip Evaluator & Progressive Disclosure Helpers
+ * PerpetualDusk V4.1 / V4.3 · Live Equipped Stat Comparison, Cap/Overflow Badges,
+ * Smart 2H/1H/Stash Equip Orchestrator, Marginal Effective Auto-Equip Evaluator & Progressive Disclosure Helpers
  */
 
 import {
@@ -10,11 +10,16 @@ import {
   compareMercSlotCandidateV41,
   computeItemEffectiveReqsAndPermV41,
   createEquipmentEvaluatorV41,
+  evaluateEffectiveClawBodyPhysV43,
+  evaluateLoadoutCapWarningsV43,
+  filterComparisonCapWarningsV43,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   HERO_SLOT_LABELS_ZH_V41,
   isValuableRunewordBaseV41,
   MERC_SLOT_LABELS_ZH_V41,
+  UNIFIED_CRIT_CHANCE_CAP_V43,
+  type CapOverflowWarningV43,
   type ClassIdV4,
   type CompiledLoadoutSnapshotV41,
   type EquipmentInstanceV41,
@@ -84,6 +89,30 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   PREFIX_OR_SUFFIX_SLOTS_FULL: '该装备前缀或后缀槽位已满（最多 2 前缀 + 2 后缀）',
   ITEM_LEVEL_TOO_LOW_FOR_TIER: '该装备物品等级（ilvl）不足以解锁目标词缀阶位',
 };
+
+export function renderCapOverflowBadgesHtmlV43(warnings: readonly CapOverflowWarningV43[]): string {
+  if (!warnings || warnings.length === 0) return '';
+  return warnings
+    .map(
+      (w) =>
+        `<span data-v43-overflow-badge="${escHtmlV41(w.domain)}" class="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/75 bg-amber-950/65 text-amber-300 text-[10px] mono-num font-semibold">⚠ ${escHtmlV41(w.badgeTextZh)}</span>`,
+    )
+    .join('');
+}
+
+export function renderActiveSessionCapBadgesCardHtmlV43(v41Override?: V41LiveSession | null): string {
+  const g = globalThis as Record<string, any>;
+  const v41 = v41Override ?? ((g.PerpetualDuskV41?.session as V41LiveSession | undefined) ?? null);
+  if (!v41) return '';
+  const sess = v41.getSession();
+  const snap = v41.getCompiledLoadout();
+  const warnings = evaluateLoadoutCapWarningsV43(snap, sess.build);
+  if (warnings.length === 0) return '';
+  return `<div id="charOverflowCapBadgesStrip" class="col-span-2 p-2.5 rounded-lg bg-[#19130c] border border-amber-500/65 space-y-1.5">
+    <div class="text-[11px] font-bold text-amber-200">⚠ 词缀上限与帧底线溢出预警（智能穿戴仅对未溢出有效边际增量计分）</div>
+    <div class="flex flex-wrap gap-1.5">${renderCapOverflowBadgesHtmlV43(warnings)}</div>
+  </div>`;
+}
 
 export function translateV41ErrorCodeZh(code?: string): string {
   if (!code) return '操作未生效';
@@ -187,9 +216,8 @@ function collectSnapshotDeltas(
     (after.offHandCarrier?.actionBaseKind === 'B' ? sumVec(after.offHandCarrier.localFlat, 1) : 0);
   const btBefore = (before.bootCarrier?.effectiveKickPhys ?? 0) + sumVec(before.bootCarrier?.localBootFlat ?? [0, 0, 0, 0, 0, 0], 1);
   const btAfter = (after.bootCarrier?.effectiveKickPhys ?? 0) + sumVec(after.bootCarrier?.localBootFlat ?? [0, 0, 0, 0, 0, 0], 1);
-  const clawBase = 20 + 4.2 * Math.max(0, heroLevel - 1);
-  const clawBefore = clawBase * (1 + before.clawBodyScale) + sumVec(before.clawBodyFlat);
-  const clawAfter = clawBase * (1 + after.clawBodyScale) + sumVec(after.clawBodyFlat);
+  const clawBefore = evaluateEffectiveClawBodyPhysV43(heroLevel, before.clawBodyScale, 0) + sumVec(before.clawBodyFlat);
+  const clawAfter = evaluateEffectiveClawBodyPhysV43(heroLevel, after.clawBodyScale, 0) + sumVec(after.clawBodyFlat);
 
   const spellBefore = sumVec(before.spellAddedFlat);
   const spellAfter = sumVec(after.spellAddedFlat);
@@ -199,8 +227,9 @@ function collectSnapshotDeltas(
   const resAfter = sumVec(after.uncappedResistances, 1, 4);
   const iasBefore = before.globalIasPct + (before.mainHandCarrier?.localIasPct ?? 0) + (before.bootCarrier?.localBootIasPct ?? 0);
   const iasAfter = after.globalIasPct + (after.mainHandCarrier?.localIasPct ?? 0) + (after.bootCarrier?.localBootIasPct ?? 0);
-  const critBefore = (before.globalCritChance + (before.mainHandCarrier?.localCritChance ?? 0)) * 100;
-  const critAfter = (after.globalCritChance + (after.mainHandCarrier?.localCritChance ?? 0)) * 100;
+  const critCapPct = UNIFIED_CRIT_CHANCE_CAP_V43 * 100;
+  const critBefore = Math.min(critCapPct, (0.05 + before.globalCritChance + (before.mainHandCarrier?.actionBaseKind === 'W' ? before.mainHandCarrier.localCritChance : 0)) * 100);
+  const critAfter = Math.min(critCapPct, (0.05 + after.globalCritChance + (after.mainHandCarrier?.actionBaseKind === 'W' ? after.mainHandCarrier.localCritChance : 0)) * 100);
 
   const priSkBefore = (before.softSkills.allSkills ?? 0) + (before.softSkills.classSkills?.[primaryClassId] ?? 0);
   const priSkAfter = (after.softSkills.allSkills ?? 0) + (after.softSkills.classSkills?.[primaryClassId] ?? 0);
@@ -289,6 +318,7 @@ export function renderEquippedComparisonHtmlV41(params: {
   const slotsToShow = compact ? [candidateSlots[0]] : candidateSlots;
 
   let firstBlockReason: string | null = null;
+  const topCapWarningByDomain = new Map<string, CapOverflowWarningV43>();
   const rowsHtml = slotsToShow.map((slot) => {
     const curEq = sess.equippedBySlot[slot];
     const plan = v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: item.itemUid, targetSlot: slot });
@@ -332,6 +362,15 @@ export function renderEquippedComparisonHtmlV41(params: {
     }
 
     const deltas = collectSnapshotDeltas(beforeSnap, afterSnap, sess.build.primaryClassId, sess.build.level);
+    const slotCapWarnings = filterComparisonCapWarningsV43({
+      beforeSnap, afterSnap, item, build: sess.build, catalog: FORMAL_CATALOG_V41,
+    });
+    for (const w of slotCapWarnings) {
+      if (!topCapWarningByDomain.has(w.domain)) topCapWarningByDomain.set(w.domain, w);
+    }
+    const slotCapHtml = slotCapWarnings.length > 0
+      ? `<div class="flex flex-wrap gap-1 pt-0.5">${renderCapOverflowBadgesHtmlV43(slotCapWarnings)}</div>`
+      : '';
     const newlyDis = afterSnap.heroWear.disabledSlots.filter((s) => s !== slot && !beforeSnap.heroWear.disabledSlots.includes(s));
     if (newlyDis.length > 0 && !firstBlockReason) {
       firstBlockReason = `卸下旧装属性后将导致【${newlyDis.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}】属性不足失活`;
@@ -343,21 +382,29 @@ export function renderEquippedComparisonHtmlV41(params: {
     return `<div class="p-2 rounded bg-[#100d0a] border border-[#362c20] space-y-1">
       <div class="text-[11px] text-stone-300 truncate">对比在身【${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[slot])}】：${curLabel}</div>
       <div class="flex flex-wrap gap-1">${deltas.length > 0 ? deltas.join('') : '<span class="text-[10px] text-stone-500">核心攻防面板持平（可留意孔位、锻造潜能或触发词条差异）</span>'}</div>
+      ${slotCapHtml}
       ${disWarn}
     </div>`;
   }).join('');
 
   const evalRes = getEquipmentEvaluatorForSessionV41(v41)(item);
+  const topCapWarnings = (evalRes.capWarnings && evalRes.capWarnings.length > 0)
+    ? evalRes.capWarnings
+    : [...topCapWarningByDomain.values()];
+  const topCapBanner = topCapWarnings.length > 0
+    ? `<div class="flex flex-wrap gap-1">${renderCapOverflowBadgesHtmlV43(topCapWarnings)}</div>`
+    : '';
   const summaryLine = evalRes.wearable
-    ? `<div class="text-[11px] text-emerald-200">构筑估算：输出 ${evalRes.damageGainPct >= 0 ? '+' : ''}${evalRes.damageGainPct.toFixed(1)}% · 生存 ${evalRes.survivalGainPct >= 0 ? '+' : ''}${evalRes.survivalGainPct.toFixed(1)}%（择优槽位，非实战 DPS）</div>`
+    ? `<div class="text-[11px] text-emerald-200">构筑有效边际估算：输出 ${evalRes.damageGainPct >= 0 ? '+' : ''}${evalRes.damageGainPct.toFixed(1)}% · 生存 ${evalRes.survivalGainPct >= 0 ? '+' : ''}${evalRes.survivalGainPct.toFixed(1)}%（仅计未溢出有效增量）</div>`
     : `<div class="text-[11px] text-amber-300 font-semibold">⚠ ${escHtmlV41(firstBlockReason ?? '当前属性或配装限制下不可穿戴')}</div>`;
 
   return `<div class="mt-2 pt-2 border-t border-stone-800 text-left space-y-1.5">
     ${summaryLine}
+    ${topCapBanner}
     <details data-detail-key="compare:${escHtmlV41(item.itemUid)}:${params.actor ?? 'hero'}"><summary class="cursor-pointer text-[11px] text-stone-400">展开详细构筑收益与属性差值</summary>
     <div class="text-[11px] font-bold text-amber-200/90">⚖ 与当前在身装备属性对比</div>
     ${rowsHtml}
-    <div class="text-[10px] text-stone-500">固定目标估算，非实战 DPS；未模拟完整战术循环、召唤与触发覆盖率。</div></details>
+    <div class="text-[10px] text-stone-500">固定目标估算，非实战 DPS；触及上限或帧底线的溢出词缀按 0 边际增量计分。</div></details>
   </div>`;
 }
 
@@ -438,8 +485,8 @@ export async function autoEquipBestFromV41BagSmart(v41: V41LiveSession): Promise
     if (!await executeSmartHeroEquipV41(v41, bestPick.uid, bestPick.slot)) return equippedCount;
     equippedCount++;
   }
-  showToast(equippedCount > 0 ? `⚡ 已按当前构筑攻防收益换装 ${equippedCount} 件（保留锁定装备及符语底材）！`
-    : '当前背包暂无兼顾攻防且满足属性需求的提升装备', equippedCount > 0 ? 'gold' : 'info');
+  showToast(equippedCount > 0 ? `⚡ 已按当前构筑有效边际收益换装 ${equippedCount} 件（保留锁定装备及符语底材）！`
+    : '当前背包暂无兼顾攻防且满足属性需求的有效提升装备', equippedCount > 0 ? 'gold' : 'info');
   return equippedCount;
 }
 
