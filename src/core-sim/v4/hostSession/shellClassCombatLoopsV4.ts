@@ -58,6 +58,8 @@ function makeLegalSlotCheckV4(ready: (key: HotbarSkillSlotKey) => boolean): (key
 function enforceGambitSkillFiltersV4(
   candidate: ClassSkillDecisionV4 | null,
   c: any,
+  chronicle: any,
+  sl: any,
   alive: any[],
   legal: (key: HotbarSkillSlotKey) => boolean,
 ): ClassSkillDecisionV4 | null {
@@ -72,11 +74,25 @@ function enforceGambitSkillFiltersV4(
   ) {
     return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.02 };
   }
-  if (candidate && legal(candidate.skKey)) return candidate;
-  if (legal('chain_light')) return { skKey: 'chain_light', targetCount: 3, damageMult: 1.32 };
-  if (legal('curse_lr')) return { skKey: 'curse_lr', targetCount: 2, damageMult: 1.05 };
+  if (candidate?.skKey === 'chain_light' && String(sl?.primaryMastery || '') === 'shadow_assassin' && legal('static_field')) {
+    for (const r of rules) {
+      if (!r || r.enabled === false) continue;
+      if (r.kind === 'chain_light') break;
+      if (r.kind === 'static_field' && !r.id) {
+        const doc = sl?.charBuild?.doctrine || 'A';
+        const charges = Number(doc === 'B' ? chronicle?.martialCharges : chronicle?.trapOverloadCharges) || 0;
+        if (charges >= Math.max(1, Number(r.threshold ?? 2))) {
+          return { skKey: 'static_field', targetCount: 3, damageMult: 1.08 };
+        }
+      }
+    }
+  }
+  if (!candidate) return null;
+  if (legal(candidate.skKey)) return candidate;
   if (legal('static_field')) return { skKey: 'static_field', targetCount: 2, damageMult: 1.05 };
+  if (legal('chain_light')) return { skKey: 'chain_light', targetCount: 3, damageMult: 1.32 };
   if (legal('light_bolt')) return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
+  if (legal('curse_lr')) return { skKey: 'curse_lr', targetCount: 2, damageMult: 1.05 };
   return null;
 }
 
@@ -108,14 +124,16 @@ function decideAssassinSkillV4(
   const targetConstructs = fast ? 2 : 3;
   const sents = Math.max(0, Number(chronicle?.activeSentries || 0));
   const ov = Math.max(0, Number(chronicle?.trapOverloadCharges || 0));
-  if (legal('light_bolt') && (c.qiCycleTicks || 0) <= 0 && sents >= 2) {
+  const weave6A = sents >= 2 && (sents < 5 || ov === 0);
+  if (legal('light_bolt') && (c.qiCycleTicks || 0) <= 0 && weave6A) {
     return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.05 };
   }
-  if (legal('curse_lr') && sents >= 2 && (c.shadowFadeTicks || 0) <= 0) {
+  if (legal('curse_lr') && weave6A && (c.shadowFadeTicks || 0) <= 0) {
     return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.04 };
   }
-  if ((sents >= targetConstructs && ov >= (fast ? 1 : 2)) && legal('chain_light')) {
-    return { skKey: 'chain_light', targetCount: 4, damageMult: 1.45 + sents * 0.06 };
+  if (sents >= targetConstructs && ov >= (fast ? 1 : 2)) {
+    if (legal('chain_light')) return { skKey: 'chain_light', targetCount: 4, damageMult: 1.45 + sents * 0.06 };
+    return legal('static_field') && (c.tick || 0) % 21 === 0 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 } : null;
   }
   return legal('static_field') ? { skKey: 'static_field', targetCount: 3, damageMult: 1.08 } : null;
 }
@@ -162,10 +180,11 @@ function decideMartialOrHybridSkillV4(
   }
 
   if (pri === 'holy_crusader') {
+    const hammers = Number(chronicle?.orbitingHammers || 0);
     if (legal('light_bolt') && (c.holyShieldBuffTicks || 0) <= (safe ? 35 : 0)) {
       return { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
     }
-    if (legal('curse_lr') && (c.consecrationTicks || 0) <= 0) {
+    if (legal('curse_lr') && (c.consecrationTicks || 0) <= 0 && (doctrine === 'B' || hammers >= 2)) {
       return { skKey: 'curse_lr', targetCount: 3, damageMult: 1.1 };
     }
     if (doctrine === 'B') {
@@ -175,8 +194,9 @@ function decideMartialOrHybridSkillV4(
       return legal('static_field') ? { skKey: 'static_field', targetCount: 1, damageMult: 1.24 } : null;
     }
     const hammerGoal = fast ? 2 : 3;
-    if (Number(chronicle?.orbitingHammers || 0) >= hammerGoal && legal('chain_light')) {
-      return { skKey: 'chain_light', targetCount: 4, damageMult: 1.42 };
+    if (hammers >= hammerGoal) {
+      if (legal('chain_light')) return { skKey: 'chain_light', targetCount: 4, damageMult: 1.42 };
+      return legal('static_field') && (c.tick || 0) % 19 === 0 ? { skKey: 'static_field', targetCount: 3, damageMult: 1.14 } : null;
     }
     return legal('static_field') ? { skKey: 'static_field', targetCount: 3, damageMult: 1.14 } : null;
   }
@@ -235,9 +255,10 @@ export function decideNextHeroSkillV4(
     }
   } else if (pri === 'necrotic_artifice') {
     const canSpend = doctrine === 'A' ? Boolean(chronicle.boneSupply) : branch === 'L' ? c.poisonLayers >= 3 : Boolean(chronicle.corpsesOnStage);
+    const readyCurse2 = doctrine === 'A' || Number(c.poisonLayers || 0) >= 1 || Number(c.tick || 0) >= 18;
     if (legal('light_bolt') && (c.hero.absorbShield || 0) < (safe ? 35 : 18) && (c.absorbShieldTicks || 0) <= 0) {
       rawDecision = { skKey: 'light_bolt', targetCount: 2, damageMult: 1.0 };
-    } else if (legal('curse_lr') && (doctrine === 'A' || !canSpend) && (c.consecrationTicks || 0) <= 0) {
+    } else if (legal('curse_lr') && readyCurse2 && (doctrine === 'A' || !canSpend || Number(c.poisonLayers || 0) >= 2) && (c.consecrationTicks || 0) <= 0) {
       rawDecision = { skKey: 'curse_lr', targetCount: 3, damageMult: 1.05 };
     } else if (canSpend && legal('chain_light')) {
       rawDecision = { skKey: 'chain_light', targetCount: 4, damageMult: 1.46 };
@@ -247,7 +268,7 @@ export function decideNextHeroSkillV4(
   } else if (pri === 'primal_druid') {
     if (legal('light_bolt') && (c.hero.absorbShield || 0) < (safe ? 35 : 15) && (c.absorbShieldTicks || 0) <= 0) {
       rawDecision = { skKey: 'light_bolt', targetCount: 2, damageMult: 1.02 };
-    } else if (legal('curse_lr') && (c.consecrationTicks || 0) <= 0) {
+    } else if (legal('curse_lr') && (c.consecrationTicks || 0) <= 0 && (doctrine !== 'B' || c.tick >= 45)) {
       rawDecision = { skKey: 'curse_lr', targetCount: 3, damageMult: 1.06 };
     } else if (Number(c.druidPrimalStacks || 0) >= (fast ? 1 : 2) && legal('chain_light')) {
       rawDecision = { skKey: 'chain_light', targetCount: 4, damageMult: 1.48 };
@@ -263,7 +284,7 @@ export function decideNextHeroSkillV4(
   } else if (legal('static_field')) {
     rawDecision = { skKey: 'static_field', targetCount: 2, damageMult: 1.1 };
   }
-  return enforceGambitSkillFiltersV4(rawDecision, c, alive, legal);
+  return enforceGambitSkillFiltersV4(rawDecision, c, chronicle, sl, alive, legal);
 }
 
 function applyAssassinHitResourceV4(

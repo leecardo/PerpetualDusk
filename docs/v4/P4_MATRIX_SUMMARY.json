@@ -5,7 +5,7 @@
   "classExpertiseCards": 18,
   "passedCards": 300,
   "failedCards": 0,
-  "elapsedMs": 12540,
+  "elapsedMs": 8634,
   "shards": [
     {
       "primaryClassId": "c1_elementalist",
@@ -13,7 +13,7 @@
       "dualClassCards": 32,
       "expertiseCards": 2,
       "passedCount": 34,
-      "sampleEvidenceSha256": "ac615a5ec107af7221ea5e76f25f31dc5ecc2e46d54862cc5f074e31b9a4de7f"
+      "sampleEvidenceSha256": "9a64b52b05ba03573320e6930bb1b16707d68d4b313e47df1f5c98e6567fdea1"
     },
     {
       "primaryClassId": "c2_necromancer",
@@ -21,7 +21,7 @@
       "dualClassCards": 32,
       "expertiseCards": 2,
       "passedCount": 34,
-      "sampleEvidenceSha256": "cbd869127f47e6129204b94929d88d47545aa63ad53e9a1a550cb4e4274ebdd1"
+      "sampleEvidenceSha256": "09d1cfcc74dcc502f1d4c75c202f36c3f38a1bfc290e19a4e1671d75386442b2"
     },
     {
       "primaryClassId": "c3_astromancer",
@@ -29,7 +29,7 @@
       "dualClassCards": 32,
       "expertiseCards": 2,
       "passedCount": 34,
-      "sampleEvidenceSha256": "ca2f6d01e4d7879efd1db78bd2bcff35ee40571db9f0f381d26de22398969dae"
+      "sampleEvidenceSha256": "51b5f4f17a60f58f714f41fd1d9f9fe41613d7f6f424dc3fdd82b3a27d7cc334"
     },
     {
       "primaryClassId": "c4_bloodsworn",
@@ -37,7 +37,7 @@
       "dualClassCards": 45,
       "expertiseCards": 3,
       "passedCount": 48,
-      "sampleEvidenceSha256": "bdab16b64db224e238af15b21beaa2a24e26f18a934b3d9581e0b6daca560ec9"
+      "sampleEvidenceSha256": "fc2ecf5869db60bed09347f23cbb20a9b3f152f27851d63f3ee5657ba3455a2b"
     },
     {
       "primaryClassId": "c5_paladin",
@@ -45,7 +45,7 @@
       "dualClassCards": 32,
       "expertiseCards": 2,
       "passedCount": 34,
-      "sampleEvidenceSha256": "2d3835d98783a18059f39f084396a3be387eb2799f337606db235442a82d4b3c"
+      "sampleEvidenceSha256": "98c8e5dfb218117100ddcacb5b1104aa6f271527a903d10a022cc74c058f9c73"
     },
     {
       "primaryClassId": "c6_assassin",
@@ -53,7 +53,7 @@
       "dualClassCards": 32,
       "expertiseCards": 2,
       "passedCount": 34,
-      "sampleEvidenceSha256": "5188c346d2f53f12518d2c533fdfb4b10b2f5a3c07aa9ae46a0c5534ce2460f5"
+      "sampleEvidenceSha256": "a24e95f207691c93c7dff202d0853914634dc6bf8b920b43349189de0ad74205"
     },
     {
       "primaryClassId": "c7_ranger",
@@ -61,7 +61,7 @@
       "dualClassCards": 32,
       "expertiseCards": 2,
       "passedCount": 34,
-      "sampleEvidenceSha256": "3ebfe30efc95fa9428f9ef7d5a0a22d8aba9b09c3ec4e90482a97a3f529620a7"
+      "sampleEvidenceSha256": "f42aabd2a8608d2daa6f858204d45b3b607595fbb948021e9644c7fa1147b1dd"
     },
     {
       "primaryClassId": "c8_druid",
@@ -69,7 +69,7 @@
       "dualClassCards": 45,
       "expertiseCards": 3,
       "passedCount": 48,
-      "sampleEvidenceSha256": "69ba2e147ecf3c9a0b25790d3414521eb65aeb6517b67d9c0228731a7f5315ce"
+      "sampleEvidenceSha256": "17f776a92ef8808b7e3acac07d3868d5b84f281036c5832ca9a09fd2629134ed"
     }
   ]
 }

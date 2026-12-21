@@ -318,6 +318,7 @@ async function verifyAllEightClassesExpertiseUiNoDualLeak(doc, mod) {
 
 async function verifyOnlineLootRngNeverStallsAndDropsMagicRare(doc, mod) {
   await createHeroAndTestStarterWear(doc, mod, '7A', 101);
+  mod.UiShell.switchMainTab('stash');
   const cr = mod.CoreSim.ChronicleRuntime;
   const v41 = globalThis.PerpetualDuskV41.session;
   const d1 = cr.getCurrentDagNode().nextNodeIds[0];
@@ -328,7 +329,7 @@ async function verifyOnlineLootRngNeverStallsAndDropsMagicRare(doc, mod) {
   while (cr.getActiveSlot().level < 15 && ticks < 45000) {
     ticks += 1;
     mod.CoreSim.Stage8Runtime.stepFromVsync(ticks * 40);
-    if (ticks % 10 === 0) await new Promise((r) => setTimeout(r, 0));
+    if (ticks % 200 === 0) await new Promise((r) => setTimeout(r, 0));
     const curNode = cr.getCurrentDagNode();
     if (curNode?.cleared && curNode.nextNodeIds?.length > 0 && cr.getActiveSlot().currentNodeId === curNode.nodeId) {
       if (curNode.depth < 6) cr.advanceToDagNode(curNode.nextNodeIds[0]);
