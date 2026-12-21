@@ -38,7 +38,7 @@ export function primaryNumbersHtml(m: MasteryDefinitionV4): string {
     + '<p>下表为注册基础值，职业公式可能覆盖消耗、动作和段数。1秒=25帧；L=角色等级，p/q/t/u=起手/主攻/战术/终极的有效等级（未解锁为0）。解锁所需主修总硬点为0/2/4/6，分支需10点，觉醒需30点；软等级不提前解锁。按角色实际条件代入公式即可比较本级与下一级，原始伤害仍须经过抗性等结算。</p>'
     + table(['技能', '基础消耗', '基础动作 / 冷却', '基础组件（非最终伤害）'], rows)
     + detail(`primary-formula:${m.masteryId}`, '本路线独立数值公式（含分支、召唤与持续物）', `<p>${esc(primaryFormulas[m.masteryId])}</p>`)
-    + detail(`growth:${m.masteryId}`, '逐级伤害倍率（1～35级）', '<p>有效等级 = 1 + 硬点 + 适用装备技能，最高35。1～26级每级增加基准的5.5%，27～35级每级增加3%；不是每级把最终伤害乘1.055。P/Q交叉协同每5硬点+3%加法增伤，最多9%。下表只描述通用伤害成长，姿态、召唤、蓄力、分支等独立机制不按此表同比增长。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 35 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 35 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));
+    + detail(`growth:${m.masteryId}`, '逐级伤害倍率（1～40级）', '<p>有效等级 = 1 + 硬点 + 适用装备技能，最高40。1～26级每级增加基准的5.5%，27～35级每级增加3%，36～40级每级增加1.8%；不是每级把最终伤害乘1.055。P/Q交叉协同每5硬点+3%加法增伤，最多9%。下表只描述通用伤害成长，姿态、召唤、蓄力、分支等独立机制不按此表同比增长。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 40 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 40 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));
 }
 
 function resonanceHtml(r: ResonanceOptionSpecV4): string {
@@ -86,7 +86,7 @@ function inheritanceFormula(id: string): string {
 }
 
 export function secondaryNumbersHtml(spec: { resonanceChoices: readonly ResonanceOptionSpecV4[]; transmutationChannels: readonly TransmutationChannelSpecV4[]; inheritanceChoices: readonly InheritanceOptionSpecV4[] }): string {
-  return '<p>数值按当前战斗实现。副专精/本职精研需角色10级；每栏最高15硬点。共鸣与传承各选一项，转化10硬点起可选第二通道且两者共用点数预算。基石需主修≥10硬点、副修合计≥6硬点、基石栏≥1硬点。传承有效等级=min(35,硬点+专用软等级)。共鸣/转化/基石只算硬点，传承只接受专用传承软等级。L=角色等级；F=阶段系数×(1+3%×min(20,有效传承等级−1))；阶段仅由硬点1/5/10/15解锁，对应0.60/0.85/1.15/1.45。原始伤害还须经过抗性等结算，护盾/回复受容量限制。</p>'
+  return '<p>数值按当前战斗实现。副专精/本职精研需角色10级；每栏最高15硬点。共鸣与传承各选一项，转化10硬点起可选第二通道且两者共用点数预算。基石需主修≥10硬点、副修合计≥6硬点、基石栏≥1硬点。传承有效等级=min(40,硬点+专用软等级)。共鸣/转化/基石只算硬点，传承只接受专用传承软等级。L=角色等级；F=阶段系数×(1+3%×min(39,有效传承等级−1))；阶段仅由硬点1/5/10/15解锁，对应0.60/0.85/1.15/1.45。原始伤害还须经过抗性等结算，护盾/回复受容量限制。</p>'
     + spec.resonanceChoices.map(resonanceHtml).join('') + spec.transmutationChannels.map(transmuteHtml).join('')
     + spec.inheritanceChoices.map(i => detail(`inh:${i.choiceId}`, `${i.label} · 公式与逐点成长`, `<p>${esc(inheritanceFormula(i.choiceId))}</p>` + table(['硬点（无软等级示例）', 'F'], levels.map(n => [String(n), num(inheritanceContinuousFactorV4(n >= 15 ? 15 : n >= 10 ? 10 : n >= 5 ? 5 : 1, n))])))).join('');
 }

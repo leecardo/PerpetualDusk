@@ -25,10 +25,11 @@ try {
     assert.ok(box.textContent.includes('1+') || box.textContent.includes('1 +'));
     for (const slot of Object.values(mastery.slots)) assert.ok(box.textContent.includes(slot.label));
     const growth = rows().filter(row => row.length === 3 && /^\d+$/.test(row[0]));
-    assert.equal(growth.length, 35);
+    assert.equal(growth.length, 40);
     assert.deepEqual(growth[0], ['1', '100%', '5.5%']);
     assert.deepEqual(growth[25], ['26', '237.5%', '3%']);
-    assert.deepEqual(growth[34], ['35', '264.5%', '已满']);
+    assert.deepEqual(growth[34], ['35', '264.5%', '1.8%']);
+    assert.deepEqual(growth[39], ['40', '273.5%', '已满']);
   }
   for (const spec of [...m.V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries, ...m.V4_STATIC_REGISTRY_BUNDLE.classExpertises]) {
     validate(m.secondaryNumbersHtml(spec));

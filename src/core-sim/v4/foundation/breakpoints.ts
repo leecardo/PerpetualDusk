@@ -7,8 +7,8 @@ export const LOGIC_FRAME_MS_V4 = 40;
 export const LOGIC_FPS_V4 = 25;
 
 export const ATTACK_IAS_BREAKPOINTS_V4 = Object.freeze([0, 10, 25, 45, 75, 120, 180]);
-export const CAST_FCR_BREAKPOINTS_V4 = Object.freeze([0, 10, 20, 35, 55, 80, 115, 160]);
-export const DEPLOY_SPEED_BREAKPOINTS_V4 = Object.freeze([0, 15, 35, 60, 95, 140]);
+export const CAST_FCR_BREAKPOINTS_V4 = Object.freeze([0, 10, 20, 35, 55, 80, 115, 160, 215, 280]);
+export const DEPLOY_SPEED_BREAKPOINTS_V4 = Object.freeze([0, 15, 35, 60, 95, 140, 195]);
 export const SUMMON_SPEED_BREAKPOINTS_V4 = Object.freeze([0, 15, 35, 65, 105, 155]);
 
 export function msToFramesCeilV4(durationMs: number): number {

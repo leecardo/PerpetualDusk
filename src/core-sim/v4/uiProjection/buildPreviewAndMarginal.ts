@@ -11,7 +11,7 @@ import type {
   PrimarySlotIdV4,
   TriggerTelemetryCountersV4,
 } from '../contracts/index.js';
-import { V4_ELEMENTS } from '../contracts/index.js';
+import { V4_ELEMENTS, V4_POINT_BUDGET } from '../contracts/index.js';
 import { compileBuildV4, type BuildCompilerDiagnosticV4, type CompileBuildInputV4 } from '../compiler/buildCompiler.js';
 import { queryCodexBidirectionalV4, queryGrailCompletionV4, type GrailDomainLedgerV4 } from '../economy/grailAndCodex.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
@@ -159,7 +159,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4): PlusOneMarginal
     const curEff = pools.effectiveSlotLevels[slot];
     const canAlloc = priUsed < budget.maxPrimaryPoints && curPts < 20;
     const beforeMult = curEff > 0 ? skillLevelGrowthMultiplierV4(curEff) : 0;
-    const afterMult = canAlloc ? skillLevelGrowthMultiplierV4(Math.min(35, curEff + 1)) : beforeMult;
+    const afterMult = canAlloc ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, curEff + 1)) : beforeMult;
     return {
       targetKey: `primary:${slot}`,
       labelZh: slotLabels[slot],

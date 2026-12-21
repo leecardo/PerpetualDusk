@@ -1,3 +1,14 @@
+## [v4.3.0.8] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .8：阶段 2 物转词缀 [10%..28%] 收敛、Lv.40 三段斜率与副系传承解锁、FCR/Deploy 终局高阶断点及全量溢出遥测版）
+
+- **阶段 2 物理转元素随机词缀区间收敛与存量存档零篡改（`V4.3-M10` / `V-02`）**：
+  - `affixesMasteryAndConvV41.ts` 与 `affixesProgressionAndChaseV41.ts` 将全部 5 条 `v41_aff_conv_s2_phys_*`（火/冰/电/毒/秘法）随机词缀 T1～T5 区间由 `[15%..50%]` 下调为 **`[10%..28%]`**（`[10%~13%] / [14%~17%] / [18%~21%] / [22%~25%] / [26%~28%]`，瓦尔腐化最高 `32.2%`），保持 `conversionStages.ts` 总和守恒不变；已持久化的历史装备实例完整保留原 `payload`、信封 `payloadSha256` 与 `offlineBuildFingerprintV42`。
+- **有效技能等级上限 `35 -> 40` 三段斜率与副系传承 `Lv.40` 解锁（`V4.3-M10` / `V-03`）**：
+  - `contracts/ids.ts` 将 `V4_POINT_BUDGET.maxEffectiveSkillLevel` 上调至 **`40`**，`skillPools.ts`（`skillLevelGrowthMultiplierV4`）实装三段成长曲线：`Lv.1~26` 每级 `+5.5%`（`237.5%`），`Lv.27~35` 每级 `+3.0%`（`264.5%`），`Lv.36~40` 每级 **`+1.8%`**（`273.5%`）；同步更新 `buildPreviewAndMarginal.ts`、`masteryNumbers.ts` 与 `skillPointBreakdownV43.ts`。
+  - `secondaryInheritanceRuntime.ts`（`inheritanceContinuousFactorV4`）与 `summonSyncV43.ts`（`2a_inh_undead`）统一将 `Math.min(20, effectiveInhLevel - 1)` 拓宽至 **`Math.min(39, effectiveInhLevel - 1)`**，彻底解除副系传承在 `Lv.21` 提前锁死。
+- **高阶施法/部署追逐断点、统御 `>120` 软曲线长尾验证与溢出遥测快照（`V4.3-M10` / `V-04`, `V-05`）**：
+  - `breakpoints.ts` 将 `CAST_FCR_BREAKPOINTS_V4` 扩展为 `[0, 10, 20, 35, 55, 80, 115, 160, 215, 280]`（受 `4F` 硬底线保护），将 `DEPLOY_SPEED_BREAKPOINTS_V4` 扩展为 `[0, 15, 35, 60, 95, 140, 195]`（受 `5F` 硬底线保护）。
+  - `loadoutCapsAndCarriersV43.ts` 与 `loadoutAggregatorV41.ts` 在 `CompiledLoadoutSnapshotV41.overflowTelemetry` 统一输出阶段 2 转伤、四槽/传承技能等级、FCR/部署速度、防御硬上限及统御软曲线（`computeSoftCommandPointsV4`）溢出遥测，并新增 `scripts/v43/test_v43_08_overflow_curves.mjs` 全链路验证。
+
 ## [v4.3.0.7] - 2026-12-21（V4.3 Phase 3 批次 B 分片 .7：随机词缀池 86 -> 94 族扩容、中文图鉴/锻造/评估器联动及旧存档/指纹/随机流兼容版）
 
 - **正式随机词缀池由 `86` 族扩容至 `94` 族（`V4.3-M10` Part 1 / `V-01`）**：

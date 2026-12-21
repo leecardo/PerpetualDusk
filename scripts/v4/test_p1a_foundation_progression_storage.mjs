@@ -179,8 +179,8 @@ function testProgression(v4) {
   assert.equal(lowPriPools.singleWolfEntityActive, false);
 
   const wolfReadyBuild = { ...rangerBuild, primaryPoints: { P: 6, Q: 4, T: 0, U: 0 } }; // H_pri = 10, H_sec = 9, k = 5
-  const wolfPools = v4.evaluateSkillPoolsV4(wolfReadyBuild, { allSkills: 30 });
-  assert.equal(wolfPools.effectiveSlotLevels.P, 35, 'slvl_eff must cap strictly at 35');
+  const wolfPools = v4.evaluateSkillPoolsV4(wolfReadyBuild, { allSkills: 40 });
+  assert.equal(wolfPools.effectiveSlotLevels.P, 40, 'slvl_eff must cap strictly at 40');
   assert.equal(wolfPools.keystoneActive, true);
   assert.equal(wolfPools.singleWolfEntityActive, true);
 

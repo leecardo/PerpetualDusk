@@ -400,10 +400,8 @@ async function main() {
     const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
     const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
     console.log(`[V4.3 verify:core] Running tsc --noEmit + ${coreSuites.length} deterministic suites across ${workers} worker(s)...`);
-    await Promise.all([
-      runTscNoEmitAsync(),
-      runPool(coreSuites, workers, { PD_NO_TRACKED_REPORT_WRITE: '1' }),
-    ]);
+    await runTscNoEmitAsync();
+    await runPool(coreSuites, workers, { PD_NO_TRACKED_REPORT_WRITE: '1' });
     const afterDigest = computeWorkspaceTrackedDigest();
     assert.equal(afterDigest, beforeDigest, 'verify:core violated zero-write rule on tracked src/scripts/docs files');
     const sec = ((performance.now() - t0) / 1000).toFixed(2);

@@ -201,7 +201,7 @@ export const V41_AFFIXES_PROGRESSION_AND_CHASE_22: readonly AffixFamilyDefinitio
     affixId: 'v41_aff_conv_s2_phys_magic', label: '星魂圣淬（阶段2物理转秘法）', slotType: 'prefix',
     mutexGroup: 'mtx_conv_phys', scope: 'conversion_and_pen',
     allowedCategories: ['gloves', ...CATS_WEAPON_W, ...CATS_CASTER_S, 'amulet'],
-    spawnWeight: 60, tierRanges: [[0.15, 0.20], [0.21, 0.28], [0.29, 0.36], [0.37, 0.44], [0.45, 0.50]],
+    spawnWeight: 60, tierRanges: [[0.10, 0.13], [0.14, 0.17], [0.18, 0.21], [0.22, 0.25], [0.26, 0.28]],
     unitKind: 'ratio', precisionDecimals: 4, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => ({ stage2Conversions: [{ sourceId: 'v41_aff_conv_s2_phys_magic', from: 'phys', to: 'magic', ratio: v }] }),
   }),

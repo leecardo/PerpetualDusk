@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Hard vs Soft Skill Points, Effective Cap 35 & Two-Slope Growth G(slvl_eff)
+ * PerpetualDusk V4.3 · Hard vs Soft Skill Points, Effective Cap 40 & Three-Slope Growth G(slvl_eff)
  * 100% hard-point gating for unlocks, branches, awakenings, inheritance tiers, and keystone gates.
  */
 
@@ -36,9 +36,12 @@ export function skillLevelGrowthMultiplierV4(effectiveLevel: number): number {
   if (!Number.isFinite(effectiveLevel) || effectiveLevel <= 0) return 0;
   const slvl = Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, Math.floor(effectiveLevel));
   if (slvl <= 26) {
-    return 1 + 0.055 * (slvl - 1);
+    return Math.round((1 + 0.055 * (slvl - 1)) * 10000) / 10000;
   }
-  return 2.375 + 0.03 * (slvl - 26);
+  if (slvl <= 35) {
+    return Math.round((2.375 + 0.03 * (slvl - 26)) * 10000) / 10000;
+  }
+  return Math.round((2.645 + 0.018 * (slvl - 35)) * 10000) / 10000;
 }
 
 export function computeLimitedPQCrossSynergyIncV4(oppositeSlotHardPoints: number): number {

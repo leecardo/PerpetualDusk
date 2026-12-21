@@ -65,5 +65,5 @@ export const V4_POINT_BUDGET = Object.freeze({
   keystoneMinSecondaryPoints: 6,
   keystoneMinColumnPoints: 1,
   singleWolfMinKeystonePoints: 5,
-  maxEffectiveSkillLevel: 35,
+  maxEffectiveSkillLevel: 40,
 });

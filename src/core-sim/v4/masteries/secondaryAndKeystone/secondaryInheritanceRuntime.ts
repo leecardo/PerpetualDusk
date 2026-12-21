@@ -41,7 +41,7 @@ export function computeInheritanceElemIncMultV43(world: SimBattleWorldV4, elemen
 export function inheritanceContinuousFactorV4(milestoneTier: 0 | 1 | 5 | 10 | 15, effectiveInhLevel: number): number {
   if (milestoneTier === 0 || effectiveInhLevel <= 0) return 0;
   const tierBase = milestoneTier === 15 ? 1.45 : milestoneTier === 10 ? 1.15 : milestoneTier === 5 ? 0.85 : 0.60;
-  return tierBase * (1 + Math.min(20, effectiveInhLevel - 1) * 0.03);
+  return tierBase * (1 + Math.min(39, effectiveInhLevel - 1) * 0.03);
 }
 
 function resolveInheritanceElement(inhId: string): ElementV4 {

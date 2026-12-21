@@ -97,7 +97,8 @@ function assertVectorsM15AndM16(deps) {
   const buildB = { ...mkM2Build(80), primaryPoints: { P: 3, Q: 0, T: 0, U: 0 }, secondaryPoints: { r: 5, t: 6, inh: 0, k: 2 } };
   const poolA = evaluateSkillPoolsV4(buildA, { allSkills: 12 });
   const poolB = evaluateSkillPoolsV4(buildB, { allSkills: 12 });
-  assert.deepEqual(poolA.effectiveSlotLevels, { P: 35, Q: 23, T: 13, U: 13 });
+  assert.deepEqual(poolA.effectiveSlotLevels, { P: 38, Q: 23, T: 13, U: 13 });
+  assert.equal(evaluateSkillPoolsV4(buildA, { allSkills: 16 }).effectiveSlotLevels.P, 40);
   assert.equal(poolA.awakeningUnlocked, true);
   assert.deepEqual(poolB.effectiveSlotLevels, { P: 16, Q: 13, T: 0, U: 0 });
   assert.equal(poolB.awakeningUnlocked, false);

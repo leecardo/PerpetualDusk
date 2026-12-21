@@ -5,17 +5,20 @@
  * and prepare isolated per-carrier IAS & overflow telemetry for v4.3.0.2 ~ v4.3.0.10.
  */
 
-import type {
-  CharacterBuildSpecV4,
-  ConversionEdgeSpecV4,
-  EquipmentInstanceV41,
-  EquipmentStatPayloadV41,
-  FourAttrMapV41,
-  RelicSatchelV41,
-  Vec6,
+import {
+  V4_POINT_BUDGET,
+  type CharacterBuildSpecV4,
+  type ConversionEdgeSpecV4,
+  type EquipmentInstanceV41,
+  type EquipmentStatPayloadV41,
+  type FourAttrMapV41,
+  type PrimarySlotIdV4,
+  type RelicSatchelV41,
+  type Vec6,
 } from '../contracts/index.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
-import { UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
+import { CAST_FCR_BREAKPOINTS_V4, DEPLOY_SPEED_BREAKPOINTS_V4 } from '../foundation/breakpoints.js';
+import { computeSoftCommandPointsV4, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 import { getEndgameCatalogEntryByIdV41 } from './catalogUniquesAndSetsV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 
@@ -69,6 +72,12 @@ export interface LoadoutOverflowTelemetryV43 {
   readonly manaShieldOverflowRatio: number;
   readonly reservationEfficiencyOverflowRatio: number;
   readonly globalCritOverflowRatio: number;
+  readonly skillLevelOverflowBySlot: Readonly<Record<PrimarySlotIdV4, number>>;
+  readonly inheritanceLevelOverflow: number;
+  readonly fcrOverflowPct: number;
+  readonly deploySpeedOverflowPct: number;
+  readonly commandDiscreteCapOverflow: number;
+  readonly effectiveSoftCommandPoints: number;
 }
 
 export function extractCarrierLocalSpeedsV43(
@@ -93,9 +102,37 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
   readonly resvEff: number;
   readonly globalCritChance: number;
   readonly critCap?: number;
+  readonly build?: CharacterBuildSpecV4;
+  readonly allSkills?: number;
+  readonly classSkills?: Readonly<Record<string, number>>;
+  readonly primarySlotSoft?: Partial<Record<PrimarySlotIdV4, number>>;
+  readonly inheritanceSpecificSoft?: number;
+  readonly globalFcrPct?: number;
+  readonly deploySpeedPct?: number;
+  readonly commandPerm?: number;
 }): LoadoutOverflowTelemetryV43 {
   const s2Sum = raw.stage2Conversions.reduce((acc, e) => acc + Math.max(0, e.ratio || 0), 0);
   const critCap = raw.critCap ?? UNIFIED_CRIT_CHANCE_CAP_V43;
+  const maxSlvl = V4_POINT_BUDGET.maxEffectiveSkillLevel;
+  const b = raw.build;
+  const priHard = b ? b.primaryPoints.P + b.primaryPoints.Q + b.primaryPoints.T + b.primaryPoints.U : 0;
+  const genSoft = Math.max(0, Math.floor(raw.allSkills ?? 0))
+    + (b ? Math.max(0, Math.floor(raw.classSkills?.[b.primaryClassId] ?? 0)) : 0);
+  const slotOv: Record<PrimarySlotIdV4, number> = { P: 0, Q: 0, T: 0, U: 0 };
+  if (b) {
+    for (const s of ['P', 'Q', 'T', 'U'] as const) {
+      if (priHard >= V4_POINT_BUDGET.slotUnlockHardPoints[s]) {
+        const rawLv = 1 + Math.max(0, Math.floor(b.primaryPoints[s])) + genSoft + Math.max(0, Math.floor(raw.primarySlotSoft?.[s] ?? 0));
+        slotOv[s] = Math.max(0, rawLv - maxSlvl);
+      }
+    }
+  }
+  const hInh = b && b.level >= V4_POINT_BUDGET.secondaryUnlockLevel && b.secondary.kind !== 'none'
+    ? Math.max(0, Math.floor(b.secondaryPoints.inh)) : 0;
+  const inhOv = hInh >= 1 ? Math.max(0, hInh + Math.max(0, Math.floor(raw.inheritanceSpecificSoft ?? 0)) - maxSlvl) : 0;
+  const maxFcrBp = CAST_FCR_BREAKPOINTS_V4[CAST_FCR_BREAKPOINTS_V4.length - 1];
+  const maxDeployBp = DEPLOY_SPEED_BREAKPOINTS_V4[DEPLOY_SPEED_BREAKPOINTS_V4.length - 1];
+  const cmdPerm = Math.max(0, raw.commandPerm ?? 0);
   return Object.freeze({
     stage2ConversionSumRatio: s2Sum,
     stage2ConversionOverflowRatio: Math.max(0, s2Sum - 1.0),
@@ -105,6 +142,12 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
     manaShieldOverflowRatio: Math.max(0, raw.msRatio - 0.75),
     reservationEfficiencyOverflowRatio: Math.max(0, raw.resvEff - 0.60),
     globalCritOverflowRatio: Math.max(0, raw.globalCritChance - critCap),
+    skillLevelOverflowBySlot: Object.freeze(slotOv),
+    inheritanceLevelOverflow: inhOv,
+    fcrOverflowPct: Math.max(0, (raw.globalFcrPct ?? 0) - maxFcrBp),
+    deploySpeedOverflowPct: Math.max(0, (raw.deploySpeedPct ?? 0) - maxDeployBp),
+    commandDiscreteCapOverflow: Math.max(0, cmdPerm - 120),
+    effectiveSoftCommandPoints: computeSoftCommandPointsV4(cmdPerm),
   });
 }
 

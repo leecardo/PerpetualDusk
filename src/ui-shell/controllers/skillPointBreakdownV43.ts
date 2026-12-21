@@ -40,7 +40,7 @@ export interface SlotPointPreviewV43 {
 
 const r0 = (n: number) => Math.round(n);
 const p1 = (n: number) => `${Number((n * 100).toFixed(1))}%`;
-const gMult = (lv: number) => skillLevelGrowthMultiplierV4(Math.min(35, Math.max(1, lv)));
+const gMult = (lv: number) => skillLevelGrowthMultiplierV4(Math.min(40, Math.max(1, lv)));
 
 export function createWikiBaselineContextV43(masteryId: MasteryIdV4): SkillEvalContextV43 {
   return {

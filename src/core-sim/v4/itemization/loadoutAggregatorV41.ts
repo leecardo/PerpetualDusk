@@ -35,8 +35,10 @@ import {
   buildHandCarrierV43,
   collectItemPayloadsV43,
   deriveSatchelPermStatsV43,
+  evaluateLoadoutOverflowTelemetryV43,
   type BootCarrierStatsV41,
   type HandCarrierStatsV41,
+  type LoadoutOverflowTelemetryV43,
 } from './loadoutCapsAndCarriersV43.js';
 
 export { applyCompiledLoadoutWithConservationV41 } from './loadoutConservationV41.js';
@@ -102,6 +104,7 @@ export interface CompiledLoadoutSnapshotV41 {
   readonly selfBurnGranted: boolean;
   readonly activeSetCounts: Readonly<Record<string, number>>;
   readonly equipmentTriggers: readonly RegisteredTriggerV4[];
+  readonly overflowTelemetry: LoadoutOverflowTelemetryV43;
   readonly sourceBreakdown: readonly string[];
 }
 
@@ -310,6 +313,13 @@ export function compileLoadoutToBattleWorldV4(params: {
     softSkills: { allSkills: acc.allSkills, classSkills: acc.classSkills, primarySlotSoft: acc.slotSoft, inheritanceSpecificSoft: acc.inhSoft },
     stage2Conversions: acc.stage2Conversions, sourcePenetration: acc.sourcePen,
     sunderElements, sunderAuthorizedMask: buildSunderAuthorizedMaskV41(sunderElements),
-    selfBurnGranted: acc.selfBurn, activeSetCounts, equipmentTriggers: acc.triggers, sourceBreakdown: acc.breakdown,
+    selfBurnGranted: acc.selfBurn, activeSetCounts, equipmentTriggers: acc.triggers,
+    overflowTelemetry: evaluateLoadoutOverflowTelemetryV43({
+      stage2Conversions: acc.stage2Conversions, physDr: acc.physDr, dodge: acc.dodge, parry: acc.parry,
+      msRatio: acc.msRatio, resvEff: acc.resvEff, globalCritChance: acc.globalCritChance, build,
+      allSkills: acc.allSkills, classSkills: acc.classSkills, primarySlotSoft: acc.slotSoft,
+      inheritanceSpecificSoft: acc.inhSoft, globalFcrPct: acc.fcr, deploySpeedPct: acc.deploySpeed, commandPerm: acc.cmdPerm,
+    }),
+    sourceBreakdown: acc.breakdown,
   });
 }

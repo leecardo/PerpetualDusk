@@ -99,7 +99,7 @@ export function buildHeroSummonUnitV43(
 function inheritanceFactorLocal(tier: 0 | 1 | 5 | 10 | 15, effInhLevel: number): number {
   if (tier === 0 || effInhLevel <= 0) return 0;
   const base = tier === 15 ? 1.45 : tier === 10 ? 1.15 : tier === 5 ? 0.85 : 0.60;
-  return base * (1 + Math.min(20, effInhLevel - 1) * 0.03);
+  return base * (1 + Math.min(39, effInhLevel - 1) * 0.03);
 }
 
 function recomputeSummonUnscaledBaseV43(
