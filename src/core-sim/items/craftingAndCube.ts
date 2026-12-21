@@ -598,7 +598,7 @@ export const Stage6Runtime: any = {
       agg.allSkills += s.allSkills || 0;
       if (s.torchMastery && activeSl) {
         if (s.torchMastery === activeSl.primaryMastery) agg.skills += (s.skills || 3);
-        else if (s.torchMastery === activeSl.secondaryMastery) agg.skills += Math.max(1, (s.skills || 3) - 1);
+        else if (activeSl.charBuild?.secMode !== 'class_expertise' && s.torchMastery === activeSl.secondaryMastery) agg.skills += Math.max(1, (s.skills || 3) - 1);
       } else {
         agg.skills += s.skills || 0;
       }

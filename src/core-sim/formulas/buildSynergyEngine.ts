@@ -1388,9 +1388,14 @@ export const BuildSynergyCore: any = {
       Game.combat.hero.actionF = Math.max(1, Math.floor(Game.combat.hero.totalF * 0.45));
     }
     if (secSumBefore < 18 && secSumAfter >= 18) {
-      const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine);
       SoundFx.levelUpChime();
-      pushLog(`★ 副专精满 18 点【二阶战场显化】已降临：${sSpec.manifestTitle} — ${sSpec.manifestDesc}！`, 'q-unique font-bold');
+      if (b.secMode === 'class_expertise') {
+        const expView = getClassExpertiseViewV4(sl.primaryMastery, b.doctrine || 'A', b.secInhChoiceId);
+        pushLog(`★ 本职精研满 18 点【二阶宗师显化】已降临：${expView.manifestation.title} — ${expView.manifestation.summary}！`, 'q-unique font-bold');
+      } else {
+        const sSpec = getSecondaryDoctrineSpec(sl.secondaryMastery, b.secDoctrine);
+        pushLog(`★ 副专精满 18 点【二阶战场显化】已降临：${sSpec.manifestTitle} — ${sSpec.manifestDesc}！`, 'q-unique font-bold');
+      }
     } else {
       SoundFx.cubeTransmute();
     }

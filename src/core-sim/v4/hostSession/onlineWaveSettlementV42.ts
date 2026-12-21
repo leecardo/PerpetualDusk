@@ -13,9 +13,11 @@ import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js'
 import { commitCrossStoreV42 } from '../../../storage-adapter/v41/crossStoreV42.js';
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
 import type { RollingBufferBundle } from '../../../storage-adapter/types.js';
+import { drawUint32V4 } from '../foundation/rng.js';
 import {
   buildSingleWaveLootIntentV42,
   isEquipmentStorageFullV41,
+  planIntentV41,
   toEnvelopeDraftV41,
   waveRewardsForContextV42,
   type V41LiveSession,
@@ -355,6 +357,7 @@ export interface CommitOnlineWaveCrossStoreParamsV42 {
   readonly v41: V41LiveSession;
   readonly adapter: IV41StorageAdapter;
   readonly plan: SingleWaveSettlementPlanV42;
+  readonly rollFromEnvelopeRng?: boolean;
   readonly sampleTicks?: number;
   readonly mercenary?: unknown;
   readonly lootFilter?: WaveLootFilterSpecV41;
@@ -368,6 +371,7 @@ export interface CommitOnlineWaveCrossStoreResultV42 {
   readonly idempotentReplay: boolean;
   readonly errorCode?: string;
   readonly receipt?: TransactionReceiptV42;
+  readonly effectivePlan?: SingleWaveSettlementPlanV42;
   readonly hostMaterials?: WaveHostMaterialsResultV42;
   readonly nextEnvelope?: ChronicleSaveEnvelopeV41;
   readonly nextLedger?: PandemoniumLedgerV42;
@@ -487,23 +491,23 @@ async function executeOnlineWaveCrossStoreV42(
   if (isEquipmentStorageFullV41(liveSess)) {
     return { ok: false, idempotentReplay: false, errorCode: 'STASH_CAPACITY_FULL', prevWorldEventPct: prevPct };
   }
+  const rollDraw = drawUint32V4(liveSess.runtime.rng, 'lootAndForge');
+  const activePlan = params.rollFromEnvelopeRng
+    ? planSingleWaveSettlementV42({ ...plan.input, rollByte: rollDraw.value % 100 })
+    : plan;
   const intent = buildSingleWaveLootIntentV42({
-    areaLevel: plan.input.dropLevel,
-    isBoss: plan.input.isBossWave,
-    playersCount: plan.input.playersCount,
-    rollByte: plan.input.rollByte,
-    lootContextV42: plan.lootContextV42,
-    guaranteedFixedEmbers: plan.emberSettlement.guaranteedEmber,
-    expectedRev: liveSess.rev,
-    claimId: liveSess.claimWatermark + 1,
-    lootFilter: params.lootFilter,
+    areaLevel: activePlan.input.dropLevel, isBoss: activePlan.input.isBossWave,
+    playersCount: activePlan.input.playersCount, rollByte: activePlan.input.rollByte,
+    lootContextV42: activePlan.lootContextV42, guaranteedFixedEmbers: activePlan.emberSettlement.guaranteedEmber,
+    expectedRev: liveSess.rev, claimId: liveSess.claimWatermark + 1, lootFilter: params.lootFilter,
   });
-  const planned = v41.dryRunIntent(intent);
+  const seededSess = { ...liveSess, runtime: { ...liveSess.runtime, rng: rollDraw.streams } };
+  const planned = planIntentV41(seededSess, intent, v41.getCatalog());
   if (!planned.ok || !planned.candidateSession) {
     return { ok: false, idempotentReplay: false, errorCode: planned.errorCode ?? 'PLAN_REJECTED', prevWorldEventPct: prevPct };
   }
 
-  const hostMaterials = resolvePlannedWaveHostMaterialsV42(plan, loaded.curLedger, planned.candidateSession.runtime.rng);
+  const hostMaterials = resolvePlannedWaveHostMaterialsV42(activePlan, loaded.curLedger, planned.candidateSession.runtime.rng);
   const nextRev = liveSess.rev + 1;
   const nextEnvelope = sealEnvelopeV41(toEnvelopeDraftV41({
     ...planned.candidateSession,
@@ -511,7 +515,7 @@ async function executeOnlineWaveCrossStoreV42(
     runtime: { ...planned.candidateSession.runtime, rng: hostMaterials.nextStreams },
   }, nextRev));
   const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
-    sample: params.sampleTicks ? { ticks: params.sampleTicks, input: plan.input, env: nextEnvelope, mercenary: params.mercenary } : undefined });
+    sample: params.sampleTicks ? { ticks: params.sampleTicks, input: activePlan.input, env: nextEnvelope, mercenary: params.mercenary } : undefined });
   const receipt = await commitCrossStoreV42(
     cr.getStorageAdapter(), adapter, hostBundle, nextEnvelope, loaded.env.payloadSha256,
     {
@@ -537,8 +541,8 @@ async function executeOnlineWaveCrossStoreV42(
   }
   await v41.reloadFromGateway();
   return {
-    ok: true, idempotentReplay: false, receipt, hostMaterials, nextEnvelope,
-    nextLedger: hostMaterials.nextLedger, prevWorldEventPct: prevPct,
+    ok: true, idempotentReplay: false, receipt, effectivePlan: activePlan, hostMaterials,
+    nextEnvelope, nextLedger: hostMaterials.nextLedger, prevWorldEventPct: prevPct,
   };
 }
 

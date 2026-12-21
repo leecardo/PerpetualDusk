@@ -18,6 +18,19 @@ import {
   type V41SlotCoordinate,
 } from './typesV41.js';
 
+const SEALED_ENVELOPE_WEAK_SET = new WeakSet<object>();
+const VERIFIED_BANK_JSON_CACHE = new Map<string, ChronicleSaveEnvelopeV41>();
+const MAX_VERIFIED_BANK_CACHE = 12;
+
+function cacheVerifiedBankJson(rawJson: string, env: ChronicleSaveEnvelopeV41): void {
+  if (VERIFIED_BANK_JSON_CACHE.has(rawJson)) return;
+  if (VERIFIED_BANK_JSON_CACHE.size >= MAX_VERIFIED_BANK_CACHE) {
+    const oldest = VERIFIED_BANK_JSON_CACHE.keys().next().value;
+    if (oldest !== undefined) VERIFIED_BANK_JSON_CACHE.delete(oldest);
+  }
+  VERIFIED_BANK_JSON_CACHE.set(rawJson, env);
+}
+
 export function extractHashablePayloadV41(draft: ChronicleEnvelopeDraftV41): ChronicleEnvelopeDraftV41 {
   return {
     magic: draft.magic,
@@ -53,11 +66,16 @@ export function computeEnvelopeHashV41(draft: ChronicleEnvelopeDraftV41): string
 }
 
 export function sealEnvelopeV41(draft: ChronicleEnvelopeDraftV41): ChronicleSaveEnvelopeV41 {
+  if (SEALED_ENVELOPE_WEAK_SET.has(draft as object)) {
+    return draft as ChronicleSaveEnvelopeV41;
+  }
   const normalized = extractHashablePayloadV41(draft);
-  return Object.freeze({
+  const sealed = Object.freeze({
     ...normalized,
     payloadSha256: computeEnvelopeHashV41(normalized),
   });
+  SEALED_ENVELOPE_WEAK_SET.add(sealed);
+  return sealed;
 }
 
 export function parseAndVerifyBankJsonV41(
@@ -70,6 +88,14 @@ export function parseAndVerifyBankJsonV41(
   readonly errorCode?: string;
 } {
   if (!rawJson) return { ok: false, errorCode: 'EMPTY_BANK' };
+  const cached = VERIFIED_BANK_JSON_CACHE.get(rawJson);
+  if (cached) {
+    if (coord && (cached.accountId !== coord.accountId || cached.domain !== coord.domain || cached.slotId !== coord.slotId)) {
+      const check = validateEnvelopeStructureV41(cached, coord);
+      return { ok: false, isUnsupportedSchema: check.isUnsupportedSchema, errorCode: check.errorCode };
+    }
+    return { ok: true, envelope: structuredClone(cached) };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
@@ -92,6 +118,7 @@ export function parseAndVerifyBankJsonV41(
   if (env.payloadSha256 !== expectedHash) {
     return { ok: false, errorCode: 'CHECKSUM_TAMPERED' };
   }
+  cacheVerifiedBankJson(rawJson, structuredClone(env));
   return { ok: true, envelope: env };
 }
 

@@ -9,7 +9,8 @@ import { HoradricHoverTooltip } from './hoverTooltipController';
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
   HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
-  formatStatLine, getDualClassTitle, getKeystoneInfo
+  formatStatLine, getDualClassTitle, getKeystoneInfo,
+  isSlotClassExpertiseMode, getSlotEffectiveTitle, getSlotEffectiveKeystoneInfo
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import {
@@ -355,7 +356,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const meta = document.getElementById('renameHeroTargetMeta');
     const inp = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
     if (meta) {
-      const dualTitle = getDualClassTitle(target.primaryMastery, target.secondaryMastery);
+      const dualTitle = getSlotEffectiveTitle(target);
       meta.textContent = `当前档案：Lv.${target.level || 1} ${target.heroName} · 【${dualTitle}】(${target.realm === 'hardcore' ? '专家模式' : '普通模式'})`;
     }
     if (inp) {
@@ -457,7 +458,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (!sl) return;
     const curr = this.getCurrentDagNode();
     const dm = this.getDeliriumMetrics();
-    const ks = getKeystoneInfo(sl.primaryMastery, sl.secondaryMastery);
+    const ks = getSlotEffectiveKeystoneInfo(sl);
 
     // 顶部角色副标题与存档槽切换药丸（支持 0 角色待建号状态）
     const priDef = MASTERY_DEFS[sl.primaryMastery];
@@ -466,7 +467,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (subEl) {
       subEl.textContent = !this.hasActiveCharacter()
         ? '点击【🔥 选人】创建角色'
-        : `${sl.realm === 'hardcore' ? '[HC] ' : ''}${sl.heroName} · ${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}`;
+        : `${sl.realm === 'hardcore' ? '[HC] ' : ''}${sl.heroName} · ${getSlotEffectiveTitle(sl)}`;
     }
 
     const pillsBox = document.getElementById('slotSwitcherPills');
@@ -482,7 +483,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         const totalSlots = this.slots.length;
         return `<span class="inline-flex items-stretch rounded overflow-hidden border ${active ? 'border-amber-400' : 'border-stone-700'}">
           ${totalSlots > 1 && i > 0 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="up" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-r border-stone-800" title="向前移动顺位">◀</button>` : ''}
-          <button type="button" data-switch-slot="${s.slotId}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${s.heroName} · ${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}</button>
+          <button type="button" data-switch-slot="${s.slotId}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${s.heroName} · ${getSlotEffectiveTitle(s)}</button>
           <button type="button" data-top-rename-slot="${s.slotId}" class="px-1.5 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-[#d8be8c] border-l border-stone-800" title="重命名【${s.heroName}】">✎</button>
           ${totalSlots > 1 && i < totalSlots - 1 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="down" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-l border-stone-800" title="向后移动顺位">▶</button>` : ''}
           <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（装备自动退回同域公共箱）">${armed ? '确认删?' : '×'}</button>
@@ -553,7 +554,9 @@ export function attachStageAndChronicleUiExtensions(): void {
     }
     const kBadge = document.getElementById('dagKeystoneBadge');
     if (kBadge) {
-      kBadge.textContent = `【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】· ${ks.name}`;
+      kBadge.textContent = isSlotClassExpertiseMode(sl)
+        ? `${ks.name}`
+        : `【${getSlotEffectiveTitle(sl)}】· ${ks.name}`;
       kBadge.title = ks.desc;
     }
 
@@ -833,7 +836,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             <div>
               <span class="font-bold ${s.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">[${s.realm === 'hardcore' ? '专家模式' : '普通模式'}]</span>
               <span class="font-bold text-amber-100 ml-1">#${idx + 1} ${s.heroName}</span>
-              <span class="text-stone-400 ml-1">Lv.${s.level} · 【${getDualClassTitle(s.primaryMastery, s.secondaryMastery)}】(${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} / ${MASTERY_DEFS[s.secondaryMastery].name})</span>
+              <span class="text-stone-400 ml-1">Lv.${s.level} · 【${getSlotEffectiveTitle(s)}】(${isSlotClassExpertiseMode(s) ? `${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} · 单职宗师` : `${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} / ${MASTERY_DEFS[s.secondaryMastery].name}`})</span>
               ${s.isFallenHardcore ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-950 text-red-300 text-[10px] font-bold">已陨落封存</span>' : ''}
               <div class="text-[11px] text-stone-400 mono-num mt-0.5">穿戴: ${eqCnt} 件 · 所属分区公共大箱子(${rKey}): ${sharedCnt} 件${s.ironGolem ? ` · 持久化钢铁石魔: ${s.ironGolem.sourceName}` : ''}</div>
             </div>
@@ -1457,7 +1460,7 @@ export function attachStageAndChronicleUiExtensions(): void {
               <div class="space-y-0.5">
                 <div class="flex items-center gap-1.5">
                   <span class="font-bold ${sl.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">#${idx + 1} [${sl.realm === 'hardcore' ? 'HC' : 'SC'}] ${sl.heroName}</span>
-                  <span class="text-[#dfc382]">${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}</span>
+                  <span class="text-[#dfc382]">${getSlotEffectiveTitle(sl)}</span>
                   ${safeBadge}
                 </div>
                 <div class="text-[11px] text-stone-400 mono-num">测算 ${ev.estDps.toLocaleString()} DPS · ${ev.effTtk}s/波${ev.horkMult > 1 ? ` · <span class="text-amber-300">苦修挖尸双抽 ×${ev.horkMult}</span>` : ''}</div>

@@ -20,7 +20,7 @@ import {
   HORADRIC_JEWELS, AFFIX_POOL, MERC_ARCHETYPES, MASTERY_DEFS, MASTERY_SKILL_KITS,
   MASTERY_DOCTRINES, SECONDARY_DOCTRINES, DUAL_CLASS_TITLES, KEYSTONE_MAP,
   WAYPOINT_HUNT_ZONES, DIFFICULTY_TIERS, formatStatLine, formatStatRangeLine, getDualClassTitle,
-  getKeystoneInfo, getSecondaryDoctrineSpec, matchesRunewordBase, getMasteryRouteWeaponRule,
+  getKeystoneInfo, isSlotClassExpertiseMode, getSlotEffectiveTitle, getSecondaryDoctrineSpec, matchesRunewordBase, getMasteryRouteWeaponRule,
   calcRunewordEquipLevelInfo, isOriginalRuneword, formatRunewordAllowedBasesLabel
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
@@ -261,10 +261,22 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     const hdrLvlEl = document.getElementById('charHeaderLevelBadge');
     if (hdrLvlEl) hdrLvlEl.textContent = `Lv.${sl.level}`;
+    const isExpTop = isSlotClassExpertiseMode(sl);
+    const effTitleTop = getSlotEffectiveTitle(sl);
     const hdrDualEl = document.getElementById('charHeaderDualClassLine');
-    if (hdrDualEl) hdrDualEl.textContent = `${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)} · ${priDef.name} / ${secDef.name}`;
+    if (hdrDualEl) {
+      hdrDualEl.textContent = isExpTop
+        ? `${effTitleTop} · ${priDef.name}（单职宗师深化）`
+        : `${effTitleTop} · ${priDef.name} / ${secDef.name}`;
+    }
     const titleEl = document.getElementById('charSheetTitle');
-    if (titleEl) titleEl.textContent = hdrLvlEl ? String(sl.heroName || '先驱') : `Lv.${sl.level} ${sl.heroName} · 【${getDualClassTitle(sl.primaryMastery, sl.secondaryMastery)}】（${priDef.name} ${priDef.genderSign}${priDef.gender} / 辅修${secDef.name}）`;
+    if (titleEl) {
+      titleEl.textContent = hdrLvlEl
+        ? String(sl.heroName || '先驱')
+        : isExpTop
+          ? `Lv.${sl.level} ${sl.heroName} · 【${effTitleTop}】（${priDef.name} ${priDef.genderSign}${priDef.gender} · 单职宗师）`
+          : `Lv.${sl.level} ${sl.heroName} · 【${effTitleTop}】（${priDef.name} ${priDef.genderSign}${priDef.gender} / 辅修${secDef.name}）`;
+    }
     const sTag = document.getElementById('charSheetSeasonTag');
     const qr = ensureSlotQuestRewards(sl);
     const qSummary = `章节赐福: 技能书+${qr.bonusSkillPts}/3 · 黄金鸟生命+${qr.bonusBaseLife}/60 · 安雅全抗+${qr.anyaAllRes}%/30% · 拉苏克免材券×${qr.larzukVouchers}`;
@@ -664,13 +676,23 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const secDocLocked = secSum > 0;
     const secHeaderName = isExpertiseMode ? `${priPlugV2.name}·本职精研` : secDef.name;
     const primary = registry.primaryMasteries.find(m => m.masteryId === curPriDocV2.masteryCodeV4);
-    const pair = registry.dualPairs.find(p => p.primaryClassId === primary?.classId && p.secondaryClassId === def?.classId);
+    const pair = isExpertiseMode
+      ? undefined
+      : registry.dualPairs.find(p => p.primaryClassId === primary?.classId && p.secondaryClassId === def?.classId);
     const template = adaptation?.template ?? pair?.variants.find(v => v.secondaryMasteryId === (sm && sm.masteryId))?.template;
-    const effect = pair && sm && template ? pairEffect(pair.primaryClassId, sm.masteryId, template) : template ? triggerText[template] : '解锁所选职业组合的特殊能力';
+    const effect = isExpertiseMode && adaptation
+      ? `${adaptation.summary}（${triggerText[adaptation.template] || '解锁本职宗师基石'}）`
+      : pair && sm && template
+        ? pairEffect(pair.primaryClassId, sm.masteryId, template)
+        : template
+          ? triggerText[template]
+          : '解锁所选职业组合的特殊能力';
     const missing = [priSum < limits.keystoneMinPrimaryPoints && `主专精还差 ${limits.keystoneMinPrimaryPoints - priSum} 点`, secSum < limits.keystoneMinSecondaryPoints && `副专精还差 ${limits.keystoneMinSecondaryPoints - secSum} 点`, !b.secSkills[3] && '副专精中至少 1 点投给基石'].filter(Boolean);
-    document.getElementById('secTreeHeaderTitle').textContent = `副专精：${secHeaderName} · ${secDocV2Now.title} · ${secDocLocked ? '路线已锁定' : '可自由选择'}`;
+    document.getElementById('secTreeHeaderTitle').textContent = isExpertiseMode
+      ? `副专精：${secDocV2Now.title} · 单职宗师深化（${curPriDocV2.name}） · ${secDocLocked ? '路线已锁定' : '可自由选择'}`
+      : `副专精：${secHeaderName} · ${secDocV2Now.title} · ${secDocLocked ? '路线已锁定' : '可自由选择'}`;
     document.getElementById('secInvestedCountBadge').textContent = `已投入 ${secSum} / ${pools.maxSecondaryPoints} 点 · ${limits.secondaryUnlockLevel} 级开放`;
-    document.getElementById('secKeystoneAwakenHint').textContent = `${pair?.title ?? secHeaderName} · 基石${activeKey ? '已激活' : '未激活：' + missing.join('，')}`;
+    document.getElementById('secKeystoneAwakenHint').textContent = `${isExpertiseMode ? secHeaderName : (pair?.title ?? secHeaderName)} · 基石${activeKey ? '已激活' : '未激活：' + missing.join('，')}`;
 
     const secModeBar = document.getElementById('secModeSwitchBar');
     if (secModeBar) {
@@ -1114,7 +1136,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     // A · 归来数据投影（真实进度，未解锁省略）
     if (previewSlot && returnEl) {
-      const dualTitle = getDualClassTitle(previewSlot.primaryMastery, previewSlot.secondaryMastery);
+      const dualTitle = getSlotEffectiveTitle(previewSlot);
       const modeZh = previewSlot.realm === 'hardcore' ? '专家模式' : '普通模式';
       const diffMap: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
       const diffZh = diffMap[previewSlot.difficulty || 'normal'] || '普通';
@@ -1138,7 +1160,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         : slots.map((s: any) => {
             const isSelected = s.slotId === (this.campfirePreviewSlotId || ChronicleRuntime?.activeSlotId);
             const isFallen = s.realm === 'hardcore' && Boolean(s.isFallenHardcore);
-            const dualT = getDualClassTitle(s.primaryMastery, s.secondaryMastery);
+            const dualT = getSlotEffectiveTitle(s);
             const diffMap: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
             const diffZh = diffMap[s.difficulty || 'normal'] || '普通';
             return `
@@ -1815,10 +1837,10 @@ ${v3PriProf.twoLineStory[1]}`
           </div>
 
           ${(() => {
-            const isMyCombo = Boolean(sl && sl.primaryMastery === pri && sl.secondaryMastery === sec);
+            const isMyCombo = Boolean(sl && !isSlotClassExpertiseMode(sl) && sl.primaryMastery === pri && sl.secondaryMastery === sec);
             const ap = buildDualMasteryAllocationPlan(pri, sec, doc, secDoc, isMyCombo ? sl : null);
             const myPools = (sl && typeof this.getPointPools === 'function') ? this.getPointPools(sl) : { unspentStat: 0, unspentSkill: 0 };
-            const myDualName = sl ? getDualClassTitle(sl.primaryMastery, sl.secondaryMastery) : '';
+            const myDualName = sl ? getSlotEffectiveTitle(sl) : '';
             return `
               <div class="p-3.5 bg-[#13100c] border border-[#614c2d] space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2418] pb-2">

@@ -1400,6 +1400,12 @@ export const RealStageBridge: any = {
     if (pill) pill.textContent = `主题: ${names[this.tier]}`;
 
     this.resizeCanvas();
+    if (!isPureText && !this.rafId && !this.pausedByTabLease) {
+      this.startLoopOnce();
+    }
+    if (!isPureText) {
+      this.paintBattleCanvasNow(0);
+    }
     if (typeof Game !== 'undefined') {
       if (Game.activeTab === 'battle') {
         if (typeof renderBattleDynamic === 'function') renderBattleDynamic();
@@ -1818,11 +1824,11 @@ export const RealStageBridge: any = {
   _paperDollOffCvs: null as any,
   _lastActiveVsyncWallMs: 0,
 
-  isVsyncActivelyDriving(): boolean {
+  isVsyncActivelyDriving(nowMs = nowMonotonicMs()): boolean {
     if (this.pausedByTabLease || !this.rafId || this.tier === 'text_gothic') return false;
     const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
     if (campModal && !campModal.classList.contains('hidden')) return false;
-    return (Date.now() - (this._lastActiveVsyncWallMs || 0)) < 110;
+    return this._lastActiveVsyncWallMs > 0 && nowMs >= this._lastActiveVsyncWallMs && (nowMs - this._lastActiveVsyncWallMs) < 52;
   },
 
   paintBattleCanvasNow(alpha = 0): void {
@@ -1858,47 +1864,48 @@ export const RealStageBridge: any = {
     this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
   },
 
-  renderLoop(rafTs) {
+  renderLoop(_rafTs) {
     if (this.pausedByTabLease) {
       this.rafId = null;
       return;
     }
     this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
-    const checkNowMs = (typeof rafTs === 'number' && rafTs > 0) ? rafTs : nowMonotonicMs();
-    if (Game.activeTab === 'character' || Game.activeTab === 'inventory') {
-      const campModalChk = document.getElementById('campfireHallModal');
-      const campOpen = campModalChk && !campModalChk.classList.contains('hidden');
-      const intervalMs = (this.paperDollActionFrames || 0) > 0 ? 70 : 160;
-      if (!campOpen && (this.paperDoll8BitAnimEnabled !== false || (this.paperDollActionFrames || 0) > 0) && (checkNowMs - (this._lastPaperDoll8BitMs || 0)) >= intervalMs) {
-        this._lastPaperDoll8BitMs = checkNowMs;
-        this._paperDollFrameTick = ((this._paperDollFrameTick || 0) + 1) % 240;
-        if ((this.paperDollActionFrames || 0) > 0) this.paperDollActionFrames -= 1;
-        this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
+    try {
+      const nowMs = nowMonotonicMs();
+      if (Game.activeTab === 'character' || Game.activeTab === 'inventory') {
+        const campModalChk = document.getElementById('campfireHallModal');
+        const campOpen = campModalChk && !campModalChk.classList.contains('hidden');
+        const intervalMs = (this.paperDollActionFrames || 0) > 0 ? 70 : 160;
+        if (!campOpen && (this.paperDoll8BitAnimEnabled !== false || (this.paperDollActionFrames || 0) > 0) && (nowMs - (this._lastPaperDoll8BitMs || 0)) >= intervalMs) {
+          this._lastPaperDoll8BitMs = nowMs;
+          this._paperDollFrameTick = ((this._paperDollFrameTick || 0) + 1) % 240;
+          if ((this.paperDollActionFrames || 0) > 0) this.paperDollActionFrames -= 1;
+          this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
+        }
       }
+      if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
+      const campModal = document.getElementById('campfireHallModal');
+      if (campModal && !campModal.classList.contains('hidden')) return;
+
+      const rawDt = this._lastRafMs && nowMs >= this._lastRafMs ? (nowMs - this._lastRafMs) : 16.67;
+      this._lastRafMs = nowMs;
+      this.frameDtSec = Math.min(0.05, Math.max(0.002, rawDt / 1000));
+      this.smoothTimeSec = (this.smoothTimeSec || 0) + (Game.paused ? 0 : this.frameDtSec);
+
+      let alpha = 0;
+      if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
+        const rawAlpha = Stage8Runtime.stepFromVsync(nowMs);
+        alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha) ? Math.max(0, Math.min(0.99, rawAlpha)) : 0;
+      } else {
+        const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
+        alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));
+      }
+
+      this._lastActiveVsyncWallMs = nowMs;
+      this.paintBattleCanvasNow(alpha);
+    } catch (_) {
+      // Keep rAF alive across transient DOM/Canvas states.
     }
-    if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
-    // 篝火选人大厅全屏遮罩开启时暂停底层战场重绘，避免双画布同帧争抢 GPU
-    const campModal = document.getElementById('campfireHallModal');
-    if (campModal && !campModal.classList.contains('hidden')) return;
-
-    const nowMs = (typeof rafTs === 'number' && rafTs > 0) ? rafTs : nowMonotonicMs();
-    const rawDt = this._lastRafMs ? (nowMs - this._lastRafMs) : 16.67;
-    this._lastRafMs = nowMs;
-    this.frameDtSec = Math.min(0.05, Math.max(0.002, rawDt / 1000));
-    this.smoothTimeSec = (this.smoothTimeSec || 0) + (Game.paused ? 0 : this.frameDtSec);
-
-    // 前台可见时直接在 VSync 同一帧开头推进固定步长累加器并读取精确无拍频抖动的插值因子 alpha
-    let alpha = 0;
-    if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
-      const rawAlpha = Stage8Runtime.stepFromVsync(nowMs);
-      alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha) ? Math.max(0, Math.min(0.99, rawAlpha)) : 0;
-    } else {
-      const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
-      alpha = Game.paused ? 0 : Math.max(0, Math.min(0.99, (nowMs - this.lastTickTimeMs) / stepMs));
-    }
-
-    this._lastActiveVsyncWallMs = Date.now();
-    this.paintBattleCanvasNow(alpha);
   },
   drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, is8Bit) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;

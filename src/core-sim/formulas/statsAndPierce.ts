@@ -1023,7 +1023,7 @@ export function getEffectiveHeroSkillBonus(heroStats, slOpt = null) {
   }
   const sl = slOpt || ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null);
   const pri = sl ? sl.primaryMastery : 'storm_sorcery';
-  const sec = sl ? sl.secondaryMastery : 'horadric_arcanist';
+  const sec = sl ? (sl.charBuild?.secMode === 'class_expertise' ? '' : sl.secondaryMastery) : 'horadric_arcanist';
   const rawSorcSk = heroStats.sorceress_skills || 0;
   const classMatchedSorcSk = (pri === 'storm_sorcery' || pri === 'horadric_arcanist')
     ? rawSorcSk
@@ -1577,7 +1577,7 @@ export function getMercAggregatedStats() {
   }
   if (activeSlForMerc && activeSlForMerc.primaryMastery === 'primal_druid') {
     mercHpPctBonus += 18;
-  } else if (activeSlForMerc && activeSlForMerc.secondaryMastery === 'primal_druid') {
+  } else if (activeSlForMerc && activeSlForMerc.charBuild?.secMode !== 'class_expertise' && activeSlForMerc.secondaryMastery === 'primal_druid') {
     const heroStForMerc = getHeroAggregatedStats();
     mercHpPctBonus += Math.round((heroStForMerc.v2_sec_life_more_pct || 0) * 0.6);
   }

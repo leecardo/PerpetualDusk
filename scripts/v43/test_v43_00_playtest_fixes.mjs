@@ -231,21 +231,120 @@ async function verifyAll54MasteryBranchesCastAllFourSkills(doc, mod) {
 async function verifyIssue3ShieldKnightRotationAndIssue2Watchdog(doc, mod) {
   await verifyAll54MasteryBranchesCastAllFourSkills(doc, mod);
 
+  // Verify unified monotonic accumulator under interleaved 32ms timer + throttled 100ms rAF (no _vsyncAccumMs wipe!)
+  mod.CoreSim.Stage8Runtime._vsyncLastMs = 1000;
+  mod.CoreSim.Stage8Runtime._vsyncAccumMs = 0;
+  const tStart = mod.CoreSim.Game.combat.tick;
+  for (let ms = 1032; ms <= 1432; ms += 32) {
+    mod.CoreSim.Stage8Runtime.stepFromVsync(ms);
+  }
+  const steppedIn400ms = mod.CoreSim.Game.combat.tick - tStart;
+  assert.ok(steppedIn400ms >= 9 && steppedIn400ms <= 11, `[Issue 2] Shared 32ms accumulator must advance ~10 ticks in 400ms without starvation (got ${steppedIn400ms})`);
+
   for (const tier of ['fc_8bit', 'hd2d_diorama']) {
     mod.RealStageBridge.tier = tier;
     mod.RealStageBridge._lastActiveVsyncWallMs = 0;
-    assert.equal(mod.RealStageBridge.isVsyncActivelyDriving(Date.now()), false, `[Issue 2] Throttled rAF must trigger timer fallback in ${tier}`);
+    assert.equal(mod.RealStageBridge.isVsyncActivelyDriving(1000), false, `[Issue 2] Throttled rAF must trigger timer fallback in ${tier}`);
     const canvasCtx = doc.getElementById('stageRenderCanvas').getContext('2d');
     canvasCtx.paintCalls = 0;
     const tickBefore = mod.CoreSim.Game.combat.tick;
-    for (let k = 0; k < 5; k++) mod.CoreSim.stepSingleTick();
-    await new Promise((r) => setTimeout(r, 25));
-    mod.CoreSim.stepSingleTick();
+    // Set current enemies to 1 HP and verify ZERO empty-stage frames across wave clear!
+    for (const e of mod.CoreSim.Game.combat.enemies || []) e.hp = 1;
+    let emptyFramesObserved = 0;
+    for (let k = 0; k < 35; k++) {
+      mod.CoreSim.stepSingleTick();
+      const aliveCnt = (mod.CoreSim.Game.combat.enemies || []).filter((e) => e && e.hp > 0).length;
+      if (aliveCnt === 0) emptyFramesObserved += 1;
+    }
     mod.RealStageBridge.paintBattleCanvasNow();
+    assert.equal(emptyFramesObserved, 0, `[Issue 2] Zero empty-stage frames allowed across wave clear in ${tier}`);
     assert.ok(mod.CoreSim.Game.combat.tick > tickBefore, `[Issue 2] Combat tick must advance while in ${tier}`);
-    assert.ok(mod.CoreSim.Game.combat.enemies.length > 0, `[Issue 2] Live wave enemies must spawn immediately in ${tier}`);
+    assert.ok(mod.CoreSim.Game.combat.enemies.some((e) => e.hp > 0), `[Issue 2] Live wave enemies must remain present in ${tier}`);
     assert.ok(canvasCtx.paintCalls > 0, `[Issue 2] Canvas must repaint without mouse movement in ${tier}`);
   }
+}
+
+async function verifyAllEightClassesExpertiseUiNoDualLeak(doc, mod) {
+  const EIGHT_CLASS_PROBES = [
+    { masteryId: '1A', className: '元素法师', leftoverSec: 'horadric_arcanist', forbiddenDual: '星辉秘使' },
+    { masteryId: '2A', className: '死灵法师', leftoverSec: 'storm_sorcery', forbiddenDual: '冥能术师' },
+    { masteryId: '3A', className: '星界术士', leftoverSec: 'storm_sorcery', forbiddenDual: '星穹塑能师' },
+    { masteryId: '4A', className: '血誓战士', leftoverSec: 'storm_sorcery', forbiddenDual: '塑能战刃' },
+    { masteryId: '5B', className: '圣辉骑士', leftoverSec: 'storm_sorcery', forbiddenDual: '塑能骑士' },
+    { masteryId: '6A', className: '暮影刺客', leftoverSec: 'storm_sorcery', forbiddenDual: '塑能诡师' },
+    { masteryId: '7A', className: '逐风游侠', leftoverSec: 'storm_sorcery', forbiddenDual: '塑能猎手' },
+    { masteryId: '8A', className: '荒野德鲁伊', leftoverSec: 'storm_sorcery', forbiddenDual: '万象行者' },
+  ];
+  const cr = mod.CoreSim.ChronicleRuntime;
+  const ui = mod.UiShell.SanctuaryBuildAndCodex;
+  for (let i = 0; i < EIGHT_CLASS_PROBES.length; i++) {
+    const p = EIGHT_CLASS_PROBES[i];
+    await createHeroAndTestStarterWear(doc, mod, p.masteryId, 200 + i);
+    const sl = cr.getActiveSlot();
+    sl.secondaryMastery = p.leftoverSec;
+    ui.switchSecondaryMode('class_expertise');
+    mod.UiShell.switchMainTab('character');
+    ui.renderCharacterSheetView();
+    cr.renderExpeditionAndSlotsUI?.();
+
+    const expectedTitle = `${p.className}·本职精研`;
+    const dupPattern = `${expectedTitle} · ${expectedTitle}`;
+    const hdrDual = doc.getElementById('charHeaderDualClassLine')?.textContent || '';
+    const secHdr = doc.getElementById('secTreeHeaderTitle')?.textContent || '';
+    const secAwaken = doc.getElementById('secKeystoneAwakenHint')?.textContent || '';
+    const hudSub = doc.getElementById('hudHeroSub')?.textContent || '';
+    const activePill = Array.from(doc.getElementById('slotSwitcherPills')?.querySelectorAll('button') || [])
+      .find((b) => b.getAttribute?.('data-switch-slot') === sl.slotId);
+    const pillsTxt = activePill?.textContent || '';
+    assert.ok(pillsTxt.includes(expectedTitle), `[Expertise UI] ${p.className} active slot pill missing ${expectedTitle}: ${pillsTxt}`);
+    const ksBadge = doc.getElementById('dagKeystoneBadge')?.textContent || '';
+    const ksTitleAttr = doc.getElementById('dagKeystoneBadge')?.title || '';
+    const zoneMod = doc.getElementById('currentZoneMod')?.textContent || '';
+
+    assert.ok(hdrDual.includes(expectedTitle), `[Expertise UI] ${p.className} charHeaderDualClassLine missing ${expectedTitle}: ${hdrDual}`);
+    assert.equal(hdrDual.includes(p.forbiddenDual), false, `[Expertise UI] ${p.className} leaked ${p.forbiddenDual} in charHeaderDualClassLine`);
+    assert.ok(secHdr.includes(expectedTitle), `[Expertise UI] ${p.className} secTreeHeaderTitle missing ${expectedTitle}`);
+    assert.equal(secHdr.includes(dupPattern), false, `[Expertise UI] ${p.className} duplicated title in secTreeHeaderTitle: ${secHdr}`);
+    assert.equal(secAwaken.includes(p.forbiddenDual), false, `[Expertise UI] ${p.className} leaked ${p.forbiddenDual} in secKeystoneAwakenHint`);
+    assert.ok(hudSub.includes(expectedTitle), `[Expertise UI] ${p.className} hudHeroSub missing ${expectedTitle}: ${hudSub}`);
+    assert.equal(hudSub.includes(p.forbiddenDual), false, `[Expertise UI] ${p.className} leaked ${p.forbiddenDual} in hudHeroSub`);
+    assert.equal(pillsTxt.includes(p.forbiddenDual), false, `[Expertise UI] ${p.className} leaked ${p.forbiddenDual} in slotSwitcherPills`);
+    assert.equal(ksBadge.includes(p.forbiddenDual), false, `[Expertise UI] ${p.className} leaked ${p.forbiddenDual} in dagKeystoneBadge`);
+    assert.equal(ksTitleAttr.includes('有向契印'), false, `[Expertise UI] ${p.className} leaked dual directed keystone in dagKeystoneBadge.title: ${ksTitleAttr}`);
+    assert.equal(zoneMod.includes('有向契印'), false, `[Expertise UI] ${p.className} leaked dual directed keystone in currentZoneMod: ${zoneMod}`);
+    assert.equal(zoneMod.includes(p.forbiddenDual), false, `[Expertise UI] ${p.className} leaked ${p.forbiddenDual} in currentZoneMod: ${zoneMod}`);
+  }
+}
+
+async function verifyOnlineLootRngNeverStallsAndDropsMagicRare(doc, mod) {
+  await createHeroAndTestStarterWear(doc, mod, '7A', 101);
+  const cr = mod.CoreSim.ChronicleRuntime;
+  const v41 = globalThis.PerpetualDuskV41.session;
+  const d1 = cr.getCurrentDagNode().nextNodeIds[0];
+  cr.advanceToDagNode(d1);
+
+  const seenRng = new Set([v41.getSession().runtime.rng.lootAndForge]);
+  let ticks = 0;
+  while (cr.getActiveSlot().level < 15 && ticks < 45000) {
+    ticks += 1;
+    mod.CoreSim.Stage8Runtime.stepFromVsync(ticks * 40);
+    if (ticks % 10 === 0) await new Promise((r) => setTimeout(r, 0));
+    const curNode = cr.getCurrentDagNode();
+    if (curNode?.cleared && curNode.nextNodeIds?.length > 0 && cr.getActiveSlot().currentNodeId === curNode.nodeId) {
+      if (curNode.depth < 6) cr.advanceToDagNode(curNode.nextNodeIds[0]);
+      else if (cr.getActiveSlot().battleTrackMode !== 'waypoint') cr.setBattleTrackMode('waypoint');
+    }
+    seenRng.add(v41.getSession().runtime.rng.lootAndForge);
+  }
+  await new Promise((r) => setTimeout(r, 120));
+  const after = v41.getSession();
+  seenRng.add(after.runtime.rng.lootAndForge);
+  assert.equal(cr.getActiveSlot().level >= 15, true, '[Online Loot] Hero must reach Lv.15 in online progression test');
+  assert.ok(seenRng.size >= 50, `[Online Loot] lootAndForge RNG must advance every wave without fixed-point reset (saw ${seenRng.size} states)`);
+  const magicCount = after.inventory.filter((x) => x.rarity === 'magic').length;
+  const rareOrBetterCount = after.inventory.filter((x) => x.rarity !== 'normal' && x.rarity !== 'magic').length;
+  assert.ok(magicCount >= 5, `[Online Loot] Reaching Lv.15 must drop multiple magic items (got ${magicCount})`);
+  assert.ok(rareOrBetterCount >= 2, `[Online Loot] Reaching Lv.15 must drop multiple rare/catalog items (got ${rareOrBetterCount})`);
 }
 
 function buildOfflineApiBundle(tmp) {
@@ -365,7 +464,9 @@ try {
     await createHeroAndTestStarterWear(doc, mod, ALL_18_MASTERIES[i], i + 1);
   }
   await verifyIssue4AndIssue5CharacterAndWiki(doc, mod);
+  await verifyAllEightClassesExpertiseUiNoDualLeak(doc, mod);
   await verifyIssue3ShieldKnightRotationAndIssue2Watchdog(doc, mod);
+  await verifyOnlineLootRngNeverStallsAndDropsMagicRare(doc, mod);
   clearInterval(mod.CoreSim.Game.timerId);
   await verifyP0FourHourOfflineDrainAndReport();
   console.log('[V4.3.0.0 Playtest Fixes Gate GREEN] P0 (4h 4,800-wave offline drain + report log + live unfreeze) & Issues 1..5 (18/18 starter wear, 8bit/HD2D watchdog, 5B 4-skill rotation, obsolete note removal, 18-mastery +1/+2 skill numbers) ALL PASSED.');

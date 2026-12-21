@@ -104,6 +104,7 @@ function syncVitalsCapsFromGear(c: any, heroSt: any, mercSt: any, fullHeal: bool
 export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): void {
   const c = Game.combat;
   if (!c || !chronicle?.hasActiveCharacter?.()) return;
+  c._awaitingWaveClearSettle = false;
   if (hasLiveRealmV42()) { restoreLiveRealmV42(); return; }
   if (offlineRuntimeBlockedV42()) return;
   projectV41LoadoutToHostGameV4();
@@ -222,12 +223,22 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   }
 
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
-    if (!Game.paused && (!Array.isArray(Game.combat?.enemies) || !Game.combat.enemies.some((e: any) => e && e.hp > 0))) {
+    if (Game.paused) return;
+    const cNow = Game.combat;
+    if (cNow?._awaitingWaveClearSettle && !hasPendingOnlineWaveSettlementsV42()) {
+      stepLiveCombatTickV4(chronicle, sess);
+      StageBridge.paintBattleCanvasNow?.(0);
+      return;
+    }
+    if (!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) {
       spawnZoneWaveV4(chronicle, sess);
       StageBridge.paintBattleCanvasNow?.(0);
     }
-  });
-  if (!hasPendingOnlineWaveSettlementsV42()) spawnZoneWaveV4(chronicle, sess);
+  }, true);
+  const activeV41 = getRegisteredV41SessionForHostV4();
+  if (!activeV41 || !isEquipmentStorageFullV41(activeV41.getSession())) {
+    spawnZoneWaveV4(chronicle, sess);
+  }
   if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') {
     renderAll();
   } else {
@@ -450,7 +461,6 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     ItemProcRuntime.totalProcTriggers = stepped.telemetry.triggerCounters.reduce((s, x) => s + x.actualExecuted, 0);
     return;
   }
-  if (hasPendingOnlineWaveSettlementsV42()) return;
   if (offlineRuntimeBlockedV42() || !prepareLiveRealmTickV42()) return;
   const inRealm = hasLiveRealmV42();
   const sl = chronicle.getActiveSlot();

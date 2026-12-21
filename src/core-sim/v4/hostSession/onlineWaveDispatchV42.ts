@@ -109,6 +109,7 @@ export function dispatchOnlineWaveSettlementV42(
   sl: any,
   plan: SingleWaveSettlementPlanV42,
   onWaveDrained?: () => void,
+  rollFromEnvelopeRng = false,
 ): void {
   const v41 = getRegisteredV41SessionForHostV4();
   const v41Adapter = getRegisteredV41StorageAdapterForHostV4();
@@ -144,6 +145,7 @@ export function dispatchOnlineWaveSettlementV42(
       v41,
       adapter: v41Adapter,
       plan,
+      rollFromEnvelopeRng,
       lootFilter: readActiveLootFilterV41(),
       sampleTicks,
       mercenary,
@@ -161,7 +163,6 @@ export function dispatchOnlineWaveSettlementV42(
     }
     const after = v41.getSession();
     const world = sess.getLiveWorld();
-    world.rng = { ...world.rng, lootAndForge: after.runtime.rng.lootAndForge };
     projectV41LoadoutToHostGameV4(v41);
     if (res.hostMaterials) {
       const anns = applyHostMaterialsToStage7AndRealmV42(
@@ -173,9 +174,13 @@ export function dispatchOnlineWaveSettlementV42(
       for (const a of anns) pushLog(a.message, a.style);
     }
     const actualGold = Math.max(0, after.wallet.gold - before.wallet.gold);
-    announceCommittedWaveDropsV42(v41, before, after, actualGold || plan.v41Rewards.goldGain);
+    const settledGold = (res.effectivePlan ?? plan).v41Rewards.goldGain;
+    announceCommittedWaveDropsV42(v41, before, after, actualGold || settledGold);
     releasePending();
-    if (_pendingOnlineWaves === 0 && chronicle.getActiveSlot?.() === sl) onWaveDrained?.();
+    if (_pendingOnlineWaves === 0) {
+      world.rng = { ...world.rng, lootAndForge: after.runtime.rng.lootAndForge };
+      if (chronicle.getActiveSlot?.() === sl) onWaveDrained?.();
+    }
     getUiHooks().renderHud?.();
     getUiHooks().renderBattleDynamic?.();
   }).finally(releasePending);

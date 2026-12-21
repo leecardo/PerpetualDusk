@@ -23,7 +23,7 @@ import {
 import {
   getLiveEnemyConvictionStripV42,
 } from './shellLiveDefenseAndPotionsV4.js';
-import { getUiHooks, pushLog, renderAll, showToast, SoundFx } from '../../ports.js';
+import { getUiHooks, nowMonotonicMs, pushLog, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 
 import { requestStage7RealmEntryV42, quoteStage7RealmEntryV42 } from './realmEncounterStageBridgeV42.js';
@@ -233,20 +233,23 @@ export const Stage8Runtime: any = {
     return { dryRun: isDryRun, claimed: !isDryRun, claimedSec: sec };
   },
   bindStage8Events() {},
-  restartAntiThrottleClock() {},
+  restartAntiThrottleClock() {
+    this._vsyncLastMs = nowMonotonicMs();
+    this._vsyncAccumMs = 0;
+  },
   openOfflineDispatchModal() {},
   renderOfflineModalContent() {},
   _vsyncLastMs: 0,
   _vsyncAccumMs: 0,
   stepFromVsync(nowMs?: number): number {
-    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : (this._vsyncLastMs || 0) + 16.67;
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : nowMonotonicMs();
     const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
     if (Game.paused) {
       this._vsyncLastMs = now;
       this._vsyncAccumMs = 0;
       return 0;
     }
-    const prev = this._vsyncLastMs > 0 ? this._vsyncLastMs : now - 16.67;
+    const prev = this._vsyncLastMs > 0 && now >= this._vsyncLastMs ? this._vsyncLastMs : now - stepMs;
     this._vsyncLastMs = now;
     this._vsyncAccumMs = (this._vsyncAccumMs || 0) + Math.max(0, Math.min(200, now - prev));
     let steps = 0;

@@ -6,6 +6,7 @@ import {
   ATLAS_NODES, MERC_ARCHETYPES, CLAW_BASE_IDS, isOffhandDualWieldEligible
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
+import { nowMonotonicMs } from '../../core-sim/ports';
 import {
   socketRuneIntoItem, socketJewelIntoItem, carveRandomJewelWithDust,
   carveKeystoneJewelWithShard, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, reconcileIncompatibleOffhand,
@@ -183,39 +184,41 @@ export function restartLoopTimer() {
     StageBridge.startLoopOnce();
   }
   if (Game.timerId) clearInterval(Game.timerId);
-  const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
+  const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 32;
   Game.timerId = setInterval(() => {
     if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
+    if (typeof StageBridge !== 'undefined' && !StageBridge.rafId && !StageBridge.pausedByTabLease) {
+      StageBridge.startLoopOnce();
+    }
+    const nowMs = nowMonotonicMs();
     const vsyncActive =
       Game.activeTab === 'battle' &&
       typeof StageBridge !== 'undefined' &&
       (typeof StageBridge.isVsyncActivelyDriving === 'function'
-        ? StageBridge.isVsyncActivelyDriving()
+        ? StageBridge.isVsyncActivelyDriving(nowMs)
         : StageBridge.tier !== 'text_gothic');
     if (vsyncActive) return;
-    const steps = Game.speedMult === 5 ? 2 : 1;
-    for (let i = 0; i < steps; i++) stepSingleTick();
-    if (typeof Stage8Runtime !== 'undefined') {
-      Stage8Runtime._vsyncLastMs = 0;
-      Stage8Runtime._vsyncAccumMs = 0;
+
+    const tickBefore = Game.combat?.tick ?? 0;
+    let alpha = 0;
+    if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
+      alpha = Stage8Runtime.stepFromVsync(nowMs);
+    } else {
+      const steps = Game.speedMult === 5 ? 2 : 1;
+      for (let i = 0; i < steps; i++) stepSingleTick();
     }
-    renderHud();
-    if (Game.activeTab === 'battle') {
-      renderBattleDynamic();
-      if (typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
-        StageBridge.paintBattleCanvasNow?.(0);
-      }
+    if (typeof StageBridge !== 'undefined') {
+      StageBridge.frameDtSec = bgIntervalMs / 1000;
+      StageBridge.smoothTimeSec = (StageBridge.smoothTimeSec || 0) + StageBridge.frameDtSec;
+    }
+    if ((Game.combat?.tick ?? 0) !== tickBefore) {
+      renderHud();
+      if (Game.activeTab === 'battle') renderBattleDynamic();
+    }
+    if (Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
+      StageBridge.paintBattleCanvasNow?.(alpha);
     }
   }, bgIntervalMs);
-  if (Game.timerId) return;
-  const intervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 40;
-  const ticksPerStep = Game.speedMult === 5 ? 2 : 1;
-  Game.timerId = setInterval(() => {
-    if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
-    for (let i = 0; i < ticksPerStep; i++) stepSingleTick();
-    renderHud();
-    renderBattleDynamic();
-  }, intervalMs);
 }
 setTabLeaseRestartClockHook(restartLoopTimer);
 

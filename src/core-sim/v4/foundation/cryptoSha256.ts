@@ -14,43 +14,50 @@ const K256 = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
+const SCRATCH_W = new Uint32Array(64);
+
 function rotr(x: number, n: number): number {
   return ((x >>> n) | (x << (32 - n))) >>> 0;
 }
 
 export function encodeUtf8BytesV4(text: string): Uint8Array {
-  const bytes: number[] = [];
-  for (let i = 0; i < text.length; i++) {
+  const len = text.length;
+  const buf = new Uint8Array(len * 3);
+  let pos = 0;
+  for (let i = 0; i < len; i++) {
     let cp = text.charCodeAt(i);
-    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < text.length) {
+    if (cp < 0x80) {
+      buf[pos++] = cp;
+      continue;
+    }
+    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < len) {
       const low = text.charCodeAt(i + 1);
       if (low >= 0xdc00 && low <= 0xdfff) {
         cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
         i++;
       }
     }
-    if (cp < 0x80) {
-      bytes.push(cp);
-    } else if (cp < 0x800) {
-      bytes.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    if (cp < 0x800) {
+      buf[pos++] = 0xc0 | (cp >> 6);
+      buf[pos++] = 0x80 | (cp & 0x3f);
     } else if (cp < 0x10000) {
-      bytes.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      buf[pos++] = 0xe0 | (cp >> 12);
+      buf[pos++] = 0x80 | ((cp >> 6) & 0x3f);
+      buf[pos++] = 0x80 | (cp & 0x3f);
     } else {
-      bytes.push(
-        0xf0 | (cp >> 18),
-        0x80 | ((cp >> 12) & 0x3f),
-        0x80 | ((cp >> 6) & 0x3f),
-        0x80 | (cp & 0x3f),
-      );
+      buf[pos++] = 0xf0 | (cp >> 18);
+      buf[pos++] = 0x80 | ((cp >> 12) & 0x3f);
+      buf[pos++] = 0x80 | ((cp >> 6) & 0x3f);
+      buf[pos++] = 0x80 | (cp & 0x3f);
     }
   }
-  return new Uint8Array(bytes);
+  return buf.subarray(0, pos);
 }
 
 function padSha256Blocks(msg: Uint8Array): Uint8Array {
   const bitLenLow = (msg.length << 3) >>> 0;
   const bitLenHigh = Math.floor(msg.length / 0x20000000) >>> 0;
-  const totalLen = (((msg.length + 9 + 63) >> 6) << 6);
+  const totalLen = ((msg.length + 9 + 63) >> 6) << 6;
   const padded = new Uint8Array(totalLen);
   padded.set(msg, 0);
   padded[msg.length] = 0x80;
@@ -62,25 +69,31 @@ function padSha256Blocks(msg: Uint8Array): Uint8Array {
 
 export function sha256BytesV4(msg: Uint8Array): string {
   const padded = padSha256Blocks(msg);
-  const view = new DataView(padded.buffer);
-  const H = new Uint32Array([
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-  ]);
-  const W = new Uint32Array(64);
+  const view = new DataView(padded.buffer, padded.byteOffset, padded.byteLength);
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+  const W = SCRATCH_W;
 
   for (let offset = 0; offset < padded.length; offset += 64) {
     for (let t = 0; t < 16; t++) {
       W[t] = view.getUint32(offset + t * 4, false);
     }
     for (let t = 16; t < 64; t++) {
-      const s0 = rotr(W[t - 15], 7) ^ rotr(W[t - 15], 18) ^ (W[t - 15] >>> 3);
-      const s1 = rotr(W[t - 2], 17) ^ rotr(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+      const w15 = W[t - 15];
+      const w2 = W[t - 2];
+      const s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3);
+      const s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10);
       W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
     }
 
-    let a = H[0], b = H[1], c = H[2], d = H[3];
-    let e = H[4], f = H[5], g = H[6], h = H[7];
+    let a = h0, b = h1, c = h2, d = h3;
+    let e = h4, f = h5, g = h6, h = h7;
 
     for (let t = 0; t < 64; t++) {
       const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
@@ -96,17 +109,22 @@ export function sha256BytesV4(msg: Uint8Array): string {
       a = (temp1 + temp2) >>> 0;
     }
 
-    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
-    H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
-    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
-    H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
   }
 
-  let hex = '';
-  for (let i = 0; i < 8; i++) {
-    hex += H[i].toString(16).padStart(8, '0');
-  }
-  return hex;
+  return (
+    h0.toString(16).padStart(8, '0') +
+    h1.toString(16).padStart(8, '0') +
+    h2.toString(16).padStart(8, '0') +
+    h3.toString(16).padStart(8, '0') +
+    h4.toString(16).padStart(8, '0') +
+    h5.toString(16).padStart(8, '0') +
+    h6.toString(16).padStart(8, '0') +
+    h7.toString(16).padStart(8, '0')
+  );
 }
 
 export function sha256HexV4(text: string): string {
@@ -127,19 +145,34 @@ export function canonicalJsonV4(value: unknown): string {
       throw new Error('canonicalJsonV4 rejects non-finite number (NaN/Infinity)');
     }
     const normalized = Object.is(value, -0) ? 0 : (value as number);
-    return JSON.stringify(normalized);
+    return String(normalized);
   }
   if (Array.isArray(value)) {
-    const parts = value.map((item) => (item === undefined ? 'null' : canonicalJsonV4(item)));
-    return '[' + parts.join(',') + ']';
+    const len = value.length;
+    if (len === 0) return '[]';
+    let out = '[';
+    for (let i = 0; i < len; i++) {
+      if (i > 0) out += ',';
+      const item = value[i];
+      out += item === undefined ? 'null' : canonicalJsonV4(item);
+    }
+    return out + ']';
   }
   if (t === 'object') {
     const rec = value as Record<string, unknown>;
-    const keys = Object.keys(rec)
-      .filter((k) => rec[k] !== undefined)
-      .sort(compareCodePointKeys);
-    const entries = keys.map((k) => JSON.stringify(k) + ':' + canonicalJsonV4(rec[k]));
-    return '{' + entries.join(',') + '}';
+    const rawKeys = Object.keys(rec);
+    rawKeys.sort(compareCodePointKeys);
+    let out = '{';
+    let first = true;
+    for (let i = 0; i < rawKeys.length; i++) {
+      const k = rawKeys[i];
+      const v = rec[k];
+      if (v === undefined) continue;
+      if (!first) out += ',';
+      first = false;
+      out += JSON.stringify(k) + ':' + canonicalJsonV4(v);
+    }
+    return out + '}';
   }
   throw new Error(`canonicalJsonV4 rejects unsupported type: ${t}`);
 }

@@ -22,7 +22,8 @@ import {
   UNIQUES,
 } from './v41ItemizationCompatExports';
 import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
-import { getDualClassTitleV4 } from '../v4/hostSession/shellMasteryProjectionV4';
+import { getDualClassTitleV4, getMasteryPluginV2, getPrimaryDoctrineV2 } from '../v4/hostSession/shellMasteryProjectionV4';
+import { getClassExpertiseViewV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
 import { WAYPOINT_HUNT_ZONES_V42 } from '../v4/hostSession/waypointAndRealmCatalogV42';
 import { DUAL_CLASS_TITLES, KEYSTONE_MAP, MASTERY_DEFS } from './v4MasteryCompatExports';
 
@@ -740,6 +741,39 @@ export function getKeystoneInfo(pri, sec) {
     desc: `${getDualClassTitle(pri, sec)}（主${MASTERY_DEFS[pri]?.name || ''}[65%] · 辅${MASTERY_DEFS[sec]?.name || ''}[35%]）：跨系硬点协同生效（A+B ≠ B+A）`
   };
   return { ...base, dualTitle: getDualClassTitle(pri, sec) };
+}
+
+export function isSlotClassExpertiseMode(sl: any): boolean {
+  if (!sl) return false;
+  if (sl.charBuild?.secMode === 'class_expertise') return true;
+  return Boolean(sl.primaryMastery && (!sl.secondaryMastery || sl.secondaryMastery === sl.primaryMastery));
+}
+
+export function getSlotEffectiveTitle(sl: any): string {
+  if (!sl) return '异端先驱';
+  const pri = sl.primaryMastery || 'storm_sorcery';
+  if (isSlotClassExpertiseMode(sl)) {
+    const priName = MASTERY_DEFS[pri]?.name || getMasteryPluginV2(pri).name;
+    return `${priName}·本职精研`;
+  }
+  return getDualClassTitle(pri, sl.secondaryMastery);
+}
+
+export function getSlotEffectiveKeystoneInfo(sl: any) {
+  const pri = sl?.primaryMastery || 'storm_sorcery';
+  if (isSlotClassExpertiseMode(sl)) {
+    const priName = MASTERY_DEFS[pri]?.name || getMasteryPluginV2(pri).name;
+    const docCode = sl?.charBuild?.doctrine || 'A';
+    const priDoc = getPrimaryDoctrineV2(pri, docCode);
+    const expView = getClassExpertiseViewV4(pri, docCode, sl?.charBuild?.secInhChoiceId);
+    const dualTitle = `${priName}·本职精研`;
+    return {
+      name: `【${dualTitle}·宗师基石】`,
+      desc: `【${priName}单职宗师深化 · 专注强化 ${priDoc.name}（${expView.manifestation.summary}）】`,
+      dualTitle,
+    };
+  }
+  return getKeystoneInfo(pri, sl?.secondaryMastery);
 }
 
 

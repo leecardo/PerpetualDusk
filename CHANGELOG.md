@@ -1,18 +1,21 @@
-## [v4.3.0.0] - 2026-12-20（离线长挂防阻塞与只读战报、新手一键换装、双画质持续刷怪、盾骑全技能循环与全流派逐点数值重构版）
+## [v4.3.0.0] - 2026-12-20（离线长挂防阻塞与只读战报、在线掉落随机流死循环修复、双画质清波零空台刷怪、本职精研全职业称号修正与逐点数值重构版）
 
 - **P0 离线长挂回归不卡帧 & 只读离线战报输出**：
   - `offlineTransactionV42.ts`、`offlineClaimV42.ts`、`offlineLiveRuntimeV42.ts` 与 `v41OfflineClaimCoordinatorV4.ts` 引入跨库原子自适应批量结算（前 16 波保持逐波细粒度回执，长离线自动扩展至每批最多 64 波并在单次恢复周期内排空最高 72h 上限），修复超过 128 波（约 6～10 分钟）后 `offlinePlan.done < batches` 永久阻塞 `offlineRuntimeBlockedV42()` 导致 8bit/HD2D 角色与怪物静止不动的问题。
   - 新增 `offlineReportLogV43.ts`，在离线结算完成时向 `战斗日志与只读离线战报（72h 上限 · 已结算只读）` 写入离线时长、清剿波数、经验/金币/秘法粉尘/余烬及保留战利品汇总日志。
+- **在线波次掉落 `lootAndForge` 随机流回写死循环修复（解决刷到 15 级仅掉 1 件蓝装）**：
+  - 修复 `onlineWaveSettlementV42.ts`、`onlineWaveDispatchV42.ts` 与 `shellLiveCombatDriverV4.ts` 中跨库在线波次结算未将每波初始 `rollByte` 掷骰推进写入 `V41` 存档信封 `runtime.rng.lootAndForge` 的缺陷（避免未掉落波次将 `world.rng.lootAndForge` 反向重置回旧种子导致后续波次永远零装备掉落），与离线逐波结算保持 100% 四随机流同构。
 - **新手默认配给一键换装武器全流派命中**：
   - `equipmentEvaluationV41.ts` 修复空装备槽合法填充与未跨整数帧断点时的施法速度（FCR）、攻击速度（IAS）、机关布设速度及法力保留效率连续吞吐评分，解决 18 流派新角色领取新手开荒配给后点击「⚡ 一键换装」部分法杖/权杖/单手剑无法自动穿戴的问题。
-- **8bit / HD2D 波次无缝刷怪与失焦帧驱动守护**：
-  - `stageBridge.ts` 与 `eventRouter.ts` 新增 `isVsyncActivelyDriving()` 110ms 看门狗与 `paintBattleCanvasNow()` 兜底重绘：当浏览器节流/暂停 `requestAnimationFrame` 且无鼠标移动时自动接管逻辑帧与画布绘制；切回租约或离开篝火选人厅时自动重绑渲染循环。
-  - `onlineWaveDispatchV42.ts` 与 `shellLiveCombatDriverV4.ts` 在跨库波次提交排空后立即生成下一波怪物并走轻量战斗页刷新，消除清波后等待与隐藏面板全量重绘卡顿。
-- **圣盾裁决（5B 盾击骑士）与全职业自动技能循环修复**：
-  - `shellClassCombatLoopsV4.ts` 将槽位就绪与战术开关判定（`legal`）前置至全职业循环分支，移除旧版 V3 `static_field`（`[6]`）残血/资源阈值提前劫持 `[5]`/`[7]`/`[8]` 的逻辑，使盾击骑士完整自动循环释放 `[8] 荆棘圣印`、`[5] 坚壁防护`、`[6] 圣盾猛击` 与 `[7] 圣盾裁决`。
-- **角色界面文案清理**：移除 `codexAndBuildController.ts` 中已废弃的「旧版属性觉醒奖励不适用于本版。」描述。
-- **全 18 流派 72 技能具体伤害、`+1点 / +2点` 差异对比与圣典加点指南**：
-  - 新增 `skillPointBreakdownV43.ts` 并升级 `skillGuide.ts`、`masteryNumbers.ts` 与 `codexAndBuildController.ts`：角色技能面板按当前装备底伤实时展示 `当前 / +1点 / +2点` 具体数值、阈值提示（如逐风神射 `猎物印记` 5 级额外 +1 瞄准层、`风弦专注` 每级 +2.8% 全射击独立乘区）与推荐加点标签；圣典「职业与流派」及「专精与机制」同步新增流派加点顺序指引与 5 列逐点效果对照表。
+- **8bit / HD2D 清波零空台帧无缝刷怪与无鼠标帧率守护**：
+  - `shellLiveCombatDriverV4.ts` 改为在清波当帧（仓库未满时）同步立即刷出下一波怪物（零空台帧），将上一波跨库 IndexedDB 落盘解耦至后台 FIFO 队列并行提交，不再阻塞新波次动画与战斗帧推进。
+  - `stageBridge.ts`、`eventRouter.ts` 与 `shellStage7And8FacadeV4.ts` 统一 `performance.now()` 单调时钟共享累加器（消除后台定时器清零 `_vsyncAccumMs` 引发的降频饥饿，无鼠标移动仍稳定推进逻辑帧与画布重绘）；`casProtocolV41.ts` 与 `cryptoSha256.ts` 增加已验签 JSON 缓存消除单波重复全量哈希阻塞。
+- **圣盾裁决（5B 盾击骑士）与全 18 流派 54 分支变体 4 技能自动循环修复**：
+  - `shellClassCombatLoopsV4.ts` 与 `shellLiveCombatDriverV4.ts` 修复全职业 4 技能自动施放循环与机关计数投影，确保 18 流派 × 3 分支态全部自动循环施放 `[5]`、`[6]`、`[7]`、`[8]`。
+- **全 8 职业「本职精研」职业称号、远征契印与副专精标题修复**：
+  - `src/core-sim/data/index.ts`、`codexAndBuildController.ts`、`ceremonyAndStageUiController.ts`、`buildSynergyEngine.ts`、`statsAndPierce.ts` 与 `craftingAndCube.ts` 统一识别 `secMode === 'class_expertise'`：消除全部 8 职业在本职精研下因残留 `secondaryMastery` 被误显示为双职称号（如圣辉骑士误显示「塑能骑士」及雷霆秘术/冰火塑能有向契印）以及副专精标题重复拼接两遍 `<职业>·本职精研` 的问题。
+- **角色界面文案清理与全 18 流派 72 技能 `+1点 / +2点` 逐点数值对比**：
+  - 移除 `codexAndBuildController.ts` 中已废弃的「旧版属性觉醒奖励不适用于本版。」描述；新增 `skillPointBreakdownV43.ts` 并升级 `skillGuide.ts`、`masteryNumbers.ts` 与圣典技能页，实时展示 `当前 / +1点 / +2点` 具体数值、关键等级阈值与推荐加点顺序。
 
 ## [v4.2.0.18] - 2026-12-18（离线快照边界加固、历史门禁收口与发布工程化升级版）
 
