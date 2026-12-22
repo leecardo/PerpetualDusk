@@ -187,7 +187,8 @@ export function restartLoopTimer() {
   if (Game.timerId) clearInterval(Game.timerId);
   const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 32;
   Game.timerId = setInterval(() => {
-    if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
+    const campOpen = Boolean(document.getElementById('campfireHallModal') && !document.getElementById('campfireHallModal')?.classList.contains('hidden'));
+    if (document.hidden || Game.paused || campOpen || !isTabLeaseActiveForClocks()) return;
     kickPendingOfflineIfIdleV43(Date.now());
     if (typeof StageBridge !== 'undefined' && !StageBridge.rafId && !StageBridge.pausedByTabLease) {
       StageBridge.startLoopOnce();

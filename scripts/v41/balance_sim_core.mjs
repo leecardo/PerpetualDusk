@@ -132,12 +132,12 @@ export function createScenarioFixture(m, cfg) {
     pm, branch, tier, mode, seed,
     level = 75, monsterLevel = 55, difficulty = 'nightmare',
     gambitPreset = 'balanced', realm = 'normal',
-    includeSunder = false, extraBuild = {}, overrideRelics = null,
+    includeSunder = false, sunderElem = null, extraBuild = {}, overrideRelics = null,
     overrideEquipped = null, customResistances = null,
   } = cfg;
   const meta = getMasteryUiMeta(pm.masteryId);
   const buildSpec = buildCanonicalHeroBuild(m, pm, branch, level, extraBuild);
-  const preset = buildTierLoadoutForMastery(m, pm, tier, buildSpec, { includeSunder });
+  const preset = buildTierLoadoutForMastery(m, pm, tier, buildSpec, { includeSunder, sunderElem });
   const equippedBySlot = overrideEquipped ?? preset.equippedBySlot;
   const relicSatchel = overrideRelics ?? preset.relicSatchel;
   const mercEquippedBySlot = buildMercGearForTier(m, tier, level);

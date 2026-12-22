@@ -94,70 +94,66 @@ function run8ASim(api, build8A, equipped, hp, resistances, relics = [], pOnly = 
   const stepOpts = pOnly
     ? { emitStageProjection: true, choose: () => (!world.activeAction ? { slot: 'P', multiplier: 1 } : null) }
     : { emitStageProjection: true };
-  let sawCold = false;
+  let sawPhys = false;
   let sawFire = false;
-  let sawChill = false;
-  let coldDamage = 0;
+  let physDamage = 0;
   for (let f = 0; f < maxFrames && enemies[0].life > 0; f += 1) {
     const fieldsBefore = world.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null);
-    for (const cf of fieldsBefore) {
-      if (cf.element === 'cold' && world.frame + 1 >= cf.nextTickFrame && enemies[0].life > 0) {
+    for (const pf of fieldsBefore) {
+      if (pf.element === 'phys' && world.frame + 1 >= pf.nextTickFrame && enemies[0].life > 0) {
         const bonus = world.hero.combatEffects?.fieldAndConstructInc ?? 0;
-        coldDamage += api.resolveSubEntityDamageAgainstEnemyV4(world, enemies[0], cf.basePulseScalar * (1 + bonus), 'cold', cf.sourcePenetration, true);
+        physDamage += api.resolveSubEntityDamageAgainstEnemyV4(world, enemies[0], pf.basePulseScalar * (1 + bonus), 'phys', pf.sourcePenetration, true);
       }
     }
     const out = api.stepFrameV4(world, stepOpts);
     for (const ev of out.stage?.events ?? []) {
-      if (ev.kind === 'hit_resolved' && ev.damageByElement) coldDamage += ev.damageByElement[2] ?? 0;
+      if (ev.kind === 'hit_resolved' && ev.damageByElement) physDamage += ev.damageByElement[0] ?? 0;
     }
     const fields = world.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null);
-    if (fields.some((o) => o.element === 'cold')) sawCold = true;
+    if (fields.some((o) => o.element === 'phys')) sawPhys = true;
     if (fields.some((o) => o.element === 'fire')) sawFire = true;
-    if ((enemies[0].chilledUntil ?? 0) > world.frame || (enemies[0].chillProgress ?? 0) > 0) sawChill = true;
   }
-  return { boss: enemies[0], dealt: hp - enemies[0].life, coldDamage, comp, world, sawCold, sawFire, sawChill };
+  return { boss: enemies[0], dealt: hp - enemies[0].life, physDamage, comp, world, sawPhys, sawFire };
 }
 
 function verify8ATempestGrovePulses(api) {
   const { build8A, eq8A, plain8A } = make8ABuildAndGear(api);
-  const fullRes55 = run8ASim(api, build8A, eq8A, 350000, [35, 55, 55, 35, 35, 35], [], false, 200);
-  const plainRes55 = run8ASim(api, build8A, plain8A, 350000, [35, 55, 55, 35, 35, 35], [], false, 200);
+  const fullRes55 = run8ASim(api, build8A, eq8A, 350000, [55, 55, 35, 35, 35, 35], [], false, 200);
+  const plainRes55 = run8ASim(api, build8A, plain8A, 350000, [55, 55, 35, 35, 35, 35], [], false, 200);
   const snap = fullRes55.comp;
 
   assert.equal(snap.activeSetCounts.v41_set_8A_tempest_grove, 3);
+  assert.ok(Math.abs(snap.globalIncByElement[0] - 0.44) < 1e-9, `Expected +44% phys inc, got ${snap.globalIncByElement[0]}`);
   assert.ok(Math.abs(snap.globalIncByElement[1] - 0.44) < 1e-9, `Expected +44% fire inc, got ${snap.globalIncByElement[1]}`);
-  assert.ok(Math.abs(snap.globalIncByElement[2] - 0.44) < 1e-9, `Expected +44% cold inc, got ${snap.globalIncByElement[2]}`);
+  assert.equal(snap.globalIncByElement[2], 0, '8A set + staff must have 0 dead cold %inc');
   assert.equal(snap.globalIncByElement[3], 0, '8A set + staff must have 0 dead lightning %inc');
-  assert.deepEqual([snap.spellAddedFlat[1], snap.spellAddedFlat[2]], [38, 38]);
-  assert.equal(snap.sourcePenetration[1], 14);
-  assert.ok(snap.sourcePenetration[2] >= 22);
+  assert.deepEqual([snap.spellAddedFlat[0], snap.spellAddedFlat[1]], [38, 38]);
+  assert.ok(snap.sourcePenetration[0] >= 18, `Expected >=18 phys pen, got ${snap.sourcePenetration[0]}`);
+  assert.ok(snap.sourcePenetration[1] >= 16, `Expected >=16 fire pen, got ${snap.sourcePenetration[1]}`);
+  assert.equal(snap.sourcePenetration[2], 0);
   assert.equal(snap.sourcePenetration[3], 0);
-  assert.equal(snap.combatEffects.chillBuildUpPct, 54);
 
-  assert.ok(fullRes55.sawCold && fullRes55.sawFire, '8A must spawn both P(cold) and Q(fire) persistent fields');
-  assert.ok(fullRes55.sawChill, '8A-P cold wind pulses must activate accumulateChill');
+  assert.ok(fullRes55.sawPhys && fullRes55.sawFire, '8A must spawn both P(phys) and Q(fire) persistent fields');
   assert.ok(fullRes55.dealt > plainRes55.dealt * 2.1, `8A set+staff must boost pulse damage >2.1x (${fullRes55.dealt} vs ${plainRes55.dealt})`);
 }
 
 function verify8AHellColdImmunityAndSunder(api) {
   const { build8A, eq8A } = make8ABuildAndGear(api);
-  const noSunderP = run8ASim(api, build8A, eq8A, 18000, [35, 35, 105, 35, 35, 35], [], true, 120);
-  assert.ok(noSunderP.sawCold, '8A-P cold tornado field must be active on battlefield');
-  assert.equal(noSunderP.coldDamage, 0, 'Without Cold Sunder, 8A-P cold damage against 105% Cold-Immune boss must be strictly 0');
-  assert.equal(noSunderP.sawChill, false, 'Unsundered 105% Cold-Immune boss must take 0 chill buildup from 0-damage cold hits');
+  const noSunderP = run8ASim(api, build8A, eq8A, 18000, [105, 35, 35, 35, 35, 35], [], true, 120);
+  assert.ok(noSunderP.sawPhys, '8A-P physical tornado field must be active on battlefield');
+  assert.equal(noSunderP.physDamage, 0, 'Without Phys Sunder, 8A-P phys damage against 105% Phys-Immune boss must be strictly 0');
 
-  const coldSunderDef = api.ALL_6_SUNDER_RELICS_V41.find((r) => r.relicDefId === 'v41_relic_sunder_cold');
-  const coldSunderInst = {
-    relicUid: 'relic_sunder_cold_1', relicDefId: coldSunderDef.relicDefId,
-    relicFamilyId: coldSunderDef.relicFamilyId, label: coldSunderDef.label,
-    size: coldSunderDef.size, reqLevel: coldSunderDef.reqLevel, payload: coldSunderDef.payload,
+  const physSunderDef = api.ALL_6_SUNDER_RELICS_V41.find((r) => r.relicDefId === 'v41_relic_sunder_phys');
+  const physSunderInst = {
+    relicUid: 'relic_sunder_phys_1', relicDefId: physSunderDef.relicDefId,
+    relicFamilyId: physSunderDef.relicFamilyId, label: physSunderDef.label,
+    size: physSunderDef.size, reqLevel: physSunderDef.reqLevel, payload: physSunderDef.payload,
   };
-  const sunderedPOnly = run8ASim(api, build8A, eq8A, 18000, [35, 35, 105, 35, 35, 35], [coldSunderInst], true, 120);
-  assert.ok(sunderedPOnly.coldDamage > 800, `With Cold Sunder, 8A-P must break 105%->95% and pierce with cold pen (${sunderedPOnly.coldDamage})`);
-  assert.equal(sunderedPOnly.sawChill, true, 'Sundered 8A-P cold pulses must chill the formerly cold-immune boss');
+  const sunderedPOnly = run8ASim(api, build8A, eq8A, 18000, [105, 35, 35, 35, 35, 35], [physSunderInst], true, 120);
+  assert.ok(sunderedPOnly.physDamage > 800, `With Phys Sunder, 8A-P must break 105%->95% and pierce with phys pen (${sunderedPOnly.physDamage})`);
 
-  const sunderedKill = run8ASim(api, build8A, eq8A, 18000, [35, 35, 105, 35, 35, 35], [coldSunderInst], false, 600);
-  assert.equal(sunderedKill.boss.life, 0, 'With Cold Sunder equipped, 8A wearing Tempest Grove + Worldtree Staff must kill the Hell boss');
+  const sunderedKill = run8ASim(api, build8A, eq8A, 18000, [105, 35, 35, 35, 35, 35], [physSunderInst], false, 600);
+  assert.equal(sunderedKill.boss.life, 0, 'With Phys Sunder equipped, 8A wearing Tempest Grove + Worldtree Staff must kill the Hell boss');
 
   assert.equal(api.WAYPOINT_HUNT_ZONES_V42.length, 20);
   for (const wp of api.WAYPOINT_HUNT_ZONES_V42) {

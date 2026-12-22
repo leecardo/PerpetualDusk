@@ -50,76 +50,165 @@ import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHe
 
 export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
   _bpSnapshotsBySlot: {} as Record<string, any>,
+  _bpHighWaterBySlot: {} as Record<string, {
+    bestActionFrames: number;
+    bestFhrFrames: number;
+    bestMfTierIdx: number;
+    flags: Record<string, boolean>;
+  }>,
   _recentAscensionsBySlot: {} as Record<string, { list: Array<{ key: string; title: string; detail: string; ts: number }>; lastBanner: string }>,
+
+  _computePermanentBreakpointLadderV43(sl: any) {
+    const c: any = typeof Game !== 'undefined' ? Game.combat : null;
+    const transientKeys = [
+      'gravityWardTicks', 'shadowFadeTicks', 'feralRageTicks',
+      'battleCryBuffTicks', 'holyShieldBuffTicks', 'inquisitorSealTicks', 'chillingArmorTicks',
+    ];
+    const saved: Record<string, number> = {};
+    if (c) {
+      for (const k of transientKeys) {
+        if (c[k]) {
+          saved[k] = c[k];
+          c[k] = 0;
+        }
+      }
+    }
+    try {
+      return computeHeroBreakpointLadder(null, sl);
+    } finally {
+      if (c) {
+        for (const [k, v] of Object.entries(saved)) c[k] = v;
+      }
+    }
+  },
+
+  _isActiveV41AlignedWithHostSlotV43(sl: any): boolean {
+    const v41 = (globalThis as any).PerpetualDuskV41?.session;
+    if (!v41 || typeof v41.getSession !== 'function' || !sl || sl.isStandbyPreview) return true;
+    const sess = v41.getSession();
+    const expectedDomain = sl.realm === 'hardcore' ? 'expert' : 'normal';
+    if (sess.domain !== expectedDomain) return false;
+    if (sl._v41SlotId && sess.slotId !== sl._v41SlotId) return false;
+    return true;
+  },
+
+  _buildHighWaterMarkFromLadderV43(bp: any, diff: string) {
+    const flags: Record<string, boolean> = {};
+    if (diff !== 'normal' && bp.allResCapped) flags[`res_cap:${diff}`] = true;
+    if (bp.drMaxed) flags.dr_cap = true;
+    if (bp.defAvoidMaxed) flags[`avoid_cap:${bp.defAvoidLabel}`] = true;
+    if (bp.str156) flags.str_156 = true;
+    if (bp.dex136) flags.dex_136 = true;
+    if (bp.ene120) flags.ene_120 = true;
+    return {
+      bestActionFrames: bp.actionFrames,
+      bestFhrFrames: bp.fhrFrames,
+      bestMfTierIdx: bp.mfTierIdx,
+      flags,
+    };
+  },
 
   resetSlotBreakpointBaseline(slotArg = null) {
     const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
     const sl = slotArg || (hasCr ? ChronicleRuntime.getActiveSlot() : null);
     if (!sl) return;
-    const bp = computeHeroBreakpointLadder(null, sl);
+    const bp = this._computePermanentBreakpointLadderV43(sl);
+    const hwm = this._buildHighWaterMarkFromLadderV43(bp, sl.difficulty || 'normal');
     this._bpSnapshotsBySlot[sl.slotId] = bp;
+    this._bpHighWaterBySlot[sl.slotId] = hwm;
+    sl._bpHighWaterV43 = { ...hwm, flags: { ...hwm.flags } };
   },
 
   evaluateAndCelebrateBreakpoints(forceSilentBaseline = false) {
     const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
-    if (!hasCr) return [];
+    if (!hasCr || this.campfireInFlightCreate) return [];
     const sl = ChronicleRuntime.getActiveSlot();
-    if (!sl || sl.isFallenHardcore) return [];
-    const cur = computeHeroBreakpointLadder(null, sl);
-    const prev = this._bpSnapshotsBySlot[sl.slotId];
+    if (!sl || sl.isFallenHardcore || sl.isStandbyPreview) return [];
+    if (!this._isActiveV41AlignedWithHostSlotV43(sl)) return [];
+
+    const cur = this._computePermanentBreakpointLadderV43(sl);
+    const diff = sl.difficulty || 'normal';
+    let hwm = this._bpHighWaterBySlot[sl.slotId] || (sl._bpHighWaterV43
+      ? {
+          bestActionFrames: Number(sl._bpHighWaterV43.bestActionFrames ?? cur.actionFrames),
+          bestFhrFrames: Number(sl._bpHighWaterV43.bestFhrFrames ?? cur.fhrFrames),
+          bestMfTierIdx: Number(sl._bpHighWaterV43.bestMfTierIdx ?? cur.mfTierIdx),
+          flags: { ...(sl._bpHighWaterV43.flags || {}) },
+        }
+      : null);
     this._bpSnapshotsBySlot[sl.slotId] = cur;
-    if (!prev || forceSilentBaseline) return [];
+
+    if (!hwm || forceSilentBaseline) {
+      const seeded = this._buildHighWaterMarkFromLadderV43(cur, diff);
+      this._bpHighWaterBySlot[sl.slotId] = seeded;
+      sl._bpHighWaterV43 = { ...seeded, flags: { ...seeded.flags } };
+      return [];
+    }
 
     const upgrades: Array<{ key: string; title: string; detail: string }> = [];
-    if (cur.actionFrames < prev.actionFrames) {
+    if (cur.actionFrames < hwm.bestActionFrames) {
+      const prevBestF = hwm.bestActionFrames;
+      hwm.bestActionFrames = cur.actionFrames;
       upgrades.push({
         key: 'action_bp',
         title: `${cur.primaryAxisLabel}晋升 ${cur.actionFrames} 帧!`,
-        detail: `主攻帧率由 ${prev.actionFrames}F → ${cur.actionFrames}F (${cur.attacksPerSec}次/秒)`
+        detail: `主攻帧率由 ${prevBestF}F → ${cur.actionFrames}F (${cur.attacksPerSec}次/秒)`
       });
     }
-    if (cur.fhrFrames < prev.fhrFrames) {
+    if (cur.fhrFrames < hwm.bestFhrFrames) {
+      const prevBestFhr = hwm.bestFhrFrames;
+      hwm.bestFhrFrames = cur.fhrFrames;
       upgrades.push({
         key: 'fhr_bp',
         title: `打击恢复晋升 ${cur.fhrFrames} 帧档!`,
-        detail: `受击硬直由 ${prev.fhrFrames}F → ${cur.fhrFrames}F (当前 ${cur.curFhr}% FHR)`
+        detail: `受击硬直由 ${prevBestFhr}F → ${cur.fhrFrames}F (当前 ${cur.curFhr}% FHR)`
       });
     }
-    const isNormalDiffNow = (sl.difficulty || 'normal') === 'normal';
-    if (!isNormalDiffNow && cur.allResCapped && !prev.allResCapped) {
+    const resFlagKey = `res_cap:${diff}`;
+    if (diff !== 'normal' && cur.allResCapped && !hwm.flags[resFlagKey]) {
+      hwm.flags[resFlagKey] = true;
       upgrades.push({
         key: 'res_cap',
         title: '四系元素抗性全满达标!',
         detail: `电${cur.res.light.val}% / 火${cur.res.fire.val}% / 冰${cur.res.cold.val}% / 毒${cur.res.pois.val}% 全线封顶`
       });
     }
-    if (cur.drMaxed && !prev.drMaxed) {
+    if (cur.drMaxed && !hwm.flags.dr_cap) {
+      hwm.flags.dr_cap = true;
       upgrades.push({
         key: 'dr_cap',
         title: '物理伤害减免达成 50% 铁壁上限!',
         detail: '正面硬抗深渊重击能力质变'
       });
     }
-    if (cur.defAvoidMaxed && !prev.defAvoidMaxed) {
+    const avoidFlagKey = `avoid_cap:${cur.defAvoidLabel}`;
+    if (cur.defAvoidMaxed && !hwm.flags[avoidFlagKey]) {
+      hwm.flags[avoidFlagKey] = true;
       upgrades.push({
         key: 'avoid_cap',
         title: `${cur.defAvoidLabel}达成 ${cur.defAvoidCap}% 满档极境!`,
         detail: `${cur.defAvoidLabel}已叠满上限 ${cur.defAvoidCap}%`
       });
     }
-    if (cur.str156 && !prev.str156) {
+    if (cur.str156 && !hwm.flags.str_156) {
+      hwm.flags.str_156 = true;
       upgrades.push({ key: 'str_156', title: '156 力量【重装君主统御】觉醒!', detail: '解锁 +4%物免 / +8%全抗 / +5%压碎打击' });
     }
-    if (cur.dex136 && !prev.dex136) {
+    if (cur.dex136 && !hwm.flags.dex_136) {
+      hwm.flags.dex_136 = true;
       upgrades.push({ key: 'dex_136', title: '136 敏捷【幻化剑圣极意】觉醒!', detail: '解锁 +10%攻速 / +6%压碎 / 1.62×暴伤' });
     }
-    if (cur.ene120 && !prev.ene120) {
+    if (cur.ene120 && !hwm.flags.ene_120) {
+      hwm.flags.ene_120 = true;
       upgrades.push({ key: 'ene_120', title: '120 精力【赫拉迪姆冥思护盾】觉醒!', detail: '解锁 +6%FCR 与 22%~32% 法力抵伤结界' });
     }
-    if (cur.mfTierIdx > prev.mfTierIdx) {
+    if (cur.mfTierIdx > hwm.bestMfTierIdx) {
+      hwm.bestMfTierIdx = cur.mfTierIdx;
       const hitMf = [100, 200, 300, 400][cur.mfTierIdx - 1] || cur.curMf;
       upgrades.push({ key: 'mf_bp', title: `MF 寻宝突破 ${hitMf}% 黄金圣杯阶!`, detail: `当前 ${cur.curMf}% MF (有效暗金寻宝 +${cur.effUniqMf}%)` });
     }
+    this._bpHighWaterBySlot[sl.slotId] = hwm;
+    sl._bpHighWaterV43 = { ...hwm, flags: { ...hwm.flags } };
 
     if (upgrades.length > 0) {
       const nowTs = Date.now();
@@ -3208,6 +3297,8 @@ ${v3PriProf.twoLineStory[1]}`
       this.campfireWizardStep = 1;
       this.campfireSec = null;
       this.campfireLastClearedSecMsg = '';
+      const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
+      if (inpNm) inpNm.value = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
       this.renderCampfireSelectorUI();
     });
     document.getElementById('btnCampfireRosterCancel')?.addEventListener('click', () => {
@@ -3222,19 +3313,31 @@ ${v3PriProf.twoLineStory[1]}`
       this.campfireMode = 'first_sight';
       this.campfireWizardStep = 1;
       this.campfireSec = null;
+      const inpNm = document.querySelector<HTMLInputElement>('#inpCampfireHeroName');
+      if (inpNm) inpNm.value = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
       this.renderCampfireSelectorUI();
     });
-    document.getElementById('btnCampfireRosterConfirmEnter')?.addEventListener('click', () => {
-      if (typeof ChronicleRuntime === 'undefined' || !this.campfirePreviewSlotId) return;
+    document.getElementById('btnCampfireRosterConfirmEnter')?.addEventListener('click', async () => {
+      if (this.campfireInFlightCreate || typeof ChronicleRuntime === 'undefined' || !this.campfirePreviewSlotId) return;
       const target = (ChronicleRuntime.slots || []).find((s: any) => s.slotId === this.campfirePreviewSlotId);
       if (!target || (target.realm === 'hardcore' && target.isFallenHardcore)) {
         showToast('已陨落的专家先驱为只读纪念档案，不可继续征途。', 'warn');
         return;
       }
-      if (typeof SoundFx !== 'undefined' && SoundFx.campfireConfirmStep) SoundFx.campfireConfirmStep('armor_clink');
-      ChronicleRuntime.loadSlotIntoLiveGame(target.slotId, false);
-      this.closeCampfireHall();
-      switchMainTab('battle');
+      this.campfireInFlightCreate = true;
+      try {
+        if (typeof SoundFx !== 'undefined' && SoundFx.campfireConfirmStep) SoundFx.campfireConfirmStep('armor_clink');
+        ChronicleRuntime.loadSlotIntoLiveGame(target.slotId, false);
+        const v41Bridge = (globalThis as any).PerpetualDuskV41;
+        if (v41Bridge && typeof v41Bridge.switchOrSyncActiveHostSlot === 'function') {
+          await v41Bridge.switchOrSyncActiveHostSlot();
+        }
+        this.resetSlotBreakpointBaseline(ChronicleRuntime.getActiveSlot());
+        this.closeCampfireHall();
+        switchMainTab('battle');
+      } finally {
+        this.campfireInFlightCreate = false;
+      }
     });
 
     // 初见四步向导按钮
@@ -3318,7 +3421,7 @@ ${v3PriProf.twoLineStory[1]}`
       document.getElementById('campfireHallModal')?.setAttribute('data-reduced-motion', this.campfireReducedMotion ? '1' : '0');
       (e.currentTarget as HTMLElement).textContent = this.campfireReducedMotion ? '动效: 精简' : '动效: 开';
     });
-    document.getElementById('btnCampfireQuickStartLv1')?.addEventListener('click', () => {
+    document.getElementById('btnCampfireQuickStartLv1')?.addEventListener('click', async () => {
       if (this.campfireInFlightCreate) return;
       const defaultName = MASTERY_DEFS[this.campfirePri]?.defaultHero || '奥尔德林';
       const secId = (this.campfireSec && this.campfireSec !== this.campfirePri)
@@ -3327,15 +3430,19 @@ ${v3PriProf.twoLineStory[1]}`
       const chosenRoute = this.campfireRoute || 'A';
       this.campfireInFlightCreate = true;
       try {
-        if (ChronicleRuntime.createNewCharacterSlot(defaultName, 'softcore', this.campfirePri, secId, 'pure_zero_legacy_lv1', chosenRoute)) {
+        const created = ChronicleRuntime.createNewCharacterSlot(defaultName, 'softcore', this.campfirePri, secId, 'pure_zero_legacy_lv1', chosenRoute);
+        if (created) {
+          this.campfirePreviewSlotId = created.slotId;
+          this.campfireMode = 'return';
           const v41Bridge = (globalThis as any).PerpetualDuskV41;
           if (v41Bridge && typeof v41Bridge.syncV41FromHostHero === 'function') {
-            void v41Bridge.syncV41FromHostHero(defaultName, 'softcore', this.campfirePri, chosenRoute);
+            await v41Bridge.syncV41FromHostHero(created.heroName || defaultName, 'softcore', this.campfirePri, chosenRoute, created.slotId);
           }
+          this.resetSlotBreakpointBaseline(created);
           if (typeof SoundFx !== 'undefined' && SoundFx.forgeAwakenChord) SoundFx.forgeAwakenChord();
           this.closeCampfireHall();
           switchMainTab('battle');
-          pushLog(`新先驱「${defaultName}」点燃篝火踏入罗格营地（Lv.1 推荐开局）。`, 'q-unique font-bold');
+          pushLog(`新先驱「${created.heroName || defaultName}」点燃篝火踏入罗格营地（Lv.1 推荐开局）。`, 'q-unique font-bold');
         }
       } finally {
         this.campfireInFlightCreate = false;
@@ -3555,17 +3662,29 @@ ${v3PriProf.twoLineStory[1]}`
         return;
       }
       const enterBtn = (e.target as HTMLElement).closest('[data-camp-enter-slot]');
-      if (enterBtn && typeof ChronicleRuntime !== 'undefined') {
+      if (enterBtn && typeof ChronicleRuntime !== 'undefined' && !this.campfireInFlightCreate) {
         const sid = enterBtn.getAttribute('data-camp-enter-slot');
-        ChronicleRuntime.loadSlotIntoLiveGame(sid, false);
-        this.closeCampfireHall();
-        switchMainTab('battle');
+        this.campfireInFlightCreate = true;
+        void (async () => {
+          try {
+            ChronicleRuntime.loadSlotIntoLiveGame(sid, false);
+            const v41Bridge = (globalThis as any).PerpetualDuskV41;
+            if (v41Bridge && typeof v41Bridge.switchOrSyncActiveHostSlot === 'function') {
+              await v41Bridge.switchOrSyncActiveHostSlot();
+            }
+            this.resetSlotBreakpointBaseline(ChronicleRuntime.getActiveSlot());
+            this.closeCampfireHall();
+            switchMainTab('battle');
+          } finally {
+            this.campfireInFlightCreate = false;
+          }
+        })();
         return;
       }
     });
 
     // 步骤 4 唯一正式创建提交点【点燃篝火】（单在途锁防重 F09，正式开局零沙盒资产 F07）
-    document.getElementById('btnStartPureZeroLegacyLv1')?.addEventListener('click', () => {
+    document.getElementById('btnStartPureZeroLegacyLv1')?.addEventListener('click', async () => {
       if (this.campfireInFlightCreate) return;
       const rawName = document.querySelector<HTMLInputElement>('#inpCampfireHeroName')?.value || '';
       const nmVal = validateCampfireHeroNameV3(rawName);
@@ -3584,15 +3703,19 @@ ${v3PriProf.twoLineStory[1]}`
       this.campfireInFlightCreate = true;
       try {
         const chosenRoute = this.campfireRoute || 'A';
-        if (ChronicleRuntime.createNewCharacterSlot(nmVal.normalizedName, realm, this.campfirePri, secId, 'pure_zero_legacy_lv1', chosenRoute)) {
+        const created = ChronicleRuntime.createNewCharacterSlot(nmVal.normalizedName, realm, this.campfirePri, secId, 'pure_zero_legacy_lv1', chosenRoute);
+        if (created) {
+          this.campfirePreviewSlotId = created.slotId;
+          this.campfireMode = 'return';
           const v41Bridge = (globalThis as any).PerpetualDuskV41;
           if (v41Bridge && typeof v41Bridge.syncV41FromHostHero === 'function') {
-            void v41Bridge.syncV41FromHostHero(nmVal.normalizedName, realm, this.campfirePri, chosenRoute);
+            await v41Bridge.syncV41FromHostHero(created.heroName || nmVal.normalizedName, realm, this.campfirePri, chosenRoute, created.slotId);
           }
+          this.resetSlotBreakpointBaseline(created);
           if (typeof SoundFx !== 'undefined' && SoundFx.forgeAwakenChord) SoundFx.forgeAwakenChord();
           this.closeCampfireHall();
           switchMainTab('battle');
-          pushLog(`新先驱「${nmVal.normalizedName}」点燃篝火踏入罗格营地（Lv.1 正式域开局）。`, 'q-unique font-bold');
+          pushLog(`新先驱「${created.heroName || nmVal.normalizedName}」点燃篝火踏入罗格营地（Lv.1 正式域开局）。`, 'q-unique font-bold');
         }
       } finally {
         this.campfireInFlightCreate = false;
@@ -3726,6 +3849,7 @@ ${v3PriProf.twoLineStory[1]}`
           this.evaluateAndCelebrateBreakpoints(false);
         } else if (kind === 'respec') {
           this.executeAkaraRespec();
+          this.resetSlotBreakpointBaseline(ChronicleRuntime.getActiveSlot());
         }
         void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
@@ -3733,6 +3857,7 @@ ${v3PriProf.twoLineStory[1]}`
       const docBtn = target.closest('[data-switch-doctrine]');
       if (docBtn) {
         this.switchDoctrine(docBtn.getAttribute('data-switch-doctrine'));
+        this.resetSlotBreakpointBaseline(ChronicleRuntime.getActiveSlot());
         void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }

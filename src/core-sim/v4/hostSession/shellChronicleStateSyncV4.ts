@@ -15,6 +15,7 @@ import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.j
 import { getUiHooks, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { decodeAndValidateChronicleArchiveV4 } from './shellArchiveCodecV4.js';
+import { setExpectedHostV41CoordinateV4 } from './v41SingleSourceBridgeV4.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 import { ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 
@@ -28,6 +29,7 @@ export const EMPTY_EQUIPPED_TEMPLATE_V4 = Object.freeze({
 });
 
 export function applyEmptyLiveGameResetV4(): void {
+  setExpectedHostV41CoordinateV4(null);
   Game.paused = true;
   getUiHooks().syncPauseButtonUI(true, true);
   Game.sunderEnabled = false;
@@ -173,7 +175,19 @@ export function loadActiveSlotIntoLiveStateV4(
   realmObj: any,
   itemsLedger: ShellItemLedger,
   onSyncDagAndV4: () => void,
+  allSlots?: readonly any[],
 ): void {
+  if (sl && !sl.isStandbyPreview && Array.isArray(allSlots)) {
+    const domain = sl.realm === 'hardcore' ? 'expert' : 'normal';
+    const peers = allSlots.filter((s: any) => s && !s.isStandbyPreview && s.realm === sl.realm);
+    const cand1 = `v41_${domain}_slot_1`;
+    const slot1Taken = peers.some((s: any) => s !== sl && s._v41SlotId === cand1);
+    const expectedSid = sl._v41SlotId || ((peers.length <= 1 || peers[0] === sl) && !slot1Taken
+      ? cand1
+      : `v41_${domain}_${String(sl.slotId).replace(/[^a-zA-Z0-9_-]/g, '_')}`);
+    if (!sl._v41SlotId) sl._v41SlotId = expectedSid;
+    setExpectedHostV41CoordinateV4({ domain, slotId: expectedSid });
+  }
   syncSlotCharBuildV2(sl);
   Game.paused = Boolean(sl.isFallenHardcore);
   getUiHooks().syncPauseButtonUI(Game.paused, false);

@@ -95,8 +95,8 @@ function verifyBalanceReportBounds() {
 function verifySixElementSunderAndWaypointEcology(m) {
   const repByElem = [
     ['4A', 'phys'],
-    ['1B', 'fire'],
-    ['8A', 'cold'],
+    ['8A', 'fire'],
+    ['1B', 'cold'],
     ['1A', 'light'],
     ['2B', 'poison'],
     ['5A', 'magic'],
@@ -126,9 +126,9 @@ function verifySixElementSunderAndWaypointEcology(m) {
     assert.ok(pierced.totalMitigatedDamage >= 100, `${elem} 105% immunity with Sunder + pen must deal real mitigated damage`);
   }
 
-  // Verify live Cold Sunder on 8A against 105% Cold-Immune Hell boss
+  // Verify live Phys Sunder on 8A against 105% Phys-Immune Hell boss AND Cold Sunder on 1B against 105% Cold-Immune Hell boss
   const pm8A = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === '8A');
-  const coldKill = runSingleCombatSeed(m, {
+  const phys8AKill = runSingleCombatSeed(m, {
     pm: pm8A,
     branch: 'L',
     tier: 'graduation',
@@ -139,10 +139,29 @@ function verifySixElementSunderAndWaypointEcology(m) {
     difficulty: 'hell',
     seed: BALANCE_SEEDS[0],
     includeSunder: true,
+    sunderElem: 'phys',
+    customResistances: [105, 45, 45, 45, 45, 45],
+  });
+  assert.equal(phys8AKill.bossKilled, true, '8A with Phys Sunder must kill 105% Phys-Immune Hell boss');
+  assert.equal(phys8AKill.heroDeaths, 0);
+
+  const pm1B = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === '1B');
+  const cold1BKill = runSingleCombatSeed(m, {
+    pm: pm1B,
+    branch: 'L',
+    tier: 'graduation',
+    mode: 'solo_boss',
+    maxFrames: 2500,
+    level: 90,
+    monsterLevel: 85,
+    difficulty: 'hell',
+    seed: BALANCE_SEEDS[0],
+    includeSunder: true,
+    sunderElem: 'cold',
     customResistances: [45, 45, 105, 45, 45, 45],
   });
-  assert.equal(coldKill.bossKilled, true, '8A with Cold Sunder must kill 105% Cold-Immune Hell boss');
-  assert.equal(coldKill.heroDeaths, 0);
+  assert.equal(cold1BKill.bossKilled, true, '1B with Cold Sunder must kill 105% Cold-Immune Hell boss');
+  assert.equal(cold1BKill.heroDeaths, 0);
 
   // Verify Campaign Expedition HP invariance vs Hell Waypoint 1.56x V4.3 pacing alignment
   const s0 = m.createRngStreamsV4(431101);

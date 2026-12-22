@@ -19,7 +19,7 @@ const MASTERY_UI_META = Object.freeze({
   '6B': { primaryMastery: 'shadow_assassin', doctrine: 'B', mainElem: 'phys', statFocus: 'dex' },
   '7A': { primaryMastery: 'valkyrie_ranger', doctrine: 'A', mainElem: 'phys', statFocus: 'dex' },
   '7B': { primaryMastery: 'valkyrie_ranger', doctrine: 'B', mainElem: 'phys', statFocus: 'dex' },
-  '8A': { primaryMastery: 'primal_druid', doctrine: 'A', mainElem: 'cold', statFocus: 'ene' },
+  '8A': { primaryMastery: 'primal_druid', doctrine: 'A', mainElem: 'phys', statFocus: 'ene' },
   '8B': { primaryMastery: 'primal_druid', doctrine: 'B', mainElem: 'phys', statFocus: 'str' },
   '8C': { primaryMastery: 'primal_druid', doctrine: 'C', mainElem: 'phys', statFocus: 'vit' },
 });
@@ -292,10 +292,10 @@ function pickFacetForMastery(m, masteryId) {
   return m.ALL_18_UNIQUE_FACET_JEWELS_V41.find((f) => f.element === mainElem) ?? m.ALL_18_UNIQUE_FACET_JEWELS_V41[0];
 }
 
-function buildRelicSatchelForTier(m, tier, masteryId, includeSunder = false) {
+function buildRelicSatchelForTier(m, tier, masteryId, includeSunder = false, sunderElemOverride = null) {
   const relics = [];
   if (tier === 'graduation' || includeSunder) {
-    const elem = MASTERY_UI_META[masteryId].mainElem;
+    const elem = sunderElemOverride || MASTERY_UI_META[masteryId].mainElem;
     if (includeSunder) {
       relics.push(m.instantiateSunderRelicV41(elem, `bench_sunder_${masteryId}_${elem}`));
     }
@@ -328,7 +328,7 @@ export function buildTierLoadoutForMastery(m, pm, tier, build, opts = {}) {
   }
 
   let eq = buildRareSuite(m, pm, tier === 'graduation' ? 'eli' : 'exc', tier === 'graduation' ? 3 : 2, build.level, `${tier}_${pm.masteryId}`);
-  const relics = buildRelicSatchelForTier(m, tier, pm.masteryId, Boolean(opts.includeSunder));
+  const relics = buildRelicSatchelForTier(m, tier, pm.masteryId, Boolean(opts.includeSunder), opts.sunderElem || null);
 
   if (tier === 'unique' || tier === 'graduation') {
     const tierRank = (baseId) => (baseId.endsWith('_eli') ? 3 : baseId.endsWith('_exc') ? 2 : 1);

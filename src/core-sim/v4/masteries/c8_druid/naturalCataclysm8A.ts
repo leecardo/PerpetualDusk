@@ -1,6 +1,6 @@
 /**
  * PerpetualDusk V4 · Vertical Prototype 4: 8A 自然灾变 (Natural Cataclysm)
- * - Branch L ('8a_L_gale_roam'): Multi-field wind(cold)/volcano(fire) limit (up to 3 concurrent fields with wind+fire overlap)
+ * - Branch L ('8a_L_gale_roam'): Multi-field wind(phys)/volcano(fire) limit (up to 3 concurrent fields with wind+fire overlap)
  * - Branch R ('8a_R_caldera_focus'): Single high-quality caldera field (max 1, 2.25x scalar) + lossy early detonation
  * - T ('8a_storm_eye'): Reposition active field to current target WITHOUT resetting endFrame or nextTickFrame
  * - Single add-less boss progression without requiring add kills
@@ -57,12 +57,12 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
-    // 3. Build up to field limit (Branch L ensures both cold tornado & fire volcano coexist for wind-fire overlap!)
+    // 3. Build up to field limit (Branch L ensures both phys tornado & fire volcano coexist for wind-fire overlap!)
     if (activeFields.length < maxFields) {
       if (pools.activeBranch !== 'R') {
-        const hasColdWind = activeFields.some((f) => f.element === 'cold');
+        const hasPhysWind = activeFields.some((f) => f.element === 'phys');
         const hasFireVolcano = activeFields.some((f) => f.element === 'fire');
-        if (!hasColdWind && isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
+        if (!hasPhysWind && isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
         if (!hasFireVolcano && isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
       }
       if (isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
@@ -109,8 +109,8 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         applyCalderaDetonationSplash(world, target, detDmg);
       }
       const maxGroup = isCalderaR ? 1 : 3;
-      const elem = slot === 'Q' ? 'fire' : 'cold';
-      const elemIdx = slot === 'Q' ? 1 : 2;
+      const elem = slot === 'Q' ? 'fire' : 'phys';
+      const elemIdx = slot === 'Q' ? 1 : 0;
       const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
       const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
       const slotLvl = slot === 'Q' ? pools.effectiveSlotLevels.Q : pools.effectiveSlotLevels.P;

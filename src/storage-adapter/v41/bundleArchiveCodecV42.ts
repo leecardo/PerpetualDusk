@@ -22,7 +22,11 @@ export function mappedSlotV42(slots: RollingBufferBundle['slots'], domain: SaveD
   const peers = slots.filter(s => s && !s.isStandbyPreview && s.realm === realm);
   const slot = peers.find(s => s.slotId === id);
   if (slot?._v41SlotId) return slot._v41SlotId;
-  return peers.length <= 1 || peers[0] === slot ? `v41_${domain}_slot_1` : `v41_${domain}_${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const cand1 = `v41_${domain}_slot_1`;
+  const slot1TakenByOther = peers.some(s => s !== slot && s._v41SlotId === cand1);
+  return (peers.length <= 1 || peers[0] === slot) && !slot1TakenByOther
+    ? cand1
+    : `v41_${domain}_${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 }
 
 function record(value: unknown): value is Record<string, any> {

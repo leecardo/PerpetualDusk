@@ -1893,7 +1893,8 @@ export const RealStageBridge: any = {
       this.smoothTimeSec = (this.smoothTimeSec || 0) + (Game.paused ? 0 : this.frameDtSec);
 
       let alpha = 0;
-      if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
+      const campOpen = typeof document !== 'undefined' && Boolean(document.getElementById('campfireHallModal') && !document.getElementById('campfireHallModal')?.classList.contains('hidden'));
+      if (!campOpen && typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
         const rawAlpha = Stage8Runtime.stepFromVsync(nowMs);
         alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha) ? Math.max(0, Math.min(0.99, rawAlpha)) : 0;
       } else {

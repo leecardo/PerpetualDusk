@@ -59,7 +59,7 @@ const MASTERY_PROFILES_V43: Readonly<Record<string, MasteryMechanicProfileV43>> 
   '6B': { elems: [0, 1, 2, 3, 4] },
   '7A': { elems: [0, 1, 2, 3] },
   '7B': { elems: [0, 3, 4] },
-  '8A': { elems: [1, 2], field: true },
+  '8A': { elems: [0, 1], field: true },
   '8B': { elems: [0, 1], claw: true },
   '8C': { elems: [0, 5], summon: true },
 });

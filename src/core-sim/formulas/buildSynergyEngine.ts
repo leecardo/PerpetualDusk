@@ -641,8 +641,8 @@ export const BuildSynergyCore: any = {
            scaling: '吃：+技能等级 · IAS攻速 · -%敌电抗/信念 · 穿刺率%(成倍裂变电弧) · 标枪白字+%ED' }
     },
     primal_druid: {
-      A: { dmgTag: '❄️🔥⚔ 极地寒风 + 熔岩火物混伤', cls: 'border-emerald-400/75 bg-emerald-950/85 text-emerald-100', pattern: '★双范围风火轮转', isDualAoe: true,
-           scaling: '吃：+技能等级 · FCR施法档(68/99%) · -%敌冰/火/物抗 · 召唤兽群统御% · ★元素超载(×1.32) ｜ 3.6s火山地裂+高频龙卷风群' },
+      A: { dmgTag: '⚔🔥 物理狂风 + 熔岩地火双系', cls: 'border-emerald-400/75 bg-emerald-950/85 text-emerald-100', pattern: '★双范围风火轮转', isDualAoe: true,
+           scaling: '吃：+技能等级 · FCR施法档(68/99%) · 物理/火焰穿透 · 自然领域增伤% · ★风火重叠(×1.18) ｜ 火山地裂+高频物理龙卷风群' },
       B: { dmgTag: '⚔❄️ 野性物理 + 极寒撕裂混伤', cls: 'border-amber-500/80 bg-emerald-950/90 text-amber-200', pattern: '范围狂狼顺劈 + 熊神碎颅重击', isDualAoe: false,
            scaling: '吃：双手重槌/长柄高白字 · +%ED · IAS攻速 · 压碎(CB)/沸血狂怒 · 高额吸血 · 召唤兽群统御%' }
     }
@@ -656,7 +656,7 @@ export const BuildSynergyCore: any = {
     holy_crusader:     { A: ['✦💚 神圣纯魔裁决 + 双疗守护锤', 'border-yellow-400/60 text-yellow-200'], B: ['⚡✦ 神圣天雷破抗枪 + 狂热攻速ED阵', 'border-orange-400/60 text-orange-200'] },
     shadow_assassin:   { A: ['🔥⚡ 火雷诡雷连爆 + 双雷塔协射', 'border-teal-400/60 text-teal-200'], B: ['⚔🩸 物理龙爪碎骨流血 + 暗影分身', 'border-orange-400/60 text-amber-200'] },
     valkyrie_ranger:   { A: ['⚔ 物理穿云齐射 + 金翼女武神CB', 'border-amber-400/60 text-amber-200'], B: ['⚡ 闪电裂变雷标 + 内视破抗雷矢', 'border-sky-400/60 text-yellow-200'] },
-    primal_druid:      { A: ['❄️💚 极寒冰暴回血 + 20%橡木飓风环', 'border-cyan-400/60 text-emerald-200'], B: ['⚔🩸 双狂狼物理压碎扑杀 + 24%护主', 'border-amber-500/60 text-amber-200'] }
+    primal_druid:      { A: ['🌪💚 物理狂风回血 + 20%橡木飓风环', 'border-emerald-400/60 text-emerald-200'], B: ['⚔🩸 双狂狼物理压碎扑杀 + 24%护主', 'border-amber-500/60 text-amber-200'] }
   },
 
   getPrimarySkillDamageBadge(masteryKey, nodeIdx, curDoc = 'A') {
@@ -732,9 +732,9 @@ export const BuildSynergyCore: any = {
       primal_druid: [
         curDoc === 'B'
           ? ['⚔🛡 野性厚皮盾+破甲吸血Buff', 'text-amber-200 border-amber-600/70 bg-stone-900/90']
-          : ['❄️🛡 极寒吸收护盾+冻伤减抗', 'text-cyan-200 border-emerald-500/60 bg-emerald-950/80'],
+          : ['🌪🛡 飓风吸收护盾+风眼移场', 'text-emerald-200 border-emerald-500/60 bg-emerald-950/80'],
         ['⚔🩸 召唤兽群物理齐扑+大流血 · 全场范围', 'text-emerald-200 border-emerald-500/70 bg-emerald-950/85'],
-        ['❄️ 极地寒风魔法 · 高频范围主攻', 'text-cyan-200 border-emerald-400/75 bg-emerald-950/85'],
+        ['⚔🌪 物理龙卷狂风 · 高频范围主攻', 'text-emerald-200 border-emerald-400/75 bg-emerald-950/85'],
         ['🔥⚔ 熔岩火+物理取低抗 · 3.6s周期范围地火', 'text-orange-200 border-orange-500/75 bg-orange-950/85'],
         ['⚔❄️ 野性物理+寒霜(吃双手武器) · 范围顺劈', 'text-amber-200 border-emerald-500/75 bg-stone-900/95'],
         ['⚔ 野性物理高压碎(吃双手武器) · 单体碎颅', 'text-amber-200 border-amber-500/75 bg-stone-900/95']
@@ -775,7 +775,7 @@ export const BuildSynergyCore: any = {
     holy_crusader:     { A: ['magic', 'light'],     B: ['phys', 'magic'] },
     shadow_assassin:   { A: ['light', 'fire'],      B: ['fire', 'light', 'phys'] },
     valkyrie_ranger:   { A: ['phys'],               B: ['light', 'phys'] },
-    primal_druid:      { A: ['cold', 'fire', 'phys'], B: ['phys', 'cold'] }
+    primal_druid:      { A: ['phys', 'fire'], B: ['phys', 'cold'] }
   },
   SEC_ROUTE_ELEMENTS: {
     storm_sorcery:     { A: ['light'],              B: ['cold', 'fire'] },
@@ -785,7 +785,7 @@ export const BuildSynergyCore: any = {
     holy_crusader:     { A: ['magic'],              B: ['light', 'phys'] },
     shadow_assassin:   { A: ['fire', 'light'],      B: ['phys'] },
     valkyrie_ranger:   { A: ['phys'],               B: ['light'] },
-    primal_druid:      { A: ['cold'],               B: ['phys'] }
+    primal_druid:      { A: ['phys', 'fire'],       B: ['phys'] }
   },
   ELEMENT_NAMES_CN: {
     phys: '⚔物理',

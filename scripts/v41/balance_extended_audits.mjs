@@ -324,7 +324,7 @@ function auditHardcoreRules(m) {
 
 export function auditDifficultiesAndHardcore(m) {
   const repByElem = [
-    ['4A', 'phys'], ['1B', 'fire'], ['8A', 'cold'], ['1A', 'light'], ['2B', 'poison'], ['5A', 'magic'],
+    ['4A', 'phys'], ['8A', 'fire'], ['1B', 'cold'], ['1A', 'light'], ['2B', 'poison'], ['5A', 'magic'],
   ];
   const normalCheck = runSingleCombatSeed(m, {
     pm: m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === '1A'),
@@ -358,7 +358,7 @@ export function auditDifficultiesAndHardcore(m) {
     const withSunder = runSingleCombatSeed(m, {
       pm, branch: 'L', tier: 'graduation', mode: 'solo_boss', maxFrames: 2500,
       level: 90, monsterLevel: 85, difficulty: 'hell', seed: BALANCE_SEEDS[0],
-      includeSunder: true, customResistances: immVec,
+      includeSunder: true, sunderElem: elem, customResistances: immVec,
     });
     const noSunderHit = m.resolveResistancesAndArmorV4({
       preMitByElement: m.V4_ELEMENTS.map((_, i) => (i === elemIdx ? 1000 : 0)),

@@ -49,7 +49,6 @@ function resolveInheritanceElement(inhId: string): ElementV4 {
   if (inhId.startsWith('1b_') || inhId.startsWith('6b_')) return 'fire';
   if (inhId.startsWith('2b_') || inhId.startsWith('exp2_')) return 'poison';
   if (inhId.startsWith('3a_') || inhId.startsWith('3b_') || inhId.startsWith('5a_') || inhId.startsWith('exp3_') || inhId.startsWith('exp5_')) return 'magic';
-  if (inhId.startsWith('8a_')) return 'cold';
   return 'phys';
 }
 

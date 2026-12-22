@@ -253,7 +253,7 @@ export const MASTERY_BRANCH_PROFILES_V4: Readonly<Record<string, DualBranchPairV
   '8A': {
     L: {
       branch: 'L', icon: '🌪', titleZh: '苍穹狂风流', rhythmTagZh: '施法提速 -2帧 · 多道龙卷卷袭',
-      tacticalDiffZh: '飓风护体并连续呼唤多道追踪龙卷风径，冰风交加席卷战场',
+      tacticalDiffZh: '飓风护体并连续呼唤多道追踪物理龙卷风径，狂风与地火交加席卷战场',
       skillNames: { T: '风眼瞬移', P: '苍穹龙卷径', Q: '狂风多场连卷', U: '飓风护体' },
       combatFeel: { frameDelta: -2, damageMult: 1.00, extraTargets: 1, drBonusPct: 6, leechBonusPct: 0, formLabelZh: '苍穹风暴德鲁伊' },
     },

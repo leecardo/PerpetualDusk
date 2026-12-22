@@ -191,8 +191,7 @@ function executeDirectionalKeystonePayoff(
   }
 
   if (priClass === 'c7_ranger' && secMastery === '8A') {
-    const lost = applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'cold', kScale, 1.05), 'cold', world.hero.sourcePenetration);
-    accumulateChill(world, target, lost);
+    applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 1.05), 'phys', world.hero.sourcePenetration);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_7_8a_impact_nature_burst' });
     return draft;
   }

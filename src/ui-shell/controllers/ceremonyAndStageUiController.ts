@@ -996,13 +996,18 @@ export function attachStageAndChronicleUiExtensions(): void {
     }
     document.querySelector<HTMLSelectElement>('#selPrimaryMastery')?.addEventListener('change', () => this.renderKeystonePreviewInModal());
     document.querySelector<HTMLSelectElement>('#selSecondaryMastery')?.addEventListener('change', () => this.renderKeystonePreviewInModal());
-    document.getElementById('btnConfirmCreateSlot').addEventListener('click', () => {
+    document.getElementById('btnConfirmCreateSlot').addEventListener('click', async () => {
       const name = document.querySelector<HTMLInputElement>('#inpNewHeroName')?.value || '';
       const pri = document.querySelector<HTMLSelectElement>('#selPrimaryMastery')?.value || 'storm_sorcery';
       const sec = document.querySelector<HTMLSelectElement>('#selSecondaryMastery')?.value || 'horadric_arcanist';
       const realm = document.querySelector<HTMLInputElement>('input[name="newSlotRealm"]:checked')?.value || 'softcore';
       const startMode = document.querySelector<HTMLInputElement>('input[name="newSlotStartMode"]:checked')?.value || 'pure_zero_legacy_lv1';
-      if (this.createNewCharacterSlot(name, realm, pri, sec, startMode)) {
+      const created = this.createNewCharacterSlot(name, realm, pri, sec, startMode);
+      if (created) {
+        const v41Bridge = (globalThis as any).PerpetualDuskV41;
+        if (v41Bridge && typeof v41Bridge.syncV41FromHostHero === 'function') {
+          await v41Bridge.syncV41FromHostHero(created.heroName || name, realm, pri, created.charBuild?.doctrine || 'A', created.slotId);
+        }
         document.getElementById('newSlotModal').classList.add('hidden');
       }
     });

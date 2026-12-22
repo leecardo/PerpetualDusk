@@ -269,33 +269,31 @@ function verifyM05HammersSentriesAnd8A(m) {
   }
 
   const pm8A = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((x) => x.masteryId === '8A');
-  assert.equal(pm8A.slots.P.components[0].nativeElement, 'cold');
+  assert.equal(pm8A.slots.P.components[0].nativeElement, 'phys');
   assert.equal(pm8A.slots.Q.components[0].nativeElement, 'fire');
 
   const mk8A = (aff) => {
     const w = m.createInitialBattleWorldV4({
       build: makeMasteryBuild('c8_druid', '8A', 'L', 70), rng: m.createRngStreamsV4(430315),
-      enemies: makeDefaultDummyPackV43(400000, [25, 55, 55, 25, 25, 25]), desiredPersistentFieldCount: 3,
+      enemies: makeDefaultDummyPackV43(400000, [55, 55, 25, 25, 25, 25]), desiredPersistentFieldCount: 3,
     });
     if (aff) {
-      w.hero.globalIncByElement = [0, 0.75, 0.85, 0, 0, 0];
-      w.hero.spellAddedFlat = [0, 45, 50, 0, 0, 0];
-      w.hero.sourcePenetration = [0, 30, 30, 0, 0, 0];
+      w.hero.globalIncByElement = [0.85, 0.75, 0, 0, 0, 0];
+      w.hero.spellAddedFlat = [50, 45, 0, 0, 0, 0];
+      w.hero.sourcePenetration = [30, 30, 0, 0, 0, 0];
     }
     return w;
   };
   const w8ABase = mk8A(false);
   const w8AAff = mk8A(true);
-  let sawChill = false;
   let sawBoth = false;
   for (let f = 0; f < 220; f++) {
     m.stepFrameV4(w8ABase, { emitStageProjection: false });
     m.stepFrameV4(w8AAff, { emitStageProjection: false });
     const act = w8AAff.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null);
-    if (act.some((o) => o.element === 'cold') && act.some((o) => o.element === 'fire')) sawBoth = true;
-    if ((w8AAff.enemies[0].chilledUntil ?? 0) > w8AAff.frame) sawChill = true;
+    if (act.some((o) => o.element === 'phys') && act.some((o) => o.element === 'fire')) sawBoth = true;
   }
-  assert.ok(sawBoth && sawChill, '8A Branch L must coexist wind+fire fields and accumulate chill');
+  assert.ok(sawBoth, '8A Branch L must coexist physical wind + fire volcano fields');
   assert.ok((400000 - w8AAff.enemies[0].life) > (400000 - w8ABase.enemies[0].life) * 2.1);
 }
 

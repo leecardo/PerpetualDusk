@@ -23,16 +23,16 @@ export const C8_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     classId: 'c8_druid',
     label: '自然灾变',
     slots: {
-      P: makeSlotSpec('8a_tornado', 'P', '龙卷风径', 'S', 'cold', 'cast_fcr', 14, 0, 7, ["spell","nature","wind","cold","persistent_field"]),
+      P: makeSlotSpec('8a_tornado', 'P', '龙卷风径', 'S', 'phys', 'cast_fcr', 14, 0, 7, ["spell","nature","wind","phys","persistent_field"]),
       Q: makeSlotSpec('8a_volcano', 'Q', '火山地裂', 'S', 'fire', 'cast_fcr', 16, 0, 20, ["spell","nature","fire","persistent_field"]),
-      T: makeSlotSpec('8a_storm_eye', 'T', '风眼迁移', 'S', 'cold', 'active_cooldown', 10, 100, 8, ["spell","nature","reposition","tactical"]),
+      T: makeSlotSpec('8a_storm_eye', 'T', '风眼迁移', 'S', 'phys', 'active_cooldown', 10, 100, 8, ["spell","nature","wind","phys","reposition","tactical"]),
       U: makeSlotSpec('8a_cataclysm_keep', 'U', '灾变维持', 'S', 'fire', 'field_or_hammer_period', 15, 75, 10, ["spell","nature","field_upkeep"]),
     },
     branches: [
-      { branch: 'L', branchId: '8a_L_gale_roam', label: '风系多场路径', summary: '维持限量多风场与雷暴路径覆盖，风眼迁移不刷首跳' },
+      { branch: 'L', branchId: '8a_L_gale_roam', label: '风系多场路径', summary: '维持限量多道物理龙卷风场与地火覆盖，风眼迁移不刷首跳' },
       { branch: 'R', branchId: '8a_R_caldera_focus', label: '地火单场质量', summary: '集中预算于高质火山熔岩阵地并支持有损提前引爆' },
     ],
-    awakening: { awakeningId: '8a_awk_primal_cataclysm', label: '原初灾变觉醒', summary: '无杂兵单首领下风火重叠区获得稳定脉冲增幅且载体倒地原位留场' },
+    awakening: { awakeningId: '8a_awk_primal_cataclysm', label: '原初灾变觉醒', summary: '无杂兵单首领下物理风火重叠区获得稳定脉冲增幅且载体倒地原位留场' },
   },
   {
     masteryId: '8B',

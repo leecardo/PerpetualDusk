@@ -1,3 +1,15 @@
+## [v4.3.0.13] - 2026-12-21（V4.3 RC 实机反馈补丁分片 .13：档位突破高水位单次提醒防刷屏、篝火建角原子切换零回退旧档与 8A 元素德物理风+地火重构版）
+
+- **右下角档位突破弹窗高水位去重与战时临时 Buff 剥离（修复重复刷屏提醒）**：
+  - `codexAndBuildController.ts`（`evaluateAndCelebrateBreakpoints` / `resetSlotBreakpointBaseline`）改为仅基于剥离战时短效增益（`shadowFadeTicks`、`feralRageTicks`、`gravityWardTicks`、`battleCryBuffTicks`、`inquisitorSealTicks` 等）后的永久配装/构筑属性评测档位，并按角色持久化记录各维度历史最高档位高水位（`sl._bpHighWaterV43`）；同步在 `statsAndPierce.ts` 对齐 V4.3 闪避硬上限 `60%`（消除旧 `22%` 阈值跳变）。
+  - 建角/读档首次观测静默建立基线（`0` 弹窗），此后仅在永久属性首次向上突破更高档位时提醒一次（洗点或切路线时重置基线），彻底消除战斗临时 Buff 生效/波次过期循环与界面重绘导致的重复刷屏。
+- **篝火页新建角色进入游戏原子同步与后台战斗隔离（修复偶发加载旧角色）**：
+  - `codexAndBuildController.ts`（`#btnStartPureZeroLegacyLv1`、`#btnCampfireQuickStartLv1`、`#btnCampfireRosterConfirmEnter`、`[data-camp-enter-slot]`）与 `ceremonyAndStageUiController.ts`（`#btnConfirmCreateSlot`）全部改为在关闭篝火进入战场前 `await` 完成 V41 角色会话落盘与切换，并同步更新 `campfirePreviewSlotId`。
+  - `v41SanctuaryController.ts`（`syncV41SessionFromHostHero` / `switchOrSyncActiveHostSlotToV41`）引入单调递增切换代次令牌 `_v41SlotTransitionEpoch`（拦截旧角色慢速异步 IDB 回调覆写新角色）、同步预绑定全新内存会话与 `_v41SlotId`、补齐 `STALE_REV` CAS 自动重试并收敛同名模糊匹配；`v41SingleSourceBridgeV4.ts` 与 `shellChronicleStateSyncV4.ts` 新增宿主/V41 槽坐标对齐守卫，`eventRouter.ts` 与 `stageBridge.ts` 在篝火大厅开启期间冻结后台自动战斗步进，杜绝旧角色装备/等级/会话串档回退。
+- **`8A 自然灾变` 元素德鲁伊切换为「物理风 + 地火」双系闭环**：
+  - `c8_druid/index.ts` 与 `naturalCataclysm8A.ts` 将 `8a_tornado`（`P` 龙卷风径）与 `8a_storm_eye`（`T` 风眼迁移）切换为物理风系（`'phys'`，元素下标 `0`），与 `8a_volcano`（`Q` 火山地裂）及 `8a_cataclysm_keep`（`U` 灾变维持，`'fire'` 下标 `1`）组成物理狂风 + 熔岩地火双系；`frameStepper.ts` 同步更新风火重叠 `1.18x` 脉冲判定，`secondaryInheritanceRuntime.ts`（`8a_inh_*`）与 `directedKeystoneRuntime.ts`（`7+8A`）对齐为物理风伤。
+  - `setsC5ToC8V41.ts`（`v41_set_8A_tempest_grove`《苍林雷暴三件套》）、`uniquesC5ToC8V41.ts`（`v41_uniq_c8_worldtree_staff`《世界树风雷长杖》）与 `catalogParityAuditV41.ts`（`160/160` 零废词条门禁）全量对齐为物理+火焰增伤、法术点伤与物理/火焰双穿透；新增回归门禁 `scripts/v43/test_v43_13_playtest_toast_campfire_8a.mjs`。
+
 ## [v4.3.0.12] - 2026-12-21（V4.3 Phase 5 终局候选发布版 RC：四源元数据同步、共享静态服务 Stage D 接线、跨版本 CDP 回环兼容与五阶段零踩踏发布门禁归档版）
 
 - **四处版本源与候选发布元数据同步（`V4.3-M13` RC）**：

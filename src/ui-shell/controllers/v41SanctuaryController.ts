@@ -225,6 +225,8 @@ function attachDomainVaultSync(live: V41LiveSession): V41LiveSession {
   return live;
 }
 
+let _v41SlotTransitionEpoch = 0;
+
 function getGlobalV41Storage(): IV41StorageAdapter | null {
   const g = globalThis as { PerpetualDuskV41?: Record<string, unknown> };
   return (g.PerpetualDuskV41?.storageAdapter as IV41StorageAdapter | undefined) ?? null;
@@ -415,7 +417,12 @@ export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCam
       mappedSlot ??
       (!forceCreateNewSlot
         ? slots.find(
-            (s: any) => !s.isFallenHardcore && s.realm === realm && s.heroName === heroName && s.primaryMastery === map.priKey,
+            (s: any) =>
+              !s.isFallenHardcore &&
+              !s._v41SlotId &&
+              s.realm === realm &&
+              s.heroName === heroName &&
+              s.primaryMastery === map.priKey,
           )
         : null);
     const hasSameDomainHostSlot = slots.some(
@@ -470,14 +477,26 @@ export function syncHostHeroFromV41Session(forceCreateNewSlot: boolean, closeCam
   }
 }
 
-export async function syncV41SessionFromHostHero(heroName: string, realm: string, priKey: string, docCode = 'A'): Promise<void> {
+export async function syncV41SessionFromHostHero(
+  heroName: string,
+  realm: string,
+  priKey: string,
+  docCode = 'A',
+  targetHostSlotId?: string,
+): Promise<void> {
+  const myEpoch = ++_v41SlotTransitionEpoch;
   _uninterruptibleMutationDepth += 1;
   try {
     const adapter = getGlobalV41Storage();
     const domain: SaveDomainV4 = realm === 'hardcore' ? 'expert' : 'normal';
-    const activeHostSlot = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
-    const shared = captureSameDomainSharedAssets(domain, activeHostSlot?.slotId, false);
-    const slotId = resolveV41SlotIdForHostSlot(domain, activeHostSlot?.slotId);
+    const hasCr = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized;
+    const targetHostSlot = hasCr
+      ? (targetHostSlotId
+          ? ChronicleRuntime.slots.find((s: any) => s && s.slotId === targetHostSlotId) ?? ChronicleRuntime.getActiveSlot()
+          : ChronicleRuntime.getActiveSlot())
+      : null;
+    const shared = captureSameDomainSharedAssets(domain, targetHostSlot?.slotId, false);
+    const slotId = resolveV41SlotIdForHostSlot(domain, targetHostSlot?.slotId);
     const build = buildFreshSpecForHostMastery(priKey, docCode);
     const rawFresh = createFreshPioneerSessionV41({
       accountId: 'local_pioneer',
@@ -497,15 +516,35 @@ export async function syncV41SessionFromHostHero(heroName: string, realm: string
         }
       : rawFresh;
 
+    // Immediately stamp coordinate & bind provisional V41 session synchronously so zero ms of old character leaks!
+    if (targetHostSlot) {
+      Object.assign(targetHostSlot, { _v41SlotId: slotId, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs });
+    }
+    resetV41MainInventoryUiState();
+    const provisionalLive = createBoundV41LiveSession({ initialSession: fresh, adapter });
+    setGlobalV41Session(provisionalLive);
+
+    await waitForV41SettlementDrainV4();
+    if (myEpoch !== _v41SlotTransitionEpoch) return;
+
     let committedRev = 0;
     if (adapter) {
       const existing = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId });
+      if (myEpoch !== _v41SlotTransitionEpoch) return;
       const expRev = existing.envelope?.rev ?? 0;
-      const cas = await adapter.commitSlotCas(
+      let cas = await adapter.commitSlotCas(
         { accountId: 'local_pioneer', domain, slotId },
         toEnvelopeDraftV41(fresh, expRev + 1),
         { expectedRev: expRev },
       );
+      if (cas.status === 'STALE_REV' && cas.currentRev !== undefined) {
+        cas = await adapter.commitSlotCas(
+          { accountId: 'local_pioneer', domain, slotId },
+          toEnvelopeDraftV41(fresh, cas.currentRev + 1),
+          { expectedRev: cas.currentRev },
+        );
+      }
+      if (myEpoch !== _v41SlotTransitionEpoch) return;
       if (cas.status !== 'COMMITTED') {
         showToast(`角色存档写入被拒绝（${cas.errorCode ?? cas.status}）`, 'error');
         return;
@@ -516,12 +555,17 @@ export async function syncV41SessionFromHostHero(heroName: string, realm: string
       initialSession: { ...fresh, rev: committedRev },
       adapter,
     });
-    resetV41MainInventoryUiState();
-    if (committedRev && activeHostSlot) {
-      Object.assign(activeHostSlot, { _v41SlotId: slotId, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs });
-      if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) void ChronicleRuntime.flushToIdb?.(true);
+    if (targetHostSlot) {
+      Object.assign(targetHostSlot, { _v41SlotId: slotId, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs });
     }
     setGlobalV41Session(nextLive);
+    if (hasCr && targetHostSlot) {
+      ChronicleRuntime.activeSlotId = targetHostSlot.slotId;
+      ChronicleRuntime.loadSlotIntoLiveGame(targetHostSlot.slotId, true);
+      projectV41LoadoutToHostGameV4(nextLive);
+      SanctuaryBuildAndCodex?.resetSlotBreakpointBaseline?.(targetHostSlot);
+      await ChronicleRuntime.flushToIdb?.(true);
+    }
     closeV41CampfireOverlay();
     refreshAllV41Dom();
   } finally {
@@ -535,6 +579,10 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
   }
   const sl = ChronicleRuntime.getActiveSlot();
   if (!sl || sl.isStandbyPreview) return;
+  const expectedHostSlotId = sl.slotId;
+  const myEpoch = ++_v41SlotTransitionEpoch;
+  const isStaleSwitch = () =>
+    myEpoch !== _v41SlotTransitionEpoch || ChronicleRuntime.activeSlotId !== expectedHostSlotId;
 
   _uninterruptibleMutationDepth += 1;
   try {
@@ -543,6 +591,8 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
     const cur = getActiveV41LiveSession();
     if (cur && cur.getSession().domain === domain && cur.getSession().slotId === targetSlotId) {
       await syncV41HeroProgressionFromHostSlotV4(sl);
+      if (isStaleSwitch()) return;
+      SanctuaryBuildAndCodex?.resetSlotBreakpointBaseline?.(sl);
       refreshAllV41Dom();
       return;
     }
@@ -562,6 +612,7 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
 
     if (adapter) {
       const loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: targetSlotId });
+      if (isStaleSwitch()) return;
       if (loaded.envelope) {
         hydratedSession = sessionFromEnvelopeV41(loaded.envelope);
         targetRev = loaded.envelope.rev;
@@ -579,6 +630,7 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
           toEnvelopeDraftV41(seeded, 1),
           { expectedRev: 0 },
         );
+        if (isStaleSwitch()) return;
         if (cas.status !== 'COMMITTED') {
           showToast(`切换角色写入被拒绝（${cas.errorCode ?? cas.status}）`, 'error');
           return;
@@ -615,9 +667,13 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
         return;
       }
     }
+    if (isStaleSwitch()) return;
     resetV41MainInventoryUiState();
     setGlobalV41Session(nextLive);
+    projectV41LoadoutToHostGameV4(nextLive);
     await syncV41HeroProgressionFromHostSlotV4(sl);
+    if (isStaleSwitch()) return;
+    SanctuaryBuildAndCodex?.resetSlotBreakpointBaseline?.(sl);
     refreshAllV41Dom();
   } finally {
     _uninterruptibleMutationDepth = Math.max(0, _uninterruptibleMutationDepth - 1);
@@ -1360,9 +1416,8 @@ export function bindV41SanctuaryUiEvents(): void {
       }
       if (
         target.closest('[data-switch-slot]') ||
-        target.closest('#btnCampfireRosterConfirmEnter') ||
-        target.closest('#btnConfirmRenameHero') ||
-        target.closest('#btnConfirmCreateSlot')
+        target.closest('[data-modal-switch]') ||
+        target.closest('#btnConfirmRenameHero')
       ) {
         setTimeout(() => {
           void switchOrSyncActiveHostSlotToV41();

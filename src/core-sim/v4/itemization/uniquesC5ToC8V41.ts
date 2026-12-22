@@ -256,9 +256,9 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   mkUniqueV41(
     'v41_uniq_c8_worldtree_staff', '世界树风雷长杖', 'c8_druid', ['8A'], ['S'],
     'v41_base_17_staff_exc', 'nightmare', '噩梦第3章风暴祭坛首领与世界掉落', 1,
-    ['v41_aff_soft_wild_duad', 'v41_aff_loop_global_fcr', 'v41_aff_pen_cold'],
-    '自然灾变领域与寒霜地火双系增伤、点伤、穿透及冻伤协同增幅',
-    { fieldAndConstructInc: 0.26, globalIncByElement: [0, 0.22, 0.22, 0, 0, 0] as const, spellAddedFlat: [0, 22, 22, 0, 0, 0] as const, sourcePenetration: [0, 8, 0, 0, 0, 0] as const, chillBuildUpPct: 22 },
+    ['v41_aff_soft_wild_duad', 'v41_aff_loop_global_fcr', 'v41_aff_pen_fire'],
+    '自然灾变领域与狂风地火双系增伤、点伤及物理/火焰双穿透增幅',
+    { fieldAndConstructInc: 0.26, globalIncByElement: [0.22, 0.22, 0, 0, 0, 0] as const, spellAddedFlat: [22, 22, 0, 0, 0, 0] as const, sourcePenetration: [8, 0, 0, 0, 0, 0] as const, ailmentMagnitudePct: 22 },
     [16, 26], '双手长杖占位，不能同时佩盾',
   ),
   mkUniqueV41(

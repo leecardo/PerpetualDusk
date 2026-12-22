@@ -65,7 +65,7 @@ export {
 
 function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, triggerQueue: TriggerEventCandidateV4[], effects?: IndependentEffectsV4): void {
   let pulseTrigQueued = false;
-  const active8ACold = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'cold');
+  const active8AWind = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'phys');
   const active8AFire = w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'fire');
   const singleEnemy = w.enemies.filter((e) => e.life > 0).length === 1;
   for (const obj of w.persistentObjects) {
@@ -78,9 +78,9 @@ function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, triggerQueue: Trigge
         const bonus = obj.ownerId === 'hero' && obj.kind !== 'hammer' ? w.hero.combatEffects?.fieldAndConstructInc ?? 0 : 0;
         let overlapMult = 1.0;
         if (obj.maxCountGroup === '8a_cataclysm_fields') {
-          const inCold = active8ACold.some((c) => Math.hypot(e.x - c.pos.x, e.y - c.pos.y) <= c.radius);
+          const inWind = active8AWind.some((c) => Math.hypot(e.x - c.pos.x, e.y - c.pos.y) <= c.radius);
           const inFire = active8AFire.some((f) => Math.hypot(e.x - f.pos.x, e.y - f.pos.y) <= f.radius);
-          if ((inCold && inFire) || (singleEnemy && (e.chilledUntil ?? 0) > w.frame)) overlapMult = 1.18;
+          if ((inWind && inFire) || (singleEnemy && w.build.primaryMasteryId === '8A' && w.build.level >= 30)) overlapMult = 1.18;
         }
         const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar * (1 + bonus) * overlapMult, obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
         if (obj.ownerId === 'hero' && obj.element === 'cold' && effDmg > 0) accumulateChill(w, e, effDmg);

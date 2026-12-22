@@ -2356,7 +2356,7 @@ export function computeHeroBreakpointLadder(heroStatsArg = null, slotArg = null)
   const defAvoidVal = hasShield ? (st.shield_block_pct || 0) : (st.weapon_block_pct || st.dex_dodge_pct || 0);
   const defAvoidCap = hasShield
     ? 75
-    : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 56 : (hasV41Parry ? 50 : (st.dual_wield_mode === 'dual_xbow' ? 36 : 38))) : (Number(st.v41_dodge_pct || 0) > 22 ? 60 : 22));
+    : (st.weapon_block_pct ? (st.dual_wield_mode === 'dual_claw' ? 56 : (hasV41Parry ? 50 : (st.dual_wield_mode === 'dual_xbow' ? 36 : 38))) : (st.v41_active_mastery_id || Number(st.v41_dodge_pct || 0) > 22 ? 60 : 22));
 
   // 综合战力阶级评定
   let powerScore = (sl ? (sl.level || 1) : 1) * 1.1

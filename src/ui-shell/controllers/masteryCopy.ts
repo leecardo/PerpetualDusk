@@ -21,7 +21,7 @@ export function pairEffect(primary: ClassIdV4, secondary: MasteryIdV4, template:
     if (primary === 'c3_astromancer' || primary === 'c6_assassin') return '引力坍缩、凤凰武学可把持续效果移到目标附近，持续时间不重置。星轨运转、机关诡术则追加伤害';
     if (primary !== 'c1_elementalist') return '使用技能可把持续效果移到目标附近，不延长持续时间。场上没有持续效果时无法移动';
   }
-  if (primary === 'c7_ranger' && secondary === '8A') return '冷却结束后，使用技能可对目标追加冰冷伤害';
+  if (primary === 'c7_ranger' && secondary === '8A') return '冷却结束后，使用技能可对目标追加物理风压伤害';
   if (primary === 'c8_druid' && (secondary === '1A' || secondary === '1B'))
     return `冷却结束后，使用技能可让同伴追加${secondary === '1A' ? '闪电' : '火焰'}伤害。没有同伴时由角色追加伤害`;
   return triggerText[template];

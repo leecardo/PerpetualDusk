@@ -48,6 +48,20 @@ import { bindV41SessionAccessorForLiveWorldV4 } from './v4LiveSession.js';
 
 let _registeredV41Session: V41LiveSession | null = null;
 let _registeredV41StorageAdapter: IV41StorageAdapter | null = null;
+let _expectedHostV41Coord: { readonly domain: string; readonly slotId: string } | null = null;
+
+export function setExpectedHostV41CoordinateV4(coord: { readonly domain: string; readonly slotId: string } | null): void {
+  _expectedHostV41Coord = coord;
+}
+
+function getAlignedV41SessionV4(): V41LiveSession | null {
+  if (!_registeredV41Session) return null;
+  if (!_expectedHostV41Coord) return _registeredV41Session;
+  const s = _registeredV41Session.getSession();
+  return s.domain === _expectedHostV41Coord.domain && s.slotId === _expectedHostV41Coord.slotId
+    ? _registeredV41Session
+    : null;
+}
 
 export {
   BAG_CAPACITY_V41,
@@ -116,7 +130,8 @@ const CATEGORY_TO_PAPERDOLL_BASE: Readonly<Record<ItemBaseCategoryV41, string>> 
 
 export function registerActiveV41SessionForHostV4(session: V41LiveSession | null): void {
   _registeredV41Session = session;
-  bindV41SessionAccessorForLiveWorldV4(() => _registeredV41Session);
+  _expectedHostV41Coord = session ? { domain: session.getSession().domain, slotId: session.getSession().slotId } : null;
+  bindV41SessionAccessorForLiveWorldV4(getAlignedV41SessionV4);
   if (session) projectV41LoadoutToHostGameV4(session);
 }
 
@@ -193,7 +208,7 @@ function projectContainerV41(items: readonly EquipmentInstanceV41[], slot: strin
 const EMPTY_CONTAINER_V41: readonly EquipmentInstanceV41[] = [];
 
 export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): void {
-  const v41 = v41Opt ?? _registeredV41Session;
+  const v41 = v41Opt ?? getAlignedV41SessionV4();
   if (!v41) return;
   const sess = v41.getSession();
   const snap = v41.getCompiledLoadout();
@@ -221,13 +236,13 @@ export function projectV41LoadoutToHostGameV4(v41Opt?: V41LiveSession | null): v
 }
 
 export function overlayV41StatsOntoHeroAggregatedV4(st: Record<string, unknown>): void {
-  const v41 = _registeredV41Session;
+  const v41 = getAlignedV41SessionV4();
   if (!v41) return;
   applyV41FullOverlayToHeroStatsV4(st, v41.getSession(), v41.getCompiledLoadout());
 }
 
 export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>): void {
-  const v41 = _registeredV41Session;
+  const v41 = getAlignedV41SessionV4();
   if (!v41) return;
   const sess = v41.getSession();
   const mercProj = projectMercenaryStatsV41({
@@ -280,7 +295,7 @@ export function commitMercBuybackV4(v41: V41LiveSession) {
 }
 
 export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<boolean> {
-  const v41 = _registeredV41Session;
+  const v41 = getAlignedV41SessionV4();
   if (!v41 || !sl) return true;
   return enqueueSettlement(() => syncProgression(v41, sl), 'sync_progression');
 }

@@ -283,7 +283,7 @@ export const ChronicleRuntime: any = {
     loadActiveSlotIntoLiveStateV4(sl, this.getActiveRealmObj(), this.itemsLedger, () => {
       this.syncDagToLegacyMapNodes();
       _liveV4Session.syncFromShellSlot(sl);
-    });
+    }, this.slots);
     spawnWaveForCurrentNode();
     renderAll();
   },
