@@ -19,6 +19,7 @@ import type {
 import { drawFloat01V4 } from '../foundation/rng.js';
 import type { AffixFamilyDefinitionV41 } from './affixesLocalAndCoreV41.js';
 import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { rollWeightedAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
 import { ALL_90_ITEM_BASES_V41, getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import {
   ALL_144_ENDGAME_CATALOG_ITEMS_V41,
@@ -162,6 +163,7 @@ export function rollScopedAffixesV41(params: {
   readonly maxSuffixes: number;
   readonly targetTotal: number;
   readonly seededAffixIds?: readonly string[];
+  readonly isBossTierBias?: boolean;
   readonly pull: () => number;
 }): RolledAffixInstanceV41[] {
   const usedMutex = new Set<string>();
@@ -195,7 +197,7 @@ export function rollScopedAffixesV41(params: {
     const chosen = pickWeightedAffix(candidates, params.pull());
     if (!chosen) break;
     const maxTier = highestEligibleAffixTier(chosen, params.alvl) as 1 | 2 | 3 | 4 | 5;
-    const tier = Math.max(1, Math.min(maxTier, 1 + Math.floor(Math.pow(params.pull(), 0.32) * maxTier))) as 1 | 2 | 3 | 4 | 5;
+    const tier = rollWeightedAffixTierV43(maxTier, params.pull(), Boolean(params.isBossTierBias));
     const [lo, hi] = chosen.tierRanges[tier - 1];
     const scalar = quantizeAffixScalarV41(lo + params.pull() * (hi - lo), chosen);
     usedMutex.add(chosen.mutexGroup);
@@ -337,10 +339,12 @@ export function instantiateEquipmentDropV41(params: {
   readonly catalogEntry?: UnifiedEndgameCatalogEntryV41;
   readonly pull: () => number;
   readonly socketBiasMult?: number;
+  readonly isBossEncounter?: boolean;
 }): EquipmentInstanceV41 {
-  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult } = params;
+  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult, isBossEncounter } = params;
   const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
   const openSocketCount = rollOpenSocketCountV41(allowedSockets, rarity, catalogEntry, pull, socketBiasMult);
+  const bossBias = Boolean(isBossEncounter);
 
   let rawAffixes: RolledAffixInstanceV41[] = [];
   if (rarity === 'unique' || rarity === 'set') {
@@ -351,16 +355,17 @@ export function instantiateEquipmentDropV41(params: {
   } else if (rarity === 'monster_infrequent') {
     rawAffixes = rollScopedAffixesV41({
       base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 2, maxSuffixes: 2,
-      targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds, pull,
+      targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds,
+      isBossTierBias: true, pull,
     });
   } else if (rarity === 'rare') {
     const fourAffixChance = difficulty === 'torment' ? 0.28 : difficulty === 'hell' ? 0.24 : difficulty === 'nightmare' ? 0.20 : 0.16;
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, pull,
+      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, isBossTierBias: bossBias, pull,
     });
   } else if (rarity === 'magic') {
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), pull,
+      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), isBossTierBias: bossBias, pull,
     });
   }
 
@@ -500,7 +505,7 @@ export function rollExpeditionLootV41(params: {
 
   const item = instantiateEquipmentDropV41({
     difficulty: params.difficulty, alvl, seq, rarity, base, catalogEntry, pull,
-    socketBiasMult: bias?.baseSocketedWeightMult,
+    socketBiasMult: bias?.baseSocketedWeightMult, isBossEncounter: isBoss,
   });
 
   const prevMiMiss = params.lootProgress.miMissCounts;

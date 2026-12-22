@@ -121,7 +121,7 @@ export function rollGuaranteedNaturalT0EquipmentV42(params: {
   );
   const seedFam = t0Fams[Math.min(t0Fams.length - 1, Math.floor(pull() * t0Fams.length))];
   const rawAffixes = rollScopedAffixesV41({
-    base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, seededAffixIds: [seedFam.affixId], pull,
+    base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, seededAffixIds: [seedFam.affixId], isBossTierBias: true, pull,
   });
   const eligibleIdx = rawAffixes
     .map((inst, idx) => ({ idx, fam: getAffixFamilyByIdV41(inst.affixId) }))

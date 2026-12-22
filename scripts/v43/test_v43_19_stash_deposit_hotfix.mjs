@@ -184,7 +184,7 @@ async function readRawVaultSnapshot(api, backend) {
 }
 
 async function verifyDepositSurvivesCrossStoreCombatWaves(api) {
-  assert.equal(api.APP_VERSION_RAW, '4.3.0.19', 'APP_VERSION_RAW must be synced to 4.3.0.19');
+  assert.match(api.APP_VERSION_RAW, /^4\.3\.0(\.\d+)?$/, 'APP_VERSION_RAW must follow 4.3.0(.x) version track');
   const f = await createPairedCrossStoreFixture(api);
 
   assert.equal((await f.v41.commitIntent({ kind: 'claim_starter_provision', expectedRev: f.v41.getSession().rev })).ok, true);

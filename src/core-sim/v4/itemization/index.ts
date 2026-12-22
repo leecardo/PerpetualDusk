@@ -4,6 +4,7 @@ export * from './basesArmorJewelryV41.js';
 export * from './affixesLocalAndCoreV41.js';
 export * from './affixesProgressionAndChaseV41.js';
 export * from './affixesMasteryAndConvV41.js';
+export * from './equipmentNamingAndTierWeightsV43.js';
 export * from './gemsAndJewelsV41.js';
 export * from './relicSatchelAndSunderV41.js';
 export * from './socketAndRelicIntentsV41.js';

@@ -127,14 +127,14 @@ function verifyEliteFourAffixSalvageGuard(api) {
     ...baseRare, affixes: [mkAff('a1', 3), mkAff('a2', 4), mkAff('a3', 2), mkAff('a4', 5)],
   }), false, 'Ordinary 4-affix Rare (1xT1 + 1xT2 + T3 + T4) must NOT be salvage-protected');
   assert.equal(api.isSalvageProtectedV41({
-    ...baseRare, affixes: [mkAff('a1', 5), mkAff('a2', 5), mkAff('a3', 4), mkAff('a4', 3)],
-  }), false, '2xT1 + 1xT2 + 1xT3 Rare must NOT be salvage-protected');
+    ...baseRare, affixes: [mkAff('a1', 4), mkAff('a2', 4), mkAff('a3', 4), mkAff('a4', 4)],
+  }), false, '0xT1 + 4xT2 Rare without T1 must NOT be salvage-protected');
   assert.equal(api.isSalvageProtectedV41({
-    ...baseRare, affixes: [mkAff('a1', 5), mkAff('a2', 5), mkAff('a3', 5), mkAff('a4', 2)],
-  }), true, '3xT1 4-affix Rare MUST be salvage-protected');
+    ...baseRare, affixes: [mkAff('a1', 5), mkAff('a2', 5), mkAff('a3', 3), mkAff('a4', 2)],
+  }), true, '2xT1 4-affix Rare MUST be salvage-protected under pyramid drop rates');
   assert.equal(api.isSalvageProtectedV41({
-    ...baseRare, affixes: [mkAff('a1', 5), mkAff('a2', 5), mkAff('a3', 4), mkAff('a4', 4)],
-  }), true, '2xT1 + 2xT2 (all T2+) 4-affix Rare MUST be salvage-protected');
+    ...baseRare, affixes: [mkAff('a1', 5), mkAff('a2', 4), mkAff('a3', 4), mkAff('a4', 3)],
+  }), true, '1xT1 + 2xT2 4-affix Rare MUST be salvage-protected under pyramid drop rates');
   assert.equal(api.isSalvageProtectedV41({
     ...baseRare, affixes: [mkAff('a1', 2, { allPrimarySkills: 1 }), mkAff('a2', 1), mkAff('a3', 1)],
   }), true, '+Skills Rare MUST be salvage-protected even with 3 affixes');

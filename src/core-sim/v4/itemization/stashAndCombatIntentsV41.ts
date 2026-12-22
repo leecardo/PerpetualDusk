@@ -147,7 +147,7 @@ export function isSalvageProtectedV41(item: EquipmentInstanceV41): boolean {
   if (item.rarity !== 'rare' || item.affixes.length < 4) return false;
   const topT1Count = item.affixes.filter((a) => a.tier >= 5).length;
   const highT2PlusCount = item.affixes.filter((a) => a.tier >= 4).length;
-  return topT1Count >= 3 || (topT1Count >= 2 && highT2PlusCount >= 4);
+  return topT1Count >= 2 || (topT1Count >= 1 && highT2PlusCount >= 3);
 }
 
 export function applyBuyVendorBaseIntentV41(

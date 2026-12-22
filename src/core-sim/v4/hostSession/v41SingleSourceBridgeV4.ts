@@ -19,12 +19,11 @@ import {
 } from '../contracts/index.js';
 import type { IV41StorageAdapter } from '../../../storage-adapter/v41/typesV41.js';
 import { getTzLevelCapV42, resolveWaypointLevelsV42 } from './waypointAndRealmCatalogV42.js';
-import { ALL_36_RUNEWORDS_V41 } from '../itemization/runewordsV41.js';
 import {
   BAG_CAPACITY_V41,
+  formatAffixDrivenEquipmentNameV43,
   isEquipmentStorageFullV41,
   FORMAL_CATALOG_V41,
-  getEndgameCatalogEntryByIdV41,
   getFormalGemByIdV41,
   getFormalRuneByIdV41,
   projectMercenaryStatsV41,
@@ -151,18 +150,7 @@ export function formatEquipmentDisplayNameV41(
   item: EquipmentInstanceV41,
   catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41,
 ): string {
-  const base = catalog.getBaseById(item.baseId);
-  const baseName = base?.label ?? item.baseId;
-  if (item.activeRunewordId) {
-    const rw = ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === item.activeRunewordId);
-    return `符语【${rw?.label ?? item.activeRunewordId}】·${baseName}`;
-  }
-  const catEntry = getEndgameCatalogEntryByIdV41(item.catalogRefId);
-  if (catEntry) return item.isNaturalT0 ? `★T0 ${catEntry.label}` : catEntry.label;
-  const prefix =
-    item.rarity === 'crafted' ? '橙铸·' : item.rarity === 'rare' ? '亮金·' :
-    item.rarity === 'magic' ? '魔化·' : item.rarity === 'monster_infrequent' ? '特绿·' : '';
-  return `${item.isNaturalT0 ? '★T0 ' : ''}${prefix}${baseName}`;
+  return formatAffixDrivenEquipmentNameV43(item, catalog);
 }
 
 function mapRarityToHostQuality(rarity: ItemRarityV41): string {

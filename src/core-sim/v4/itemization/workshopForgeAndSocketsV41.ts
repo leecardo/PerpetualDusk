@@ -22,6 +22,7 @@ import {
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
 import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { rollW03MasterAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
 import { getFormalGemByIdV41 } from './gemsAndJewelsV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { computeAllowedMaxSocketsV41, quantizeAffixScalarV41 } from './lootPipelineV41.js';
@@ -290,10 +291,11 @@ export function applyCraftW03OrangeV41(
     const fam = cands[Math.floor(pull() * cands.length)];
     usedMutex.add(fam.mutexGroup);
     const maxT = ([5, 4, 3, 2, 1] as const).find((t) => fam.tierReqLevels[t - 1] <= Math.max(18, item.itemLevel)) ?? 1;
-    const [lo, hi] = fam.tierRanges[maxT - 1];
+    const tier = rollW03MasterAffixTierV43(maxT, pull());
+    const [lo, hi] = fam.tierRanges[tier - 1];
     rolledAffixes.push({
-      affixId: fam.affixId, scope: fam.scope, tier: maxT,
-      reqLevel: fam.tierReqLevels[maxT - 1],
+      affixId: fam.affixId, scope: fam.scope, tier,
+      reqLevel: fam.tierReqLevels[tier - 1],
       payload: fam.buildPayload(quantizeAffixScalarV41(lo + pull() * (hi - lo), fam)),
     });
   }
