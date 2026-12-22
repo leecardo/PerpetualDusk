@@ -12,6 +12,7 @@ import {
 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
+import { resolveConvertedPersistentPulseDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { stepSecondaryFrameHooksV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
@@ -82,7 +83,9 @@ function stepPersistentObjectPulsesV43(w: SimBattleWorldV4, triggerQueue: Trigge
           const inFire = active8AFire.some((f) => Math.hypot(e.x - f.pos.x, e.y - f.pos.y) <= f.radius);
           if ((inWind && inFire) || (singleEnemy && w.build.primaryMasteryId === '8A' && w.build.level >= 30)) overlapMult = 1.18;
         }
-        const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, e, obj.basePulseScalar * (1 + bonus) * overlapMult, obj.element, obj.sourcePenetration, obj.ownerId === 'hero');
+        const effDmg = resolveConvertedPersistentPulseDamageV43(
+          w, e, obj.basePulseScalar * (1 + bonus) * overlapMult, obj.element, obj.sourcePenetration, obj.ownerId === 'hero',
+        );
         if (obj.ownerId === 'hero' && obj.element === 'cold' && effDmg > 0) accumulateChill(w, e, effDmg);
         effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
@@ -259,6 +262,11 @@ function decideAndCommitPhase7Hero(
 
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   const override = handler?.decideTacticsOverride?.(w, pools, isSlotReady) ?? null;
+  if (resolveInheritedTSlotReplacementV43(w) && isSlotReady('T') && override?.forcedSlot !== 'U') {
+    const tgtId = w.enemies.find((e) => e.life > 0)?.id ?? null;
+    commitHeroChosenSlotAction(w, 'T', tgtId, null, lockTable, events);
+    return;
+  }
   if (override?.forcedSlot) {
     const tgtId = w.enemies.find((e) => e.life > 0)?.id ?? null;
     commitHeroChosenSlotAction(w, override.forcedSlot, tgtId, override.targetCorpseUid ?? null, lockTable, events);

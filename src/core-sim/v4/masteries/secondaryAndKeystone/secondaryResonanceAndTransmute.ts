@@ -12,6 +12,7 @@ import {
 } from '../../progression/attributesAndCommand.js';
 import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
+import { applyDualCasterPermStatFallbacksV43 } from './casterSecondaryEnhancementsV43.js';
 
 export interface EvaluatedSecondaryPassiveBonusesV4 {
   readonly activeResonanceId: string | null;
@@ -64,7 +65,7 @@ export function buildPermStatSnapshotV43(
   const deployPerm = Math.max(0, permSpeeds?.deploySpeed ?? 0);
   const deployDualSource = Math.max(deployPerm + iasPerm, Math.round(fcrPerm * 0.6));
   const weaponMassPerm = Math.max(20, permSpeeds?.weaponMass ?? (45 + build.level * 1.8));
-  return {
+  return applyDualCasterPermStatFallbacksV43(build, {
     perm_str: derived.perm.str,
     perm_dex: derived.perm.dex,
     perm_vit: derived.perm.vit,
@@ -80,7 +81,7 @@ export function buildPermStatSnapshotV43(
     perm_aura_invest: build.primaryPoints.U * 5,
     perm_weapon_mass: weaponMassPerm,
     perm_regen_invest: Math.round(derived.totalManaRegenPerSec * 2 + derived.perm.vit * 0.25),
-  };
+  });
 }
 
 const EMPTY_SECONDARY_PASSIVES_V4: EvaluatedSecondaryPassiveBonusesV4 = Object.freeze({

@@ -9,13 +9,13 @@
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import {
   detonatePersistentObjectLossyV4,
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { resolveConvertedPersistentPulseDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -23,7 +23,7 @@ function applyCalderaDetonationSplash(world: SimBattleWorldV4, origin: { x: numb
   if (rawDmg <= 0) return;
   for (const e of world.enemies) {
     if (e.life <= 0 || Math.hypot(e.x - origin.x, e.y - origin.y) > 4.5) continue;
-    const eff = resolveSubEntityDamageAgainstEnemyV4(world, e, rawDmg, 'fire', world.hero.sourcePenetration, true);
+    const eff = resolveConvertedPersistentPulseDamageV43(world, e, rawDmg, 'fire', world.hero.sourcePenetration, true);
     e.life = Math.max(0, e.life - eff);
   }
 }

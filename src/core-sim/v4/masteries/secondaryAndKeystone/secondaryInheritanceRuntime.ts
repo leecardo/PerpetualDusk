@@ -11,6 +11,10 @@ import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '..
 import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4, DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
+import {
+  CASTER_T_SLOT_INHERITANCE_IDS_V43,
+  resolveAdaptiveCasterEnchantSpellDeltaV43,
+} from './casterSecondaryEnhancementsV43.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
 
 const ZERO_VEC6: Vec6 = [0, 0, 0, 0, 0, 0];
@@ -63,8 +67,7 @@ function applyIdempotentElementalEnchantV43(world: SimBattleWorldV4, inhId: stri
   const split = Math.round(flatAdd * 0.65);
   const mainDelta: Vec6 = isLight ? [0, 0, 0, flatAdd, 0, 0] : [0, split, split, 0, 0, 0];
   const offDelta: Vec6 = isLight ? (h.dualWieldWeapons ? [0, 0, 0, flatAdd, 0, 0] : ZERO_VEC6) : [0, flatAdd, split, 0, 0, 0];
-  const spellDelta: Vec6 = isLight ? [0, 0, 0, flatAdd, 0, 0] : [0, flatAdd, flatAdd, 0, 0, 0];
-  const incDelta: Vec6 = isLight ? [0, 0, 0, 0.14 * factor, 0, 0] : [0, 0.12 * factor, 0.12 * factor, 0, 0, 0];
+  const { spellDelta, incDelta } = resolveAdaptiveCasterEnchantSpellDeltaV43(world, isLight, flatAdd, factor);
 
   const nextMain = addVec6Delta(h.weaponMainLocalFlat, prev.mainFlatRef, prev.mainFlatDelta, mainDelta);
   const nextOff = (h.weaponOffLocalFlat || !isLight || h.dualWieldWeapons)
@@ -116,6 +119,7 @@ function attachReusablePrimitiveInheritancesV4(
   if (refreshGear) return;
 
   const isAlreadyHandled =
+    CASTER_T_SLOT_INHERITANCE_IDS_V43.has(inhId) ||
     inhId === '1a_inh_lightning_proc' || inhId === '1b_inh_evocation' || inhId === '1a_inh_mana_shield' ||
     inhId === '2a_inh_undead' || inhId === '2b_inh_corpse_explosion' || inhId === '5a_inh_blessing' ||
     inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '6a_inh_sentry' ||
@@ -127,7 +131,7 @@ function attachReusablePrimitiveInheritancesV4(
   world.triggers.push({
     triggerId: `inh_${inhId}`, ownerId: 'hero', sourceSlotOrder: 3, hook: 'on_effective_hit',
     allowedBases: ['W', 'S', 'B', 'K', 'C'], maxDepth: 1, personalIcdFrames: tier >= 10 ? 10 : 15,
-    independentManaCost: inhId.startsWith('1') || inhId.startsWith('3') ? 6 : 0,
+    independentManaCost: 0,
     baseChance: tier >= 10 ? 0.65 : 0.45,
     damageScalar: Math.round((24 + world.build.level * 1.4) * factor),
     element: resolveInheritanceElement(inhId),
@@ -153,7 +157,8 @@ export function attachSecondaryInheritanceOnInitV4(
     world.triggers.push({
       triggerId: inhId, ownerId: 'hero', sourceSlotOrder: 2, hook: 'on_effective_hit',
       allowedBases: ['W', 'S', 'B', 'K', 'C'], maxDepth: 1,
-      personalIcdFrames: pools.inheritanceMilestoneTier >= 10 ? 6 : 10, independentManaCost: 14,
+      personalIcdFrames: pools.inheritanceMilestoneTier >= 10 ? 6 : 10,
+      independentManaCost: 4,
       baseChance: pools.inheritanceMilestoneTier >= 10 ? 0.75 : 0.55,
       damageScalar: Math.round((32 + world.build.level * 1.2) * factor),
       element: inhId === '1a_inh_lightning_proc' ? 'light' : 'fire',
@@ -216,7 +221,7 @@ function stepGrantsSecondResourceInheritanceV43(world: SimBattleWorldV4, inhId: 
   }
   h.secondaryResource = Math.min(Math.max(1, h.secondaryResourceMax), h.secondaryResource + 1);
   if (!NATIVE_SECONDARY_RESOURCE_MASTERIES_V43.has(mid) || h.secondaryResourceMax <= 0) {
-    h.pendingBorrowedResourceQBoost = Math.min(0.32, (h.pendingBorrowedResourceQBoost ?? 0) + 0.08 * factor);
+    h.pendingBorrowedResourceQBoost = Math.min(0.42, (h.pendingBorrowedResourceQBoost ?? 0) + 0.11 * factor);
   }
 }
 
@@ -227,6 +232,9 @@ function stepPeriodicSecondaryObjectsAnd8C(
   target: SimBattleWorldV4['enemies'][number],
 ): void {
   if (factor <= 0) return;
+  if (world.frame % 25 === 15) {
+    stepGrantsSecondResourceInheritanceV43(world, inhId, factor);
+  }
   if (world.frame % 50 === 10) {
     const isSecObj =
       inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '5a_inh_sanctum' ||
@@ -252,9 +260,8 @@ function stepPeriodicSecondaryObjectsAnd8C(
     }
   }
   if (world.frame % 35 === 15) {
-    stepGrantsSecondResourceInheritanceV43(world, inhId, factor);
     if (inhId === '7a_inh_prey_mark' || inhId === 'exp7_inh_mark') target.markedPrey = true;
-    if (inhId === '2b_inh_venom' || inhId === '2b_inh_toxin_extract') {
+    if (inhId === '2b_inh_venom') {
       target.ailments.push({ instanceId: `sec_ven_${world.frame}_${world.nextEventSeq++}`, element: 'poison', unamplifiedBasePerSec: (14 + world.build.level * 1.1) * factor, remainingFrames: 75, dotMultiplier: 1.1 });
     }
     if (inhId === '5b_inh_thorns_active') {

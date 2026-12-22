@@ -7,14 +7,15 @@ import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../cont
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
-import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { stepKeystoneTemplateV4, type KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { repositionPersistentObjectV4 } from '../../runtime/persistentObjects.js';
-import { buildHeroSummonUnitV43, KEYSTONE_SINGLE_WOLF_UID_V43 } from '../../runtime/summonSyncV43.js';
+import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
+import { tryExecuteCasterDirectionalKeystoneV43 } from './casterSecondaryEnhancementsV43.js';
 
-export const SINGLE_WOLF_UID_78 = KEYSTONE_SINGLE_WOLF_UID_V43;
+export const SINGLE_WOLF_UID_78 = 'keystone_single_wolf_78';
 
 const NON_WEAPON_ATTACK_CLASSES = new Set(['c1_elementalist', 'c2_necromancer', 'c3_astromancer']);
 const NON_PROJECTILE_MASTERIES = new Set(['2A', '2B', '3B', '4A', '4B', '4C', '5A', '5B', '6B', '8A', '8B', '8C']);
@@ -215,6 +216,9 @@ function executeDirectionalKeystonePayoff(
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: leadAlly.uid, detail: detailTag });
     return draft;
   }
+
+  const casterHandled = tryExecuteCasterDirectionalKeystoneV43(world, cfg, draft, events, kScale, target);
+  if (casterHandled) return casterHandled;
 
   const scaledPayoff = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.92);
   applySecondaryDamageV4(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration);

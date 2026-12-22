@@ -49,6 +49,8 @@ const right: Record<string, Partial<Record<PrimarySlotIdV4, Visual>>> = {
 export const inheritedTactics: Readonly<Record<string, Visual>> = {
   '5b_inh_shield_art': melee('shield_bash'), '6b_inh_boot_art': melee('dragon_kick'),
   '7a_inh_skirmish_step': self('shadow_step_veil'), '7b_inh_throw_skill': shot('splitting_knives'),
+  '1b_inh_bipolar': self('frostfire_helix'), '2b_inh_toxin_extract': hit('poison_corpse_blast'),
+  '3b_inh_gravity': ground('arcane_singularity'),
 };
 export function skillVisual(mastery: string, doctrine: string, slot: PrimarySlotIdV4, branch = 'none', element?: string, points?: { P: number; Q: number }): Visual {
   const id = classes[mastery] + doctrine;

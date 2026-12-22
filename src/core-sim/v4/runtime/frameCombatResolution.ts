@@ -11,6 +11,7 @@ import {
   type Vec6,
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
+import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { resolveDirectHit12StepsV4, type IncModifierV4, type MoreModifierV4 } from '../math/damagePipeline.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
@@ -182,6 +183,7 @@ export function executeSingleHitAgainstEnemyV4(
   effects?.hits.push({ rootId: act.rootId, targetId: enemy.id, source: 'action', baseKind: act.baseKind, kernelSustainApplied, damage: dealt });
   enemy.life = hit.mitigation.nextLife;
   accumulateChill(w, enemy, hit.mitigation.postResByElement[2]);
+  applyCasterToPhysOnSpellEffectiveHitV43(w, act.baseKind, act.tags, act.slot, hit.mitigation.postResByElement, enemy);
   events.push({
     frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId, parentEventId: null,
     kind: 'hit_resolved', actorId: act.actorId, targetId: enemy.id, baseKind: act.baseKind,
@@ -279,6 +281,7 @@ export function resolveProjectileHitsV4(
     effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', baseKind, kernelSustainApplied, damage: dealt });
     enemy.life = hit.mitigation.nextLife;
     accumulateChill(w, enemy, hit.mitigation.postResByElement[2]);
+    applyCasterToPhysOnSpellEffectiveHitV43(w, baseKind, tags, slot, hit.mitigation.postResByElement, enemy);
     events.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId: ph.rootId, parentEventId: null,
       kind: 'hit_resolved', actorId: 'hero', targetId: enemy.id, baseKind,

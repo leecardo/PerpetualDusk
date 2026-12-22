@@ -66,8 +66,8 @@ export const C2_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c2_necromancer',
     label: '副专精·瘟疫遗骸',
     resonanceChoices: [{"choiceId":"2b_r_dot","label":"持续毒素","focusTags":["poison","dot"]},{"choiceId":"2b_r_consume","label":"异常兑现","focusTags":["ailment_consume"]},{"choiceId":"2b_r_ce","label":"遗骸爆破","focusTags":["corpse_consume"]}],
-    transmutationChannels: [{"channelId":"2b_t_phys_to_poison","label":"物理转毒","kind":"stage3_conversion","fromElement":"phys","toElement":"poison","maxConversionAt15":0.6},{"channelId":"2b_t_ene_poison","label":"能量→施毒质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"poison_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"2b_t_cmd_poison","label":"统御→施毒质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"poison_quality","xMin":0,"xMax":300,"slopePerPoint":0.026}],
-    inheritanceChoices: [{"choiceId":"2b_inh_venom","label":"瘟毒附着","milestones":[1,5,10,15]},{"choiceId":"2b_inh_corpse_explosion","label":"遗骸爆破","milestones":[1,5,10,15]},{"choiceId":"2b_inh_toxin_extract","label":"毒素萃取","milestones":[1,5,10,15]}],
+    transmutationChannels: [{"channelId":"2b_t_phys_to_poison","label":"物理转毒","kind":"stage3_conversion","fromElement":"phys","toElement":"poison","maxConversionAt15":0.6},{"channelId":"2b_t_ene_poison","label":"能量→施毒质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"poison_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"2b_t_cmd_poison","label":"统御→施毒质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"poison_quality","xMin":0,"xMax":300,"slopePerPoint":0.026},{"channelId":"2b_t_fire_to_poison","label":"火焰转毒","kind":"stage3_conversion","fromElement":"fire","toElement":"poison","maxConversionAt15":0.6}],
+    inheritanceChoices: [{"choiceId":"2b_inh_venom","label":"瘟毒附着","milestones":[1,5,10,15]},{"choiceId":"2b_inh_corpse_explosion","label":"遗骸爆破","milestones":[1,5,10,15]},{"choiceId":"2b_inh_toxin_extract","label":"毒素萃取","milestones":[1,5,10,15],"replacesSlot":"T"}],
   }
 ]);
 

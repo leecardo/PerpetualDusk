@@ -58,7 +58,7 @@ export const C1_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c1_elementalist',
     label: '副专精·雷霆秘术',
     resonanceChoices: [{"choiceId":"1a_r_light","label":"闪电增幅","focusTags":["light"]},{"choiceId":"1a_r_shock","label":"感电态势","focusTags":["shock"]},{"choiceId":"1a_r_mana_guard","label":"魔力防护","focusTags":["mana_shield"]}],
-    transmutationChannels: [{"channelId":"1a_t_mana_to_light","label":"魔力→闪电攻击点伤","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"flat_atk_light","xMin":50,"xMax":1600,"slopePerPoint":0.0052},{"channelId":"1a_t_phys_to_light","label":"原量转电","kind":"stage3_conversion","fromElement":"phys","toElement":"light","maxConversionAt15":0.6},{"channelId":"1a_t_fcr_to_proc","label":"施速→元素触发概率","kind":"attribute_transmute","inputStat":"perm_fcr","outputStat":"proc_chance_elem","xMin":0,"xMax":200,"slopePerPoint":0.0095}],
+    transmutationChannels: [{"channelId":"1a_t_mana_to_light","label":"魔力→闪电攻击点伤","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"flat_atk_light","xMin":50,"xMax":1600,"slopePerPoint":0.0052},{"channelId":"1a_t_phys_to_light","label":"原量转电","kind":"stage3_conversion","fromElement":"phys","toElement":"light","maxConversionAt15":0.6},{"channelId":"1a_t_fcr_to_proc","label":"施速→元素触发概率","kind":"attribute_transmute","inputStat":"perm_fcr","outputStat":"proc_chance_elem","xMin":0,"xMax":200,"slopePerPoint":0.0095},{"channelId":"1a_t_magic_to_light","label":"秘法转电","kind":"stage3_conversion","fromElement":"magic","toElement":"light","maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"1a_inh_enchant","label":"雷霆附魔","milestones":[1,5,10,15]},{"choiceId":"1a_inh_mana_shield","label":"有限法盾","milestones":[1,5,10,15]},{"choiceId":"1a_inh_lightning_proc","label":"雷电施法","milestones":[1,5,10,15]}],
   },
   {
@@ -66,8 +66,8 @@ export const C1_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c1_elementalist',
     label: '副专精·冰火塑能',
     resonanceChoices: [{"choiceId":"1b_r_cold","label":"凛冬冰寒","focusTags":["cold"]},{"choiceId":"1b_r_fire","label":"炽焰点燃","focusTags":["fire"]},{"choiceId":"1b_r_alt","label":"冰火交替","focusTags":["cold","fire"]}],
-    transmutationChannels: [{"channelId":"1b_t_mana_to_fc","label":"魔力→冰火攻击点伤","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"flat_atk_fire_cold","xMin":50,"xMax":1600,"slopePerPoint":0.0052},{"channelId":"1b_t_phys_to_cold","label":"原量转冰","kind":"stage3_conversion","fromElement":"phys","toElement":"cold","maxConversionAt15":0.6},{"channelId":"1b_t_phys_to_fire","label":"原量转火","kind":"stage3_conversion","fromElement":"phys","toElement":"fire","maxConversionAt15":0.6}],
-    inheritanceChoices: [{"choiceId":"1b_inh_enchant","label":"元素附魔","milestones":[1,5,10,15]},{"choiceId":"1b_inh_evocation","label":"塑能施法","milestones":[1,5,10,15]},{"choiceId":"1b_inh_bipolar","label":"双极调和","milestones":[1,5,10,15]}],
+    transmutationChannels: [{"channelId":"1b_t_mana_to_fc","label":"魔力→冰火攻击点伤","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"flat_atk_fire_cold","xMin":50,"xMax":1600,"slopePerPoint":0.0052},{"channelId":"1b_t_phys_to_cold","label":"原量转冰","kind":"stage3_conversion","fromElement":"phys","toElement":"cold","maxConversionAt15":0.6},{"channelId":"1b_t_phys_to_fire","label":"原量转火","kind":"stage3_conversion","fromElement":"phys","toElement":"fire","maxConversionAt15":0.6},{"channelId":"1b_t_magic_to_fire","label":"秘法转火","kind":"stage3_conversion","fromElement":"magic","toElement":"fire","maxConversionAt15":0.6}],
+    inheritanceChoices: [{"choiceId":"1b_inh_enchant","label":"元素附魔","milestones":[1,5,10,15]},{"choiceId":"1b_inh_evocation","label":"塑能施法","milestones":[1,5,10,15]},{"choiceId":"1b_inh_bipolar","label":"双极调和","milestones":[1,5,10,15],"replacesSlot":"T"}],
   }
 ]);
 

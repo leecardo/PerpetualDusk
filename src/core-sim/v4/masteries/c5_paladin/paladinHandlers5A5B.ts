@@ -16,6 +16,7 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
@@ -103,7 +104,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const h of hammers) {
         recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
-      applySecondaryDamageV4(world, target, recallSum, 'magic', world.hero.sourcePenetration);
+      applyConvertedSecondaryDamageV43(world, target, recallSum, 'magic', world.hero.sourcePenetration);
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },

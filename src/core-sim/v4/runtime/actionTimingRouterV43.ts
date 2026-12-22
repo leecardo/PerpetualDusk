@@ -19,6 +19,7 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
+import { commitCasterInheritedTacticV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
   applyDirectedKeystoneToActionDraftV43,
   applySecondaryPassivesToActionDraftV43,
@@ -166,6 +167,9 @@ export function commitInheritedTacticV43(
   hostMultiplier = 1,
   slotBaseFrames = baseDraft.totalActionFrames,
 ): void {
+  if (commitCasterInheritedTacticV43({ w, id, baseDraft, events, hostMultiplier, slotBaseFrames, decorate: decorateActionWithDirectedKeystoneV4 })) {
+    return;
+  }
   const level = evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveInheritanceLevel;
   const baseKind: BaseKindV4 = id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W';
   const totalFrames = computeAttackFramesV4(slotBaseFrames, resolveCarrierAttackIasPctV43(w.hero, baseKind, 'main'));

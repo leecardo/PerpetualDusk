@@ -66,7 +66,7 @@ export const C7_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c7_ranger',
     label: '副专精·裂变投掷',
     resonanceChoices: [{"choiceId":"7b_r_pierce","label":"贯穿路径","focusTags":["pierce"]},{"choiceId":"7b_r_split","label":"派生覆盖","focusTags":["split","chain"]},{"choiceId":"7b_r_return","label":"折返回程","focusTags":["return_proj"]}],
-    transmutationChannels: [{"channelId":"7b_t_pierce_split","label":"穿刺→分裂子弹质量","kind":"attribute_transmute","inputStat":"perm_pierce_count","outputStat":"split_child_quality","xMin":0,"xMax":6,"slopePerPoint":1.7}],
+    transmutationChannels: [{"channelId":"7b_t_pierce_split","label":"穿刺→分裂子弹质量","kind":"attribute_transmute","inputStat":"perm_pierce_count","outputStat":"split_child_quality","xMin":0,"xMax":6,"slopePerPoint":1.7},{"channelId":"7b_t_poison_to_phys","label":"毒素转物理","kind":"stage3_conversion","fromElement":"poison","toElement":"phys","maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"7b_inh_ballistic_mod","label":"弹道改造","milestones":[1,5,10,15]},{"choiceId":"7b_inh_return_art","label":"折返技艺","milestones":[1,5,10,15]},{"choiceId":"7b_inh_throw_skill","label":"有限投掷战技","milestones":[1,5,10,15],"replacesSlot":"T"}],
   }
 ]);

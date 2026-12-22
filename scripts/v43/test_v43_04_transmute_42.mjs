@@ -90,7 +90,7 @@ function verifyAll42TransmutationChannelsV43(api) {
       entries.push({ secKind: 'class_expertise', priClass: hostPm.classId, priMastery: hostPm.masteryId, secClass: ce.classId, secMastery: undefined, ch });
     }
   }
-  assert.equal(entries.length, 42, 'Must audit all 42 secondary & expertise transmutation channels');
+  assert.equal(entries.length, 52, 'Must audit all 52 secondary & expertise transmutation channels');
 
   const ch7a = entries.find((e) => e.ch.channelId === '7a_t_pierce_chain').ch;
   const ch7b = entries.find((e) => e.ch.channelId === '7b_t_pierce_split').ch;

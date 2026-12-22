@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 349,
+  "v4FilesAudited": 351,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 313,
+  "totalSrcFilesClean": 314,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -44,9 +44,9 @@
       "baselineLabel": "3A+1A (含星轨雷暴有向契印 k=4)",
       "ablatedMechanismZh": "单变量消融有向契印机制 (k: 4 -> 0)",
       "metricName": "totalBossDamage900F",
-      "baselineValue": 32840.5,
-      "ablatedValue": 28574.5,
-      "deltaRatio": 0.13,
+      "baselineValue": 36727,
+      "ablatedValue": 32137,
+      "deltaRatio": 0.125,
       "expectedHypothesisZh": "消融有向契印后，周期契印脉冲消失，同阶段持续输出显著下降",
       "passed": true
     },
@@ -69,8 +69,8 @@
       "ablatedMechanismZh": "移除回蓝光环/秘法续航补给 (24/s -> 5/s)",
       "metricName": "manaSupplyToDemandRatio",
       "baselineValue": 1.463,
-      "ablatedValue": 0.548,
-      "deltaRatio": 0.625,
+      "ablatedValue": 0.411,
+      "deltaRatio": 0.719,
       "expectedHypothesisZh": "移除回蓝续航机制后，魔力供需比显著下降并触发低蓝回退节奏",
       "passed": true
     },
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 2.663,
-    "singleCoreFps": 270340
+    "elapsed8hSec": 2.627,
+    "singleCoreFps": 274078
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

@@ -66,8 +66,8 @@ export const C3_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c3_astromancer',
     label: '副专精·引力坍缩',
     resonanceChoices: [{"choiceId":"3b_r_focus","label":"集中释放","focusTags":["aoe"]},{"choiceId":"3b_r_pull","label":"引力覆盖","focusTags":["pull"]},{"choiceId":"3b_r_entropy","label":"熵盾防护","focusTags":["shield"]}],
-    transmutationChannels: [{"channelId":"3b_t_ene_shield","label":"能量→实付后护盾质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"post_pay_shield_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"3b_t_mana_singularity","label":"魔力→奇点质量","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"singularity_quality","xMin":50,"xMax":1600,"slopePerPoint":0.005}],
-    inheritanceChoices: [{"choiceId":"3b_inh_gravity","label":"引力牵制","milestones":[1,5,10,15]},{"choiceId":"3b_inh_heat_dump","label":"热量倾泻","milestones":[1,5,10,15],"grantsSecondResource":"astral_heat"},{"choiceId":"3b_inh_entropy_shield","label":"熵盾回收","milestones":[1,5,10,15]}],
+    transmutationChannels: [{"channelId":"3b_t_ene_shield","label":"能量→实付后护盾质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"post_pay_shield_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"3b_t_mana_singularity","label":"魔力→奇点质量","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"singularity_quality","xMin":50,"xMax":1600,"slopePerPoint":0.005},{"channelId":"3b_t_light_to_magic","label":"闪电转秘法","kind":"stage3_conversion","fromElement":"light","toElement":"magic","maxConversionAt15":0.6}],
+    inheritanceChoices: [{"choiceId":"3b_inh_gravity","label":"引力牵制","milestones":[1,5,10,15],"replacesSlot":"T"},{"choiceId":"3b_inh_heat_dump","label":"热量倾泻","milestones":[1,5,10,15],"grantsSecondResource":"astral_heat"},{"choiceId":"3b_inh_entropy_shield","label":"熵盾回收","milestones":[1,5,10,15]}],
   }
 ]);
 
