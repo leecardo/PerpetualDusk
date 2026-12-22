@@ -15,6 +15,8 @@ import { V4_ELEMENTS, V4_POINT_BUDGET } from '../contracts/index.js';
 import { compileBuildV4, type BuildCompilerDiagnosticV4, type CompileBuildInputV4 } from '../compiler/buildCompiler.js';
 import { queryCodexBidirectionalV4, queryGrailCompletionV4, type GrailDomainLedgerV4 } from '../economy/grailAndCodex.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import type { EvaluatedSecondaryPassiveBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
+import type { ResolvedSlotActionV4 } from '../progression/slotReplacement.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
 import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4, type SoftSkillBonusesV4 } from '../progression/skillPools.js';
 
@@ -57,6 +59,7 @@ export interface PlusOneMarginalRowViewV4 {
   readonly beforeValue: number;
   readonly afterValue: number;
   readonly deltaValue: number;
+  readonly crossSynergyDeltaPct?: number;
 }
 
 export interface TownRespecModalModelV4 {
@@ -87,6 +90,9 @@ export interface V4BuildPreviewPanelModel {
   readonly plusOneMarginalRows: readonly PlusOneMarginalRowViewV4[];
   readonly townRespecModal: TownRespecModalModelV4;
   readonly grailCodexLinks: GrailCodexJumpTargetsV4;
+  readonly slotCrossSynergyMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
+  readonly secondaryPassives: EvaluatedSecondaryPassiveBonusesV4;
+  readonly resolvedSlots: Readonly<Record<PrimarySlotIdV4, ResolvedSlotActionV4>> | null;
 }
 
 function mapReadinessBadge(readiness: BuildReadinessV4, canSave: boolean, canExp: boolean): ReadinessBadgeViewV4 {
@@ -160,6 +166,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
     const canAlloc = priUsed < budget.maxPrimaryPoints && curPts < V4_POINT_BUDGET.slotCaps[slot];
     const beforeMult = curEff > 0 ? skillLevelGrowthMultiplierV4(curEff) : 0;
     const afterMult = canAlloc ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, curEff + 1)) : beforeMult;
+    const crossDelta = canAlloc && (slot === 'P' || slot === 'Q') && curPts + 1 <= 15 && (curPts + 1) % 5 === 0 ? 3 : 0;
     return {
       targetKey: `primary:${slot}`,
       labelZh: slotLabels[slot],
@@ -169,6 +176,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
       beforeValue: Number(beforeMult.toFixed(4)),
       afterValue: Number(afterMult.toFixed(4)),
       deltaValue: Number((afterMult - beforeMult).toFixed(4)),
+      crossSynergyDeltaPct: crossDelta,
     };
   });
 }
@@ -268,5 +276,8 @@ export function evaluateV4BuildPreviewPanel(params: {
       matchingBaseIds: codex.matchingBases.map((b) => b.baseId),
       normalAcquisitionNodeIds: codex.deterministicNormalNodes.map((n) => n.nodeId),
     },
+    slotCrossSynergyMultipliers: compiled.slotCrossSynergyMultipliers,
+    secondaryPassives: compiled.secondaryPassives,
+    resolvedSlots: compiled.resolvedSlots,
   };
 }

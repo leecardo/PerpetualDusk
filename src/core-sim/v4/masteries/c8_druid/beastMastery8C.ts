@@ -9,6 +9,7 @@
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { ensure8CPackRosterV43 } from '../../runtime/summonSyncV43.js';
@@ -77,8 +78,10 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(18 * uBoost));
       }
       let stampedeSum = 0;
+      const markResBonus = target.markedPrey ? (1 + evaluateWorldSecondaryPassivesV43(world).resonanceDetail.markedTargetInc) : 1.0;
       for (const b of activeBeasts) {
-        stampedeSum += b.attackScalar * unitMult * symbiosisMult * packMult * awkMult * uBoost * (target.markedPrey ? 1.18 : 1.0);
+        const synQ = b.uid !== 'keystone_single_wolf_78' ? pools.slotCrossSynergyMultipliers.Q : 1.0;
+        stampedeSum += b.attackScalar * unitMult * symbiosisMult * packMult * awkMult * uBoost * synQ * (target.markedPrey ? 1.18 : 1.0) * markResBonus;
         b.nextActionFrame = Math.min(b.nextActionFrame, world.frame + 3);
       }
       applySecondaryDamageV4(world, target, stampedeSum, 'phys', world.hero.sourcePenetration);

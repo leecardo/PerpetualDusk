@@ -9,6 +9,7 @@ import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
 import { commitActiveResourceSpendV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
@@ -157,7 +158,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       target.ailments.push({
         instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
         element: 'phys',
-        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat) * (1 + pools.effectiveSlotLevels.U * 0.025),
+        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat) * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.slotCrossSynergyMultipliers.P,
         remainingFrames: 125,
         dotMultiplier: 1.25,
       });
@@ -167,7 +168,8 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const ail of target.ailments) {
         if (ail.element === 'phys') {
           const rend = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.6, extractionEfficiency: eff, consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03 });
-          applySecondaryDamageV4(world, target, rend.directConsumptionDamage, 'phys', world.hero.sourcePenetration);
+          const rendMult = pools.slotCrossSynergyMultipliers.Q * (1 + evaluateWorldSecondaryPassivesV43(world).resonanceDetail.ailmentConsumeInc);
+          applySecondaryDamageV4(world, target, rend.directConsumptionDamage * rendMult, 'phys', world.hero.sourcePenetration);
           if (rend.nextInstance) nextAils.push(rend.nextInstance);
         } else {
           nextAils.push(ail);

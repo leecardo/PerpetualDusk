@@ -49,7 +49,8 @@ export function computeHeroSummonMultipliersV43(world: SimBattleWorldV4): {
     passives.resonanceUnitDamageMult * (1 + cmd.incUnitDamage + Math.max(0, world.hero.summonDamageInc ?? 0));
   const unitLifeMult =
     (1 + cmd.incUnitLife + Math.max(0, world.hero.summonLifeInc ?? 0)) *
-    (1 + Math.min(0.35, passives.unitLifeSurvivalBonus / 100));
+    (1 + Math.min(0.35, passives.unitLifeSurvivalBonus / 100)) *
+    (1 + passives.resonanceDetail.unitLifeBonus);
   world.hero.unitDamageMult = unitDamageMult;
   world.hero.unitLifeMult = unitLifeMult;
   return { commandPerm, unitDamageMult, unitLifeMult };

@@ -30,6 +30,7 @@ interface AppliedInhGearSnapshotV43 {
   mainLightScalarDelta: number; offFireScalarDelta: number;
 }
 const APPLIED_INH_GEAR_DELTAS_V43 = new WeakMap<SimBattleWorldV4['hero'], AppliedInhGearSnapshotV43>();
+const APPLIED_INH_WARD_SHIELD_V44 = new WeakMap<SimBattleWorldV4['hero'], number>();
 
 function addVec6Delta(base: Vec6 | undefined, prevRef: Vec6 | undefined, prevDelta: Vec6, nextDelta: Vec6): Vec6 {
   const c: Vec6 = base
@@ -97,12 +98,19 @@ function attachReusablePrimitiveInheritancesV4(
   refreshGear = false,
 ): void {
   if (!inhId || factor <= 0) return;
-  if (
+  const isWardInh =
     inhId === '2a_inh_bone_ward' || inhId === '3b_inh_entropy_shield' || inhId === '5b_inh_bastion' ||
     inhId === '8b_inh_stout_hide' || inhId === '4b_inh_last_stand' || inhId === '5b_inh_shield_art' ||
-    inhId === 'exp4_inh_bloodline' || inhId === 'exp5_inh_vow' || inhId === 'exp5_inh_bastion' || inhId === 'exp4_inh_oath'
-  ) {
-    if (!refreshGear) world.hero.shield = Math.min(world.hero.maxLife * 0.5, world.hero.shield + Math.round((65 + world.build.level * 2.0) * factor));
+    inhId === 'exp4_inh_bloodline' || inhId === 'exp5_inh_vow' || inhId === 'exp5_inh_bastion' || inhId === 'exp4_inh_oath';
+  const prevWard = APPLIED_INH_WARD_SHIELD_V44.get(world.hero) ?? 0;
+  if (!isWardInh && prevWard > 0) {
+    world.hero.shield = Math.max(0, world.hero.shield - prevWard);
+    APPLIED_INH_WARD_SHIELD_V44.set(world.hero, 0);
+  }
+  if (isWardInh) {
+    const nextWard = Math.round((65 + world.build.level * 2.0) * factor);
+    world.hero.shield = Math.min(world.hero.maxLife * 0.5, Math.max(0, world.hero.shield - prevWard) + nextWard);
+    APPLIED_INH_WARD_SHIELD_V44.set(world.hero, nextWard);
     if (inhId === '5b_inh_shield_art' || inhId === '5b_inh_bastion' || inhId === 'exp5_inh_vow' || inhId === 'exp5_inh_bastion') {
       const baseBlock = world.hero.gearBlockChance ?? world.hero.shieldBlockChance ?? 0;
       world.hero.shieldBlockChance = Math.min(0.75, Math.max(world.hero.shieldBlockChance, baseBlock + 0.08 * Math.min(1.5, factor)));
@@ -139,9 +147,21 @@ function attachReusablePrimitiveInheritancesV4(
 }
 
 export function refreshInheritanceGearBonusesV4(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4): void {
-  if (!pools.inheritanceMilestoneTier) return;
+  const inhId = pools.inheritanceMilestoneTier ? (world.build.secondary.inheritanceChoiceId ?? '') : '';
+  if (!inhId) {
+    const prevWard = APPLIED_INH_WARD_SHIELD_V44.get(world.hero) ?? 0;
+    if (prevWard > 0) {
+      world.hero.shield = Math.max(0, world.hero.shield - prevWard);
+      APPLIED_INH_WARD_SHIELD_V44.set(world.hero, 0);
+    }
+    if (APPLIED_INH_GEAR_DELTAS_V43.has(world.hero)) applyIdempotentElementalEnchantV43(world, '', 0);
+    return;
+  }
+  if (inhId !== '1a_inh_enchant' && inhId !== '1b_inh_enchant' && APPLIED_INH_GEAR_DELTAS_V43.has(world.hero)) {
+    applyIdempotentElementalEnchantV43(world, '', 0);
+  }
   const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
-  attachReusablePrimitiveInheritancesV4(world, world.build.secondary.inheritanceChoiceId ?? '', pools.inheritanceMilestoneTier, factor, true);
+  attachReusablePrimitiveInheritancesV4(world, inhId, pools.inheritanceMilestoneTier, factor, true);
 }
 
 export function attachSecondaryInheritanceOnInitV4(
@@ -204,7 +224,8 @@ export function attachSecondaryInheritanceOnInitV4(
 function resolveSecondaryNatureFieldPeriodV43(world: SimBattleWorldV4, basePeriod: number): number {
   const cmdPerm = world.hero.commandPerm ?? Math.max(0, (world.hero.summonCap - 6) * 20);
   const permArmor = Math.max(world.hero.liveArmor || 0, 360 + Math.max(0, world.build.level - 1) * 14);
-  const haste = Math.min(0.25, Math.max(0, evaluateSecondaryResonanceAndTransmuteV4(world.build, cmdPerm, permArmor).fieldPeriodSpeedBonus));
+  const secP = evaluateSecondaryResonanceAndTransmuteV4(world.build, cmdPerm, permArmor);
+  const haste = Math.min(0.25, Math.max(0, secP.fieldPeriodSpeedBonus + secP.resonanceDetail.fieldPeriodSpeedBonus));
   return haste > 0 ? Math.max(8, Math.round(basePeriod * (1 - haste))) : basePeriod;
 }
 
@@ -318,7 +339,8 @@ export function stepSecondaryInheritanceCadenceV4(
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
     world.hero.mana = Math.max(0, world.hero.mana - 10);
     world.cooldownEndFrames['sec_2b_ce'] = world.frame + 25;
-    const rawCe = Math.round((56 + world.build.level * 1.6) * Math.max(0.8, factor) * computeInheritanceElemIncMultV43(world, 'poison'));
+    const ceResMult = 1 + evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceDetail.corpseDetonateInc;
+    const rawCe = Math.round((56 + world.build.level * 1.6) * Math.max(0.8, factor) * computeInheritanceElemIncMultV43(world, 'poison') * ceResMult);
     target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawCe, 'poison', world.hero.sourcePenetration, true));
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sec_2b_ce', parentEventId: null, kind: 'corpse_locked', actorId: 'hero:corpse_explosion', detail: freeCorpse.corpseUid });
   };
@@ -334,7 +356,8 @@ export function stepSecondaryInheritanceCadenceV4(
       return;
     }
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
-    const rawSentryCe = (54 + world.build.level * 1.4) * computeInheritanceElemIncMultV43(world, 'fire');
+    const ceResMult = 1 + evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceDetail.corpseDetonateInc;
+    const rawSentryCe = (54 + world.build.level * 1.4) * computeInheritanceElemIncMultV43(world, 'fire') * ceResMult;
     target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawSentryCe, 'fire', world.hero.sourcePenetration, true));
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sentry_ce', parentEventId: null, kind: 'corpse_locked', actorId: sentryId, detail: freeCorpse.corpseUid });
   };

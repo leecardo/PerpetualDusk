@@ -9,6 +9,7 @@
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { resolveInheritedTSlotReplacementV43 } from '../../runtime/actionTimingRouterV43.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
@@ -50,7 +51,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     // 2. Active Sacrifice replacement on T (when enabled and legal sacrifice candidate exists)
-    const hasSacrificeRep = world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
+    const hasSacrificeRep = world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) && !resolveInheritedTSlotReplacementV43(world);
     if (hasSacrificeRep && isReady('T') && undeadUnits.length > 0) {
       const canSacGolem = pools.awakeningUnlocked || world.build.primaryPoints.T >= 12;
       const candidate = undeadUnits.find((u) => u.role !== 'golem' || canSacGolem);
@@ -153,7 +154,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'T') {
-      const hasSacrificeRep = world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
+      const hasSacrificeRep = world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) && !resolveInheritedTSlotReplacementV43(world);
       if (hasSacrificeRep && undeadUnits.length > 0) {
         const canSacGolem = pools.awakeningUnlocked || world.build.primaryPoints.T >= 12;
         const idx = world.companions.findIndex((u) => u.category === 'Undead' && (u.role !== 'golem' || canSacGolem));

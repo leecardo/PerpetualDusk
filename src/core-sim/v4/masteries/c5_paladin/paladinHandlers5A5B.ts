@@ -12,6 +12,7 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { evaluateWorldPersistentResonanceMultV44, evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
@@ -83,7 +84,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
       const magicFlat = world.hero.spellAddedFlat?.[5] ?? 0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const hammerBase = (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult;
+      const hammerBase = (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult * pools.slotCrossSynergyMultipliers.P;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (pools.activeBranch === 'R' ? 200 : 125),
@@ -98,7 +99,8 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const h of hammers) {
         recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
-      applyConvertedSecondaryDamageV43(world, target, recallSum, 'magic', world.hero.sourcePenetration);
+      const recallMult = pools.slotCrossSynergyMultipliers.Q * evaluateWorldPersistentResonanceMultV44(world, 'hammer');
+      applyConvertedSecondaryDamageV43(world, target, recallSum * recallMult, 'magic', world.hero.sourcePenetration);
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },
@@ -143,7 +145,8 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const shieldCarrierPhys = world.hero.equippedShieldPhys * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
       const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * physInc * auraMult * routeScale;
+      const thornsRes = 1 + evaluateWorldSecondaryPassivesV43(world).resonanceDetail.shieldAndThornsInc;
+      const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * physInc * auraMult * routeScale * thornsRes;
       const tgt = world.enemies.find((e) => e.life > 0);
       if (tgt) {
         for (const e of world.enemies) {

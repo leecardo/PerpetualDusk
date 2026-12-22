@@ -16,8 +16,7 @@ import {
 } from '../itemization/index.js';
 import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 import { computeSkill1AManaShieldTargetV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
-import { refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
-import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { refreshWorldSecondaryStateV44 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
@@ -145,9 +144,9 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.constructCap = Math.max(3, snap.constructCap);
   h.softSkills = snap.softSkills;
   h.sunderAuthorized = snap.sunderAuthorizedMask;
-  h.sourcePenetration = snap.sourcePenetration;
-  h.spellAddedFlat = snap.spellAddedFlat;
-  h.globalIncByElement = snap.globalIncByElement;
+  h.sourcePenetration = [...snap.sourcePenetration];
+  h.spellAddedFlat = [...snap.spellAddedFlat];
+  h.globalIncByElement = [...snap.globalIncByElement];
   h.stage2Conversions = snap.stage2Conversions;
   h.stage3Conversions = undefined;
   h.effectiveResistances = snap.effectiveResistances;
@@ -159,14 +158,7 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.lifeOnHitFlat = Math.max(0, snap.lifeOnHit);
   h.v41DefenseWired = true;
   syncWorldHeroCarriersFromV41Snapshot(world, snap);
-  if (world.build.secondary.kind !== 'none') {
-    const passives = evaluateWorldSecondaryPassivesV43(world);
-    h.manaRegenPerSec += passives.resonanceManaRegenFlat;
-    h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
-    h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);
-    if (passives.stage3ConversionEdges.length > 0) h.stage3Conversions = [...passives.stage3ConversionEdges];
-    refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
-  }
+  refreshWorldSecondaryStateV44(world, true);
   syncActiveCompanionStatsOnLoadoutChangeV43(world);
   _worldSyncMemoV43.set(world, {
     snap, compKey, buildRef: world.build, buildSig, activeAuraId: h.activeAuraId ?? null, difficulty: curDiff, companionsLen: world.companions.length,

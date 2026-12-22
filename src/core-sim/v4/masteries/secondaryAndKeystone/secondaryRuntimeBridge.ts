@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Secondary Mastery, Class Expertise & Directed Keystone Runtime Bridge
+ * PerpetualDusk V4.4 · Secondary Mastery, 78-Resonance Differentiated Bridge & Directed Keystone Runtime Bridge
  */
 
 import type { CombatEventV4, FourAttrMapV41 } from '../../contracts/index.js';
@@ -19,8 +19,17 @@ import {
   sync7Plus8SingleWolfEntityV4,
 } from './directedKeystoneRuntime.js';
 import {
+  computeActionMatchedResonanceIncV44,
+  computePersistentObjectResonancePulseMultV44,
+} from './resonanceProfiles78V44.js';
+import {
+  applyIdempotentResonanceWorldDeltasV44,
+  purgeRevokedSecondaryEntitiesAndAurasV44,
+} from './resonanceWorldSyncV44.js';
+import {
   attachSecondaryInheritanceOnInitV4,
   ensureMercenaryTimedReviveV4,
+  refreshInheritanceGearBonusesV4,
   stepSecondaryInheritanceCadenceV4,
 } from './secondaryInheritanceRuntime.js';
 import {
@@ -62,34 +71,38 @@ export function evaluateWorldSecondaryPassivesV43(world: SimBattleWorldV4): Eval
   );
 }
 
+export function refreshWorldSecondaryStateV44(
+  world: SimBattleWorldV4,
+  freshStatsReset = false,
+): EvaluatedSecondaryPassiveBonusesV4 {
+  const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+  const passives = evaluateWorldSecondaryPassivesV43(world);
+  applyIdempotentResonanceWorldDeltasV44(world, passives, freshStatsReset);
+  purgeRevokedSecondaryEntitiesAndAurasV44(world, pools);
+  refreshInheritanceGearBonusesV4(world, pools);
+  world.keystoneConfig = resolveActiveKeystoneConfigV4(world, pools);
+  sync7Plus8SingleWolfEntityV4(world, pools);
+  computeHeroSummonMultipliersV43(world);
+  if (world.companions.some((u) => u.category === 'Beast' || u.category === 'Undead')) {
+    syncActiveCompanionStatsOnLoadoutChangeV43(world);
+  }
+  return passives;
+}
+
 export function bootstrapSecondaryAndKeystoneWorldV4(
   world: SimBattleWorldV4,
   hasMercenaryRecruited = true,
 ): EvaluatedSecondaryPassiveBonusesV4 {
   const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
-  const passives = evaluateWorldSecondaryPassivesV43(world);
-
-  world.hero.manaRegenPerSec += passives.resonanceManaRegenFlat;
-  computeHeroSummonMultipliersV43(world);
-  world.hero.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
-  world.hero.shield = Math.min(world.hero.maxLife, world.hero.shield + passives.resonanceShieldBonus);
-  if (passives.stage3ConversionEdges.length > 0) {
-    world.hero.stage3Conversions = [...passives.stage3ConversionEdges];
-  }
-  if (passives.pressureMitigationBonus > 0) {
-    world.hero.physDrPct = Math.min(0.50, (world.hero.physDrPct ?? 0) + passives.pressureMitigationBonus);
-  }
-
   if (!world.keystoneConfig) {
     world.keystoneConfig = resolveActiveKeystoneConfigV4(world, pools);
   }
   attachSecondaryInheritanceOnInitV4(world, pools, hasMercenaryRecruited);
-  if (passives.transmutedProcChanceBonus > 0 && world.triggers.length > 0) {
-    const bonus = Math.min(0.25, passives.transmutedProcChanceBonus / 100);
-    world.triggers = world.triggers.map((t) => ({ ...t, baseChance: Math.min(0.95, t.baseChance + bonus) }));
-  }
-  if (passives.unitLifeSurvivalBonus > 0) {
-    const mult = 1 + Math.min(0.35, passives.unitLifeSurvivalBonus / 100);
+  const passives = evaluateWorldSecondaryPassivesV43(world);
+  applyIdempotentResonanceWorldDeltasV44(world, passives, false);
+  computeHeroSummonMultipliersV43(world);
+  if (passives.unitLifeSurvivalBonus > 0 || passives.resonanceDetail.unitLifeBonus > 0) {
+    const mult = (1 + Math.min(0.35, passives.unitLifeSurvivalBonus / 100)) * (1 + passives.resonanceDetail.unitLifeBonus);
     world.companions = world.companions.map((u) => {
       if (u.category !== 'Mercenary') return u;
       const nextMax = Math.round(u.maxLife * mult);
@@ -101,6 +114,14 @@ export function bootstrapSecondaryAndKeystoneWorldV4(
   }
   sync7Plus8SingleWolfEntityV4(world, pools);
   return passives;
+}
+
+export function evaluateWorldPersistentResonanceMultV44(
+  world: SimBattleWorldV4,
+  kind: 'field_hit' | 'field_dot' | 'orbit' | 'hammer' | 'sentry' | 'trap' | 'mine' | 'delayed_sigil',
+): number {
+  const passives = evaluateWorldSecondaryPassivesV43(world);
+  return computePersistentObjectResonancePulseMultV44(passives.resonanceDetail, kind);
 }
 
 export function stepSecondaryFrameHooksV4(
@@ -121,18 +142,32 @@ export function applySecondaryPassivesToActionDraftV43(
   draft: CreateActionParamsV4,
 ): CreateActionParamsV4 {
   const passives = evaluateWorldSecondaryPassivesV43(world);
+  const rd = passives.resonanceDetail;
   let borrowedBoost = 0;
   if (draft.slot === 'Q' && (world.hero.pendingBorrowedResourceQBoost ?? 0) > 0) {
     borrowedBoost = world.hero.pendingBorrowedResourceQBoost ?? 0;
     world.hero.pendingBorrowedResourceQBoost = 0;
     world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 1);
   }
+  const tgt = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);
+  const matchedResInc = computeActionMatchedResonanceIncV44({
+    res: rd,
+    baseKind: draft.baseKind,
+    tags: draft.tags,
+    targetMarkedPrey: Boolean(tgt?.markedPrey),
+    heroLowLife: world.hero.life < world.hero.maxLife * 0.50,
+    targetExecRange: Boolean(tgt && tgt.life < tgt.maxLife * 0.35),
+  });
+  const nextProjCfg = draft.projectileConfig && rd.pierceCountBonus > 0
+    ? { ...draft.projectileConfig, pierce: draft.projectileConfig.pierce + rd.pierceCountBonus }
+    : draft.projectileConfig;
   return {
     ...draft,
-    limitedChainBonus: passives.limitedChainBonus,
+    projectileConfig: nextProjCfg,
+    limitedChainBonus: Math.min(2, passives.limitedChainBonus + rd.limitedChainBonus),
     routeMultiplier:
       draft.routeMultiplier *
-      (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)) *
+      (1 + matchedResInc + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)) *
       (1 + borrowedBoost),
   };
 }

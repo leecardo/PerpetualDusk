@@ -101,7 +101,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         target.sunderedArmor = true;
         if (isPrimaryHit) {
           const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
-          const quakeRaw = (20 + world.build.level * 1.85 + pools.effectiveSlotLevels.Q * 3.2 + computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.14, 120)) * physInc * (1 + pools.effectiveSlotLevels.U * 0.025);
+          const quakeRaw = (20 + world.build.level * 1.85 + pools.effectiveSlotLevels.Q * 3.2 + computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.14, 120)) * physInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.slotCrossSynergyMultipliers.Q;
           applyConvertedSecondaryDamageV43(world, target, quakeRaw, 'phys', world.hero.sourcePenetration);
         }
       }

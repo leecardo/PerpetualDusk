@@ -165,8 +165,8 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
       if (slot === 'P') return `约 ${r0(ctx.spellScalar * g * synP * (1 + 0.02 * u))} 物理伤 + 1骨骸`;
       if (slot === 'Q') {
         return br === 'R'
-          ? `魔像 ${r0(320 * S)}血/${r0(50 * S)}攻 · 集火 ${r0(ctx.spellScalar * 1.45 * g * 1.1 * (1 + 0.025 * u))}`
-          : `盾卫 ${r0(190 * S)}血/${r0(21 * S)}攻 · 法师 ${r0(30 * S)}攻`;
+          ? `魔像 ${r0(320 * S)}血/${r0(50 * S * synQ)}攻 · 集火 ${r0(ctx.spellScalar * 1.45 * g * synQ * 1.1 * (1 + 0.025 * u))}`
+          : `盾卫 ${r0(190 * S)}血/${r0(21 * S * synQ)}攻 · 法师 ${r0(30 * S * synQ)}攻`;
       }
       if (slot === 'T') return `全体亡灵回血 ${r0(65 + 14 * lv + 2 * L)} 点`;
       return `亡灵攻血系数 +${Number((3.5 * lv).toFixed(1))}% · 集火 +${Number((2.5 * lv).toFixed(1))}%`;
@@ -250,7 +250,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     case '5A': {
       const A = (1.14 + 0.025 * u) * (ctx.awakened ? 1.22 : 1);
       if (slot === 'P') {
-        const pulse = r0((40 + 2.55 * L + 6.5 * lv + ctx.spellFlat * 1.0) * ctx.casterIncMult * A);
+        const pulse = r0((40 + 2.55 * L + 6.5 * lv + ctx.spellFlat * 1.0) * ctx.casterIncMult * A * synP);
         return `单锤每0.48秒(12帧) ${pulse} 魔伤（上限${br === 'R' ? 5 : 3}锤）`;
       }
       if (slot === 'Q') return `直伤 ${r0(ctx.spellScalar * 1.45 * g * synQ * A)}${br === 'R' ? '' : ' + 引爆在场祝锤75%余伤'}`;
@@ -276,7 +276,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     case '6A': {
       const B = (1 + 0.03 * u) * (ctx.awakened ? 1.25 : 1);
       if (slot === 'P') {
-        const shot = r0((30 + 1.75 * L + 5.0 * lv + (br === 'R' ? 10 : 0) + ctx.spellFlat * 0.72) * ctx.casterIncMult * B);
+        const shot = r0((30 + 1.75 * L + 5.0 * lv + (br === 'R' ? 10 : 0) + ctx.spellFlat * 0.72) * ctx.casterIncMult * B * synP);
         return br === 'R' ? `地雷单次 ${shot}×4脉冲` : `哨卫单发 ${shot}×10发`;
       }
       if (slot === 'Q') {
@@ -326,7 +326,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     case '8A': {
       const B = (1 + 0.03 * u) * (ctx.awakened ? 1.25 : 1);
       if (slot === 'P' || slot === 'Q') {
-        const pulse = r0(((br === 'R' ? 42 + 1.6 * L + 4.2 * lv : 22 + 0.9 * L + 2.5 * lv) + ctx.spellFlat * 0.65) * ctx.casterIncMult * B);
+        const pulse = r0(((br === 'R' ? 42 + 1.6 * L + 4.2 * lv : 22 + 0.9 * L + 2.5 * lv) + ctx.spellFlat * 0.65) * ctx.casterIncMult * B * (slot === 'P' ? synP : synQ));
         const elemTag = slot === 'P' ? '物理风伤' : '火焰火山伤';
         return `每0.6秒(15帧)脉冲 ${pulse} ${elemTag}（风火交叠×1.18，6秒共10次=${pulse * 10}）`;
       }
@@ -353,7 +353,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
       const S = Math.max(0.65, (0.55 + 0.032 * (L - 1)) * (1 + 0.045 * q + 0.035 * u));
       if (slot === 'P') return '标记目标使兽群奔袭×1.18（固定倍率，加点不提升）';
       if (slot === 'Q') {
-        const wolfAtk = r0(27 * S);
+        const wolfAtk = r0(27 * S * synQ);
         const packHit = r0(wolfAtk * 3 * (1 + 0.03 * u) * 1.3 * 1.18);
         return `单狼 ${r0(155 * S)}血/${wolfAtk}攻 · 3狼标记奔袭约 ${packHit} 物伤`;
       }

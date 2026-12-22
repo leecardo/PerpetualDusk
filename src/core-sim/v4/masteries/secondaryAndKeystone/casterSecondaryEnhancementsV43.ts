@@ -13,7 +13,8 @@ import {
 } from '../../contracts/index.js';
 import { resolveThreeStageConversionV4 } from '../../compiler/conversionStages.js';
 import { computeCastFramesV4 } from '../../foundation/breakpoints.js';
-import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
+import { computeTacticalReplacementHardMultV44, evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
+import { INHERITED_T_SLOT_METAS_V44 } from '../../progression/slotReplacement.js';
 import { createCommittedActionV4, type CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
 import {
@@ -119,7 +120,9 @@ export function commitCasterInheritedTacticV43(params: {
   const { w, id, baseDraft, events, hostMultiplier, slotBaseFrames, decorate } = params;
   if (!CASTER_T_SLOT_INHERITANCE_IDS_V43.has(id)) return false;
   const { level, factor } = resolveCasterInheritanceFactor(w);
-  const totalFrames = computeCastFramesV4(slotBaseFrames, w.hero.globalFcrPct ?? 0);
+  const tacticalHardMult = computeTacticalReplacementHardMultV44(w.build.primaryPoints.T);
+  const canonicalFrames = INHERITED_T_SLOT_METAS_V44[id]?.baseFrames ?? slotBaseFrames;
+  const totalFrames = computeCastFramesV4(canonicalFrames, w.hero.globalFcrPct ?? 0);
   const target = w.enemies.find((e) => e.id === baseDraft.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
   let nativeElement: ElementV4 = 'magic';
 
@@ -134,7 +137,7 @@ export function commitCasterInheritedTacticV43(params: {
         e.ailments.push({
           instanceId: `inh_1b_bipolar_${w.frame}_${w.nextEventSeq++}`,
           element: 'fire',
-          unamplifiedBasePerSec: (16 + w.build.level * 1.2) * factor,
+          unamplifiedBasePerSec: (16 + w.build.level * 1.2) * factor * tacticalHardMult,
           remainingFrames: 100,
           dotMultiplier: 1.2,
         });
@@ -147,20 +150,20 @@ export function commitCasterInheritedTacticV43(params: {
       target.hostResistStrip = Math.max(target.hostResistStrip ?? 0, strip);
       if (target.ailments.length > 0) {
         const extracted = target.ailments[0];
-        const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5);
+        const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5 * tacticalHardMult);
         if (burst > 0) applySecondaryDamageV4(w, target, burst, 'poison', w.hero.sourcePenetration);
       }
       target.ailments.push({
         instanceId: `inh_2b_extract_${w.frame}_${w.nextEventSeq++}`,
         element: 'poison',
-        unamplifiedBasePerSec: (15 + w.build.level * 1.15) * factor,
+        unamplifiedBasePerSec: (15 + w.build.level * 1.15) * factor * tacticalHardMult,
         remainingFrames: 100,
         dotMultiplier: 1.2,
       });
     }
   } else if (id === '3b_inh_gravity') {
     nativeElement = 'magic';
-    const shieldGain = Math.round((45 + w.build.level * 1.8) * factor);
+    const shieldGain = Math.round((45 + w.build.level * 1.8) * factor * tacticalHardMult);
     w.hero.shield = Math.min(Math.round(w.hero.maxLife * 0.5), w.hero.shield + shieldGain);
     if (target) {
       for (const e of w.enemies) {
@@ -182,7 +185,7 @@ export function commitCasterInheritedTacticV43(params: {
     windupFrames: Math.max(2, Math.floor(totalFrames / 2)),
     nativeElement,
     effectiveSkillLevel: level,
-    routeMultiplier: hostMultiplier * (1.22 + 0.12 * factor),
+    routeMultiplier: hostMultiplier * (1.22 + 0.12 * factor) * tacticalHardMult,
     totalSegments: id === '1b_inh_bipolar' ? 2 : 1,
     segmentWeight: id === '1b_inh_bipolar' ? 0.62 : 1.0,
   }, events));

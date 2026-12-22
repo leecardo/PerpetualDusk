@@ -409,6 +409,13 @@ export function runV4HygieneAudit(rootDir = ROOT) {
       enforceZeroLpAndLegacy: false,
       enforceV41Isolation: false,
     })),
+    ...collectFiles(path.join(rootDir, 'scripts/v44'), ['.mjs', '.js']).map((f) => ({
+      abs: f,
+      isTestScript: true,
+      enforceZeroDom: false,
+      enforceZeroLpAndLegacy: false,
+      enforceV41Isolation: false,
+    })),
   ];
 
   const selfScript = path.join(rootDir, 'scripts/check_v4_code_hygiene.mjs');

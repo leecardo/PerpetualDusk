@@ -11,6 +11,7 @@ import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -118,7 +119,8 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     // Branch R on Q hit: discharge shock stacks for non-rootable elemental reaction damage
     if (action.slot === 'Q' && pools.activeBranch === 'R' && curShock > 0) {
-      const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * (1 + pools.effectiveSlotLevels.U * 0.025);
+      const shockResMult = 1 + evaluateWorldSecondaryPassivesV43(world).resonanceDetail.ailmentConsumeInc;
+      const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.slotCrossSynergyMultipliers.Q * shockResMult;
       const dischargeDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, rawDischarge, 'light', world.hero.sourcePenetration, true);
       target.life = Math.max(0, target.life - dischargeDmg);
       target.shockStacks = pools.awakeningUnlocked ? 1 : 0;

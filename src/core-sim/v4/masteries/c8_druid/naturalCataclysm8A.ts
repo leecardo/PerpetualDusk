@@ -16,7 +16,7 @@ import {
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
-import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { evaluateWorldPersistentResonanceMultV44, evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function applyCalderaDetonationSplash(world: SimBattleWorldV4, origin: { x: number; y: number }, rawDmg: number): void {
@@ -103,7 +103,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const baseSlotRoute = slot === 'Q' ? 1.45 : 1.0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || baseSlotRoute) / baseSlotRoute);
       if (isCalderaR && slot === 'Q' && activeFields.length === 1) {
-        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog) * uBoost * routeScale;
+        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog) * uBoost * routeScale * pools.slotCrossSynergyMultipliers.Q * evaluateWorldPersistentResonanceMultV44(world, 'field_hit');
         applyCalderaDetonationSplash(world, target, detDmg);
       }
       const maxGroup = isCalderaR ? 1 : 3;
@@ -113,8 +113,10 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
       const slotLvl = slot === 'Q' ? pools.effectiveSlotLevels.Q : pools.effectiveSlotLevels.P;
       const scaledCore = isCalderaR ? (42 + world.build.level * 1.6 + slotLvl * 4.2) : (22 + world.build.level * 0.9 + slotLvl * 2.5);
-      const baseScalar = (scaledCore + elemFlat * 0.65) * elemInc * routeScale * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost;
-      const periodHaste = Math.min(0.25, Math.max(0, evaluateWorldSecondaryPassivesV43(world).fieldPeriodSpeedBonus));
+      const slotSyn = slot === 'Q' ? pools.slotCrossSynergyMultipliers.Q : pools.slotCrossSynergyMultipliers.P;
+      const baseScalar = (scaledCore + elemFlat * 0.65) * elemInc * routeScale * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost * slotSyn;
+      const secP8 = evaluateWorldSecondaryPassivesV43(world);
+      const periodHaste = Math.min(0.25, Math.max(0, secP8.fieldPeriodSpeedBonus + secP8.resonanceDetail.fieldPeriodSpeedBonus));
       const fieldPeriod = Math.max(8, Math.round(15 * (1 - periodHaste)));
       spawnOrMaintainPersistentObjectV4(
         world.persistentObjects,

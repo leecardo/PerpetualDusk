@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.3 · Hard vs Soft Skill Points, Effective Cap 40 & Three-Slope Growth G(slvl_eff)
- * 100% hard-point gating for unlocks, branches, awakenings, inheritance tiers, and keystone gates.
+ * PerpetualDusk V4.4 · Hard vs Soft Skill Points, Effective Cap 40, Three-Slope Growth G(slvl_eff),
+ * P <-> Q 5/10/15 Hard-Point Cross-Synergy & Cross-Class T-Slot Dual-Source Formulas (`V4.4-M01`)
  */
 
 import type { CharacterBuildSpecV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -19,6 +19,9 @@ export interface EvaluatedSkillPoolsV4 {
   readonly slotUnlocked: Readonly<Record<PrimarySlotIdV4, boolean>>;
   readonly effectiveSlotLevels: Readonly<Record<PrimarySlotIdV4, number>>;
   readonly slotGrowthMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
+  /** P <-> Q manual hard-point cross-synergy (+3% / +6% / +9% at 5 / 10 / 15 opposite hard points) */
+  readonly slotCrossSynergyInc: Readonly<{ P: number; Q: number }>;
+  readonly slotCrossSynergyMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
   readonly branchUnlocked: boolean;
   readonly activeBranch: 'none' | 'L' | 'R';
   readonly awakeningUnlocked: boolean;
@@ -49,6 +52,46 @@ export function computeLimitedPQCrossSynergyIncV4(oppositeSlotHardPoints: number
   return Math.floor(capped / 5) * 0.03;
 }
 
+export function computeSlotCrossSynergyMultiplierV44(
+  build: CharacterBuildSpecV4,
+  slot: PrimarySlotIdV4 | string,
+): number {
+  const hP = Math.max(0, Math.floor(build.primaryPoints.P));
+  const hQ = Math.max(0, Math.floor(build.primaryPoints.Q));
+  const totalPri = hP + hQ + Math.max(0, Math.floor(build.primaryPoints.T)) + Math.max(0, Math.floor(build.primaryPoints.U));
+  if (slot === 'P' && totalPri >= V4_POINT_BUDGET.slotUnlockHardPoints.P) {
+    return Number((1 + computeLimitedPQCrossSynergyIncV4(hQ)).toFixed(4));
+  }
+  if (slot === 'Q' && totalPri >= V4_POINT_BUDGET.slotUnlockHardPoints.Q) {
+    return Number((1 + computeLimitedPQCrossSynergyIncV4(hP)).toFixed(4));
+  }
+  return 1;
+}
+
+export function computeTacticalReplacementHardMultV44(primaryHardT: number): number {
+  const hardT = Math.max(0, Math.min(V4_POINT_BUDGET.slotCaps.T, Math.floor(primaryHardT || 0)));
+  return Number((1 + 0.02 * hardT).toFixed(4));
+}
+
+export function computeTacticalReplacementHardCdrV44(primaryHardT: number): number {
+  const hardT = Math.max(0, Math.floor(primaryHardT || 0));
+  if (hardT >= 15) return 0.20;
+  if (hardT >= 10) return 0.15;
+  if (hardT >= 5) return 0.08;
+  return 0;
+}
+
+export function computeReplacementFinalCooldownFramesV44(
+  replacementBaseCooldownFrames: number,
+  secondaryCdr: number,
+  primaryHardT: number,
+): number {
+  if (replacementBaseCooldownFrames <= 0) return 0;
+  const secCdr = Math.min(0.25, Math.max(0, secondaryCdr || 0));
+  const tacCdr = computeTacticalReplacementHardCdrV44(primaryHardT);
+  return Math.max(40, Math.round(replacementBaseCooldownFrames * (1 - secCdr) * (1 - tacCdr)));
+}
+
 function resolveInheritanceTierFromHardPoints(hardInh: number): 0 | 1 | 5 | 10 | 15 {
   if (hardInh >= 15) return 15;
   if (hardInh >= 10) return 10;
@@ -65,6 +108,8 @@ function computePrimarySlotPools(
   readonly slotUnlocked: Readonly<Record<PrimarySlotIdV4, boolean>>;
   readonly effectiveSlotLevels: Readonly<Record<PrimarySlotIdV4, number>>;
   readonly slotGrowthMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
+  readonly slotCrossSynergyInc: Readonly<{ P: number; Q: number }>;
+  readonly slotCrossSynergyMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
 } {
   const hP = Math.max(0, Math.floor(build.primaryPoints.P));
   const hQ = Math.max(0, Math.floor(build.primaryPoints.Q));
@@ -96,7 +141,21 @@ function computePrimarySlotPools(
       slotGrowthMultipliers[s] = skillLevelGrowthMultiplierV4(eff);
     }
   }
-  return { totalPrimaryHard, slotUnlocked, effectiveSlotLevels, slotGrowthMultipliers };
+  const synP = slotUnlocked.P ? computeLimitedPQCrossSynergyIncV4(hQ) : 0;
+  const synQ = slotUnlocked.Q ? computeLimitedPQCrossSynergyIncV4(hP) : 0;
+  return {
+    totalPrimaryHard,
+    slotUnlocked,
+    effectiveSlotLevels,
+    slotGrowthMultipliers,
+    slotCrossSynergyInc: { P: synP, Q: synQ },
+    slotCrossSynergyMultipliers: {
+      P: Number((1 + synP).toFixed(4)),
+      Q: Number((1 + synQ).toFixed(4)),
+      T: 1,
+      U: 1,
+    },
+  };
 }
 
 export function evaluateSkillPoolsV4(
@@ -140,6 +199,8 @@ export function evaluateSkillPoolsV4(
     slotUnlocked: pri.slotUnlocked,
     effectiveSlotLevels: pri.effectiveSlotLevels,
     slotGrowthMultipliers: pri.slotGrowthMultipliers,
+    slotCrossSynergyInc: pri.slotCrossSynergyInc,
+    slotCrossSynergyMultipliers: pri.slotCrossSynergyMultipliers,
     branchUnlocked,
     activeBranch: branchUnlocked ? build.branchChoice : 'none',
     awakeningUnlocked,
