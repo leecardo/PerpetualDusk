@@ -35,6 +35,7 @@ import {
   missingRequirementsZhV41,
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
+import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { switchMainTab } from './eventRouter';
 import { renderAll, showToast } from './hudAndViewsController';
 import {
@@ -1008,6 +1009,9 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
       };
+      const drainWavesIfPending = async () => {
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+      };
 
       const pageButton = target.closest('[data-v41-page]');
       if (pageButton) {
@@ -1165,16 +1169,24 @@ export function bindV41MainInventoryEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uids = [...uiState.multiSelectedUids];
         if (uids.length > 0) {
+          await drainWavesIfPending();
           if (uiState.rightPane === 'stash') {
+            let moved = 0;
             for (const uid of uids) {
-              await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+              const r = await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+              if (r.ok) moved += 1;
             }
-            showToast(`已从共享仓库取回 ${uids.length} 件装备！`, 'gold');
+            showToast(moved > 0 ? `已从共享仓库取回 ${moved} 件装备！` : translateV41ErrorCodeZh('BAG_CAPACITY_FULL'), moved > 0 ? 'gold' : 'warn');
           } else {
-            await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: uids });
-            showToast(`已将 ${uids.length} 件勾选装备存入共享仓库！`, 'gold');
+            const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: uids });
+            if (res.ok) {
+              showToast(`已将 ${uids.length} 件勾选装备存入共享仓库！`, 'gold');
+              uiState.multiSelectedUids.clear();
+            } else {
+              showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
+            }
           }
-          uiState.multiSelectedUids.clear();
+          if (uiState.rightPane === 'stash') uiState.multiSelectedUids.clear();
         }
         finish();
         return;
@@ -1253,12 +1265,13 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnQuickDepositAll') || target.closest('#btnQuickDepositAllMobile')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
         const autoSort = (document.getElementById('chkAutoSortOnDeposit') as HTMLInputElement | null)?.checked ?? true;
         if (res.ok && autoSort) {
           await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });
         }
-        showToast(res.ok ? '已将背包内未锁定装备全部存入共享仓库！' : '入库未完成：仓库最多500件，或背包内没有未锁定装备', 'gold');
+        showToast(res.ok ? '已将背包内未锁定装备全部存入共享仓库！' : '入库未完成：仓库最多500件，或背包内没有未锁定装备', res.ok ? 'gold' : 'warn');
         finish();
         return;
       }
@@ -1400,7 +1413,13 @@ export function bindV41MainInventoryEvents(): void {
       if (depOne) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = depOne.getAttribute('data-v41-deposit-one') || '';
-        await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: [uid] });
+        await drainWavesIfPending();
+        const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: [uid] });
+        if (!res.ok) {
+          showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
+        } else {
+          showToast('已存入共享仓库！', 'gold');
+        }
         finish();
         return;
       }
@@ -1408,9 +1427,15 @@ export function bindV41MainInventoryEvents(): void {
       if (wdOne) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wdOne.getAttribute('data-v41-withdraw-one') || '';
+        await drainWavesIfPending();
         const res = await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
-        if (!res.ok && res.errorCode === 'BAG_CAPACITY_FULL') {
-          showToast(`随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先清理随身背包后再从仓库取出！`, 'warn');
+        if (!res.ok) {
+          showToast(
+            res.errorCode === 'BAG_CAPACITY_FULL'
+              ? `随身背包已满 (${BAG_CAPACITY_V41}/${BAG_CAPACITY_V41})，请先清理随身背包后再从仓库取出！`
+              : translateV41ErrorCodeZh(res.errorCode),
+            'warn',
+          );
         }
         finish();
         return;

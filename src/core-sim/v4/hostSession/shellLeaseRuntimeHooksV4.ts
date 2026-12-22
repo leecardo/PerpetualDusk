@@ -42,10 +42,26 @@ let _settlementQueue: Promise<void> = Promise.resolve();
 let _pendingSettlements = 0;
 let _lastSettlementError: string | null = null;
 let _preDrainFlushHooks: Array<() => void> | undefined;
+let _pendingPreDrainChecks: Array<() => boolean> | undefined;
 
 export function registerPreDrainFlushHookV43(fn: () => void): void {
   _preDrainFlushHooks ??= [];
   if (!_preDrainFlushHooks.includes(fn)) _preDrainFlushHooks.push(fn);
+}
+
+export function registerPendingPreDrainCheckV43(fn: () => boolean): void {
+  _pendingPreDrainChecks ??= [];
+  if (!_pendingPreDrainChecks.includes(fn)) _pendingPreDrainChecks.push(fn);
+}
+
+export function hasPendingV41SettlementsV4(): boolean {
+  if (_pendingSettlements > 0) return true;
+  if (_pendingPreDrainChecks) {
+    for (const check of _pendingPreDrainChecks) {
+      if (check()) return true;
+    }
+  }
+  return false;
 }
 
 export function runPreDrainFlushHooksV43(): void {

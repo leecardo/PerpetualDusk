@@ -287,7 +287,18 @@ export class V41LiveSession {
     this.session = { ...this.session, inventory: [...this.session.inventory, item] };
   }
 
-  public async reloadFromGateway(): Promise<{ readonly ok: boolean; readonly errorCode?: string }> {
+  public reloadFromGateway(): Promise<{ readonly ok: boolean; readonly errorCode?: string }> {
+    this.pendingWriteCount += 1;
+    const run = this.writes
+      .then(() => this.reloadFromGatewayNow())
+      .finally(() => {
+        this.pendingWriteCount = Math.max(0, this.pendingWriteCount - 1);
+      });
+    this.writes = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async reloadFromGatewayNow(): Promise<{ readonly ok: boolean; readonly errorCode?: string }> {
     if (!this.gateway) return { ok: false, errorCode: 'NO_PERSISTENCE_GATEWAY' };
     const loaded = await this.gateway.loadEnvelope(this.session.accountId, this.session.domain, this.session.slotId);
     if (loaded.status !== 'OK' || !loaded.envelope) {

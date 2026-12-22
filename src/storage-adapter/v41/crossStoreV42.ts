@@ -4,8 +4,12 @@ import type { IStorageAdapter, RollingBufferBundle } from '../types.js';
 import { evaluateDualBankCasCommitV41, evaluateDualBankLoadV41, sealEnvelopeV41 } from './casProtocolV41.js';
 import {
   computeCachedStashSha256V43,
+  EMPTY_STASH_V43,
+  evaluateDomainVaultLoadV43,
   extractTargetStashFromDraftV43,
   formatDomainVaultKeyV43,
+  hasNonEnumerableStashHintV43,
+  isPreSlimmedVaultPointerDraftV43,
   planDomainVaultDualBankUpdateV43,
   stripInlineStashToSlimDraftV43,
 } from './domainVaultV43.js';
@@ -84,6 +88,11 @@ export function applyIntentV42(records: Map<string, DualBankSlotRecordV41>, inte
     if (!vPlan.ok) throw new Error(vPlan.errorCode ?? '共享仓库状态异常');
     vaultChanged = vPlan.vaultChanged;
     vaultNextRec = vPlan.nextVaultRecord;
+  } else if (norm.itemsSha256 !== null) {
+    const curVault = evaluateDomainVaultLoadV43(records.get(vKey) ?? null, receipt);
+    if (curVault.status !== 'OK' || !curVault.vault || curVault.vault.itemsSha256 !== norm.itemsSha256) {
+      throw new Error('共享仓库指针已变化或损坏');
+    }
   }
   if (!valid()) throw new Error('租约失效或宿主版本已变化');
   const result: TransactionReceiptV42 = { ...receipt, status: publish ? 'committed' : 'pending' };
@@ -129,10 +138,19 @@ export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41St
   let slimNext = next;
   let vaultStash: readonly EquipmentInstanceV41[] | undefined;
   if (next && !archive) {
-    const targetStash = extractTargetStashFromDraftV43(next);
-    const split = stripInlineStashToSlimDraftV43(next, targetStash);
-    slimNext = sealEnvelopeV41(split.slimDraft);
-    vaultStash = targetStash;
+    if (hasNonEnumerableStashHintV43(next) || next.stash !== undefined) {
+      const targetStash = extractTargetStashFromDraftV43(next);
+      const split = stripInlineStashToSlimDraftV43(next, targetStash);
+      slimNext = sealEnvelopeV41(split.slimDraft);
+      vaultStash = targetStash;
+    } else if (isPreSlimmedVaultPointerDraftV43(next)) {
+      // Pre-slimmed fast-path envelope (e.g. non-stash combat wave): keep vaultSha256 intact and omit vaultStash!
+      slimNext = sealEnvelopeV41(next);
+      vaultStash = undefined;
+    } else {
+      slimNext = sealEnvelopeV41(next);
+      vaultStash = EMPTY_STASH_V43;
+    }
   }
   const { accountId, domain, slotId } = slimNext ?? { accountId: 'local_pioneer', domain: 'normal' as const, slotId: 'v41_normal_slot_1' };
   const intent: CrossIntentV42 = {

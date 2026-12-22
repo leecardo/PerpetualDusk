@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.3 (v4.3.0.18) · Isolated Domain Shared Vault (`vault43:${accountId}:${domain}:shared`)
+ * PerpetualDusk V4.3 (v4.3.0.19) · Isolated Domain Shared Vault (`vault43:${accountId}:${domain}:shared`)
  * Splits the 500-item shared stash out of per-character `pd:v41:` banks into a single domain-scoped
  * Dual-Bank CAS vault with SHA-256 verification and reference-preserving deserialization cache.
  */
@@ -38,7 +38,7 @@ export interface DomainVaultEnvelopeV43 {
 
 export type DomainVaultDraftV43 = Omit<DomainVaultEnvelopeV43, 'payloadSha256'>;
 
-const EMPTY_STASH_V43: readonly EquipmentInstanceV41[] = Object.freeze([]);
+export const EMPTY_STASH_V43: readonly EquipmentInstanceV41[] = Object.freeze([]);
 let _emptyStashSha256: string | undefined;
 function getEmptyStashSha256(): string {
   _emptyStashSha256 ??= sha256CanonicalV4(EMPTY_STASH_V43);
@@ -177,6 +177,21 @@ export function evaluateDomainVaultLoadV43(
     return { status: 'OK', vault: activeCheck.vault };
   }
   return { status: 'READONLY_RECOVERY', vault: null, errorCode: activeCheck.errorCode };
+}
+
+export function hasNonEnumerableStashHintV43(env: object): boolean {
+  return HYDRATED_STASH_WEAK_MAP.has(env);
+}
+
+export function isPreSlimmedVaultPointerDraftV43(
+  draft: ChronicleEnvelopeDraftV41 | ChronicleSaveEnvelopeV41,
+): boolean {
+  return (
+    !HYDRATED_STASH_WEAK_MAP.has(draft) &&
+    draft.stash === undefined &&
+    typeof draft.vaultSha256 === 'string' &&
+    draft.vaultSha256.length === 64
+  );
 }
 
 export function extractTargetStashFromDraftV43(
@@ -343,13 +358,21 @@ export function evaluateVaultAwareCasCommitOnRecordsV43(
     !options.forceRepairCorruptedVaultOnImport &&
     options.expectedRev === 0 &&
     (!slotRecord || (!slotRecord.bankA && !slotRecord.bankB)) &&
-    (!nextDraft.stash || nextDraft.stash.length === 0);
+    (!nextDraft.stash || nextDraft.stash.length === 0) &&
+    nextDraft.vaultSha256 === undefined;
   const existingForFresh = isFreshSlotCreate ? evaluateDomainVaultLoadV43(vaultRecord, coord) : null;
   const effectiveDraft =
     existingForFresh?.status === 'OK' && existingForFresh.vault && existingForFresh.vault.stash.length > 0
       ? { ...nextDraft, stash: existingForFresh.vault.stash }
       : nextDraft;
-  const { slimDraft, targetStash, itemsSha256 } = stripInlineStashToSlimDraftV43(effectiveDraft);
+  let preSlimStashOverride: readonly EquipmentInstanceV41[] | undefined;
+  if (isPreSlimmedVaultPointerDraftV43(effectiveDraft)) {
+    const curV = evaluateDomainVaultLoadV43(vaultRecord, coord);
+    if (curV.status === 'OK' && curV.vault && curV.vault.itemsSha256 === effectiveDraft.vaultSha256) {
+      preSlimStashOverride = curV.vault.stash;
+    }
+  }
+  const { slimDraft, targetStash, itemsSha256 } = stripInlineStashToSlimDraftV43(effectiveDraft, preSlimStashOverride);
   const vaultPlan = planDomainVaultDualBankUpdateV43(
     vaultRecord,
     coord,

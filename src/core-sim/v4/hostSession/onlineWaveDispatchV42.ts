@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.2 / V4.3 (v4.3.0.18) · Online Wave Cross-Store Dispatch & Coalesced Checkpoint Helpers
+ * PerpetualDusk V4.2 / V4.3 (v4.3.0.19) · Online Wave Cross-Store Dispatch & Coalesced Checkpoint Helpers
  * Pure Zero-DOM lightweight delegation keeping `shellLiveCombatDriverV4.ts` well below 24 KB.
  */
 
@@ -129,6 +129,14 @@ function handleFailedOnlineWaveCommitV42(
   throw new Error(errorCode ?? 'ONLINE_WAVE_XSTORE_FAILED');
 }
 
+function isRetryableConcurrentWaveErrorV43(msg: string): boolean {
+  return (
+    msg.includes('目标角色或版本已变化') ||
+    msg.includes('宿主版本已变化') ||
+    msg.includes('共享仓库指针已变化')
+  );
+}
+
 async function commitOnlineWaveWithSelfHealV43(params: {
   readonly chronicle: any;
   readonly v41: any;
@@ -143,25 +151,46 @@ async function commitOnlineWaveWithSelfHealV43(params: {
   const { chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid } = params;
   const attemptOnce = async () => {
     const before = v41.getSession();
-    const res = await commitOnlineWaveCrossStoreV42({
-      cr: chronicle,
-      v41,
-      adapter: v41Adapter,
-      plan,
-      rollFromEnvelopeRng,
-      lootFilter: readActiveLootFilterV41(),
-      sampleTicks,
-      mercenary,
-      runOrBatchId: nextOnlineWaveBatchIdV43(String(sl.slotId || 'slot_1')),
-      sequence: before.claimWatermark + 1,
-      valid: leaseValid,
-    });
-    return { before, res };
+    try {
+      const res = await commitOnlineWaveCrossStoreV42({
+        cr: chronicle,
+        v41,
+        adapter: v41Adapter,
+        plan,
+        rollFromEnvelopeRng,
+        lootFilter: readActiveLootFilterV41(),
+        sampleTicks,
+        mercenary,
+        runOrBatchId: nextOnlineWaveBatchIdV43(String(sl.slotId || 'slot_1')),
+        sequence: before.claimWatermark + 1,
+        valid: leaseValid,
+      });
+      return { before, res };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      if (isRetryableConcurrentWaveErrorV43(msg)) {
+        return {
+          before,
+          res: {
+            ok: false,
+            idempotentReplay: false,
+            errorCode: 'CONCURRENT_SLOT_REV_CHANGED',
+            prevWorldEventPct: 0,
+          },
+        };
+      }
+      throw err;
+    }
   };
 
   const first = await attemptOnce();
   if (first.res.ok) return first;
-  if ((first.res.errorCode === 'HOST_VERSION_MISMATCH' || first.res.errorCode === 'TX_PAYLOAD_CONFLICT') && leaseValid()) {
+  if (
+    (first.res.errorCode === 'HOST_VERSION_MISMATCH' ||
+      first.res.errorCode === 'TX_PAYLOAD_CONFLICT' ||
+      first.res.errorCode === 'CONCURRENT_SLOT_REV_CHANGED') &&
+    leaseValid()
+  ) {
     await resyncHostBufferPointersIfValidV43(chronicle, leaseValid);
     await v41.reloadFromGateway();
     return attemptOnce();

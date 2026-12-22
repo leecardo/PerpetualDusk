@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.3 (v4.3.0.18) · Pure Zero-DOM Same-Frame Online Wave Persistence Coalescer
+ * PerpetualDusk V4.3 (v4.3.0.19) · Pure Zero-DOM Same-Frame Online Wave Persistence Coalescer
  * Coalesces multi-tick wave clears occurring within the same animation frame / synchronous tick burst
  * via an injected microtask scheduler (zero lingering wall-clock timers that could race user UI commits),
  * while flushing immediately on Boss/final waves, Worldstone Ember drops, near-full stash/bag,
@@ -8,7 +8,7 @@
 
 import { STASH_CAPACITY_V41 } from '../itemization/index.js';
 import type { SingleWaveSettlementPlanV42 } from './onlineWaveSettlementV42.js';
-import { registerPreDrainFlushHookV43 } from './shellLeaseRuntimeHooksV4.js';
+import { registerPendingPreDrainCheckV43, registerPreDrainFlushHookV43 } from './shellLeaseRuntimeHooksV4.js';
 
 export type WaveFlushCancelFnV43 = () => void;
 export type WaveFlushSchedulerFnV43 = (flushNow: () => void, delayMs: number) => WaveFlushCancelFnV43;
@@ -19,6 +19,10 @@ const COALESCE_MICROTASK_DELAY_MS_V43 = 0;
 let _scheduler: WaveFlushSchedulerFnV43 | null = null;
 let _cancelScheduledFlush: WaveFlushCancelFnV43 | null = null;
 const _queuedFlushes: Array<() => void> = [];
+
+function hasQueuedWaveFlushesV43(): boolean {
+  return _queuedFlushes.length > 0;
+}
 
 export function bindOnlineWaveFlushSchedulerV43(scheduler: WaveFlushSchedulerFnV43 | null): void {
   if (_cancelScheduledFlush) {
@@ -70,6 +74,7 @@ export function scheduleOrFlushOnlineWaveTaskV43(
     return;
   }
   registerPreDrainFlushHookV43(flushCoalescedOnlineWavesNowV43);
+  registerPendingPreDrainCheckV43(hasQueuedWaveFlushesV43);
   _queuedFlushes.push(enqueueNow);
   if (_queuedFlushes.length >= MAX_COALESCED_TRASH_WAVES_V43) {
     flushCoalescedOnlineWavesNowV43();
