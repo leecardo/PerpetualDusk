@@ -52,8 +52,8 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterRare" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
-          <div className="font-semibold text-yellow-200">自动分解低词缀过渡亮金黄装（化为铁匠碎块）</div>
-          <div className="text-[11px] text-stone-400">仅分解少于 4 词缀的黄装；保留全技能、★T0 装备。背包已满时，其他掉落转入仓库。</div>
+          <div className="font-semibold text-yellow-200">自动分解中低阶过渡亮金黄装（仅留高阶极品4词）</div>
+          <div className="text-[11px] text-stone-400">自动分解 3 词缀及普通 4 词缀黄装；仅保护高阶 4 词极品（≥3 条 T1，或 ≥2 条 T1 且全词 T2+）、+技能与 ★T0 装备。背包已满时，保留掉落转入仓库。</div>
         </div>
       </label>
     </div>

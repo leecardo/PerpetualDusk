@@ -77,7 +77,7 @@ function verifyFourSourceVersionAndChangelog() {
   }
 
   const cl = read('CHANGELOG.md');
-  for (let i = 0; i <= 13; i++) {
+  for (let i = 0; i <= 16; i++) {
     assert.ok(cl.includes(`[v4.3.0.${i}]`), `CHANGELOG.md must document v4.3.0.${i}`);
   }
 }

@@ -1,3 +1,27 @@
+## [v4.3.0.16] - 2026-12-22（V4.3 RC 实机反馈补丁分片 .16：4词缀黄装减量与极品免拆、武器/防具/首饰 38/44/18 部位重平衡、暗金硬核稀有度 -70% & 400 软保底与离线满 500 件自动封口防循环刷满版）
+
+- **4 词缀亮金黄装减量与高阶极品免拆保护收紧**：
+  - `lootPipelineV41.ts` 将非图鉴黄装基础切分线由 `0.32 / 0.18` 下调至 `0.22 / 0.14`，并将黄装 4 词缀比例由固定 `50%` 改为按难度阶梯开放（普通 `16%`、噩梦 `20%`、地狱 `24%`、苦痛 `28%`）。
+  - `stashAndCombatIntentsV41.ts`（`isSalvageProtectedV41`）与 `SystemModalsAndBanners.tsx` 收紧自动分解保护：开启黄装分解后，普通 4 词缀黄装自动拆解为粉尘与铁匠碎块，仅自动保护高阶 4 词极品（`≥3` 条 `T1`，或 `≥2` 条 `T1` 且全词 `T2+`）、`+技能` 词缀与 `★T0` 装备。
+- **非图鉴底材部位权重重平衡（手部 `38%` / 五槽防具 `44%` / 三槽首饰 `18%`）**：
+  - `lootPipelineV41.ts`（`BASE_CATEGORY_SLOT_WEIGHT_V43`）对 30 类底材引入装备槽位归一化权重：16 类武器合占 `26.0%`、盾牌与法器/箭袋合占 `12.0%`（手部合计 `38.0%`），头/胸/手/腰/鞋五槽防具合占 `44.0%`（每槽均约 `8.8%`），双戒指 `12.0%` + 项链 `6.0%`（首饰合计 `18.0%`），同时完整保留特定区域 `preferCategories` 定向倾斜。
+- **硬核暗金稀有度方案（整体产出下调约 `70%`、软保底拉长至 `400`、高阶追梦分层）**：
+  - `UNIQUE_SOFT_PITY_CAP_V41` 由 `200` 拉长至 `400`；引入独立边际递减暗金有效 MF 曲线 `uSample` 并收敛四难度基础暗金率，修复路点小怪波（第 1～4 波）全额继承首领 `uniqueSetMult` 的漏洞（小怪波仅保留 `15%` 暗金区域加成，首领第 5 波全额生效），并为高阶追梦暗金（`minAreaLevel >= 72` / 底材 `reqLevel >= 64` / 苦痛专属）增设 `0.45x` 稀有权重（地狱首领小站 `MF=200%` 挂机稳定在约 `12~15` 分钟 1 件暗金）。
+- **离线挂机仓库满 500 件自动封口终止（彻底根治清理仓库后后台反复刷满）**：
+  - `offlineClaimV42.ts`（`maybeSealTerminalOfflineStopV43`）、`v41OfflineClaimCoordinatorV4.ts` 与 `offlineLiveRuntimeV42.ts` 在离线挂机因 `STASH_CAPACITY_FULL`（共享仓库达 `500/500`）停止时，立即通过跨库事务执行 `commitOfflineAbortSealV43` 将本次离线计划封口完成（`done = batches`、`unclaimedOfflineSeconds = 0`），彻底杜绝玩家分解清理 400 件装备后被 `kickPendingOfflineIfIdleV43` 后台静默续跑再次刷满仓库；新增门禁 `scripts/v43/test_v43_16_loot_rebalance_and_offline_stash_stop.mjs`。
+
+## [v4.3.0.15] - 2026-12-22（V4.3 RC 实机反馈补丁分片 .15：篝火先驱名册跨重载 slotId 撞车根治与老档无损自愈、圣典 Wiki 全章节深度重构与公式校准版）
+
+- **篝火页「先驱名册」多选/连带误删根因修复与存量撞车存档无损自愈**：
+  - 修复 `shellRuntimeFacadeV4.ts` 刷新重载后 `_slotSeq` 重置导致新建角色生成重复 `slotId` 的根因，新增 `slotIdentityRepairV43.ts` 在读档与挂载时自动检测并无损拆分重复 `slotId` / `_v41SlotId`，篝火名册预览与删除交互改为严格按唯一行下标单选锁定。
+- **游戏内「圣典（Wiki）」深度重构与全专精公式校准**：
+  - 新增 `v43CodexCombatAndMasteryWiki.ts` 全面重写四大核心机制章节（四维属性按武器/施法载体真实收益表、FCR/IAS/Deploy 三轨帧率速查、护甲/抗性/格挡/闪避/双盾五层防御与熊德 vs 圣骑对比、副专精共鸣/转化/传承/基石及 `Lv.40` 预览），同步校准 `masteryNumbers.ts`、`masteryCopy.ts`、`skillPointBreakdownV43.ts` 并接入全文检索；新增门禁 `scripts/v43/test_v43_15_campfire_roster_and_codex_wiki.mjs`。
+
+## [v4.3.0.14] - 2026-12-22（V4.3 RC 实机反馈补丁分片 .14：法系跨职副专精机制增强与法系转物理双路线实装版）
+
+- **法系主修跨职副专精专属机制增强与「法系转物理」构筑路线**：
+  - 新增 `casterSecondaryEnhancementsV43.ts` 实装法系跨选物理/异职副系的共鸣、传承与基石协同增强，并开通法系主修转物理直击/物理投射与召唤协同路线，通过 1080 场全职业无作弊平衡矩阵与 300 卡门禁验证；新增门禁 `scripts/v43/test_v43_14_caster_secondary_and_to_phys.mjs`。
+
 ## [v4.3.0.13] - 2026-12-21（V4.3 RC 实机反馈补丁分片 .13：档位突破高水位单次提醒防刷屏、篝火建角原子切换零回退旧档与 8A 元素德物理风+地火重构版）
 
 - **右下角档位突破弹窗高水位去重与战时临时 Buff 剥离（修复重复刷屏提醒）**：

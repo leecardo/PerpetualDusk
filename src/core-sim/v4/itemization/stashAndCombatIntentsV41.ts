@@ -134,7 +134,7 @@ export function isSalvageProtectedV41(item: EquipmentInstanceV41): boolean {
   if (item.locked || item.sockets.some((s) => s.kind !== 'empty')) return true;
   if (item.isNaturalT0 || isValuableRunewordBaseV41(item)) return true;
   if (item.rarity === 'magic' && item.sockets.length >= 4) return true;
-  if (item.affixes.some((a) => (a.payload.allPrimarySkills ?? 0) > 0)) return true;
+  if (item.affixes.some((a) => (a.payload.allPrimarySkills ?? 0) > 0 || Boolean(a.payload.classPrimarySkills))) return true;
   if (
     item.rarity === 'unique' ||
     item.rarity === 'set' ||
@@ -144,7 +144,10 @@ export function isSalvageProtectedV41(item: EquipmentInstanceV41): boolean {
   ) {
     return true;
   }
-  return item.rarity === 'rare' && item.affixes.length >= 4;
+  if (item.rarity !== 'rare' || item.affixes.length < 4) return false;
+  const topT1Count = item.affixes.filter((a) => a.tier >= 5).length;
+  const highT2PlusCount = item.affixes.filter((a) => a.tier >= 4).length;
+  return topT1Count >= 3 || (topT1Count >= 2 && highT2PlusCount >= 4);
 }
 
 export function applyBuyVendorBaseIntentV41(
@@ -246,7 +249,7 @@ function shouldAutoSalvageDroppedItem(item: EquipmentInstanceV41, flt?: WaveLoot
     return Boolean(flt.salvageWhite && (item.sockets.length !== 1 || flt.salvageOneSocketWhite !== false));
   }
   if (item.rarity === 'magic') return Boolean(flt.salvageMagic);
-  if (item.rarity === 'rare') return Boolean(flt.salvageRare && item.affixes.length < 4);
+  if (item.rarity === 'rare') return Boolean(flt.salvageRare);
   return false;
 }
 

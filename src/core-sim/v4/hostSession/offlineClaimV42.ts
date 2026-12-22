@@ -1,4 +1,4 @@
-/** V4.2.0.12 / V4.3.0.0 · Resume only persisted origins; adaptive batching drains full 72h cap without deadlocking live combat. */
+/** V4.2.0.12 / V4.3.0.16 · Resume only persisted origins; adaptive batching drains full 72h cap without deadlocking live combat. */
 import type { V41LiveSession } from '../itemization/sessionV41.js';
 import type { IV41StorageAdapter } from '../../../storage-adapter/v41/typesV41.js';
 import {
@@ -7,14 +7,48 @@ import {
   commitOfflineWaveBatchV42,
   commitOfflineWaveV42,
 } from './offlineTransactionV42.js';
-import type { EconomyHostHandleV42 } from './materialCrossStoreTxV42.js';
+import type { EconomyHostHandleV42, EconomyTxBaseContextV42 } from './materialCrossStoreTxV42.js';
 import type { OfflineSettlementReceiptV41 } from './v41OfflineClaimCoordinatorV4.js';
 
 export interface ResumeOfflineClaimOptionsV43 {
   readonly adaptiveFullDrain?: boolean;
+  readonly sealOnStashFull?: boolean;
 }
 
 const TRANSIENT_TX_CONFLICT_RE = /HOST_VERSION_MISMATCH|目标角色或版本已变化|宿主版本已变化|宿主存档版本不一致|EXPECTED_REV_MISMATCH|STALE_REV/;
+const UNRECOVERABLE_OFFLINE_PLAN_RE = /INVALID_OFFLINE|OFFLINE_PREFIX_CONFLICT|OFFLINE_RNG_PREFIX_CONFLICT|CHARACTER_IDENTITY|两库槽位/;
+
+async function maybeSealTerminalOfflineStopV43(params: {
+  readonly txCtx: EconomyTxBaseContextV42;
+  readonly v41: V41LiveSession;
+  readonly waves: number;
+  readonly msg: string;
+  readonly stopReason: OfflineSettlementReceiptV41['stopReason'];
+  readonly fullDrain: boolean;
+  readonly sealOnStashFull: boolean;
+  readonly valid: () => boolean;
+}): Promise<{ readonly stopReason: OfflineSettlementReceiptV41['stopReason']; readonly errorCode?: string }> {
+  const { txCtx, v41, waves, msg, stopReason, fullDrain, sealOnStashFull, valid } = params;
+  if (stopReason === 'stash_full' && sealOnStashFull && valid()) {
+    try {
+      await commitOfflineAbortSealV43({ ...txCtx, sequence: waves + 3000000 }, 'STASH_CAPACITY_FULL');
+      await v41.reloadFromGateway();
+    } catch {
+      // Fallback seal in offlineLiveRuntimeV42 handles transient contention
+    }
+    return { stopReason: 'stash_full', errorCode: msg };
+  }
+  if (fullDrain && stopReason === 'storage_error' && UNRECOVERABLE_OFFLINE_PLAN_RE.test(msg) && valid()) {
+    try {
+      await commitOfflineAbortSealV43({ ...txCtx, sequence: waves + 2000000 }, msg);
+      await v41.reloadFromGateway();
+      return { stopReason: 'completed', errorCode: undefined };
+    } catch {
+      // Keep storage_error if seal cannot run
+    }
+  }
+  return { stopReason, errorCode: msg };
+}
 
 export async function resumeOfflineClaimV42(
   cr: EconomyHostHandleV42,
@@ -47,7 +81,7 @@ export async function resumeOfflineClaimV42(
     }
     const remPlanSec = Math.max(0, plan.seconds - (plan.elapsed ?? 0));
     const useChunk = fullDrain && (plan.waves ?? 0) >= 4 && remPlanSec > 30;
-    const txCtx = {
+    const txCtx: EconomyTxBaseContextV42 = {
       cr, adapter,
       coord: { accountId: state.accountId, domain: state.domain, slotId: state.slotId },
       valid, runOrBatchId: plan.snapshotV42.batchId, sequence: plan.waves ?? 0,
@@ -77,23 +111,16 @@ export async function resumeOfflineClaimV42(
           await v41.reloadFromGateway();
           i -= 1;
           continue;
-        } catch {
-          // Fall through to recovery classification below
-        }
+        } catch { /* fall through */ }
       }
-      errorCode = msg;
-      stopReason = msg === 'STASH_CAPACITY_FULL' ? 'stash_full' :
-        /LEASE|租约/.test(msg) ? 'lease_revoked' : 'storage_error';
-      if (fullDrain && stopReason === 'storage_error' && /INVALID_OFFLINE|OFFLINE_PREFIX_CONFLICT|OFFLINE_RNG_PREFIX_CONFLICT|CHARACTER_IDENTITY|两库槽位/.test(msg) && valid()) {
-        try {
-          await commitOfflineAbortSealV43({ ...txCtx, sequence: (plan.waves ?? 0) + 2000000 }, msg);
-          await v41.reloadFromGateway();
-          stopReason = 'completed';
-          errorCode = undefined;
-        } catch {
-          // Keep storage_error if seal cannot run
-        }
-      }
+      const rawStop: OfflineSettlementReceiptV41['stopReason'] =
+        msg === 'STASH_CAPACITY_FULL' ? 'stash_full' : /LEASE|租约/.test(msg) ? 'lease_revoked' : 'storage_error';
+      const resolved = await maybeSealTerminalOfflineStopV43({
+        txCtx, v41, waves: plan.waves ?? 0, msg, stopReason: rawStop,
+        fullDrain, sealOnStashFull: Boolean(opts?.sealOnStashFull), valid,
+      });
+      stopReason = resolved.stopReason;
+      errorCode = resolved.errorCode;
       break;
     }
   }

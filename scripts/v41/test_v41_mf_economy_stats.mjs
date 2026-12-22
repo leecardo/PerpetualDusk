@@ -228,16 +228,16 @@ async function testOnlineOfflineQualityParity() {
 function testSoftPityBehavior() {
   const lowRoll = m.rollExpeditionLootV41({
     rngStreams: m.createRngStreamsV4(778899), difficulty: 'normal', areaLevel: 5, nextItemSequence: 1,
-    lootProgress: { normalUniqueMissCount: 199, highRuneMissCount: 0 },
+    lootProgress: { normalUniqueMissCount: m.UNIQUE_SOFT_PITY_CAP_V41 - 1, highRuneMissCount: 0 },
     grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 }, magicFind: 0,
   });
-  assert.equal(lowRoll.nextLootProgress.normalUniqueMissCount, 199, 'alvl < 9 must not reset soft pity');
+  assert.equal(lowRoll.nextLootProgress.normalUniqueMissCount, m.UNIQUE_SOFT_PITY_CAP_V41 - 1, 'alvl < 9 must not reset soft pity');
   const pityRoll = m.rollExpeditionLootV41({
     rngStreams: m.createRngStreamsV4(778899), difficulty: 'normal', areaLevel: 30, nextItemSequence: 2,
     lootProgress: { normalUniqueMissCount: m.UNIQUE_SOFT_PITY_CAP_V41 - 1, highRuneMissCount: 0 },
     grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 }, magicFind: 0,
   });
-  assert.equal(pityRoll.item.rarity, 'unique', '200th miss must trigger soft pity unique');
+  assert.equal(pityRoll.item.rarity, 'unique', '400th miss must trigger soft pity unique');
   assert.equal(pityRoll.nextLootProgress.normalUniqueMissCount, 0, 'soft pity hit must reset miss counter');
 }
 
@@ -282,7 +282,7 @@ function testLootFilterSalvageConservation() {
     expectedShards += 1;
     const shouldSalvage = !m.isSalvageProtectedV41(shadow.item) && (
       shadow.item.rarity === 'normal' || shadow.item.rarity === 'magic' ||
-      (shadow.item.rarity === 'rare' && shadow.item.affixes.length < 4)
+      shadow.item.rarity === 'rare'
     );
     if (shouldSalvage) {
       salvagedCount += 1;
@@ -313,7 +313,7 @@ function makeDummyUnique(uid) {
 }
 
 async function testBagOverflowAndFullStash(baseSess) {
-  const bagFull = { ...baseSess, inventory: Array.from({ length: m.BAG_CAPACITY_V41 }, (_, i) => makeDummyUnique(`bag_${i}`)), stash: [] };
+  const bagFull = { ...baseSess, runtime: { ...baseSess.runtime, rng: m.createRngStreamsV4(20261219) }, inventory: Array.from({ length: m.BAG_CAPACITY_V41 }, (_, i) => makeDummyUnique(`bag_${i}`)), stash: [] };
   const overflowed = m.applyStashOrCombatIntentV41(bagFull, {
     kind: 'settle_wave_loot_v41', expectedRev: bagFull.rev, claimId: bagFull.claimWatermark + 1,
     areaLevel: 85, goldGain: 50, rollEquipmentDrop: true, rollMaterialDrop: false,
@@ -341,7 +341,7 @@ async function testBagOverflowAndFullStash(baseSess) {
   const prevFlt = m.Game.filter;
   m.Game.filter = { ignoreWhite: false, salvageWhite: false, salvageMagic: false, salvageLowRare: false };
   try {
-    const receipt = await m.settleOfflineSecondsIntoV41DetailedV4(7200, {
+    const receipt = await m.settleOfflineSecondsIntoV41DetailedV4(14400, {
       getActiveSlot: () => ({ level: 90, difficulty: 'hell' }),
       getCurrentDagNode: () => ({ act: 4, depth: 3, lvl: 85, type: 'combat' }),
     });

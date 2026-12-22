@@ -4,7 +4,7 @@ import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
 import { getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, readActiveLootFilterV41,
   resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
 import { liveEconomyContextV42, realmRuntimeBusyV42, realmScopeV42, hasLiveRealmV42 } from './realmLiveRuntimeV42.js';
-import { commitOfflinePlanV42, sealOfflineDurationV42 } from './offlineTransactionV42.js';
+import { commitOfflineAbortSealV43, commitOfflinePlanV42, sealOfflineDurationV42 } from './offlineTransactionV42.js';
 import { getOfflineQualificationV42, offlineBuildFingerprintV42, invalidateOfflineQualificationV42 } from './offlineQualificationV42.js';
 import { buildOnlineWaveInputFromCombatV42 } from './onlineWaveSettlementV42.js';
 import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
@@ -34,7 +34,6 @@ export function kickPendingOfflineIfIdleV43(nowMs: number): void {
   const sess = getRegisteredV41SessionForHostV4()?.getSession();
   const p = sess?.offlinePlan;
   if (!p?.snapshotV42 || p.done >= p.batches) return;
-  if (sess && !p.snapshotV42.durationPending && isEquipmentStorageFullV41(sess)) return;
   lastAutoKickMs = nowMs;
   void resumeLiveOfflineV42(nowMs);
 }
@@ -146,6 +145,30 @@ async function resumeOfflineV42(nowMs: number): Promise<void> {
     const curPlan = live.getSession().offlinePlan;
     if (!curPlan?.snapshotV42 || curPlan.done >= curPlan.batches) break;
     const res = await claimRealOfflineRewardsUnifiedV4({ chronicle: cr, source: 'visibility_resume' });
+    if (res.stopReason === 'stash_full') {
+      await sealStashFullOfflineSessionV43(live);
+      break;
+    }
     if (res.stopReason !== 'batch_limit') break;
+  }
+}
+
+async function sealStashFullOfflineSessionV43(live: NonNullable<ReturnType<typeof getRegisteredV41SessionForHostV4>>): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await live.reloadFromGateway();
+    const pAfter = live.getSession().offlinePlan;
+    if (!pAfter?.snapshotV42 || pAfter.done >= pAfter.batches) return;
+    const sealCtx = liveEconomyContextV42(pAfter.snapshotV42.batchId, (pAfter.waves ?? 0) + 3000000 + attempt);
+    let sealed = false;
+    await enqueueTrackedSettlementV4('offline_stash_full_seal', async () => {
+      try {
+        await commitOfflineAbortSealV43(sealCtx, 'STASH_CAPACITY_FULL');
+        await live.reloadFromGateway();
+        sealed = true;
+      } catch {
+        sealed = false;
+      }
+    });
+    if (sealed) return;
   }
 }

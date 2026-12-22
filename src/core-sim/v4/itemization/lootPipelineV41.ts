@@ -25,7 +25,7 @@ import {
   type UnifiedEndgameCatalogEntryV41,
 } from './catalogUniquesAndSetsV41.js';
 
-export const UNIQUE_SOFT_PITY_CAP_V41 = 200 as const;
+export const UNIQUE_SOFT_PITY_CAP_V41 = 400 as const;
 
 export type M1SeedCatalogEntryV41 = UnifiedEndgameCatalogEntryV41;
 export const V41_M1_CATALOG_ITEMS: readonly UnifiedEndgameCatalogEntryV41[] = ALL_144_ENDGAME_CATALOG_ITEMS_V41;
@@ -91,6 +91,21 @@ export function selectEligibleBasesV41(difficulty: DifficultyTierV4, alvl: numbe
   return filtered.length > 0 ? filtered : ALL_90_ITEM_BASES_V41.filter((b) => b.tier === 'normal' && b.reqLevel <= 1);
 }
 
+// Slot-normalized category weights: Hand 38% (16 Weapons 26% + 3 Shields 7.5% + 2 Offhands 4.5%), 5-Slot Armor 44%, 3-Slot Jewelry 18% (Ring 12% + Amulet 6%).
+const BASE_CATEGORY_SLOT_WEIGHT_V43: Readonly<Record<string, number>> = Object.freeze({
+  one_hand_sword: 1.625, one_hand_axe: 1.625, scepter: 1.625, claw: 1.625, dagger: 1.625,
+  two_hand_sword: 1.625, two_hand_mace: 1.625, polearm: 1.625,
+  bow: 1.625, heavy_crossbow: 1.625, hand_crossbow: 1.625,
+  javelin: 1.625, throwing_knife: 1.625, throwing_axe: 1.625,
+  wand: 1.625, staff: 1.625,
+  light_shield: 2.5, round_shield: 2.5, tower_shield: 2.5,
+  caster_focus: 2.25, quiver: 2.25,
+  heavy_helm: 4.4, spirit_crown: 4.4,
+  body_armor: 8.8, gloves: 8.8, belt: 8.8,
+  light_boot: 4.4, iron_boot: 4.4,
+  amulet: 6.0, ring: 12.0,
+});
+
 function pickLevelWeightedBase(
   bases: readonly ItemBaseDefinitionV41[],
   difficulty: DifficultyTierV4,
@@ -111,9 +126,10 @@ function pickLevelWeightedBase(
     }
     const gap = Math.max(0, alvl - b.reqLevel);
     const proximityW = 1 / (1 + gap * 0.065);
-    let w = Math.max(0.05, tierW * proximityW);
+    const slotW = BASE_CATEGORY_SLOT_WEIGHT_V43[b.category] ?? 1.0;
+    let w = Math.max(0.05, tierW * proximityW * slotW);
     if (socketMult > 1 && b.maxSockets >= 2) w *= socketMult;
-    if (matchesPreferredCategoryV42(b, bias?.preferCategories)) w *= 2.2;
+    if (matchesPreferredCategoryV42(b, bias?.preferCategories)) w *= 2.65;
     return w;
   });
   const totalW = weights.reduce((a, w) => a + w, 0);
@@ -250,9 +266,13 @@ function pickGrailWeightedCatalogEntry(
 ): UnifiedEndgameCatalogEntryV41 | undefined {
   if (pool.length === 0) return undefined;
   const entryW = (c: UnifiedEndgameCatalogEntryV41): number => {
-    const baseW = discoveredSet.has(c.catalogId) ? 1 : 3;
+    const bDef = getFormalBaseByIdV41(c.baseId);
+    const grailW = discoveredSet.has(c.catalogId) ? 1 : (c.rarity === 'unique' ? 1.75 : 3);
+    const isChaseUnique = c.rarity === 'unique' && (c.minDifficulty === 'torment' || c.minAreaLevel >= 72 || (bDef?.reqLevel ?? 1) >= 64);
+    const tierRarityW = isChaseUnique ? 0.45 : 1.0;
+    const baseW = grailW * tierRarityW;
     if (!preferCategories || preferCategories.length === 0) return baseW;
-    return matchesPreferredCategoryV42(getFormalBaseByIdV41(c.baseId), preferCategories) ? baseW * 2.4 : baseW;
+    return matchesPreferredCategoryV42(bDef, preferCategories) ? baseW * 2.65 : baseW;
   };
   let totalW = 0;
   for (const c of pool) totalW += entryW(c);
@@ -334,8 +354,9 @@ export function instantiateEquipmentDropV41(params: {
       targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds, pull,
     });
   } else if (rarity === 'rare') {
+    const fourAffixChance = difficulty === 'torment' ? 0.28 : difficulty === 'hell' ? 0.24 : difficulty === 'nightmare' ? 0.20 : 0.16;
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 3 + Math.floor(pull() * 2), pull,
+      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, pull,
     });
   } else if (rarity === 'magic') {
     rawAffixes = rollScopedAffixesV41({
@@ -381,8 +402,8 @@ function resolveNonCatalogRarityV41(
   qSample: number,
   bias?: WaveLootContextV42['specialtyBias'],
 ): ItemRarityV41 {
-  let rareCutoff = alvl < 8 ? 0.18 : 0.32;
-  let magicCutoff = alvl < 8 ? 0.64 : 0.72;
+  let rareCutoff = alvl < 8 ? 0.14 : 0.22;
+  let magicCutoff = alvl < 8 ? 0.58 : 0.68;
   if (bias?.suppressMagicRareToBase) {
     rareCutoff *= 0.35;
     magicCutoff = rareCutoff + (magicCutoff - rareCutoff) * 0.35;
@@ -427,9 +448,13 @@ export function rollExpeditionLootV41(params: {
   const bias = params.lootContextV42?.specialtyBias;
   const bossBoost = isBoss ? 2.2 : 1.0;
   const earlyScale = alvl < 9 ? 0 : rank === 1 ? (alvl < 16 ? 0.35 : alvl < 26 ? 0.65 : 1.0) : 1.0;
-  const uMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
-  const rawUniqueChance = (rank === 4 ? 0.024 : rank === 3 ? 0.016 : rank === 2 ? 0.010 : 0.0045) * earlyScale * bossBoost * uMult;
-  const rawSetOrMiSpan = (rank >= 3 ? 0.016 : rank === 2 ? 0.010 : 0.005) * earlyScale * bossBoost * uMult;
+  const rawUMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
+  const isWaypointTrashWave = params.lootContextV42?.sourceKind === 'waypoint' && !isBoss;
+  const effUniqueZoneMult = isWaypointTrashWave && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.15 : rawUMult;
+  const effSetZoneMult = isWaypointTrashWave && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.35 : rawUMult;
+  const uniqueBossAndZoneMult = Math.min(3.4, (isBoss ? 1.9 : 1.0) * effUniqueZoneMult);
+  const rawUniqueChance = (rank === 4 ? 0.0125 : rank === 3 ? 0.0085 : rank === 2 ? 0.0055 : 0.0035) * earlyScale * uniqueBossAndZoneMult;
+  const rawSetOrMiSpan = (rank >= 3 ? 0.013 : rank === 2 ? 0.0085 : 0.0045) * earlyScale * bossBoost * effSetZoneMult;
   const capScale = rawUniqueChance + rawSetOrMiSpan > 0.85 ? 0.85 / (rawUniqueChance + rawSetOrMiSpan) : 1;
   const baseUniqueChance = rawUniqueChance * capScale;
   const setOrMiSpan = rawSetOrMiSpan * capScale;
@@ -450,7 +475,8 @@ export function rollExpeditionLootV41(params: {
   const mf = Math.max(0, Math.min(500, params.magicFind ?? 0));
   const sample = pull();
   const qSample = sample / (1 + (1 - sample) * mf / (200 + mf));
-  const hitUnique = eligibleUniques.length > 0 && (pityTriggered || qSample < baseUniqueChance);
+  const uSample = sample / (1 + (1 - sample) * (mf * 0.92) / (180 + mf));
+  const hitUnique = eligibleUniques.length > 0 && (pityTriggered || uSample < baseUniqueChance);
   const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && qSample < baseUniqueChance + setOrMiSpan;
   const discoveredSet = new Set(params.grail.discoveredCatalogIds);
 

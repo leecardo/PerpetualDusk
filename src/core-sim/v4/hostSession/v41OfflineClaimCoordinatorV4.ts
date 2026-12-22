@@ -221,6 +221,7 @@ function pendingSnapshotV42(plan?: ReturnType<V41LiveSession['getSession']>['off
 export async function settleOfflineSecondsIntoV41DetailedV4(
   elapsedSeconds: number,
   chronicle?: any,
+  sealOnStashFull = false,
 ): Promise<OfflineSettlementReceiptV41> {
   const requestedSec = clampOfflineSecondsV41(elapsedSeconds);
   const v41 = getRegisteredV41SessionForHostV4();
@@ -239,7 +240,7 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
       const hooks = getShellLeaseHooksV4();
       const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
       const valid = () => Boolean(captured?.()) && v41 === getRegisteredV41SessionForHostV4();
-      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid, { adaptiveFullDrain: true });
+      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid, { adaptiveFullDrain: true, sealOnStashFull });
     });
     return receipt ?? { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0,
       stopReason: 'lease_revoked', errorCode: 'LEASE_NOT_ACTIVE' };
@@ -386,7 +387,9 @@ async function applySettledReceiptToHostV41(
       const p = v41.getSession().offlinePlan!;
       const source = p.snapshotV42!.templates[0];
       const label = String(source.waypointId ?? '远征').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      stage8.lastReportHtml = `<p>离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；本次已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，剩余 ${remainingSec} 秒（${receipt.stopReason}）。</p>`;
+      stage8.lastReportHtml = receipt.stopReason === 'stash_full' && remainingSec === 0
+        ? `<p class="text-amber-200">离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，共享仓库已达上限（500件），本次离线挂机已满仓停止。</p>`
+        : `<p>离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；本次已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，剩余 ${remainingSec} 秒（${receipt.stopReason}）。</p>`;
       stage8.renderOfflineModalContent?.();
     }
     if (receipt.settledBatches > 0) Game.combat.enemies = [];
@@ -456,7 +459,8 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
   const capturedSlotId = cr?.getActiveSlot?.()?.slotId;
   const capturedGeneration = cr?._archiveGenerationV42;
   const capturedValidity = getShellLeaseHooksV4()?.captureWriteValidityCheck?.();
-  const receipt = await settleOfflineSecondsIntoV41DetailedV4(requestedSec, cr);
+  const sealFull = opts?.source === 'visibility_resume' || opts?.source === 'button';
+  const receipt = await settleOfflineSecondsIntoV41DetailedV4(requestedSec, cr, sealFull);
   if (v41 !== getRegisteredV41SessionForHostV4() || capturedSlotId !== cr?.getActiveSlot?.()?.slotId ||
       capturedGeneration !== cr?._archiveGenerationV42 || (resuming && capturedValidity && !capturedValidity())) {
     return { ok: false, claimed: receipt.settledSec > 0, skippedInFlight: false,

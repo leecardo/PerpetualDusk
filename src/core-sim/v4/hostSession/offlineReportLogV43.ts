@@ -74,7 +74,7 @@ export function emitOfflineBattleReportLogV43(params: {
 
   if (receipt.stopReason === 'stash_full') {
     pushLog(
-      `📦 【只读离线战报】${srcName}已结算 ${waves} 波（${formatOfflineDurationZhV43(receipt.settledSec)}），共享仓库已满（500件），剩余 ${formatOfflineDurationZhV43(remainingSec)} 离线时长已安全保留；清理仓库后可继续领取。`,
+      `📦 【只读离线战报】${srcName}已结算 ${waves} 波（${formatOfflineDurationZhV43(receipt.settledSec)}），共享仓库已达上限（500件），本次离线挂机已满仓停止；清理仓库后即可继续征战。`,
       'text-amber-300 font-semibold',
     );
     return;

@@ -143,7 +143,7 @@ function verifyWeaponUniqueLadder88(mod) {
   // Verify Normal and Hell loot streams actually drop the new ladder weapon uniques
   const newIds = new Set(mod.V41_UNIQUES_WEAPON_LADDER_16.map((u) => u.catalogId));
   let rng = mod.createRngStreamsV4(20260303);
-  let pity = { normalUniqueMissCount: 199 };
+  let pity = { normalUniqueMissCount: mod.UNIQUE_SOFT_PITY_CAP_V41 - 1 };
   let grail = { discoveredCatalogIds: [], discoveredNaturalT0Count: 0 };
   let hitNewNormal = false;
   for (let i = 0; i < 60; i++) {
@@ -152,7 +152,7 @@ function verifyWeaponUniqueLadder88(mod) {
       difficulty: 'normal',
       areaLevel: 24,
       nextItemSequence: i + 1,
-      lootProgress: { normalUniqueMissCount: 199 },
+      lootProgress: { normalUniqueMissCount: mod.UNIQUE_SOFT_PITY_CAP_V41 - 1 },
       grail,
       isBossEncounter: true,
     });
