@@ -964,6 +964,7 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
 }
 
 async function unequipWithWarning(v41: V41LiveSession, change: { kind: 'unequip_hero_slot'; slot: HeroEquipSlotV41 } | { kind: 'unequip_relic'; relicUid: string }) {
+  if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
   const intent = { ...change, expectedRev: v41.getSession().rev };
   const disabled = v41.dryRunIntent(intent).newlyDisabledSlots ?? [];
   if (disabled.length && !window.confirm(`卸下后，${disabled.map((s) => HERO_SLOT_LABELS_ZH_V41[s]).join('、')}将失效。仍要卸下吗？`)) return;
@@ -1159,8 +1160,10 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnV41MultiToggleLock')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         for (const uid of [...uiState.multiSelectedUids]) {
-          await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+          const r = await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+          if (!r.ok) showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
         }
         finish();
         return;
@@ -1245,6 +1248,7 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnOpenInvSortMenu')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const container = uiState.rightPane === 'stash' ? 'stash' : 'inventory';
         await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container });
         showToast(container === 'stash' ? '已按品质、等级与底材重新整理共享仓库！' : '已按品质、等级与底材重新整理随身背包！', 'gold');
@@ -1253,6 +1257,7 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnSwapWeaponSet') || target.closest('#btnV41SwapRings')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         await v41.commitIntent({ kind: 'swap_rings', expectedRev: v41.getSession().rev });
         finish();
         return;
@@ -1277,12 +1282,14 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnV41InvClaimStarter')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         await v41.commitIntent({ kind: 'claim_starter_provision', expectedRev: v41.getSession().rev });
         finish();
         return;
       }
       if (target.closest('#btnV41BuyVendorBase')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const raw = (sec.querySelector('#selV41VendorBase') as HTMLSelectElement | null)?.value || uiState.selectedVendorSpec;
         uiState.selectedVendorSpec = raw;
         const [baseId, socStr] = raw.split(':');
@@ -1299,6 +1306,7 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnV41EquipRelic')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const sess = v41.getSession();
         const relicUid = (document.getElementById('selV41RelicCatalog') as HTMLSelectElement | null)?.value ?? '';
         const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
@@ -1326,6 +1334,7 @@ export function bindV41MainInventoryEvents(): void {
       const salvOne = target.closest('[data-v41-salvage-one]') as HTMLElement | null;
       if (salvOne) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const uid = salvOne.getAttribute('data-v41-salvage-one') || '';
         const found = findItemEverywhere(v41, uid);
         if (!found || (found.location !== 'bag' && found.location !== 'stash')) return;
@@ -1377,6 +1386,7 @@ export function bindV41MainInventoryEvents(): void {
       const eqMerc = target.closest('[data-v41-equip-merc]') as HTMLElement | null;
       if (eqMerc) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const itemUid = eqMerc.getAttribute('data-v41-equip-merc') || '';
         const targetSlot = (eqMerc.getAttribute('data-v41-mslot') || 'mercWeapon') as MercEquipSlotV41;
         const dry = v41.dryRunIntent({ kind: 'equip_merc_item', expectedRev: v41.getSession().rev, itemUid, targetSlot });
@@ -1401,6 +1411,7 @@ export function bindV41MainInventoryEvents(): void {
       const unMerc = target.closest('[data-v41-unequip-merc]') as HTMLElement | null;
       if (unMerc) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const slot = unMerc.getAttribute('data-v41-unequip-merc') as MercEquipSlotV41;
         const res = await v41.commitIntent({ kind: 'unequip_merc_slot_v41', expectedRev: v41.getSession().rev, slot });
         if (!res.ok && res.errorCode === 'BAG_CAPACITY_FULL') {
@@ -1443,14 +1454,17 @@ export function bindV41MainInventoryEvents(): void {
       const lockBtn = target.closest('[data-v41-toggle-lock]') as HTMLElement | null;
       if (lockBtn) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const uid = lockBtn.getAttribute('data-v41-toggle-lock') || '';
-        await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        const res = await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+        if (!res.ok) showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         finish();
         return;
       }
       const combGem = target.closest('[data-v41-comb-gem]') as HTMLElement | null;
       if (combGem) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const gemId = combGem.getAttribute('data-v41-comb-gem') as GemIdV41;
         const res = await v41.commitIntent({ kind: 'combine_gems_3to1_v41', expectedRev: v41.getSession().rev, gemId });
         if (!res.ok) showToast(`宝石合成失败：${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
@@ -1460,6 +1474,7 @@ export function bindV41MainInventoryEvents(): void {
       const upRune = target.closest('[data-v41-up-rune]') as HTMLElement | null;
       if (upRune) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
         const outputRuneId = upRune.getAttribute('data-v41-up-rune') as RuneIdV41;
         const res = await v41.commitIntent({
           kind: 'workshop_craft_v41',

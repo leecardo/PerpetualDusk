@@ -38,7 +38,7 @@ import { importSingleV42 } from './singleArchiveV42';
 import { mappedSlotV42 } from '../../storage-adapter/v41/bundleArchiveCodecV42';
 import { exportBundleArchiveV42, importBundleArchiveV42, publishArchiveToRuntimeV42 } from '../../storage-adapter/v41/bundleArchiveV42';
 import { nextLogicalClockMsV4 } from '../../core-sim/v4/hostSession/shellDagAndSlotsV4';
-import { runExclusiveHostSaveV42, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
+import { hasPendingV41SettlementsV4, runExclusiveHostSaveV42, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAllUi as renderAll, showToast } from './hudAndViewsController';
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
@@ -215,12 +215,23 @@ function recordDomainVaultFromSession(live: V41LiveSession): void {
   recordAuthoritativeDomainSlotOnHostRealm(s.domain, s.slotId, s.rev);
 }
 
+async function drainActiveSessionAndWavesV43(session?: V41LiveSession | null): Promise<void> {
+  if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+  if (session) await session.waitForPendingWrites();
+}
+
 function attachDomainVaultSync(live: V41LiveSession): V41LiveSession {
   if ((live as any)._v41DomainVaultHooked) return live;
   (live as any)._v41DomainVaultHooked = true;
   const origCommit = live.commitIntent.bind(live);
   (live as any).commitIntent = async (intent: any) => {
     const res = await origCommit(intent);
+    if (res.ok) recordDomainVaultFromSession(live);
+    return res;
+  };
+  const origReload = live.reloadFromGateway.bind(live);
+  (live as any).reloadFromGateway = async () => {
+    const res = await origReload();
     if (res.ok) recordDomainVaultFromSession(live);
     return res;
   };
@@ -497,6 +508,7 @@ export async function syncV41SessionFromHostHero(
           ? ChronicleRuntime.slots.find((s: any) => s && s.slotId === targetHostSlotId) ?? ChronicleRuntime.getActiveSlot()
           : ChronicleRuntime.getActiveSlot())
       : null;
+    const prevActive = getActiveV41LiveSession();
     const shared = captureSameDomainSharedAssets(domain, targetHostSlot?.slotId, false);
     const slotId = resolveV41SlotIdForHostSlot(domain, targetHostSlot?.slotId);
     const build = buildFreshSpecForHostMastery(priKey, docCode);
@@ -509,7 +521,7 @@ export async function syncV41SessionFromHostHero(
       seed: generateFreshHeroSeedV41(),
       createdLogicalMs: Date.now(),
     });
-    const fresh = shared
+    let fresh = shared
       ? {
           ...rawFresh,
           itemSequence: Math.max(rawFresh.itemSequence, shared.minItemSequence),
@@ -526,8 +538,20 @@ export async function syncV41SessionFromHostHero(
     const provisionalLive = createBoundV41LiveSession({ initialSession: fresh, adapter });
     setGlobalV41Session(provisionalLive);
 
-    await waitForV41SettlementDrainV4();
+    await drainActiveSessionAndWavesV43(prevActive);
     if (myEpoch !== _v41SlotTransitionEpoch) return;
+    if (prevActive && prevActive.getSession().domain === domain && prevActive.getSession().rev >= 1) {
+      recordDomainVaultFromSession(prevActive);
+    }
+    const drainedShared = captureSameDomainSharedAssets(domain, targetHostSlot?.slotId, false);
+    if (drainedShared) {
+      fresh = {
+        ...rawFresh,
+        itemSequence: Math.max(rawFresh.itemSequence, drainedShared.minItemSequence),
+        stash: drainedShared.sharedStash,
+        grail: mergeGrailUnion(domain, rawFresh.grail, drainedShared.sharedGrail),
+      };
+    }
 
     let committedRev = 0;
     if (adapter) {
@@ -588,6 +612,8 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
 
   _uninterruptibleMutationDepth += 1;
   try {
+    await drainActiveSessionAndWavesV43(getActiveV41LiveSession());
+    if (isStaleSwitch()) return;
     const domain: SaveDomainV4 = sl.realm === 'hardcore' ? 'expert' : 'normal';
     const targetSlotId = resolveV41SlotIdForHostSlot(domain, sl.slotId);
     const cur = getActiveV41LiveSession();
@@ -849,6 +875,7 @@ export async function deleteSingleHeroEverywhereV41(
 
   _uninterruptibleMutationDepth += 1;
   try {
+    await drainActiveSessionAndWavesV43(getActiveV41LiveSession());
     const heroName = String(slotObj.heroName || '先驱');
     const domain: SaveDomainV4 = slotObj.realm === 'hardcore' ? 'expert' : 'normal';
     const v41SlotId = resolveV41SlotIdForHostSlot(domain, actualHostSlotId);
@@ -951,6 +978,7 @@ export async function deleteSingleHeroEverywhereV41(
 export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<void> {
   _uninterruptibleMutationDepth += 1;
   try {
+    await drainActiveSessionAndWavesV43(getActiveV41LiveSession());
     const adapter = getGlobalV41Storage();
     const curDomain: SaveDomainV4 = getActiveV41LiveSession()?.getSession().domain ?? 'normal';
     _armedArchiveWipeKind = null;
@@ -972,7 +1000,7 @@ export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<
       delete _domainVaultByDomain.expert;
       if (typeof localStorage !== 'undefined') {
         for (const k of Object.keys(localStorage)) {
-          if (k.startsWith('pd:v41:')) localStorage.removeItem(k);
+          if (k.startsWith('pd:v41:') || k.startsWith('vault43:')) localStorage.removeItem(k);
         }
       }
       const blank = createBoundV41LiveSession({
@@ -1448,6 +1476,7 @@ export function bindV41SanctuaryUiEvents(): void {
   });
 
   document.getElementById('btnV41CreateFreshHero')?.addEventListener('click', async () => {
+    await drainActiveSessionAndWavesV43(getActiveV41LiveSession());
     const adapter = getGlobalV41Storage();
     const heroName = ((document.getElementById('inpV41HeroName') as HTMLInputElement | null)?.value || '暮火新先驱').trim() || '暮火新先驱';
     const domain = (((document.getElementById('selV41Domain') as HTMLSelectElement | null)?.value || 'normal') as SaveDomainV4);

@@ -16,6 +16,7 @@ import {
   type EquipmentInstanceV41,
   type V41LiveSession,
 } from '../../core-sim';
+import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { renderAll, showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
 
@@ -374,6 +375,7 @@ export function openV41BatchSalvagePreviewModal(params: {
 
   _batchCommitAction = () => {
     void (async () => {
+      if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
       for (const kUid of params.keeperUidsToLock ?? []) {
         const s = params.v41.getSession();
         const found = s.inventory.find((x) => x.itemUid === kUid) ?? (s.stash ?? []).find((x) => x.itemUid === kUid);
@@ -445,6 +447,7 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
 
   _clearStashCommitAction = () => {
     void (async () => {
+      if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
       const current = new Map((v41.getSession().stash ?? []).map((it) => [it.itemUid, it]));
       if (preview.some((it) => current.get(it.itemUid) !== it)) {
         preview = paintSummary();
@@ -562,6 +565,7 @@ export function openV41BatchMenuModal(params: {
       });
     } else if (op === 'lock_treasures') {
       void (async () => {
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
         let cnt = 0;
         for (const it of unlockedTreasures) {
           const r = await params.v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: params.v41.getSession().rev, itemUid: it.itemUid });
@@ -577,6 +581,7 @@ export function openV41BatchMenuModal(params: {
 }
 
 export async function bulkCombineV41RunesKeepingReserve(v41: V41LiveSession, reserveEach = 2): Promise<number> {
+  if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
   let totalUpgraded = 0;
   for (const rec of V41_RUNE_UPGRADE_RECIPES) {
     let guard = 0;

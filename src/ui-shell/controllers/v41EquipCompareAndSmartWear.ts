@@ -29,6 +29,7 @@ import {
   type ItemBaseDefinitionV41,
   type V41LiveSession,
 } from '../../core-sim';
+import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
 
@@ -414,6 +415,7 @@ export async function executeSmartHeroEquipV41(
   itemUid: string,
   targetSlot: HeroEquipSlotV41,
 ): Promise<boolean> {
+  if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
   const sess = v41.getSession();
   const intent = { kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid, targetSlot } as const;
   const plan = v41.dryRunIntent(intent);
@@ -510,6 +512,7 @@ export function countV41BagAutoEquipUpgrades(v41: V41LiveSession | null): number
 }
 
 export async function autoEquipBestFromV41BagSmart(v41: V41LiveSession): Promise<number> {
+  if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
   let equippedCount = 0;
   for (let guard = 0; guard < 12; guard++) {
     const evaluate = getEquipmentEvaluatorForSessionV41(v41);

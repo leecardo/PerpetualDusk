@@ -1,7 +1,4 @@
-/**
- * PerpetualDusk V4.1 · Read-Only Intent Dry-Run Planner & Transaction Legality vs Expedition Gate
- * Separates hard errors, confirmable disable risks (UPGRADE_WILL_DISABLE_EQUIPPED_ITEM), and expedition readiness.
- */
+/** PerpetualDusk V4.1/V4.3 · Intent Dry-Run Planner & Expedition Gate */
 
 import {
   HERO_EQUIP_SLOTS_V41,
@@ -45,6 +42,8 @@ import {
   applyEquipMercItemIntentV41,
   applyStashOrCombatIntentV41,
   isStashOrCombatIntentV41,
+  heroUidTagV43,
+  safeItemSeqV43,
   type StashAndCombatIntentV41,
 } from './stashAndCombatIntentsV41.js';
 import { missingRequirementsZhV41, validateLoadoutHardConstraintsV41, type HardLoadoutErrorV41 } from './wearFixedPointV41.js';
@@ -275,11 +274,12 @@ function applyStarterProvisionIntent(
       ...(mastery === '5B' ? ['v41_base_19_shield_light_norm'] : mastery === '4A' ? ['v41_base_02_waraxe_norm'] : [])]
     : [isCaster ? 'm0_fix_wand_norm' : 'm0_fix_sword_norm', 'm0_fix_armor_starter', 'm0_fix_boots_iron'];
   if (cur.inventory.length + baseIds.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
-  const items = baseIds.map((id, i) => makeStarterItem(`v41_item_${cur.itemSequence + i + 1}`, id, catalog));
+  const baseSeq = safeItemSeqV43(cur);
+  const items = baseIds.map((id, i) => makeStarterItem(`v41_item_${heroUidTagV43(cur)}${baseSeq + i + 1}`, id, catalog));
   return {
     next: {
       ...cur, heroMeta: { ...cur.heroMeta, starterProvisionClaimed: true },
-      itemSequence: cur.itemSequence + items.length, claimWatermark: cur.claimWatermark + 1,
+      itemSequence: baseSeq + items.length, claimWatermark: cur.claimWatermark + 1,
       inventory: [...cur.inventory, ...items],
     },
   };
@@ -326,7 +326,7 @@ function applyIntentToClonedSession(
     }
     const capacity = fromStash ? STASH_CAPACITY_V41 : BAG_CAPACITY_V41;
     if (remaining.length > Math.max(capacity, source.length)) return { errorCode: fromStash ? 'STASH_CAPACITY_FULL' : 'BAG_CAPACITY_FULL' };
-    const container = fromStash ? { stash: remaining } : { inventory: remaining };
+    const container = fromStash ? { stash: remaining, itemSequence: safeItemSeqV43(cur) } : { inventory: remaining };
     return { next: { ...cur, ...container, equippedBySlot } };
   }
   if (intent.kind === 'unequip_hero_slot') {

@@ -320,8 +320,8 @@ export function hydrateSlotLoadWithDomainVaultV43(
     ? filterOutHeroOwnedUids(vaultLoad.vault.stash, slotLoad.envelope)
     : (slotLoad.envelope.stash ?? EMPTY_STASH_V43);
   if (rawStash.length === 0) {
-    if (slotLoad.envelope.stash === undefined) return slotLoad;
-    const { stash: _drop, ...slim } = slotLoad.envelope;
+    if (slotLoad.envelope.stash === undefined && slotLoad.envelope.vaultSha256 === undefined) return slotLoad;
+    const { stash: _drop, vaultSha256: _staleVaultSha, ...slim } = slotLoad.envelope;
     return { ...slotLoad, envelope: slim as ChronicleSaveEnvelopeV41 };
   }
   const hydrated: ChronicleSaveEnvelopeV41 = {

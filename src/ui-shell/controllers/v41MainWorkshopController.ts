@@ -30,6 +30,7 @@ import {
   type V41LiveSession,
   type WorkshopCraftSpecV41,
 } from '../../core-sim';
+import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
 import { renderOwnedRelicOptionsV41, translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
@@ -590,6 +591,7 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41BuyVendorBase')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
         const raw = (sec.querySelector('#selV41VendorBase') as HTMLSelectElement | null)?.value || _wsVendorSpec;
         _wsVendorSpec = raw;
         const [baseId, socStr] = raw.split(':');
@@ -617,6 +619,7 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsBatchSalvageUnlocked')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
         const uids = v41
           .getSession()
           .inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty'))
@@ -639,6 +642,7 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsQuickEquipRelic')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
         const sess = v41.getSession();
         const relicUid = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value ?? '';
         const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
@@ -659,6 +663,7 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsCommitCraft')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
         const selectedUidBefore = (document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null)?.value || '';
         const prevItem = collectAllCraftableItems(v41).find((x) => x.uid === selectedUidBefore)?.it ?? null;
         const intent = buildMainWorkshopIntentFromDom(v41);

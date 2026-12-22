@@ -160,10 +160,10 @@ export function applyBuyVendorBaseIntentV41(
   const b = catalog.getBaseById(baseId);
   if (!b) return { errorCode: 'UNKNOWN_BASE_ID' };
   if (cur.wallet.gold < b.vendorBuyGold) return { errorCode: 'INSUFFICIENT_WALLET' };
-  const nextSeq = cur.itemSequence + 1;
+  const nextSeq = safeItemSeqV43(cur) + 1;
   const openSoc = Math.max(0, Math.min(b.maxSockets, Math.floor(guaranteedOpenSockets ?? 0)));
   const item: EquipmentInstanceV41 = {
-    itemUid: `v41_item_${nextSeq}`, baseId: b.baseId, tier: b.tier, rarity: 'normal',
+    itemUid: `v41_item_${heroUidTagV43(cur)}${nextSeq}`, baseId: b.baseId, tier: b.tier, rarity: 'normal',
     itemLevel: Math.max(b.reqLevel, cur.build.level), maxSockets: b.maxSockets,
     sockets: Array.from({ length: openSoc }, () => ({ kind: 'empty' as const })),
     activeRunewordId: null, remainingFp: b.initialFpMin, maxInitialFp: b.initialFpMin,
@@ -195,11 +195,12 @@ export function applyClaimExpeditionDropIntentV41(
     magicFind,
     difficulty: cur.difficulty,
     areaLevel,
-    nextItemSequence: cur.itemSequence + 1,
+    nextItemSequence: safeItemSeqV43(cur) + 1,
     lootProgress: cur.lootProgress,
     grail: cur.grail,
   });
   const bagFull = cur.inventory.length >= BAG_CAPACITY_V41;
+  const droppedItem = scopeMintedItemV43(cur, rolled.item);
   return {
     next: {
       ...cur,
@@ -208,8 +209,8 @@ export function applyClaimExpeditionDropIntentV41(
       claimWatermark: claimId,
       lootProgress: rolled.nextLootProgress,
       grail: rolled.nextGrail,
-      inventory: bagFull ? cur.inventory : [...cur.inventory, rolled.item],
-      ...(bagFull ? { stash: [...(cur.stash ?? []), rolled.item] } : {}),
+      inventory: bagFull ? cur.inventory : [...cur.inventory, droppedItem],
+      ...(bagFull ? { stash: [...(cur.stash ?? []), droppedItem] } : {}),
     },
   };
 }
@@ -277,7 +278,7 @@ function applySettleWaveLoot(
   const ctxV42 = intent.lootContextV42;
   const flt = intent.lootFilter;
   let rng = cur.runtime.rng;
-  let nextSeq = cur.itemSequence;
+  let nextSeq = safeItemSeqV43(cur);
   let nextLootProg = cur.lootProgress;
   let nextGrail = cur.grail;
   let nextInv = cur.inventory;
@@ -286,7 +287,8 @@ function applySettleWaveLoot(
   let bonusSalvageDust = 0;
   let bonusSalvageShard = 0;
 
-  const routeDrop = (item: EquipmentInstanceV41) => {
+  const routeDrop = (rawItem: EquipmentInstanceV41) => {
+    const item = scopeMintedItemV43(cur, rawItem);
     if (shouldAutoSalvageDroppedItem(item, flt)) {
       bonusSalvageGold += item.dropSalvageGold;
       bonusSalvageDust += Math.max(1, item.dropSalvageDust);
@@ -388,13 +390,44 @@ function applySettleWaveLoot(
   };
 }
 
-function maxItemUidSeq(items: readonly EquipmentInstanceV41[]): number {
+function maxItemUidSeq(items: readonly (EquipmentInstanceV41 | undefined)[]): number {
   let maxSeq = 0;
   for (const it of items) {
-    const m = /(\d+)$/.exec(it.itemUid);
+    if (!it) continue;
+    const m = /^v41_(?:item|drop)_(?:[a-z0-9_]+_)?(\d+)$/.exec(it.itemUid);
     if (m) maxSeq = Math.max(maxSeq, Number(m[1]) || 0);
   }
   return maxSeq;
+}
+
+const DEFAULT_FIXTURE_CREATED_MS_V43 = 1765800000000;
+
+export function heroUidTagV43(cur: Pick<V41SessionState, 'slotId' | 'heroMeta'>): string {
+  const ms = cur.heroMeta.createdLogicalMs;
+  const isSecondarySlot = /_slot_(?:[2-9]|\d{2,}|sc_|hc_)/.test(cur.slotId);
+  if (ms === DEFAULT_FIXTURE_CREATED_MS_V43 && !isSecondarySlot) return '';
+  const slotShort = cur.slotId.replace(/^v41_(?:normal|expert)_/, '');
+  return `${slotShort}_${(Math.abs(Math.trunc(ms)) % 1679616).toString(36)}_`;
+}
+
+export function scopeMintedItemV43(
+  cur: Pick<V41SessionState, 'slotId' | 'heroMeta'>,
+  item: EquipmentInstanceV41,
+): EquipmentInstanceV41 {
+  const tag = heroUidTagV43(cur);
+  if (!tag) return item;
+  const scopedUid = item.itemUid.replace(/^(v41_(?:item|drop)_)(\d+)$/, `$1${tag}$2`);
+  return scopedUid === item.itemUid ? item : Object.freeze({ ...item, itemUid: scopedUid });
+}
+
+export function safeItemSeqV43(cur: V41SessionState): number {
+  return Math.max(
+    cur.itemSequence,
+    maxItemUidSeq(cur.inventory),
+    maxItemUidSeq(cur.stash ?? []),
+    maxItemUidSeq(Object.values(cur.equippedBySlot)),
+    maxItemUidSeq(Object.values(cur.mercEquippedBySlot)),
+  );
 }
 
 function normalizeOversizedInventoryAndStash(
@@ -457,7 +490,7 @@ export function applyStashOrCombatIntentV41(
     if (idx < 0) return { errorCode: 'ITEM_NOT_IN_STASH' };
     const picked = curStash[idx];
     const nextStash = curStash.filter((_, i) => i !== idx);
-    return { next: { ...cur, inventory: [...cur.inventory, picked], stash: nextStash } };
+    return { next: { ...cur, itemSequence: safeItemSeqV43(cur), inventory: [...cur.inventory, picked], stash: nextStash } };
   }
 
   if (intent.kind === 'sort_container_v41') {
@@ -534,7 +567,7 @@ export function applyEquipMercItemIntentV41(
   return {
     next: {
       ...cur,
-      ...(fromStash ? { stash: remaining } : { inventory: remaining }),
+      ...(fromStash ? { stash: remaining, itemSequence: safeItemSeqV43(cur) } : { inventory: remaining }),
       mercEquippedBySlot: nextMerc,
     },
   };
