@@ -1,8 +1,4 @@
-/**
- * PerpetualDusk V4.2 (v4.2.0.10) · Frozen Single-Wave Settlement Entry Point & Cross-Store Online Wave Commit
- * Pure Zero-DOM orchestration module shared by the online closed loop (.10) and offline batch settlement (.12).
- */
-
+// PerpetualDusk V4.2/V4.3 · Single-Wave Settlement & Slim Cross-Store Commit
 import type {
   ChronicleSaveEnvelopeV41,
   RngFourStreamsStateV4,
@@ -10,6 +6,7 @@ import type {
   WaveLootContextV42,
 } from '../contracts/index.js';
 import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
+import { attachNonEnumerableStashHintV43, stripInlineStashToSlimDraftV43 } from '../../../storage-adapter/v41/domainVaultV43.js';
 import { commitCrossStoreV42 } from '../../../storage-adapter/v41/crossStoreV42.js';
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
 import type { RollingBufferBundle } from '../../../storage-adapter/types.js';
@@ -145,10 +142,6 @@ export function buildVerifiedWaveLootContextV42(input: SingleWaveSettlementInput
   };
 }
 
-/**
- * Frozen single-wave settlement planner reused by both online combat (.10) and offline loops (.12).
- * Pure, deterministic, zero host mutation, zero RNG consumption.
- */
 export function planSingleWaveSettlementV42(input: SingleWaveSettlementInputV42): SingleWaveSettlementPlanV42 {
   const diff = normalizeWaypointDifficultyV42(input.difficulty);
   const tormentTier = diff === 'hell' ? normalizeTormentTierV42(input.tormentTier) : 0;
@@ -509,15 +502,20 @@ async function executeOnlineWaveCrossStoreV42(
 
   const hostMaterials = resolvePlannedWaveHostMaterialsV42(activePlan, loaded.curLedger, planned.candidateSession.runtime.rng);
   const nextRev = liveSess.rev + 1;
-  const nextEnvelope = sealEnvelopeV41(toEnvelopeDraftV41({
+  const split = stripInlineStashToSlimDraftV43(toEnvelopeDraftV41({
     ...planned.candidateSession,
     rev: nextRev,
     runtime: { ...planned.candidateSession.runtime, rng: hostMaterials.nextStreams },
   }, nextRev));
+  const slimEnv = sealEnvelopeV41(split.slimDraft);
+  const commitNext = split.slimDraft.vaultSha256 !== loaded.env.vaultSha256
+    ? attachNonEnumerableStashHintV43(slimEnv, split.targetStash)
+    : slimEnv;
+  const nextEnvelope = split.targetStash.length > 0 ? { ...slimEnv, stash: split.targetStash } : slimEnv;
   const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
-    sample: params.sampleTicks ? { ticks: params.sampleTicks, input: activePlan.input, env: nextEnvelope, mercenary: params.mercenary } : undefined });
+    sample: params.sampleTicks ? { ticks: params.sampleTicks, input: activePlan.input, env: slimEnv, mercenary: params.mercenary } : undefined });
   const receipt = await commitCrossStoreV42(
-    cr.getStorageAdapter(), adapter, hostBundle, nextEnvelope, loaded.env.payloadSha256,
+    cr.getStorageAdapter(), adapter, hostBundle, commitNext, loaded.env.payloadSha256,
     {
       transactionId: meta.transactionId, characterId: meta.characterId, runOrBatchId: params.runOrBatchId,
       phase: meta.phaseTag, sequence: params.sequence, hostRevision: loaded.bundle.savedAt,

@@ -1,17 +1,23 @@
 /**
- * PerpetualDusk V4.1 · In-Memory & Browser IndexedDB (PerpetualDuskChronicleDB_v41) CAS Adapters
+ * PerpetualDusk V4.1 / V4.3 · In-Memory & Browser IndexedDB (PerpetualDuskChronicleDB_v41) CAS Adapters
+ * Integrates Domain Shared Vault (`vault43:${accountId}:${domain}:shared`) Dual-Bank split & O(1) point reads.
  */
 
 import { applyIntentV42, readReceiptV42, type CrossIntentV42 } from './crossStoreV42.js';
 import { readArchiveSnapshotV42 } from './archiveSnapshotV42.js';
 import { decodeArchiveCodeToEnvelopeV41, encodeEnvelopeToArchiveCodeV41 } from './archiveCodecV41.js';
 import {
-  evaluateBackupRestoreV41,
-  evaluateDualBankCasCommitV41,
   evaluateDualBankLoadV41,
   parseAndVerifyBankJsonV41,
   sealEnvelopeV41,
 } from './casProtocolV41.js';
+import {
+  evaluateVaultAwareBackupRestoreV43,
+  evaluateVaultAwareCasCommitOnRecordsV43,
+  formatDomainVaultKeyV43,
+  hydrateSlotLoadWithDomainVaultV43,
+  stripVaultPointerForStandaloneExportV43,
+} from './domainVaultV43.js';
 import {
   formatSlotStorageKeyV41,
   V41_IDB_DATABASE_NAME,
@@ -38,9 +44,13 @@ export async function runImportJsonOnAdapterV41(
     };
   }
   const loaded = await adapter.loadSlot(coord);
-  const currentRev = loaded.envelope?.rev ?? 0;
+  const currentRev = loaded.envelope?.rev ?? loaded.rawSlotRev ?? 0;
   const { payloadSha256: _h, ...draft } = verified.envelope;
-  return adapter.commitSlotCas(coord, { ...draft, rev: currentRev + 1 }, { expectedRev: currentRev });
+  return adapter.commitSlotCas(
+    coord,
+    { ...draft, rev: currentRev + 1 },
+    { expectedRev: currentRev, forceRepairCorruptedVaultOnImport: true },
+  );
 }
 
 export async function runImportArchiveCodeOnAdapterV41(
@@ -56,9 +66,13 @@ export async function runImportArchiveCodeOnAdapterV41(
     };
   }
   const loaded = await adapter.loadSlot(coord);
-  const currentRev = loaded.envelope?.rev ?? 0;
+  const currentRev = loaded.envelope?.rev ?? loaded.rawSlotRev ?? 0;
   const { payloadSha256: _h, ...draft } = decoded.envelope;
-  return adapter.commitSlotCas(coord, { ...draft, rev: currentRev + 1 }, { expectedRev: currentRev });
+  return adapter.commitSlotCas(
+    coord,
+    { ...draft, rev: currentRev + 1 },
+    { expectedRev: currentRev, forceRepairCorruptedVaultOnImport: true },
+  );
 }
 
 export class MemoryV41StorageAdapter implements IV41StorageAdapter {
@@ -75,6 +89,10 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
     return this.store.get(formatSlotStorageKeyV41(coord));
   }
 
+  public inspectDomainVaultRecord(coord: Pick<V41SlotCoordinate, 'accountId' | 'domain'>): DualBankSlotRecordV41 | undefined {
+    return this.store.get(formatDomainVaultKeyV43(coord));
+  }
+
   public tamperRawBankForTest(coord: V41SlotCoordinate, bank: 'A' | 'B', rawPayload: string): void {
     const key = formatSlotStorageKeyV41(coord);
     const cur = this.store.get(key) ?? { activeBank: bank, bankA: null, bankB: null };
@@ -85,8 +103,19 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
     });
   }
 
+  public tamperVaultBankForTest(coord: Pick<V41SlotCoordinate, 'accountId' | 'domain'>, bank: 'A' | 'B', rawPayload: string): void {
+    const key = formatDomainVaultKeyV43(coord);
+    const cur = this.store.get(key) ?? { activeBank: bank, bankA: null, bankB: null };
+    this.store.set(key, {
+      ...cur,
+      bankA: bank === 'A' ? rawPayload : cur.bankA,
+      bankB: bank === 'B' ? rawPayload : cur.bankB,
+    });
+  }
+
   public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    return evaluateDualBankLoadV41(this.store.get(formatSlotStorageKeyV41(coord)) ?? null, coord);
+    const slotLoad = evaluateDualBankLoadV41(this.store.get(formatSlotStorageKeyV41(coord)) ?? null, coord);
+    return hydrateSlotLoadWithDomainVaultV43(slotLoad, this.store.get(formatDomainVaultKeyV43(coord)) ?? null, coord);
   }
 
   public async commitSlotCas(
@@ -94,16 +123,30 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
     nextDraft: ChronicleEnvelopeDraftV41,
     options: V41CasCommitOptions,
   ): Promise<V41CasCommitResult> {
-    const key = formatSlotStorageKeyV41(coord);
-    const { result, nextRecord } = evaluateDualBankCasCommitV41(this.store.get(key) ?? null, coord, nextDraft, options);
-    if (nextRecord) this.store.set(key, nextRecord);
+    const sKey = formatSlotStorageKeyV41(coord);
+    const vKey = formatDomainVaultKeyV43(coord);
+    const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(
+      this.store.get(sKey) ?? null,
+      this.store.get(vKey) ?? null,
+      coord,
+      nextDraft,
+      options,
+    );
+    if (nextSlotRecord) this.store.set(sKey, nextSlotRecord);
+    if (vaultChanged && nextVaultRecord) this.store.set(vKey, nextVaultRecord);
     return result;
   }
 
   public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    const key = formatSlotStorageKeyV41(coord);
-    const { loadResult, repairedRecord } = evaluateBackupRestoreV41(this.store.get(key) ?? null, coord);
-    if (repairedRecord) this.store.set(key, repairedRecord);
+    const sKey = formatSlotStorageKeyV41(coord);
+    const vKey = formatDomainVaultKeyV43(coord);
+    const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(
+      this.store.get(sKey) ?? null,
+      this.store.get(vKey) ?? null,
+      coord,
+    );
+    if (repairedSlotRecord) this.store.set(sKey, repairedSlotRecord);
+    if (repairedVaultRecord) this.store.set(vKey, repairedVaultRecord);
     return loadResult;
   }
 
@@ -119,7 +162,7 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(loaded.envelope)) : null;
+    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
@@ -128,7 +171,7 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(loaded.envelope) : null;
+    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
@@ -155,6 +198,7 @@ export interface MinimalIdbBackendV41 {
   runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T>;
   runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T>;
   getOne?<T>(storeName: string, key: string, fn: (row: DualBankSlotRecordV41 | undefined) => T): Promise<T>;
+  getMany?<T>(storeName: string, keys: readonly string[], fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T>;
   mutateKeys?<T>(storeName: string, keys: readonly string[], fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T>;
 }
 
@@ -204,6 +248,34 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
         try { resolve(fn(req.result as DualBankSlotRecordV41 | undefined)); } catch (error) { reject(error); }
       };
       req.onerror = () => reject(req.error ?? new Error('IDB_GET_ERROR'));
+      tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
+      tx.onabort = () => reject(tx.error ?? new Error('IDB_READ_TX_ABORTED'));
+    });
+  }
+
+  public async getMany<T>(storeName: string, keys: readonly string[], fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T> {
+    const db = await this.openDb();
+    const uniq = [...new Set(keys)];
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const st = tx.objectStore(storeName);
+      const map = new Map<string, DualBankSlotRecordV41>();
+      let pending = uniq.length;
+      if (pending === 0) {
+        try { resolve(fn(map)); } catch (error) { reject(error); }
+        return;
+      }
+      for (const k of uniq) {
+        const req = st.get(k);
+        req.onsuccess = () => {
+          if (req.result !== undefined) map.set(k, req.result as DualBankSlotRecordV41);
+          pending -= 1;
+          if (pending === 0) {
+            try { resolve(fn(map)); } catch (error) { reject(error); }
+          }
+        };
+        req.onerror = () => reject(req.error ?? new Error('IDB_GET_MANY_ERROR'));
+      }
       tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
       tx.onabort = () => reject(tx.error ?? new Error('IDB_READ_TX_ABORTED'));
     });
@@ -346,9 +418,14 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
     }
     return this.backend.runRead(V41_IDB_STORE_NAME, map => readReceiptV42(map, id));
   }
+
   public applyIntent(intent: CrossIntentV42, publish: boolean, valid: () => boolean) {
     if (!intent.archive && this.backend.mutateKeys) {
-      const keys = [`txn42:${intent.receipt.transactionId}`, formatSlotStorageKeyV41(intent.receipt)];
+      const keys = [
+        `txn42:${intent.receipt.transactionId}`,
+        formatSlotStorageKeyV41(intent.receipt),
+        formatDomainVaultKeyV43(intent.receipt),
+      ];
       return this.backend.mutateKeys(V41_IDB_STORE_NAME, keys, map => applyIntentV42(map, intent, publish, valid));
     }
     return this.backend.runReadWrite(V41_IDB_STORE_NAME, map => applyIntentV42(map, intent, publish, valid));
@@ -362,11 +439,12 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
   }
 
   public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    const key = formatSlotStorageKeyV41(coord);
-    if (this.backend.getOne) {
-      return this.backend.getOne(V41_IDB_STORE_NAME, key, (row) => evaluateDualBankLoadV41(row ?? null, coord));
-    }
-    return this.backend.runRead(V41_IDB_STORE_NAME, (map) => evaluateDualBankLoadV41(map.get(key) ?? null, coord));
+    const sKey = formatSlotStorageKeyV41(coord);
+    const vKey = formatDomainVaultKeyV43(coord);
+    const hydrate = (map: ReadonlyMap<string, DualBankSlotRecordV41>) =>
+      hydrateSlotLoadWithDomainVaultV43(evaluateDualBankLoadV41(map.get(sKey) ?? null, coord), map.get(vKey) ?? null, coord);
+    if (this.backend.getMany) return this.backend.getMany(V41_IDB_STORE_NAME, [sKey, vKey], hydrate);
+    return this.backend.runRead(V41_IDB_STORE_NAME, hydrate);
   }
 
   public async commitSlotCas(
@@ -374,21 +452,35 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
     nextDraft: ChronicleEnvelopeDraftV41,
     options: V41CasCommitOptions,
   ): Promise<V41CasCommitResult> {
-    const key = formatSlotStorageKeyV41(coord);
+    const sKey = formatSlotStorageKeyV41(coord);
+    const vKey = formatDomainVaultKeyV43(coord);
     const applyCas = (map: Map<string, DualBankSlotRecordV41>) => {
-      const { result, nextRecord } = evaluateDualBankCasCommitV41(map.get(key) ?? null, coord, nextDraft, options);
-      if (nextRecord) map.set(key, nextRecord);
+      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(
+        map.get(sKey) ?? null,
+        map.get(vKey) ?? null,
+        coord,
+        nextDraft,
+        options,
+      );
+      if (nextSlotRecord) map.set(sKey, nextSlotRecord);
+      if (vaultChanged && nextVaultRecord) map.set(vKey, nextVaultRecord);
       return result;
     };
-    if (this.backend.mutateKeys) return this.backend.mutateKeys(V41_IDB_STORE_NAME, [key], applyCas);
+    if (this.backend.mutateKeys) return this.backend.mutateKeys(V41_IDB_STORE_NAME, [sKey, vKey], applyCas);
     return this.backend.runReadWrite(V41_IDB_STORE_NAME, applyCas);
   }
 
   public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    const key = formatSlotStorageKeyV41(coord);
+    const sKey = formatSlotStorageKeyV41(coord);
+    const vKey = formatDomainVaultKeyV43(coord);
     return this.backend.runReadWrite(V41_IDB_STORE_NAME, (map) => {
-      const { loadResult, repairedRecord } = evaluateBackupRestoreV41(map.get(key) ?? null, coord);
-      if (repairedRecord) map.set(key, repairedRecord);
+      const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(
+        map.get(sKey) ?? null,
+        map.get(vKey) ?? null,
+        coord,
+      );
+      if (repairedSlotRecord) map.set(sKey, repairedSlotRecord);
+      if (repairedVaultRecord) map.set(vKey, repairedVaultRecord);
       return loadResult;
     });
   }
@@ -405,7 +497,7 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(loaded.envelope)) : null;
+    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
@@ -414,7 +506,7 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(loaded.envelope) : null;
+    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {

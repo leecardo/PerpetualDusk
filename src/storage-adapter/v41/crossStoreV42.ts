@@ -1,7 +1,14 @@
-import type { TransactionReceiptV42, ChronicleSaveEnvelopeV41 } from '../../core-sim/v4/contracts/index.js';
+import type { TransactionReceiptV42, ChronicleSaveEnvelopeV41, EquipmentInstanceV41 } from '../../core-sim/v4/contracts/index.js';
 import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256.js';
 import type { IStorageAdapter, RollingBufferBundle } from '../types.js';
-import { evaluateDualBankCasCommitV41, evaluateDualBankLoadV41 } from './casProtocolV41.js';
+import { evaluateDualBankCasCommitV41, evaluateDualBankLoadV41, sealEnvelopeV41 } from './casProtocolV41.js';
+import {
+  computeCachedStashSha256V43,
+  extractTargetStashFromDraftV43,
+  formatDomainVaultKeyV43,
+  planDomainVaultDualBankUpdateV43,
+  stripInlineStashToSlimDraftV43,
+} from './domainVaultV43.js';
 import { formatSlotStorageKeyV41, type DualBankSlotRecordV41, type IV41StorageAdapter } from './typesV41.js';
 import { prepareArchiveReplacementV42, type ArchiveReplacementV42 } from './archiveSnapshotV42.js';
 
@@ -9,6 +16,8 @@ export interface CrossIntentV42 {
   receipt: TransactionReceiptV42;
   expectedHash: string | null;
   next: ChronicleSaveEnvelopeV41 | null;
+  /** Present only when the domain shared stash changed in this transaction; omitted on 99% of combat waves. */
+  vaultStash?: readonly EquipmentInstanceV41[];
   // The host bank and every role become visible through one committed receipt.
   archive?: ArchiveReplacementV42;
 }
@@ -26,6 +35,18 @@ export function readReceiptV42(records: ReadonlyMap<string, DualBankSlotRecordV4
   return receipt;
 }
 
+function normalizeIntentNextForVaultV43(next: ChronicleSaveEnvelopeV41, explicitVaultStash?: readonly EquipmentInstanceV41[]): {
+  readonly slimNext: ChronicleSaveEnvelopeV41;
+  readonly targetStash: readonly EquipmentInstanceV41[] | null;
+  readonly itemsSha256: string | null;
+} {
+  if (next.stash === undefined && explicitVaultStash === undefined) {
+    return { slimNext: next, targetStash: null, itemsSha256: next.vaultSha256 ?? null };
+  }
+  const { slimDraft, targetStash, itemsSha256 } = stripInlineStashToSlimDraftV43(next, explicitVaultStash);
+  return { slimNext: sealEnvelopeV41(slimDraft), targetStash, itemsSha256 };
+}
+
 // Both passes run inside the V4.1 read/write transaction. Only the second flips visibility.
 export function applyIntentV42(records: Map<string, DualBankSlotRecordV41>, intent: CrossIntentV42,
   publish: boolean, valid: () => boolean): TransactionReceiptV42 {
@@ -39,28 +60,46 @@ export function applyIntentV42(records: Map<string, DualBankSlotRecordV41>, inte
     if (!valid()) throw new Error('租约失效或宿主版本已变化');
     const result: TransactionReceiptV42 = { ...receipt, status: publish ? 'committed' : 'pending' };
     if (publish) {
-      for (const key of records.keys()) if (key.startsWith('pd:v41:')) records.delete(key);
+      for (const key of [...records.keys()]) {
+        if (key.startsWith('pd:v41:') || key.startsWith('vault43:')) records.delete(key);
+      }
       for (const [key, value] of replacement) records.set(key, value);
     }
     records.set(receiptKey(receipt.transactionId), { activeBank: 'A', bankA: JSON.stringify(result), bankB: null });
     return result;
   }
   if (!next) throw new Error('缺少角色提交载荷');
+  const norm = normalizeIntentNextForVaultV43(next, intent.vaultStash);
   const key = formatSlotStorageKeyV41(receipt);
   const record = records.get(key) ?? null;
   const current = evaluateDualBankLoadV41(record, receipt);
   if ((current.envelope?.payloadSha256 ?? null) !== expectedHash) throw new Error('目标角色或版本已变化');
-  const cas = evaluateDualBankCasCommitV41(record, receipt, next, { expectedRev: receipt.v41Revision });
+  const cas = evaluateDualBankCasCommitV41(record, receipt, norm.slimNext, { expectedRev: receipt.v41Revision });
   if (!cas.nextRecord || cas.result.status !== 'COMMITTED') throw new Error(cas.result.errorCode ?? cas.result.status);
+  const vKey = formatDomainVaultKeyV43(receipt);
+  let vaultNextRec: DualBankSlotRecordV41 | null = null;
+  let vaultChanged = false;
+  if (norm.targetStash !== null && norm.itemsSha256 !== null) {
+    const vPlan = planDomainVaultDualBankUpdateV43(records.get(vKey) ?? null, receipt, norm.targetStash, norm.itemsSha256);
+    if (!vPlan.ok) throw new Error(vPlan.errorCode ?? '共享仓库状态异常');
+    vaultChanged = vPlan.vaultChanged;
+    vaultNextRec = vPlan.nextVaultRecord;
+  }
   if (!valid()) throw new Error('租约失效或宿主版本已变化');
   const result: TransactionReceiptV42 = { ...receipt, status: publish ? 'committed' : 'pending' };
-  if (publish) records.set(key, cas.nextRecord);
+  if (publish) {
+    records.set(key, cas.nextRecord);
+    if (vaultChanged && vaultNextRec) records.set(vKey, vaultNextRec);
+  }
   records.set(receiptKey(receipt.transactionId), { activeBank: 'A', bankA: JSON.stringify(result), bankB: null });
   return result;
 }
 
 function hashIntent(host: RollingBufferBundle, intent: CrossIntentV42) {
-  return sha256CanonicalV4({ host, ...intent, receipt: { ...intent.receipt, payloadHash: '' } });
+  // slimNext.vaultSha256 already cryptographically commits to every item in vaultStash (Merkle pointer),
+  // so hashIntent omits duplicating the 500-item vaultStash payload inside the SHA-256 preimage.
+  const { vaultStash: _omittedMerkleLeaves, ...slimIntent } = intent;
+  return sha256CanonicalV4({ host, ...slimIntent, receipt: { ...intent.receipt, payloadHash: '' } });
 }
 
 // An interrupted prepare is invisible: the previous rolling bank remains authoritative.
@@ -73,6 +112,11 @@ export async function resolveHostV42(staged: StagedHostV42, adapter?: IV41Storag
   if (!saved || saved.payloadHash !== receipt.payloadHash || receipt.payloadHash !== hashIntent(host, pendingV42)) {
     throw new Error('跨库回执不匹配');
   }
+  if (pendingV42.vaultStash && pendingV42.next?.vaultSha256) {
+    if (computeCachedStashSha256V43(pendingV42.vaultStash) !== pendingV42.next.vaultSha256) {
+      throw new Error('跨库共享仓库哈希不匹配');
+    }
+  }
   return saved.status === 'committed' ? host : null;
 }
 
@@ -82,9 +126,21 @@ export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41St
   valid: () => boolean, archive?: ArchiveReplacementV42) {
   if (!host.loadRollingBufferDetailed || !adapter.applyIntent || !adapter.readReceipt || !valid()) throw new Error('无有效租约或存储不支持跨库提交');
   if (!next && !archive) throw new Error('缺少角色提交载荷');
-  const { accountId, domain, slotId } = next ?? { accountId: 'local_pioneer', domain: 'normal' as const, slotId: 'v41_normal_slot_1' };
-  const intent: CrossIntentV42 = { expectedHash, next, receipt: { ...operation, accountId, domain, slotId,
-    v41Revision: (next?.rev ?? 1) - 1, status: 'pending', payloadHash: '' } };
+  let slimNext = next;
+  let vaultStash: readonly EquipmentInstanceV41[] | undefined;
+  if (next && !archive) {
+    const targetStash = extractTargetStashFromDraftV43(next);
+    const split = stripInlineStashToSlimDraftV43(next, targetStash);
+    slimNext = sealEnvelopeV41(split.slimDraft);
+    vaultStash = targetStash;
+  }
+  const { accountId, domain, slotId } = slimNext ?? { accountId: 'local_pioneer', domain: 'normal' as const, slotId: 'v41_normal_slot_1' };
+  const intent: CrossIntentV42 = {
+    expectedHash,
+    next: slimNext,
+    ...(vaultStash !== undefined ? { vaultStash } : {}),
+    receipt: { ...operation, accountId, domain, slotId, v41Revision: (slimNext?.rev ?? 1) - 1, status: 'pending', payloadHash: '' },
+  };
   if (archive) intent.archive = archive;
   intent.receipt = { ...intent.receipt, payloadHash: hashIntent(bundle, intent) };
   // Check committed replay and host rolling buffer BEFORE persisting a pending receipt so host-version aborts never orphan pending receipts.

@@ -15,6 +15,7 @@ import {
   filterComparisonCapWarningsV43,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
+  HERO_EQUIP_SLOTS_V41,
   HERO_SLOT_LABELS_ZH_V41,
   isValuableRunewordBaseV41,
   MERC_SLOT_LABELS_ZH_V41,
@@ -441,17 +442,56 @@ export async function executeSmartHeroEquipV41(
   return true;
 }
 
+export interface OwnedEquipmentLookupEntryV43 {
+  readonly item: EquipmentInstanceV41;
+  readonly location: 'bag' | 'stash' | 'hero' | 'merc';
+  readonly heroSlot?: HeroEquipSlotV41;
+  readonly mercSlot?: import('../../core-sim').MercEquipSlotV41;
+}
+
+const sessionItemIndexCacheV43 = new WeakMap<object, Map<string, OwnedEquipmentLookupEntryV43>>();
+
+export function findOwnedEquipmentFastV43(
+  v41: V41LiveSession,
+  uid: string,
+): OwnedEquipmentLookupEntryV43 | null {
+  if (!uid) return null;
+  const sess = v41.getSession();
+  let idx = sessionItemIndexCacheV43.get(sess);
+  if (!idx) {
+    idx = new Map<string, OwnedEquipmentLookupEntryV43>();
+    for (const s of HERO_EQUIP_SLOTS_V41) {
+      const it = sess.equippedBySlot[s];
+      if (it) idx.set(it.itemUid, { item: it, location: 'hero', heroSlot: s });
+    }
+    for (const ms of ['mercWeapon', 'mercOffHand', 'mercHelm', 'mercArmor'] as const) {
+      const it = sess.mercEquippedBySlot[ms];
+      if (it) idx.set(it.itemUid, { item: it, location: 'merc', mercSlot: ms });
+    }
+    for (const it of sess.inventory) {
+      if (!idx.has(it.itemUid)) idx.set(it.itemUid, { item: it, location: 'bag' });
+    }
+    for (const it of sess.stash ?? []) {
+      if (!idx.has(it.itemUid)) idx.set(it.itemUid, { item: it, location: 'stash' });
+    }
+    sessionItemIndexCacheV43.set(sess, idx);
+  }
+  return idx.get(uid) ?? null;
+}
+
 const evaluationCache = new WeakMap<V41LiveSession, {
-  build: object; equipped: object; merc: object; satchel: object; difficulty: string;
+  compilationKey: string;
   evaluate: ReturnType<typeof createEquipmentEvaluatorV41>;
 }>();
 
 export function getEquipmentEvaluatorForSessionV41(v41: V41LiveSession) {
   const s = v41.getSession();
+  const compKey = typeof v41.getCompilationKeyV43 === 'function'
+    ? v41.getCompilationKeyV43()
+    : JSON.stringify([s.difficulty, s.build, s.equippedBySlot, s.mercEquippedBySlot, s.relicSatchel]);
   let cached = evaluationCache.get(v41);
-  if (!cached || cached.build !== s.build || cached.equipped !== s.equippedBySlot || cached.merc !== s.mercEquippedBySlot || cached.satchel !== s.relicSatchel || cached.difficulty !== s.difficulty) {
-    cached = { build: s.build, equipped: s.equippedBySlot, merc: s.mercEquippedBySlot, satchel: s.relicSatchel,
-      difficulty: s.difficulty, evaluate: createEquipmentEvaluatorV41(s, v41.getCatalog()) };
+  if (!cached || cached.compilationKey !== compKey) {
+    cached = { compilationKey: compKey, evaluate: createEquipmentEvaluatorV41(s, v41.getCatalog()) };
     evaluationCache.set(v41, cached);
   }
   return cached.evaluate;

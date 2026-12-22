@@ -35,6 +35,7 @@ export interface V41LoadSlotResult {
   readonly mode: V41StorageHealthMode;
   readonly envelope: ChronicleSaveEnvelopeV41 | null;
   readonly recoverableBackupRev: number | null;
+  readonly rawSlotRev?: number | null;
   readonly errorCode?: string;
 }
 
@@ -44,6 +45,7 @@ export interface V41CasCommitOptions {
   readonly faultAbortBeforePointerFlip?: boolean;
   readonly faultTruncateWrittenBank?: boolean;
   readonly faultQuotaExceeded?: boolean;
+  readonly forceRepairCorruptedVaultOnImport?: boolean;
 }
 
 export type V41CasStatus =

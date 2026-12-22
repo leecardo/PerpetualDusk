@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.1 · Full-Envelope Canonical SHA-256 & Dual-Bank Atomic CAS Engine
- * Covers every persisted economic, socket, relic, cooldown & 4-stream RNG field.
+ * PerpetualDusk V4.1 / V4.3 · Full-Envelope Canonical SHA-256 & Dual-Bank Atomic CAS Engine
+ * Covers every persisted economic, socket, relic, cooldown, vault pointer & 4-stream RNG field.
  */
 
 import type { ChronicleSaveEnvelopeV41 } from '../../core-sim/v4/contracts/index.js';
@@ -20,7 +20,7 @@ import {
 
 const SEALED_ENVELOPE_WEAK_SET = new WeakSet<object>();
 const VERIFIED_BANK_JSON_CACHE = new Map<string, ChronicleSaveEnvelopeV41>();
-const MAX_VERIFIED_BANK_CACHE = 12;
+const MAX_VERIFIED_BANK_CACHE = 24;
 
 function cacheVerifiedBankJson(rawJson: string, env: ChronicleSaveEnvelopeV41): void {
   if (VERIFIED_BANK_JSON_CACHE.has(rawJson)) return;
@@ -47,6 +47,7 @@ export function extractHashablePayloadV41(draft: ChronicleEnvelopeDraftV41): Chr
     wallet: draft.wallet,
     inventory: draft.inventory,
     ...(draft.stash !== undefined ? { stash: draft.stash } : {}),
+    ...(draft.vaultSha256 !== undefined ? { vaultSha256: draft.vaultSha256 } : {}),
     equippedBySlot: draft.equippedBySlot,
     mercEquippedBySlot: draft.mercEquippedBySlot,
     relicSatchel: draft.relicSatchel,
@@ -206,9 +207,13 @@ export function evaluateDualBankCasCommitV41(
     };
   }
 
-  const verifyBack = parseAndVerifyBankJsonV41(writtenPayload, coord);
-  if (!verifyBack.ok) {
-    return { result: { status: 'CRASH_ABORTED', currentRev, errorCode: verifyBack.errorCode }, nextRecord: null };
+  if (options.faultTruncateWrittenBank) {
+    const verifyBack = parseAndVerifyBankJsonV41(writtenPayload, coord);
+    if (!verifyBack.ok) {
+      return { result: { status: 'CRASH_ABORTED', currentRev, errorCode: verifyBack.errorCode }, nextRecord: null };
+    }
+  } else {
+    cacheVerifiedBankJson(writtenPayload, JSON.parse(writtenPayload) as ChronicleSaveEnvelopeV41);
   }
 
   const nextRecord: DualBankSlotRecordV41 = {

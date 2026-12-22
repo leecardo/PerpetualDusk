@@ -120,11 +120,30 @@ function syncWorldHeroCarriersFromV41Snapshot(world: SimBattleWorldV4, snap: Com
   h.bodyFlat = snap.clawBodyFlat;
 }
 
-function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
+const _worldSyncMemoV43 = new WeakMap<SimBattleWorldV4, {
+  snap: CompiledLoadoutSnapshotV41;
+  compKey: string;
+  activeAuraId: string | null;
+  level: number;
+  difficulty: string;
+  companionsLen: number;
+}>();
+
+function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = false): void {
   const v41 = _v41SessionAccessor();
   if (!v41) return;
   const snap = v41.getCompiledLoadout();
+  const sess = v41.getSession();
+  const compKey = typeof v41.getCompilationKeyV43 === 'function' ? v41.getCompilationKeyV43() : '';
   const h = world.hero;
+  const curAura = h.activeAuraId ?? null;
+  const curDiff = sess?.difficulty ?? 'normal';
+  const prev = _worldSyncMemoV43.get(world);
+  if (!force && prev && prev.snap === snap && prev.compKey === compKey && prev.activeAuraId === curAura
+    && prev.level === world.build.level && prev.difficulty === curDiff && prev.companionsLen === world.companions.length) {
+    if (h.reservedMana > 0) h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
+    return;
+  }
   h.maxLife = Math.max(60, Math.round(snap.maxLife));
   h.maxMana = Math.max(30, Math.round(snap.maxMana));
   h.manaRegenPerSec = Math.max(1, snap.manaRegenPerSec);
@@ -183,6 +202,9 @@ function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4): void {
     refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   }
   syncActiveCompanionStatsOnLoadoutChangeV43(world);
+  _worldSyncMemoV43.set(world, {
+    snap, compKey, activeAuraId: h.activeAuraId ?? null, level: world.build.level, difficulty: curDiff, companionsLen: world.companions.length,
+  });
 }
 
 function createDeterministicEquippedForMastery(masteryId: string, level: number) {

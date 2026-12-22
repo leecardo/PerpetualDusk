@@ -607,6 +607,14 @@ html[data-ui-font-scale="standard"] {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  contain: content;
+  will-change: scroll-position;
+}
+
+.pd-inv-item-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 108px;
+  contain: layout style paint;
 }
 
 /* 随从可用自动高亮（青绿左边框，与金色词缀命中发光严格区分） */

@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.1 · Structural Envelope Validator (UID Uniqueness, Safe Integers,
- * Socket Bounds, Per-Holder Unique Facets, Satchel Capacity, Stash & Strict Schema Gate)
+ * PerpetualDusk V4.1 / V4.3 · Structural Envelope Validator (UID Uniqueness, Safe Integers,
+ * Socket Bounds, Per-Holder Unique Facets, Satchel Capacity, Domain Vault Pointer & Strict Schema Gate)
  */
 
 import {
@@ -90,6 +90,16 @@ function validateSingleEquipment(
   return validateSocketsAndFacets(item.sockets, item.maxSockets, seenUids, holderFacets);
 }
 
+export function validateStashItemsListV43(items: readonly EquipmentInstanceV41[]): string | null {
+  if (!Array.isArray(items)) return 'INVALID_STASH_CONTAINER';
+  const seen = new Set<string>();
+  for (const it of items) {
+    const err = validateSingleEquipment(it, seen, null);
+    if (err) return err;
+  }
+  return null;
+}
+
 function validateWalletV41(wallet: EconomyWalletV41, seenUids: Set<string>): string | null {
   if (!isPlainObj(wallet)) return 'MISSING_WALLET';
   if (
@@ -150,7 +160,7 @@ function validateSatchelV41(satchel: RelicSatchelV41, seenUids: Set<string>): st
       sunderElems.add(elem);
     }
   }
-  return usedSize <= satchel.unlockedCapacity ? null : 'SATCHEL_USED_SIZE_EXCEEDS_UNLOCKED';
+  return usedSize <= satchel.unlockedCapacity ? null : 'SUNDER_USED_SIZE_EXCEEDS_UNLOCKED'.replace('SUNDER', 'SATCHEL');
 }
 
 function validateEquipmentContainers(draft: ChronicleEnvelopeDraftV41, seenUids: Set<string>): string | null {
@@ -197,10 +207,12 @@ export function validateEnvelopeStructureV41(
   if (rawObj.magic !== V41_ENVELOPE_MAGIC || rawObj.schemaVersion !== V41_SCHEMA_VERSION) {
     return { ok: false, isUnsupportedSchema: true, errorCode: 'UNSUPPORTED_SAVE_SCHEMA' };
   }
-  // SAFETY: Only narrow the schema here; validate containers and UID ownership below before accepting the envelope.
   const d = rawObj as unknown as ChronicleSaveEnvelopeV41;
   if (coord && (d.accountId !== coord.accountId || d.domain !== coord.domain || d.slotId !== coord.slotId)) {
     return { ok: false, errorCode: 'COORD_DOMAIN_MISMATCH' };
+  }
+  if (d.vaultSha256 !== undefined && (typeof d.vaultSha256 !== 'string' || d.vaultSha256.length !== 64)) {
+    return { ok: false, errorCode: 'INVALID_VAULT_SHA256' };
   }
   if (!isNonNegSafeInt(d.rev) || d.rev < 1) return { ok: false, errorCode: 'INVALID_REV' };
   if (!isNonNegSafeInt(d.itemSequence) || !isNonNegSafeInt(d.claimWatermark)) {

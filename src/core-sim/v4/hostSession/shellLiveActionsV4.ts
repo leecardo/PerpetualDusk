@@ -5,14 +5,20 @@
 import { sortInventoryContainer } from '../../items/itemFactory.js';
 import { pushLog, renderAll, showToast } from '../../ports.js';
 import { Game } from '../../state.js';
+import { getMercBuybackCostV41 } from '../itemization/stashAndCombatIntentsV41.js';
+import { armManualHeroSkillPreemptV43 } from './manualSkillPreemptV43.js';
+import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
 import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
-import { commitMercBuybackV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, projectV41LoadoutToHostGameV4 } from './v41SingleSourceBridgeV4.js';
-import { settleOfflineTwoHoursIntoV41V4 } from './v41OfflineClaimCoordinatorV4.js';
-import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
-import type { V4LiveRuntimeSession } from './v4LiveSession.js';
-import { getMercBuybackCostV41 } from '../itemization/stashAndCombatIntentsV41.js';
 import { reviveMercenaryV4 } from './shellMercRescueV4.js';
+import type { V4LiveRuntimeSession } from './v4LiveSession.js';
+import { settleOfflineTwoHoursIntoV41V4 } from './v41OfflineClaimCoordinatorV4.js';
+import {
+  commitMercBuybackV4,
+  getRegisteredV41SessionForHostV4,
+  isEquipmentStorageFullV41,
+  projectV41LoadoutToHostGameV4,
+} from './v41SingleSourceBridgeV4.js';
 
 let _boundChronicle: any = null;
 let _getLiveSession: () => V4LiveRuntimeSession = () => {
@@ -111,7 +117,7 @@ export function stepSingleTick(): void {
 
 export function queueManualHeroSkill(slotKey?: string): boolean {
   if (Game.combat && typeof slotKey === 'string') {
-    Game.combat.queuedManualSkill = slotKey;
+    armManualHeroSkillPreemptV43(Game.combat, slotKey);
   }
   return true;
 }

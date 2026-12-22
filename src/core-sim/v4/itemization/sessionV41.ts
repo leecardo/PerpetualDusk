@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Live Session Controller & Post-CAS Publish Runtime
+ * PerpetualDusk V4.1 / V4.3 · Live Session Controller & Post-CAS Publish Runtime
  * Strictly publishes candidate session and SimBattleWorldV4 updates ONLY after CAS returns COMMITTED.
  */
 
@@ -42,10 +42,15 @@ export interface IV41PersistenceGateway {
   ): Promise<{ readonly status: string; readonly committedRev?: number; readonly currentRev?: number; readonly errorCode?: string }>;
 }
 
+function computeCompilationInputsKeyV43(s: V41SessionState): string {
+  return JSON.stringify([s.difficulty, s.build, s.equippedBySlot, s.mercEquippedBySlot, s.relicSatchel]);
+}
+
 export class V41LiveSession {
   private session: V41SessionState;
   private compiledLoadout: CompiledLoadoutSnapshotV41;
   private compiledBuild: CompiledBuildPlanV4;
+  private compilationKey: string;
   private world: SimBattleWorldV4;
   private readonly catalog: ItemCatalogLookupV41;
   private readonly gateway: IV41PersistenceGateway | null;
@@ -66,6 +71,7 @@ export class V41LiveSession {
     const ev = evaluateSessionCompilationV41(this.session, this.catalog);
     this.compiledLoadout = ev.compiledLoadout;
     this.compiledBuild = ev.compiledBuild;
+    this.compilationKey = computeCompilationInputsKeyV43(this.session);
     this.world = this.buildWorldFromSession(this.session, this.compiledLoadout);
   }
 
@@ -114,6 +120,7 @@ export class V41LiveSession {
   public getSession(): V41SessionState { return this.session; }
   public getCompiledLoadout(): CompiledLoadoutSnapshotV41 { return this.compiledLoadout; }
   public getCompiledBuild(): CompiledBuildPlanV4 { return this.compiledBuild; }
+  public getCompilationKeyV43(): string { return this.compilationKey; }
   public getLiveWorld(): SimBattleWorldV4 { return this.world; }
 
   public dryRunIntent(intent: IntentV41): PlannedIntentOutcomeV41 {
@@ -139,7 +146,6 @@ export class V41LiveSession {
           planned,
         };
       }
-      // Only rebase a fresh additive reward over unrelated local writes, never a stale or replayed claim.
       if (intent.kind === 'settle_wave_loot_v41' && intent.expectedRev === submitted.rev &&
           submitted.claimWatermark === this.session.claimWatermark && submitted.difficulty === this.session.difficulty) {
         return this.commitNow({ ...intent, expectedRev: this.session.rev }, capturedValidCheck, operation?.context);
@@ -227,9 +233,14 @@ export class V41LiveSession {
     }
 
     this.lastCommitError = null;
+    const nextCompKey = computeCompilationInputsKeyV43(candidateWithWorld);
+    const gearChanged = nextCompKey !== this.compilationKey;
     this.session = candidateWithWorld;
-    this.compiledLoadout = planned.compiledLoadout;
-    this.compiledBuild = planned.compiledBuild;
+    if (gearChanged) {
+      this.compiledLoadout = planned.compiledLoadout;
+      this.compiledBuild = planned.compiledBuild;
+      this.compilationKey = nextCompKey;
+    }
     const mergedIcds = applyCompiledLoadoutWithConservationV41(
       this.world,
       this.compiledLoadout,
@@ -283,10 +294,25 @@ export class V41LiveSession {
       return { ok: false, errorCode: loaded.errorCode ?? loaded.status };
     }
     const restored = sessionFromEnvelopeV41(loaded.envelope);
+    const nextCompKey = computeCompilationInputsKeyV43(restored);
+    const sameIdentity =
+      this.session.accountId === restored.accountId &&
+      this.session.domain === restored.domain &&
+      this.session.slotId === restored.slotId &&
+      this.session.heroMeta.createdLogicalMs === restored.heroMeta.createdLogicalMs;
+    if (sameIdentity && nextCompKey === this.compilationKey) {
+      this.session = restored;
+      this.world.frame = restored.runtime.frame;
+      this.world.rng = restored.runtime.rng;
+      this.world.hero.life = restored.runtime.life;
+      this.world.hero.mana = restored.runtime.mana;
+      return { ok: true };
+    }
     const ev = evaluateSessionCompilationV41(restored, this.catalog);
     this.session = restored;
     this.compiledLoadout = ev.compiledLoadout;
     this.compiledBuild = ev.compiledBuild;
+    this.compilationKey = nextCompKey;
     this.world = this.buildWorldFromSession(restored, ev.compiledLoadout);
     return { ok: true };
   }

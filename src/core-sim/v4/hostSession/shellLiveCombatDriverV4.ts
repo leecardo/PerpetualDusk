@@ -246,7 +246,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     getUiHooks().renderExpeditionAndSlotsUI();
     getUiHooks().renderBattleDynamic();
     getUiHooks().renderCombatLogs();
-    StageBridge.paintBattleCanvasNow?.(0);
+    if (!StageBridge.isVsyncActivelyDriving?.()) StageBridge.paintBattleCanvasNow?.(0);
   }
 }
 

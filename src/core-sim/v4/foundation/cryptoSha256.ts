@@ -15,6 +15,8 @@ const K256 = new Uint32Array([
 ]);
 
 const SCRATCH_W = new Uint32Array(64);
+const KEY_COLON_CACHE = new Map<string, string>();
+const MAX_KEY_COLON_CACHE = 2048;
 
 function rotr(x: number, n: number): number {
   return ((x >>> n) | (x << (32 - n))) >>> 0;
@@ -135,11 +137,50 @@ function compareCodePointKeys(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function fastQuoteJsonString(str: string): string {
+  const len = str.length;
+  for (let i = 0; i < len; i++) {
+    const c = str.charCodeAt(i);
+    if (c < 0x20 || c === 0x22 || c === 0x5c || (c >= 0xd800 && c <= 0xdfff)) {
+      return JSON.stringify(str);
+    }
+  }
+  return `"${str}"`;
+}
+
+function getQuotedKeyColon(key: string): string {
+  const hit = KEY_COLON_CACHE.get(key);
+  if (hit !== undefined) return hit;
+  const encoded = `${fastQuoteJsonString(key)}:`;
+  if (KEY_COLON_CACHE.size < MAX_KEY_COLON_CACHE) {
+    KEY_COLON_CACHE.set(key, encoded);
+  }
+  return encoded;
+}
+
+function sortObjectKeysInPlace(keys: string[]): void {
+  const n = keys.length;
+  if (n <= 1) return;
+  if (n <= 18) {
+    for (let i = 1; i < n; i++) {
+      const cur = keys[i];
+      let j = i - 1;
+      while (j >= 0 && keys[j] > cur) {
+        keys[j + 1] = keys[j];
+        j--;
+      }
+      keys[j + 1] = cur;
+    }
+    return;
+  }
+  keys.sort(compareCodePointKeys);
+}
+
 export function canonicalJsonV4(value: unknown): string {
   if (value === null) return 'null';
   const t = typeof value;
   if (t === 'boolean') return value ? 'true' : 'false';
-  if (t === 'string') return JSON.stringify(value);
+  if (t === 'string') return fastQuoteJsonString(value as string);
   if (t === 'number') {
     if (!Number.isFinite(value as number)) {
       throw new Error('canonicalJsonV4 rejects non-finite number (NaN/Infinity)');
@@ -161,7 +202,7 @@ export function canonicalJsonV4(value: unknown): string {
   if (t === 'object') {
     const rec = value as Record<string, unknown>;
     const rawKeys = Object.keys(rec);
-    rawKeys.sort(compareCodePointKeys);
+    sortObjectKeysInPlace(rawKeys);
     let out = '{';
     let first = true;
     for (let i = 0; i < rawKeys.length; i++) {
@@ -170,7 +211,7 @@ export function canonicalJsonV4(value: unknown): string {
       if (v === undefined) continue;
       if (!first) out += ',';
       first = false;
-      out += JSON.stringify(k) + ':' + canonicalJsonV4(v);
+      out += getQuotedKeyColon(k) + canonicalJsonV4(v);
     }
     return out + '}';
   }

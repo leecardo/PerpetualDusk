@@ -26,18 +26,29 @@ try {
   api = createRequire(import.meta.url)(outfile);
 } finally { rmSync(tmp, { recursive: true }); }
 
+const sharedStashes = {
+  normal: [makeEquipment(api, 'light_boot', 'normal:shared:stash')],
+  expert: [makeEquipment(api, 'light_boot', 'expert:shared:stash')],
+};
+const vaults = ['expert', 'normal'].map(domain => api.sealDomainVaultV43({
+  magic: api.V43_DOMAIN_VAULT_MAGIC, schemaVersion: api.V43_DOMAIN_VAULT_SCHEMA,
+  accountId: 'local_pioneer', domain, vaultRev: 1,
+  itemsSha256: api.computeCachedStashSha256V43(sharedStashes[domain]),
+  stash: sharedStashes[domain],
+}));
 function envelope(domain, index) {
   const session = api.createFreshPioneerSessionV41({ accountId: 'local_pioneer', domain,
     slotId: `v41_${domain}_slot_${index}`, heroName: `先驱${domain}${index}`, seed: 42 + index, createdLogicalMs: 70 + index,
     build: { level: 1, normalMilestonesCleared: 0, primaryClassId: 'c4_bloodsworn', primaryMasteryId: '4A',
       primaryPoints: { P: 0, Q: 0, T: 0, U: 0 }, branchChoice: 'none', secondary: { kind: 'none', transmutationChannels: [] },
       secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 }, allocatedAttributes: { str: 0, dex: 0, vit: 0, ene: 0 }, activeSlotReplacements: [] } });
-  return api.sealEnvelopeV41({ ...api.toEnvelopeDraftV41(session, 1), claimWatermark: 6,
+  const split = api.stripInlineStashToSlimDraftV43({ ...api.toEnvelopeDraftV41(session, 1), claimWatermark: 6,
     inventory: [makeEquipment(api, 'ring', `${domain}:${index}:bag`)],
     equippedBySlot: { mainHand: makeEquipment(api, 'one_hand_sword', `${domain}:${index}:equipped`) },
-    stash: [makeEquipment(api, 'light_boot', `${domain}:${index}:stash`)],
+    stash: sharedStashes[domain],
     wallet: { ...session.wallet, gold: 321, worldstoneEmbers: 7 },
     offlinePlan: { firstClaimId: 6, seconds: 120, batches: 3, done: 1, areaLevel: 85, frames: 125 } });
+  return api.sealEnvelopeV41(split.slimDraft);
 }
 const envelopes = [envelope('normal', 1), envelope('normal', 2), envelope('expert', 2)];
 const hostData = {
@@ -55,7 +66,7 @@ const hostData = {
   itemsLedger: {}, activeSlotId: '', offlineAck: { batch1: 6 }, unclaimedOfflineSeconds: 240,
 };
 hostData.activeSlotId = hostData.slots[1].slotId;
-const code = api.encodeBundleArchiveV42(hostData, envelopes);
+const code = api.encodeBundleArchiveV42(hostData, envelopes, vaults);
 const payload = api.decodeBundleArchiveV42(code);
 assert.deepEqual(payload.host, hostData);
 assert.deepEqual(payload.envelopes, [...envelopes].sort((a, b) => `${a.domain}:${a.slotId}`.localeCompare(`${b.domain}:${b.slotId}`)));
@@ -65,7 +76,7 @@ async function fixture(seed = false, kind = 'indexeddb') {
   const backend = db.createBackend();
   const adapter = kind === 'memory' ? new api.MemoryV41StorageAdapter() : new api.IndexedDbV41StorageAdapter(backend);
   const core = seed ? hostData : { slots: [], realms: {}, itemsLedger: {}, activeSlotId: '', offlineAck: {}, unclaimedOfflineSeconds: 0 };
-  if (seed) for (const env of envelopes) assert.equal((await adapter.commitSlotCas(env, env, { expectedRev: 0 })).status, 'COMMITTED');
+  if (seed) for (const env of envelopes) assert.equal((await adapter.commitSlotCas(env, { ...env, stash: sharedStashes[env.domain] }, { expectedRev: 0 })).status, 'COMMITTED');
   const checksumCrc32 = api.archiveHostCrcV42(core);
   const banks = { A: JSON.stringify({ ...core, bufferTag: 'A', savedAt: 10, checksumCrc32, schemaVersion: 4, v44CleanRosterMigrated: true }) };
   const io = { adapterKind: 'indexeddb', readRollingBankV4: async (_, tag) => banks[tag],
@@ -194,7 +205,7 @@ for (const conflict of ['cancel', 'lease', 'confirm-host', 'confirm-v41', 'publi
   if (conflict === 'confirm-v41') {
     const read = x.adapter.readArchiveSnapshot.bind(x.adapter);
     let n = 0;
-    x.adapter.readArchiveSnapshot = async () => { if (++n === 3) await x.adapter.commitSlotCas(envelopes[0], envelopes[0], { expectedRev: 0 }); return read(); };
+    x.adapter.readArchiveSnapshot = async () => { if (++n === 3) await x.adapter.commitSlotCas(envelopes[0], { ...envelopes[0], stash: sharedStashes[envelopes[0].domain] }, { expectedRev: 0 }); return read(); };
   }
   if (conflict.startsWith('publish-')) {
     const apply = x.adapter.applyIntent.bind(x.adapter);

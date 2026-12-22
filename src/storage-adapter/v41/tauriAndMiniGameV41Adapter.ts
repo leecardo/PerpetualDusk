@@ -1,14 +1,20 @@
 /**
- * PerpetualDusk V4.1 · Desktop Tauri FS (saves/v41) & MiniGame KV (pd:v41) CAS Adapters
+ * PerpetualDusk V4.1 / V4.3 · Desktop Tauri FS (saves/v41) & MiniGame KV (pd:v41) CAS Adapters
+ * Integrates Domain Shared Vault (`__domain_vault_v43` / `vault43:`) Dual-Bank split.
  */
 
 import { encodeEnvelopeToArchiveCodeV41 } from './archiveCodecV41.js';
 import {
-  evaluateBackupRestoreV41,
-  evaluateDualBankCasCommitV41,
   evaluateDualBankLoadV41,
   sealEnvelopeV41,
 } from './casProtocolV41.js';
+import {
+  evaluateVaultAwareBackupRestoreV43,
+  evaluateVaultAwareCasCommitOnRecordsV43,
+  formatDomainVaultKeyV43,
+  hydrateSlotLoadWithDomainVaultV43,
+  stripVaultPointerForStandaloneExportV43,
+} from './domainVaultV43.js';
 import {
   runImportArchiveCodeOnAdapterV41,
   runImportJsonOnAdapterV41,
@@ -75,8 +81,11 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
     return `${V41_TAURI_SAVE_ROOT}/${coord.accountId}/${coord.domain}/${coord.slotId}`;
   }
 
-  private async readRecord(coord: V41SlotCoordinate): Promise<DualBankSlotRecordV41> {
-    const dir = this.slotDir(coord);
+  private vaultDir(coord: Pick<V41SlotCoordinate, 'accountId' | 'domain'>): string {
+    return `${V41_TAURI_SAVE_ROOT}/${coord.accountId}/${coord.domain}/__domain_vault_v43`;
+  }
+
+  private async readDirRecord(dir: string): Promise<DualBankSlotRecordV41> {
     const ptrRaw = await this.fsDriver.readText(`${dir}/pointer.json`);
     const bankA = await this.fsDriver.readText(`${dir}/bank_A.json`);
     const bankB = await this.fsDriver.readText(`${dir}/bank_B.json`);
@@ -92,8 +101,7 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
     return { activeBank, bankA, bankB };
   }
 
-  private async persistRecord(coord: V41SlotCoordinate, prev: DualBankSlotRecordV41, next: DualBankSlotRecordV41): Promise<void> {
-    const dir = this.slotDir(coord);
+  private async persistDirRecord(dir: string, prev: DualBankSlotRecordV41, next: DualBankSlotRecordV41): Promise<void> {
     if (next.bankA !== null && next.bankA !== prev.bankA) {
       await this.fsDriver.writeTempAndAtomicRename(`${dir}/bank_A.tmp`, `${dir}/bank_A.json`, next.bankA);
     }
@@ -106,7 +114,9 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
   }
 
   public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    return evaluateDualBankLoadV41(await this.readRecord(coord), coord);
+    const slotRec = await this.readDirRecord(this.slotDir(coord));
+    const vaultRec = await this.readDirRecord(this.vaultDir(coord));
+    return hydrateSlotLoadWithDomainVaultV43(evaluateDualBankLoadV41(slotRec, coord), vaultRec, coord);
   }
 
   public async commitSlotCas(
@@ -114,14 +124,24 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
     nextDraft: ChronicleEnvelopeDraftV41,
     options: V41CasCommitOptions,
   ): Promise<V41CasCommitResult> {
-    const lockPath = `${this.slotDir(coord)}/.lease.lock`;
+    const sDir = this.slotDir(coord);
+    const vDir = this.vaultDir(coord);
+    const lockPath = `${sDir}/.lease.lock`;
     if (!(await this.fsDriver.tryAcquireLease(lockPath))) {
       return { status: 'LEASE_CONTENTION', errorCode: 'SINGLE_WRITER_LEASE_BUSY' };
     }
     try {
-      const prev = await this.readRecord(coord);
-      const { result, nextRecord } = evaluateDualBankCasCommitV41(prev, coord, nextDraft, options);
-      if (nextRecord) await this.persistRecord(coord, prev, nextRecord);
+      const prevSlot = await this.readDirRecord(sDir);
+      const prevVault = await this.readDirRecord(vDir);
+      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(
+        prevSlot,
+        prevVault,
+        coord,
+        nextDraft,
+        options,
+      );
+      if (vaultChanged && nextVaultRecord) await this.persistDirRecord(vDir, prevVault, nextVaultRecord);
+      if (nextSlotRecord) await this.persistDirRecord(sDir, prevSlot, nextSlotRecord);
       return result;
     } finally {
       await this.fsDriver.releaseLease(lockPath);
@@ -129,9 +149,17 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
   }
 
   public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    const prev = await this.readRecord(coord);
-    const { loadResult, repairedRecord } = evaluateBackupRestoreV41(prev, coord);
-    if (repairedRecord) await this.persistRecord(coord, prev, repairedRecord);
+    const sDir = this.slotDir(coord);
+    const vDir = this.vaultDir(coord);
+    const prevSlot = await this.readDirRecord(sDir);
+    const prevVault = await this.readDirRecord(vDir);
+    const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(
+      prevSlot,
+      prevVault,
+      coord,
+    );
+    if (repairedVaultRecord) await this.persistDirRecord(vDir, prevVault, repairedVaultRecord);
+    if (repairedSlotRecord) await this.persistDirRecord(sDir, prevSlot, repairedSlotRecord);
     return loadResult;
   }
 
@@ -145,7 +173,7 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(loaded.envelope)) : null;
+    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
@@ -154,7 +182,7 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(loaded.envelope) : null;
+    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
@@ -193,23 +221,25 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
     try { return await fn(); } finally { release(); }
   }
 
-  private async readRecord(coord: V41SlotCoordinate): Promise<DualBankSlotRecordV41> {
-    const prefix = formatSlotStorageKeyV41(coord);
+  private async readPrefixRecord(prefix: string): Promise<DualBankSlotRecordV41> {
     const ptr = await this.kvDriver.getItem(`${prefix}:ptr`);
     const bankA = await this.kvDriver.getItem(`${prefix}:bankA`);
     const bankB = await this.kvDriver.getItem(`${prefix}:bankB`);
     return { activeBank: ptr === 'A' || ptr === 'B' ? ptr : null, bankA, bankB };
   }
 
-  private async writeRecord(coord: V41SlotCoordinate, prev: DualBankSlotRecordV41, next: DualBankSlotRecordV41): Promise<void> {
-    const prefix = formatSlotStorageKeyV41(coord);
+  private async writePrefixRecord(prefix: string, prev: DualBankSlotRecordV41, next: DualBankSlotRecordV41): Promise<void> {
     if (next.bankA !== null && next.bankA !== prev.bankA) await this.kvDriver.setItem(`${prefix}:bankA`, next.bankA);
     if (next.bankB !== null && next.bankB !== prev.bankB) await this.kvDriver.setItem(`${prefix}:bankB`, next.bankB);
     if (next.activeBank !== null && next.activeBank !== prev.activeBank) await this.kvDriver.setItem(`${prefix}:ptr`, next.activeBank);
   }
 
   public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    return this.withMutex(async () => evaluateDualBankLoadV41(await this.readRecord(coord), coord));
+    return this.withMutex(async () => {
+      const slotRec = await this.readPrefixRecord(formatSlotStorageKeyV41(coord));
+      const vaultRec = await this.readPrefixRecord(formatDomainVaultKeyV43(coord));
+      return hydrateSlotLoadWithDomainVaultV43(evaluateDualBankLoadV41(slotRec, coord), vaultRec, coord);
+    });
   }
 
   public async commitSlotCas(
@@ -218,18 +248,36 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
     options: V41CasCommitOptions,
   ): Promise<V41CasCommitResult> {
     return this.withMutex(async () => {
-      const prev = await this.readRecord(coord);
-      const { result, nextRecord } = evaluateDualBankCasCommitV41(prev, coord, nextDraft, options);
-      if (nextRecord) await this.writeRecord(coord, prev, nextRecord);
+      const sPrefix = formatSlotStorageKeyV41(coord);
+      const vPrefix = formatDomainVaultKeyV43(coord);
+      const prevSlot = await this.readPrefixRecord(sPrefix);
+      const prevVault = await this.readPrefixRecord(vPrefix);
+      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(
+        prevSlot,
+        prevVault,
+        coord,
+        nextDraft,
+        options,
+      );
+      if (vaultChanged && nextVaultRecord) await this.writePrefixRecord(vPrefix, prevVault, nextVaultRecord);
+      if (nextSlotRecord) await this.writePrefixRecord(sPrefix, prevSlot, nextSlotRecord);
       return result;
     });
   }
 
   public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
     return this.withMutex(async () => {
-      const prev = await this.readRecord(coord);
-      const { loadResult, repairedRecord } = evaluateBackupRestoreV41(prev, coord);
-      if (repairedRecord) await this.writeRecord(coord, prev, repairedRecord);
+      const sPrefix = formatSlotStorageKeyV41(coord);
+      const vPrefix = formatDomainVaultKeyV43(coord);
+      const prevSlot = await this.readPrefixRecord(sPrefix);
+      const prevVault = await this.readPrefixRecord(vPrefix);
+      const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(
+        prevSlot,
+        prevVault,
+        coord,
+      );
+      if (repairedVaultRecord) await this.writePrefixRecord(vPrefix, prevVault, repairedVaultRecord);
+      if (repairedSlotRecord) await this.writePrefixRecord(sPrefix, prevSlot, repairedSlotRecord);
       return loadResult;
     });
   }
@@ -244,7 +292,7 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(loaded.envelope)) : null;
+    return loaded.envelope ? JSON.stringify(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
@@ -253,7 +301,7 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
 
   public async exportArchiveCode(coord: V41SlotCoordinate): Promise<string | null> {
     const loaded = await this.loadSlot(coord);
-    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(loaded.envelope) : null;
+    return loaded.envelope ? encodeEnvelopeToArchiveCodeV41(sealEnvelopeV41(stripVaultPointerForStandaloneExportV43(loaded.envelope))) : null;
   }
 
   public async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {

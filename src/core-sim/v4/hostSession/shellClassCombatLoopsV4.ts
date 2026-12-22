@@ -7,6 +7,7 @@
 
 import { pushLog, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
+import { clearManualHeroSkillQueueV43, isManualSkillGraceExpiredV43 } from './manualSkillPreemptV43.js';
 
 export type HotbarSkillSlotKey = 'curse_lr' | 'static_field' | 'chain_light' | 'light_bolt';
 
@@ -221,8 +222,13 @@ export function decideNextHeroSkillV4(
 ): ClassSkillDecisionV4 | null {
   if (c.queuedManualSkill) {
     const qk = c.queuedManualSkill as HotbarSkillSlotKey;
-    c.queuedManualSkill = null;
-    if (ready(qk)) return { skKey: qk, targetCount: qk === 'chain_light' ? 4 : 2, damageMult: 1.12 };
+    if (ready(qk)) {
+      clearManualHeroSkillQueueV43(c);
+      return { skKey: qk, targetCount: qk === 'chain_light' ? 4 : 2, damageMult: 1.12 };
+    }
+    if (isManualSkillGraceExpiredV43(c)) {
+      clearManualHeroSkillQueueV43(c);
+    }
   }
   const legal = makeLegalSlotCheckV4(ready);
   const posture = resolveActiveTacticalPostureV4(sl);

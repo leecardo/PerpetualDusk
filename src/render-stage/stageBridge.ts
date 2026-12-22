@@ -1872,7 +1872,7 @@ export const RealStageBridge: any = {
     this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
     try {
       const nowMs = nowMonotonicMs();
-      if (Game.activeTab === 'character' || Game.activeTab === 'inventory') {
+      if (Game.activeTab === 'character' || (Game.activeTab === 'inventory' && (this.paperDollActionFrames || 0) > 0)) {
         const campModalChk = document.getElementById('campfireHallModal');
         const campOpen = campModalChk && !campModalChk.classList.contains('hidden');
         const intervalMs = (this.paperDollActionFrames || 0) > 0 ? 70 : 160;
@@ -1910,57 +1910,31 @@ export const RealStageBridge: any = {
   },
   drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, is8Bit) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
-    const sl = ChronicleRuntime.getActiveSlot();
-    const c = Game.combat;
-    const heroSt = getHeroAggregatedStats();
-    const mercSt = getMercAggregatedStats();
-    const liveKit = getActiveMasteryKit();
-    const heroPt = projPt(
-      this.liveHeroPos?.x || this.getBaseFormationHeroX(sl?.primaryMastery, liveKit),
-      this.liveHeroPos?.lane ?? 1
-    );
-    const mercAlive = Boolean(c && c.merc && c.merc.hp > 0);
-    const mercPt = projPt(this.liveMercPos?.x ?? 5.1, this.liveMercPos?.lane ?? 1);
-    const fSeq = this.frameSeq || 0;
-
-    // v75 取消人物脚底与敌方技能落点的彩色定位椭圆圈（仅保留真实垂直火焰/骨刺/粒子光效与自然黑影）
-    const paintEllipseRing = (_cx: any, _cy: any, _rx: any, _ry: any, _strokeCol: any, _lw: any, _dashArr: any = null, _bloomAlpha = 0.55) => {};
-
-    // 1) 职业绿装满套圣辉金环（主角脚底底层）
-    if (heroSt.hasFullSetAura) {
-      paintEllipseRing(heroPt.sx, heroPt.sy + 2, 26 + Math.sin(fSeq * 0.12) * 3, 8, 'rgba(253, 224, 71, 0.88)', 2.1, null, 0.62);
+    const c: any = Game.combat;
+    if ((c?.manualCastFlashFrames || 0) > 0) {
+      this.manualCastFlashFrames = Math.max(this.manualCastFlashFrames || 0, Number(c.manualCastFlashFrames) || 0);
+      c.manualCastFlashFrames = 0;
     }
-    // 2) 《无限 Infinity》翠绿信念破抗矩阵环（主角或存活随从各自脚底）
-    if ((heroSt.conviction_aura_lvl || 0) > 0) {
-      paintEllipseRing(heroPt.sx, heroPt.sy + 3, 29 + Math.sin(fSeq * 0.14) * 2.5, 9, 'rgba(52, 211, 153, 0.86)', 1.9, [6, 4], 0.58);
-    }
-    if (mercAlive && (mercSt.conviction_aura_lvl || 0) > 0) {
-      paintEllipseRing(mercPt.sx, mercPt.sy + 3, 28 + Math.sin(fSeq * 0.14) * 2.5, 8.8, 'rgba(52, 211, 153, 0.86)', 1.9, [6, 4], 0.58);
-    }
-    // 3) 《梦境 Dream》神圣冲击雷电脉冲环（支持主角双梦 Lv.30 双环 + 随从 3 孔梦境头独立电环！）
-    if ((heroSt.holy_shock_aura_lvl || 0) > 0) {
-      const isDual = heroSt.holy_shock_aura_lvl >= 25;
-      paintEllipseRing(heroPt.sx, heroPt.sy + 1, 22 + (fSeq % 5), 7.4, isDual ? 'rgba(56, 189, 248, 0.94)' : 'rgba(125, 211, 252, 0.78)', isDual ? 2.3 : 1.6, null, isDual ? 0.72 : 0.50);
-    }
-    if (mercAlive && (mercSt.holy_shock_aura_lvl || 0) > 0) {
-      paintEllipseRing(mercPt.sx, mercPt.sy + 1, 21 + (fSeq % 5), 7.0, 'rgba(125, 211, 252, 0.80)', 1.7, null, 0.52);
-    }
-    // 4) 《凤凰 Phoenix》救赎金红圣火羽环（主角或随从手持 4 孔凤凰长柄均独立渲染！）
-    if ((heroSt.redemption_aura_lvl || 0) > 0) {
-      paintEllipseRing(heroPt.sx, heroPt.sy + 4, 24 + Math.cos(fSeq * 0.16) * 3, 7.8, 'rgba(251, 146, 60, 0.84)', 1.8, null, 0.56);
-    }
-    if (mercAlive && (mercSt.redemption_aura_lvl || 0) > 0) {
-      paintEllipseRing(mercPt.sx, mercPt.sy + 4, 23 + Math.cos(fSeq * 0.16) * 2.8, 7.4, 'rgba(251, 146, 60, 0.82)', 1.7, null, 0.54);
-    }
-    // 5) 《青色忿怒》庇护所星辰环 & 《治愈 Cure》祈祷净化翠环
-    if ((heroSt.sanctuary_aura_lvl || 0) > 0) {
-      paintEllipseRing(heroPt.sx, heroPt.sy + 2, 20 + Math.sin(fSeq * 0.18) * 2, 6.6, 'rgba(165, 243, 252, 0.78)', 1.5, [3, 3], 0.50);
-    }
-    if (mercAlive && (mercSt.sanctuary_aura_lvl || 0) > 0) {
-      paintEllipseRing(mercPt.sx, mercPt.sy + 2, 20 + Math.sin(fSeq * 0.18) * 2, 6.6, 'rgba(165, 243, 252, 0.78)', 1.5, [3, 3], 0.50);
-    }
-    if (mercAlive && (mercSt.prayer_cleanse_aura || 0) > 0) {
-      paintEllipseRing(mercPt.sx, mercPt.sy + 2, 19 + Math.cos(fSeq * 0.13) * 2, 6.2, 'rgba(110, 231, 183, 0.72)', 1.4, null, 0.44);
+    if ((this.manualCastFlashFrames || 0) > 0) {
+      const sl = ChronicleRuntime.getActiveSlot();
+      const liveKit = getActiveMasteryKit();
+      const heroPt = projPt(
+        this.liveHeroPos?.x || this.getBaseFormationHeroX(sl?.primaryMastery, liveKit),
+        this.liveHeroPos?.lane ?? 1
+      );
+      const pulseAlpha = Math.max(0.15, (this.manualCastFlashFrames || 0) / 7);
+      const pulseR = 14 + (6 - (this.manualCastFlashFrames || 0)) * 4;
+      for (const targetCtx of [sCtx, eCtx]) {
+        if (!targetCtx) continue;
+        targetCtx.save();
+        targetCtx.strokeStyle = `rgba(251, 191, 36, ${pulseAlpha.toFixed(2)})`;
+        targetCtx.lineWidth = targetCtx === eCtx ? 2.6 : 1.6;
+        targetCtx.beginPath();
+        targetCtx.arc(heroPt.sx, heroPt.sy - (is8Bit ? 18 : 28), pulseR, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+      this.manualCastFlashFrames -= 1;
     }
 
     const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
@@ -1994,17 +1968,33 @@ export const RealStageBridge: any = {
     ctx.imageSmoothingEnabled = false;
     const drewBg = this.drawStageBackdropImage(ctx, w, h, 0, 'fc_8bit');
     if (!drewBg) {
-      ctx.fillStyle = '#0c0b0e'; ctx.fillRect(0, 0, w, Math.floor(h * 0.34));
-      ctx.fillStyle = '#171412';
-      for (let i = 0; i < 9; i++) {
-        const rx = Math.round(i * (w / 9));
-        const rh = 14 + ((i * 19) % 26);
-        ctx.fillRect(rx, Math.floor(h * 0.34) - rh, Math.ceil(w / 11), rh);
-      }
-      ctx.fillStyle = '#181512'; ctx.fillRect(0, Math.floor(h * 0.34), w, Math.ceil(h * 0.66));
-      for (let l = 0; l < 3; l++) {
-        const ly = Math.round(h * 0.48 + l * (h * 0.20));
-        ctx.strokeStyle = '#29231e'; ctx.lineWidth = 2; ctx.strokeRect(14, ly - 14, w - 28, 22);
+      const fcKey = `${w}x${h}`;
+      if (typeof document !== 'undefined' && w > 0 && h > 0) {
+        if (!this._fc8BackdropCacheCvs || this._fc8BackdropCacheKey !== fcKey) {
+          const off8 = this._fc8BackdropCacheCvs || document.createElement('canvas');
+          off8.width = w; off8.height = h;
+          const c8 = off8.getContext('2d');
+          if (c8) {
+            c8.fillStyle = '#0c0b0e'; c8.fillRect(0, 0, w, Math.floor(h * 0.34));
+            c8.fillStyle = '#171412';
+            for (let i = 0; i < 9; i++) {
+              const rx = Math.round(i * (w / 9));
+              const rh = 14 + ((i * 19) % 26);
+              c8.fillRect(rx, Math.floor(h * 0.34) - rh, Math.ceil(w / 11), rh);
+            }
+            c8.fillStyle = '#181512'; c8.fillRect(0, Math.floor(h * 0.34), w, Math.ceil(h * 0.66));
+            for (let l = 0; l < 3; l++) {
+              const ly = Math.round(h * 0.48 + l * (h * 0.20));
+              c8.strokeStyle = '#29231e'; c8.lineWidth = 2; c8.strokeRect(14, ly - 14, w - 28, 22);
+            }
+            this._fc8BackdropCacheCvs = off8;
+            this._fc8BackdropCacheKey = fcKey;
+          }
+        }
+        if (this._fc8BackdropCacheCvs) ctx.drawImage(this._fc8BackdropCacheCvs, 0, 0, w, h);
+      } else {
+        ctx.fillStyle = '#0c0b0e'; ctx.fillRect(0, 0, w, Math.floor(h * 0.34));
+        ctx.fillStyle = '#181512'; ctx.fillRect(0, Math.floor(h * 0.34), w, Math.ceil(h * 0.66));
       }
     }
     const fcProj = (x, lane) => this.projectStagePoint(w, h, x, lane, true);
@@ -2102,12 +2092,44 @@ export const RealStageBridge: any = {
   },
 
   // 绘制五幕 HD-2D 哥特战场背景（优先绘制 Nano Banana 五幕宽幅原画，未就绪时优雅回退至矢量残垣）
+  _hd2dStaticCathedralCvs: null as any,
+  _hd2dStaticCathedralKey: '',
   drawRuinedCathedralBackdrop(ctx, w, h, shake, forceAct = null) {
-    // v45 性能关键修复：移除全屏 Canvas2D ctx.filter（原先在 Canvas2D->WebGL texImage2D 管线下每帧触发 GPU ReadPixels 同步停顿！冷铁饱和度/对比度统一由 WebGL GLSL uGrimMode 零开销完成）
     const okBg = this.drawStageBackdropImage(ctx, w, h, shake, 'hd2d_diorama', forceAct);
     if (okBg) {
       return;
     }
+    const canCacheStatic = !shake && forceAct === null && typeof document !== 'undefined' && w > 0 && h > 0;
+    const cacheKey = `${w}x${h}`;
+    if (canCacheStatic && this._hd2dStaticCathedralCvs && this._hd2dStaticCathedralKey === cacheKey) {
+      ctx.drawImage(this._hd2dStaticCathedralCvs, 0, 0, w, h);
+      const horizonY = Math.round(h * 0.37);
+      for (const bxFrac of [0.12, 0.88]) {
+        const bx = Math.round(w * bxFrac);
+        const by = horizonY + 3;
+        const flicker = 14 + Math.sin(this.frameSeq * 0.17 + bxFrac * 10) * 3;
+        const fg = ctx.createRadialGradient(bx, by - 10, 1, bx, by - 10, flicker * 2.1);
+        fg.addColorStop(0, 'rgba(234, 158, 72, 0.42)');
+        fg.addColorStop(1, 'rgba(234, 158, 72, 0)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(bx - 30, by - 36, 60, 52);
+      }
+      return;
+    }
+    let targetCtx = ctx;
+    if (canCacheStatic) {
+      const off = this._hd2dStaticCathedralCvs || document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        this._hd2dStaticCathedralCvs = off;
+        this._hd2dStaticCathedralKey = cacheKey;
+        targetCtx = oCtx;
+      }
+    }
+    const origCtx = ctx;
+    ctx = targetCtx;
     const horizonY = Math.round(h * 0.37);
     const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 12);
     sky.addColorStop(0, '#050505');
@@ -2216,18 +2238,24 @@ export const RealStageBridge: any = {
       ctx.stroke();
     }
 
-    // 后排两侧残存火盆微光（极其克制的暗金暖烛火）
     for (const bxFrac of [0.12, 0.88]) {
       const bx = Math.round(w * bxFrac) + shake;
       const by = horizonY + 3;
       ctx.fillStyle = '#262019';
       ctx.fillRect(bx - 5, by - 8, 10, 10);
+    }
+    if (ctx !== origCtx && this._hd2dStaticCathedralCvs) {
+      origCtx.drawImage(this._hd2dStaticCathedralCvs, 0, 0, w, h);
+    }
+    for (const bxFrac of [0.12, 0.88]) {
+      const bx = Math.round(w * bxFrac) + shake;
+      const by = horizonY + 3;
       const flicker = 14 + Math.sin(this.frameSeq * 0.17 + bxFrac * 10) * 3;
-      const fg = ctx.createRadialGradient(bx, by - 10, 1, bx, by - 10, flicker * 2.1);
+      const fg = origCtx.createRadialGradient(bx, by - 10, 1, bx, by - 10, flicker * 2.1);
       fg.addColorStop(0, 'rgba(234, 158, 72, 0.42)');
       fg.addColorStop(1, 'rgba(234, 158, 72, 0)');
-      ctx.fillStyle = fg;
-      ctx.fillRect(bx - 30, by - 36, 60, 52);
+      origCtx.fillStyle = fg;
+      origCtx.fillRect(bx - 30, by - 36, 60, 52);
     }
   },
 
@@ -3812,7 +3840,7 @@ export const RealStageBridge: any = {
     }
 
     // 3. 八专精精准锚点局部 HDR 体积法术与潮湿石板地面微反光（受击硬直 hit_stun 或跑图 idle 时严禁悬停残影弹道！）
-    const hasHeroSkillFx = Boolean(sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94);
+    const hasHeroSkillFx = Boolean(sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.08 && sorc.prog <= 0.95);
     if (hasHeroSkillFx) {
       this.renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit);
     }

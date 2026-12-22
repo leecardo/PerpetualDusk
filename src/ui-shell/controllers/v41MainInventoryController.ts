@@ -64,6 +64,7 @@ import {
   computeTrueEffectiveReqLevelV41,
   describeHeroEquipBlockReasonZhV41,
   executeSmartHeroEquipV41,
+  findOwnedEquipmentFastV43,
   renderOwnedRelicOptionsV41,
   getProgressiveVendorBasesForHeroV41,
   renderEquippedComparisonHtmlV41,
@@ -177,25 +178,56 @@ function classifyPartGroup(baseId: string): 'weapon' | 'offhand' | 'armor' | 'je
   return 'armor';
 }
 
-function findItemEverywhere(v41: V41LiveSession, uid: string): {
-  readonly item: EquipmentInstanceV41;
-  readonly location: 'bag' | 'stash' | 'hero' | 'merc';
-  readonly heroSlot?: HeroEquipSlotV41;
-  readonly mercSlot?: MercEquipSlotV41;
-} | null {
-  if (!uid) return null;
-  const sess = v41.getSession();
-  for (const s of HERO_EQUIP_SLOTS_V41) {
-    if (sess.equippedBySlot[s]?.itemUid === uid) return { item: sess.equippedBySlot[s]!, location: 'hero', heroSlot: s };
+let _affixFamMapV43: Map<string, (typeof ALL_64_AFFIX_FAMILIES_V41)[number]> | null = null;
+function getAffixFamilyFastV43(affixId: string) {
+  if (!_affixFamMapV43) {
+    _affixFamMapV43 = new Map(ALL_64_AFFIX_FAMILIES_V41.map((f) => [f.affixId, f]));
   }
-  for (const ms of MERC_EQUIP_SLOTS_V41) {
-    if (sess.mercEquippedBySlot[ms]?.itemUid === uid) return { item: sess.mercEquippedBySlot[ms]!, location: 'merc', mercSlot: ms };
+  return _affixFamMapV43.get(affixId);
+}
+
+const _equipIconUriCacheV43 = new Map<string, string>();
+function getCachedEquipIconUriV43(baseId: string, rarity: EquipmentInstanceV41['rarity']): string {
+  const key = `${baseId}:${rarity}`;
+  let uri = _equipIconUriCacheV43.get(key);
+  if (uri === undefined) {
+    uri = getV41EquipmentIconUri(baseId, rarity);
+    if (_equipIconUriCacheV43.size < 512) _equipIconUriCacheV43.set(key, uri);
   }
-  const bagIt = sess.inventory.find((x) => x.itemUid === uid);
-  if (bagIt) return { item: bagIt, location: 'bag' };
-  const stashIt = (sess.stash ?? []).find((x) => x.itemUid === uid);
-  if (stashIt) return { item: stashIt, location: 'stash' };
-  return null;
+  return uri;
+}
+
+function buildCraftDetailInnerHtmlV43(it: EquipmentInstanceV41, showFullAffixes: boolean): string {
+  const detailAffixes =
+    showFullAffixes && it.affixes.length > 0
+      ? `<div class="text-[11px] text-sky-200/90 space-y-0.5 pt-0.5 border-t border-stone-800/70">${it.affixes
+          .map((af) => {
+            const fam = getAffixFamilyFastV43(af.affixId);
+            const pTxt = formatPayloadLinesZhV41(af.payload).join('，') || fam?.label || af.affixId;
+            return `<div>· [${formatAffixTierLabelZhV43(af.tier, it.isNaturalT0 && it.naturalT0AffixId === af.affixId)}] ${escHtmlV41(pTxt)}</div>`;
+          })
+          .join('')}</div>`
+      : '';
+  return `<div class="text-[11px] text-[#b5a388]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
+    <div class="text-[10px] text-amber-200/80">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))} · 剩余锻造潜力 ${it.remainingFp}</div>
+    ${detailAffixes}`;
+}
+
+function hydrateOpenCraftDetailsInGridV43(grid: HTMLElement, v41: V41LiveSession): void {
+  for (const det of grid.querySelectorAll<HTMLDetailsElement>('details[data-lazy-craft-uid]')) {
+    if (!det.open || det.getAttribute('data-craft-hydrated') === '1') continue;
+    const uid = det.getAttribute('data-lazy-craft-uid') || '';
+    const found = findOwnedEquipmentFastV43(v41, uid);
+    if (!found) continue;
+    det.setAttribute('data-craft-hydrated', '1');
+    const summaryEl = det.querySelector('summary');
+    const summaryHtml = summaryEl ? summaryEl.outerHTML : '<summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
+    det.innerHTML = summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true);
+  }
+}
+
+function findItemEverywhere(v41: V41LiveSession, uid: string) {
+  return findOwnedEquipmentFastV43(v41, uid);
 }
 
 function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): EquipmentInstanceV41[] {
@@ -548,16 +580,10 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                 : selected
                   ? 'border-amber-400 bg-[#221a12]'
                   : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
-              const detailAffixes =
-                uiState.viewMode === 'detail' && it.affixes.length > 0
-                  ? `<div class="text-[11px] text-sky-200/90 space-y-0.5 pt-0.5 border-t border-stone-800/70">${it.affixes
-                      .map((af) => {
-                        const fam = ALL_64_AFFIX_FAMILIES_V41.find((f) => f.affixId === af.affixId);
-                        const pTxt = formatPayloadLinesZhV41(af.payload).join('，') || fam?.label || af.affixId;
-                        return `<div>· [${formatAffixTierLabelZhV43(af.tier, it.isNaturalT0 && it.naturalT0AffixId === af.affixId)}] ${escHtmlV41(pTxt)}</div>`;
-                      })
-                      .join('')}</div>`
-                  : '';
+              const eagerDetail = uiState.viewMode === 'detail';
+              const craftDetailsHtml = eagerDetail
+                ? `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-craft-hydrated="1"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>${buildCraftDetailInnerHtmlV43(it, true)}</details>`
+                : `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-lazy-craft-uid="${escHtmlV41(it.itemUid)}"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary></details>`;
               const chkHtml = uiState.multiSelectActive
                 ? `<input type="checkbox" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
                 : '';
@@ -569,18 +595,14 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                 : base && base.allowedHeroSlots.length > 0
                   ? (describeHeroEquipBlockReasonZhV41(v41, it, hSlot)?.badge ?? '未达属性或配装要求')
                   : '仅随从可穿戴';
-              const cardIcon = renderV41IconBoxHtml(getV41EquipmentIconUri(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
-              return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
+              const cardIcon = renderV41IconBoxHtml(getCachedEquipIconUriV43(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
+              return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="pd-inv-item-card p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${chkHtml}${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
                   <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
                 <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span class="${evaluation.wearable ? 'text-stone-400' : 'text-red-300'}">${evaluation.wearable ? '✓ 可穿戴' : `✕ ${escHtmlV41(blockBadge)}`}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
-                <details data-detail-key="craft:${escHtmlV41(it.itemUid)}"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>
-                  <div class="text-[11px] text-[#b5a388]">${escHtmlV41(formatCompactItemSubtitleZhV41(it))}</div>
-                  <div class="text-[10px] text-amber-200/80">${escHtmlV41(formatSocketSummaryZhV41(it.sockets, it.maxSockets))} · 剩余锻造潜力 ${it.remainingFp}</div>
-                ${detailAffixes}
-                </details>
+                ${craftDetailsHtml}
                 <div class="flex flex-wrap items-center gap-1 pt-1">
                   ${
                     isStash
@@ -598,6 +620,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
             })
             .join('');
     replaceHtmlPreservingDetails(grid, starterBar + cards);
+    hydrateOpenCraftDetailsInGridV43(grid, v41);
   }
 
   const sumStrip = document.getElementById('vaultTrophySummaryStrip');
@@ -952,6 +975,25 @@ export function bindV41MainInventoryEvents(): void {
   const sec = document.getElementById('view-inventory');
   if (!sec || (sec as any)._v41MainInvBound) return;
   (sec as any)._v41MainInvBound = true;
+
+  sec.addEventListener(
+    'toggle',
+    (ev) => {
+      const det = ev.target as HTMLDetailsElement | null;
+      if (!det || det.tagName !== 'DETAILS' || !det.open) return;
+      const uid = det.getAttribute('data-lazy-craft-uid');
+      if (!uid || det.getAttribute('data-craft-hydrated') === '1') return;
+      const v41 = getActiveV41LiveSession();
+      if (!v41) return;
+      const found = findOwnedEquipmentFastV43(v41, uid);
+      if (!found) return;
+      det.setAttribute('data-craft-hydrated', '1');
+      const summaryEl = det.querySelector('summary');
+      const summaryHtml = summaryEl ? summaryEl.outerHTML : '<summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
+      det.innerHTML = summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true);
+    },
+    true,
+  );
 
   sec.addEventListener(
     'click',

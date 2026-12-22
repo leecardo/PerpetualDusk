@@ -30,7 +30,7 @@ import {
   MERC_SLOT_LABELS_ZH_V41,
 } from '../../core-sim';
 import { qualityCssClass, renderSetInspectorBlock } from './hudAndViewsController';
-import { renderEquippedComparisonHtmlV41 } from './v41EquipCompareAndSmartWear';
+import { findOwnedEquipmentFastV43, renderEquippedComparisonHtmlV41 } from './v41EquipCompareAndSmartWear';
 import { escHtmlV41, formatPayloadLinesZhV41, renderFullItemTooltipHtmlV41 } from './v41ItemFormatterZh';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 
@@ -566,44 +566,30 @@ function buildEquippedComparisonFooter(item: any, base: any): string {
   `;
 }
 
+const _v41TooltipHtmlCacheV43 = new Map<string, string>();
+
 function buildV41OwnedItemTooltipHtml(itemUid: string): string {
   const v41 = getActiveV41LiveSession();
   if (!v41 || !itemUid) return '';
-  const sess = v41.getSession();
-  const snap = v41.getCompiledLoadout();
-  let item = sess.inventory.find((x) => x.itemUid === itemUid);
-  let location: 'bag' | 'stash' | 'hero' | 'merc' = 'bag';
-  let locBadge = '随身背包';
+  const found = findOwnedEquipmentFastV43(v41, itemUid);
+  if (!found) return '';
+  const { item, location, heroSlot, mercSlot } = found;
+  const compKey = typeof v41.getCompilationKeyV43 === 'function' ? v41.getCompilationKeyV43() : String(v41.getSession().rev);
+  const cacheKey = `${item.itemUid}:${location}:${item.remainingFp}:${item.corrupted ? 1 : 0}:${item.locked ? 1 : 0}:${item.sockets.length}:${item.activeRunewordId ?? ''}:${compKey}`;
+  const cachedHtml = _v41TooltipHtmlCacheV43.get(cacheKey);
+  if (cachedHtml !== undefined) return cachedHtml;
 
-  if (!item) {
-    const stIt = (sess.stash ?? []).find((x) => x.itemUid === itemUid);
-    if (stIt) {
-      item = stIt;
-      location = 'stash';
-      locBadge = '共享仓库';
-    }
-  }
-  if (!item) {
-    for (const hs of HERO_EQUIP_SLOTS_V41) {
-      if (sess.equippedBySlot[hs]?.itemUid === itemUid) {
-        item = sess.equippedBySlot[hs]!;
-        location = 'hero';
-        locBadge = `当前已穿戴 (${HERO_SLOT_LABELS_ZH_V41[hs]})`;
-        break;
-      }
-    }
-  }
-  if (!item) {
-    for (const ms of MERC_EQUIP_SLOTS_V41) {
-      if (sess.mercEquippedBySlot[ms]?.itemUid === itemUid) {
-        item = sess.mercEquippedBySlot[ms]!;
-        location = 'merc';
-        locBadge = `随从已穿戴 (${MERC_SLOT_LABELS_ZH_V41[ms]})`;
-        break;
-      }
-    }
-  }
-  if (!item) return '';
+  const snap = v41.getCompiledLoadout();
+  const locBadge =
+    location === 'bag'
+      ? '随身背包'
+      : location === 'stash'
+        ? '共享仓库'
+        : location === 'hero' && heroSlot
+          ? `当前已穿戴 (${HERO_SLOT_LABELS_ZH_V41[heroSlot]})`
+          : location === 'merc' && mercSlot
+            ? `随从已穿戴 (${MERC_SLOT_LABELS_ZH_V41[mercSlot]})`
+            : '已穿戴';
 
   const cmpHtml = renderEquippedComparisonHtmlV41({
     v41,
@@ -612,7 +598,7 @@ function buildV41OwnedItemTooltipHtml(itemUid: string): string {
     compact: false,
   });
 
-  return `<div class="text-left space-y-1">
+  const html = `<div class="text-left space-y-1">
     <div class="flex items-center justify-between gap-2 text-[10px] text-[#a89880] border-b border-stone-800/80 pb-1">
       <span>位置：${escHtmlV41(locBadge)}</span>
       <span>物等 Lv.${item.itemLevel} · 点击卡片可在左侧操作</span>
@@ -620,6 +606,12 @@ function buildV41OwnedItemTooltipHtml(itemUid: string): string {
     ${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, location === 'merc' ? 'merc' : 'hero'))}
     ${cmpHtml}
   </div>`;
+  if (_v41TooltipHtmlCacheV43.size >= 256) {
+    const oldest = _v41TooltipHtmlCacheV43.keys().next().value;
+    if (oldest !== undefined) _v41TooltipHtmlCacheV43.delete(oldest);
+  }
+  _v41TooltipHtmlCacheV43.set(cacheKey, html);
+  return html;
 }
 
 function buildOwnedItemTooltipHtml(itemUid: string): string {
@@ -737,6 +729,13 @@ export const HoradricHoverTooltip = {
   _activeKey: '',
   _lastX: 0,
   _lastY: 0,
+  _cachedTipW: 330,
+  _cachedTipH: 240,
+  _scrollingUntilMs: 0,
+  _isPointerDragging: false,
+  _hoverIntentTimer: null as any,
+  _pendingHoverKey: '',
+  _lastHoverEvent: null as MouseEvent | null,
   _lastPointerType: 'mouse' as string,
   _longPressTimer: null as any,
   _suppressClickUntil: 0,
@@ -796,7 +795,21 @@ export const HoradricHoverTooltip = {
     return document.getElementById('horadricHoverTooltip');
   },
 
+  cancelHoverIntent(): void {
+    if (this._hoverIntentTimer) {
+      clearTimeout(this._hoverIntentTimer);
+      this._hoverIntentTimer = null;
+    }
+    this._pendingHoverKey = '';
+    this._lastHoverEvent = null;
+  },
+
+  isScrollOrDragLocked(): boolean {
+    return this._isPointerDragging || Date.now() < this._scrollingUntilMs;
+  },
+
   hide(): void {
+    this.cancelHoverIntent();
     this._activeKey = '';
     const el = this.getEl();
     if (el && !el.classList.contains('hidden')) {
@@ -813,9 +826,8 @@ export const HoradricHoverTooltip = {
     const offsetY = 16;
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
-    const rect = el.getBoundingClientRect();
-    const w = rect.width || 330;
-    const h = rect.height || 240;
+    const w = this._cachedTipW || 330;
+    const h = this._cachedTipH || 240;
 
     let left = clientX + offsetX;
     let top = clientY + offsetY;
@@ -899,8 +911,44 @@ export const HoradricHoverTooltip = {
       this._activeKey = desc.key;
       el.innerHTML = html;
       el.classList.remove('hidden');
+      const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+      this._cachedTipW = (rect && rect.width) || 330;
+      this._cachedTipH = (rect && rect.height) || 240;
     }
     this.positionAt(e.clientX, e.clientY);
+  },
+
+  scheduleHoverForEvent(e: MouseEvent): void {
+    if (this.isScrollOrDragLocked()) return;
+    const desc = this.resolveTargetDescriptor(e.target as HTMLElement | null);
+    if (!desc) {
+      this.cancelHoverIntent();
+      if (this._activeKey) this.hide();
+      return;
+    }
+    if (desc.key === this._activeKey) {
+      this.cancelHoverIntent();
+      this.positionAt(e.clientX, e.clientY);
+      return;
+    }
+    this._lastHoverEvent = e;
+    if (desc.key === this._pendingHoverKey && this._hoverIntentTimer) {
+      return;
+    }
+    this.cancelHoverIntent();
+    this._lastHoverEvent = e;
+    this._pendingHoverKey = desc.key;
+    // Debounce equipment cards inside scrollable grids by 85ms so sweeping/dragging over 500-item stash never blocks frames.
+    const inScrollGrid = Boolean(desc.hostEl.closest('#inventoryItemsGrid, .pd-inv-scroll-list'));
+    const delayMs = inScrollGrid ? 85 : 24;
+    this._hoverIntentTimer = setTimeout(() => {
+      this._hoverIntentTimer = null;
+      this._pendingHoverKey = '';
+      const ev = this._lastHoverEvent;
+      this._lastHoverEvent = null;
+      if (!ev || this.isScrollOrDragLocked()) return;
+      this.showForEvent(ev);
+    }, delayMs);
   },
 
   bindEvents(): void {
@@ -937,8 +985,14 @@ export const HoradricHoverTooltip = {
       }
     }, { passive: true });
 
-    document.addEventListener('pointerup', clearLongPress, { passive: true });
-    document.addEventListener('pointercancel', clearLongPress, { passive: true });
+    document.addEventListener('pointerup', () => {
+      this._isPointerDragging = false;
+      clearLongPress();
+    }, { passive: true });
+    document.addEventListener('pointercancel', () => {
+      this._isPointerDragging = false;
+      clearLongPress();
+    }, { passive: true });
     document.addEventListener('pointermove', (e: PointerEvent) => {
       if (e.pointerType === 'touch' && this._longPressTimer) {
         clearLongPress();
@@ -967,14 +1021,17 @@ export const HoradricHoverTooltip = {
       }
     });
 
-    // PC 鼠标悬停原样秒出跟随浮窗；纯触屏事件跳过避免残留卡屏
+    // PC 鼠标悬停：滚动/拖拽期间零开销熔断，背包滚动列表启用 85ms 悬停意图防抖
     document.addEventListener('mouseover', (e: MouseEvent) => {
-      if (this.isTouchEnvironment()) return;
-      this.showForEvent(e);
-    });
+      if (this.isTouchEnvironment() || this.isScrollOrDragLocked()) return;
+      this.scheduleHoverForEvent(e);
+    }, { passive: true });
 
     document.addEventListener('mousemove', (e: MouseEvent) => {
-      if (this.isTouchEnvironment()) return;
+      if (this.isTouchEnvironment() || this.isScrollOrDragLocked()) return;
+      if (this._pendingHoverKey) {
+        this._lastHoverEvent = e;
+      }
       if (!this._activeKey) return;
       const desc = this.resolveTargetDescriptor(e.target as HTMLElement | null);
       if (!desc) {
@@ -982,20 +1039,36 @@ export const HoradricHoverTooltip = {
         return;
       }
       if (desc.key !== this._activeKey) {
-        this.showForEvent(e);
+        this.scheduleHoverForEvent(e);
         return;
       }
       this.positionAt(e.clientX, e.clientY);
-    });
+    }, { passive: true });
 
     document.addEventListener('mousedown', () => {
+      if (this._lastPointerType !== 'touch') {
+        this._isPointerDragging = true;
+        this.cancelHoverIntent();
+        if (this._activeKey) this.hide();
+      }
+    }, { passive: true });
+
+    document.addEventListener('mouseup', () => {
+      this._isPointerDragging = false;
+    }, { passive: true });
+
+    document.addEventListener('wheel', () => {
+      this._scrollingUntilMs = Date.now() + 160;
+      this.cancelHoverIntent();
       if (this._lastPointerType !== 'touch' && this._activeKey) this.hide();
-    });
+    }, { passive: true });
 
     document.addEventListener('scroll', () => {
+      this._scrollingUntilMs = Date.now() + 160;
       clearLongPress();
+      this.cancelHoverIntent();
       if (this._lastPointerType !== 'touch' && this._activeKey) this.hide();
-    }, true);
+    }, { capture: true, passive: true });
 
     document.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Escape') this.closeTouchDetailModal();

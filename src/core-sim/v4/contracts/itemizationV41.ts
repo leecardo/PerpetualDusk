@@ -364,6 +364,7 @@ export interface ChronicleSaveEnvelopeV41 {
   readonly wallet: EconomyWalletV41;
   readonly inventory: readonly EquipmentInstanceV41[];
   readonly stash?: readonly EquipmentInstanceV41[];
+  readonly vaultSha256?: string;
   readonly equippedBySlot: Partial<Readonly<Record<HeroEquipSlotV41, EquipmentInstanceV41>>>;
   readonly mercEquippedBySlot: Partial<Readonly<Record<MercEquipSlotV41, EquipmentInstanceV41>>>;
   readonly relicSatchel: RelicSatchelV41;

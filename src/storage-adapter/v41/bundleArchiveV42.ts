@@ -15,7 +15,7 @@ async function readConsistentArchiveV42(host: IStorageAdapter, adapter: IV41Stor
   const checked = await adapter.readArchiveSnapshot();
   if (!valid() || !after.restored || sha256CanonicalV4(before.bundle) !== sha256CanonicalV4(after.bundle) ||
       snapshot.hash !== checked.hash) throw new Error('整档版本已变化，请重试');
-  const code = encodeBundleArchiveV42(archiveHostV42(before.bundle), snapshot.envelopes);
+  const code = encodeBundleArchiveV42(archiveHostV42(before.bundle), snapshot.envelopes, snapshot.vaults);
   return { bundle: before.bundle, snapshot, code };
 }
 
@@ -24,9 +24,8 @@ export async function exportBundleArchiveV42(host: IStorageAdapter, adapter: IV4
 }
 
 function rejectUnsafeReplacementV42(local: BundleArchiveV42, incoming: BundleArchiveV42): void {
-  if (!local.host.slots.length && !local.envelopes.length && !Object.keys(local.host.realms).length &&
+  if (!local.host.slots.length && !local.envelopes.length && !(local.vaults?.length) && !Object.keys(local.host.realms).length &&
       !Object.keys(local.host.itemsLedger).length && !Object.keys(local.host.offlineAck).length && !local.host.unclaimedOfflineSeconds) return;
-  // shortcut: only empty or identical archives; add merging when payment/claim/death monotonicity is proven.
   if (local.sha256 !== incoming.sha256) throw new Error('本地已有不同记录，不能安全合并支付、领取、离线水位或专家死亡；原档未改动');
 }
 
@@ -49,7 +48,11 @@ export async function importBundleArchiveV42(host: IStorageAdapter, adapter: IV4
   await commitCrossStoreV42(host, adapter, bundle, next, null, {
     transactionId, characterId: 'whole-archive', runOrBatchId: incoming.sha256, phase: 'bundle-import',
     sequence: bundle.savedAt, hostRevision: local.bundle.savedAt,
-  }, valid, { expectedHash: local.snapshot.hash, envelopes: incoming.envelopes });
+  }, valid, {
+    expectedHash: local.snapshot.hash,
+    envelopes: incoming.envelopes,
+    ...(incoming.vaults ? { vaults: incoming.vaults } : {}),
+  });
   if (!valid()) throw new Error('整档已提交但租约已转移，请重新加载');
   return bundle;
 }

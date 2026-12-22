@@ -157,15 +157,35 @@ export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {
   return Boolean(item.locked || item.catalogRefId || item.isNaturalT0 || item.activeRunewordId);
 }
 
+function buildEquipmentCombatStatKeyV43(item: EquipmentInstanceV41): string {
+  return JSON.stringify([
+    item.baseId, item.tier, item.itemLevel, item.rarity, item.catalogRefId ?? null,
+    item.setId ?? null, item.setPieceId ?? null, item.activeRunewordId ?? null,
+    item.runewordReqLevel ?? null, item.runewordPayload ?? null,
+    item.corrupted, item.corruptionPayload ?? null, item.isNaturalT0, item.naturalT0AffixId,
+    item.sockets, item.affixes.map((a) => [a.affixId, a.tier, a.reqLevel, a.payload]),
+  ]);
+}
+
 export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41) {
   const beforeSnap = compileLoadoutToBattleWorldV4({ ...session, catalog });
   const before = measureLoadoutBenefitV41(session, beforeSnap);
-  const cache = new WeakMap<EquipmentInstanceV41, EquipmentEvaluationV41>();
+  const refCache = new WeakMap<EquipmentInstanceV41, EquipmentEvaluationV41>();
+  const statCache = new Map<string, Omit<EquipmentEvaluationV41, 'collectible'>>();
   return (item: EquipmentInstanceV41): EquipmentEvaluationV41 => {
-    const cached = cache.get(item);
+    const cached = refCache.get(item);
     if (cached) return cached;
-    let best: EquipmentEvaluationV41 = { wearable: false, upgrade: false, collectible: isEquipmentCollectibleV41(item),
-      bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0, capWarnings: [] };
+    const collectible = isEquipmentCollectibleV41(item);
+    const statKey = buildEquipmentCombatStatKeyV43(item);
+    const statHit = statCache.get(statKey);
+    if (statHit) {
+      const merged: EquipmentEvaluationV41 = { ...statHit, collectible };
+      refCache.set(item, merged);
+      return merged;
+    }
+    let bestCore: Omit<EquipmentEvaluationV41, 'collectible'> = {
+      wearable: false, upgrade: false, bestSlot: null, gain: -Infinity, damageGainPct: 0, survivalGainPct: 0, capWarnings: [],
+    };
     const base = catalog.getBaseById(item.baseId);
     for (const slot of base?.allowedHeroSlots ?? []) {
       if (base && !canClassEquipBaseInHeroSlotV43(base, slot, session.build)) continue;
@@ -188,13 +208,19 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, session.build.allocatedAttributes);
       const legalBuild = compileBuildV4({ build: session.build, loadout: snap.compilerLoadout, permGear, softSkills: snap.softSkills,
         hasCompanionOrMercenaryConfigured: true }).readiness !== 'illegal';
-      if (gain > best.gain) {
+      if (gain > bestCore.gain) {
         const capWarnings = filterComparisonCapWarningsV43({ beforeSnap, afterSnap: snap, item, build: session.build, catalog });
-        best = { ...best, wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct, capWarnings,
+        bestCore = { wearable: true, bestSlot: slot, gain, damageGainPct, survivalGainPct, capWarnings,
           upgrade: gain > 0.5 && damageGainPct > -10 && survivalGainPct > -10 && legalBuild };
       }
     }
-    cache.set(item, best);
-    return best;
+    if (statCache.size >= 2048) {
+      const oldest = statCache.keys().next().value;
+      if (oldest !== undefined) statCache.delete(oldest);
+    }
+    statCache.set(statKey, bestCore);
+    const full: EquipmentEvaluationV41 = { ...bestCore, collectible };
+    refCache.set(item, full);
+    return full;
   };
 }

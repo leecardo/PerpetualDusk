@@ -1,5 +1,7 @@
 import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
+import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
 import { decideNextHeroSkillV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
+import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
 import { HOTBAR_TO_V4_SLOT } from './v41BridgeCombatProjectionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { Game } from '../../state.js';
@@ -30,19 +32,23 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   w.hero.manaLeechRate = (Math.max(0, Number(heroSt.mana_leech_pct || 0)) / 100) * 0.22;
   w.hero.lifeOnHitFlat = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
   w.hero.healEfficiencyMult = c.heroStatusModifiersV42?.healEfficiencyMult ?? 1;
+
   const previous = w.activeAction;
+  const manualSlot = prepareManualSkillPreemptionBeforeStepV43(w, c);
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
-  const stepped = sess.stepLiveFrame(true, 'shell', ready => {
-    const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
-    if (!alive.length) return null;
-    selected.decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt,
-      key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
-    if (!selected.decision) return null;
-    const preset = sl?.gambitPreset || Game.gambitPreset || 'balanced';
-    const posture = preset === 'speed' ? 1.12 : preset === 'survival' ? 0.92 : 1;
-    return { slot: HOTBAR_TO_V4_SLOT[selected.decision.skKey],
-      multiplier: selected.decision.damageMult * posture * (brFeel?.damageMult ?? 1) };
-  });
+  const stepped = withManualFloorBypassSlotV43(manualSlot, () =>
+    sess.stepLiveFrame(true, 'shell', ready => {
+      const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
+      if (!alive.length) return null;
+      selected.decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt,
+        key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
+      if (!selected.decision) return null;
+      const preset = sl?.gambitPreset || Game.gambitPreset || 'balanced';
+      const posture = preset === 'speed' ? 1.12 : preset === 'survival' ? 0.92 : 1;
+      return { slot: HOTBAR_TO_V4_SLOT[selected.decision.skKey],
+        multiplier: selected.decision.damageMult * posture * (brFeel?.damageMult ?? 1) };
+    }),
+  );
   const act = w.activeAction;
   if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
   c.hero.hp = w.hero.life;

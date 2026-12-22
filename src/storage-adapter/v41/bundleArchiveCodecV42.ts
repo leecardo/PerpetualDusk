@@ -3,6 +3,7 @@ import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256.js'
 import { crc32HexV4, decodeBase64Utf8V4, encodeBase64Utf8V4 } from '../../core-sim/v4/hostSession/shellArchiveCodecV4.js';
 import type { RollingBufferBundle } from '../types.js';
 import { parseAndVerifyBankJsonV41 } from './casProtocolV41.js';
+import { parseAndVerifyDomainVaultJsonV43, type DomainVaultEnvelopeV43 } from './domainVaultV43.js';
 
 export const BUNDLE_PREFIX_V42 = 'PD-CHRONICLE-V41-BUNDLE-';
 export type ArchiveHostV42 = Pick<RollingBufferBundle, 'slots' | 'realms' | 'itemsLedger' | 'activeSlotId'> & {
@@ -14,6 +15,7 @@ export interface BundleArchiveV42 {
   accountId: 'local_pioneer';
   host: ArchiveHostV42;
   envelopes: readonly ChronicleSaveEnvelopeV41[];
+  vaults?: readonly DomainVaultEnvelopeV43[];
   sha256: string;
 }
 
@@ -42,8 +44,18 @@ export function archiveHostV42(bundle: RollingBufferBundle): ArchiveHostV42 {
 export function validateBundleArchiveV42(value: unknown): asserts value is BundleArchiveV42 {
   if (!record(value) || value.version !== 1 || value.accountId !== 'local_pioneer' || !record(value.host) ||
       !Array.isArray(value.envelopes)) throw new Error('整档结构或账号归属无效');
+  if (value.vaults !== undefined && !Array.isArray(value.vaults)) throw new Error('整档共享仓库列表无效');
   const { sha256, ...payload } = value;
   if (typeof sha256 !== 'string' || sha256 !== sha256CanonicalV4(payload)) throw new Error('整档 SHA-256 校验失败');
+  const seenVaultDomains = new Set<string>();
+  for (const v of value.vaults ?? []) {
+    if (!record(v) || v.accountId !== 'local_pioneer' || seenVaultDomains.has(v.domain)) {
+      throw new Error('整档共享仓库域坐标重复或无效');
+    }
+    seenVaultDomains.add(v.domain);
+    const vCheck = parseAndVerifyDomainVaultJsonV43(JSON.stringify(v), { accountId: 'local_pioneer', domain: v.domain });
+    if (!vCheck.ok) throw new Error(vCheck.errorCode ?? '整档共享仓库校验失败');
+  }
   const h = value.host;
   if (!Array.isArray(h.slots) || !record(h.realms) || !record(h.itemsLedger) || !record(h.offlineAck) ||
       !Number.isSafeInteger(h.unclaimedOfflineSeconds) || h.unclaimedOfflineSeconds < 0 || typeof h.activeSlotId !== 'string') {
@@ -94,9 +106,22 @@ export function validateBundleArchiveV42(value: unknown): asserts value is Bundl
   }
 }
 
-export function encodeBundleArchiveV42(host: ArchiveHostV42, envelopes: readonly ChronicleSaveEnvelopeV41[]): string {
+export function encodeBundleArchiveV42(
+  host: ArchiveHostV42,
+  envelopes: readonly ChronicleSaveEnvelopeV41[],
+  vaults?: readonly DomainVaultEnvelopeV43[],
+): string {
   const sorted = [...envelopes].sort((a, b) => `${a.domain}:${a.slotId}`.localeCompare(`${b.domain}:${b.slotId}`));
-  const payload = { version: 1 as const, accountId: 'local_pioneer' as const, host, envelopes: sorted };
+  const sortedVaults = vaults && vaults.length > 0
+    ? [...vaults].sort((a, b) => a.domain.localeCompare(b.domain))
+    : undefined;
+  const payload = {
+    version: 1 as const,
+    accountId: 'local_pioneer' as const,
+    host,
+    envelopes: sorted,
+    ...(sortedVaults ? { vaults: sortedVaults } : {}),
+  };
   const archive = { ...payload, sha256: sha256CanonicalV4(payload) };
   validateBundleArchiveV42(archive);
   return BUNDLE_PREFIX_V42 + encodeBase64Utf8V4(JSON.stringify(archive));

@@ -262,6 +262,18 @@ export function enqueueHeroPulseTriggerOnceV43(
   return true;
 }
 
+let _manualFloorBypassSlotV43: PrimarySlotIdV4 | null = null;
+
+export function withManualFloorBypassSlotV43<T>(slot: PrimarySlotIdV4 | null, fn: () => T): T {
+  const prev = _manualFloorBypassSlotV43;
+  _manualFloorBypassSlotV43 = slot;
+  try {
+    return fn();
+  } finally {
+    _manualFloorBypassSlotV43 = prev;
+  }
+}
+
 export function isHeroSlotActionReadyV43(params: {
   readonly w: SimBattleWorldV4;
   readonly pm: MasteryDefinitionV4;
@@ -269,6 +281,7 @@ export function isHeroSlotActionReadyV43(params: {
   readonly slot: PrimarySlotIdV4;
   readonly lockTable: ReturnType<typeof createFrameResourceLockTableV4>;
   readonly hasHostChooser: boolean;
+  readonly ignoreManaTacticalFloor?: boolean;
 }): boolean {
   const { w, pm, pools, slot, lockTable, hasHostChooser } = params;
   if (!pools.slotUnlocked[slot]) return false;
@@ -288,6 +301,7 @@ export function isHeroSlotActionReadyV43(params: {
   if (hasHostChooser && !hasTReplacement && sk.skillId === '6a_retarget_calibrate' && !w.persistentObjects.some((o) => o.kind === (pools.activeBranch === 'R' ? 'mine' : 'sentry') && !o.terminationReason)) {
     return false;
   }
-  const floor = slot === 'P' ? 0 : w.hero.manaTacticalFloor;
+  const bypassFloor = Boolean(params.ignoreManaTacticalFloor || _manualFloorBypassSlotV43 === slot);
+  const floor = slot === 'P' || bypassFloor ? 0 : w.hero.manaTacticalFloor;
   return w.hero.mana >= sk.manaCost && (w.hero.mana - sk.manaCost) >= floor;
 }

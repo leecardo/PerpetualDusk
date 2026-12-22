@@ -498,3 +498,5 @@ bindOfflineClaimHostBridgeV4({
   getChronicle: () => ChronicleRuntime,
   getStage8: () => Stage8Runtime,
 });
+
+export { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43 } from './onlineWaveCoalescerV43.js';

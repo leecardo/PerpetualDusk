@@ -1,10 +1,11 @@
 /**
- * PerpetualDusk V4.1 · Isolated Four-Platform Storage Adapter Barrel (`src/storage-adapter/v41`)
+ * PerpetualDusk V4.1 / V4.3 · Isolated Four-Platform Storage Adapter Barrel (`src/storage-adapter/v41`)
  */
 
 export * from './typesV41.js';
 export * from './envelopeValidatorV41.js';
 export * from './casProtocolV41.js';
+export * from './domainVaultV43.js';
 export * from './archiveCodecV41.js';
 export * from './memoryAndIdbV41Adapter.js';
 export * from './tauriAndMiniGameV41Adapter.js';

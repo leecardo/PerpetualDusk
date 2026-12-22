@@ -41,6 +41,17 @@ let _lastHostFlushError: string | null = null;
 let _settlementQueue: Promise<void> = Promise.resolve();
 let _pendingSettlements = 0;
 let _lastSettlementError: string | null = null;
+let _preDrainFlushHooks: Array<() => void> | undefined;
+
+export function registerPreDrainFlushHookV43(fn: () => void): void {
+  _preDrainFlushHooks ??= [];
+  if (!_preDrainFlushHooks.includes(fn)) _preDrainFlushHooks.push(fn);
+}
+
+export function runPreDrainFlushHooksV43(): void {
+  if (!_preDrainFlushHooks) return;
+  for (const fn of _preDrainFlushHooks) fn();
+}
 
 export function bindShellLeaseHooksV4(hooks: ShellLeaseHooksV4 | null): void {
   _leaseHooks = hooks;
@@ -59,6 +70,7 @@ export function clearLastHostFlushErrorV4(): void {
 }
 
 export async function waitForPendingHostFlushesV4(): Promise<void> {
+  runPreDrainFlushHooksV43();
   while (_pendingHostFlushes > 0) {
     await _hostFlushQueue;
   }
@@ -73,8 +85,10 @@ export function clearV41SettlementFailureV4(): void {
 }
 
 export async function waitForV41SettlementDrainV4(): Promise<void> {
+  runPreDrainFlushHooksV43();
   while (_pendingSettlements > 0) {
     await _settlementQueue;
+    runPreDrainFlushHooksV43();
   }
 }
 

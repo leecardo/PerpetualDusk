@@ -35,7 +35,7 @@ import { inspectHostAllocationV4 } from '../v4/hostSession/v41BuildSyncHelperV4'
 import { isItemIndestructible } from '../items/itemFactory';
 import { Stage6Runtime } from '../items/craftingAndCube';
 import { MonsterEcologyRuntime, Stage7Runtime, spawnWaveForCurrentNode, ChronicleRuntime } from '../v4/hostSession/shellRuntimeFacadeV4';
-import { overlayV41StatsOntoHeroAggregatedV4, overlayV41StatsOntoMercAggregatedV4 } from '../v4/hostSession/v41SingleSourceBridgeV4';
+import { getRegisteredV41SessionForHostV4, overlayV41StatsOntoHeroAggregatedV4, overlayV41StatsOntoMercAggregatedV4 } from '../v4/hostSession/v41SingleSourceBridgeV4';
 import { effectiveMonsterResistanceV4 } from '../v4/math/defenseMitigation';
 
 export const GAMBIT_PRESET_SPECS: Record<string, {
@@ -1041,7 +1041,55 @@ function activeBattleOrdersLevel(): number {
   const bo = c?.oskillBoSnapshot;
   return bo && c.tick >= bo.startsAt && c.tick < bo.expiresAt ? bo.level : 0;
 }
+let _heroAggCacheKeyV43 = '';
+let _heroAggCacheEqRefV43: unknown = null;
+let _heroAggCacheSnapRefV43: unknown = null;
+let _heroAggCacheValV43: Record<string, any> | null = null;
+
+function computeStatsCombatBuffKeyV43(): string {
+  const c: any = typeof Game !== 'undefined' ? Game.combat : null;
+  const sl: any = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
+  const boLvl = activeBattleOrdersLevel();
+  const s7Amp = typeof Stage7Runtime !== 'undefined' ? (Stage7Runtime.heroAmplifyTicks || 0) > 0 : false;
+  const s7Ward = typeof Stage7Runtime !== 'undefined' ? (Stage7Runtime.arcaneWardTicks || 0) > 0 : false;
+  const s7Conv = typeof Stage7Runtime !== 'undefined' && typeof Stage7Runtime.getActiveEnemyConvictionStrip === 'function'
+    ? Stage7Runtime.getActiveEnemyConvictionStrip() : 0;
+  const mask =
+    ((c?.chillingArmorTicks || 0) > 0 ? 1 : 0) |
+    ((c?.gravityWardTicks || 0) > 0 ? 2 : 0) |
+    ((c?.shadowFadeTicks || 0) > 0 ? 4 : 0) |
+    ((c?.feralRageTicks || 0) > 0 ? 8 : 0) |
+    ((c?.battleCryBuffTicks || 0) > 0 ? 16 : 0) |
+    ((c?.holyShieldBuffTicks || 0) > 0 ? 32 : 0) |
+    ((c?.inquisitorSealTicks || 0) > 0 ? 64 : 0) |
+    (c?.oskillGrizzlyAlive ? 128 : 0) |
+    (!c || (c.merc?.hp ?? 1) > 0 ? 256 : 0) |
+    (Game.sunderEnabled ? 512 : 0) |
+    (s7Amp ? 1024 : 0) |
+    (s7Ward ? 2048 : 0);
+  return `${sl?.slotId ?? ''}:${sl?.level ?? 0}:${sl?.difficulty ?? ''}:${sl?.hellTormentTier ?? 0}:${sl?.primaryMastery ?? ''}:${sl?.secondaryMastery ?? ''}:${sl?.charBuild?.doctrine ?? ''}:${sl?.charBuild?.branchChoice ?? ''}:${sl?.charBuildV2?.mountedOskillId ?? ''}:${Game.mercType ?? ''}:${Game.mercAura ?? ''}:${boLvl}:${s7Conv}:${mask}`;
+}
+
 export function getHeroAggregatedStats() {
+  const v41Live = getRegisteredV41SessionForHostV4();
+  if (v41Live) {
+    const snapRef = v41Live.getCompiledLoadout();
+    const compKey = typeof v41Live.getCompilationKeyV43 === 'function' ? v41Live.getCompilationKeyV43() : '';
+    const dynKey = `${compKey}|${computeStatsCombatBuffKeyV43()}`;
+    if (_heroAggCacheValV43 && _heroAggCacheEqRefV43 === Game.equipped && _heroAggCacheSnapRefV43 === snapRef && _heroAggCacheKeyV43 === dynKey) {
+      return _heroAggCacheValV43;
+    }
+    const computed = computeHeroAggregatedStatsUncachedV43();
+    _heroAggCacheEqRefV43 = Game.equipped;
+    _heroAggCacheSnapRefV43 = snapRef;
+    _heroAggCacheKeyV43 = dynKey;
+    _heroAggCacheValV43 = computed;
+    return computed;
+  }
+  return computeHeroAggregatedStatsUncachedV43();
+}
+
+function computeHeroAggregatedStatsUncachedV43() {
   const st: Record<string, any> = {
     all_skills: 0,
     charm_skills: 0,
@@ -1489,7 +1537,31 @@ export function getHeroAggregatedStats() {
   return st;
 }
 
+let _mercAggCacheKeyV43 = '';
+let _mercAggCacheEqRefV43: unknown = null;
+let _mercAggCacheSnapRefV43: unknown = null;
+let _mercAggCacheValV43: Record<string, any> | null = null;
+
 export function getMercAggregatedStats() {
+  const v41Live = getRegisteredV41SessionForHostV4();
+  if (v41Live) {
+    const snapRef = v41Live.getCompiledLoadout();
+    const compKey = typeof v41Live.getCompilationKeyV43 === 'function' ? v41Live.getCompilationKeyV43() : '';
+    const dynKey = `${compKey}|${computeStatsCombatBuffKeyV43()}`;
+    if (_mercAggCacheValV43 && _mercAggCacheEqRefV43 === Game.equipped && _mercAggCacheSnapRefV43 === snapRef && _mercAggCacheKeyV43 === dynKey) {
+      return _mercAggCacheValV43;
+    }
+    const computed = computeMercAggregatedStatsUncachedV43();
+    _mercAggCacheEqRefV43 = Game.equipped;
+    _mercAggCacheSnapRefV43 = snapRef;
+    _mercAggCacheKeyV43 = dynKey;
+    _mercAggCacheValV43 = computed;
+    return computed;
+  }
+  return computeMercAggregatedStatsUncachedV43();
+}
+
+function computeMercAggregatedStatsUncachedV43() {
   const spec = getActiveMercSpec();
   const aura = ensureValidMercStance();
   const activeSlForMerc = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;

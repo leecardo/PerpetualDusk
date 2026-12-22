@@ -64,6 +64,7 @@ import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 import { isTabLeaseActiveForClocks, setTabLeaseRestartClockHook } from './v41TabLeaseUiController';
 import { kickPendingOfflineIfIdleV43 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
+import { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43 } from '../../core-sim/v4/hostSession/onlineWaveDispatchV42';
 
 
 function SanctuaryBuildAndexHasSuspended(sbc: any): boolean {
@@ -89,6 +90,7 @@ export function closeTopHeaderDrawers() {
 }
 
 export function switchMainTab(tabId) {
+  flushCoalescedOnlineWavesNowV43();
   HoradricHoverTooltip.hide();
   closeTopHeaderDrawers();
   let resolvedTab = tabId;
@@ -215,8 +217,12 @@ export function restartLoopTimer() {
       StageBridge.smoothTimeSec = (StageBridge.smoothTimeSec || 0) + StageBridge.frameDtSec;
     }
     if ((Game.combat?.tick ?? 0) !== tickBefore) {
-      renderHud();
-      if (Game.activeTab === 'battle') renderBattleDynamic();
+      const lastDomMs = (Game as any)._lastBgHudSyncMsV43 || 0;
+      if (nowMs - lastDomMs >= 56 || Game.speedMult === 1) {
+        (Game as any)._lastBgHudSyncMsV43 = nowMs;
+        renderHud();
+        if (Game.activeTab === 'battle') renderBattleDynamic();
+      }
     }
     if (Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
       StageBridge.paintBattleCanvasNow?.(alpha);
@@ -226,6 +232,24 @@ export function restartLoopTimer() {
 setTabLeaseRestartClockHook(restartLoopTimer);
 
 export function bindAllEvents() {
+  bindOnlineWaveFlushSchedulerV43((flushNow) => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) flushNow();
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+  if (typeof document !== 'undefined' && !(document as any)._v43WaveFlushVisibilityBound) {
+    (document as any)._v43WaveFlushVisibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flushCoalescedOnlineWavesNowV43();
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => flushCoalescedOnlineWavesNowV43());
+    }
+  }
   // 主导航切换 + 顶栏右侧独立【📖 圣典】按钮唤醒（防止 btnTopOpenCodex 冒泡回 mainTabNav 导致切不回征战页）
   document.getElementById('mainTabNav').addEventListener('click', e => {
     const btn = (e.target as HTMLElement).closest('.tab-btn');
@@ -248,6 +272,7 @@ export function bindAllEvents() {
 
   // 顶部栏控制
   document.getElementById('btnTogglePause').addEventListener('click', e => {
+    flushCoalescedOnlineWavesNowV43();
     Game.paused = !Game.paused;
     (e.currentTarget as HTMLElement).textContent = Game.paused ? '▶ 继续' : '暂停';
     showToast(Game.paused ? '已暂停 25fps 帧引擎' : '已恢复 25fps 帧引擎运行', 'info');
@@ -375,6 +400,9 @@ export function bindAllEvents() {
         const skKind = skBtn.getAttribute('data-manual-skill');
         if (skKind) {
           queueManualHeroSkill(skKind);
+          if (!Game.paused && typeof Stage8Runtime !== 'undefined') {
+            Stage8Runtime._vsyncAccumMs = Math.max(Stage8Runtime._vsyncAccumMs || 0, 40);
+          }
           renderBattleDynamic();
         }
         return;
