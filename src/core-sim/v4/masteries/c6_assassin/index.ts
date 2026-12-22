@@ -58,7 +58,7 @@ export const C6_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c6_assassin',
     label: '副专精·机关诡术',
     resonanceChoices: [{"choiceId":"6a_r_output","label":"机关输出","focusTags":["construct"]},{"choiceId":"6a_r_deploy","label":"部署经营","focusTags":["construct_deploy"]},{"choiceId":"6a_r_proc","label":"触发利用","focusTags":["proc"]}],
-    transmutationChannels: [{"channelId":"6a_t_deploy_proc","label":"部署速度→合法触发概率","kind":"attribute_transmute","inputStat":"perm_deploy_speed","outputStat":"proc_chance_construct","xMin":0,"xMax":200,"slopePerPoint":0.0095}],
+    transmutationChannels: [{"channelId":"6a_t_deploy_proc","label":"部署速度→合法触发概率","kind":"attribute_transmute","inputStat":"perm_deploy_speed","outputStat":"proc_chance_construct","xMin":0,"xMax":200,"slopePerPoint":0.0095},{"channelId":"6a_t_all_to_fire","label":"烈焰诡雷","kind":"stage3_conversion","fromElements":["phys","cold","light","poison","magic"],"toElements":["fire"],"maxConversionAt15":0.6},{"channelId":"6a_t_all_to_light","label":"雷暴诡雷","kind":"stage3_conversion","fromElements":["phys","fire","cold","poison","magic"],"toElements":["light"],"maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"6a_inh_sentry","label":"有限哨卫","milestones":[1,5,10,15]},{"choiceId":"6a_inh_ambush_mine","label":"伏设爆破","milestones":[1,5,10,15]},{"choiceId":"6a_inh_blade_trap","label":"飞刃机关","milestones":[1,5,10,15]}],
   },
   {
@@ -66,7 +66,7 @@ export const C6_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c6_assassin',
     label: '副专精·凤凰武学',
     resonanceChoices: [{"choiceId":"6b_r_martial","label":"连续技击","focusTags":["martial"]},{"choiceId":"6b_r_elem","label":"元素释放","focusTags":["fire","cold","light"]},{"choiceId":"6b_r_evade","label":"身法防护","focusTags":["dodge"]}],
-    transmutationChannels: [{"channelId":"6b_t_ias_retain","label":"攻速→聚气保留率","kind":"attribute_transmute","inputStat":"perm_ias","outputStat":"charge_retain_rate","xMin":0,"xMax":200,"slopePerPoint":0.006},{"channelId":"6b_t_dex_martial","label":"敏捷→武学质量","kind":"attribute_transmute","inputStat":"perm_dex","outputStat":"martial_quality","xMin":10,"xMax":520,"slopePerPoint":0.02}],
+    transmutationChannels: [{"channelId":"6b_t_ias_retain","label":"攻速→聚气保留率","kind":"attribute_transmute","inputStat":"perm_ias","outputStat":"charge_retain_rate","xMin":0,"xMax":200,"slopePerPoint":0.006},{"channelId":"6b_t_dex_martial","label":"敏捷→武学质量","kind":"attribute_transmute","inputStat":"perm_dex","outputStat":"martial_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"6b_t_all_to_poison","label":"影毒淬刃","kind":"stage3_conversion","fromElements":["phys","fire","cold","light","magic"],"toElements":["poison"],"maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"6b_inh_qi_charge","label":"有限聚气","milestones":[1,5,10,15],"grantsSecondResource":"phoenix_charges"},{"choiceId":"6b_inh_boot_art","label":"靴术战技","milestones":[1,5,10,15],"replacesSlot":"T"},{"choiceId":"6b_inh_venom_strike","label":"淬毒技击","milestones":[1,5,10,15]}],
   }
 ]);

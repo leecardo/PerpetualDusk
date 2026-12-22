@@ -36,6 +36,12 @@ import {
   type SocketSlotStateV41,
 } from '../../core-sim';
 
+export function formatAffixTierLabelZhV43(internalTier: number, isT0 = false): string {
+  if (isT0) return '★T0太古';
+  const displayRank = Math.max(1, Math.min(5, 6 - Math.floor(internalTier || 1)));
+  return `T${displayRank}`;
+}
+
 export const TIER_LABELS_ZH_V41: Readonly<Record<ItemTierV41, string>> = {
   normal: '普通阶',
   exceptional: '扩展阶',
@@ -121,7 +127,9 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   }
   if (p.globalIncByElement) {
     const inc = p.globalIncByElement;
-    if (inc[1] > 0 && inc[1] === inc[2] && inc[2] === inc[3] && !inc[0] && !inc[4] && !inc[5]) {
+    if (inc[1] > 0 && inc[1] === inc[2] && inc[2] === inc[3] && inc[3] === inc[4] && inc[4] === inc[5] && !inc[0]) {
+      lines.push(`全元素与毒秘伤害提高 +${Math.round(inc[1] * 100)}%`);
+    } else if (inc[1] > 0 && inc[1] === inc[2] && inc[2] === inc[3] && !inc[0] && !inc[4] && !inc[5]) {
       lines.push(`火焰/冰冷/闪电伤害提高 +${Math.round(inc[1] * 100)}%`);
     } else if (inc[4] > 0 && inc[4] === inc[5] && !inc[0] && !inc[1] && !inc[2] && !inc[3]) {
       lines.push(`毒素与秘法伤害提高 +${Math.round(inc[4] * 100)}%`);
@@ -167,8 +175,13 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
     }
   }
   if (p.sourcePenetration) {
-    for (let i = 0; i <= 5; i++) {
-      if (p.sourcePenetration[i]) lines.push(`无视敌人 ${Math.round(p.sourcePenetration[i])}% ${VEC6_NAMES_ZH[i]}抗性`);
+    const sp = p.sourcePenetration;
+    if (sp[1] > 0 && sp[1] === sp[2] && sp[2] === sp[3] && sp[3] === sp[4] && sp[4] === sp[5] && !sp[0]) {
+      lines.push(`无视敌人 ${Math.round(sp[1])}% 全元素与毒秘抗性`);
+    } else {
+      for (let i = 0; i <= 5; i++) {
+        if (sp[i]) lines.push(`无视敌人 ${Math.round(sp[i])}% ${VEC6_NAMES_ZH[i]}抗性`);
+      }
     }
   }
   if (p.sunderElement) lines.push(`破除敌人【${ELEMENT_LABELS_ZH_V41[p.sunderElement]}】免疫（压至 95% 抗性上限）`);
@@ -207,8 +220,17 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   }
   if (p.hostReqReductionPct) lines.push(`装备属性需求降低 -${Math.round(p.hostReqReductionPct * 100)}%`);
   if (p.stage2Conversions && p.stage2Conversions.length > 0) {
+    const grouped = new Map<string, ElementV4[]>();
     for (const e of p.stage2Conversions) {
-      lines.push(`装备转伤：${Math.round(e.ratio * 100)}% ${ELEMENT_LABELS_ZH_V41[e.from]}转化为${ELEMENT_LABELS_ZH_V41[e.to]}`);
+      const k = `${e.to}:${Math.round(e.ratio * 100)}`;
+      const arr = grouped.get(k) ?? [];
+      if (!arr.includes(e.from)) arr.push(e.from);
+      grouped.set(k, arr);
+    }
+    for (const [k, froms] of grouped.entries()) {
+      const [to, pctStr] = k.split(':');
+      const srcLabel = froms.length >= 5 && to === 'phys' ? '全元素与毒秘' : froms.map((f) => ELEMENT_LABELS_ZH_V41[f]).join('/');
+      lines.push(`装备转伤：${pctStr}% ${srcLabel}转化为${ELEMENT_LABELS_ZH_V41[to as ElementV4]}`);
     }
   }
   if (p.allyAuraAuthorized) lines.push(`契约光环：赋予全队协同圣环`);
@@ -332,7 +354,7 @@ export function renderFullItemTooltipHtmlV41(
     .map((a) => {
       const fam = getAffixFamilyByIdV41(a.affixId);
       const isT0 = it.isNaturalT0 && it.naturalT0AffixId === a.affixId;
-      const tierBadge = isT0 ? '★T0太古' : `T${a.tier}`;
+      const tierBadge = formatAffixTierLabelZhV43(a.tier, isT0);
       const pText = formatPayloadLinesZhV41(a.payload).join('，') || fam?.label || a.affixId;
       return `<div class="${isT0 ? 'text-amber-300 font-bold' : 'text-sky-200'}">[${tierBadge}] ${escHtmlV41(pText)}</div>`;
     })

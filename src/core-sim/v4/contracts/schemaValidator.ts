@@ -98,12 +98,14 @@ export function validateTransmutationDag(
       list.push({ to: ch.outputStat, fieldPath: item.fieldPath });
       outFromNode.set(ch.inputStat, list);
     } else {
-      if (!ch.fromElement || !ch.toElement) {
-        issues.push({ code: 'MISSING_CONVERSION_ELEMENTS', fieldPath: item.fieldPath, message: 'stage3_conversion requires fromElement & toElement' });
+      const froms = ch.fromElements ?? [];
+      const tos = ch.toElements ?? [];
+      if (froms.length === 0 || tos.length === 0 || tos.length > 2 || new Set(tos).size !== tos.length) {
+        issues.push({ code: 'MISSING_CONVERSION_ELEMENTS', fieldPath: item.fieldPath, message: 'stage3_conversion requires non-empty fromElements & 1..2 distinct toElements' });
         continue;
       }
-      if (ch.fromElement === ch.toElement) {
-        issues.push({ code: 'SAME_ELEMENT_CONVERSION', fieldPath: `${item.fieldPath}.toElement`, message: `Same-element conversion ${ch.fromElement} -> ${ch.toElement} forbidden` });
+      if (!froms.some((s) => tos.some((d) => d !== s))) {
+        issues.push({ code: 'SAME_ELEMENT_CONVERSION', fieldPath: `${item.fieldPath}.toElements`, message: 'Stage-3 conversion must convert at least one distinct element pair' });
       }
       checkFiniteNonNeg(ch.maxConversionAt15 ?? 0, `${item.fieldPath}.maxConversionAt15`, issues);
       if ((ch.maxConversionAt15 ?? 0) > 1) {

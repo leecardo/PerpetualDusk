@@ -30,7 +30,7 @@ export function playerCatalog(filter: Parameters<typeof queryCodexEntriesV41>[0]
       const t5Preview = formatPayloadLinesZhV41(affix.buildPayload(affix.tierRanges[4][1])).join(' · ');
       summaryText += t1Preview === t5Preview
         ? `。效果示例：${t1Preview}`
-        : `。效果区间：T1 [${t1Preview}] ～ T5 [${t5Preview}]`;
+        : `。效果区间：T5 [${t1Preview}] ～ T1 [${t5Preview}]`;
     }
     if (row.section === 'runeword') {
       const word = ALL_36_RUNEWORDS_V41.find(w => w.runewordId === row.entryId)!;

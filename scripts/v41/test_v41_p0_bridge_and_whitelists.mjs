@@ -264,8 +264,8 @@ async function verifyElementMatrix(url) {
       slots++; if (isSpell) spells++;
       const native = isSpell ? components[0].nativeElement : 'phys';
       const gear = { sourceId:'test', stage:2, from:native, to:native === 'fire' ? 'cold' : 'fire', ratio:0.5 };
-      const secondary = m.classId === 'c2_necromancer' ? ['c1_elementalist','1A','1a_t_phys_to_light','light']
-        : ['c2_necromancer','2B','2b_t_phys_to_poison','poison'];
+      const secondary = m.classId === 'c2_necromancer' ? ['c1_elementalist','1A','1a_t_all_to_light','light']
+        : ['c2_necromancer','2B','2b_t_all_to_poison','poison'];
       const [secondaryClassId, secondaryMasteryId, channelId, to] = secondary;
       const dual = { ...build, secondaryPoints:{ ...build.secondaryPoints, t:15 },
         secondary:{ kind:'dual_class', secondaryClassId, secondaryMasteryId, transmutationChannels:[{ channelId, points:15 }] } };
@@ -278,9 +278,10 @@ async function verifyElementMatrix(url) {
         const total = deltas.reduce((a, b) => a + b, 0);
         const expected = elements.map(e => Number(e === native));
         if (edges.length) { expected[elements.indexOf(native)] -= 0.5; expected[elements.indexOf(gear.to)] += 0.5; }
-        if (spec === dual && native === 'phys') {
-          const moved = expected[0] * 0.6;
-          expected[0] -= moved; expected[elements.indexOf(to)] += moved;
+        if (spec === dual && native !== to) {
+          const nativeIdx = elements.indexOf(native);
+          const moved = Math.min(expected[nativeIdx], 0.6);
+          expected[nativeIdx] -= moved; expected[elements.indexOf(to)] += moved;
         }
         if (!total || deltas.some((d, i) => Math.abs(d - total * expected[i]) > 2)) {
           wrong.push(`${skillId} ${spec.secondary.kind} gear=${edges.length}: ${expected} -> ${deltas}`);

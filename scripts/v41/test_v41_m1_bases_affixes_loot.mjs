@@ -78,7 +78,7 @@ function testCatalogSchemaAndTierScaling(mod) {
   assert.equal(V41_ARMOR_AND_JEWELRY_BASES_36.length, 36);
   assert.equal(ALL_90_ITEM_BASES_V41.length, 90);
   assert.equal(ALL_64_AFFIX_FAMILIES_V41.length, mod.EXPECTED_AFFIX_FAMILY_COUNT);
-  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 94);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 98);
 
   const normBases = ALL_90_ITEM_BASES_V41.filter((b) => b.tier === 'normal');
   assert.equal(normBases.length, 30);

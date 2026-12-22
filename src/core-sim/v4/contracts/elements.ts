@@ -87,8 +87,28 @@ export interface TransmutationChannelSpecV4 {
   readonly xMin?: number;
   readonly xMax?: number;
   readonly slopePerPoint?: number;
-  /** For stage3_conversion: explicit Stage-3 unamplified base conversion */
-  readonly fromElement?: ElementV4;
-  readonly toElement?: ElementV4;
+  /** For stage3_conversion: multi-source & single/dual-target Stage-3 conversion */
+  readonly fromElements?: readonly ElementV4[];
+  readonly toElements?: readonly ElementV4[];
   readonly maxConversionAt15?: number;
+}
+
+export function expandStage3ChannelEdgesV43(
+  ch: TransmutationChannelSpecV4,
+  points: number,
+): ConversionEdgeSpecV4[] {
+  if (ch.kind !== 'stage3_conversion' || !ch.fromElements?.length || !ch.toElements?.length) return [];
+  const clampedPts = Math.min(15, Math.max(0, Math.floor(points)));
+  if (clampedPts <= 0) return [];
+  const totalRatio = ((ch.maxConversionAt15 ?? 0.6) * clampedPts) / 15;
+  const edges: ConversionEdgeSpecV4[] = [];
+  for (const src of ch.fromElements) {
+    const validTargets = ch.toElements.filter((dst) => dst !== src);
+    if (validTargets.length === 0) continue;
+    const eachRatio = totalRatio / validTargets.length;
+    for (const dst of validTargets) {
+      edges.push({ sourceId: ch.channelId, stage: 3, from: src, to: dst, ratio: eachRatio });
+    }
+  }
+  return edges;
 }

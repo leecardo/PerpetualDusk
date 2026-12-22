@@ -69,19 +69,25 @@ const inputs: Record<string, string> = {
 };
 
 function stage3ExtraNote(c: TransmutationChannelSpecV4): string {
-  if (c.channelId.startsWith('4c_t_') && c.toElement === 'phys') return '法术转出的物理伤害命中自动施加「碎甲」（目标承受物理伤害+18%）。';
-  if (c.channelId.startsWith('4b_t_') && c.toElement === 'phys') return '法术转出的物理伤害附带沸血流血，并按物理实伤触发受控生命汲取回血。';
-  if (c.channelId === '7b_t_poison_to_phys') return '毒素法术与尸爆转出的物理伤害化为破甲弹片，联动战术移场。';
-  return '直伤、持续脉冲与领域引爆均同步继承阶段3转化比例。';
+  const tos = c.toElements ?? [];
+  const isToPhys = tos.length === 1 && tos[0] === 'phys';
+  if (tos.length === 2) return `异系底伤对半均分转入【${tos.map((e) => elements[e]).join('+')}】（如15点各转30%），原生属其中一系时60%全转入互补另一系。`;
+  if (c.channelId.startsWith('4c_t_') && isToPhys) return '法术转出的物理伤害命中自动施加「碎甲」（目标承受物理伤害+18%）。';
+  if (c.channelId.startsWith('4b_t_') && isToPhys) return '法术转出的物理伤害附带沸血流血，并按物理实伤触发受控生命汲取回血。';
+  if (c.channelId.startsWith('7b_t_') && isToPhys) return '法术转出的物理伤害化为破甲弹片，联动战术移场。';
+  if (c.channelId.startsWith('5b_t_') && isToPhys) return '法术转出的物理伤害命中同步凝结圣盾护佑。';
+  return '直伤、持续脉冲与领域引爆均同步继承阶段2+阶段3转化比例（同向转伤与装备阶段2相加封顶100%）。';
 }
 
 function transmuteHtml(c: TransmutationChannelSpecV4): string {
   if (c.kind === 'stage3_conversion') {
+    const fromDesc = (c.fromElements ?? []).map((e) => elements[e]).join('/');
+    const toDesc = (c.toElements ?? []).map((e) => elements[e]).join('+');
     return detail(
       `trans:${c.channelId}`,
       `${c.label} · 逐点比例`,
-      `<p>${esc(elements[c.fromElement!])}伤害→${esc(elements[c.toElement!])}伤害，仅转化第三阶段仍允许转化的底伤；不是额外伤害。转化栏满10硬点可选两通道，两通道分配点数之和不超过转化栏硬点。${esc(stage3ExtraNote(c))}</p>`
-        + table(['通道投入', '转化比例'], levels.map(n => [String(n), pct((c.maxConversionAt15 ?? 0.6) * n / 15)])),
+      `<p>${esc(fromDesc)}伤害→${esc(toDesc)}伤害，与装备阶段2同向转伤相加封顶100%（不是额外伤害）。转化栏满10硬点可选两通道，两通道分配点数之和不超过转化栏硬点。${esc(stage3ExtraNote(c))}</p>`
+        + table(['通道投入', '总转化比例'], levels.map(n => [String(n), pct((c.maxConversionAt15 ?? 0.6) * n / 15)])),
     );
   }
   const output = c.outputStat ?? '';

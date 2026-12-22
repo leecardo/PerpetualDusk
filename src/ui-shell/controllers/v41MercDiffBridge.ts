@@ -61,7 +61,7 @@ function summarizeV41Item(
     primaryMetric: base?.basePhys ? `基础物伤 ${base.basePhys}` : `基础护甲 ${base?.baseArmor ?? 0}`,
     etherealState: 'none',
     socketText: it.sockets.length > 0 ? `[${usedSoc}/${it.sockets.length}孔]` : '',
-    topModLines: it.affixes.slice(0, 5).map((a) => `${a.affixId} (T${a.tier})`),
+    topModLines: it.affixes.slice(0, 5).map((a) => `${a.affixId} (T${Math.max(1, Math.min(5, 6 - (a.tier || 1)))})`),
     extraModCount: Math.max(0, it.affixes.length - 5),
   };
 }

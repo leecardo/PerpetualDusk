@@ -56,23 +56,22 @@ function makeBuild(primaryClassId, primaryMasteryId, secClassId, secMasteryId, o
 }
 
 function verifyCrossElementAndCasterToPhysConversions(api) {
-  // 1) 3B (Magic) + 1A (1a_t_magic_to_light 60%) pierces 105% Magic-Immune boss
+  // 1) 3B (Magic) + 1A (1a_t_all_to_light 60%) pierces 105% Magic-Immune boss
   const b3B1A = makeBuild('c3_astromancer', '3B', 'c1_elementalist', '1A', {
-    channels: [{ channelId: '1a_t_magic_to_light', points: 15 }],
+    channels: [{ channelId: '1a_t_all_to_light', points: 15 }],
   });
   const w3B1A = api.createInitialBattleWorldV4({
     build: b3B1A, rng: api.createRngStreamsV4(431401),
     enemies: makeBoss([0, 0, 0, 0, 0, 105]), // 105% Magic Immune!
   });
   for (let f = 0; f < 90; f++) api.stepFrameV4(w3B1A, { emitStageProjection: false });
-  assert.ok(500000 - w3B1A.enemies[0].life > 600, '3B + 1a_t_magic_to_light must pierce 105% Magic Immunity via converted Lightning');
+  assert.ok(500000 - w3B1A.enemies[0].life > 600, '3B + 1a_t_all_to_light must pierce 105% Magic Immunity via converted Lightning');
 
   // 2) 8A (Phys Wind + Fire Volcano) + 2B dual-transmute (8pt phys->poison + 7pt fire->poison) pierces 105% Phys+Fire Dual-Immune!
   const b8A2B = makeBuild('c8_druid', '8A', 'c2_necromancer', '2B', {
     branch: 'R',
     channels: [
-      { channelId: '2b_t_phys_to_poison', points: 8 },
-      { channelId: '2b_t_fire_to_poison', points: 7 },
+      { channelId: '2b_t_all_to_poison', points: 15 },
     ],
   });
   const w8A2B = api.createInitialBattleWorldV4({
@@ -82,34 +81,34 @@ function verifyCrossElementAndCasterToPhysConversions(api) {
   for (let f = 0; f < 170; f++) api.stepFrameV4(w8A2B, { emitStageProjection: false });
   assert.ok(500000 - w8A2B.enemies[0].life > 800, '8A + 2B dual poison conversion must convert persistent Volcano pulses & Caldera blast into Poison');
 
-  // 3) Caster-to-Phys: 3B + 4C (4c_t_magic_to_phys 60%) pierces 105% Magic-Immune AND inflicts sunderedArmor
+  // 3) Caster-to-Phys: 3B + 4C (4c_t_all_to_phys 60%) pierces 105% Magic-Immune AND inflicts sunderedArmor
   const b3B4C = makeBuild('c3_astromancer', '3B', 'c4_bloodsworn', '4C', {
-    channels: [{ channelId: '4c_t_magic_to_phys', points: 15 }],
+    channels: [{ channelId: '4c_t_all_to_phys', points: 15 }],
   });
   const w3B4C = api.createInitialBattleWorldV4({
     build: b3B4C, rng: api.createRngStreamsV4(431403),
     enemies: makeBoss([0, 0, 0, 0, 0, 105]),
   });
   for (let f = 0; f < 100; f++) api.stepFrameV4(w3B4C, { emitStageProjection: false });
-  assert.ok(500000 - w3B4C.enemies[0].life > 900, '3B + 4c_t_magic_to_phys must deal heavy Physical spell damage through 105% Magic Immunity');
+  assert.ok(500000 - w3B4C.enemies[0].life > 900, '3B + 4c_t_all_to_phys must deal heavy Physical spell damage through 105% Magic Immunity');
   assert.equal(w3B4C.enemies[0].sunderedArmor, true, '4C caster-to-phys Q hit must inflict sunderedArmor (+18% phys vuln)');
 
-  // 4) Caster-to-Phys: 8A + 4C (4c_t_fire_to_phys 60%) converts Volcano fire pulses to Physical & sunders armor
+  // 4) Caster-to-Phys: 8A + 4C (4c_t_all_to_phys 60%) converts Volcano fire pulses to Physical & sunders armor
   const b8A4C = makeBuild('c8_druid', '8A', 'c4_bloodsworn', '4C', {
     branch: 'R',
-    channels: [{ channelId: '4c_t_fire_to_phys', points: 15 }],
+    channels: [{ channelId: '4c_t_all_to_phys', points: 15 }],
   });
   const w8A4C = api.createInitialBattleWorldV4({
     build: b8A4C, rng: api.createRngStreamsV4(431404),
     enemies: makeBoss([0, 105, 0, 0, 0, 0]), // 105% Fire Immune!
   });
   for (let f = 0; f < 140; f++) api.stepFrameV4(w8A4C, { emitStageProjection: false });
-  assert.ok(500000 - w8A4C.enemies[0].life > 700, '8A-R Volcano + 4c_t_fire_to_phys must pierce 105% Fire Immunity as Physical caldera pulses');
+  assert.ok(500000 - w8A4C.enemies[0].life > 700, '8A-R Volcano + 4c_t_all_to_phys must pierce 105% Fire Immunity as Physical caldera pulses');
   assert.equal(w8A4C.enemies[0].sunderedArmor, true, '8A-R converted physical Volcano pulse under 4C must sunder enemy armor');
 
-  // 5) Caster-to-Phys: 1A + 4B (4b_t_light_to_phys 60%) applies physical spell bleed + heals wounded caster via 4B siphon (preserving I-06)
+  // 5) Caster-to-Phys: 1A + 4B (4b_t_all_to_phys 60%) applies physical spell bleed + heals wounded caster via 4B siphon (preserving I-06)
   const b1A4B = makeBuild('c1_elementalist', '1A', 'c4_bloodsworn', '4B', {
-    channels: [{ channelId: '4b_t_light_to_phys', points: 15 }],
+    channels: [{ channelId: '4b_t_all_to_phys', points: 15 }],
   });
   const w1A4B = api.createInitialBattleWorldV4({
     build: b1A4B, rng: api.createRngStreamsV4(431405),
@@ -119,7 +118,7 @@ function verifyCrossElementAndCasterToPhysConversions(api) {
   w1A4B.hero.life = Math.floor(w1A4B.hero.maxLife * 0.4);
   const woundedStart = w1A4B.hero.life;
   for (let f = 0; f < 85; f++) api.stepFrameV4(w1A4B, { emitStageProjection: false });
-  assert.ok(500000 - w1A4B.enemies[0].life > 600, '1A + 4b_t_light_to_phys must pierce 105% Lightning Immunity');
+  assert.ok(500000 - w1A4B.enemies[0].life > 600, '1A + 4b_t_all_to_phys must pierce 105% Lightning Immunity');
   assert.ok(w1A4B.enemies[0].ailments.some((a) => a.element === 'phys' && a.instanceId.startsWith('sec_4b_spell_bleed_')), '4B caster-to-phys must inflict physical spell bleed');
   assert.ok(w1A4B.hero.life > woundedStart, '4B caster-to-phys must heal wounded caster via bounded boiling-blood spell siphon');
 
@@ -132,16 +131,16 @@ function verifyCrossElementAndCasterToPhysConversions(api) {
   for (let f = 0; f < 40; f++) api.stepFrameV4(wNoLeech, { emitStageProjection: false });
   assert.equal(wNoLeech.hero.life, 300, 'I-06 invariant: spells must never trigger weapon attackLeechRate');
 
-  // 6) Caster-to-Phys: 2B + 7B (7b_t_poison_to_phys 60%) pierces 105% Poison Immunity
+  // 6) Caster-to-Phys: 2B + 7B (7b_t_all_to_phys 60%) pierces 105% Poison Immunity
   const b2B7B = makeBuild('c2_necromancer', '2B', 'c7_ranger', '7B', {
-    channels: [{ channelId: '7b_t_poison_to_phys', points: 15 }],
+    channels: [{ channelId: '7b_t_all_to_phys', points: 15 }],
   });
   const w2B7B = api.createInitialBattleWorldV4({
     build: b2B7B, rng: api.createRngStreamsV4(431407),
     enemies: makeBoss([0, 0, 0, 0, 105, 0]), // 105% Poison Immune!
   });
   for (let f = 0; f < 95; f++) api.stepFrameV4(w2B7B, { emitStageProjection: false });
-  assert.ok(500000 - w2B7B.enemies[0].life > 600, '2B + 7b_t_poison_to_phys must pierce 105% Poison Immunity with physical shrapnel');
+  assert.ok(500000 - w2B7B.enemies[0].life > 600, '2B + 7b_t_all_to_phys must pierce 105% Poison Immunity with physical shrapnel');
 }
 
 function verifyDualSourceCasterFallbacksAndNoMartialLeak(api) {

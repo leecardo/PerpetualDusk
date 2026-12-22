@@ -153,10 +153,10 @@ function eligibleAffixIdsAtAlvl(mod, category, alvl) {
 }
 
 function verifySchemaAndFormatting(mod) {
-  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 94);
-  assert.equal(mod.ALL_AFFIX_FAMILIES_V43.length, 94);
-  assert.equal(mod.ALL_86_AFFIX_FAMILIES_V41.length, 94);
-  assert.equal(mod.ALL_64_AFFIX_FAMILIES_V41.length, 94);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 98);
+  assert.equal(mod.ALL_AFFIX_FAMILIES_V43.length, 98);
+  assert.equal(mod.ALL_86_AFFIX_FAMILIES_V41.length, 98);
+  assert.equal(mod.ALL_64_AFFIX_FAMILIES_V41.length, 98);
   const schema = mod.auditM1CatalogSchemaV41();
   assert.equal(schema.ok, true, schema.errors.join('; '));
 

@@ -114,7 +114,11 @@ export function evaluateLoadoutOverflowTelemetryV43(raw: {
   readonly deploySpeedPct?: number;
   readonly commandPerm?: number;
 }): LoadoutOverflowTelemetryV43 {
-  const s2Sum = raw.stage2Conversions.reduce((acc, e) => acc + Math.max(0, e.ratio || 0), 0);
+  const s2ByFrom: Record<string, number> = {};
+  for (const e of raw.stage2Conversions) {
+    s2ByFrom[e.from] = (s2ByFrom[e.from] ?? 0) + Math.max(0, e.ratio || 0);
+  }
+  const s2Sum = Object.values(s2ByFrom).reduce((m, v) => Math.max(m, v), 0);
   const critCap = raw.critCap ?? UNIFIED_CRIT_CHANCE_CAP_V43;
   const maxSlvl = V4_POINT_BUDGET.maxEffectiveSkillLevel;
   const b = raw.build;

@@ -140,7 +140,11 @@ export const ALL_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.fre
   mkRw('v41_rw_d4_tempest_spire', '雷暴尖塔', 'D_caster_S', CATS_WAND_STAFF, ['R08', 'R12', 'R17'], 18, 25, 2,
     (v) => ({ globalFcrPct: v, allPrimarySkills: 1, sourcePenetration: [0, 0, 0, 5, 0, 0] })),
   mkRw('v41_rw_d5_verdant_choir', '万灵圣咏', 'D_caster_S', ['staff'], ['R09', 'R14', 'R16', 'R19'], 36, 48, 0,
-    (v) => ({ commandPerm: v, allPrimarySkills: 2, flatMaxLife: 85 })),
+    (v) => ({
+      commandPerm: v, allPrimarySkills: 2, flatMaxLife: 85, spellAddedFlat: [24, 0, 0, 0, 0, 0],
+      sourcePenetration: [6, 0, 0, 0, 0, 0],
+      stage2Conversions: (['fire', 'cold', 'light', 'poison', 'magic'] as const).map((from) => ({ sourceId: `rw_d5_${from}`, from, to: 'phys', ratio: 0.25 })),
+    })),
   mkRw('v41_rw_d6_event_horizon', '事件视界', 'D_caster_S', ['staff'], ['R12', 'R18', 'R21', 'R24'], 28, 35, 2,
     (v) => ({ globalFcrPct: v, allPrimarySkills: 3, heatDissipationPct: 20, manaRegenPerSec: 4.0 })),
 

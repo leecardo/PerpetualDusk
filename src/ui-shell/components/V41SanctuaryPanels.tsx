@@ -155,7 +155,7 @@ export function V41CodexBidirectionalPanel() {
           <option value="monster_infrequent">章节首领特绿 (18件)</option>
           <option value="runeword">符文之语配方 (36条)</option>
           <option value="base">三阶装备底材 (90种)</option>
-          <option value="affix">装备词缀词条 (94族)</option>
+          <option value="affix">装备词缀词条 (98族)</option>
           <option value="gem">镶嵌宝石 (24阶)</option>
           <option value="facet">彩虹刻面宝珠 (18颗)</option>
           <option value="relic">圣物与破免契石 (24种)</option>

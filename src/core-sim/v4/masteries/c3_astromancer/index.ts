@@ -58,7 +58,7 @@ export const C3_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c3_astromancer',
     label: '副专精·星轨运转',
     resonanceChoices: [{"choiceId":"3a_r_cadence","label":"行动节律","focusTags":["cooldown"]},{"choiceId":"3a_r_orbit","label":"轨道输出","focusTags":["persistent_orbit"]},{"choiceId":"3a_r_steady","label":"稳态维持","focusTags":["heat_steady"]}],
-    transmutationChannels: [{"channelId":"3a_t_fcr_cdr","label":"施速→合法冷却恢复","kind":"attribute_transmute","inputStat":"perm_fcr","outputStat":"cd_recovery","xMin":0,"xMax":200,"slopePerPoint":0.008},{"channelId":"3a_t_ene_orbit","label":"能量→星体质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"orbit_quality","xMin":10,"xMax":520,"slopePerPoint":0.02}],
+    transmutationChannels: [{"channelId":"3a_t_fcr_cdr","label":"施速→合法冷却恢复","kind":"attribute_transmute","inputStat":"perm_fcr","outputStat":"cd_recovery","xMin":0,"xMax":200,"slopePerPoint":0.008},{"channelId":"3a_t_ene_orbit","label":"能量→星体质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"orbit_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"3a_t_all_to_magic","label":"星辉同化","kind":"stage3_conversion","fromElements":["phys","fire","cold","light","poison"],"toElements":["magic"],"maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"3a_inh_cadence","label":"星律衔接","milestones":[1,5,10,15]},{"choiceId":"3a_inh_orbit_body","label":"轨道星体","milestones":[1,5,10,15]},{"choiceId":"3a_inh_thermal_loop","label":"稳态热循","milestones":[1,5,10,15],"grantsSecondResource":"astral_heat"}],
   },
   {
@@ -66,7 +66,7 @@ export const C3_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c3_astromancer',
     label: '副专精·引力坍缩',
     resonanceChoices: [{"choiceId":"3b_r_focus","label":"集中释放","focusTags":["aoe"]},{"choiceId":"3b_r_pull","label":"引力覆盖","focusTags":["pull"]},{"choiceId":"3b_r_entropy","label":"熵盾防护","focusTags":["shield"]}],
-    transmutationChannels: [{"channelId":"3b_t_ene_shield","label":"能量→实付后护盾质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"post_pay_shield_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"3b_t_mana_singularity","label":"魔力→奇点质量","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"singularity_quality","xMin":50,"xMax":1600,"slopePerPoint":0.005},{"channelId":"3b_t_light_to_magic","label":"闪电转秘法","kind":"stage3_conversion","fromElement":"light","toElement":"magic","maxConversionAt15":0.6}],
+    transmutationChannels: [{"channelId":"3b_t_ene_shield","label":"能量→实付后护盾质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"post_pay_shield_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"3b_t_mana_singularity","label":"魔力→奇点质量","kind":"attribute_transmute","inputStat":"perm_max_mana","outputStat":"singularity_quality","xMin":50,"xMax":1600,"slopePerPoint":0.005},{"channelId":"3b_t_all_to_magic","label":"奇点坍缩","kind":"stage3_conversion","fromElements":["phys","fire","cold","light","poison"],"toElements":["magic"],"maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"3b_inh_gravity","label":"引力牵制","milestones":[1,5,10,15],"replacesSlot":"T"},{"choiceId":"3b_inh_heat_dump","label":"热量倾泻","milestones":[1,5,10,15],"grantsSecondResource":"astral_heat"},{"choiceId":"3b_inh_entropy_shield","label":"熵盾回收","milestones":[1,5,10,15]}],
   }
 ]);

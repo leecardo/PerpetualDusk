@@ -146,7 +146,7 @@ export function buildMainWorkshopIntentFromDom(v41: V41LiveSession): IntentV41 |
 
   const gemId: GemIdV41 = paramA.startsWith('gem_') ? (paramA as GemIdV41) : 'gem_ruby_g1';
   const gemColor: GemColorV41 = (gemId.split('_')[1] as GemColorV41 | undefined) ?? 'ruby';
-  const affixId = paramA.startsWith('v41_aff_') ? paramA : 'v41_aff_core_max_life';
+  const affixId = /^v4\d_aff_/.test(paramA) ? paramA : 'v41_aff_core_max_life';
   const runeId: RuneIdV41 = paramB.startsWith('R') ? (paramB as RuneIdV41) : 'R01';
   const jewelUid = paramB.startsWith('jewel:') ? paramB.slice('jewel:'.length) : (sess.wallet.jewels[0]?.jewelUid ?? '');
 

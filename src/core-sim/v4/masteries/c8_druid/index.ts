@@ -74,7 +74,7 @@ export const C8_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c8_druid',
     label: '副专精·自然灾变',
     resonanceChoices: [{"choiceId":"8a_r_hit","label":"自然直击","focusTags":["nature","spell"]},{"choiceId":"8a_r_field","label":"持续灾变","focusTags":["persistent_field"]},{"choiceId":"8a_r_area","label":"区域覆盖","focusTags":["aoe"]}],
-    transmutationChannels: [{"channelId":"8a_t_cmd_period","label":"统御→自然场周期加速","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"field_period_speed","xMin":0,"xMax":280,"slopePerPoint":0.0075},{"channelId":"8a_t_ene_disaster","label":"能量→灾变质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"disaster_quality","xMin":10,"xMax":520,"slopePerPoint":0.02}],
+    transmutationChannels: [{"channelId":"8a_t_cmd_period","label":"统御→自然场周期加速","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"field_period_speed","xMin":0,"xMax":280,"slopePerPoint":0.0075},{"channelId":"8a_t_ene_disaster","label":"能量→灾变质量","kind":"attribute_transmute","inputStat":"perm_ene","outputStat":"disaster_quality","xMin":10,"xMax":520,"slopePerPoint":0.02},{"channelId":"8a_t_cataclysm_confluence","label":"灾变合流","kind":"stage3_conversion","fromElements":["phys","fire","cold","light","poison","magic"],"toElements":["phys","fire"],"maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"8a_inh_cataclysm","label":"有限灾变","milestones":[1,5,10,15]},{"choiceId":"8a_inh_carrier_field","label":"依附灾变","milestones":[1,5,10,15]}],
   },
   {
@@ -82,7 +82,7 @@ export const C8_SECONDARY_MASTERIES: readonly SecondaryMasteryDefinitionV4[] = O
     classId: 'c8_druid',
     label: '副专精·野性变形',
     resonanceChoices: [{"choiceId":"8b_r_chase","label":"近战追猎","focusTags":["melee"]},{"choiceId":"8b_r_body","label":"身体承压","focusTags":["max_life","armor"]},{"choiceId":"8b_r_regen","label":"持续恢复","focusTags":["regen","leech"]}],
-    transmutationChannels: [{"channelId":"8b_t_cmd_pack_hit","label":"统御→兽群协击质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"pack_assist_quality","xMin":0,"xMax":300,"slopePerPoint":0.026}],
+    transmutationChannels: [{"channelId":"8b_t_cmd_pack_hit","label":"统御→兽群协击质量","kind":"attribute_transmute","inputStat":"perm_command","outputStat":"pack_assist_quality","xMin":0,"xMax":300,"slopePerPoint":0.026},{"channelId":"8b_t_all_to_phys","label":"兽魂扑杀","kind":"stage3_conversion","fromElements":["fire","cold","light","poison","magic"],"toElements":["phys"],"maxConversionAt15":0.6}],
     inheritanceChoices: [{"choiceId":"8b_inh_feral_chase","label":"兽性追猎","milestones":[1,5,10,15]},{"choiceId":"8b_inh_stout_hide","label":"强健兽躯","milestones":[1,5,10,15]},{"choiceId":"8b_inh_ferocity","label":"有限野性","milestones":[1,5,10,15],"grantsSecondResource":"feral_ferocity"}],
   },
   {

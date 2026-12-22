@@ -168,7 +168,7 @@ export function getClassExpertiseViewV4(
   const mCode = `${num}${doc}`;
   const ksAdapt = ce.keystoneAdaptations[mCode] ?? Object.values(ce.keystoneAdaptations)[0];
   const convElem =
-    ce.transmutationChannels.find((c) => c.toElement)?.toElement ??
+    ce.transmutationChannels.find((c) => c.toElements?.length)?.toElements?.[0] ??
     (classId === 'c4_bloodsworn' || classId === 'c7_ranger' ? 'phys' : classId === 'c2_necromancer' ? 'poison' : classId === 'c5_paladin' || classId === 'c6_assassin' ? 'fire' : 'magic');
   const inhList = ce.inheritanceChoices;
   const chosenInh = inhList.find((x) => x.choiceId === selectedInhId) ?? inhList[0];

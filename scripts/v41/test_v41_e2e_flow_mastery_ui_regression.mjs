@@ -399,7 +399,7 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
   assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160') && doc.getElementById('grailNextTargetHint').textContent.includes('/88'));
   await nav.querySelector(`[${attr}="codex"]`).click();
   assert.equal(CoreSim.queryCodexEntriesV41({ section: 'unique' }).length, 88);
-  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 94);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 98);
   assert.equal(CoreSim.queryCodexEntriesV41({ section: 'relic' }).length, 24);
   assertCleanDom(doc.body, `${width}:final-sweep`);
 }

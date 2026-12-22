@@ -202,14 +202,17 @@ export function applyCasterToPhysOnSpellEffectiveHitV43(
   target: SimEnemyEntityV4,
 ): void {
   if ((baseKind !== 'S' && !tags.includes('spell')) || postResByElement[0] <= 0 || target.life <= 0) return;
-  const edges = w.hero.stage3Conversions;
-  if (!edges || edges.length === 0) return;
+  const edges = [...(w.hero.stage2Conversions ?? []), ...(w.hero.stage3Conversions ?? [])];
+  if (edges.length === 0) return;
   let physConvRatio = 0;
   for (const edge of edges) {
-    if (edge.to === 'phys' && edge.ratio > 0) physConvRatio += edge.ratio;
+    if (edge.to === 'phys' && edge.ratio > 0) physConvRatio = Math.max(physConvRatio, edge.ratio);
   }
-  if (physConvRatio <= 0) return;
-  const clampedRatio = Math.min(1, physConvRatio);
+  const s3Phys = (w.hero.stage3Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? Math.max(m, e.ratio) : m), 0);
+  const s2Phys = (w.hero.stage2Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? Math.max(m, e.ratio) : m), 0);
+  const totalPhysRatio = Math.min(1, s2Phys + s3Phys);
+  if (totalPhysRatio <= 0) return;
+  const clampedRatio = totalPhysRatio;
   const secMastery = w.build.secondary.secondaryMasteryId;
 
   if (secMastery === '4C' && (slot === 'Q' || slot === 'P')) {
@@ -227,10 +230,14 @@ export function applyCasterToPhysOnSpellEffectiveHitV43(
       const heal = Math.round((10 + w.build.level * 0.35) * Math.min(1, clampedRatio * 1.5)) * Math.max(0, w.hero.healEfficiencyMult ?? 1);
       w.hero.life = Math.min(w.hero.maxLife, w.hero.life + heal);
     }
-  } else if (secMastery === '7B' && (w.cooldownEndFrames['sec_7b_phys_shrapnel'] ?? 0) <= w.frame) {
+  } else if ((secMastery === '7B' || secMastery === '4A' || secMastery === '8B') && (w.cooldownEndFrames['sec_7b_phys_shrapnel'] ?? 0) <= w.frame) {
     w.cooldownEndFrames['sec_7b_phys_shrapnel'] = w.frame + 8;
     const rawShrapnel = Math.round((18 + w.build.level * 1.4) * clampedRatio * (1 + Math.max(0, w.hero.globalIncByElement?.[0] ?? 0)));
     applySecondaryDamageV4(w, target, rawShrapnel, 'phys', w.hero.sourcePenetration);
+  } else if (secMastery === '5B' && (w.cooldownEndFrames['sec_5b_phys_aegis'] ?? 0) <= w.frame) {
+    w.cooldownEndFrames['sec_5b_phys_aegis'] = w.frame + 10;
+    const ward = Math.round((16 + w.build.level * 0.75) * clampedRatio);
+    w.hero.shield = Math.min(Math.round(w.hero.maxLife * 0.45), w.hero.shield + ward);
   }
 }
 
@@ -242,7 +249,7 @@ export function resolveConvertedPersistentPulseDamageV43(
   ownPen: Vec6 | undefined,
   inheritsHeroSunder: boolean,
 ): number {
-  const edges = inheritsHeroSunder ? w.hero.stage3Conversions : undefined;
+  const edges = inheritsHeroSunder ? [...(w.hero.stage2Conversions ?? []), ...(w.hero.stage3Conversions ?? [])] : undefined;
   if (!edges || !edges.some((e) => e.from === baseElement && e.ratio > 0)) {
     return resolveSubEntityDamageAgainstEnemyV4(w, enemy, rawPulseDamage, baseElement, ownPen, inheritsHeroSunder);
   }

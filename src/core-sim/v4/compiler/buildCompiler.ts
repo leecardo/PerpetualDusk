@@ -12,7 +12,7 @@ import type {
   SlotReplacementSpecV4,
   StaticRegistryBundleV4,
 } from '../contracts/index.js';
-import { validateBuildSpecV4 } from '../contracts/index.js';
+import { expandStage3ChannelEdgesV43, validateBuildSpecV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { buildPermStatSnapshotV43 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4, type FourAttributesV4 } from '../progression/attributesAndCommand.js';
@@ -145,9 +145,8 @@ function collectSecondaryTransmuteAndInh(
     }
     if (ch.kind === 'attribute_transmute') {
       activeReqs.push({ channel: ch, allocatedPoints: alloc.points });
-    } else if (ch.kind === 'stage3_conversion' && ch.fromElement && ch.toElement && alloc.points > 0) {
-      const ratio = ((ch.maxConversionAt15 ?? 0.6) * Math.min(15, alloc.points)) / 15;
-      stage3Edges.push({ sourceId: ch.channelId, stage: 3, from: ch.fromElement, to: ch.toElement, ratio });
+    } else if (ch.kind === 'stage3_conversion' && alloc.points > 0) {
+      stage3Edges.push(...expandStage3ChannelEdgesV43(ch, alloc.points));
     }
   }
 

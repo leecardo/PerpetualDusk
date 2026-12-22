@@ -331,16 +331,16 @@ export function renderSecondaryFourPillarsAndConversionGuideHtmlV43(): string {
   ];
   const convRoutes = [
     [
-      '路线 A · 物理 → 元素 / 剧毒 / 秘法',
-      '近战、弓弩、投掷或变形主职副修元素法师、骸骨剧毒、星界术士或圣辉祝锤，将高物理武器/兽爪底伤转为闪电、火焰、冰冷、毒素或秘法伤害，直接绕开高护甲与物理免疫精锐。',
+      '路线 A · 物理 → 元素 / 剧毒 / 秘法（魔武破障满转）',
+      '近战、弓弩、投掷或变形主职副修元素/死灵/星界/圣骑/刺客/游侠，单通道即可将物理底伤最高 60% 转为目标系，与装备阶段2转伤同向相加直达 100% 纯元素；兵刃、箭袋与重盔可刷出「魔武破障（全元素增伤+全元素穿透）」。',
     ],
     [
-      '路线 B · 法系跨元素互转（单修破双免）',
-      '副修风暴塑能（秘法→闪电）、冰火极性（秘法→火焰）、骸骨剧毒（火焰→毒素）、引力坍缩（闪电→秘法）或圣辉祝锤（冰冷→秘法），最高可将 60% 主属性法术与持续脉冲转为第二法系元素，一举解决地狱单元素免疫并吃满异系彩虹刻面宝珠。',
+      '路线 B · 法系跨元素互转与双系合流（冰火塑能 / 自然灾变）',
+      '全职业副专精均已升级为多源合一通道（如万疫归毒可将物/火/冰/电/秘一并转毒）；冰火塑能【双极织法】与自然灾变【灾变合流】采用单通道双系合流——异系底伤 30%+30% 对半双转，原生属其中一系时 60% 全转入互补另一系！',
     ],
     [
-      '路线 C · 法系 → 物理（碎甲施法者 / 沸血血法师）',
-      '法系主职副修：①【血誓战士 · 巨武裂地】（秘法→物理 / 火焰→物理，满点转 65%）——法术转出的物理伤害命中自动施加「碎甲」（敌人物理承伤 +18%）；②【血誓战士 · 狂怒燃血】（闪电→物理 / 冰冷→物理，满点转 65%）——法术转物理部分可挂流血并按物理实伤触发受控沸血生命汲取回血；③【逐风游侠 · 碎星投枪】（毒素→物理，满点转 65%）——毒雾/尸爆化为破甲弹片并联动战术移场。',
+      '路线 C · 法系 → 物理（100% 满转 + 施法物理双吸）',
+      '任意法系副修血誓战士（狂怒血刃/沸血汲取/碎岳碎甲+18%易伤）、圣盾裁决（圣裁护盾）、猎影投掷（破甲弹片）或野性变形（兽魂扑杀）均可单通道将全元素 60% 转物理；搭配魔杖/法器/手套/项链「归元凝铁（阶段2全元素转物理）」或符文普尔(R16)直达 100% 纯物理，法杖可出「陨铁塑能（物理法术点伤）」与「裂界塑法（物增+物穿）」，且物理法术实伤按 0.55 系数享受装备吸血/吸蓝/击回！',
     ],
   ];
 
@@ -358,12 +358,12 @@ export function renderSecondaryFourPillarsAndConversionGuideHtmlV43(): string {
 
 export function renderSecondaryFeatureBadgesHtmlV43(sm: SecondaryMasteryDefinitionV4): string {
   const badges: string[] = [];
-  if (sm.transmutationChannels.some((c) => c.kind === 'stage3_conversion' && c.toElement === 'phys' && c.fromElement !== 'phys')) {
-    badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-600/60 text-rose-200">法系→物理转伤</span>');
-  } else if (sm.transmutationChannels.some((c) => c.kind === 'stage3_conversion' && c.fromElement !== 'phys' && c.toElement !== 'phys')) {
-    badges.push('<span class="px-1.5 py-0.5 rounded bg-purple-950/70 border border-purple-600/60 text-purple-200">跨元素互转</span>');
+  if (sm.transmutationChannels.some((c) => c.kind === 'stage3_conversion' && (c.toElements?.length ?? 0) === 2)) {
+    badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-200">单通道双系合流</span>');
+  } else if (sm.transmutationChannels.some((c) => c.kind === 'stage3_conversion' && c.toElements?.[0] === 'phys')) {
+    badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-600/60 text-rose-200">法系→物理转伤（全元素归元）</span>');
   } else if (sm.transmutationChannels.some((c) => c.kind === 'stage3_conversion')) {
-    badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-200">阶段3转伤</span>');
+    badges.push('<span class="px-1.5 py-0.5 rounded bg-purple-950/70 border border-purple-600/60 text-purple-200">多源合一转伤</span>');
   }
   const hasTReplace = sm.inheritanceChoices.some((i: InheritanceOptionSpecV4) => i.replacesSlot === 'T');
   if (hasTReplace) {
@@ -392,7 +392,7 @@ export function buildCodexCombatAndMasterySearchEntriesV43(sunderCostZh: string)
     },
     {
       title: '法系转物理路线怎么玩？（碎甲施法者与沸血汲取血法师）',
-      summaryText: '法系主职10级后可副修：①血誓战士·巨武裂地（秘法/火焰→物理，满点转65%，法术转物理自动挂碎甲+18%物理易伤）；②血誓战士·狂怒燃血（闪电/冰冷→物理，满点转65%，法术转物理挂流血并触发受控沸血生命汲取回血）；③逐风游侠·碎星投枪（毒素→物理破甲弹片）。法系兼修物理副职自动启用0.78×精力与0.75×施法速度双源属性折算。',
+      summaryText: '全法系10级后副修狂怒撕裂、沸血战躯、碎岳重击、圣盾裁决、猎影投掷或野性变形任一物理副专精均可单通道将火/冰/电/毒/秘60%转物理（碎岳附碎甲+18%易伤、沸血附流血与汲取、圣盾附护佑、投掷附破甲弹片），与法杖/法器/手套/项链「归元凝铁」或R16符文阶段2转伤同向相加可达100%满转；施法载体可出「陨铁塑能（物理法术平伤）」与「裂界塑法（物增+物穿）」，且物理法术实伤按0.55折算触发装备吸血/吸蓝/击回！',
     },
     {
       title: '副专精的共鸣、转化、传承、基石四大效果详解',
@@ -400,11 +400,15 @@ export function buildCodexCombatAndMasterySearchEntriesV43(sunderCostZh: string)
     },
     {
       title: '生命偷取（吸血）和击中回复有什么不同？法力不够用选什么属性？',
-      summaryText: '生命偷取与法力偷取只对武器、盾牌、战靴、变形兽爪四大攻击载体按伤害比例生效，地狱与折磨难度偷取效率×0.45；击中回复每次攻击命中恢复固定生命，不受难度削减。纯法术不触发攻击偷取，回蓝优先选每秒法力回复、提高精力或元素交替返蓝。',
+      summaryText: '生命偷取与法力偷取只对武器、盾牌、战靴、变形兽爪四大攻击载体按伤害比例生效，地狱与折磨难度偷取效率×0.45；击中回复每次攻击命中恢复固定生命，不受难度削减。纯元素法术不触发攻击偷取，但法术造成物理实伤（如法转物或自然灾变物理龙卷风）时按物理实伤占比×0.55触发装备吸血、吸蓝与击中回复。',
     },
     {
       title: '打不动免疫敌人，怎么破免？（破免契石与1/5穿透）',
       summaryText: `敌人抗性达到100%时免疫对应伤害。可通过副专精阶段3转伤切换伤害类型，或在圣物匣放入破免契石（占2格，最多2枚异系）将敌人抗性锁至95%，破免后抗性穿透按五分之一（20%）生效。${sunderCostZh}`,
+    },
+    {
+      title: '装备词缀阶级 T5 到 T1 与 ★T0 太古是如何划分的？（98词缀族）',
+      summaryText: '全游戏98个随机词缀族统一按暗黑直觉分级：T5（最低入门阶）→ T4 → T3 → T2 → T1（常规锻造最高阶）→ ★T0太古（仅苦痛难度或WT3死神圣坛自然掉落，数值锁定为T1满值的1.20倍）。开启黄装自动分解时，系统仅自动保护高阶4词极品（≥3条T1，或≥2条T1且全词T2+）、+技能与★T0装备。',
     },
   ];
 }

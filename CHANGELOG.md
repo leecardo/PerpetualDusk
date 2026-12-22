@@ -1,3 +1,15 @@
+## [v4.3.0.17] - 2026-12-22（V4.3 RC 深度机制重构分片 .17：全职业副专精多源合一与 1B/8A 双系合流转化、同向 Stage2+Stage3 相加 100% 满转、98 词缀族跨系闭环与物理法术双吸、词缀 T5→T1→★T0 阶级统一版）
+
+- **全 8 职业副专精「多源合一转化」与 `1B 冰火 / 8A 风火` 单通道双系合流（无历史包袱重构）**：
+  - `elements.ts`、`schemaValidator.ts`、`buildCompiler.ts` 与 `secondaryResonanceAndTransmute.ts` 将 `stage3_conversion` 全面升级为多源/多目标契约（`fromElements` + `toElements`，`expandStage3ChannelEdgesV43`），移除早期单元素碎片通道，补齐八职业全系副专精多源归流转化（如 `2B 万疫归毒`、`4A/4B/4C/5B/7B/8B` 全元素归物理、`5A 圣耀洗礼`、`6A 烈焰/雷暴诡雷`、`6B 影毒淬刃`、`7A 凛风霜矢`）。
+  - `1B 冰火织法`（`双极织法`）与 `8A 自然灾变`（`灾变合流`）采用单通道双系合流（异系底伤 `30%+30%` 均分双转，原生属其中一系时 `60%` 互补全转）；`conversionStages.ts` 将同源阶段 2 装备转伤与阶段 3 副专精转伤升级为按阶段 1 后基数直觉相加封顶 `100%`（严格保持总和守恒与边序置换不变性）。
+  - 修复 `iceFireEvocation1B.ts` 温差爆裂/碎冰爆破未走转化管线、以及 `casterSecondaryEnhancementsV43.ts`（`resolveConvertedPersistentPulseDamageV43`）地面持续脉冲漏读阶段 2 装备转伤的两处漏转问题。
+- **「法转物」与「物转法」装备词缀双向闭环（`94 → 98` 词缀族 + 符文/符语镜像 + 物理法术续航）**：
+  - `affixesPhysicalAndAilmentV43.ts` 新增 4 个高密度跨系词缀家族（正式词缀池扩充至 **`98` 族**）：`#95 归元凝铁`（法杖/法器/手套/项链阶段 2 全元素转物理 `10%~28%`）、`#96 陨铁塑能`（施法载体附加物理法术点伤 `9~70`）、`#97 裂界塑法`（法杖/法器/灵冠全局物理增伤 `+12%~56%` 与物理穿透 `+2%~12%`）、`#98 魔武破障`（14 类物理兵刃/箭袋/重盔全元素与毒秘增伤 `+12%~56%` 及穿透 `+2%~12%`）；`loadoutCapsAndCarriersV43.ts` 按源元素分组计算阶段 2 转伤溢出，消除多源转伤误报。
+  - `runesV41.ts` 为 `R11`（施法载体 `+18` 物理法术点伤）与 `R16`（施法载体 `+20%` 阶段 2 全元素转物理）补齐镜像支持，`runewordsV41.ts` 增强 `v41_rw_d5_verdant_choir` 物理法术与转伤支持；`damagePipeline.ts` 与 `frameCombatResolution.ts` 打通物理法术实伤按 `0.55` 折算系数触发装备吸血、吸蓝与击中回复。
+- **词缀阶级统一为 `T5（最低）→ T1（顶阶）→ ★T0太古` 与圣典 Wiki 同步**：
+  - `v41ItemFormatterZh.ts`（`formatAffixTierLabelZhV43`）、`v41MainInventoryController.ts`、`v41MercDiffBridge.ts`、`playerCatalog.ts`、`V41SanctuaryPanels.tsx`（`98族`）与 `v43CodexCombatAndMasteryWiki.ts` 全面对齐暗黑直觉 `T5 → T1 → ★T0太古` 展示，同时修复工坊 `v41MainWorkshopController.ts` 对 `v43_aff_*` 词缀的 `W01` 锻造参数选择识别；新增门禁 `scripts/v43/test_v43_17_multisource_transmute_and_cross_affixes.mjs`。
+
 ## [v4.3.0.16] - 2026-12-22（V4.3 RC 实机反馈补丁分片 .16：4词缀黄装减量与极品免拆、武器/防具/首饰 38/44/18 部位重平衡、暗金硬核稀有度 -70% & 400 软保底与离线满 500 件自动封口防循环刷满版）
 
 - **4 词缀亮金黄装减量与高阶极品免拆保护收紧**：

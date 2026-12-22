@@ -1,7 +1,7 @@
 /**
  * PerpetualDusk V4 · 3-Stage Unamplified Base Conversion Pipeline
- * Abolishes automatic secondary-point conversion (V4-M04); enforces stage-by-stage
- * non-recursive remainder conversion (V4-M05, V4-M06) and exact sum conservation.
+ * Enforces non-recursive stage conversion, exact sum conservation, and intuitive
+ * Stage 2 (gear) + Stage 3 (secondary mastery) same-source additive-to-100% cap.
  */
 
 import type { ConversionEdgeSpecV4, ElementV4, Vec6 } from '../contracts/index.js';
@@ -40,6 +40,7 @@ function runSingleConversionStage(
   remainderIn: readonly number[],
   accumIn: number[],
   edges: readonly ConversionEdgeSpecV4[],
+  referenceBase?: readonly number[],
 ): { readonly remainderOut: Vec6; readonly wasted: Vec6 } {
   const matrix: number[][] = Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0]);
   for (const edge of edges) {
@@ -55,20 +56,27 @@ function runSingleConversionStage(
 
   for (let i = 0; i < 6; i++) {
     const rem = Math.max(0, remainderIn[i] || 0);
+    const ref = referenceBase ? Math.max(rem, referenceBase[i] || 0) : rem;
     let sumOut = 0;
     for (let j = 0; j < 6; j++) {
       if (j !== i) sumOut += matrix[i][j];
     }
-    wasted[i] = Math.max(0, sumOut - 1);
-    if (rem <= 0 || sumOut <= 0) {
+    if (sumOut <= 0 || ref <= 0) {
       nextRem[i] = rem;
+      wasted[i] = Math.max(0, sumOut - 1);
       continue;
     }
-    const denom = Math.max(1, sumOut);
+    const desiredTotal = ref * sumOut;
+    wasted[i] = Math.max(0, (desiredTotal - rem) / ref);
+    if (rem <= 0) {
+      nextRem[i] = 0;
+      continue;
+    }
+    const actualTotal = Math.min(rem, desiredTotal);
     let movedTotal = 0;
     for (let j = 0; j < 6; j++) {
       if (j === i || matrix[i][j] <= 0) continue;
-      const moved = rem * (matrix[i][j] / denom);
+      const moved = actualTotal * (matrix[i][j] / sumOut);
       accumIn[j] += moved;
       movedTotal += moved;
     }
@@ -88,7 +96,7 @@ export function resolveThreeStageConversionV4(
 
   const s1 = runSingleConversionStage(b0, accum, edges.filter((e) => e.stage === 1));
   const s2 = runSingleConversionStage(s1.remainderOut, accum, edges.filter((e) => e.stage === 2));
-  const s3 = runSingleConversionStage(s2.remainderOut, accum, edges.filter((e) => e.stage === 3));
+  const s3 = runSingleConversionStage(s2.remainderOut, accum, edges.filter((e) => e.stage === 3), s1.remainderOut);
 
   const extra = [0, 0, 0, 0, 0, 0];
   for (const ex of extraAddedEdges) {

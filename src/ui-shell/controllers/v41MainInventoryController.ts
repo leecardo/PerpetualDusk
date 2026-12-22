@@ -51,6 +51,7 @@ import {
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import {
   escHtmlV41,
+  formatAffixTierLabelZhV43,
   formatBaseHandednessTagZhV43,
   formatCompactItemSubtitleZhV41,
   formatPayloadLinesZhV41,
@@ -553,7 +554,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                       .map((af) => {
                         const fam = ALL_64_AFFIX_FAMILIES_V41.find((f) => f.affixId === af.affixId);
                         const pTxt = formatPayloadLinesZhV41(af.payload).join('，') || fam?.label || af.affixId;
-                        return `<div>· [T${af.tier}] ${escHtmlV41(pTxt)}</div>`;
+                        return `<div>· [${formatAffixTierLabelZhV43(af.tier, it.isNaturalT0 && it.naturalT0AffixId === af.affixId)}] ${escHtmlV41(pTxt)}</div>`;
                       })
                       .join('')}</div>`
                   : '';

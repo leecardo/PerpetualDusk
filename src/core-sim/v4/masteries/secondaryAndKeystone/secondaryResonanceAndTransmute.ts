@@ -3,7 +3,7 @@
  * Strictly reads hard points for r & t (zero soft-skill inflation) and calibrated X_perm for transmutations.
  */
 
-import type { CharacterBuildSpecV4, ConversionEdgeSpecV4 } from '../../contracts/index.js';
+import { expandStage3ChannelEdgesV43, type CharacterBuildSpecV4, ConversionEdgeSpecV4 } from '../../contracts/index.js';
 import { evaluateSingleHopTransmutationsV4 } from '../../compiler/transmutationDag.js';
 import {
   deriveAttributesAndPoolsV4,
@@ -145,9 +145,8 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
     if (!ch) continue;
     if (ch.kind === 'attribute_transmute') {
       attrReqs.push({ channel: ch, allocatedPoints: pts });
-    } else if (ch.kind === 'stage3_conversion' && ch.fromElement && ch.toElement) {
-      const ratio = ((ch.maxConversionAt15 ?? 0.6) * pts) / 15;
-      stage3ConversionEdges.push({ sourceId: ch.channelId, stage: 3, from: ch.fromElement, to: ch.toElement, ratio });
+    } else if (ch.kind === 'stage3_conversion') {
+      stage3ConversionEdges.push(...expandStage3ChannelEdgesV43(ch, pts));
     }
   }
 

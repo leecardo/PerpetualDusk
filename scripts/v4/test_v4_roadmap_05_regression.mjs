@@ -228,7 +228,7 @@ for (const pm of v4.V4_PRIMARY_MASTERIES) {
     secondary: {
       kind: 'dual_class', secondaryClassId: 'c1_elementalist', secondaryMasteryId: '1A',
       resonanceChoiceId: '1a_r_shock', inheritanceChoiceId: '1a_inh_enchant',
-      transmutationChannels: [{ channelId: '1a_t_phys_to_light', points: 6 }],
+      transmutationChannels: [{ channelId: '1a_t_all_to_light', points: 6 }],
     },
     secondaryPoints: { r: 4, t: 6, inh: 5, k: 1 },
     allocatedAttributes: { str: 60, dex: 40, vit: 40, ene: 20 }, activeSlotReplacements: [],
@@ -237,7 +237,7 @@ for (const pm of v4.V4_PRIMARY_MASTERIES) {
     build: buildConv, rng: v4.createRngStreamsV4(9301),
     enemies: [{ id: 'b', x: 2.0, y: 0, life: 50000, maxLife: 50000, resistances: [0, 0, 0, 0, 0, 0], ailments: [], deathSettled: false }],
   });
-  assert.ok((wConv.hero.stage3Conversions?.length ?? 0) === 1, 'Phase 4: Stage-3 conversion edge must be wired onto world.hero');
+  assert.ok((wConv.hero.stage3Conversions?.length ?? 0) >= 5, 'Phase 4: Stage-3 conversion edge must be wired onto world.hero');
   assert.ok(wConv.hero.weaponMainLocalFlatLight > 0 && (wConv.hero.globalIncByElement?.[3] ?? 0) > 0, 'Phase 4: 1a_inh_enchant must apply real lightning enchant flat + inc');
   const build4AInh = {
     ...buildConv,

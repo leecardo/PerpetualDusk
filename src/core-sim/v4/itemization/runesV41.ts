@@ -103,7 +103,7 @@ export const ALL_24_RUNES_V41: readonly FormalRuneDefinitionV41[] = Object.freez
     A_armor_jewelry: { deploySpeedPct: 10 },
   }),
   mkRune('R11', '多尔 (R11)', 'mid', 33, {
-    W_weapon: { localEd: 0.24 }, S_caster: { heatDissipationPct: 12 },
+    W_weapon: { localEd: 0.24 }, S_caster: { heatDissipationPct: 12, spellAddedFlat: [18, 0, 0, 0, 0, 0] },
     B_shield: { localEd: 0.26 }, K_boot: { localEd: 0.26 }, A_armor_jewelry: { lifeRegenPerSec: 8 },
   }),
   mkRune('R12', '卢姆 (R12)', 'mid', 36, {
@@ -130,7 +130,7 @@ export const ALL_24_RUNES_V41: readonly FormalRuneDefinitionV41[] = Object.freez
     A_armor_jewelry: { magicFindPct: 22, flatMaxLife: 45 },
   }),
   mkRune('R16', '普尔 (R16)', 'mid', 50, {
-    W_weapon: { localEd: 0.34 }, S_caster: { manaReservationEfficiency: 0.05 },
+    W_weapon: { localEd: 0.34 }, S_caster: { manaReservationEfficiency: 0.05, stage2Conversions: (['fire', 'cold', 'light', 'poison', 'magic'] as const).map((from) => ({ sourceId: `rune_r16_s_${from}`, from, to: 'phys', ratio: 0.20 })) },
     B_shield: { flatArmor: 85, localEd: 0.30 }, K_boot: { flatArmor: 65, localEd: 0.30 },
     A_armor_jewelry: { flatArmor: 95, commandPerm: 16 },
   }),

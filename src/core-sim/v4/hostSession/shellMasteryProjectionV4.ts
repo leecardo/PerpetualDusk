@@ -219,7 +219,7 @@ function buildPrimaryDoctrineView(code: string, pm: MasteryDefinitionV4): Projec
 }
 
 function inferSecondaryElement(sm: SecondaryMasteryDefinitionV4): string {
-  const explicitElem = sm.transmutationChannels.find((c) => c.toElement)?.toElement;
+  const explicitElem = sm.transmutationChannels.find((c) => c.toElements?.length)?.toElements?.[0];
   if (explicitElem) return explicitElem;
   for (const r of sm.resonanceChoices) {
     for (const t of r.focusTags) {

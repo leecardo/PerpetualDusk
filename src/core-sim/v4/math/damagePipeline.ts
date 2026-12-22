@@ -198,6 +198,12 @@ function buildPostMitigationEvents(
     const leech = mitigation.actualLifeLost * Math.max(0, input.attackLeechRate ?? 0);
     const lohEff = Math.min(1.0, firstComp ? firstComp.effectiveness * firstComp.segmentWeight : 1.0);
     lifeRecovered = leech + Math.max(0, input.lifeOnHitFlat ?? 0) * lohEff;
+  } else if (isEffectiveHit && isSpell && mitigation.postResByElement[0] > 0 && mitigation.totalMitigatedDamage > 0) {
+    const physShare = Math.min(1, mitigation.postResByElement[0] / mitigation.totalMitigatedDamage);
+    const spellScale = physShare * 0.55;
+    const leech = mitigation.actualLifeLost * Math.max(0, input.attackLeechRate ?? 0) * spellScale;
+    const lohEff = Math.min(1.0, firstComp ? firstComp.effectiveness * firstComp.segmentWeight : 1.0);
+    lifeRecovered = leech + Math.max(0, input.lifeOnHitFlat ?? 0) * lohEff * spellScale;
   }
   const derivedEvents: string[] = [];
   if (isEffectiveHit) {

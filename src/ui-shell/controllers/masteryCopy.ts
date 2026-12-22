@@ -39,18 +39,25 @@ export function pairEffect(primary: ClassIdV4, secondary: MasteryIdV4, template:
 }
 
 export function channelText(c: TransmutationChannelSpecV4, invested?: number): string {
-  if (c.kind !== 'stage3_conversion' || !c.fromElement || !c.toElement) {
+  if (c.kind !== 'stage3_conversion' || !c.fromElements?.length || !c.toElements?.length) {
     return c.label.replace('→', '提升').replace('点伤', '附加伤害').replace('施速', '施法速度').replace('攻速', '攻击速度').replace('合法', '部分技能的').replace('实付后', '消耗资源后的').replace('质量', '效果');
   }
   const cap = (c.maxConversionAt15 ?? 0.6) * 100;
   const percent = (n: number) => `${Number((cap * n / 15).toFixed(2))}%`;
   const value = invested == null ? `最高 ${percent(15)}` : `当前 ${percent(invested)}${invested < 15 ? `，再投 1 点 ${percent(invested + 1)}` : '（已满）'}`;
-  const rider = c.channelId.startsWith('4c_t_') && c.toElement === 'phys'
+  const toText = c.toElements.map((e) => elements[e]).join('+');
+  const fromText = c.toElements.length === 2
+    ? `异系均分双转${toText}（本系互转另一半）`
+    : `${c.fromElements.map((e) => elements[e]).join('/')}伤害转为${toText}伤害`;
+  const isToPhys = c.toElements.includes('phys') && c.toElements.length === 1;
+  const rider = c.channelId.startsWith('4c_t_') && isToPhys
     ? '，附带碎甲'
-    : c.channelId.startsWith('4b_t_') && c.toElement === 'phys'
+    : c.channelId.startsWith('4b_t_') && isToPhys
       ? '，附带沸血流血与汲取'
-      : c.channelId === '7b_t_poison_to_phys'
+      : c.channelId.startsWith('7b_t_') && isToPhys
         ? '，附带破甲弹片'
-        : '';
-  return `${elements[c.fromElement]}伤害转为${elements[c.toElement]}伤害（${value}${rider}）`;
+        : c.channelId.startsWith('5b_t_') && isToPhys
+          ? '，附带圣盾护佑'
+          : '';
+  return `${fromText}（${value}${rider}）`;
 }

@@ -170,6 +170,76 @@ export const V43_AFFIXES_PHYSICAL_AND_AILMENT: readonly AffixFamilyDefinitionV41
     isCoreNaturalT0Eligible: true,
     buildPayload: (v) => ({ projectileSpeedPct: Math.round(v) }),
   }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_conv_s2_elem_phys',
+    label: '归元凝铁（阶段2全元素转物理）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_conv_elem_phys',
+    scope: 'conversion_and_pen',
+    allowedCategories: [...CATS_CASTER_S, 'gloves', 'amulet'],
+    tierReqLevels: [24, 36, 48, 60, 72],
+    spawnWeight: 55,
+    tierRanges: [[0.10, 0.13], [0.14, 0.17], [0.18, 0.21], [0.22, 0.25], [0.26, 0.28]],
+    unitKind: 'ratio',
+    precisionDecimals: 4,
+    isCoreNaturalT0Eligible: false,
+    buildPayload: (v) => ({
+      stage2Conversions: (['fire', 'cold', 'light', 'poison', 'magic'] as const).map((from) => ({
+        sourceId: `v43_aff_conv_s2_elem_phys_${from}`, from, to: 'phys', ratio: v,
+      })),
+    }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_caster_spell_flat_phys',
+    label: '陨铁塑能（附加物理法术点伤）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_caster_spell_flat',
+    scope: 'mastery_loop',
+    allowedCategories: [...CATS_CASTER_S, 'scepter', 'dagger'],
+    tierReqLevels: [24, 36, 48, 60, 72],
+    spawnWeight: 65,
+    tierRanges: [[9, 15], [16, 25], [26, 37], [38, 52], [53, 70]],
+    unitKind: 'int',
+    precisionDecimals: 0,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => ({ spellAddedFlat: [Math.round(v), 0, 0, 0, 0, 0] }),
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_caster_phys_mastery',
+    label: '裂界塑法（施法载体物理增伤%与物理穿透）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_caster_inc',
+    scope: 'conversion_and_pen',
+    allowedCategories: [...CATS_CASTER_S, 'spirit_crown'],
+    tierReqLevels: [24, 38, 52, 64, 76],
+    spawnWeight: 60,
+    tierRanges: [[0.12, 0.18], [0.19, 0.26], [0.27, 0.35], [0.36, 0.45], [0.46, 0.56]],
+    unitKind: 'ratio',
+    precisionDecimals: 4,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => {
+      const pen = Math.max(2, Math.round(v * 20));
+      return { globalIncByElement: [v, 0, 0, 0, 0, 0], sourcePenetration: [pen, 0, 0, 0, 0, 0] };
+    },
+  }),
+  mkAdvAffixV43({
+    affixId: 'v43_aff_martial_elem_mastery',
+    label: '魔武破障（兵刃全元素增伤%与全元素穿透）',
+    slotType: 'prefix',
+    mutexGroup: 'mtx_caster_inc',
+    scope: 'conversion_and_pen',
+    allowedCategories: [...CATS_WEAPON_W, 'quiver', 'heavy_helm'],
+    tierReqLevels: [24, 38, 52, 64, 76],
+    spawnWeight: 65,
+    tierRanges: [[0.12, 0.18], [0.19, 0.26], [0.27, 0.35], [0.36, 0.45], [0.46, 0.56]],
+    unitKind: 'ratio',
+    precisionDecimals: 4,
+    isCoreNaturalT0Eligible: true,
+    buildPayload: (v) => {
+      const pen = Math.max(2, Math.round(v * 20));
+      return { globalIncByElement: [0, v, v, v, v, v], sourcePenetration: [0, pen, pen, pen, pen, pen] };
+    },
+  }),
 ]);
 
 export const EXPECTED_AFFIX_FAMILY_COUNT_V43 = 86 + V43_AFFIXES_PHYSICAL_AND_AILMENT.length;

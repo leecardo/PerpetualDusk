@@ -199,7 +199,7 @@ function testFaultInjectionValidation(v4) {
       secondaryMasteryId: '1B',
       transmutationChannels: [
         { channelId: '1a_t_mana_to_light', points: 4 },
-        { channelId: '1a_t_phys_to_light', points: 4 },
+        { channelId: '1a_t_all_to_light', points: 4 },
       ],
     },
     secondaryPoints: { r: 15, t: 8, inh: 15, k: 0 }, // 38 > 35, and 2 channels with t=8 < 10
