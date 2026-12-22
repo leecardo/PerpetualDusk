@@ -210,8 +210,8 @@ export function renderBattleDynamic() {
   if (v41Bat && (lbHudEl || dirtyHudEl)) {
     const lockedCnt = liveBagItems.filter((x: any) => Boolean(x.locked)).length;
     const dirtyCnt = Math.max(0, liveBagItems.length - lockedCnt);
-    if (lbHudEl) lbHudEl.textContent = `${Math.min(4, lockedCnt)}/4`;
-    if (dirtyHudEl) dirtyHudEl.textContent = `${dirtyCnt}/${Math.max(16, liveMaxCap - 4)}`;
+    if (lbHudEl) lbHudEl.textContent = `${lockedCnt}件`;
+    if (dirtyHudEl) dirtyHudEl.textContent = `${dirtyCnt}件`;
   }
   if (typeof refreshAutoEquipButtonsUI === 'function') refreshAutoEquipButtonsUI();
   const bGamBar = document.getElementById('battleGambitQuickBar');

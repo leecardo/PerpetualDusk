@@ -44,6 +44,7 @@ import {
 } from './v41ItemFormatterZh';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { getActiveV41LiveSession, renderV41AllPanelsDom } from './v41SanctuaryDomRender';
+import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 const NAV_TAB_TO_DEFAULT_CRAFT: Readonly<Record<string, string>> = {
   runeword: 'W05_RUNE',
@@ -111,8 +112,10 @@ const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; re
 
 let _wsVendorSpec = 'v41_base_15_throw_axe_norm:2';
 let _wsTargetSockets = 2;
+let _lastRenderedWsTab = '';
 
 function syncLeftNavHighlight(): void {
+  WorkshopWorkspace.syncNavigationUI();
   const curTab = Game.workshopTab || 'runeword';
   const catByTab: Record<string, string> = {
     runeword: 'forge', cube_socket: 'forge', fp: 'forge', caster_craft: 'forge', relic_creation: 'forge',
@@ -365,6 +368,7 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   document.getElementById('workshopContentArea')?.classList.toggle('hidden', isAtlas);
   document.getElementById('view-gambit')?.classList.toggle('hidden', !isAtlas);
   if (isAtlas) {
+    _lastRenderedWsTab = 'atlas_embed';
     renderGambitAndAtlasView();
     return true;
   }
@@ -372,6 +376,7 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   document.getElementById('v41WorkshopCraftBench')?.classList.toggle('hidden', isEndgame);
   document.getElementById('v42EndgameWorkbench')?.classList.toggle('hidden', !isEndgame);
   if (isEndgame) {
+    _lastRenderedWsTab = 'pandemonium';
     renderEndgameWorkbenchV42();
     renderDynamicSubBench(v41, null, 'W06');
     return true;
@@ -416,10 +421,17 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   let mode = craftSel?.value || NAV_TAB_TO_DEFAULT_CRAFT[curTab] || 'W05_RUNE';
   const mappedTabFromMode = CRAFT_MODE_TO_NAV_TAB[mode];
   if (mappedTabFromMode && curTab !== 'pandemonium' && curTab !== 'atlas_embed' && mappedTabFromMode !== curTab) {
-    curTab = mappedTabFromMode;
-    Game.workshopTab = curTab;
-    syncLeftNavHighlight();
+    if (curTab !== _lastRenderedWsTab && NAV_TAB_TO_DEFAULT_CRAFT[curTab]) {
+      mode = NAV_TAB_TO_DEFAULT_CRAFT[curTab];
+      if (craftSel) craftSel.value = mode;
+      syncLeftNavHighlight();
+    } else {
+      curTab = mappedTabFromMode;
+      Game.workshopTab = curTab;
+      syncLeftNavHighlight();
+    }
   }
+  _lastRenderedWsTab = curTab;
   const tabSubModes = NAV_TAB_SUB_MODES[curTab];
 
   const subModeBar = document.getElementById('v41WsSubModeBar');

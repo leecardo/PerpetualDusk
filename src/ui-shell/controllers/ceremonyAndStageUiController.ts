@@ -567,11 +567,15 @@ export function attachStageAndChronicleUiExtensions(): void {
     const dirtyCapNow = Math.max(16, maxBagNow - lbCapNow);
     if (v41Cer && Game.bag.length !== v41Cer.getSession().inventory.length) projectV41LoadoutToHostGameV4(v41Cer);
     const bagItemsCer: any[] = Game.bag;
-    const lbItems = bagItemsCer.filter(x => x._inLockbox).slice(0, lbCapNow);
-    const dirtyItems = bagItemsCer.filter(x => !x._inLockbox);
+    const lbItems = v41Cer
+      ? bagItemsCer.filter(x => Boolean(x.locked))
+      : bagItemsCer.filter(x => x._inLockbox).slice(0, lbCapNow);
+    const dirtyItems = v41Cer
+      ? bagItemsCer.filter(x => !x.locked)
+      : bagItemsCer.filter(x => !x._inLockbox);
     document.getElementById('expeditionBagCount').textContent = String(bagItemsCer.length);
-    document.getElementById('lockboxCountHud').textContent = `${lbItems.length}/${lbCapNow}`;
-    document.getElementById('dirtyBagCountHud').textContent = `${dirtyItems.length}/${dirtyCapNow}`;
+    document.getElementById('lockboxCountHud').textContent = v41Cer ? `${lbItems.length}件` : `${lbItems.length}/${lbCapNow}`;
+    document.getElementById('dirtyBagCountHud').textContent = v41Cer ? `${dirtyItems.length}件` : `${dirtyItems.length}/${dirtyCapNow}`;
     document.getElementById('tpScrollCountLabel').textContent = String(sl.tpScrolls ?? 3);
     const extraResTag = sl.primaryMastery === 'holy_crusader'
       ? ` · 圣盾75%格挡(2帧) · 螺旋祝锤 ×${this.orbitingHammers}`
@@ -677,31 +681,31 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     }
 
-    // 双轨容器快览（v71 扩容：4格赫拉迪姆保险匣 vs 44格随身次元脏包）
+    // 随身 48 格行囊快览（V4.1 单源：已锁定保护装备 vs 待入库未锁战利品）
     const dualBox = document.getElementById('dualSatchelPreview');
     if (dualBox) {
-      const lbIndices = Array.from({ length: lbCapNow }, (_, idx) => idx);
-      const lbHtml = lbIndices.map(i => {
-        const it = lbItems[i];
-        if (!it) return `<div class="p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">保险匣空位 #${i + 1} (高价值自动晋升)</div>`;
-        const title = (it.identified && it.displayName) ? it.displayName : `未鉴定的 ${BASES[it.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(it.baseId)?.label || '装备'}`;
-        return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">★ ${title}</span><span class="text-[10px] text-yellow-300 shrink-0">保底</span></div>`;
-      }).join('');
+      const previewLocked = lbItems.slice(0, 4);
+      const lbHtml = previewLocked.length > 0
+        ? previewLocked.map(it => {
+            const title = (it.identified && it.displayName) ? it.displayName : `未鉴定的 ${BASES[it.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(it.baseId)?.label || '装备'}`;
+            return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">🔒 ${title}</span><span class="text-[10px] text-yellow-300 shrink-0">已锁</span></div>`;
+          }).join('') + (lbItems.length > 4 ? `<div class="col-span-full text-[11px] text-yellow-200/80">另有 ${lbItems.length - 4} 件已锁定保护装备</div>` : '')
+        : `<div class="col-span-full p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">当前随身包暂无已锁定装备（可在行囊点击 🔒 保护核心装备免于一键入库与批量拆解）</div>`;
       dualBox.innerHTML = `
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-yellow-700/40 space-y-1">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-yellow-300">赫拉迪姆保险匣 (${lbCapNow}格 · 捏卷轴逃生与专家陨落 100% 保底继承)</span>
-            <span class="text-stone-400 mono-num">${lbItems.length}/${lbCapNow}</span>
+            <span class="font-bold text-yellow-300">已锁定保护装备（免于一键入库与批量分解）</span>
+            <span class="text-stone-400 mono-num">${lbItems.length} 件</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${lbHtml}</div>
         </div>
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-stone-800 flex flex-col justify-between">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-orange-300">随身扩容次元脏包 (${dirtyItems.length}/${dirtyCapNow}格 · 踩古路点或杀魔神 100% 带出)</span>
+            <span class="font-semibold text-orange-300">待整理未锁战利品（共 ${bagItemsCer.length}/${maxBagNow} 格 · 营地/路点一键入库）</span>
             <span class="text-stone-400">${ks.name}</span>
           </div>
           <div class="text-[11px] text-stone-400 truncate mt-1">
-            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => (x.identified && x.displayName) ? x.displayName : `未鉴定${BASES[x.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(x.baseId)?.label || '装备'}`).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : `暂无风险脏包物品（前 ${lbCapNow} 件战利品已自动护入左侧保险匣）`}
+            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => (x.identified && x.displayName) ? x.displayName : `未鉴定${BASES[x.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(x.baseId)?.label || '装备'}`).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : '当前随身包暂无未锁待入库战利品'}
           </div>
         </div>
       `;
@@ -723,17 +727,20 @@ export function attachStageAndChronicleUiExtensions(): void {
         <p class="text-[11px] text-stone-300 line-clamp-2">${curr.mod}</p>
       </div>
     `);
-    // 下一层可达分支按钮
+    // 下一层可达分支按钮（当前层清剿完成后解锁推进）
+    const canStepNext = (curr.depth || 0) === 0 || Boolean(curr.cleared);
+    const lockedBranchCls = canStepNext ? '' : 'opacity-65 cursor-not-allowed';
     for (const nx of nextNodes) {
       const isWp = nx.type === 'waypoint';
       const isBoss = nx.type === 'boss';
-        const borderCls = isWp ? 'border-[#4d6b47] bg-[#141c13] hover:bg-[#1b2619]'
-          : isBoss ? 'border-[#7c342f] bg-[#1f1211] hover:bg-[#2a1715]'
-          : 'border-[#383027] bg-[#161310] hover:border-[#8e734b] hover:bg-[#1e1a15]';
+      const borderCls = isWp ? 'border-[#4d6b47] bg-[#141c13] hover:bg-[#1b2619]'
+        : isBoss ? 'border-[#7c342f] bg-[#1f1211] hover:bg-[#2a1715]'
+        : 'border-[#383027] bg-[#161310] hover:border-[#8e734b] hover:bg-[#1e1a15]';
+      const actionVerb = canStepNext ? '推进分支 →' : '⏳ 清剿后推进 →';
       cards.push(`
-        <button type="button" data-dag-next="${nx.nodeId}" class="dag-branch-btn text-left p-2.5 rounded-lg border transition ${borderCls}">
+        <button type="button" data-dag-next="${nx.nodeId}" aria-disabled="${canStepNext ? 'false' : 'true'}" class="dag-branch-btn text-left p-2.5 rounded-lg border transition ${borderCls} ${lockedBranchCls}">
           <div class="flex items-center justify-between text-xs mb-1">
-            <span class="font-bold ${isWp ? 'text-emerald-300' : isBoss ? 'text-red-300' : 'text-purple-200'}">推进分支 → ${nx.name}</span>
+            <span class="font-bold ${isWp ? 'text-emerald-300' : isBoss ? 'text-red-300' : 'text-purple-200'}">${actionVerb} ${nx.name}</span>
             <span class="text-[10px] mono-num px-1 rounded bg-black/60 text-stone-300">Lv.${nx.lvl}</span>
           </div>
           <p class="text-[11px] text-stone-400 line-clamp-2">${nx.mod}</p>
@@ -745,11 +752,12 @@ export function attachStageAndChronicleUiExtensions(): void {
     const midIsBoss = sl.dagNodes.some(n => n.depth === curr.depth + 1 && n.type === 'boss');
     if (mobProfMap.hasTeleport && curr.depth >= 1 && curr.depth <= 13 && !midIsBoss) {
       const skipNodes = sl.dagNodes.filter(n => n.depth === curr.depth + 2);
+      const skipVerb = canStepNext ? '✦ 传送越层折跃 →' : '⏳ 清剿后折跃 →';
       for (const sn of skipNodes) {
         cards.push(`
-          <button type="button" data-dag-skip="${sn.nodeId}" class="dag-skip-btn text-left p-2.5 rounded-lg border border-fuchsia-500/70 bg-purple-950/35 hover:bg-purple-900/45 transition">
+          <button type="button" data-dag-skip="${sn.nodeId}" aria-disabled="${canStepNext ? 'false' : 'true'}" class="dag-skip-btn text-left p-2.5 rounded-lg border border-fuchsia-500/70 bg-purple-950/35 hover:bg-purple-900/45 transition ${lockedBranchCls}">
             <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-bold text-fuchsia-200">✦ 传送越层折跃 → ${sn.name}</span>
+              <span class="font-bold text-fuchsia-200">${skipVerb} ${sn.name}</span>
               <span class="text-[10px] mono-num px-1 rounded bg-purple-950 border border-fuchsia-500/50 text-fuchsia-200">越过D${curr.depth + 1}</span>
             </div>
             <p class="text-[11px] text-purple-200/80 line-clamp-2">${mobProfMap.hasPermanentTeleport ? '零消耗空间穿墙' : `消耗1发传送聚气(余${mobProfMap.chargesLeft})`} · 直扑目标节点！</p>
@@ -775,7 +783,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         const dObj = DIFFICULTY_TIERS[did];
         const unlocked = sl.unlockedDifficulties.includes(did);
         const isCurD = sl.difficulty === did;
-        return `<button type="button" data-switch-diff="${did}" class="px-2 py-0.5 rounded border transition ${isCurD ? dObj.pillActiveCls : (unlocked ? dObj.pillIdleCls : 'bg-stone-950 border-stone-800 text-stone-600 opacity-60')}" title="${unlocked ? `${dObj.fullLabel} · 抗性惩罚 -${dObj.resPenalty}%（在营地或路点可随时切换重绘远征）` : `击败前一难度 D15 毁灭之王·巴尔后解锁`}">${unlocked ? '' : '🔒 '}${dObj.name}${dObj.resPenalty > 0 ? `(-${dObj.resPenalty}抗)` : ''}</button>`;
+        return `<button type="button" data-switch-diff="${did}" aria-disabled="${unlocked ? 'false' : 'true'}" class="px-2 py-0.5 rounded border transition ${isCurD ? dObj.pillActiveCls : (unlocked ? dObj.pillIdleCls : 'bg-stone-950 border-stone-800 text-stone-600 opacity-60 cursor-not-allowed')}" title="${unlocked ? `${dObj.fullLabel} · 抗性惩罚 -${dObj.resPenalty}%（在营地或路点可随时切换重绘远征）` : `击败前一难度 D15 毁灭之王·巴尔后解锁`}">${unlocked ? '' : '🔒 '}${dObj.name}${dObj.resPenalty > 0 ? `(-${dObj.resPenalty}抗)` : ''}</button>`;
       }).join('');
     }
     if (nextNodes.length === 0 && curr.depth === 15) {
@@ -820,18 +828,31 @@ export function attachStageAndChronicleUiExtensions(): void {
   },
 
   renderArchiveModalBody() {
+    const v41Arch = getActiveV41LiveSession();
+    const v41SessArch = v41Arch?.getSession() ?? null;
     const line = document.getElementById('archiveTelemetryLine');
     if (line) {
       const adapterLabel = this.getStorageAdapter ? this.getStorageAdapter().displayLabel : '临时存档，关闭后会丢失';
-      line.textContent = `保存位置：${adapterLabel} · 共 ${Object.keys(this.itemsLedger).length} 件装备。清除浏览器数据前请先导出存档。`;
+      const activeTotalItems = v41SessArch
+        ? Object.values(v41SessArch.equippedBySlot).filter(Boolean).length +
+          Object.values(v41SessArch.mercEquippedBySlot).filter(Boolean).length +
+          v41SessArch.inventory.length +
+          v41SessArch.stash.length
+        : Object.keys(this.itemsLedger).length;
+      line.textContent = `保存位置：${adapterLabel} · 当前域与先驱共 ${activeTotalItems} 件装备。清除浏览器数据前请先导出存档。`;
     }
     const tbl = document.getElementById('archiveSlotsTable');
     if (tbl) {
       tbl.innerHTML = this.slots.map((s, idx) => {
         const isCur = s.slotId === this.activeSlotId;
         const rKey = `${s.realm}:${s.seasonId || 'standard'}`;
-        const eqCnt = Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope.startsWith(`char:${s.slotId}:equipped:`)).length;
-        const sharedCnt = Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope === `shared:${rKey}:stash`).length;
+        const sameDomainAsActive = v41SessArch && ((s.realm === 'hardcore' ? 'expert' : 'normal') === v41SessArch.domain);
+        const eqCnt = isCur && v41SessArch
+          ? Object.values(v41SessArch.equippedBySlot).filter(Boolean).length
+          : Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope.startsWith(`char:${s.slotId}:equipped:`)).length;
+        const sharedCnt = sameDomainAsActive && v41SessArch
+          ? v41SessArch.stash.length
+          : Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope === `shared:${rKey}:stash`).length;
         return `
           <div class="p-2.5 rounded-lg bg-stone-900 border ${isCur ? 'border-amber-400' : 'border-stone-800'} flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1663,9 +1684,10 @@ export const Stage9Runtime: any = {
       box.innerHTML = `<button type="button" data-drawer-extract="1" class="px-2.5 py-1.5 rounded bg-emerald-900 hover:bg-emerald-800 border border-emerald-400 text-emerald-100 font-bold">已通关D15 · 一键完美入库重置</button>`;
       return;
     }
+    const canStepDrawer = (curr.depth || 0) === 0 || Boolean(curr.cleared);
     box.innerHTML = nextNodes.map(n => `
-      <button type="button" data-drawer-next="${n.nodeId}" class="px-2.5 py-1.5 rounded bg-amber-950/85 hover:bg-amber-900 border border-amber-600/60 text-amber-100 font-semibold">
-        推进 D${n.depth} · ${n.name}
+      <button type="button" data-drawer-next="${n.nodeId}" aria-disabled="${canStepDrawer ? 'false' : 'true'}" class="px-2.5 py-1.5 rounded bg-amber-950/85 hover:bg-amber-900 border border-amber-600/60 text-amber-100 font-semibold ${canStepDrawer ? '' : 'opacity-65 cursor-not-allowed'}">
+        ${canStepDrawer ? '推进' : '⏳ 清剿后推进'} D${n.depth} · ${n.name}
       </button>
     `).join('');
   },

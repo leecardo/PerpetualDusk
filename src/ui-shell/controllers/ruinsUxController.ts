@@ -31,6 +31,7 @@ import {
 import { switchMainTabUi as switchMainTab } from './eventRouter';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
+import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { getActiveRealmContextInfo, getWaypointByIdV42, hasAmbiguousInventoryUids, resolveWaypointLevelsV42, WAYPOINT_WAVE_COUNT_V42 } from '../../core-sim';
 import { formatDiffAndWtLabelV42, formatNoImmuneLabelV42, formatWorldEventStatusBadgeV42 } from './waypointAndCodexUiV42';
 
@@ -700,6 +701,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const recentDropsBar = document.getElementById('stageRecentDropsBar');
     if (recentDropsBar) {
       recentDropsBar.addEventListener('click', e => {
+        if (getActiveV41LiveSession()) return;
         const btn = (e.target as HTMLElement).closest('[data-beam-inspect]');
         if (!btn) return;
         const targetUid = btn.getAttribute('data-beam-inspect');
@@ -771,6 +773,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const fltBar = document.getElementById('inventoryFilterBar');
     if (fltBar) {
       fltBar.addEventListener('click', e => {
+        if (getActiveV41LiveSession()) return;
         const btn = (e.target as HTMLElement).closest('[data-inv-filter]');
         if (!btn) return;
         const nextSlot = (btn.getAttribute('data-inv-filter') || 'all') as any;
@@ -781,6 +784,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const jwlStripBox = document.getElementById('jewelDrawerStrip');
     if (jwlStripBox) {
       jwlStripBox.addEventListener('click', e => {
+        if (getActiveV41LiveSession()) return;
         const fltBtn = (e.target as HTMLElement).closest('[data-jewel-vault-filter]');
         if (fltBtn) {
           (Game as any).jewelVaultFilter = fltBtn.getAttribute('data-jewel-vault-filter') || 'all';
@@ -826,16 +830,18 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const inpInvSearch = document.querySelector<HTMLInputElement>('#inpInventorySearch');
     if (inpInvSearch) {
       inpInvSearch.addEventListener('compositionstart', () => {
+        if (getActiveV41LiveSession()) return;
         InventoryWorkspace.isSearchComposing = true;
       });
       inpInvSearch.addEventListener('compositionend', e => {
+        if (getActiveV41LiveSession()) return;
         InventoryWorkspace.isSearchComposing = false;
         const val = (e.target as HTMLInputElement).value || '';
         const cid = InventoryWorkspace.getActiveEquipContainer();
         InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: val }), true);
       });
       inpInvSearch.addEventListener('input', e => {
-        if (InventoryWorkspace.isSearchComposing) return;
+        if (getActiveV41LiveSession() || InventoryWorkspace.isSearchComposing) return;
         const val = (e.target as HTMLInputElement).value || '';
         const cid = InventoryWorkspace.getActiveEquipContainer();
         InventoryWorkspace.updateFilterState(cid, prev => ({ ...prev, searchQuery: val }), true);
@@ -844,6 +850,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const btnClrSearch = document.getElementById('btnClearInvSearch');
     if (btnClrSearch) {
       btnClrSearch.addEventListener('click', () => {
+        if (getActiveV41LiveSession()) return;
         // §3.1 清空输入只清关键词，不清除寻猎词缀或其他筛选条件！
         if (inpInvSearch) {
           inpInvSearch.value = '';
@@ -913,6 +920,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     };
     this.closeClearStashModalSafe = (restoreFocus = true) => closeClearStashModal(restoreFocus);
     this.openClearStashModalSafe = (triggerEl?: HTMLElement | null) => {
+      if (getActiveV41LiveSession()) return;
       if (InventoryWorkspace.rightPane !== 'stash') {
         showToast('仅在共享仓库页签下可进入清空仓库管理', 'warn');
         return;
@@ -927,15 +935,28 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       updateClearStashPreview();
       if (clearModal) clearModal.classList.remove('hidden');
     };
-    if (clearChk) clearChk.addEventListener('change', updateClearStashPreview);
-    document.getElementById('btnCloseClearStashModal')?.addEventListener('click', () => closeClearStashModal(true));
-    document.getElementById('btnCancelClearStash')?.addEventListener('click', () => closeClearStashModal(true));
+    if (clearChk) {
+      clearChk.addEventListener('change', () => {
+        if (getActiveV41LiveSession()) return;
+        updateClearStashPreview();
+      });
+    }
+    document.getElementById('btnCloseClearStashModal')?.addEventListener('click', () => {
+      if (getActiveV41LiveSession()) return;
+      closeClearStashModal(true);
+    });
+    document.getElementById('btnCancelClearStash')?.addEventListener('click', () => {
+      if (getActiveV41LiveSession()) return;
+      closeClearStashModal(true);
+    });
     if (clearModal) {
       clearModal.addEventListener('click', ev => {
+        if (getActiveV41LiveSession()) return;
         if (ev.target === clearModal) closeClearStashModal();
       });
     }
     document.getElementById('btnConfirmClearStash')?.addEventListener('click', () => {
+      if (getActiveV41LiveSession()) return;
       if (!clearFingerprint || !clearModal || clearModal.classList.contains('hidden')) return;
       const { realmInfo, kept, targetList, estGold, estDust, estShard, fingerprint, invalid } = getClearStashPlan();
       if (InventoryWorkspace.rightPane !== 'stash' || invalid || fingerprint !== clearFingerprint) {
@@ -969,6 +990,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
     // 原地上下文智能铁匠台事件委托（0切页完成打孔、镶嵌、洗孔、FP洗练、手工精铸与瓦尔腐化！）
     document.getElementById('itemInspectorBox').addEventListener('click', e => {
+      if (getActiveV41LiveSession()) return;
       const found = Game.selectedItemUid ? findItemAnywhere(Game.selectedItemUid) : null;
       if (!found) return;
       const host = found.item;

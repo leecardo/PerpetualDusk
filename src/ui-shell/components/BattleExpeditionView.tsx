@@ -428,9 +428,9 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <div className="pt-2 border-t border-[#403427]/70 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
             <div className="flex flex-wrap items-center gap-2 text-[#A4937D]">
               <span>
-                行囊 <strong id="expeditionBagCount" className="text-[#E4C99B]">0</strong> (保险匣{' '}
-                <span id="lockboxCountHud" className="text-[#D5A65C]">0/4</span> · 普通区{' '}
-                <span id="dirtyBagCountHud" className="text-[#D2C6B4]">0/44</span>)
+                行囊 <strong id="expeditionBagCount" className="text-[#E4C99B]">0</strong>/48 (锁定{' '}
+                <span id="lockboxCountHud" className="text-[#D5A65C]">0件</span> · 未锁{' '}
+                <span id="dirtyBagCountHud" className="text-[#D2C6B4]">0件</span>)
               </span>
               <button
                 id="btnToggleMoreExpedition"

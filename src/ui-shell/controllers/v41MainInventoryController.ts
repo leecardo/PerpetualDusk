@@ -138,6 +138,20 @@ export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): v
   if (sel && itemUid) sel.value = itemUid;
 }
 
+export function focusV41MercenaryInventoryPane(itemUid?: string | null): boolean {
+  const v41 = getActiveV41LiveSession();
+  if (!v41) return false;
+  uiState.actor = 'merc';
+  if (itemUid) {
+    const found = findItemEverywhere(v41, itemUid);
+    if (found) uiState.selectedItemUid = itemUid;
+  }
+  switchMainTab('inventory');
+  renderV41MainInventoryWorkspace(v41);
+  if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+  return true;
+}
+
 export function focusAndInspectV41ItemByUid(itemUid: string): boolean {
   const v41 = getActiveV41LiveSession();
   if (!v41 || !itemUid) return false;

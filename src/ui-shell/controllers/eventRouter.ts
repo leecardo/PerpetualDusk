@@ -37,7 +37,7 @@ import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 import { autoEquipBestFromV41BagSmart } from './v41EquipCompareAndSmartWear';
-import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
+import { focusV41MercenaryInventoryPane, renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41GrailAndCodexDom } from './v41SanctuaryDomRender';
 import {
   cancelWaypointSwitchConfirmV42,
@@ -470,17 +470,21 @@ export function bindAllEvents() {
   }
   const btnBulkRune = document.getElementById('btnBulkCombineRunes');
   if (btnBulkRune) {
-    btnBulkRune.addEventListener('click', () => bulkCombineRunesWithReserve(2));
+    btnBulkRune.addEventListener('click', () => {
+      if (getRegisteredV41SessionForHostV4()) return;
+      bulkCombineRunesWithReserve(2);
+    });
   }
 
   // 装备与仓库视图交互
-  document.getElementById('btnSwapWeaponSet').addEventListener('click', () => swapHeroWeaponSet());
+  document.getElementById('btnSwapWeaponSet').addEventListener('click', () => {
+    if (getRegisteredV41SessionForHostV4()) return;
+    swapHeroWeaponSet();
+  });
   document.getElementById('hudCurrencyStrip').addEventListener('click', e => {
     if ((e.target as HTMLElement).closest('[data-goto-gamble]')) {
       e.stopPropagation();
-      if (Game.activeTab === 'inventory') {
-        InventoryWorkspace.navigateToAltarCreation('item_workshop', null, 'gamble');
-      } else if (Game.activeTab === 'workshop') {
+      if (Game.activeTab === 'workshop') {
         WorkshopWorkspace.switchWorkshopTab('gamble');
       } else {
         Game.workshopTab = 'gamble';
@@ -635,6 +639,7 @@ export function bindAllEvents() {
     const eqJump = (e.target as HTMLElement).closest('[data-merc-goto-equip]');
     if (eqJump) {
       const uidVal = eqJump.getAttribute('data-merc-goto-equip');
+      if (focusV41MercenaryInventoryPane(uidVal)) return;
       if (uidVal) Game.selectedItemUid = uidVal;
       InventoryWorkspace.leftActor = 'merc';
       InventoryWorkspace.syncPaneToSelectedItemIfExternal();

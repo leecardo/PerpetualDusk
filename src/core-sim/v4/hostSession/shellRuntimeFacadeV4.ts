@@ -82,7 +82,7 @@ import {
   Stage8Runtime,
 } from './shellStage7And8FacadeV4.js';
 import { V4LiveRuntimeSession, type IV4SessionPersistencePort } from './v4LiveSession.js';
-import { getZoneOverlevelXpInfoV42 } from './shellZoneXpInfoV42.js';
+import { executeAdvanceToDagNodeV43, executeSwitchSlotDifficultyV43, getZoneOverlevelXpInfoV42 } from './shellZoneXpInfoV42.js';
 import { bindRealmLiveRuntimeV42, realmNavigationBlockedV42 } from './realmLiveRuntimeV42.js';
 import { bindOfflineLiveRuntimeV42, beginLiveOfflineV42, resumeLiveOfflineV42, invalidateLiveOfflineV42 } from './offlineLiveRuntimeV42.js';
 
@@ -422,7 +422,7 @@ export const ChronicleRuntime: any = {
     renderAll();
   },
   triggerEmergencyTownPortal() { this.extractAtWaypointOrCamp(); },
-  advanceToDagNode(nodeId: string) { if (realmNavigationBlockedV42()) return; invalidateLiveOfflineV42('navigation'); const sl = this.getActiveSlot(); if (sl && !sl.isStandbyPreview) { sl._manualCampHold = false; sl.battleTrackMode = 'expedition'; sl.currentNodeId = nodeId; AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); } renderAll(); },
+  advanceToDagNode(nodeId: string, isTeleportSkip = false): boolean { return executeAdvanceToDagNodeV43(this, nodeId, isTeleportSkip); },
   selectDirectWaypoint(wpId: string): boolean {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
@@ -455,21 +455,7 @@ export const ChronicleRuntime: any = {
     this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
     return true;
   },
-  switchSlotDifficulty(diff: string) {
-    const sl = this.getActiveSlot();
-    if (realmNavigationBlockedV42()) return;
-    invalidateLiveOfflineV42('navigation');
-    if (sl && !sl.isStandbyPreview) {
-      sl.difficulty = diff; sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
-      if (sl.battleTrackMode === 'waypoint' && !isWaypointUnlockedForSlotV42(sl, String(sl.activeWaypointId || ''), diff).unlocked) {
-        sl.battleTrackMode = 'expedition';
-      }
-      void syncV41HeroProgressionFromHostSlotV4(sl);
-      sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff);
-      sl.currentNodeId = 'd0_camp'; this.syncDagToLegacyMapNodes(); this.syncLedgerScopesAndSave();
-    }
-    renderAll();
-  },
+  switchSlotDifficulty(diff: string, extractFirst = false): boolean { return executeSwitchSlotDifficultyV43(this, diff, extractFirst); },
   settleDefeat(killerName = '深渊精英重击') {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
