@@ -13,7 +13,9 @@ import {
   FORMAL_CATALOG_V41,
   Game,
   getShellLeaseHooksV4,
+  hasDuplicateHostSlotsV43,
   projectV41LoadoutToHostGameV4,
+  repairDuplicateHostSlotsV43,
   registerActiveV41SessionForHostV4,
   sessionFromEnvelopeV41,
   syncV41HeroProgressionFromHostSlotV4,
@@ -680,20 +682,185 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
   }
 }
 
-export async function deleteSingleHeroEverywhereV41(targetHostSlotId: string): Promise<boolean> {
-  if (!targetHostSlotId || typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) {
+export async function healDuplicateRosterAndEnvelopesV43(
+  adapterArg?: IV41StorageAdapter | null,
+): Promise<boolean> {
+  if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized || !Array.isArray(ChronicleRuntime.slots)) {
     return false;
   }
-  const slotObj = ChronicleRuntime.slots.find((s: any) => s && s.slotId === targetHostSlotId);
-  if (!slotObj) return false;
+  if (!hasDuplicateHostSlotsV43(ChronicleRuntime.slots)) return false;
+
+  const adapter = adapterArg === undefined ? getGlobalV41Storage() : adapterArg;
+  const preferredKeep = new Map<string, number>();
+  const bySid = new Map<string, number[]>();
+  ChronicleRuntime.slots.forEach((s: any, idx: number) => {
+    if (!s || s.isStandbyPreview || typeof s.slotId !== 'string' || !s.slotId.trim()) return;
+    const sid = s.slotId.trim();
+    bySid.set(sid, [...(bySid.get(sid) ?? []), idx]);
+  });
+
+  if (adapter) {
+    for (const [sid, indices] of bySid.entries()) {
+      if (indices.length <= 1) continue;
+      const sample = ChronicleRuntime.slots[indices[0]];
+      const dom: SaveDomainV4 = sample?.realm === 'hardcore' ? 'expert' : 'normal';
+      const v41Sid = typeof sample?._v41SlotId === 'string' && sample._v41SlotId
+        ? sample._v41SlotId
+        : resolveV41SlotIdForHostSlot(dom, sid);
+      try {
+        const loaded = await adapter.loadSlot({ accountId: 'local_pioneer', domain: dom, slotId: v41Sid });
+        const env = loaded.envelope;
+        if (env) {
+          let bestIdx = -1;
+          let bestScore = -1e9;
+          for (const idx of indices) {
+            const cand = ChronicleRuntime.slots[idx];
+            const nameMatch = String(cand?.heroName || '') === String(env.heroMeta.heroName || '') ? 10000 : 0;
+            const lvlDiff = Math.abs(Number(cand?.level || 1) - Number(env.build.level || 1));
+            const score = nameMatch - lvlDiff * 10 + Number(cand?.level || 1);
+            if (score > bestScore) {
+              bestScore = score;
+              bestIdx = idx;
+            }
+          }
+          if (bestIdx >= 0) preferredKeep.set(sid, bestIdx);
+        }
+      } catch {
+        // Ignore adapter probe failures; deterministic level-based keeper fallback applies.
+      }
+    }
+  }
+
+  const repaired = repairDuplicateHostSlotsV43(ChronicleRuntime, preferredKeep);
+  if (repaired.repairedCount <= 0) return false;
+
+  if (adapter) {
+    await hydrateDomainVaultsFromPersistedSlots(adapter);
+    for (const sl of ChronicleRuntime.slots) {
+      if (!sl || sl.isStandbyPreview) continue;
+      const domain: SaveDomainV4 = sl.realm === 'hardcore' ? 'expert' : 'normal';
+      const v41Sid = resolveV41SlotIdForHostSlot(domain, sl.slotId);
+      const existing = await adapter.loadSlot({ accountId: 'local_pioneer', domain, slotId: v41Sid });
+      if (existing.envelope) {
+        const envPri = HOST_PRI_TO_V41_MASTERY[String(sl.primaryMastery || '')]?.[0];
+        const sameIdentity =
+          existing.envelope.heroMeta.heroName === sl.heroName &&
+          (!envPri || existing.envelope.build.primaryMasteryId[0] === envPri);
+        if (sameIdentity) {
+          Object.assign(sl, { _v41SlotId: v41Sid, _v41CreatedLogicalMs: existing.envelope.heroMeta.createdLogicalMs });
+          continue;
+        }
+      }
+      const shared = captureSameDomainSharedAssets(domain, sl.slotId, true);
+      const baseSpec = buildFreshSpecForHostMastery(
+        String(sl.primaryMastery || 'zealot_penitent'),
+        String(sl.charBuild?.doctrine || 'A'),
+      );
+      const build: CharacterBuildSpecV4 = {
+        ...baseSpec,
+        level: Math.max(1, Math.min(99, Math.floor(Number(sl.level || 1)))),
+      };
+      const rawFresh = createFreshPioneerSessionV41({
+        accountId: 'local_pioneer',
+        domain,
+        slotId: v41Sid,
+        heroName: String(sl.heroName || '先驱'),
+        build,
+        seed: generateFreshHeroSeedV41(),
+        createdLogicalMs: Date.now(),
+      });
+      const isFallenHc = domain === 'expert' && Boolean(sl.isFallenHardcore);
+      const seeded = {
+        ...(shared
+          ? {
+              ...rawFresh,
+              itemSequence: Math.max(rawFresh.itemSequence, shared.minItemSequence),
+              stash: shared.sharedStash,
+              grail: mergeGrailUnion(domain, rawFresh.grail, shared.sharedGrail),
+            }
+          : rawFresh),
+        ...(isFallenHc
+          ? {
+              expertPermadeathFrozen: true,
+              runtime: { ...rawFresh.runtime, life: 0 },
+            }
+          : {}),
+      };
+      const expRev = existing.envelope?.rev ?? 0;
+      const cas = await adapter.commitSlotCas(
+        { accountId: 'local_pioneer', domain, slotId: v41Sid },
+        toEnvelopeDraftV41(seeded, expRev + 1),
+        { expectedRev: expRev },
+      );
+      if (cas.status === 'COMMITTED') {
+        Object.assign(sl, { _v41SlotId: v41Sid, _v41CreatedLogicalMs: seeded.heroMeta.createdLogicalMs });
+      }
+    }
+    if (adapter.readArchiveSnapshot && adapter.deleteSlot) {
+      const liveCoords = new Set(
+        ChronicleRuntime.slots
+          .filter((sl: any) => sl && !sl.isStandbyPreview)
+          .map((sl: any) => {
+            const dom: SaveDomainV4 = sl.realm === 'hardcore' ? 'expert' : 'normal';
+            return `${dom}:${resolveV41SlotIdForHostSlot(dom, sl.slotId)}`;
+          }),
+      );
+      const snap = await adapter.readArchiveSnapshot();
+      for (const env of snap.envelopes) {
+        if (!liveCoords.has(`${env.domain}:${env.slotId}`)) {
+          await adapter.deleteSlot({ accountId: 'local_pioneer', domain: env.domain, slotId: env.slotId });
+        }
+      }
+    }
+  }
+
+  ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
+  await ChronicleRuntime.flushToIdb?.(true);
+  if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+    SanctuaryBuildAndCodex.campfirePreviewSlotId = ChronicleRuntime.activeSlotId;
+    SanctuaryBuildAndCodex.campfirePreviewIndex = ChronicleRuntime.slots.findIndex(
+      (s: any) => s && s.slotId === ChronicleRuntime.activeSlotId,
+    );
+    SanctuaryBuildAndCodex.renderCampfireSelectorUI?.();
+  }
+  return true;
+}
+
+export async function deleteSingleHeroEverywhereV41(
+  targetHostSlotId: string,
+  targetRosterIndex?: number,
+): Promise<boolean> {
+  if ((!targetHostSlotId && typeof targetRosterIndex !== 'number') || typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) {
+    return false;
+  }
+  const adapter = getGlobalV41Storage();
+  if (hasDuplicateHostSlotsV43(ChronicleRuntime.slots)) {
+    await healDuplicateRosterAndEnvelopesV43(adapter);
+  }
+  let targetIdx = -1;
+  if (typeof targetRosterIndex === 'number' && targetRosterIndex >= 0 && targetRosterIndex < ChronicleRuntime.slots.length) {
+    targetIdx = targetRosterIndex;
+  } else {
+    targetIdx = ChronicleRuntime.slots.findIndex((s: any) => s && s.slotId === targetHostSlotId);
+  }
+  if (targetIdx < 0 || !ChronicleRuntime.slots[targetIdx]) return false;
+  const slotObj = ChronicleRuntime.slots[targetIdx];
+  const actualHostSlotId = String(slotObj.slotId || targetHostSlotId);
 
   _uninterruptibleMutationDepth += 1;
   try {
     const heroName = String(slotObj.heroName || '先驱');
     const domain: SaveDomainV4 = slotObj.realm === 'hardcore' ? 'expert' : 'normal';
-    const v41SlotId = resolveV41SlotIdForHostSlot(domain, targetHostSlotId);
-    const adapter = getGlobalV41Storage();
-    if (adapter?.deleteSlot) {
+    const v41SlotId = resolveV41SlotIdForHostSlot(domain, actualHostSlotId);
+    const sharedV41WithOther = ChronicleRuntime.slots.some(
+      (s: any, idx: number) =>
+        idx !== targetIdx &&
+        s &&
+        !s.isStandbyPreview &&
+        (s.realm === 'hardcore' ? 'expert' : 'normal') === domain &&
+        resolveV41SlotIdForHostSlot(domain, s.slotId) === v41SlotId,
+    );
+    if (adapter?.deleteSlot && !sharedV41WithOther) {
       try {
         await adapter.deleteSlot({ accountId: 'local_pioneer', domain, slotId: v41SlotId });
       } catch {
@@ -702,23 +869,50 @@ export async function deleteSingleHeroEverywhereV41(targetHostSlotId: string): P
       }
     }
 
-    ChronicleRuntime.slots = ChronicleRuntime.slots.filter((s: any) => s && s.slotId !== targetHostSlotId);
+    ChronicleRuntime.slots.splice(targetIdx, 1);
+    if (ChronicleRuntime.itemsLedger && typeof ChronicleRuntime.itemsLedger === 'object') {
+      const charPrefix = `char:${actualHostSlotId}:`;
+      for (const [uid, rec] of Object.entries<any>(ChronicleRuntime.itemsLedger)) {
+        if (typeof rec?.ownerScope === 'string' && rec.ownerScope.startsWith(charPrefix)) {
+          delete ChronicleRuntime.itemsLedger[uid];
+        }
+      }
+    }
     const remainingSameDomain = ChronicleRuntime.slots.filter(
       (s: any) => s && !s.isStandbyPreview && (s.realm === 'hardcore' ? 'expert' : 'normal') === domain,
     );
+    const realmPrefix = domain === 'expert' ? 'hardcore:' : 'softcore:';
     if (remainingSameDomain.length === 0) {
       delete _domainVaultByDomain[domain];
+      if (ChronicleRuntime.realms) {
+        for (const [rk, rObj] of Object.entries<any>(ChronicleRuntime.realms)) {
+          if (rObj && rk.startsWith(realmPrefix)) {
+            delete rObj._v41LatestSlotId;
+            delete rObj._v41LatestRev;
+          }
+        }
+      }
       if (adapter?.wipeAllSlots) await adapter.wipeAllSlots(domain);
+    } else if (ChronicleRuntime.realms) {
+      const fallbackV41Id = resolveV41SlotIdForHostSlot(domain, remainingSameDomain[0].slotId);
+      for (const [rk, rObj] of Object.entries<any>(ChronicleRuntime.realms)) {
+        if (rObj && rk.startsWith(realmPrefix) && rObj._v41LatestSlotId === v41SlotId) {
+          rObj._v41LatestSlotId = fallbackV41Id;
+        }
+      }
     }
 
     if (ChronicleRuntime.slots.length > 0) {
       const nextPick = ChronicleRuntime.slots.find((s: any) => !s.isFallenHardcore) || ChronicleRuntime.slots[0];
       ChronicleRuntime.activeSlotId = nextPick.slotId;
-      ChronicleRuntime.loadSlotIntoLiveGame(nextPick.slotId, false);
+      ChronicleRuntime.loadSlotIntoLiveGame(nextPick.slotId, true);
       await ChronicleRuntime.flushToIdb?.(true);
       await switchOrSyncActiveHostSlotToV41();
       if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+        SanctuaryBuildAndCodex.campfireArmedDeleteSlotId = null;
+        SanctuaryBuildAndCodex.campfireArmedDeleteIndex = -1;
         SanctuaryBuildAndCodex.campfirePreviewSlotId = nextPick.slotId;
+        SanctuaryBuildAndCodex.campfirePreviewIndex = ChronicleRuntime.slots.indexOf(nextPick);
         SanctuaryBuildAndCodex.renderCampfireSelectorUI?.();
       }
     } else {
@@ -738,6 +932,9 @@ export async function deleteSingleHeroEverywhereV41(targetHostSlotId: string): P
       resetV41MainInventoryUiState();
       setGlobalV41Session(blank);
       if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+        SanctuaryBuildAndCodex.campfireArmedDeleteSlotId = null;
+        SanctuaryBuildAndCodex.campfireArmedDeleteIndex = -1;
+        SanctuaryBuildAndCodex.campfirePreviewIndex = -1;
         SanctuaryBuildAndCodex.campfireMode = 'first_sight';
         SanctuaryBuildAndCodex.campfireWizardStep = 1;
         SanctuaryBuildAndCodex.openCampfireHall?.();
@@ -793,6 +990,9 @@ export async function wipeDomainOrAllSavesV41(scope: 'domain' | 'all'): Promise<
       setGlobalV41Session(blank);
       closeV41CampfireOverlay();
       if (typeof SanctuaryBuildAndCodex !== 'undefined') {
+        SanctuaryBuildAndCodex.campfireArmedDeleteSlotId = null;
+        SanctuaryBuildAndCodex.campfireArmedDeleteIndex = -1;
+        SanctuaryBuildAndCodex.campfirePreviewIndex = -1;
         SanctuaryBuildAndCodex.campfireMode = 'first_sight';
         SanctuaryBuildAndCodex.campfireWizardStep = 1;
         SanctuaryBuildAndCodex.openCampfireHall?.();
@@ -909,6 +1109,7 @@ function exposeGlobalV41Hooks(): void {
     g.PerpetualDuskV41.syncV41FromHostHero = syncV41SessionFromHostHero;
     g.PerpetualDuskV41.switchOrSyncActiveHostSlot = switchOrSyncActiveHostSlotToV41;
     g.PerpetualDuskV41.deleteSingleHeroEverywhere = deleteSingleHeroEverywhereV41;
+    g.PerpetualDuskV41.healDuplicateRoster = () => healDuplicateRosterAndEnvelopesV43();
     g.PerpetualDuskV41.wipeDomainOrAllSaves = wipeDomainOrAllSavesV41;
   }
 }
@@ -1186,6 +1387,9 @@ export async function initOrRestoreV41BrowserSession(
 
   if (attempt.liveSession) {
     setGlobalV41Session(attempt.liveSession);
+  }
+  if (await healDuplicateRosterAndEnvelopesV43(adapter)) {
+    await switchOrSyncActiveHostSlotToV41();
   }
   refreshAllV41Dom();
   return attempt.result;

@@ -39,7 +39,8 @@ import {
   getItemEquipRequirements, resolveRunewordEquipStatus,
   auditSecondaryDoctrineBudgetV2, getMasteryPluginV2, getPrimaryDoctrineV2, getSecondaryDoctrineV2,
   getActiveSlotBranchProfileV4, getClassExpertiseViewV4, getMasteryDualBranchSpecsV4, resolveEffectiveBranchChoiceV4,
-  KEYSTONE_MATRIX_16_V2, listMasteryPluginsV2, listRegisteredOskillsV2, resolveKeystoneForTagsV2, syncSlotCharBuildV2
+  KEYSTONE_MATRIX_16_V2, listMasteryPluginsV2, listRegisteredOskillsV2, resolveKeystoneForTagsV2, syncSlotCharBuildV2,
+  hasDuplicateHostSlotsV43, repairDuplicateHostSlotsV43
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -1167,13 +1168,43 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       this.campfireSec = allPluginsV2.find(p => p.id !== this.campfirePri)?.id || 'horadric_arcanist';
     }
 
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && hasDuplicateHostSlotsV43(ChronicleRuntime.slots)) {
+      const v41Bridge = (globalThis as any).PerpetualDuskV41;
+      if (v41Bridge && typeof v41Bridge.healDuplicateRoster === 'function') {
+        if (!this._campfireHealInFlight) {
+          this._campfireHealInFlight = true;
+          void Promise.resolve(v41Bridge.healDuplicateRoster()).finally(() => {
+            this._campfireHealInFlight = false;
+          });
+        }
+      } else {
+        repairDuplicateHostSlotsV43(ChronicleRuntime);
+      }
+    }
     const slots = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized)
       ? (ChronicleRuntime.slots || [])
       : [];
-    const previewSlot = slots.find((s: any) => s.slotId === this.campfirePreviewSlotId)
-      || (typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null)
-      || slots[0]
-      || null;
+    let selectedRosterIdx = typeof this.campfirePreviewIndex === 'number'
+      && this.campfirePreviewIndex >= 0
+      && this.campfirePreviewIndex < slots.length
+      && (!this.campfirePreviewSlotId || slots[this.campfirePreviewIndex]?.slotId === this.campfirePreviewSlotId)
+      ? this.campfirePreviewIndex
+      : -1;
+    if (selectedRosterIdx < 0 && this.campfirePreviewSlotId) {
+      selectedRosterIdx = slots.findIndex((s: any) => s && s.slotId === this.campfirePreviewSlotId);
+    }
+    if (selectedRosterIdx < 0 && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.activeSlotId) {
+      selectedRosterIdx = slots.findIndex((s: any) => s && s.slotId === ChronicleRuntime.activeSlotId);
+    }
+    if (selectedRosterIdx < 0 && slots.length > 0) selectedRosterIdx = 0;
+    const previewSlot = selectedRosterIdx >= 0 ? slots[selectedRosterIdx] : null;
+    const armedRosterIdx = typeof this.campfireArmedDeleteIndex === 'number'
+      && this.campfireArmedDeleteIndex >= 0
+      && this.campfireArmedDeleteIndex < slots.length
+      && this.campfireArmedDeleteSlotId
+      && slots[this.campfireArmedDeleteIndex]?.slotId === this.campfireArmedDeleteSlotId
+      ? this.campfireArmedDeleteIndex
+      : (this.campfireArmedDeleteSlotId ? slots.findIndex((s: any) => s && s.slotId === this.campfireArmedDeleteSlotId) : -1);
 
     if (this.campfireMode !== 'first_sight' && previewSlot && allPluginsV2.some(p => p.id === previewSlot.primaryMastery)) {
       this.campfirePri = previewSlot.primaryMastery;
@@ -1240,8 +1271,9 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     if (rosterCardsEl) {
       rosterCardsEl.innerHTML = slots.length === 0
         ? `<div class="p-3 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6]/75">当前域尚无先驱档案，请点击下方「创建先驱」。</div>`
-        : slots.map((s: any) => {
-            const isSelected = s.slotId === (this.campfirePreviewSlotId || ChronicleRuntime?.activeSlotId);
+        : slots.map((s: any, idx: number) => {
+            const isSelected = idx === selectedRosterIdx;
+            const isArmed = idx === armedRosterIdx;
             const isFallen = s.realm === 'hardcore' && Boolean(s.isFallenHardcore);
             const dualT = getSlotEffectiveTitle(s);
             const diffMap: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
@@ -1259,6 +1291,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 <button
                   type="button"
                   data-camp-preview-slot="${s.slotId}"
+                  data-camp-slot-idx="${idx}"
                   class="min-w-0 flex-1 text-left cursor-pointer"
                 >
                   <div class="flex items-center gap-1.5">
@@ -1275,20 +1308,21 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 <button
                   type="button"
                   data-camp-delete-slot="${s.slotId}"
+                  data-camp-slot-idx="${idx}"
                   class="shrink-0 min-h-[32px] px-2 py-1 text-[11px] border transition ${
-                    this.campfireArmedDeleteSlotId === s.slotId
+                    isArmed
                       ? 'bg-red-800 border-red-300 text-white font-bold'
                       : 'bg-[#1c1010] hover:bg-[#2b1515] border-rose-800/70 text-rose-200'
                   }"
                   title="点击两次确认删除该先驱角色"
                 >
-                  ${this.campfireArmedDeleteSlotId === s.slotId ? '⚠ 确认删除' : '删除'}
+                  ${isArmed ? '⚠ 确认删除' : '删除'}
                 </button>
               </div>
             `;
           }).join('');
       const confirmEnterBtn = document.getElementById('btnCampfireRosterConfirmEnter') as HTMLButtonElement | null;
-      const selObj = slots.find((x: any) => x.slotId === this.campfirePreviewSlotId) || previewSlot;
+      const selObj = previewSlot;
       if (confirmEnterBtn) {
         const blocked = !selObj || (selObj.realm === 'hardcore' && Boolean(selObj.isFallenHardcore));
         confirmEnterBtn.disabled = blocked;
@@ -1298,7 +1332,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       if (delSelBtn) {
         delSelBtn.disabled = !selObj;
         delSelBtn.classList.toggle('opacity-40', !selObj);
-        const armedSel = Boolean(selObj && this.campfireArmedDeleteSlotId === selObj.slotId);
+        const armedSel = Boolean(selObj && selectedRosterIdx >= 0 && armedRosterIdx === selectedRosterIdx);
         delSelBtn.textContent = armedSel ? `⚠ 确认删除【${selObj.heroName}】` : '删除角色';
       }
     }
@@ -3318,8 +3352,12 @@ ${v3PriProf.twoLineStory[1]}`
       this.renderCampfireSelectorUI();
     });
     document.getElementById('btnCampfireRosterConfirmEnter')?.addEventListener('click', async () => {
-      if (this.campfireInFlightCreate || typeof ChronicleRuntime === 'undefined' || !this.campfirePreviewSlotId) return;
-      const target = (ChronicleRuntime.slots || []).find((s: any) => s.slotId === this.campfirePreviewSlotId);
+      if (this.campfireInFlightCreate || typeof ChronicleRuntime === 'undefined') return;
+      const slotsNow = ChronicleRuntime.slots || [];
+      const idxNow = typeof this.campfirePreviewIndex === 'number' && this.campfirePreviewIndex >= 0 && this.campfirePreviewIndex < slotsNow.length
+        ? this.campfirePreviewIndex
+        : slotsNow.findIndex((s: any) => s && s.slotId === this.campfirePreviewSlotId);
+      const target = idxNow >= 0 ? slotsNow[idxNow] : null;
       if (!target || (target.realm === 'hardcore' && target.isFallenHardcore)) {
         showToast('已陨落的专家先驱为只读纪念档案，不可继续征途。', 'warn');
         return;
@@ -3622,42 +3660,59 @@ ${v3PriProf.twoLineStory[1]}`
       const delSlotBtn = (e.target as HTMLElement).closest('[data-camp-delete-slot]');
       if (delSlotBtn) {
         const sid = delSlotBtn.getAttribute('data-camp-delete-slot') || '';
-        if (!sid) return;
-        if (this.campfireArmedDeleteSlotId !== sid) {
+        const rawIdx = Number(delSlotBtn.getAttribute('data-camp-slot-idx'));
+        const rowIdx = Number.isInteger(rawIdx) && rawIdx >= 0 ? rawIdx : -1;
+        if (!sid && rowIdx < 0) return;
+        const sameArmed = this.campfireArmedDeleteSlotId === sid && (rowIdx < 0 || this.campfireArmedDeleteIndex === rowIdx);
+        if (!sameArmed) {
           this.campfireArmedDeleteSlotId = sid;
+          this.campfireArmedDeleteIndex = rowIdx;
           this.campfirePreviewSlotId = sid;
+          this.campfirePreviewIndex = rowIdx;
           this.renderCampfireSelectorUI();
           return;
         }
         this.campfireArmedDeleteSlotId = null;
+        this.campfireArmedDeleteIndex = -1;
         const v41Bridge = (globalThis as any).PerpetualDuskV41;
         if (v41Bridge && typeof v41Bridge.deleteSingleHeroEverywhere === 'function') {
-          void v41Bridge.deleteSingleHeroEverywhere(sid);
+          void v41Bridge.deleteSingleHeroEverywhere(sid, rowIdx >= 0 ? rowIdx : undefined);
         }
         return;
       }
       if ((e.target as HTMLElement).closest('#btnCampfireRosterDeleteSelected')) {
         const slotsNow = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? (ChronicleRuntime.slots || []) : [];
-        const selObj = slotsNow.find((x: any) => x.slotId === this.campfirePreviewSlotId) || slotsNow[0];
+        let selIdx = typeof this.campfirePreviewIndex === 'number' && this.campfirePreviewIndex >= 0 && this.campfirePreviewIndex < slotsNow.length
+          ? this.campfirePreviewIndex
+          : slotsNow.findIndex((x: any) => x && x.slotId === this.campfirePreviewSlotId);
+        if (selIdx < 0 && slotsNow.length > 0) selIdx = 0;
+        const selObj = selIdx >= 0 ? slotsNow[selIdx] : null;
         if (!selObj) return;
-        if (this.campfireArmedDeleteSlotId !== selObj.slotId) {
+        const sameArmed = this.campfireArmedDeleteSlotId === selObj.slotId && this.campfireArmedDeleteIndex === selIdx;
+        if (!sameArmed) {
           this.campfireArmedDeleteSlotId = selObj.slotId;
+          this.campfireArmedDeleteIndex = selIdx;
           this.campfirePreviewSlotId = selObj.slotId;
+          this.campfirePreviewIndex = selIdx;
           this.renderCampfireSelectorUI();
           return;
         }
         this.campfireArmedDeleteSlotId = null;
+        this.campfireArmedDeleteIndex = -1;
         const v41Bridge = (globalThis as any).PerpetualDuskV41;
         if (v41Bridge && typeof v41Bridge.deleteSingleHeroEverywhere === 'function') {
-          void v41Bridge.deleteSingleHeroEverywhere(selObj.slotId);
+          void v41Bridge.deleteSingleHeroEverywhere(selObj.slotId, selIdx);
         }
         return;
       }
       const prevSlotBtn = (e.target as HTMLElement).closest('[data-camp-preview-slot]');
       if (prevSlotBtn) {
         // 单击仅更新预览，不切换实际角色槽 (F03)
+        const rawIdx = Number(prevSlotBtn.getAttribute('data-camp-slot-idx'));
         this.campfireArmedDeleteSlotId = null;
+        this.campfireArmedDeleteIndex = -1;
         this.campfirePreviewSlotId = prevSlotBtn.getAttribute('data-camp-preview-slot');
+        this.campfirePreviewIndex = Number.isInteger(rawIdx) && rawIdx >= 0 ? rawIdx : -1;
         this.renderCampfireSelectorUI();
         return;
       }

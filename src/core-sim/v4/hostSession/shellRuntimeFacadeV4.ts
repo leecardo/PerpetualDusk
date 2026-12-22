@@ -231,40 +231,17 @@ export const ChronicleRuntime: any = {
     captureLiveGameIntoSlotAndRealmV4(sl, this.getActiveRealmObj(), this.itemsLedger, (it, rk, sc) => this.registerLedgerItem(it, rk, sc));
   },
   resetClassCombatResources() {
-    this.arcaneHeat = 25;
-    this.orbitingHammers = 0;
-    this.martialCharges = 0;
-    this.activeSentries = 0;
-    this.smiteCounter = 0;
-    this.trapOverloadCharges = 0;
-    this.corpsesOnStage = 0;
+    Object.assign(this, { arcaneHeat: 25, orbitingHammers: 0, martialCharges: 0, activeSentries: 0, smiteCounter: 0, trapOverloadCharges: 0, corpsesOnStage: 0 });
     const c: any = Game.combat;
     if (c) {
       if (c.hero) c.hero.absorbShield = 0;
-      c.absorbShieldTicks = 0;
-      c.tacticalManeuverCd = 0;
-      c.tacticalManeuverBuffTicks = 0;
-      c.penitentRage = 0;
-      c.heavySlamStage = 0;
-      c.rangerPoiseStacks = 0;
-      c.druidPrimalStacks = 0;
-      c.elemBuildStacks = 0;
-      c.stormShieldTicks = 0;
-      c.gravityWardTicks = 0;
-      c.timeDilationTicks = 0;
-      c.holyShieldBuffTicks = 0;
-      c.consecrationTicks = 0;
-      c.shadowFadeTicks = 0;
-      c.qiCycleTicks = 0;
-      c.arrowRainTicks = 0;
-      c.packStampedeCd = 0;
-      c.hurricaneArmorTicks = 0;
-      c.feralRageTicks = 0;
-      c.queuedManualSkill = null;
-      c.recentDmgWindow = [];
-      c.liveTotalDps = 0;
-      c.liveHeroDps = 0;
-      c.liveMercDps = 0;
+      Object.assign(c, {
+        absorbShieldTicks: 0, tacticalManeuverCd: 0, tacticalManeuverBuffTicks: 0, penitentRage: 0, heavySlamStage: 0,
+        rangerPoiseStacks: 0, druidPrimalStacks: 0, elemBuildStacks: 0, stormShieldTicks: 0, gravityWardTicks: 0,
+        timeDilationTicks: 0, holyShieldBuffTicks: 0, consecrationTicks: 0, shadowFadeTicks: 0, qiCycleTicks: 0,
+        arrowRainTicks: 0, packStampedeCd: 0, hurricaneArmorTicks: 0, feralRageTicks: 0, queuedManualSkill: null,
+        recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0,
+      });
     }
   },
   loadSlotIntoLiveGame(targetSlotId: string, skipCapture = false) {
@@ -310,9 +287,10 @@ export const ChronicleRuntime: any = {
     this.captureLiveGameIntoActiveSlot();
     this._slotSeq = (this._slotSeq || 0) + 1;
     const built = createMaterializedHeroSlotV4(
-      { heroName, realm, pri, sec, startMode, initialDoc, seq: this._slotSeq },
+      { heroName, realm, pri, sec, startMode, initialDoc, seq: this._slotSeq, existingSlots: this.slots },
       (it, rKey, scope) => this.registerLedgerItem(it, rKey, scope),
     );
+    this._slotSeq = built.nextSeq;
     if (!this.realms[built.realmKey]) {
       this.realms[built.realmKey] = built.isPioneer ? buildPureZeroLegacyRealmV4(built.slot.realm, built.slot.seasonId) : buildFreshSandboxRealmV4(built.slot.realm);
     }

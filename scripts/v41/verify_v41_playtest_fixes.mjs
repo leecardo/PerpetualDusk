@@ -78,7 +78,7 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
   assert.equal(codexHtml.split('副专精百科').length - 1, 18);
   assert.ok(codexHtml.includes('职业搭配与基石触发条件'));
   assert.ok(codexHtml.includes('基石逐点收益') && codexHtml.includes('本职精研（8职业）'));
-  assert.ok(codexHtml.includes('尚未接入战斗') && codexHtml.includes('逐点系数'));
+  assert.ok(!codexHtml.includes('尚未接入战斗') && codexHtml.includes('逐点系数'));
   const disclosure = doc.querySelector('details[data-detail-key="keystone:numbers"]');
   disclosure.open = true;
   mod.UiShell.SanctuaryBuildAndCodex.renderCodexView(true);

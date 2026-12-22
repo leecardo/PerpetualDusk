@@ -28,6 +28,14 @@ import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { dropText, playerCatalog, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
+import {
+  buildCodexCombatAndMasterySearchEntriesV43,
+  MASTERY_COMBAT_QUICK_REF_V43,
+  renderCombatAttributesWikiChapterHtmlV43,
+  renderMasteryHeaderTagsHtmlV43,
+  renderSecondaryFeatureBadgesHtmlV43,
+  renderSecondaryFourPillarsAndConversionGuideHtmlV43,
+} from './v43CodexCombatAndMasteryWiki';
 
 const sunderCost = '元素与秘法破免契石使自身对应抗性降低 35%（秘法另降 8% 最大法力），物理破免契石使受到的物理伤害增加 12%。';
 
@@ -61,7 +69,7 @@ function renderWalkthroughHtml(heroLevel: number): string {
       lv: 'Lv.59 – Lv.82',
       active: heroLevel >= 59 && heroLevel <= 82,
       title: '地狱 · 遇到免疫怎么办？',
-      body: '全抗性降低 100%。如果敌人免疫你的主攻伤害，尝试其他伤害类型，或在圣物匣放入对应的破免契石。每枚占 2 格。' + sunderCost,
+      body: '全抗性降低 100%。如果敌人免疫你的主攻伤害，尝试副专精阶段 3 转伤（物转元素、跨元素互转或法系转物理），或在圣物匣放入对应的破免契石。每枚占 2 格。' + sunderCost,
     },
     {
       lv: 'Lv.83 – Lv.99',
@@ -88,27 +96,33 @@ function renderWalkthroughHtml(heroLevel: number): string {
 const routes = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.map(m => {
   const guide = skillGuide[m.masteryId];
   const branches = getMasteryDualBranchSpecsV4(m.masteryId);
+  const qRef = MASTERY_COMBAT_QUICK_REF_V43[m.masteryId];
   const skills = Object.values(m.slots).map(s => `${s.label}（${skillRoles[m.masteryId][s.slot]}）：${guide[s.slot]}`);
   const choices = [branches.L, branches.R].map(b =>
     `${b.titleZh}：${guide[b.branch]}（${Object.values(b.skillNames).join('、')}）`);
-  return { id: m.masteryId, title: V41_MASTERY_LABELS_ZH[m.masteryId], style: guide.style, lines: [...skills, ...choices] };
+  const refLine = qRef ? `主属性：${qRef.attrZh} · 载体：${qRef.carrierZh} · 速度：${qRef.speedZh} · ${qRef.noteZh}` : '';
+  return { id: m.masteryId, title: V41_MASTERY_LABELS_ZH[m.masteryId], style: guide.style, refLine, lines: [...skills, ...choices] };
 });
 
 function pairEffects(p: typeof V4_STATIC_REGISTRY_BUNDLE.dualPairs[number]) {
   return p.variants.map(v => `${V41_MASTERY_LABELS_ZH[v.secondaryMasteryId]}：${pairEffect(p.primaryClassId, v.secondaryMasteryId, v.template)}`).join('；');
 }
+
 function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
   const foundSet = new Set(v41.getSession().grail.discoveredCatalogIds);
   const cards = ALL_18_THREE_PIECE_SETS_V41.map((s) => {
     const masZh = V41_MASTERY_LABELS_ZH[s.primaryMasteryId] ?? s.primaryMasteryId;
     const route = routes.find(r => r.id === s.primaryMasteryId)!;
     const litCnt = s.pieces.filter((p) => foundSet.has(p.catalogId)).length;
+    const qRef = MASTERY_COMBAT_QUICK_REF_V43[s.primaryMasteryId];
     return `<div class="p-2.5 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1 text-xs">
       <div class="flex items-center justify-between gap-2">
         <span class="font-bold text-amber-200">${escHtmlV41(masZh)}</span>
         <span class="text-[11px] mono-num text-emerald-300">专属套已点亮 ${litCnt}/3</span>
       </div>
+      ${renderMasteryHeaderTagsHtmlV43(s.primaryMasteryId)}
       <p>${escHtmlV41(route.style)}</p>
+      ${qRef ? `<p class="text-[11px] text-[#cbb894]">${escHtmlV41(qRef.noteZh)}</p>` : ''}
       <details data-detail-key="mastery:${s.primaryMasteryId}"><summary class="cursor-pointer text-sky-200">查看技能和分支</summary>${route.lines.map(line => `<p class="mt-1">${escHtmlV41(line)}</p>`).join('')}${primaryNumbersHtml(V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === s.primaryMasteryId)!)}</details>
       <div class="text-emerald-200 font-semibold">本命三件套：【${escHtmlV41(s.setLabel)}】</div>
       <div class="text-[11px] text-[#cbb894]">2件：${escHtmlV41(formatPayloadLinesZhV41(s.twoPieceBonus).join(' · '))}</div>
@@ -116,7 +130,7 @@ function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
     </div>`;
   }).join('');
   return `<div class="space-y-2.5">
-    <div class="text-xs text-[#cbb894]">先按喜欢的战斗方式选择流派，再找对应套装。点亮代表曾经收集过，只有穿上套装才能获得加成。</div>
+    <div class="text-xs text-[#cbb894]">每张流派卡顶部直接标明「主加属性 · 伤害载体 · 动作速度」。点亮代表曾经收集过，只有穿上套装才能获得套装加成。</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${cards}</div>
   </div>`;
 }
@@ -153,7 +167,7 @@ function renderRunewordsChapterHtml(v41: V41LiveSession): string {
   }).join('');
 
   return `<div class="space-y-3">
-    <div class="text-xs font-bold text-amber-200">选择适用的灰白装备，孔数须与配方相同。按从左到右的顺序镶嵌，括号内是你的库存。属性为示例值。</div>
+    <div class="text-xs font-bold text-amber-200">共 ${ALL_36_RUNEWORDS_V41.length} 道符文之语：选择适用的灰白装备，孔数须与配方相同。按从左到右的顺序镶嵌，括号内是你的库存。属性为示例值。</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${rwCards}</div>
     <div class="pt-2 border-t border-stone-800 text-xs font-bold text-amber-200">符文库存与使用等级</div>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">${runeStrip}</div>
@@ -219,17 +233,16 @@ function renderDualMasteryWikiHtml(): string {
       const clsZh = CLASS_LABELS_WIKI_ZH[sm.classId] ?? sm.classId;
       const cleanTitle = sanitizeRouteCodesForPlayerZh(sm.label.replace(/^副专精·/, ''));
       const resText = sanitizeRouteCodesForPlayerZh(sm.resonanceChoices.map((r) => r.label).join(' / '));
-      const convText = sm.transmutationChannels
-        .map((c) => channelText(c))
-        .join('、');
+      const convText = sm.transmutationChannels.map((c) => channelText(c)).join('、');
       const inhText = sm.inheritanceChoices
-        .map((inh) => inh.label)
+        .map((inh) => `${inh.label}${inh.replacesSlot === 'T' ? '[可替战术键]' : ''}${inh.grantsSecondResource ? '[借用资源]' : ''}`)
         .join(' / ');
       return `<div class="p-2.5 rounded-lg bg-[#14100d] border border-[#3a2f22] space-y-1 text-xs">
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-amber-200">${escHtmlV41(clsZh)} · ${escHtmlV41(cleanTitle)}</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-teal-950/70 border border-teal-700/60 text-teal-200">副专精百科</span>
         </div>
+        ${renderSecondaryFeatureBadgesHtmlV43(sm)}
         <p>${escHtmlV41(secondaryGuide[sm.masteryId])}</p>
         <div class="text-[11px] text-[#d5c3a3]"><strong>专精共鸣：</strong>${escHtmlV41(resText)}</div>
         <div class="text-[11px] text-teal-200/95"><strong>转化方向：</strong>${escHtmlV41(convText)}</div>
@@ -260,11 +273,12 @@ function renderDualMasteryWikiHtml(): string {
   return `<div class="space-y-3 text-xs text-[#d6c5a9] leading-relaxed">
     <div class="p-3 rounded-lg bg-[#15110d] border border-amber-700/60 space-y-1.5">
       <div class="font-bold text-amber-200 text-sm">技能点怎么分？</div>
-      <div><strong>主专精最多 ${points.maxPrimaryHardPoints} 点。</strong>按解锁顺序，起手、主攻、战术、终极技能分别最多投入 ${points.slotCaps.P}、${points.slotCaps.Q}、${points.slotCaps.T}、${points.slotCaps.U} 点。主专精累计投入 ${points.branchUnlockHardPoints} 点后可选分支。更换已锁定的路线需要洗点。</div>
+      <div><strong>主专精最多 ${points.maxPrimaryHardPoints} 点。</strong>按解锁顺序，起手、主攻、战术、终极技能分别最多投入 ${points.slotCaps.P}、${points.slotCaps.Q}、${points.slotCaps.T}、${points.slotCaps.U} 点。主专精累计投入 ${points.branchUnlockHardPoints} 点后可选分支，满 30 点解锁专精觉醒。更换已锁定的路线需要洗点。</div>
       <div><strong>${points.secondaryUnlockLevel} 级开放副专精，最多 ${points.maxSecondaryHardPoints} 点。</strong>可以兼修其他职业，也可以选择本职精研。共鸣、转化、传承、基石每栏最多 ${points.secondaryColumnCap} 点。装备增加的技能等级不计入解锁条件。</div>
-      <div><strong>共鸣</strong>选一种加成。<strong>转化</strong>可以改变伤害类型，或让属性提供额外加成。投入 ${points.dualTransmuteUnlockPoints} 点后，支持两种转化的路线可分配点数给第二种效果。</div>
-      <div><strong>传承</strong>在该栏投入 1、5、10、15 点时解锁各阶段效果。<strong>基石</strong>需要主专精累计 ${points.keystoneMinPrimaryPoints} 点、副专精累计 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。</div>
+      <div><strong>共鸣</strong>选一种常驻加成。<strong>转化</strong>可以改变阶段 3 伤害类型（物理转法系、跨元素互转或法系转物理），或让永久属性提供额外收益。投入 ${points.dualTransmuteUnlockPoints} 点后，支持两种转化的路线可分配点数给第二种效果。</div>
+      <div><strong>传承</strong>在该栏投入 1、5、10、15 点时解锁各阶段效果（支持自适应法术附魔、低耗飞弹、借用副职资源与主动替换战术键）。<strong>基石</strong>需要主专精累计 ${points.keystoneMinPrimaryPoints} 点、副专精累计 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。</div>
     </div>
+    ${renderSecondaryFourPillarsAndConversionGuideHtmlV43()}
     <div class="font-bold text-amber-200">副专精可选能力（每项按路线选择，并非同时获得）</div>
     ${keystoneNumbersHtml()}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${secCards}</div>
@@ -275,18 +289,12 @@ function renderDualMasteryWikiHtml(): string {
   </div>`;
 }
 
-const combatQuestions = [
-  { title: '加了攻速，为什么出手还是一样快？', summaryText: '攻击速度和施法速度影响不同动作。游戏每秒有 25 帧，动作只能缩短整帧。比如施法从 10 帧降到 9 帧，耗时就从 0.40 秒降到 0.36 秒。刚好省下一帧的速度叫「断点」。' },
-  { title: '打不动免疫敌人，怎么破免？', summaryText: '敌人抗性达到 100% 时免疫对应伤害。可以换一种伤害，或在圣物匣放入对应的破免契石。破免后敌人仍有 95% 抗性，穿透只按五分之一生效。' + sunderCost },
-  { title: '生命偷取和击中回复有什么不同？', summaryText: '生命偷取按攻击造成的伤害回血，击中回复则每次命中恢复固定数值。攻击频繁但单次伤害低时，可以优先试试击中回复。' },
-  { title: '法力不够用，选什么属性？', summaryText: '每秒法力回复不需要攻击，法力偷取要靠攻击造成伤害。如果连一次技能都放不出来，先检查可用法力和技能消耗，再考虑提高最大法力。' },
-];
 const commonQuestions = [
   { title: '装备穿上了，为什么没生效、不能出征？', summaryText: '看装备栏里还差多少等级或属性。比如你只有 90 点力量，需要 100 点力量的铠甲就算自带 20 点力量也帮不上忙。两件装备也不能互相凑够要求。先加属性点，或换上能生效的装备。' },
   { title: '旧档属性怎么少了15～20点？156力还会觉醒吗？', summaryText: '本版永久四维统一为底值10 + 已投入 + 生效装备/圣物。旧面板沿用25/25/30/25底值并混入软技能奖励；纠正显示没有扣除存档投入。156力、136敏、260体、120精没有额外阈值奖励；旧版觉醒不适用于V4.1。力量强化近战/震地，敏捷强化远程/武学，精力强化法术，每有效点进入加法增伤池+0.4%，每100点边际效率依次100%/80%/60%/40%/25%；体力每点+5基础生命，精力每点+3基础法力。装备要求按永久属性判定，自带属性不能帮助自己穿戴。固定数值配点只是可选预设，请优先按装备与循环需要加点。' },
   { title: '技能等级够了，为什么分支还没解锁？', summaryText: `分支只算亲自投入的技能点，不算装备加的等级。先在主专精累计投入 ${points.branchUnlockHardPoints} 点。` },
   { title: '副专精的基石怎么激活？', summaryText: `主专精至少投入 ${points.keystoneMinPrimaryPoints} 点，副专精至少投入 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。激活后还要满足触发条件，去「副专精与职业搭配」查你的组合。` },
-  { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次。' },
+  { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次；法系转物理路线还会额外附带巨武碎甲或燃血沸血汲取。' },
   { title: '符文之语没生效，怎么检查？', summaryText: '对照配方核对底材（用来镶嵌的装备）、孔数和符文顺序。不要急着清孔：清孔会毁掉已经镶入的符文。' },
   { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库、通货和圣杯进度。先确认两个角色是否在同一模式。' },
   { title: '换设备前怎么备份存档？', summaryText: '在选人厅导出双库整档码（PD-CHRONICLE-V41-BUNDLE-），包含全部角色进度、地图、装备、通货、仓库、圣杯与待领权益。新设备可整档恢复；本地已有不同记录时拒绝覆盖，避免回滚死亡或重复领取。确认备份可用前，不要清除原设备的数据。' },
@@ -294,8 +302,8 @@ const commonQuestions = [
 
 function renderCoreTheoryChapterHtml(tab: string): string {
   if (tab === 'masteries') return renderDualMasteryWikiHtml();
-  const questions = tab === 'breakpoints' ? combatQuestions : commonQuestions;
-  return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">${questions.map(q =>
+  if (tab === 'breakpoints') return renderCombatAttributesWikiChapterHtmlV43(sunderCost);
+  return `<div class="space-y-2.5 text-xs text-[#d6c5a9] leading-relaxed">${commonQuestions.map(q =>
     `<p><strong>${escHtmlV41(q.title)}</strong><br>${escHtmlV41(q.summaryText)}</p>`).join('')}</div>`;
 }
 
@@ -312,9 +320,15 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
     box.classList.remove('hidden');
     if (catalogPane) catalogPane.classList.add('hidden');
     if (bc) bc.textContent = `全局圣典检索 / 关键词「${q}」`;
+    const combatGuides = buildCodexCombatAndMasterySearchEntriesV43(sunderCost);
     const guides = [
-      ...commonQuestions, ...combatQuestions,
-      ...routes.map(r => ({ title: r.title, summaryText: [r.style, ...r.lines].join(' · ') })),
+      ...combatGuides,
+      ...commonQuestions,
+      ...routes.map(r => ({ title: r.title, summaryText: [r.style, r.refLine, ...r.lines].filter(Boolean).join(' · ') })),
+      ...V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.map(sm => ({
+        title: `副专精 · ${CLASS_LABELS_WIKI_ZH[sm.classId] ?? sm.classId} · ${sanitizeRouteCodesForPlayerZh(sm.label.replace(/^副专精·/, ''))}`,
+        summaryText: `${secondaryGuide[sm.masteryId]} · 共鸣：${sanitizeRouteCodesForPlayerZh(sm.resonanceChoices.map(r => r.label).join('/'))} · 转化：${sm.transmutationChannels.map(c => channelText(c)).join('、')} · 传承：${sm.inheritanceChoices.map(i => i.label).join('/')}`,
+      })),
       ...V4_STATIC_REGISTRY_BUNDLE.dualPairs.map(p => ({
         title: `${p.title}（主修${CLASS_LABELS_WIKI_ZH[p.primaryClassId]}，副修${CLASS_LABELS_WIKI_ZH[p.secondaryClassId]}）`,
         summaryText: `基石效果：${pairEffects(p)}`,
@@ -325,7 +339,7 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
     if (live) live.textContent = `匹配 ${matches.length} 条${matches.length > 48 ? '，显示前 48 条，请缩小搜索范围' : ''}`;
     box.innerHTML =
       matches.length === 0
-        ? `<div class="p-6 text-center text-xs text-[#9c8d78]">未找到包含「${escHtmlV41(q)}」的条目。试试更短的词，如「回蓝」「破免」「基石」。</div>`
+        ? `<div class="p-6 text-center text-xs text-[#9c8d78]">未找到包含「${escHtmlV41(q)}」的条目。试试更短的词，如「敏捷」「部署」「熊德」「法系转物理」「基石」。</div>`
         : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
             ${matches
               .slice(0, 48)

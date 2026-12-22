@@ -111,13 +111,13 @@ export const MASTERY_ALLOC_ORDER_ZH_V43: Record<MasteryIdV4, string> = {
   '4A': '推荐加点：主加 [7]旋风斩(Q) → 副加 [8]狂战怒吼(U，全近战+2.5%/级) 与 [6]双刃连击(P) → [5]双刃招架(T)补至有效16级拿满48%招架上限。',
   '4B': '推荐加点：主加 [7]舍身重斩(Q) 与 [8]血誓壁垒(U，全伤+2.8%/级+吸血/血盾成长) → 副加 [6]嗜血猛击(P，流血底伤+协同) → [5]追击(T)点1点即可。',
   '4C': '推荐加点：主加 [7]裂地重击(Q，直伤+余震双成长) → 副加 [8]巨力战吼(U，全伤+2.8%/级+右分支蓄力提速) 与 [6]横扫(P) → [5]跃击(T)点1点即可。',
-  '5A': '推荐加点：优先主加 [6]铸造祝锤(P，每锤脉冲底伤+4.8/级) 与 [7]圣锤操控(Q，直伤+引爆余伤) → 副加 [8]圣光祝福(U，光环+2.5%/级) → [5]移阵(T)点1点即可。',
+  '5A': '推荐加点：优先主加 [6]铸造祝锤(P，每锤脉冲底伤+6.5/级，12帧高频脉冲) 与 [7]圣锤操控(Q，直伤+引爆余伤) → 副加 [8]圣光祝福(U，光环+2.5%/级) → [5]移阵(T)点1点即可。',
   '5B': '推荐加点：主加 [7]圣盾裁决(Q) 与 [8]荆棘圣印(U，+1%/级格挡率与+2.6%/级全盾伤光环) → 副加 [6]圣盾猛击(P) → [5]坚壁防护(T)左分支1点、右分支盾反可副加。',
-  '6A': '推荐加点：优先主加 [6]布设机关(P，机关单发底伤+4.4/级) 与 [7]激发引爆(Q) → 副加 [8]机关阵列(U，全局+3%/级) → [5]重装(T)左分支凑偶数级加弹药、右分支1点。',
+  '6A': '推荐加点：优先主加 [6]布设机关(P，机关单发底伤+5.0/级，布设速度只读机关部署速度) 与 [7]激发引爆(Q) → 副加 [8]机关阵列(U，全局+3%/级) → [5]重装(T)左分支凑偶数级加弹药、右分支1点。',
   '6B': '推荐加点：主加 [7]战靴踢击(Q) 与 [8]护体气劲(U，全伤+2.5%/级+每级+1.2%留珠率) → 副加 [6]虎爪聚气(P)凑协同 → [5]步法(T)点1点即可。',
   '7A': '推荐加点：主加 [7]天羽齐射(Q) → 副加 [8]风弦专注(U，全射击独立+2.8%/级) 与 [6]穿云箭(P，单箭伤害+每5硬点+3%协同) → [5]猎物印记(T)凑到有效5级拿“+1瞄准层”即可，超过5级无需再投。',
   '7B': '推荐加点：主加 [7]分裂/回旋主攻(Q) → 副加 [8]破空惯性(U，全投掷+2.8%/级) 与 [6]快速投掷(P) → [5]引索(T)点1点即可。',
-  '8A': '推荐加点：双核主加 [7]火山/雷暴(Q) 与 [6]飓风路径(P，持续脉冲底伤每级直涨) → 副加 [8]自然苏醒(U，全灾变+3%/级) → [5]灾变迁跃(T)点1点移场即可。',
+  '8A': '推荐加点：双核主加 [7]火山地裂(Q，火焰脉冲) 与 [6]龙卷风径(P，物理风脉冲，风火交叠×1.18) → 副加 [8]自然苏醒(U，全灾变+3%/级) → [5]灾变迁跃(T)点1点移场即可。',
   '8B': '推荐加点：主加 [7]狂狼连袭/裂地熊震(Q) 与 [8]兽魂常驻(U，全变身+2.8%/级+每段击回成长) → 副加 [6]兽爪(P)凑协同 → [5]猛扑(T)点1点即可。',
   '8C': '推荐加点：全力对点 [7]群兽奔袭(Q，每级+4.5%全兽群攻血) 与 [8]兽群同心(U，每级+3.5%兽群攻血+3%集火倍率)；[6]狩猎标记(P)与 [5]荒野复苏(T)均为固定效果，各点1点（或P不点）即可！',
 };
@@ -127,7 +127,7 @@ function synMult(otherHard: number): number {
 }
 
 function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvRaw: number): string {
-  const lv = Math.min(35, Math.max(1, lvRaw));
+  const lv = Math.min(40, Math.max(1, lvRaw));
   const L = ctx.heroLevel;
   const br = ctx.branch;
   const u = slot === 'U' ? lv : Math.max(1, ctx.effLevels.U || 1);
@@ -250,8 +250,8 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     case '5A': {
       const A = (1.14 + 0.025 * u) * (ctx.awakened ? 1.22 : 1);
       if (slot === 'P') {
-        const pulse = r0((28 + 1.8 * L + 4.8 * lv + ctx.spellFlat * 0.75) * ctx.casterIncMult * A);
-        return `单锤每0.6秒 ${pulse} 魔伤（上限${br === 'R' ? 5 : 3}锤）`;
+        const pulse = r0((40 + 2.55 * L + 6.5 * lv + ctx.spellFlat * 1.0) * ctx.casterIncMult * A);
+        return `单锤每0.48秒(12帧) ${pulse} 魔伤（上限${br === 'R' ? 5 : 3}锤）`;
       }
       if (slot === 'Q') return `直伤 ${r0(ctx.spellScalar * 1.45 * g * synQ * A)}${br === 'R' ? '' : ' + 引爆在场祝锤75%余伤'}`;
       if (slot === 'T') return '瞬发平移在场祝锤（固定机制，不随等级提升）';
@@ -276,7 +276,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     case '6A': {
       const B = (1 + 0.03 * u) * (ctx.awakened ? 1.25 : 1);
       if (slot === 'P') {
-        const shot = r0((26 + 1.5 * L + 4.4 * lv + (br === 'R' ? 8 : 0) + ctx.spellFlat * 0.65) * ctx.casterIncMult * B);
+        const shot = r0((30 + 1.75 * L + 5.0 * lv + (br === 'R' ? 10 : 0) + ctx.spellFlat * 0.72) * ctx.casterIncMult * B);
         return br === 'R' ? `地雷单次 ${shot}×4脉冲` : `哨卫单发 ${shot}×10发`;
       }
       if (slot === 'Q') {
@@ -326,8 +326,9 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     case '8A': {
       const B = (1 + 0.03 * u) * (ctx.awakened ? 1.25 : 1);
       if (slot === 'P' || slot === 'Q') {
-        const pulse = r0(((br === 'R' ? 42 + 1.6 * L + 4.2 * lv : 22 + 0.9 * L + 2.5 * lv)) * ctx.casterIncMult * B);
-        return `每0.6秒脉冲 ${pulse} 伤（6秒共10次=${pulse * 10}）`;
+        const pulse = r0(((br === 'R' ? 42 + 1.6 * L + 4.2 * lv : 22 + 0.9 * L + 2.5 * lv) + ctx.spellFlat * 0.65) * ctx.casterIncMult * B);
+        const elemTag = slot === 'P' ? '物理风伤' : '火焰火山伤';
+        return `每0.6秒(15帧)脉冲 ${pulse} ${elemTag}（风火交叠×1.18，6秒共10次=${pulse * 10}）`;
       }
       if (slot === 'T') return '瞬发平移现有灾变领域（固定效果，不随等级变化）';
       return `全体风场/火山脉冲与引爆独立增伤 +${3 * lv}%`;
@@ -337,10 +338,10 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
       if (slot === 'P') return `兽爪约 ${r0(ctx.clawScalar * g * synP * uM)} 物伤 + 1野性`;
       if (slot === 'Q') {
         if (br === 'R') {
-          const armM = 1.85 + Math.min(150, ctx.armor * 0.16) / 180;
+          const armM = 1.58 + Math.min(150, ctx.armor * 0.16) / 180;
           const hit = r0(ctx.clawScalar * 1.45 * g * synQ * uM * armM);
-          const quake = r0((24 + 2.2 * L + 3.8 * lv + Math.min(120, ctx.armor * 0.14)) * (1 + 0.025 * u));
-          return `重掌 ${hit} + 震地余震 ${quake} · 回血 ${6 + Math.floor(1.2 * u)}`;
+          const quake = r0((20 + 1.85 * L + 3.2 * lv + Math.min(120, ctx.armor * 0.14)) * (1 + 0.025 * u));
+          return `重掌 ${hit}(+碎甲18%易伤) + 震地余震 ${quake} · 回血 ${6 + Math.floor(1.2 * u)}`;
         }
         const perSeg = r0(ctx.clawScalar * 1.45 * g * synQ * 0.42 * uM);
         return `4连击×${perSeg}（总伤 ${perSeg * 4}）· 每段回血 ${6 + Math.floor(1.2 * u)}`;
@@ -412,8 +413,8 @@ export function buildSlotPointPreviewV43(
 ): SlotPointPreviewV43 {
   const meta = classifySlotAllocationV43(ctx.masteryId, slot, ctx.branch);
   const atCur = evalSlotAtLevelV43(ctx, slot, curEffLevel);
-  const lv1 = Math.min(35, curEffLevel + 1);
-  const lv2 = Math.min(35, curEffLevel + 2);
+  const lv1 = Math.min(40, curEffLevel + 1);
+  const lv2 = Math.min(40, curEffLevel + 2);
   const atPlus1 = canAddPointsCount >= 1 && lv1 > curEffLevel ? evalSlotAtLevelV43(ctx, slot, lv1) : '已达等级/投入上限';
   const atPlus2 = canAddPointsCount >= 2 && lv2 > lv1 ? evalSlotAtLevelV43(ctx, slot, lv2) : '已达等级/投入上限';
   const noScale = atCur === atPlus1;

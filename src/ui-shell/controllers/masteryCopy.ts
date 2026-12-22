@@ -11,10 +11,21 @@ export const triggerText: Record<KeystoneTemplateKindV4, string> = {
   DefenseReaction: '格挡、招架、闪避或护盾破裂时可反击。护甲越高，反击越强',
 };
 
-// 对应 directedKeystoneRuntime 中优先于通用效果结算的职业搭配。
+const CASTER_CLASSES: readonly ClassIdV4[] = ['c1_elementalist', 'c2_necromancer', 'c3_astromancer'];
+
+// 对应 directedKeystoneRuntime 中优先于通用效果结算的职业搭配（注意勿含带空格的「 · 」以保持56组分隔统计）。
 export function pairEffect(primary: ClassIdV4, secondary: MasteryIdV4, template: KeystoneTemplateKindV4): string {
-  if (['c1_elementalist', 'c2_necromancer', 'c3_astromancer'].includes(primary) && (secondary === '4A' || secondary === '4C'))
-    return '主攻蓄力多花 0.2 秒，换取更高伤害。能作战的亡灵也会一起攻击';
+  const isCaster = CASTER_CLASSES.includes(primary);
+  if (isCaster && (secondary === '4A' || secondary === '4C'))
+    return `主攻多蓄力 0.2 秒换取${secondary === '4C' ? '巨力崩解 1.42K' : '双刃蓄爆 1.24K'}高倍率，在场亡灵同步协击`;
+  if (isCaster && secondary === '7A')
+    return '冷却结束后，主攻施法同步激发风矢穿透齐射追加伤害';
+  if (isCaster && (secondary === '5A' || secondary === '5B'))
+    return '每 1 秒自动绽放圣光奉献脉冲伤害并为自身补充神圣护盾';
+  if (isCaster && secondary === '6A')
+    return '冷却结束后，主攻命中立即在目标脚下引爆暗影陷阱追加爆发伤害';
+  if (isCaster && secondary === '2B' && primary !== 'c2_necromancer')
+    return '冷却结束后，法术命中向周围扩散凋零疫云，持续造成剧毒伤害';
   if (primary === 'c4_bloodsworn' && secondary === '2A') return '冷却结束后，使用技能可获得骨盾，适合近身作战';
   if (secondary === '7B') {
     if (primary === 'c8_druid') return '使用技能可把持续效果移到目标附近，持续时间不重置。没有持续效果时追加物理伤害';
@@ -26,6 +37,7 @@ export function pairEffect(primary: ClassIdV4, secondary: MasteryIdV4, template:
     return `冷却结束后，使用技能可让同伴追加${secondary === '1A' ? '闪电' : '火焰'}伤害。没有同伴时由角色追加伤害`;
   return triggerText[template];
 }
+
 export function channelText(c: TransmutationChannelSpecV4, invested?: number): string {
   if (c.kind !== 'stage3_conversion' || !c.fromElement || !c.toElement) {
     return c.label.replace('→', '提升').replace('点伤', '附加伤害').replace('施速', '施法速度').replace('攻速', '攻击速度').replace('合法', '部分技能的').replace('实付后', '消耗资源后的').replace('质量', '效果');
@@ -33,5 +45,12 @@ export function channelText(c: TransmutationChannelSpecV4, invested?: number): s
   const cap = (c.maxConversionAt15 ?? 0.6) * 100;
   const percent = (n: number) => `${Number((cap * n / 15).toFixed(2))}%`;
   const value = invested == null ? `最高 ${percent(15)}` : `当前 ${percent(invested)}${invested < 15 ? `，再投 1 点 ${percent(invested + 1)}` : '（已满）'}`;
-  return `${elements[c.fromElement]}伤害转为${elements[c.toElement]}伤害（${value}）`;
+  const rider = c.channelId.startsWith('4c_t_') && c.toElement === 'phys'
+    ? '，附带碎甲'
+    : c.channelId.startsWith('4b_t_') && c.toElement === 'phys'
+      ? '，附带沸血流血与汲取'
+      : c.channelId === '7b_t_poison_to_phys'
+        ? '，附带破甲弹片'
+        : '';
+  return `${elements[c.fromElement]}伤害转为${elements[c.toElement]}伤害（${value}${rider}）`;
 }

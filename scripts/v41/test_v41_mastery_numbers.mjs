@@ -16,6 +16,7 @@ try {
   const rows = () => box.querySelectorAll('tr').map(row => row.querySelectorAll('td').map(td => td.textContent));
   const validate = html => {
     assert.doesNotMatch(html, /undefined|NaN/);
+    assert.equal(html.includes('尚未接入战斗'), false, 'All secondary transmutation outputs are now wired in V4.3');
     box.innerHTML = html;
     assert.ok(box.querySelectorAll('table').length > 0);
   };
@@ -31,6 +32,11 @@ try {
     assert.deepEqual(growth[34], ['35', '264.5%', '1.8%']);
     assert.deepEqual(growth[39], ['40', '273.5%', '已满']);
   }
+  const expectedWiredPhrases = {
+    cd_recovery: '缩短技能主动冷却',
+    charge_retain_rate: '保留概率',
+    field_period_speed: '自然灾变领域脉冲周期',
+  };
   for (const spec of [...m.V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries, ...m.V4_STATIC_REGISTRY_BUNDLE.classExpertises]) {
     validate(m.secondaryNumbersHtml(spec));
     const details = box.querySelectorAll('details');
@@ -38,9 +44,9 @@ try {
     for (const detail of details) assert.equal(detail.querySelectorAll('tr').length, 16, detail.getAttribute('data-detail-key'));
     for (const choice of [...spec.resonanceChoices, ...spec.transmutationChannels, ...spec.inheritanceChoices]) assert.ok(box.textContent.includes(choice.label));
     for (const channel of spec.transmutationChannels) {
-      if (['cd_recovery', 'charge_retain_rate', 'field_period_speed'].includes(channel.outputStat)) {
+      if (channel.outputStat in expectedWiredPhrases) {
         const detail = details.find(el => el.getAttribute('data-detail-key') === `trans:${channel.channelId}`);
-        assert.ok(detail.textContent.includes('尚未接入战斗'));
+        assert.ok(detail.textContent.includes(expectedWiredPhrases[channel.outputStat]), channel.channelId);
       }
     }
   }
@@ -51,5 +57,5 @@ try {
   validate(m.keystoneNumbersHtml());
   assert.deepEqual(rows()[1], ['1', '1.025×', '1.03×']);
   assert.deepEqual(rows()[15], ['15', '1.375×', '1.45×']);
-  console.log('PASS: 18 primary growth/formula pages, 18 secondary + 8 expertise choices, 15-point tables, keystone limits and HTML escaping');
+  console.log('PASS: 18 primary growth/formula pages, 18 secondary + 8 expertise choices, 15-point tables, wired V4.3 outputs, keystone limits and HTML escaping');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

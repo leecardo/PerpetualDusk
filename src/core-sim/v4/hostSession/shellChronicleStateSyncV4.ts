@@ -15,6 +15,7 @@ import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.j
 import { getUiHooks, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { decodeAndValidateChronicleArchiveV4 } from './shellArchiveCodecV4.js';
+import { repairDuplicateHostSlotsV43 } from './slotIdentityRepairV43.js';
 import { setExpectedHostV41CoordinateV4 } from './v41SingleSourceBridgeV4.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 import { ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
@@ -249,6 +250,7 @@ export async function executeImportArchiveOnChronicleV4(cr: any, rawStr: string)
     cr.realms = parsed.data.realms;
     cr.itemsLedger = parsed.data.itemsLedger;
     cr.activeSlotId = parsed.data.activeSlotId;
+    repairDuplicateHostSlotsV43(cr);
     cr.loadSlotIntoLiveGame(cr.activeSlotId, true);
     if (!await cr.flushToIdb(false)) throw new Error('存档写入失败');
   } catch {
@@ -303,9 +305,11 @@ export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string
     return;
   }
   cr.armedDeleteSlotId = null;
+  repairDuplicateHostSlotsV43(cr);
   cr.captureLiveGameIntoActiveSlot();
-  const target = cr.slots.find((s: any) => s.slotId === targetSlotId);
-  if (!target) return;
+  const targetIdx = cr.slots.findIndex((s: any) => s && s.slotId === targetSlotId);
+  if (targetIdx < 0) return;
+  const target = cr.slots[targetIdx];
   const rKey = `${target.realm}:${target.seasonId || 'standard'}`;
   for (const [uid, rec] of Object.entries<any>(cr.itemsLedger)) {
     if (rec?.ownerScope?.startsWith(`char:${targetSlotId}:`)) {
@@ -314,7 +318,7 @@ export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string
     }
     if (!rec?.uid) delete cr.itemsLedger[uid];
   }
-  cr.slots = cr.slots.filter((s: any) => s.slotId !== targetSlotId);
+  cr.slots.splice(targetIdx, 1);
   cr.activeSlotId = cr.slots[0]?.slotId ?? '';
   cr.loadSlotIntoLiveGame(cr.activeSlotId, true);
   void cr.flushToIdb(true);

@@ -22,6 +22,7 @@ import {
   mintRandomRunewordItem,
 } from '../../items/itemFactory.js';
 import { getPrimaryDoctrineV2, syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
+import { allocateUniqueHostSlotIdV43 } from './slotIdentityRepairV43.js';
 
 let _detRngState = 0x20261215;
 let _logicalClockMs = 1765800000000;
@@ -322,6 +323,33 @@ function provisionEndgameSlotGearV4(
   registerItem(eqArm, rKey, `char:${slotId}:equipped:armor`);
 }
 
+export function provisionSlotStarterGearV43(
+  slotId: string,
+  rKey: string,
+  validPri: string,
+  doc: 'A' | 'B' | 'C',
+  isPioneer: boolean,
+  registerItem: (item: any, realmKey: string, ownerScope: string) => void,
+): void {
+  if (!isPioneer) {
+    provisionEndgameSlotGearV4(slotId, rKey, validPri, registerItem);
+    return;
+  }
+  const starter = createRouteStarterWeaponV4(validPri, doc);
+  const rusticArm = createSocketedBase('quilted_armor', 2, 'normal', false);
+  rusticArm.ilvl = 1;
+  rusticArm.alvl = 1;
+  rusticArm.reqLvlOverride = 1;
+  rusticArm.reqStrOverride = 0;
+  rusticArm.displayName = '风化荒野行者皮甲 [2孔隐秘底材]';
+  finalizeItemDefenseAndDamage(rusticArm);
+  registerItem(starter.weapon, rKey, `char:${slotId}:equipped:weapon`);
+  registerItem(rusticArm, rKey, `char:${slotId}:equipped:armor`);
+  if (starter.companionOffhand) {
+    registerItem(starter.companionOffhand, rKey, `char:${slotId}:equipped:shield`);
+  }
+}
+
 export function createMaterializedHeroSlotV4(
   params: {
     readonly heroName: string;
@@ -331,10 +359,11 @@ export function createMaterializedHeroSlotV4(
     readonly startMode: string;
     readonly initialDoc: string;
     readonly seq: number;
+    readonly existingSlots?: readonly any[];
     readonly restore?: { slotId: string; seed: number };
   },
   registerItem: (item: any, realmKey: string, ownerScope: string) => void,
-): { readonly slot: any; readonly realmKey: string; readonly isPioneer: boolean } {
+): { readonly slot: any; readonly realmKey: string; readonly isPioneer: boolean; readonly nextSeq: number } {
   const cleanRealm = params.realm === 'hardcore' ? 'hardcore' : 'softcore';
   const validPri = (MASTERY_DEFS as any)[params.pri] ? params.pri : 'storm_sorcery';
   const validSec = (MASTERY_DEFS as any)[params.sec] && params.sec !== validPri
@@ -343,25 +372,14 @@ export function createMaterializedHeroSlotV4(
   const isPioneer = params.startMode !== 'lv88_endgame';
   const seasonId = isPioneer ? 'pioneer_s1' : 'standard';
   const rKey = `${cleanRealm}:${seasonId}`;
-  const slotId = params.restore?.slotId ?? `slot_${cleanRealm === 'hardcore' ? 'hc' : 'sc'}_${params.seq.toString(36)}_${(nextDetUint32V4() % 46656).toString(36)}`;
+  const alloc = params.restore?.slotId
+    ? { slotId: params.restore.slotId, nextSeq: params.seq }
+    : allocateUniqueHostSlotIdV43(params.existingSlots ?? [], cleanRealm, params.seq);
+  const slotId = alloc.slotId;
   const doc = params.initialDoc === 'C' || params.initialDoc === 'B' ? params.initialDoc : 'A';
 
-  if (isPioneer && !params.restore) {
-    const starter = createRouteStarterWeaponV4(validPri, doc);
-    const rusticArm = createSocketedBase('quilted_armor', 2, 'normal', false);
-    rusticArm.ilvl = 1;
-    rusticArm.alvl = 1;
-    rusticArm.reqLvlOverride = 1;
-    rusticArm.reqStrOverride = 0;
-    rusticArm.displayName = '风化荒野行者皮甲 [2孔隐秘底材]';
-    finalizeItemDefenseAndDamage(rusticArm);
-    registerItem(starter.weapon, rKey, `char:${slotId}:equipped:weapon`);
-    registerItem(rusticArm, rKey, `char:${slotId}:equipped:armor`);
-    if (starter.companionOffhand) {
-      registerItem(starter.companionOffhand, rKey, `char:${slotId}:equipped:shield`);
-    }
-  } else if (!isPioneer) {
-    provisionEndgameSlotGearV4(slotId, rKey, validPri, registerItem);
+  if (!params.restore || !isPioneer) {
+    provisionSlotStarterGearV43(slotId, rKey, validPri, doc, isPioneer, registerItem);
   }
 
   const diff = isPioneer ? 'normal' : 'hell';
@@ -417,7 +435,7 @@ export function createMaterializedHeroSlotV4(
     const {aoe,single} = getPrimaryDoctrineV2(validPri, doc).slots;
     slot.charBuildV2.priRanks = {[aoe.id]:12,[single.id]:8};
   }
-  return { slot, realmKey: rKey, isPioneer };
+  return { slot, realmKey: rKey, isPioneer, nextSeq: alloc.nextSeq };
 }
 
 export function calcXpRequiredForLevelV4(lvl: number): number {

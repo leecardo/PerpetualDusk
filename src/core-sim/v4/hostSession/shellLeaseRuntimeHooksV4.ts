@@ -7,6 +7,7 @@ import type { IStorageAdapter } from '../../../storage-adapter/types.js';
 import { getUiHooks, pushLog, renderAll, showToast } from '../../ports.js';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
+import { computeNextHostSlotSeqV43 } from './slotIdentityRepairV43.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 
 export interface ShellLeaseOpHandleV4 {
@@ -216,6 +217,7 @@ export async function runChronicleInitWithLeaseV4(
   if (restored.restored) {
     nextLogicalClockMsV4(restored.bundle.savedAt);
     cr.slots = restored.bundle.slots || [];
+    cr._slotSeq = computeNextHostSlotSeqV43(cr.slots, cr._slotSeq || 0) - 1;
     for (const s of cr.slots) syncSlotCharBuildV2(s);
     cr.realms = restored.bundle.realms || {};
     cr.itemsLedger = restored.bundle.itemsLedger || {};

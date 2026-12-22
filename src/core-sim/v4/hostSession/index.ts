@@ -4,6 +4,7 @@ export * from './shellMasteryProjectionV4.js';
 export * from './shellArchiveCodecV4.js';
 export * from './shellLeaseRuntimeHooksV4.js';
 export * from './shellDagAndSlotsV4.js';
+export * from './slotIdentityRepairV43.js';
 export * from './waypointAndRealmCatalogV42.js';
 export * from './enemyAffixAndCurseRuntimeV42.js';
 export * from './zoneEcologyAndRealmsV42.js';
