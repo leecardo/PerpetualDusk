@@ -1,6 +1,6 @@
 /** .15 live realm driver: one committed frame at a time, never respawn a saved wave. */
 import { Game } from '../../state.js';
-import { renderAll } from '../../ports.js';
+import { renderAll, showToast } from '../../ports.js';
 import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
 import { getRegisteredV41SessionForHostV4, getRegisteredV41StorageAdapterForHostV4,
   projectV41LoadoutToHostGameV4, readActiveLootFilterV41 } from './v41SingleSourceBridgeV4.js';
@@ -24,7 +24,11 @@ let blocked = false;
 let restoredScope = '';
 export function bindRealmLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
 export function realmRuntimeBusyV42(): boolean { return busy || blocked; }
-export function realmNavigationBlockedV42(): boolean { return hasLiveRealmV42() || realmRuntimeBusyV42() || hasPendingOnlineWaveSettlementsV42(); }
+export function realmNavigationBlockedV42(notifyToast = false): boolean {
+  const locked = hasLiveRealmV42() || realmRuntimeBusyV42() || Boolean(Stage7Runtime.activeSpecialEncounter);
+  if (locked && notifyToast) showToast('正在挑战终局特殊秘境，请先完成或撤离当前秘境。', 'warn');
+  return locked;
+}
 export function realmScopeV42(): string {
   const v = getRegisteredV41SessionForHostV4();
   const s = v?.getSession();

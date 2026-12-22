@@ -20,9 +20,6 @@ import {
 } from './v41SingleSourceBridgeV4.js';
 import {
   isTerrorZoneUnlockedForSlotV42,
-  isWaypointUnlockedForSlotV42,
-  resolveUnlockedActsForSlotV42,
-  WAYPOINT_HUNT_ZONES_V42,
 } from './waypointAndRealmCatalogV42.js';
 import { bindOfflineClaimHostBridgeV4 } from './v41OfflineClaimCoordinatorV4.js';
 import { Game } from '../../state.js';
@@ -82,8 +79,15 @@ import {
   Stage8Runtime,
 } from './shellStage7And8FacadeV4.js';
 import { V4LiveRuntimeSession, type IV4SessionPersistencePort } from './v4LiveSession.js';
-import { executeAdvanceToDagNodeV43, executeSwitchSlotDifficultyV43, getZoneOverlevelXpInfoV42 } from './shellZoneXpInfoV42.js';
-import { bindRealmLiveRuntimeV42, realmNavigationBlockedV42 } from './realmLiveRuntimeV42.js';
+import {
+  executeAdvanceToDagNodeV43,
+  executeSelectDirectWaypointV43,
+  executeSetBattleTrackModeV43,
+  executeSwitchSlotDifficultyV43,
+  getZoneOverlevelXpInfoV42,
+  prepareHostNavigationTurnV43,
+} from './shellZoneXpInfoV42.js';
+import { bindRealmLiveRuntimeV42 } from './realmLiveRuntimeV42.js';
 import { bindOfflineLiveRuntimeV42, beginLiveOfflineV42, resumeLiveOfflineV42, invalidateLiveOfflineV42 } from './offlineLiveRuntimeV42.js';
 
 export {
@@ -200,7 +204,7 @@ export const ChronicleRuntime: any = {
       return;
     }
     Game.mapNodes = sl.dagNodes.map((n: any, idx: number) => ({
-      idx, nodeId: n.nodeId, depth: n.depth, act: n.act,
+      idx, nodeId: n.nodeId, depth: n.depth, act: n.act, stageKey: n.stageKey,
       name: n.name, type: n.type === 'waypoint' ? 'camp' : (n.type === 'relic' ? 'tz' : n.type),
       rawType: n.type, lvl: n.lvl, mod: n.mod, nextNodeIds: n.nextNodeIds, cleared: n.cleared,
     }));
@@ -349,7 +353,7 @@ export const ChronicleRuntime: any = {
   cycleHellTormentTier() {
     const sl = this.getActiveSlot();
     if (!sl || (sl.difficulty || 'normal') !== 'hell') { showToast('地狱深渊誓约仅在晋升至【地狱难度】后方可缔结！', 'warn'); return; }
-    if (realmNavigationBlockedV42()) return;
+    if (!prepareHostNavigationTurnV43(true)) return;
     invalidateLiveOfflineV42('navigation');
     sl.hellTormentTier = (Number(sl.hellTormentTier || 0) + 1) % HELL_TORMENT_OATHS_V4.length;
     sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
@@ -357,7 +361,7 @@ export const ChronicleRuntime: any = {
     spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
   },
   cyclePlayersDifficulty() {
-    if (realmNavigationBlockedV42()) return;
+    if (!prepareHostNavigationTurnV43(true)) return;
     invalidateLiveOfflineV42('navigation');
     const order = [1, 3, 5, 8];
     const nextPp = order[(order.indexOf(Game.playersCount || 1) + 1) % order.length];
@@ -372,7 +376,7 @@ export const ChronicleRuntime: any = {
   },
   rotateTerrorZoneAct(manual = true) {
     if (manual && !this.isTerrorZoneUnlockedForSlot()) { showToast('需先击败当前难度 D15【毁灭之王·巴尔】方可解锁恐怖地带轮换！', 'warn'); return; }
-    if (realmNavigationBlockedV42()) return;
+    if (!prepareHostNavigationTurnV43(true)) return;
     this.activeTerrorAct = (this.activeTerrorAct % 5) + 1;
     spawnWaveForCurrentNode(); renderAll();
   },
@@ -411,7 +415,7 @@ export const ChronicleRuntime: any = {
   togglePinLockbox(uid: string) { const it = Game.bag.find((x: any) => x && x.uid === uid); if (it) { it._inLockbox = !it._inLockbox; it._pinnedLockbox = Boolean(it._inLockbox); this.syncLedgerScopesAndSave(); renderAll(); } },
   depositBagToSharedStash() { depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(); },
   extractAtWaypointOrCamp() {
-    if (realmNavigationBlockedV42()) return;
+    if (!prepareHostNavigationTurnV43(true)) return;
     invalidateLiveOfflineV42('retreat');
     const sl = this.getActiveSlot();
     if (sl && !sl.isStandbyPreview) {
@@ -423,38 +427,8 @@ export const ChronicleRuntime: any = {
   },
   triggerEmergencyTownPortal() { this.extractAtWaypointOrCamp(); },
   advanceToDagNode(nodeId: string, isTeleportSkip = false): boolean { return executeAdvanceToDagNodeV43(this, nodeId, isTeleportSkip); },
-  selectDirectWaypoint(wpId: string): boolean {
-    const sl = this.getActiveSlot();
-    if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
-    if (realmNavigationBlockedV42()) return false;
-    invalidateLiveOfflineV42('navigation');
-    const unlock = isWaypointUnlockedForSlotV42(sl, wpId, sl.difficulty);
-    if (!unlock.unlocked) { showToast(unlock.reason, 'warn'); return false; }
-    sl._manualCampHold = false; sl.battleTrackMode = 'waypoint'; sl.activeWaypointId = wpId;
-    sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; sl.waveTicks = 0;
-    AutoCruiseCore.wavesClearedInCurrentNode = 0;
-    this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
-    return true;
-  },
-  setBattleTrackMode(mode: 'expedition' | 'waypoint'): boolean {
-    const sl = this.getActiveSlot();
-    if (!sl || sl.isStandbyPreview || Stage7Runtime.activeSpecialEncounter) return false;
-    if (realmNavigationBlockedV42()) return false;
-    invalidateLiveOfflineV42('navigation');
-    if (mode === 'waypoint') {
-      const curId = String(sl.activeWaypointId || '');
-      let targetId = isWaypointUnlockedForSlotV42(sl, curId, sl.difficulty).unlocked ? curId : '';
-      if (!targetId) {
-        const acts = resolveUnlockedActsForSlotV42(sl, sl.difficulty);
-        targetId = WAYPOINT_HUNT_ZONES_V42.find((w) => acts.includes(w.act))?.waypointId || '';
-      }
-      if (!targetId) { showToast('当前难度尚未解锁任何古路点，请先击败首幕守关魔神。', 'warn'); return false; }
-      sl.activeWaypointId = targetId; sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1;
-    }
-    sl.battleTrackMode = mode; sl.waveTicks = 0; AutoCruiseCore.wavesClearedInCurrentNode = 0;
-    this.syncDagToLegacyMapNodes(); spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();
-    return true;
-  },
+  selectDirectWaypoint(wpId: string): boolean { return executeSelectDirectWaypointV43(this, wpId); },
+  setBattleTrackMode(mode: 'expedition' | 'waypoint'): boolean { return executeSetBattleTrackModeV43(this, mode); },
   switchSlotDifficulty(diff: string, extractFirst = false): boolean { return executeSwitchSlotDifficultyV43(this, diff, extractFirst); },
   settleDefeat(killerName = '深渊精英重击') {
     const sl = this.getActiveSlot();

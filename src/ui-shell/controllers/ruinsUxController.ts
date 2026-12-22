@@ -34,6 +34,12 @@ import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { getActiveRealmContextInfo, getWaypointByIdV42, hasAmbiguousInventoryUids, resolveWaypointLevelsV42, WAYPOINT_WAVE_COUNT_V42 } from '../../core-sim';
 import { formatDiffAndWtLabelV42, formatNoImmuneLabelV42, formatWorldEventStatusBadgeV42 } from './waypointAndCodexUiV42';
+import {
+  beginInteractiveActionCommitV43,
+  bindInteractivePressGuardV43,
+  patchInteractiveHtmlV43,
+  resolveInteractiveTargetV43,
+} from './battleInteractiveDomGuardV43';
 
 export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   vaultPage: 'all',
@@ -78,7 +84,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const weBadge = formatWorldEventStatusBadgeV42(sl.difficulty || 'normal', typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.worldEventPct || 0 : 0);
       const maxCapWp = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
       const autoBankCap = Math.min(18, maxCapWp);
-      box.innerHTML = `
+      patchInteractiveHtmlV43(box, `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-0.5 rounded bg-sky-950 border border-sky-400/70 text-sky-200 font-bold">✦ 古路点 · 第 ${waveInCycle}/${WAYPOINT_WAVE_COUNT_V42} 波</span>
@@ -93,7 +99,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
             ${Game.bag.length > 0 ? `<button type="button" data-guide-act="extract_now" class="px-2 py-0.5 rounded bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-400/70 text-emerald-100 font-semibold">立即入库(${Game.bag.length})</button>` : ''}
           </div>
         </div>
-      `;
+      `);
       const pBanner = document.getElementById('cruisePauseBanner');
       if (pBanner) pBanner.classList.add('hidden');
       return;
@@ -146,8 +152,10 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         : `<button type="button" data-guide-act="recycle_same_diff" class="px-2.5 py-1 rounded bg-emerald-800 hover:bg-emerald-700 border border-emerald-400 text-emerald-50 font-bold">↻ 满载入库开启新周目</button>`;
     } else if (this.cruiseMode === 'manual') {
       statePill = `<span class="px-2 py-0.5 rounded bg-stone-800 border border-stone-600 text-stone-300 font-semibold">○ 手动驻留刷宝</span>`;
-      stateDetail = `当前固定在 D${curr.depth}【${curr.name}】循环刷怪寻宝，不会自动跳层。`;
-      quickActionBtns = `<button type="button" data-guide-act="enable_full_auto" class="ruin-btn-ember px-2.5 py-1 font-bold">▶ 一键开启全自动推图</button>`;
+      stateDetail = curr.depth === 0
+        ? `当前驻留在【${curr.name}】整备，可点击下方分支或一键出发踏入 D1 荒野。`
+        : `当前固定在 D${curr.depth}【${curr.name}】循环刷怪寻宝，不会自动跳层。`;
+      quickActionBtns = `${nextNodes.length >= 1 && curr.depth === 0 ? `<button type="button" data-guide-act="force_step_next" class="ruin-btn-ember px-2.5 py-1 font-semibold">▶ 立即出发 D1 →</button>` : ''}<button type="button" data-guide-act="enable_full_auto" class="ruin-btn px-2.5 py-1 font-bold text-[#e3c678]">▶ 一键开启全自动推图</button>`;
     } else if (Game.bag.length >= maxBagCap) {
       statePill = `<span class="px-2 py-0.5 rounded bg-orange-950 border border-orange-400 text-orange-200 font-bold">⏸ 满包保护驻停</span>`;
       stateDetail = `随身行囊已满 (${Game.bag.length}/${maxBagCap})，自动推图已暂停防漏捡暗金。`;
@@ -186,7 +194,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const wpHint = nextWp ? `下个安全路点: <strong class="text-emerald-300">D${nextWp.depth}</strong>(差${nextWp.depth - curr.depth}层)` : '已越过全部路点';
     const bossHint = nextBoss ? `下一魔神: <strong class="text-red-300">D${nextBoss.depth} ${nextBoss.name.split('·').pop()}</strong>(差${nextBoss.depth - curr.depth}层)` : (curr.type === 'boss' ? `<strong class="text-red-300">★当前正迎战守关魔神</strong>` : '终章巴尔前夕');
 
-    box.innerHTML = `
+    patchInteractiveHtmlV43(box, `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           ${statePill}
@@ -219,7 +227,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         <span class="text-[11px] text-[#d6c5a9]">🧭 ${stateDetail}</span>
         ${quickActionBtns ? `<div class="flex flex-wrap items-center gap-1.5">${quickActionBtns}</div>` : ''}
       </div>
-    `;
+    `);
   },
 
   handleAutoGuideAction(act) {
@@ -671,9 +679,14 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     }
     const guideStrip = document.getElementById('expeditionAutoGuideStrip');
     if (guideStrip) {
+      bindInteractivePressGuardV43(guideStrip);
       guideStrip.addEventListener('click', e => {
-        const gBtn = (e.target as HTMLElement).closest('[data-guide-act]');
-        if (gBtn) this.handleAutoGuideAction(gBtn.getAttribute('data-guide-act'));
+        const target = resolveInteractiveTargetV43(guideStrip, e);
+        const gBtn = target?.closest?.('[data-guide-act]');
+        if (gBtn) {
+          beginInteractiveActionCommitV43(guideStrip);
+          this.handleAutoGuideAction(gBtn.getAttribute('data-guide-act'));
+        }
       });
     }
     const btnViewMode = document.getElementById('btnToggleVaultViewMode');

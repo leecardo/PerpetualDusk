@@ -9,7 +9,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
   return (
     <Fragment>
 {/* 浮动消息提示框（替代 alert） */}
-<div id="toastContainer" className="fixed bottom-16 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+<div id="toastContainer" className="fixed bottom-16 right-4 z-[98] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
 {/* v73：全局暗黑2悬浮装备/圣杯图鉴/护身符/宝珠/符文详情浮窗（PC 鼠标悬停专用，pointer-events-none 视口自适应防遮挡） */}
 <div id="horadricHoverTooltip" aria-hidden="true" className="hidden fixed z-[95] pointer-events-none d2-tooltip-box d2-hover-tooltip p-3 text-center text-xs"></div>

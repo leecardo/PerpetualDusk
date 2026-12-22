@@ -1,63 +1,22 @@
 // PerpetualDusk V4.2/V4.3 · Single-Wave Settlement & Slim Cross-Store Commit
-import type {
-  ChronicleSaveEnvelopeV41,
-  RngFourStreamsStateV4,
-  TransactionReceiptV42,
-  WaveLootContextV42,
-} from '../contracts/index.js';
+import type { ChronicleSaveEnvelopeV41, RngFourStreamsStateV4, TransactionReceiptV42, WaveLootContextV42 } from '../contracts/index.js';
 import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
 import { attachNonEnumerableStashHintV43, stripInlineStashToSlimDraftV43 } from '../../../storage-adapter/v41/domainVaultV43.js';
 import { commitCrossStoreV42 } from '../../../storage-adapter/v41/crossStoreV42.js';
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
 import type { RollingBufferBundle } from '../../../storage-adapter/types.js';
 import { drawUint32V4 } from '../foundation/rng.js';
-import {
-  buildSingleWaveLootIntentV42,
-  isEquipmentStorageFullV41,
-  planIntentV41,
-  toEnvelopeDraftV41,
-  waveRewardsForContextV42,
-  type V41LiveSession,
-  type WaveLootFilterSpecV41,
-  type WaveRewardsResultV41,
-} from '../itemization/index.js';
+import { buildSingleWaveLootIntentV42, isEquipmentStorageFullV41, planIntentV41, toEnvelopeDraftV41, waveRewardsForContextV42, type V41LiveSession, type WaveLootFilterSpecV41, type WaveRewardsResultV41 } from '../itemization/index.js';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
-import {
-  buildEconomyTransactionIdV42,
-  type EconomyHostHandleV42,
-} from './materialCrossStoreTxV42.js';
-import {
-  normalizePandemoniumLedgerV42,
-  PANDEMONIUM_ESSENCE_LABELS_V42,
-  PANDEMONIUM_KEY_LABELS_V42,
-  resolveWaveHostMaterialsV42,
-  type PandemoniumEssenceIdV42,
-  type PandemoniumKeyIdV42,
-  type PandemoniumLedgerV42,
-  type WaveHostMaterialsResultV42,
-} from './materialLedgerAndDropsV42.js';
-import {
-  resolveEmberSettlementV42,
-  type EmberSettlementResultV42,
-} from './paymentQuotesAndEmbersV42.js';
-import { offlineBuildFingerprintV42, recordCommittedWaypointWaveV42 } from './offlineQualificationV42.js';
-import { recordClearedWaveV4 } from './waveProgressionV4.js';
-import { calcEffectiveWaveXpV4 } from './waveProgressionV4.js';
-import {
-  buildWaypointLootContextBaseV42,
-  getEligibleNamedMiIdsForWaypointV42,
-  getWaypointByIdV42,
-  normalizeTormentTierV42,
-  normalizeWaypointDifficultyV42,
-  WAYPOINT_WAVE_COUNT_V42,
-} from './waypointAndRealmCatalogV42.js';
-import {
-  advanceWaypointWaveCycleV42,
-  getActiveHellTormentOathV42,
-  normalizeWaypointWaveNumberV42,
-} from './zoneEcologyTypesV42.js';
+import { buildEconomyTransactionIdV42, type EconomyHostHandleV42 } from './materialCrossStoreTxV42.js';
+import { normalizePandemoniumLedgerV42, PANDEMONIUM_ESSENCE_LABELS_V42, PANDEMONIUM_KEY_LABELS_V42, resolveWaveHostMaterialsV42, type PandemoniumEssenceIdV42, type PandemoniumKeyIdV42, type PandemoniumLedgerV42, type WaveHostMaterialsResultV42 } from './materialLedgerAndDropsV42.js';
+import { resolveEmberSettlementV42, type EmberSettlementResultV42 } from './paymentQuotesAndEmbersV42.js';
+import { invalidateOfflineQualificationV42, offlineBuildFingerprintV42, recordCommittedWaypointWaveV42 } from './offlineQualificationV42.js';
+import { calcEffectiveWaveXpV4, recordClearedWaveV4 } from './waveProgressionV4.js';
+import { buildWaypointLootContextBaseV42, getEligibleNamedMiIdsForWaypointV42, getWaypointByIdV42, normalizeTormentTierV42, normalizeWaypointDifficultyV42, WAYPOINT_WAVE_COUNT_V42 } from './waypointAndRealmCatalogV42.js';
+import { advanceWaypointWaveCycleV42, getActiveHellTormentOathV42, normalizeWaypointWaveNumberV42 } from './zoneEcologyTypesV42.js';
 
 export interface SingleWaveSettlementInputV42 {
   readonly sourceKind: 'expedition' | 'waypoint';
@@ -456,6 +415,21 @@ function buildWaveHostBundleV42(params: {
   };
 }
 
+function publishWaveHostLedgerV43(cr: EconomyHostHandleV42, loaded: LoadedWaveTxStateV42, hostBundle: RollingBufferBundle, sampleTicks?: number): void {
+  const realm = cr.realms[loaded.realmKey];
+  realm.pandemonium = { ...realm.pandemonium, ...hostBundle.realms[loaded.realmKey].pandemonium };
+  cr.lastCrc32 = hostBundle.checksumCrc32;
+  cr.activeBufferTag = hostBundle.bufferTag === 'A' ? 'B' : 'A';
+  const cs = hostBundle.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
+  const ls = cr.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
+  if (!cs || !ls || !sampleTicks) return;
+  const sameLoc = ls.battleTrackMode === cs.battleTrackMode && ls.currentNodeId === cs.currentNodeId
+    && ls.activeWaypointId === cs.activeWaypointId && ls.difficulty === cs.difficulty && (ls.hellTormentTier ?? 0) === (cs.hellTormentTier ?? 0);
+  for (const k of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42']) ls[k] = cs[k];
+  if (sameLoc) ls.waveTicks = 0;
+  else invalidateOfflineQualificationV42(ls, 'navigation');
+}
+
 async function executeOnlineWaveCrossStoreV42(
   params: CommitOnlineWaveCrossStoreParamsV42,
   coord: V41SlotCoordinate,
@@ -524,19 +498,7 @@ async function executeOnlineWaveCrossStoreV42(
   );
   if (!valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REVOKED_AFTER_COMMIT', prevWorldEventPct: prevPct };
   nextLogicalClockMsV4(hostBundle.savedAt);
-  // Publish only this transaction's ledger; live navigation may have changed while storage awaited.
-  const realm = cr.realms[loaded.realmKey];
-  realm.pandemonium = { ...realm.pandemonium, ...hostBundle.realms[loaded.realmKey].pandemonium };
-  cr.lastCrc32 = hostBundle.checksumCrc32;
-  cr.activeBufferTag = hostBundle.bufferTag === 'A' ? 'B' : 'A';
-  const committedSlot = hostBundle.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
-  const liveSlot = cr.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
-  if (committedSlot && liveSlot && params.sampleTicks) {
-    for (const key of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42']) {
-      liveSlot[key] = committedSlot[key];
-    }
-    liveSlot.waveTicks = 0;
-  }
+  publishWaveHostLedgerV43(cr, loaded, hostBundle, params.sampleTicks);
   await v41.reloadFromGateway();
   return {
     ok: true, idempotentReplay: false, receipt, effectivePlan: activePlan, hostMaterials,

@@ -730,6 +730,10 @@ export function renderRoguelikeMap() {
   if (!node) return;
   document.getElementById('currentZoneTitle').textContent = `当前区域：${node.name} (Lv.${node.lvl})`;
   document.getElementById('currentZoneMod').textContent = node.mod;
+  const chapterBadge = document.getElementById('narrativeChapterBadge');
+  if (chapterBadge) {
+    chapterBadge.textContent = (node.depth || 0) === 0 ? `营地 · ${node.name}` : `第${node.act || 1}幕 · ${node.name} (Lv.${node.lvl})`;
+  }
 }
 
 export function renderCombatLogs() {

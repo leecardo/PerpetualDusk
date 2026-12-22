@@ -114,6 +114,7 @@ export function resetWaypointUiStateV42(): void {
 export function setWaypointBrowsingActV42(act: number): void {
   const safeAct = Math.max(1, Math.min(5, Math.floor(act || 1))) as WaypointActV42;
   uiState.browsingAct = safeAct;
+  uiState.confirmDraft = null;
   const actZones = getWaypointsByActV42(safeAct);
   if (!actZones.some((w) => w.waypointId === uiState.previewWaypointId)) {
     uiState.previewWaypointId = actZones[0]?.waypointId ?? WAYPOINT_HUNT_ZONES_V42[0].waypointId;
@@ -127,6 +128,7 @@ export function selectWaypointPreviewCardV42(waypointId: string, highlightMiId: 
   uiState.browsingAct = wp.act;
   uiState.previewWaypointId = wp.waypointId;
   uiState.highlightedMiCatalogId = highlightMiId;
+  uiState.confirmDraft = null;
   return true;
 }
 

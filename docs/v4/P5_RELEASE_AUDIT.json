@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 367,
+  "v4FilesAudited": 368,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 322,
+  "totalSrcFilesClean": 323,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 2.134,
-    "singleCoreFps": 337431
+    "elapsed8hSec": 2.536,
+    "singleCoreFps": 283861
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

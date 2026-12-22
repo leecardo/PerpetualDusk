@@ -54,7 +54,13 @@ import {
   sortInventoryContainer,
   salvageSingleCustomJewel,
   normalizeWorkshopTab,
+  ensureSlotDifficultyFields,
 } from '../../core-sim';
+import {
+  beginInteractiveActionCommitV43,
+  bindInteractivePressGuardV43,
+  resolveInteractiveTargetV43,
+} from './battleInteractiveDomGuardV43';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 import { isTabLeaseActiveForClocks, setTabLeaseRestartClockHook } from './v41TabLeaseUiController';
@@ -671,8 +677,10 @@ export function bindAllEvents() {
 
   const trackBar = document.getElementById('battleTrackModeBar');
   if (trackBar) {
+    bindInteractivePressGuardV43(trackBar);
     trackBar.addEventListener('click', e => {
-      const mBtn = (e.target as HTMLElement).closest('[data-track-mode]');
+      const target = resolveInteractiveTargetV43(trackBar, e);
+      const mBtn = target?.closest?.('[data-track-mode]');
       if (!mBtn || typeof ChronicleRuntime === 'undefined') return;
       const mode = mBtn.getAttribute('data-track-mode');
       if (mode === 'waypoint') {
@@ -706,8 +714,11 @@ export function bindAllEvents() {
 
   const wpDirectPanel = document.getElementById('waypointDirectPanel');
   if (wpDirectPanel) {
+    bindInteractivePressGuardV43(wpDirectPanel);
     wpDirectPanel.addEventListener('click', e => {
-      const target = e.target as HTMLElement;
+      const target = resolveInteractiveTargetV43(wpDirectPanel, e);
+      if (!target || typeof target.closest !== 'function') return;
+      beginInteractiveActionCommitV43(wpDirectPanel);
       const actBtn = target.closest('[data-wp-act-tab]');
       if (actBtn && typeof ChronicleRuntime !== 'undefined') {
         setWaypointBrowsingActV42(Number(actBtn.getAttribute('data-wp-act-tab') || 1));
@@ -725,8 +736,9 @@ export function bindAllEvents() {
       if (reqBtn && typeof ChronicleRuntime !== 'undefined') {
         const wpId = reqBtn.getAttribute('data-wp-request-go') || '';
         const sl = ChronicleRuntime.getActiveSlot?.();
+        const diffSpec = ensureSlotDifficultyFields(sl);
         const oath = ChronicleRuntime.getActiveHellTormentSpec?.(sl);
-        openWaypointSwitchConfirmV42(wpId, sl?.difficulty || 'normal', oath?.tier ?? 0);
+        openWaypointSwitchConfirmV42(wpId, diffSpec.id, oath?.tier ?? 0);
         ChronicleRuntime.renderExpeditionAndSlotsUI?.();
         wpDirectPanel.querySelector<HTMLElement>('[data-wp-confirm-go], [data-wp-cancel-go]')?.focus?.();
         return;
@@ -741,11 +753,14 @@ export function bindAllEvents() {
       const confirmBtn = target.closest('[data-wp-confirm-go]');
       if (confirmBtn && typeof ChronicleRuntime !== 'undefined') {
         const sl = ChronicleRuntime.getActiveSlot?.();
+        const diffSpec = ensureSlotDifficultyFields(sl);
         const oath = ChronicleRuntime.getActiveHellTormentSpec?.(sl);
+        const wpUi = getWaypointUiStateV42();
+        const prevPreviewOpen = wpUi.previewPanelOpen;
         const check = validateWaypointSwitchCommitV42({
           sl,
-          draft: getWaypointUiStateV42().confirmDraft,
-          currentDifficulty: sl?.difficulty || 'normal',
+          draft: wpUi.confirmDraft,
+          currentDifficulty: diffSpec.id,
           currentTormentTier: oath?.tier ?? 0,
           activeSpecialEncounter: typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null,
         });
@@ -756,8 +771,14 @@ export function bindAllEvents() {
           restoreWaypointTriggerFocus(sel);
           return;
         }
+        selectWaypointPreviewCardV42(check.waypointId, wpUi.highlightedMiCatalogId);
         closeWaypointPreviewPanelV42();
-        ChronicleRuntime.selectDirectWaypoint(check.waypointId);
+        const switched = ChronicleRuntime.selectDirectWaypoint(check.waypointId);
+        if (!switched) {
+          wpUi.previewPanelOpen = prevPreviewOpen;
+          ChronicleRuntime.renderExpeditionAndSlotsUI?.();
+          restoreWaypointTriggerFocus(sel);
+        }
         return;
       }
       if (target.closest('[data-wp-close-preview]') && typeof ChronicleRuntime !== 'undefined') {

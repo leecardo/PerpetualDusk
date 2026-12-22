@@ -123,13 +123,14 @@ export function generate15LayerDagV4(seed: number, diffId = 'normal'): any[] {
     ? ['特别快速', '火焰强化', '冰冷强化', '法力燃烧', '皮肤硬化', '额外强壮']
     : ['狂热灵气', '闪电强化', '特别快速', '诅咒(伤害加深)', '多重射击', '信念审判'];
   const layers: any[][] = [[{
-    nodeId: 'd0_camp', depth: 0, lane: 0, act: 1, type: 'camp',
+    nodeId: 'd0_camp', depth: 0, lane: 0, act: 1, type: 'camp', stageKey: '1',
     name: `罗格先祖营地 · ${diff.name} (D0)`, lvl: Math.max(1, diff.lvlBase),
     mod: `${diff.fullLabel}安全整备区（抗性惩罚 ${diff.resPenalty === 0 ? '0%' : `-${diff.resPenalty}%`}）`,
     nextNodeIds: [] as string[], cleared: true,
   }]];
   for (let d = 1; d <= 15; d++) {
     const info = actData[Math.min(4, Math.ceil(d / 3) - 1)];
+    const actWps = WAYPOINT_HUNT_ZONES_V42.filter((w) => w.act === info.act);
     const isBoss = d % 3 === 0;
     const hasWp = d % 3 === 2;
     const cnt = isBoss ? 1 : 2;
@@ -141,6 +142,9 @@ export function generate15LayerDagV4(seed: number, diffId = 'normal'): any[] {
       const a1 = affixes[i1];
       const a2 = affixes[(i1 + 1 + Math.floor(nextRand() * (affixes.length - 1))) % affixes.length];
       const lvl = Math.min(96, Math.round(diff.lvlBase + d * diff.lvlStep));
+      const stageKey = isBoss
+        ? (actWps[actWps.length - 1]?.stageKey || String(info.act))
+        : (actWps[((d - 1) + l) % Math.max(1, actWps.length - 1)]?.stageKey || String(info.act));
       const name = type === 'boss' ? `D${d} 魔神殿 · ${info.boss}`
         : type === 'waypoint' ? `D${d} 古路点 · ${info.zones[0]}`
         : type === 'relic' ? `D${d} 赫拉迪姆神殿 · ${info.zones[l % 3]}`
@@ -149,7 +153,7 @@ export function generate15LayerDagV4(seed: number, diffId = 'normal'): any[] {
       const mod = type === 'boss' ? `第${info.act}幕守关魔神 · 击败解锁完美撤离与章节路点`
         : type === 'waypoint' ? '庇护所路点锚点 · 可在此零损耗将随身战利品全部入库'
         : `词缀：${a1}+${a2}`;
-      row.push({ nodeId: `d${d}_L${l}`, depth: d, lane: l, act: info.act, type, name, lvl, mod, nextNodeIds: [], cleared: false });
+      row.push({ nodeId: `d${d}_L${l}`, depth: d, lane: l, act: info.act, type, stageKey, name, lvl, mod, nextNodeIds: [], cleared: false });
     }
     layers.push(row);
   }

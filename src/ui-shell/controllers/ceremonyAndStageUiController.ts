@@ -3,6 +3,12 @@ import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../.
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
+import {
+  beginInteractiveActionCommitV43,
+  bindInteractivePressGuardV43,
+  patchInteractiveHtmlV43,
+  resolveInteractiveTargetV43,
+} from './battleInteractiveDomGuardV43';
 /**
  * UI Shell Extensions for Progressive Milestones, T0 Grail/Forge Ceremonies,
  * Stage 6/7/8/9 Workshop & Offline Modals, and Chronicle Roster UI (`ceremonyAndStageUiController.ts`).
@@ -38,7 +44,7 @@ import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHe
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
-import { BAG_CAPACITY_V41, FORMAL_CATALOG_V41, projectV41LoadoutToHostGameV4 } from '../../core-sim';
+import { BAG_CAPACITY_V41, FORMAL_CATALOG_V41, projectV41LoadoutToHostGameV4, resolveEffectiveZoneAndDropLevelsV4, WAYPOINT_WAVE_COUNT_V42 } from '../../core-sim';
 import { countV41BagAutoEquipUpgrades } from './v41EquipCompareAndSmartWear';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { syncV41RulesSummaryBadgeDom } from './v41MainInventoryController';
@@ -588,7 +594,28 @@ export function attachStageAndChronicleUiExtensions(): void {
             : sl.primaryMastery === 'primal_druid'
               ? ` · 橡木图腾+35%生命 · 狂狼×2+灰熊在场(分摊36%伤)`
               : '';
-    document.getElementById('deliriumMetricsHud').textContent = `深渊 D${curr.depth}/15 · 全抗剥离 -${dm.abyssalStrip}% · 空掉率 NoDrop ${dm.emptyDropPct}%${extraResTag}${this.corpsesOnStage > 0 ? ` · 地面骸骨 ×${this.corpsesOnStage}` : ''}`;
+    const effLvInfo = resolveEffectiveZoneAndDropLevelsV4(this, sl, curr);
+    const activeSpecialEnc = typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null;
+    const isWpHudMode = sl.battleTrackMode === 'waypoint' && !activeSpecialEnc;
+    const chapterBadgeEl = document.getElementById('narrativeChapterBadge');
+    if (chapterBadgeEl) {
+      if (activeSpecialEnc) {
+        chapterBadgeEl.textContent = `终局秘境 · ${activeSpecialEnc.title || curr.name}`;
+      } else if (isWpHudMode) {
+        chapterBadgeEl.textContent = `古路点 · 第${curr.act || 1}幕 · ${curr.name} (Lv.${effLvInfo.zoneLvl}${effLvInfo.isTz ? ' ⚡TZ' : ''})`;
+      } else if ((curr.depth || 0) === 0 || curr.type === 'camp') {
+        chapterBadgeEl.textContent = `营地 · ${curr.name}`;
+      } else {
+        chapterBadgeEl.textContent = `第${curr.act || Math.ceil((curr.depth || 1) / 3)}幕 · D${curr.depth} ${curr.name} (Lv.${effLvInfo.zoneLvl}${effLvInfo.isTz ? ' ⚡TZ' : ''})`;
+      }
+    }
+    const wpWaveCur = Math.max(1, Math.min(WAYPOINT_WAVE_COUNT_V42, Number((Game.combat as any)?.waypointWaveNumber || sl.waypointWaveNumber || 1)));
+    const hudScopePrefix = activeSpecialEnc
+      ? `终局秘境 第${Math.max(1, Number(activeSpecialEnc.waveNumber || 1))}/${Math.max(1, Number(activeSpecialEnc.totalWaves || 1))}波`
+      : isWpHudMode
+        ? `古路点循环 第${wpWaveCur}/${WAYPOINT_WAVE_COUNT_V42}波`
+        : `深渊 D${curr.depth}/15`;
+    document.getElementById('deliriumMetricsHud').textContent = `${hudScopePrefix} · 全抗剥离 -${dm.abyssalStrip}% · 空掉率 NoDrop ${dm.emptyDropPct}%${extraResTag}${this.corpsesOnStage > 0 ? ` · 地面骸骨 ×${this.corpsesOnStage}` : ''}`;
 
     const extBtn = document.getElementById('btnExtractToStash');
     if (extBtn) {
@@ -633,7 +660,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const hellOathWpUi = this.getActiveHellTormentSpec(sl);
       const cowReady = typeof Stage7Runtime !== 'undefined' && Stage7Runtime.canOpenSecretCowLevel();
       const discovered = new Set<string>(v41Cer?.getSession().grail.discoveredCatalogIds ?? []);
-      wpPanel.innerHTML = renderWaypointDirectPanelHtmlV42({
+      patchInteractiveHtmlV43(wpPanel, renderWaypointDirectPanelHtmlV42({
         sl,
         difficulty: diffSpecWp.id,
         tormentTier: hellOathWpUi?.tier ?? 0,
@@ -644,7 +671,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         activeSpecialEncounter: typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null,
         cowReady,
         isPreviewOverlay: !isWpMode && wpUiState.previewPanelOpen,
-      });
+      }));
     }
 
     // 15 层进度步进条（古路点直传模式下隐藏，远征模式下显示紧凑节点）
@@ -677,7 +704,7 @@ export function attachStageAndChronicleUiExtensions(): void {
             pills.push(`<span class="px-2 py-0.5 rounded bg-indigo-950 border border-indigo-500 text-indigo-200 font-semibold">${sh.name}</span>`);
           }
         }
-        stepper.innerHTML = pills.join('');
+        patchInteractiveHtmlV43(stepper, pills.join(''));
       }
     }
 
@@ -712,7 +739,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     }
 
     // 当前节点与下一层可达 DAG 分支渲染到 #roguelikeMapGrid
-    document.getElementById('currentZoneTitle').textContent = `当前区域：${curr.name} (Lv.${curr.lvl})`;
+    document.getElementById('currentZoneTitle').textContent = `当前区域：${curr.name} (Lv.${effLvInfo.zoneLvl})`;
     document.getElementById('currentZoneMod').textContent = `${curr.mod} · ${ks.desc}`;
 
     const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
@@ -779,12 +806,12 @@ export function attachStageAndChronicleUiExtensions(): void {
     const diffSpecCur = ensureSlotDifficultyFields(sl);
     const diffBox = document.getElementById('dagDifficultySelector');
     if (diffBox) {
-      diffBox.innerHTML = ['normal', 'nightmare', 'hell'].map(did => {
+      patchInteractiveHtmlV43(diffBox, ['normal', 'nightmare', 'hell'].map(did => {
         const dObj = DIFFICULTY_TIERS[did];
         const unlocked = sl.unlockedDifficulties.includes(did);
         const isCurD = sl.difficulty === did;
         return `<button type="button" data-switch-diff="${did}" aria-disabled="${unlocked ? 'false' : 'true'}" class="px-2 py-0.5 rounded border transition ${isCurD ? dObj.pillActiveCls : (unlocked ? dObj.pillIdleCls : 'bg-stone-950 border-stone-800 text-stone-600 opacity-60 cursor-not-allowed')}" title="${unlocked ? `${dObj.fullLabel} · 抗性惩罚 -${dObj.resPenalty}%（在营地或路点可随时切换重绘远征）` : `击败前一难度 D15 毁灭之王·巴尔后解锁`}">${unlocked ? '' : '🔒 '}${dObj.name}${dObj.resPenalty > 0 ? `(-${dObj.resPenalty}抗)` : ''}</button>`;
-      }).join('');
+      }).join(''));
     }
     if (nextNodes.length === 0 && curr.depth === 15) {
       const nextDiffId = diffSpecCur.id === 'normal' ? 'nightmare' : (diffSpecCur.id === 'nightmare' ? 'hell' : null);
@@ -804,7 +831,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         </button>
       `);
     }
-    document.getElementById('roguelikeMapGrid').innerHTML = cards.join('');
+    patchInteractiveHtmlV43(mapGridEl, cards.join(''));
     if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {
       RuinsUxRuntime.renderExpeditionAutoGuide();
     }
@@ -928,36 +955,46 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (tzRotBtn) tzRotBtn.addEventListener('click', () => this.rotateTerrorZoneAct(true));
     const diffSelEl = document.getElementById('dagDifficultySelector');
     if (diffSelEl) {
+      bindInteractivePressGuardV43(diffSelEl);
       diffSelEl.addEventListener('click', e => {
-        const btn = (e.target as HTMLElement).closest('[data-switch-diff]');
-        if (btn) this.switchSlotDifficulty(btn.getAttribute('data-switch-diff'), false);
+        const target = resolveInteractiveTargetV43(diffSelEl, e);
+        const btn = target?.closest?.('[data-switch-diff]');
+        if (btn) {
+          beginInteractiveActionCommitV43(diffSelEl);
+          this.switchSlotDifficulty(btn.getAttribute('data-switch-diff'), false);
+        }
       });
     }
-    document.getElementById('roguelikeMapGrid').addEventListener('click', e => {
-      const promBtn = (e.target as HTMLElement).closest('[data-promote-diff]');
+    const mapGridBindEl = document.getElementById('roguelikeMapGrid');
+    bindInteractivePressGuardV43(mapGridBindEl);
+    mapGridBindEl.addEventListener('click', e => {
+      const target = resolveInteractiveTargetV43(mapGridBindEl, e);
+      if (!target || typeof target.closest !== 'function') return;
+      beginInteractiveActionCommitV43(mapGridBindEl);
+      const promBtn = target.closest('[data-promote-diff]');
       if (promBtn) {
         e.stopPropagation();
         this.switchSlotDifficulty(promBtn.getAttribute('data-promote-diff'), true);
         return;
       }
-      const recBtn = (e.target as HTMLElement).closest('[data-recycle-diff]');
+      const recBtn = target.closest('[data-recycle-diff]');
       if (recBtn) {
         e.stopPropagation();
         this.switchSlotDifficulty(this.getActiveSlot().difficulty || 'hell', true);
         return;
       }
-      if ((e.target as HTMLElement).closest('.dag-cow-btn') && typeof Stage7Runtime !== 'undefined') {
+      if (target.closest('.dag-cow-btn') && typeof Stage7Runtime !== 'undefined') {
         e.stopPropagation();
         Stage7Runtime.openSecretCowLevel();
         return;
       }
-      const skipBtn = (e.target as HTMLElement).closest('.dag-skip-btn');
+      const skipBtn = target.closest('.dag-skip-btn');
       if (skipBtn) {
         e.stopPropagation();
         this.advanceToDagNode(skipBtn.getAttribute('data-dag-skip'), true);
         return;
       }
-      const branchBtn = (e.target as HTMLElement).closest('.dag-branch-btn');
+      const branchBtn = target.closest('.dag-branch-btn');
       if (branchBtn) {
         e.stopPropagation();
         this.advanceToDagNode(branchBtn.getAttribute('data-dag-next'), false);
@@ -1681,15 +1718,15 @@ export const Stage9Runtime: any = {
     if (!box || !curr) return;
     const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
     if (nextNodes.length === 0) {
-      box.innerHTML = `<button type="button" data-drawer-extract="1" class="px-2.5 py-1.5 rounded bg-emerald-900 hover:bg-emerald-800 border border-emerald-400 text-emerald-100 font-bold">已通关D15 · 一键完美入库重置</button>`;
+      patchInteractiveHtmlV43(box, `<button type="button" data-drawer-extract="1" class="px-2.5 py-1.5 rounded bg-emerald-900 hover:bg-emerald-800 border border-emerald-400 text-emerald-100 font-bold">已通关D15 · 一键完美入库重置</button>`);
       return;
     }
     const canStepDrawer = (curr.depth || 0) === 0 || Boolean(curr.cleared);
-    box.innerHTML = nextNodes.map(n => `
+    patchInteractiveHtmlV43(box, nextNodes.map(n => `
       <button type="button" data-drawer-next="${n.nodeId}" aria-disabled="${canStepDrawer ? 'false' : 'true'}" class="px-2.5 py-1.5 rounded bg-amber-950/85 hover:bg-amber-900 border border-amber-600/60 text-amber-100 font-semibold ${canStepDrawer ? '' : 'opacity-65 cursor-not-allowed'}">
         ${canStepDrawer ? '推进' : '⏳ 清剿后推进'} D${n.depth} · ${n.name}
       </button>
-    `).join('');
+    `).join(''));
   },
 
   syncDockActiveTab(tabId) {
@@ -1800,14 +1837,21 @@ export const Stage9Runtime: any = {
     });
 
     // 上滑抽屉内部交互（远征分支推进 + 声学试听 + 音量/Drone）
-    document.getElementById('tacticalQuickDrawer').addEventListener('click', e => {
-      const nextBtn = (e.target as HTMLElement).closest('[data-drawer-next]');
+    const tacDrawerEl = document.getElementById('tacticalQuickDrawer');
+    const drawerBranchesBox = document.getElementById('drawerNextBranchesBox');
+    bindInteractivePressGuardV43(drawerBranchesBox);
+    tacDrawerEl.addEventListener('click', e => {
+      const target = resolveInteractiveTargetV43(drawerBranchesBox, e) || (e.target as HTMLElement);
+      if (!target || typeof target.closest !== 'function') return;
+      const nextBtn = target.closest('[data-drawer-next]');
       if (nextBtn && typeof ChronicleRuntime !== 'undefined') {
+        beginInteractiveActionCommitV43(drawerBranchesBox);
         ChronicleRuntime.advanceToDagNode(nextBtn.getAttribute('data-drawer-next'));
         this.renderDrawerBranches();
         return;
       }
-      if ((e.target as HTMLElement).closest('[data-drawer-extract]') && typeof ChronicleRuntime !== 'undefined') {
+      if (target.closest('[data-drawer-extract]') && typeof ChronicleRuntime !== 'undefined') {
+        beginInteractiveActionCommitV43(drawerBranchesBox);
         ChronicleRuntime.extractAtWaypointOrCamp();
         this.renderDrawerBranches();
         return;
