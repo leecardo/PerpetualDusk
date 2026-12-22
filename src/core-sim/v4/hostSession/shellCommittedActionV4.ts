@@ -2,6 +2,7 @@ import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
 import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
 import { decideNextHeroSkillV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
 import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
+import { captureLiveMasteryTacticalSnapV43 } from './shellMasteryTacticsV43.js';
 import { HOTBAR_TO_V4_SLOT } from './v41BridgeCombatProjectionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { Game } from '../../state.js';
@@ -16,14 +17,14 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
   for (const enemy of w.enemies) {
     const host = c.enemies.find((e: any) => e.id === enemy.id);
-    // Import the wave snapshot once, before any kernel effect or death checks.
     if (host) enemy.life = host.hp;
     enemy.hostResistStrip = (host?.lowerResistTicks > 0 ? 32 : 0) + (host?.huntersMarkTicks > 0 ? 24 : 0);
   }
   const cap = Math.max(0, c.hero.maxMana - (w.hero.reservedMana ?? 0));
+  const prevShield = c.hero.absorbShield ?? 0;
   w.hero.maxLife = c.hero.maxHp;
   w.hero.life = c.hero.hp;
-  w.hero.shield = c.hero.absorbShield ?? 0;
+  w.hero.shield = prevShield;
   w.hero.maxMana = c.hero.maxMana;
   w.hero.mana = Math.min(cap, c.hero.mana);
   const oath = getActiveHellTormentOathV42(sl?.difficulty || 'normal', sl?.hellTormentTier ?? 0);
@@ -40,6 +41,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     sess.stepLiveFrame(true, 'shell', ready => {
       const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
       if (!alive.length) return null;
+      c._v4TacticalSnap = captureLiveMasteryTacticalSnapV43(w, c, chronicle);
       selected.decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt,
         key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
       if (!selected.decision) return null;
@@ -53,6 +55,9 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
   c.hero.hp = w.hero.life;
   c.hero.absorbShield = w.hero.shield;
+  if (w.hero.shield > prevShield + 0.5) {
+    c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 150);
+  }
   c.hero.mp = c.hero.mana = w.hero.mana;
   c.hero.state = act ? 'casting' : 'idle';
   c.hero.elapsed = act ? w.frame - act.startFrame : 0;
@@ -67,7 +72,6 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     c.hero.skillKind = null;
     c.hero.skillName = '等待';
   }
-  // Cast transitions run once even when damage arrives across several frames.
   const hit = previous && previous.currentSegment && decisions.has(previous) ? previous : act;
   const decision = hit && !hit.tags.includes('inherited_tactic') && hit.currentSegment > 0 ? decisions.get(hit) : undefined;
   if (hit && decision) decisions.delete(hit);

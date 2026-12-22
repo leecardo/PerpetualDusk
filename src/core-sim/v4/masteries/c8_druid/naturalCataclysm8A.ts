@@ -42,13 +42,11 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     const maxFields = pools.activeBranch === 'R' ? 1 : 3;
 
-    // 1. Reposition drifted field onto target via T without resetting tick timer
     const driftedField = activeFields.find((f) => Math.hypot(f.pos.x - target.x, f.pos.y - target.y) > f.radius * 0.8);
     if (driftedField && isReady('T')) {
       return { forcedSlot: 'T', reason: '8a_storm_eye_reposition_T' };
     }
 
-    // 2. Branch R: lossy early detonation when caldera is in final 40% lifetime and mana allows immediate rebuild
     if (pools.activeBranch === 'R' && activeFields.length === 1) {
       const caldera = activeFields[0];
       const rem = caldera.endFrame - world.frame;
@@ -57,19 +55,18 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
-    // 3. Build up to field limit (Branch L ensures both phys tornado & fire volcano coexist for wind-fire overlap!)
+    const hasPhysWind = activeFields.some((f) => f.element === 'phys');
+    const hasFireVolcano = activeFields.some((f) => f.element === 'fire');
+    if (pools.activeBranch !== 'R') {
+      if (!hasPhysWind && isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
+      if (!hasFireVolcano && isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
+    }
+
     if (activeFields.length < maxFields) {
-      if (pools.activeBranch !== 'R') {
-        const hasPhysWind = activeFields.some((f) => f.element === 'phys');
-        const hasFireVolcano = activeFields.some((f) => f.element === 'fire');
-        if (!hasPhysWind && isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
-        if (!hasFireVolcano && isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
-      }
       if (isReady('Q')) return { forcedSlot: 'Q', reason: '8a_spawn_volcano_Q' };
       if (isReady('P')) return { forcedSlot: 'P', reason: '8a_spawn_tornado_P' };
     }
 
-    // 4. Maintain overlap / direct nature pulse while fields are saturated
     if (isReady('P')) return { forcedSlot: 'P', reason: '8a_sustained_tornado_pulse_P' };
     return null;
   },
@@ -101,7 +98,8 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
-    if (slot === 'Q' || (slot === 'P' && activeFields.length < (isCalderaR ? 1 : 3))) {
+    const needsWindReseed = !isCalderaR && !activeFields.some((f) => f.element === 'phys');
+    if (slot === 'Q' || (slot === 'P' && (activeFields.length < (isCalderaR ? 1 : 3) || needsWindReseed))) {
       const baseSlotRoute = slot === 'Q' ? 1.45 : 1.0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || baseSlotRoute) / baseSlotRoute);
       if (isCalderaR && slot === 'Q' && activeFields.length === 1) {

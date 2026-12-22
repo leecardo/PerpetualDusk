@@ -13,7 +13,7 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
-function computeMerged4AParryChanceV43(world: SimBattleWorldV4, effT: number): number {
+export function computeMerged4AParryChanceV43(world: SimBattleWorldV4, effT: number): number {
   const gearParry = world.hero.gearParryChance ?? 0;
   const merged = Math.min(0.50, Math.max(gearParry, 0.25 + effT * 0.015) + gearParry * 0.5);
   return Math.min(0.50, Math.max(world.hero.weaponParryChance, merged));
@@ -76,7 +76,10 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     world: SimBattleWorldV4,
     pools: EvaluatedSkillPoolsV4,
     action: ActiveActionInstanceV4,
+    target: SimEnemyEntityV4,
   ): void {
+    const isPrimaryHit = !action.targetId || action.targetId === target.id;
+    if (!isPrimaryHit) return;
     if (action.slot === 'P') {
       world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 2);
     } else if (action.slot === 'Q' && pools.awakeningUnlocked && action.currentSegment === 0) {
@@ -93,9 +96,11 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
+    const target = world.enemies.find((e) => e.life > 0);
+    const hasBleed = Boolean(target?.ailments.some((a) => a.element === 'phys'));
     const lifeRatio = world.hero.life / Math.max(1, world.hero.maxLife);
     const safeFloor = pools.activeBranch === 'R' ? 0.28 : 0.42;
-    if (lifeRatio > safeFloor && isReady('Q')) {
+    if (hasBleed && lifeRatio > safeFloor && isReady('Q')) {
       return { forcedSlot: 'Q', reason: '4b_reckless_life_pay_Q' };
     }
     return isReady('P') ? { forcedSlot: 'P', reason: '4b_blood_recovery_strike_P' } : null;
@@ -142,9 +147,12 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     target: SimEnemyEntityV4,
     _events: CombatEventV4[],
   ): void {
+    const isPrimaryHit = !action.targetId || action.targetId === target.id;
     if (action.slot === 'P') {
-      const heal = Math.round((pools.activeBranch === 'L' ? 22 : 14) * (1 + pools.effectiveSlotLevels.U * 0.03));
-      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
+      if (isPrimaryHit) {
+        const heal = Math.round((pools.activeBranch === 'L' ? 22 : 14) * (1 + pools.effectiveSlotLevels.U * 0.03));
+        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
+      }
       const wepPhysFlat = world.hero.weaponMainPhys * (1 + (world.hero.weaponMainLocalEd ?? 0)) * 0.18;
       target.ailments.push({
         instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,

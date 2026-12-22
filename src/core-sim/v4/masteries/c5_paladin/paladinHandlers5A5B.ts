@@ -1,36 +1,30 @@
 /**
- * PerpetualDusk V4 · Class 5 Paladin Handlers: 5A 神圣祝锤 & 5B 圣盾裁决
- * - 5A: Aura mana reservation (U, scaled by manaReservationEfficiency [0..0.60]), discrete orbiting Blessed Hammers
- * - 5B: Strictly isolated Shield base 'B' (ignores mainHand ED/flat/IAS), L live-armor smite vs R active thorns exit
+ * PerpetualDusk V4 · Class 5 Paladin Handlers: 5A 祝锤圣域 & 5B 圣盾壁垒
+ * - Mutual-exclusion single active aura reservation (<= 1 active aura; re-activating same aura does not double-deduct)
+ * - 5A: Orbiting hammers (`maxCountGroup: '5a_hammers'`, L swift recall vs R 5-hammer array)
+ * - 5B: Strictly uses isolated Shield base 'B' (`equippedShieldPhys` + `shieldFlat`); R Active Thorns outlet against low-frequency bosses
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
-import { createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
-import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
-import {
-  detonatePersistentObjectLossyV4,
-  repositionPersistentObjectV4,
-  spawnOrMaintainPersistentObjectV4,
-} from '../../runtime/persistentObjects.js';
+import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
-  if (world.hero.activeAuraId) return;
   const eff = Math.max(0, Math.min(0.60, world.hero.manaReservationEfficiency ?? 0));
   const reserve = Math.floor(world.hero.maxMana * 0.20 * (1 - eff));
-  const before = world.hero.mana;
+  if (world.hero.activeAuraId === auraId) {
+    world.hero.reservedMana = reserve;
+    world.hero.mana = Math.min(world.hero.mana, Math.max(0, world.hero.maxMana - reserve));
+    return;
+  }
   world.hero.activeAuraId = auraId;
   world.hero.reservedMana = reserve;
   world.hero.mana = Math.min(world.hero.mana, Math.max(0, world.hero.maxMana - reserve));
-  world.resourceLedger.push(createNonPaymentResourceRecordV4({
-    frame: world.frame, eventSeq: world.nextEventSeq++, resource: 'mana',
-    sourceId: auraId, kind: 'reserve_lock', before, after: world.hero.mana, reserved: reserve,
-  }));
 }
 
 export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
@@ -144,12 +138,20 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const auraMult = world.hero.activeAuraId === '5b_aura_bastion_thorns'
       ? (1.12 + pools.effectiveSlotLevels.U * 0.026)
       : 1.0;
-    // Strictly enforce isolated Shield base 'B' on all 5B attacks
     if (slot === 'T' && pools.activeBranch === 'R') {
-      // Active Thorns outlet against low-attack-frequency bosses (never fabricates on_damaged!)
       const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.22, 180);
+      const shieldCarrierPhys = world.hero.equippedShieldPhys * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
+      const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
+      const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
+      const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * physInc * auraMult * routeScale;
       const tgt = world.enemies.find((e) => e.life > 0);
-      if (tgt) applySecondaryDamageV4(world, tgt, Math.round((45 + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * auraMult), 'phys', world.hero.sourcePenetration);
+      if (tgt) {
+        for (const e of world.enemies) {
+          if (e.life <= 0 || Math.hypot(e.x - tgt.x, e.y - tgt.y) > 4.5) continue;
+          const splash = e.id === tgt.id ? 1.0 : 0.75;
+          applyConvertedSecondaryDamageV43(world, e, rawThorns * splash, 'phys', world.hero.sourcePenetration);
+        }
+      }
       if (pools.awakeningUnlocked) world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + 60);
       return 'handled_instant';
     }
@@ -174,8 +176,10 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     world: SimBattleWorldV4,
     _pools: EvaluatedSkillPoolsV4,
     action: ActiveActionInstanceV4,
+    target,
   ): void {
-    if (action.slot === 'P') {
+    const isPrimaryHit = !action.targetId || action.targetId === target.id;
+    if (action.slot === 'P' && isPrimaryHit) {
       world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
     }
   },

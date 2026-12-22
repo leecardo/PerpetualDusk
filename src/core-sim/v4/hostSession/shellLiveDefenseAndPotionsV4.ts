@@ -4,7 +4,9 @@
 
 import type { Vec6 } from '../contracts/index.js';
 import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
+import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { pushLog } from '../../ports.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { Game } from '../../state.js';
@@ -30,7 +32,9 @@ import {
 
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { resolveDefenseReactionV4 } from '../runtime/frameCombatResolution.js';
+import { applyDamageToCompanionV4 } from '../runtime/unitsAndCorpses.js';
 import { stepMercLeashV4 } from './shellMercRescueV4.js';
+
 export function updateLiveDpsWindowV4(c: any, heroDmgSum: number, mercDmgSum: number): void {
   const tickDmgSum = heroDmgSum + mercDmgSum;
   if (tickDmgSum > 0) {
@@ -107,25 +111,75 @@ function stepTacticalEscapeV4(c: any, chronicle: any, sl: any): boolean {
   return false;
 }
 
-function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any,
-  event: Parameters<typeof resolveDefenseReactionV4>[2]): void {
-  const enemy = w.enemies.find(e => e.id === attacker.id);
+function syncEnemiesAfterKernelReaction(c: any, w: SimBattleWorldV4, beforeLifeSum: number): void {
+  for (const target of c.enemies) {
+    const sim = w.enemies.find((e) => e.id === target.id);
+    if (sim) target.hp = sim.life;
+  }
+  const damage = beforeLifeSum - w.enemies.reduce((sum, e) => sum + e.life, 0);
+  if (damage > 0) updateLiveDpsWindowV4(c, damage, 0);
+}
+
+function applyLiveReaction(
+  c: any,
+  w: SimBattleWorldV4,
+  attacker: any,
+  event: Parameters<typeof resolveDefenseReactionV4>[2],
+): void {
+  const enemy = w.enemies.find((e) => e.id === attacker.id);
   if (!enemy) return;
+  const prevShield = c.hero.absorbShield ?? 0;
   w.hero.life = c.hero.hp;
   w.hero.mana = c.hero.mana;
-  w.hero.shield = c.hero.absorbShield ?? 0;
+  w.hero.shield = prevShield;
   const before = w.enemies.reduce((sum, e) => sum + e.life, 0);
   resolveDefenseReactionV4(w, enemy, event, c.defenseEvents);
   c.hero.hp = w.hero.life;
   c.hero.mp = c.hero.mana = w.hero.mana;
   c.hero.absorbShield = w.hero.shield;
-  // A chained proc may retarget after its attacker dies.
-  for (const target of c.enemies) {
-    const sim = w.enemies.find(e => e.id === target.id);
-    if (sim) target.hp = sim.life;
+  if (w.hero.shield > prevShield + 0.5) {
+    c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 150);
   }
-  const damage = before - w.enemies.reduce((sum, e) => sum + e.life, 0);
-  if (damage > 0) updateLiveDpsWindowV4(c, damage, 0);
+  syncEnemiesAfterKernelReaction(c, w, before);
+}
+
+function tryInterceptHitWithFrontlineCompanionV43(
+  c: any,
+  w: SimBattleWorldV4 | undefined,
+  e: any,
+  rngState: { rng: any },
+  statusCtx: CounterStatusCtxV42,
+): boolean {
+  const comps = Array.isArray(w?.companions) ? w!.companions : [];
+  if (comps.length === 0) return false;
+  const heavyGuard = comps.find((u) => u.state === 'ACTIVE' && (u.role === 'skeleton_guard' || u.role === 'golem' || u.role === 'bear'));
+  const vanguard = heavyGuard ?? comps.find((u) => u.state === 'ACTIVE' && (u.role === 'skeleton_warrior' || u.role === 'wolf'));
+  if (!vanguard) return false;
+  const baseChance = heavyGuard ? 78 : 42;
+  const interceptPct = e.snipeProb > 0 ? Math.max(12, Math.round(baseChance * (1 - e.snipeProb))) : baseChance;
+  if ((drawCombatUint32V4(rngState) % 100) >= interceptPct) return false;
+
+  const fanatMult = (e.attackElement ?? 'phys') === 'phys' && (statusCtx.auras?.fanaticismPhysMult ?? 1) > 1
+    ? statusCtx.auras!.fanaticismPhysMult
+    : 1;
+  const rawHit = Math.max(1, Math.round((e.atkDmg || 4) * fanatMult * (heavyGuard ? 0.72 : 0.88)));
+  const outcome = applyDamageToCompanionV4(vanguard, rawHit, w!.frame);
+  if (outcome === 'undead_passive_death') {
+    w!.companions = w!.companions.filter((u) => u.uid !== vanguard.uid);
+  }
+  const simAttacker = w!.enemies.find((t) => t.id === e.id);
+  if (simAttacker && w!.keystoneConfig?.template === 'DefenseReaction' && w!.frame >= w!.keystoneState.icdEndFrame && w!.build) {
+    if ((drawCombatUint32V4(rngState) % 100) < 35) {
+      const prevShield = c.hero.absorbShield ?? 0;
+      w!.hero.shield = prevShield;
+      const before = w!.enemies.reduce((sum, x) => sum + x.life, 0);
+      triggerDirectedKeystoneOnDefenseEventV4(w!, evaluateSkillPoolsV4(w!.build, w!.hero.softSkills), 'on_block', simAttacker, c.defenseEvents);
+      c.hero.absorbShield = w!.hero.shield;
+      if (w!.hero.shield > prevShield + 0.5) c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 150);
+      syncEnemiesAfterKernelReaction(c, w!, before);
+    }
+  }
+  return true;
 }
 
 function buildHeroDefenseInputV42(st: any, branchDr = 0): HeroStatusDefenseInputV42 {
@@ -280,7 +334,6 @@ export function incomingDamage(
       type === 'light' ? d : 0, type === 'poison' ? d : 0, type === 'magic' ? d : 0],
     target: {
       isMonster: false, resistances: res,
-      // Already capped by the wearer's own projection, including maximum-resistance bonuses.
       playerMaxResCaps: [75, 95, 95, 95, 95, 95], armor: e.bypassDef ? 0 : (st.totalDefense ?? st.defense ?? 0),
       physDr: dr, genericDr: branchDr / 100, vulnerabilityByElement: [physVuln, 0, 0, 0, 0, 0],
       currentLife: 0, currentShield: 0, currentMana: 0,
@@ -351,6 +404,31 @@ function applyEnemyHitToHeroV42(
   syncStatusMirrorFieldsV42(c, effectOut.state, statusCtx.heroMods);
 }
 
+function overlayKernelAvoidanceOnDefenseV43(c: any, heroSt: any, w: SimBattleWorldV4 | undefined, maneuverDodgeBonus: number): any {
+  const defense = { ...heroSt };
+  const baseDodge = Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12);
+  const kernelDodge = (w?.hero.dodgeChance ?? 0) * 100;
+  if (maneuverDodgeBonus > 0 || kernelDodge > baseDodge) {
+    defense.v41_dodge_pct = Math.min(75, Math.max(baseDodge, kernelDodge) + maneuverDodgeBonus);
+  }
+  if (!w) return defense;
+  if ((w.hero.manaShieldRatio ?? 0) > 0 || c.stormShieldTicks > 0) {
+    defense.v41_mana_shield_ratio = Math.max(
+      w.hero.manaShieldRatio ?? 0,
+      c.stormShieldTicks > 0 ? (c.stormShieldRatio || 0) : 0,
+      Number(heroSt.v41_mana_shield_ratio || 0),
+    );
+  }
+  if ((w.hero.shieldBlockChance ?? 0) > 0 || c.holyShieldBuffTicks > 0) {
+    defense.shield_block_pct = Math.max(Number(heroSt.shield_block_pct || 0), (w.hero.shieldBlockChance ?? 0) * 100);
+    if ((w.hero.shieldBlockChance ?? 0) > 0) defense.v41_has_block_shield = true;
+  }
+  if ((w.hero.weaponParryChance ?? 0) > 0) {
+    defense.v41_weapon_parry_pct = Math.max(Number(heroSt.v41_weapon_parry_pct || 0), w.hero.weaponParryChance * 100);
+  }
+  return defense;
+}
+
 export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], w?: SimBattleWorldV4): boolean {
   const rngState = w ?? c;
   rngState.rng ??= createRngStreamsV4(4206);
@@ -358,13 +436,8 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   const postureTakenMult = postureNow === 'speed' ? 1.10 : postureNow === 'survival' ? 0.88 : 1.0;
   const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
   const maneuverDodgeBonus = (c.tacticalManeuverBuffTicks || 0) > 0 ? 35 : 0;
-  const effectiveHeroSt = maneuverDodgeBonus > 0
-    ? { ...heroSt, v41_dodge_pct: Math.min(75, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12) + maneuverDodgeBonus) }
-    : heroSt;
   c.defenseEvents = [];
-  const defense = { ...effectiveHeroSt };
-  if (w && c.stormShieldTicks > 0) defense.v41_mana_shield_ratio = Math.max(w.hero.manaShieldRatio, c.stormShieldRatio || 0, Number(heroSt.v41_mana_shield_ratio || 0));
-  if (w && c.holyShieldBuffTicks > 0) defense.shield_block_pct = Math.max(Number(heroSt.shield_block_pct || 0), w.hero.shieldBlockChance * 100);
+  const defense = overlayKernelAvoidanceOnDefenseV43(c, heroSt, w, maneuverDodgeBonus);
   const statusCtx = initCounterStatusCtxV42(c, heroSt, alive, brDr);
   if (statusCtx.enabled) stepEnemyRegenV42(c, w);
   if ((c.mercLeashCd || 0) > 0) c.mercLeashCd -= 1;
@@ -373,7 +446,7 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   const speedAuraMult = statusCtx.auras?.fanaticismSpeedMult ?? 1;
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
-    const enemy = w?.enemies.find(t => t.id === e.id);
+    const enemy = w?.enemies.find((t) => t.id === e.id);
     const chillMult = w && (enemy?.chilledUntil ?? 0) > w.frame ? 0.8 : 1;
     e.elapsed = (e.elapsed || 0) + chillMult * speedAuraMult;
     if (e.elapsed >= e.totalF) {
@@ -389,6 +462,8 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
         const mHit = incomingDamage(e, mercSt, 1, 0, undefined, statusCtx.auras);
         c.merc.hp = Math.max(0, c.merc.hp - mHit);
         if (c.merc.hp <= 0) c.merc.reviveTicks = 125;
+        if (e.pierceAllies) applyEnemyHitToHeroV42(c, e, defense, heroSt, postureTakenMult, brDr, w, statusCtx);
+      } else if (tryInterceptHitWithFrontlineCompanionV43(c, w, e, rngState, statusCtx)) {
         if (e.pierceAllies) applyEnemyHitToHeroV42(c, e, defense, heroSt, postureTakenMult, brDr, w, statusCtx);
       } else {
         applyEnemyHitToHeroV42(c, e, defense, heroSt, postureTakenMult, brDr, w, statusCtx);

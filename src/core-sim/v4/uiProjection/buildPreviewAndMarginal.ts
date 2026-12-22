@@ -16,7 +16,7 @@ import { compileBuildV4, type BuildCompilerDiagnosticV4, type CompileBuildInputV
 import { queryCodexBidirectionalV4, queryGrailCompletionV4, type GrailDomainLedgerV4 } from '../economy/grailAndCodex.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
-import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4 } from '../progression/skillPools.js';
+import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4, type SoftSkillBonusesV4 } from '../progression/skillPools.js';
 
 export interface ReadinessBadgeViewV4 {
   readonly status: BuildReadinessV4;
@@ -143,10 +143,10 @@ function buildTriggerLossRows(counters: readonly TriggerTelemetryCountersV4[]): 
   });
 }
 
-function computePrimaryPlusOneRows(build: CharacterBuildSpecV4): PlusOneMarginalRowViewV4[] {
+function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: SoftSkillBonusesV4): PlusOneMarginalRowViewV4[] {
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
   const priUsed = build.primaryPoints.P + build.primaryPoints.Q + build.primaryPoints.T + build.primaryPoints.U;
-  const pools = evaluateSkillPoolsV4(build);
+  const pools = evaluateSkillPoolsV4(build, softSkills);
   const slotLabels: Readonly<Record<PrimarySlotIdV4, string>> = {
     P: '主槽 P (+1 硬点)',
     Q: '主槽 Q (+1 硬点)',
@@ -157,7 +157,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4): PlusOneMarginal
   return (['P', 'Q', 'T', 'U'] as const).map((slot) => {
     const curPts = build.primaryPoints[slot];
     const curEff = pools.effectiveSlotLevels[slot];
-    const canAlloc = priUsed < budget.maxPrimaryPoints && curPts < 20;
+    const canAlloc = priUsed < budget.maxPrimaryPoints && curPts < V4_POINT_BUDGET.slotCaps[slot];
     const beforeMult = curEff > 0 ? skillLevelGrowthMultiplierV4(curEff) : 0;
     const afterMult = canAlloc ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, curEff + 1)) : beforeMult;
     return {
@@ -173,20 +173,25 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4): PlusOneMarginal
   });
 }
 
-function computeSecondaryPlusOneRows(build: CharacterBuildSpecV4): PlusOneMarginalRowViewV4[] {
+function computeSecondaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: SoftSkillBonusesV4): PlusOneMarginalRowViewV4[] {
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
   const secUsed = build.secondaryPoints.r + build.secondaryPoints.t + build.secondaryPoints.inh + build.secondaryPoints.k;
   const canSec = secUsed < budget.maxSecondaryPoints && build.secondary.kind !== 'none';
   const sp = build.secondaryPoints;
+  const pools = evaluateSkillPoolsV4(build, softSkills);
 
-  const rBefore = sp.r * 2.5;
-  const rAfter = canSec && sp.r < 15 ? (sp.r + 1) * 2.5 : rBefore;
+  const rBefore = pools.effectiveSecondaryColumns.r * 2.5;
+  const rAfter = canSec && sp.r < 15 ? (pools.effectiveSecondaryColumns.r + 1) * 2.5 : rBefore;
   const tBefore = (Math.min(15, sp.t) / 15) * 60;
   const tAfter = canSec && sp.t < 15 ? (Math.min(15, sp.t + 1) / 15) * 60 : tBefore;
-  const inhBefore = sp.inh > 0 ? skillLevelGrowthMultiplierV4(sp.inh) : 0;
-  const inhAfter = canSec && sp.inh < 15 ? skillLevelGrowthMultiplierV4(sp.inh + 1) : inhBefore;
-  const kBefore = sp.k * 6.0;
-  const kAfter = canSec && sp.k < 10 ? (sp.k + 1) * 6.0 : kBefore;
+  const curEffInh = sp.inh > 0 ? pools.effectiveInheritanceLevel : 0;
+  const nextPools = canSec && sp.inh < 15
+    ? evaluateSkillPoolsV4({ ...build, secondaryPoints: { ...sp, inh: sp.inh + 1 } }, softSkills)
+    : pools;
+  const inhBefore = curEffInh > 0 ? skillLevelGrowthMultiplierV4(curEffInh) : 0;
+  const inhAfter = canSec && sp.inh < 15 ? skillLevelGrowthMultiplierV4(nextPools.effectiveInheritanceLevel) : inhBefore;
+  const kBefore = pools.effectiveSecondaryColumns.k * 6.0;
+  const kAfter = canSec && sp.k < 10 ? (pools.effectiveSecondaryColumns.k + 1) * 6.0 : kBefore;
 
   return [
     {
@@ -223,6 +228,7 @@ export function evaluateV4BuildPreviewPanel(params: {
   const compiled = compileBuildV4(params.compileInput);
   const slot = params.previewSlot ?? 'P';
   const build = params.compileInput.build;
+  const softSkills = params.compileInput.softSkills;
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === build.primaryMasteryId);
   const activeBaseKind: BaseKindV4 = pm ? pm.slots[slot].components[0].baseKind : 'W';
 
@@ -242,7 +248,7 @@ export function evaluateV4BuildPreviewPanel(params: {
     activePreviewSlot: slot,
     conversionLedgerRows: buildConversionRowsForSlot(compiled, slot),
     triggerLossRows: buildTriggerLossRows(params.triggerCounters ?? []),
-    plusOneMarginalRows: [...computePrimaryPlusOneRows(build), ...computeSecondaryPlusOneRows(build)],
+    plusOneMarginalRows: [...computePrimaryPlusOneRows(build, softSkills), ...computeSecondaryPlusOneRows(build, softSkills)],
     townRespecModal: {
       allowedInCurrentZone: inTown,
       currentRev: params.currentRev ?? 0,

@@ -9,7 +9,7 @@ import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -66,15 +66,17 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     action: ActiveActionInstanceV4,
     target: SimEnemyEntityV4,
   ): void {
-    if (action.slot === 'T' && action.targetId === target.id) world.hero.pos = { x: target.x, y: target.y };
-    if (action.slot === 'P') {
+    const isPrimaryHit = !action.targetId || action.targetId === target.id;
+    if (action.slot === 'T' && isPrimaryHit) world.hero.pos = { x: target.x, y: target.y };
+    if (action.slot === 'P' && isPrimaryHit) {
       world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
     } else if (action.slot === 'Q' && (pools.activeBranch === 'R' || pools.awakeningUnlocked)) {
-      // Single bounded aftershock (does NOT generate Rage or re-trigger startup bonuses)
       target.sunderedArmor = true;
-      const rawAftershock = (24 + world.hero.weaponMainPhys * 0.52 + pools.effectiveSlotLevels.Q * 5 + 2.2 * world.build.level) * (1 + pools.effectiveSlotLevels.U * 0.025);
-      const effAftershock = resolveSubEntityDamageAgainstEnemyV4(world, target, rawAftershock, 'phys', world.hero.sourcePenetration, true);
-      target.life = Math.max(0, target.life - effAftershock);
+      if (isPrimaryHit) {
+        const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
+        const rawAftershock = (24 + world.hero.weaponMainPhys * 0.52 + pools.effectiveSlotLevels.Q * 5 + 2.2 * world.build.level) * physInc * (1 + pools.effectiveSlotLevels.U * 0.025);
+        applyConvertedSecondaryDamageV43(world, target, rawAftershock, 'phys', world.hero.sourcePenetration);
+      }
     }
   },
 };

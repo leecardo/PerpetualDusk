@@ -203,12 +203,16 @@ function buildSlotConversionPreviews(
     previewVec[elemIdx] = 100;
     const ledger = resolveThreeStageConversionV4(previewVec, allEdges);
     out[s] = ledger;
-    if (ledger.wastedByStage.stage2.some((w) => w > 0) || ledger.wastedByStage.stage1.some((w) => w > 0)) {
+    if (
+      ledger.wastedByStage.stage1.some((w) => w > 0) ||
+      ledger.wastedByStage.stage2.some((w) => w > 0) ||
+      ledger.wastedByStage.stage3.some((w) => w > 0)
+    ) {
       diagnostics.push({
         severity: 'warning',
         slotOrField: `conversion.${s}`,
         code: 'CONVERSION_RATIO_OVER_100_SCALED',
-        remediation: `槽位 ${s} 同阶段转伤配置超过 100%，已按比例折算并存在溢出浪费额度`,
+        remediation: `槽位 ${s} 同源转伤总和超过 100%，已按阶段比例截断并存在溢出浪费额度`,
       });
     }
   }

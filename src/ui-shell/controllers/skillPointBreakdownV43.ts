@@ -268,7 +268,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
       }
       if (slot === 'T') {
         return br === 'R'
-          ? `荆棘盾反 ${r0((45 + Math.min(180, ctx.armor * 0.22) + 6 * lv) * A)} 物伤`
+          ? `荆棘盾反 ${r0((45 + ctx.shieldScalar * 0.85 + Math.min(180, ctx.armor * 0.22) + 6 * lv) * A)} 物伤(范围75%溅射)`
           : '举盾防护姿态（左/默认固定效果，右分支转为荆棘盾反）';
       }
       return `格挡加成后保底 ${p1(Math.min(0.75, 0.43 + 0.01 * lv))} · 光环倍率 ${p1(1.12 + 0.026 * lv)}`;
@@ -383,7 +383,6 @@ function classifySlotAllocationV43(masteryId: MasteryIdV4, slot: PrimarySlotIdV4
     }
     return { badge: '▲副加协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+5.5%起手基准倍率，且每满5/10/15硬点给主攻+3%/6%/9%协同增伤。' };
   }
-  // slot === 'T'
   if (masteryId === '1A') {
     return { badge: '◆6级阈值', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '有效6级起感电由2层升为3层，凑到6级性价比最高。' };
   }
@@ -397,7 +396,7 @@ function classifySlotAllocationV43(masteryId: MasteryIdV4, slot: PrimarySlotIdV4
     return { badge: '▲按需/12点', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级多回14点亡灵生命；满12硬点额外解锁主动骸骨献祭爆发。' };
   }
   if (masteryId === '5B' && branch === 'R') {
-    return { badge: '▲右系副加', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '右分支下每级+6荆棘盾反基础物伤并吃光环放大。' };
+    return { badge: '▲右系副加', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '右分支下融合盾击底伤×85%+每级+6荆棘盾反基础物伤并吃光环放大。' };
   }
   if (masteryId === '6A' && branch !== 'R') {
     return { badge: '◆偶数级+弹', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每2级有效等级为哨卫多装填1发弹药（2/4/6…级生效）。' };

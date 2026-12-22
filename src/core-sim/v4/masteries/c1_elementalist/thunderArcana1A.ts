@@ -17,9 +17,12 @@ import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../ru
 export const MAX_SHOCK_STACKS_1A = 5;
 export const SHOCK_VULN_PER_STACK_1A = 0.06;
 
-function computeMerged1AManaShieldRatioV43(world: SimBattleWorldV4, effU: number): number {
-  const gearMs = world.hero.gearManaShieldRatio ?? 0;
-  const merged = Math.min(0.75, Math.max(gearMs, 0.38 + effU * 0.015) + Math.min(0.20, gearMs * 0.5));
+export function computeSkill1AManaShieldTargetV43(gearMs: number, effU: number): number {
+  return Math.min(0.75, Math.max(gearMs, 0.38 + effU * 0.015) + Math.min(0.20, gearMs * 0.5));
+}
+
+export function computeMerged1AManaShieldRatioV43(world: SimBattleWorldV4, effU: number): number {
+  const merged = computeSkill1AManaShieldTargetV43(world.hero.gearManaShieldRatio ?? 0, effU);
   return Math.min(0.75, Math.max(world.hero.manaShieldRatio, merged));
 }
 

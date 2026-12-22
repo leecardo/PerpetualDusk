@@ -204,15 +204,10 @@ export function applyCasterToPhysOnSpellEffectiveHitV43(
   if ((baseKind !== 'S' && !tags.includes('spell')) || postResByElement[0] <= 0 || target.life <= 0) return;
   const edges = [...(w.hero.stage2Conversions ?? []), ...(w.hero.stage3Conversions ?? [])];
   if (edges.length === 0) return;
-  let physConvRatio = 0;
-  for (const edge of edges) {
-    if (edge.to === 'phys' && edge.ratio > 0) physConvRatio = Math.max(physConvRatio, edge.ratio);
-  }
   const s3Phys = (w.hero.stage3Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? Math.max(m, e.ratio) : m), 0);
   const s2Phys = (w.hero.stage2Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? Math.max(m, e.ratio) : m), 0);
-  const totalPhysRatio = Math.min(1, s2Phys + s3Phys);
-  if (totalPhysRatio <= 0) return;
-  const clampedRatio = totalPhysRatio;
+  const clampedRatio = Math.min(1, s2Phys + s3Phys);
+  if (clampedRatio <= 0) return;
   const secMastery = w.build.secondary.secondaryMasteryId;
 
   if (secMastery === '4C' && (slot === 'Q' || slot === 'P')) {
@@ -269,7 +264,7 @@ export function resolveConvertedPersistentPulseDamageV43(
     if (i === 0 && i !== baseIdx && w.build.secondary.secondaryMasteryId === '4C') {
       enemy.sunderedArmor = true;
     }
-    totalDmg += resolveSubEntityDamageAgainstEnemyV4(
+    const mitPart = resolveSubEntityDamageAgainstEnemyV4(
       w,
       enemy,
       part * elemIncMult * physVulnMult,
@@ -277,6 +272,10 @@ export function resolveConvertedPersistentPulseDamageV43(
       ownPen ?? w.hero.sourcePenetration,
       inheritsHeroSunder,
     );
+    if (inheritsHeroSunder && i === 2 && baseIdx !== 2 && mitPart > 0) {
+      accumulateChill(w, enemy, mitPart);
+    }
+    totalDmg += mitPart;
   }
   return totalDmg;
 }
