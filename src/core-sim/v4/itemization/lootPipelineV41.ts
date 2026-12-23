@@ -26,7 +26,7 @@ import {
   type UnifiedEndgameCatalogEntryV41,
 } from './catalogUniquesAndSetsV41.js';
 
-export const UNIQUE_SOFT_PITY_CAP_V41 = 400 as const;
+export const UNIQUE_SOFT_PITY_CAP_V41 = 800 as const;
 
 export type M1SeedCatalogEntryV41 = UnifiedEndgameCatalogEntryV41;
 export const V41_M1_CATALOG_ITEMS: readonly UnifiedEndgameCatalogEntryV41[] = ALL_144_ENDGAME_CATALOG_ITEMS_V41;
@@ -451,38 +451,35 @@ export function rollExpeditionLootV41(params: {
   const rank = DIFF_RANK[params.difficulty];
   const isBoss = params.isBossEncounter === true;
   const bias = params.lootContextV42?.specialtyBias;
-  const bossBoost = isBoss ? 2.2 : 1.0;
-  const earlyScale = alvl < 9 ? 0 : rank === 1 ? (alvl < 16 ? 0.35 : alvl < 26 ? 0.65 : 1.0) : 1.0;
+  const earlyScale = alvl < 9 ? 0 : rank === 1 ? (alvl < 16 ? 0.35 : alvl < 26 ? 0.65 : 0.9) : 1.0;
   const rawUMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
-  const isWaypointTrashWave = params.lootContextV42?.sourceKind === 'waypoint' && !isBoss;
-  const effUniqueZoneMult = isWaypointTrashWave && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.15 : rawUMult;
-  const effSetZoneMult = isWaypointTrashWave && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.35 : rawUMult;
-  const uniqueBossAndZoneMult = Math.min(3.4, (isBoss ? 1.9 : 1.0) * effUniqueZoneMult);
-  const rawUniqueChance = (rank === 4 ? 0.0125 : rank === 3 ? 0.0085 : rank === 2 ? 0.0055 : 0.0035) * earlyScale * uniqueBossAndZoneMult;
-  const rawSetOrMiSpan = (rank >= 3 ? 0.013 : rank === 2 ? 0.0085 : 0.0045) * earlyScale * bossBoost * effSetZoneMult;
+  const srcKind = params.lootContextV42?.sourceKind;
+  const isWpTrash = srcKind === 'waypoint' && !isBoss;
+  const expBossScale = isBoss && srcKind === 'expedition' ? 0.36 : 1.0;
+  const effUniqueZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.15 : rawUMult;
+  const effSetZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.18 : rawUMult;
+  const uBossZoneMult = Math.min(3.2, (isBoss ? 1.85 : 1.0) * effUniqueZoneMult) * expBossScale;
+  const sBossZoneMult = Math.min(3.2, (isBoss ? 1.70 : 1.0) * effSetZoneMult) * expBossScale;
+  const rawUniqueChance = (rank === 4 ? 0.0055 : rank === 3 ? 0.0038 : rank === 2 ? 0.0025 : 0.0016) * earlyScale * uBossZoneMult;
+  const rawSetOrMiSpan = (rank === 4 ? 0.0055 : rank === 3 ? 0.0042 : rank === 2 ? 0.0028 : 0.0015) * earlyScale * sBossZoneMult;
   const capScale = rawUniqueChance + rawSetOrMiSpan > 0.85 ? 0.85 / (rawUniqueChance + rawSetOrMiSpan) : 1;
   const baseUniqueChance = rawUniqueChance * capScale;
   const setOrMiSpan = rawSetOrMiSpan * capScale;
   const maxBaseReq = Math.max(1, alvl + 2);
-
   const eligibleUniques = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
     (c) => c.rarity === 'unique' && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
   );
   const eligibleSetsOrMis = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
-    (c) =>
-      c.rarity !== 'unique' &&
-      (isBoss || c.rarity !== 'monster_infrequent') &&
-      isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
+    (c) => c.rarity !== 'unique' && (isBoss || c.rarity !== 'monster_infrequent') && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
   );
-
   const pityTriggered = eligibleUniques.length > 0 && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
-  // Scale quality odds, not drop count. Zero MF preserves the original draw and RNG stream.
   const mf = Math.max(0, Math.min(500, params.magicFind ?? 0));
   const sample = pull();
   const qSample = sample / (1 + (1 - sample) * mf / (200 + mf));
-  const uSample = sample / (1 + (1 - sample) * (mf * 0.92) / (180 + mf));
+  const sSample = sample / (1 + (1 - sample) * (mf * 0.85) / (210 + mf));
+  const uSample = sample / (1 + (1 - sample) * (mf * 0.90) / (190 + mf));
   const hitUnique = eligibleUniques.length > 0 && (pityTriggered || uSample < baseUniqueChance);
-  const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && qSample < baseUniqueChance + setOrMiSpan;
+  const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && sSample < baseUniqueChance + setOrMiSpan;
   const discoveredSet = new Set(params.grail.discoveredCatalogIds);
 
   let rarity: ItemRarityV41;

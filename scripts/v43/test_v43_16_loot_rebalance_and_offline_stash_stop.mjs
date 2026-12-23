@@ -4,7 +4,7 @@
  * Verifies:
  *  1. 4-Affix Rare drop reduction & elite-only auto-salvage protection (3xT1, 2xT1+2xT2, +skills, ★T0).
  *  2. Non-catalog base slot normalization: Hand 38% (26% Weapon + 12% Offhand/Shield) / Armor 44% / Jewelry 18%.
- *  3. Hardcore Unique rarity: UNIQUE_SOFT_PITY_CAP_V41 === 400, Hell Boss Waypoint ~12-15 min/Unique (-70%),
+ *  3. Hardcore Unique rarity: UNIQUE_SOFT_PITY_CAP_V41 === 800, Hell Boss Waypoint ~12-15 min/Unique (-70%),
  *     W1-4 trash uniqueSetMult leak closed, and chase-tier Unique weighting (0.45x).
  *  4. Offline 500-item stash-full terminal seal: 24h offline return stopping at 500/500 seals the session so
  *     salvaging 400 items NEVER triggers background offline refills on kickPendingOfflineIfIdleV43.
@@ -141,7 +141,7 @@ function verifyEliteFourAffixSalvageGuard(api) {
 }
 
 function verifyHardcoreUniqueRarityAndBossWaypointCadence(api) {
-  assert.equal(api.UNIQUE_SOFT_PITY_CAP_V41, 400, 'UNIQUE_SOFT_PITY_CAP_V41 must be 400');
+  assert.equal(api.UNIQUE_SOFT_PITY_CAP_V41, 800, 'UNIQUE_SOFT_PITY_CAP_V41 must be 800');
   const meph = api.WAYPOINT_HUNT_ZONES_V42.find((z) => z.id === 'wp_a3_mephisto');
   assert.ok(meph?.specialtyBias?.uniqueSetMult >= 2.0);
 
@@ -199,7 +199,7 @@ function verifyHardcoreUniqueRarityAndBossWaypointCadence(api) {
   const chasePerEntry = chaseHits / Math.max(1, chasePoolCount);
   const stdPerEntry = stdHits / Math.max(1, stdPoolCount);
 
-  assert.ok(uniquesPerHour >= 3.5 && uniquesPerHour <= 5.6, `Expected ~4.0-5.0 Uniques/hr (12-15 min/Unique), got ${uniquesPerHour.toFixed(2)}/hr (${minPerUnique.toFixed(1)} min/Unique)`);
+  assert.ok(uniquesPerHour >= 1.3 && uniquesPerHour <= 2.9, `Expected ~1.6-2.4 Uniques/hr (~25-37 min/Unique), got ${uniquesPerHour.toFixed(2)}/hr (${minPerUnique.toFixed(1)} min/Unique)`);
   assert.ok(trashRate < bossRate * 0.45, `W1-4 trash unique rate (${(trashRate * 100).toFixed(2)}%) must be <0.45x Boss rate (${(bossRate * 100).toFixed(2)}%)`);
   assert.ok(chasePerEntry < stdPerEntry * 0.65, `Chase Uniques per-item rate (${chasePerEntry.toFixed(1)}) must be <0.65x standard (${stdPerEntry.toFixed(1)})`);
 }

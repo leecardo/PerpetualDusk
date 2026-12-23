@@ -36,8 +36,8 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
 
         {/* ==================== V4.4-M04 桌面 ~70% (8/12) 战场主舞台 + ~30% (4/12) 当前远征态势卡 ==================== */}
         <div id="v44BattleDesktopSplitGrid" className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          {/* 左 ~70% 主舞台列：战斗画布、首领免疫诊断、固定全槽位 HUD 与定高近期战利品条 */}
-          <div className="lg:col-span-8 space-y-2.5 min-w-0">
+          {/* 左 ~70% 主舞台列：战斗画布、首领免疫诊断、固定全槽位 HUD 与定高近期战利品条（纯文字模式自动将实战详情卡内嵌于此列消除左侧空白） */}
+          <div id="v44BattleLeftStageCol" className="lg:col-span-8 space-y-2.5 min-w-0">
             <div id="visualStageWrapper" className="d2-card bg-[#15110E] border border-[#403427] p-3 space-y-2.5">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#403427]/70 pb-2">
                 <div className="min-w-0 space-y-0.5">
@@ -464,7 +464,8 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           </aside>
         </div>
 
-        {/* 详情、三维实战分账与只读离线战报（展开时横跨 12 栏完整宽度，纯文字模式自动展开） */}
+        {/* 详情、三维实战分账与只读离线战报（图像模式展开时横跨底部 12 栏，纯文字模式自动移入左侧 8 栏主列紧接近期战利品下方） */}
+        <div id="v44BattleBottomDetailsHost">
         <div id="battleDetailsDrawer" className="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
           <div id="mobBattleDetailSubTabBar" className="grid grid-cols-3 gap-1.5 md:hidden">
             <button type="button" data-mob-bdet-tab="allies" className="min-h-[38px] ruin-btn-ember py-1.5 text-xs font-semibold">
@@ -517,6 +518,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               ></div>
             </div>
           </div>
+        </div>
         </div>
       </section>
     </Fragment>

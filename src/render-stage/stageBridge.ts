@@ -380,6 +380,16 @@ export const RealStageBridge: any = {
     if (forceAct != null) return String(forceAct);
     const bank = is8Bit ? this.nanoBananaRaw.fc8_stages : this.nanoBananaRaw.hd2d_stages;
     const curr = Game.mapNodes?.[Game.currentNodeIndex || 0];
+    if (
+      is8Bit &&
+      !Stage7Runtime.activeSpecialEncounter?.stageKey &&
+      curr?.nodeId &&
+      typeof curr?.stageKey === 'string' &&
+      curr.stageKey.startsWith('stage_a')
+    ) {
+      const actKey = String(this.getActiveSceneActNum());
+      if (Object.prototype.hasOwnProperty.call(bank, actKey)) return actKey;
+    }
     for (const key of [Stage7Runtime.activeSpecialEncounter?.stageKey, curr?.stageKey]) {
       if (typeof key === 'string' && Object.prototype.hasOwnProperty.call(bank, key)) return key;
     }
@@ -1388,6 +1398,15 @@ export const RealStageBridge: any = {
     // v52：纯文字哥特态进入征战界面自动展开【先驱帧状态 + 随从卡 + 怪物词缀抗性 + 战斗日志】；8-Bit/HD-2D 恢复默认清爽折叠态
     const bDrawer = document.getElementById('battleDetailsDrawer');
     const bToggleBtn = document.getElementById('btnToggleBattleDetailsDrawer');
+    const leftStageCol = document.getElementById('v44BattleLeftStageCol');
+    const bottomDetailsHost = document.getElementById('v44BattleBottomDetailsHost');
+    const desiredDetailsHost = isPureText ? leftStageCol : bottomDetailsHost;
+    if (bDrawer && desiredDetailsHost && bDrawer.parentNode !== desiredDetailsHost) {
+      if (bDrawer.parentNode && typeof bDrawer.parentNode.removeChild === 'function') {
+        bDrawer.parentNode.removeChild(bDrawer);
+      }
+      desiredDetailsHost.appendChild(bDrawer);
+    }
     const shouldOpenDetails = isPureText ? true : Boolean(this._manualBattleDrawerOpen);
     if (bDrawer) bDrawer.classList.toggle('hidden', !shouldOpenDetails);
     if (bToggleBtn) {
@@ -1476,9 +1495,13 @@ export const RealStageBridge: any = {
 
   getEffectiveStageDpr(): number {
     if (typeof window === 'undefined') return 1;
+    const rawDpr = Math.max(1, window.devicePixelRatio || 1);
+    if (this.tier === 'fc_8bit') {
+      return Math.min(2, Math.max(1, Math.round(rawDpr)));
+    }
     const isMobileOrTouch = window.innerWidth < 768 || (typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     const maxDpr = isMobileOrTouch ? 1.75 : 2.5;
-    return Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
+    return Math.min(maxDpr, rawDpr);
   },
 
   resizeCanvas() {

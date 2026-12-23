@@ -129,7 +129,7 @@ function assertScenarioMfCurve(sc, rawBaseline, byMf) {
   assert.ok(r500.setOrMi > r0.setOrMi && r150.setOrMi > r0.setOrMi, `${sc.id} set+MI lift 0 < 150, 500`);
   assert.ok((r150.highTierRate - r0.highTierRate) > (r500.highTierRate - r300.highTierRate), `${sc.id} high-tier diminishing returns`);
   assert.ok((r150.rarePlusRate - r0.rarePlusRate) > (r500.rarePlusRate - r300.rarePlusRate), `${sc.id} rare+ diminishing returns`);
-  assert.ok(r0.uniqueCi.pct > 0.2 && r500.uniqueCi.pct < 12, `${sc.id} unique rate healthy band: ${r0.uniqueCi.pct}%..${r500.uniqueCi.pct}%`);
+  assert.ok(r0.uniqueCi.pct > 0.08 && r500.uniqueCi.pct < 12, `${sc.id} unique rate healthy band: ${r0.uniqueCi.pct}%..${r500.uniqueCi.pct}%`);
 }
 
 function runMfGradientSuite(seedBase, includeCrn = true) {

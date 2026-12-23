@@ -288,6 +288,16 @@ html[data-ui-theme="fc_8bit"] button:active {
 html[data-ui-theme="fc_8bit"] #hd2dVignetteOverlay {
   display: none !important;
 }
+html[data-ui-theme="fc_8bit"] canvas,
+html[data-ui-theme="fc_8bit"] img {
+  image-rendering: pixelated !important;
+  image-rendering: crisp-edges !important;
+}
+@media (min-width: 768px) {
+  html[data-ui-theme="fc_8bit"] #stageRenderCanvas {
+    height: 272px !important;
+  }
+}
 
 /* ---------------- 主题 3：八方风 HD-2D 羊皮纸剧场 (hd2d_diorama) ----------------
    标题：Cormorant Garamond + 霞鹜文楷 Bold | 正文：思源宋体 SemiBold 暖白羊皮纸底
