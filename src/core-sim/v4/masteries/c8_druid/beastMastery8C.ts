@@ -1,16 +1,17 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · 8C 野兽统御 (Beast Mastery)
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · 8C 野兽统御 (Beast Mastery)
  * - Cannot go lone-druid; requires zero melee/morph from master
  * - Branch L ('8c_L_same_species_pack'): Same-species Wolf Pack (3+ wolves, species cap 6/3/3/2)
  * - Branch R ('8c_R_multi_species_symbiosis'): Multi-species Wolf(2) + Bear(3) + Raven(1) (+ Vine(1)) symbiosis
+ * - P ('8c_hunter_mark'): Scaled focus multiplier `1 + min(0.30, 0.18 + 0.005 * (effLv - 1))` (`18%..30%`) + P <-> Q 5/10/15 synergy
  * - Downed beasts stay DOWNED_IN_PLACE occupying summonCap; T ('8c_nature_revive') accelerates revival
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
-import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { computeHunterMarkFocusMultV44, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
-import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { ensure8CPackRosterV43 } from '../../runtime/summonSyncV43.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -60,7 +61,10 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'P') {
-      if (target) target.markedPrey = true;
+      if (target) {
+        target.markedPrey = true;
+        target.hunterMarkMult = computeHunterMarkFocusMultV44(pools.effectiveSlotLevels.P);
+      }
       return draft;
     }
 
@@ -74,18 +78,33 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const unitMult = world.hero.unitDamageMult || 1;
       const baseRoute = 1.35 * pools.pqCrossSynergyMult.Q;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || baseRoute) / baseRoute);
+      const markMult = target.markedPrey
+        ? (target.hunterMarkMult ?? computeHunterMarkFocusMultV44(pools.effectiveSlotLevels.P))
+        : 1.0;
 
       if (pools.activeBranch === 'R' && distinctSpecies >= 3) {
         world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(18 * uBoost));
       }
       let stampedeSum = 0;
       for (const b of activeBeasts) {
-        stampedeSum += b.attackScalar * unitMult * routeScale * symbiosisMult * packMult * awkMult * uBoost * (target.markedPrey ? 1.18 : 1.0);
+        stampedeSum += b.attackScalar * unitMult * routeScale * symbiosisMult * packMult * awkMult * uBoost * markMult;
         b.nextActionFrame = Math.min(b.nextActionFrame, world.frame + 3);
       }
       applySecondaryDamageV4(world, target, stampedeSum, 'phys', world.hero.sourcePenetration);
       return 'handled_instant';
     }
     return draft;
+  },
+
+  onEffectiveSegmentHit(
+    _world: SimBattleWorldV4,
+    pools: EvaluatedSkillPoolsV4,
+    action: ActiveActionInstanceV4,
+    target: SimEnemyEntityV4,
+  ): void {
+    if (action.slot === 'P') {
+      target.markedPrey = true;
+      target.hunterMarkMult = computeHunterMarkFocusMultV44(pools.effectiveSlotLevels.P);
+    }
   },
 };

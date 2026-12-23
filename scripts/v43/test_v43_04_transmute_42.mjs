@@ -138,8 +138,8 @@ function verifyCdrAndChargeRetainChannelsV43(api) {
   const wMaxCdr = mkCdrWorld(15);
   api.stepFrameV4(wNoCdr, { choose: () => ({ slot: 'T', multiplier: 1 }) });
   api.stepFrameV4(wMaxCdr, { choose: () => ({ slot: 'T', multiplier: 1 }) });
-  assert.equal(wNoCdr.cooldownEndFrames['1a_lightning_rod'] - wNoCdr.frame, 150);
-  assert.equal(wMaxCdr.cooldownEndFrames['1a_lightning_rod'] - wMaxCdr.frame, 120, '20% CDR must reduce 150F cooldown to 120F');
+  assert.equal(wNoCdr.cooldownEndFrames['1a_lightning_rod'] - wNoCdr.frame, 125);
+  assert.equal(wMaxCdr.cooldownEndFrames['1a_lightning_rod'] - wMaxCdr.frame, 100, '20% CDR must reduce T=10 125F cooldown to 100F');
 
   // 2) 6b_t_ias_retain: verified on both 6B Phoenix Kick AND cross-class 7A + 6B aim_spend (<=85% cap + >=1 charge consumed)
   const runPhoenixRetain = (pts) => {

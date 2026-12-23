@@ -14,6 +14,7 @@ import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { resolveNativeTSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
@@ -93,7 +94,7 @@ function classifySingleReadySlotNonCastReasonV44(
   const tags = tReplacement ? tReplacement.tags : sk.components[0]?.tags ?? [];
 
   // 1. Mana / tactical reserve floor / low-life blood-pay safety stop
-  const manaCost = tReplacement ? tReplacement.manaCost : sk.manaCost;
+  const manaCost = tReplacement ? tReplacement.manaCost : (slot === 'T' ? resolveNativeTSlotManaCostV44(w, sk, pools) : sk.manaCost);
   const floor = slot === 'P' ? 0 : Math.max(w.hero.manaTacticalFloor, w.tacticsPolicy?.manaReserveFloor ?? 0);
   const lifeRatio = w.hero.life / Math.max(1, w.hero.maxLife);
   const lifeStop = (sk.lifeCost ?? 0) > 0 && (w.tacticsPolicy?.enableLowLifePayStop ?? true) &&

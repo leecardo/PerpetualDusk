@@ -1,7 +1,8 @@
 /**
- * PerpetualDusk V4 · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
  * Strictly records 5 termination reasons: natural_expiry | active_lossy_detonate |
  * reposition | cap_eviction | system_cleanup.
+ * Supports bounded next-N boosted pulses (`boostedPulsesRemaining` / `boostedPulseMult`) without resetting `nextTickFrame`.
  */
 
 import type { ElementV4, PersistentTerminationReasonV4, Vec6 } from '../contracts/index.js';
@@ -34,6 +35,8 @@ export interface PersistentObjectInstanceV4 {
   readonly sourcePenetration?: Vec6;
   readonly radius: number;
   remainingCharges: number | null;
+  boostedPulsesRemaining?: number;
+  boostedPulseMult?: number;
   terminationReason: PersistentTerminationReasonV4 | null;
 }
 

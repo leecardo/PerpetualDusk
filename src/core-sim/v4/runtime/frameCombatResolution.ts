@@ -1,17 +1,20 @@
 /**
- * PerpetualDusk V4 · Frame Combat Resolution Helpers
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Frame Combat Resolution Helpers
  * Direct hit 12-step execution, AoE splash, and projectile 12-step hit pipeline.
  * Sub-entity mitigation, ailments, defense reactions, and trigger draining re-exported from frameAilmentAndDefenseV43.
  */
 
 import {
+  ELEMENT_INDEX_V4,
   V4_ELEMENTS,
   type BaseKindV4,
   type CombatEventV4,
+  type ElementV4,
   type Vec6,
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { resolveEnemyTacticalVulnV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { resolveDirectHit12StepsV4, type IncModifierV4, type MoreModifierV4 } from '../math/damagePipeline.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
@@ -97,11 +100,18 @@ function applyKernelAttackHitSustainV43(
   return true;
 }
 
-function hitPenetration(w: SimBattleWorldV4, enemy: SimEnemyEntityV4): Vec6 | undefined {
+function hitPenetration(
+  w: SimBattleWorldV4,
+  enemy: SimEnemyEntityV4,
+  bonusPen?: number,
+  bonusElem?: ElementV4,
+): Vec6 | undefined {
   const pen = w.hero.sourcePenetration;
-  const strip = enemy.hostResistStrip;
-  if (!strip) return pen;
-  const add = (i: number) => (pen?.[i] ?? 0) + strip;
+  const strip = enemy.hostResistStrip ?? 0;
+  const bPen = bonusPen && bonusPen > 0 && bonusElem ? bonusPen : 0;
+  if (!strip && !bPen) return pen;
+  const bIdx = bonusElem ? ELEMENT_INDEX_V4[bonusElem] : -1;
+  const add = (i: number) => (pen?.[i] ?? 0) + strip + (i === bIdx ? bPen : 0);
   return [add(0), add(1), add(2), add(3), add(4), add(5)];
 }
 
@@ -154,6 +164,7 @@ export function executeSingleHitAgainstEnemyV4(
 ): boolean {
   const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
   const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
+  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
   const mods = buildDirectHitModsForWorldV4(w);
   const effSegWeight = act.segmentWeight * segmentWeightScale;
 
@@ -175,12 +186,12 @@ export function executeSingleHitAgainstEnemyV4(
     rngStreams: w.rng,
     sunderAuthorized: w.hero.sunderAuthorized,
     critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
-    sourcePenetration: hitPenetration(w, enemy),
+    sourcePenetration: hitPenetration(w, enemy, act.bonusElementPenetration, act.bonusPenetrationElement),
     attackLeechRate: w.hero.attackLeechRate,
     lifeOnHitFlat: w.hero.lifeOnHitFlat,
     target: {
       isMonster: true, resistances: enemy.resistances,
-      vulnerabilityByElement: [sunderPhysVuln, 0, 0, shockVuln, 0, 0],
+      vulnerabilityByElement: [sunderPhysVuln, plagueVuln, 0, shockVuln, plagueVuln, arcaneVuln],
       currentShield: 0, currentMana: 0, currentLife: enemy.life,
     },
   });
@@ -252,9 +263,10 @@ export function resolveProjectileHitsV4(
     const effectiveSkillLevel = ph.effectiveSkillLevel ?? pools.effectiveSlotLevels[slot];
     const effectiveness = ph.effectiveness ?? 1.0;
     const segmentWeight = ph.segmentWeight ?? 1.0;
-    const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus);
+    const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus) * (1 + (ph.extraSingleEnemyRefractBonus ?? 0));
     const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
     const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
+    const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
 
     const hit = resolveDirectHit12StepsV4({
       frame: w.frame,
@@ -278,7 +290,7 @@ export function resolveProjectileHitsV4(
       lifeOnHitFlat: w.hero.lifeOnHitFlat,
       target: {
         isMonster: true, resistances: enemy.resistances,
-        vulnerabilityByElement: [sunderPhysVuln, 0, 0, shockVuln, 0, 0],
+        vulnerabilityByElement: [sunderPhysVuln, plagueVuln, 0, shockVuln, plagueVuln, arcaneVuln],
         currentShield: 0, currentMana: 0, currentLife: enemy.life,
       },
     });

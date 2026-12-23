@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Serializable Battle World State & Factory (Supports all 18 Primary Masteries)
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Serializable Battle World State & Factory (Supports all 18 Primary Masteries)
  */
 
 import type {
@@ -39,8 +39,14 @@ export interface SimEnemyEntityV4 {
   chillProgress?: number;
   chilledUntil?: number;
   shockStacks?: number;
+  shockExpireFrame?: number;
   markedPrey?: boolean;
+  hunterMarkMult?: number;
   sunderedArmor?: boolean;
+  plagueVulnPct?: number;
+  plagueVulnEndFrame?: number;
+  arcaneVulnPct?: number;
+  arcaneVulnEndFrame?: number;
   readonly attackDamage?: number;
   readonly attackIntervalFrames?: number;
   nextAttackFrame?: number;
@@ -62,6 +68,8 @@ export interface SimBattleWorldV4 {
     maxMana: number;
     reservedMana: number;
     shield: number;
+    tacticalShieldBonus?: number;
+    tacticalShieldExpireFrame?: number;
     liveArmor: number;
     shieldBlockChance: number;
     weaponParryChance: number;
@@ -78,6 +86,15 @@ export interface SimBattleWorldV4 {
     secondaryResource: number;
     secondaryResourceMax: number;
     pendingBorrowedResourceQBoost?: number;
+    pending1ASingleRefractQuota?: number;
+    pending1BPhasePenetration?: number;
+    pending1BPhaseTargetElem?: ElementV4;
+    pending1BSubSegmentBoost?: number;
+    temp1BFireColdResEndFrame?: number;
+    free2ARecruitBoneUntilFrame?: number;
+    blightCatalystMult?: number;
+    blightCatalystEndFrame?: number;
+    pending2BQManaRefundRatio?: number;
     commandPerm?: number;
     summonCap: number;
     summonDamageInc?: number;

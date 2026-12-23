@@ -77,7 +77,7 @@ function checkRoute(id, branch, awake, count, {p,q,t,actions,targets,returns,sou
       assert.ok(sources.filter(s=>s==='dot').length>=2);
       assert.ok(sources.includes('secondary')); break;
     case '3A':
-      assert.equal(q.resource,right?20:95); assert.equal(t.resource,Math.max(0,q.resource-30));
+      assert.equal(q.resource,right?20:95); assert.ok(Math.abs(t.resource-Math.max(0,q.resource-Math.min(58,30+1.1*w.build.primaryPoints.T)))<1e-6);
       assert.ok(sources.includes('pulse')); break;
     case '3B':
       assert.equal(q.resource,right?0:69); assert.ok(q.shield>0); break;

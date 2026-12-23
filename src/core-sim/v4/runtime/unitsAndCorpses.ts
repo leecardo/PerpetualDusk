@@ -1,14 +1,15 @@
 /**
- * PerpetualDusk V4 · Four Entity Categories (Beast, Undead, Mercenary, Construct) & Corpses
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Four Entity Categories (Beast, Undead, Mercenary, Construct) & Corpses
  * - Beast: DOWNED_IN_PLACE at 0 HP (occupies capacity, auto-revive timer, zero corpse, non-sacrificable)
  * - Undead: destroyed at 0 HP freeing capacity (passive_death vs active_sacrifice)
  * - Mercenary: independent 1-slot companion with auto-revive
  * - Construct: independent construct capacity (6/9/12, tower <= 4, <= 2 families)
+ * - Corpses: capped at 12 active battlefield corpses (`MAX_BATTLEFIELD_CORPSES_V4 = 12`)
  */
 
 import type { CorpseKindV4, ElementV4, EntityCategoryV4, Vec6 } from '../contracts/index.js';
 
-export const MAX_BATTLEFIELD_CORPSES_V4 = 10;
+export const MAX_BATTLEFIELD_CORPSES_V4 = 12;
 export const CORPSE_LIFETIME_FRAMES_V4 = 250;
 export const DEFAULT_BEAST_REVIVE_FRAMES_V4 = 125;
 export const DEFAULT_MERC_REVIVE_FRAMES_V4 = 150;
@@ -41,6 +42,8 @@ export interface CompanionEntityV4 {
   attackScalar: number;
   readonly attackElement?: ElementV4;
   sourcePenetration?: Vec6;
+  damageReductionRatio?: number;
+  damageReductionEndFrame?: number;
   actionIntervalFrames: number;
   baseUnscaledMaxLife?: number;
   baseUnscaledAttackScalar?: number;
@@ -95,7 +98,11 @@ export function applyDamageToCompanionV4(
   if (unit.category === 'Construct' || unit.state === 'DOWNED_IN_PLACE' || damage <= 0) {
     return 'unchanged';
   }
-  unit.life = Math.max(0, unit.life - damage);
+  const dr = (unit.damageReductionEndFrame ?? 0) > frame
+    ? Math.max(0, Math.min(0.85, unit.damageReductionRatio ?? 0))
+    : 0;
+  const mitigatedDmg = damage * (1 - dr);
+  unit.life = Math.max(0, unit.life - mitigatedDmg);
   if (unit.life > 0) return 'unchanged';
 
   if (unit.category === 'Beast') {

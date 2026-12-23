@@ -1,16 +1,26 @@
 /**
- * PerpetualDusk V4 · Class 3 Astromancer Handlers: 3A 星轨运转 & 3B 引力坍缩
- * - Astral Heat [0..100]: 3A-L steady window [35..75] + T trim vs 3A-R intentional 100-heat overclock + 35F real lockout
- * - 3B-L frequent 30-heat micro-singularities vs 3B-R 90-heat full collapse + real-spend Entropy Shield
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Class 3 Astromancer Handlers: 3A 星轨运转 & 3B 引力坍缩
+ * - 3A T ('3a_thermal_trim'): Base dissipation `min(58, 30 + 1.1*(effLv-1))` (`Lv.1 = 30`);
+ *   ◆5: refunds 10% usableMaxMana; ◆10: landing in [35..75] boosts active orbits' next 3 pulses by +16% without resetting nextTickFrame;
+ *   ◆15: permitted during overheat lockout, immediately clears overheat (`T12`) with +35F base CD penalty
+ * - 3B T ('3b_gravity_well'): Pull radius `min(4.4, 3.2 + 0.04*(effLv-1))`; base heat +15 (+0.5*(effLv-1) safe heat only when pre-heat <= 75, capped <= 98);
+ *   ◆5: 2.5s (63F) slow & 8% Magic vuln (4% on Elite/Boss); ◆10: -25F CD & hitting Boss safely adds +10 heat (cap 98);
+ *   ◆15: 2.5s (63F) front-loaded Entropy Shield up to 14% maxLife scaled by current heat ratio
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
-import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+import {
+  compute3AThermalTrimBaseV44,
+  compute3BPullRadiusV44,
+  grantTimedTacticalShieldV44,
+  refundHeroManaWithLedgerV44,
+} from '../tacticalSlotMilestonesV44.js';
 
 export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '3A',
@@ -20,11 +30,15 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
+    if (world.frame < world.hero.overheatLockoutEndFrame) {
+      return (pools.tacticalMilestoneTier >= 15 && isReady('T'))
+        ? { forcedSlot: 'T', reason: '3a_emergency_overheat_break_T' }
+        : null;
+    }
     const orbits = world.persistentObjects.filter((o) => o.kind === 'orbit' && o.terminationReason === null);
     if (orbits.length < 2 && isReady('U')) {
       return { forcedSlot: 'U', reason: '3a_deploy_astral_orbit_U' };
     }
-    // Branch L keeps heat in safe steady phase [35..75] via T thermal trim
     if (pools.activeBranch !== 'R' && world.hero.secondaryResource >= 76 && isReady('T')) {
       return { forcedSlot: 'T', reason: '3a_steady_thermal_trim_T' };
     }
@@ -63,12 +77,32 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'T') {
-      world.hero.secondaryResource = Math.max(0, heat - 30 * (1 + (world.hero.combatEffects?.heatDissipationPct ?? 0) / 100));
+      const effT = Math.max(1, pools.effectiveSlotLevels.T);
+      const tier = pools.tacticalMilestoneTier;
+      if (tier >= 15 && world.frame < world.hero.overheatLockoutEndFrame) {
+        world.hero.overheatLockoutEndFrame = world.frame;
+      }
+      const baseDiss = compute3AThermalTrimBaseV44(effT);
+      world.hero.secondaryResource = Math.max(
+        0,
+        heat - baseDiss * (1 + (world.hero.combatEffects?.heatDissipationPct ?? 0) / 100),
+      );
+      if (tier >= 5) {
+        const usableMax = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
+        refundHeroManaWithLedgerV44(world, usableMax * 0.10, '3a_thermal_trim_refund');
+      }
       const activeOrbits = world.persistentObjects.filter((o) => o.kind === 'orbit' && o.terminationReason === null);
+      const landedSteady = world.hero.secondaryResource >= 35 && world.hero.secondaryResource <= 75;
       if (target && activeOrbits.length > 0) {
         repositionPersistentObjectV4(activeOrbits[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
-        if (pools.awakeningUnlocked && world.hero.secondaryResource >= 35 && world.hero.secondaryResource <= 75) {
+        if (pools.awakeningUnlocked && landedSteady) {
           applySecondaryDamageV4(world, target, (42 + 2.0 * world.build.level + magicFlat * 0.5) * magicInc, 'magic', world.hero.sourcePenetration);
+        }
+      }
+      if (tier >= 10 && landedSteady) {
+        for (const orb of activeOrbits) {
+          orb.boostedPulsesRemaining = 3;
+          orb.boostedPulseMult = 1.16;
         }
       }
       return 'handled_instant';
@@ -83,7 +117,6 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.02;
     const inSteady = heat >= 35 && heat <= 75;
     if (pools.activeBranch === 'R' && heat >= 85) {
-      // Overclock Surge: high burst + real 35F thermal lockout; 30-pt awakening empowers overclock surge too
       world.hero.secondaryResource = 20;
       world.hero.overheatLockoutEndFrame = world.frame + 35;
       const awkOverclock = pools.awakeningUnlocked ? 1.22 : 1.0;
@@ -124,15 +157,58 @@ export const GRAVITY_COLLAPSE_3B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
-    if (slot === 'P' || slot === 'T') {
-      world.hero.secondaryResource = Math.min(100, world.hero.secondaryResource + (slot === 'P' ? 28 : 15) * (1 + (world.hero.combatEffects?.heatGenEfficiencyPct ?? 0) / 100));
+    const genMult = 1 + (world.hero.combatEffects?.heatGenEfficiencyPct ?? 0) / 100;
+
+    if (slot === 'P') {
+      world.hero.secondaryResource = Math.min(100, world.hero.secondaryResource + 28 * genMult);
       return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
     }
+
+    if (slot === 'T') {
+      const effT = Math.max(1, pools.effectiveSlotLevels.T);
+      const tier = pools.tacticalMilestoneTier;
+      const pullRadius = compute3BPullRadiusV44(effT);
+      const preHeat = world.hero.secondaryResource;
+      let nextHeat = Math.min(100, preHeat + 15 * genMult);
+      if (preHeat <= 75 && effT > 1 && nextHeat < 98) {
+        nextHeat = Math.min(98, nextHeat + 0.5 * (effT - 1) * genMult);
+      }
+      world.hero.secondaryResource = nextHeat;
+
+      const tgt = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);
+      let hitBoss = false;
+      if (tgt) {
+        for (const e of world.enemies) {
+          if (e.life <= 0) continue;
+          const dist = Math.hypot(e.x - tgt.x, e.y - tgt.y);
+          if (dist > pullRadius) continue;
+          if (e.isEliteOrBoss) {
+            hitBoss = true;
+          } else if (e.id !== tgt.id) {
+            e.x = tgt.x + (e.x - tgt.x) * 0.35;
+            e.y = tgt.y + (e.y - tgt.y) * 0.35;
+          }
+          if (tier >= 5) {
+            e.chilledUntil = Math.max(e.chilledUntil ?? 0, world.frame + 63);
+            e.arcaneVulnPct = e.isEliteOrBoss ? 0.04 : 0.08;
+            e.arcaneVulnEndFrame = world.frame + 63;
+          }
+        }
+      }
+      if (tier >= 10 && hitBoss && world.hero.secondaryResource < 98) {
+        world.hero.secondaryResource = Math.min(98, world.hero.secondaryResource + 10);
+      }
+      if (tier >= 15) {
+        const heatRatio = Math.min(1, Math.max(0, world.hero.secondaryResource / 100));
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.14 * heatRatio), 63);
+      }
+      return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
+    }
+
     if (slot === 'Q') {
       const isFullR = pools.activeBranch === 'R';
       const spentHeat = isFullR ? world.hero.secondaryResource : Math.min(world.hero.secondaryResource, 30);
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - spentHeat);
-      // Entropy shield scales strictly from real spent heat + actualPaid mana (never free) + U mastery
       const shieldGain = Math.round((spentHeat * 1.4 + draft.committedStartupPaid * 1.2) * (1 + pools.effectiveSlotLevels.U * 0.04));
       world.hero.shield = Math.min(world.hero.maxLife, world.hero.shield + shieldGain);
       const tgt = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);

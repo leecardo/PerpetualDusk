@@ -1,7 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
- * Wires P <-> Q 5/10/15 hard-point cross-synergy, live persistent-field resonance pulse multipliers,
- * projectile pierce resonance, and dual-source replaced-T cooldowns/mana costs.
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
+ * Wires P <-> Q 5/10/15 hard-point cross-synergy, native T-slot 5/10/15 milestone mana/cooldowns,
+ * 3A 15-pt overheat lockout emergency break (`T12`), 8C-P scaled Hunter Mark (`18%..30%`),
+ * live persistent-field resonance pulse multipliers, projectile pierce resonance, and dual-source replaced-T cooldowns.
  */
 
 import {
@@ -18,6 +19,11 @@ import {
   evaluateWorldSecondaryPassivesV43,
   stepSecondaryFrameHooksV4,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import {
+  can3ABreakOverheatWithTacticV44,
+  resolveNativeTSlotBaseCooldownFramesV44,
+  resolveNativeTSlotManaCostV44,
+} from '../masteries/tacticalSlotMilestonesV44.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
 import {
@@ -26,7 +32,11 @@ import {
   runPhase1And2ContinuousAndExpiry,
   stepPersistentObjectPulsesV43,
 } from './frameStepperHelpers.js';
-import { evaluateSkillPoolsV4, resolveSlotCrossSynergyMultV44 } from '../progression/skillPools.js';
+import {
+  computeHunterMarkFocusMultV44,
+  evaluateSkillPoolsV4,
+  resolveSlotCrossSynergyMultV44,
+} from '../progression/skillPools.js';
 import {
   advanceActionAfterSegmentV4,
   checkSegmentDueThisFrameV4,
@@ -106,6 +116,7 @@ function runPhase3And4ActionsAndProjectiles(
           isThrowingAxe: act.projectileConfig?.isThrowingAxe,
           allowScatterFocusExtraHit: act.projectileConfig?.allowScatterFocusExtraHit,
           unusedChainSingleRefract: act.projectileConfig?.unusedChainSingleRefract,
+          extraSingleRefractHops: act.projectileConfig?.extraSingleRefractHops,
           skillId: act.skillId,
           slot: (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U') ? act.slot : 'Q',
           baseKind: act.baseKind,
@@ -180,7 +191,9 @@ function commitHeroChosenSlotAction(
     if (cObj) cObj.consumedByEventSeq = w.nextEventSeq++;
   }
 
-  const manaCost = replacement ? replacement.manaCost : sk.manaCost;
+  const manaCost = replacement
+    ? replacement.manaCost
+    : (chosenSlot === 'T' ? resolveNativeTSlotManaCostV44(w, sk, pools) : sk.manaCost);
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   w.totalManaDemanded += manaCost;
   const spend = commitActiveResourceSpendV4({
@@ -194,10 +207,14 @@ function commitHeroChosenSlotAction(
 
   w.hero.mana = spend.nextPool;
   if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
+  const broke3AOverheat = !replacement && chosenSlot === 'T' && can3ABreakOverheatWithTacticV44(w, pools);
+  const nativeBaseCd = chosenSlot === 'T'
+    ? resolveNativeTSlotBaseCooldownFramesV44(w, sk, pools, broke3AOverheat)
+    : sk.baseCooldownFrames;
   if (replacement) {
     w.cooldownEndFrames[sk.skillId] = w.frame + resolveReplacedTSlotCooldownFramesV44(w, replacement.baseCooldownFrames);
-  } else if (sk.baseCooldownFrames > 0) {
-    w.cooldownEndFrames[sk.skillId] = w.frame + resolveSkillCooldownFramesV43(w, sk.baseCooldownFrames);
+  } else if (nativeBaseCd > 0) {
+    w.cooldownEndFrames[sk.skillId] = w.frame + resolveSkillCooldownFramesV43(w, nativeBaseCd);
   }
 
   const previewHand = w.hero.activeHandToggle;
@@ -228,12 +245,16 @@ function decideAndCommitPhase7Hero(
   events: CombatEventV4[],
   choose?: HostSkillChoiceV4,
 ): void {
-  if (w.activeAction || w.hero.isHardControlled || w.frame < w.hero.overheatLockoutEndFrame || !w.enemies.some((e) => e.life > 0)) return;
-  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
+  if (w.activeAction || w.hero.isHardControlled || !w.enemies.some((e) => e.life > 0)) return;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const overheated = w.frame < w.hero.overheatLockoutEndFrame;
+  if (overheated && !can3ABreakOverheatWithTacticV44(w, pools)) return;
+
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
 
   const isSlotReady = (slot: PrimarySlotIdV4): boolean =>
+    (!overheated || slot === 'T') &&
     isHeroSlotActionReadyV43({ w, pm, pools, slot, lockTable, hasHostChooser: Boolean(choose) });
 
   if (choose) {
@@ -247,7 +268,7 @@ function decideAndCommitPhase7Hero(
 
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   const override = handler?.decideTacticsOverride?.(w, pools, isSlotReady) ?? null;
-  if (resolveInheritedTSlotReplacementV43(w) && isSlotReady('T') && override?.forcedSlot !== 'U') {
+  if (!overheated && resolveInheritedTSlotReplacementV43(w) && isSlotReady('T') && override?.forcedSlot !== 'U') {
     const tgtId = w.enemies.find((e) => e.life > 0)?.id ?? null;
     commitHeroChosenSlotAction(w, 'T', tgtId, null, lockTable, events);
     return;
@@ -257,6 +278,7 @@ function decideAndCommitPhase7Hero(
     commitHeroChosenSlotAction(w, override.forcedSlot, tgtId, override.targetCorpseUid ?? null, lockTable, events);
     return;
   }
+  if (overheated) return;
 
   const effectivePolicy = {
     ...(w.tacticsPolicy ?? {}),
@@ -337,13 +359,24 @@ export function stepFrameV4(
     });
   }
 
+  let cached8CPools: ReturnType<typeof evaluateSkillPoolsV4> | null = null;
   for (const unit of world.companions) {
     if (options.shellEffects && unit.category === 'Mercenary') continue;
     if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
     const tgt = world.enemies.find((e) => e.life > 0);
     if (!tgt) continue;
     unit.nextActionFrame = world.frame + unit.actionIntervalFrames;
-    const markBonus = (unit.category === 'Beast' && tgt.markedPrey) ? 1.18 : 1.0;
+    let markBonus = 1.0;
+    if (unit.category === 'Beast' && tgt.markedPrey) {
+      if (tgt.hunterMarkMult !== undefined) {
+        markBonus = tgt.hunterMarkMult;
+      } else if (world.build.primaryMasteryId === '8C') {
+        cached8CPools ??= evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+        markBonus = computeHunterMarkFocusMultV44(cached8CPools.effectiveSlotLevels.P);
+      } else {
+        markBonus = 1.18;
+      }
+    }
     const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus;
     const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
     const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(

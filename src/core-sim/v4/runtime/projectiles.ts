@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4 · Ballistic State Machine (9 Initial / 3 Pierce / 3 Chain / 4 Split / 1 Return / 64 Root Collisions)
- * Enforces same-batch primary hit dedup, shared 2-extra-hit focus/return cap, bounded unused-chain
- * single-target refraction (never on air-miss), and 7B outbound -> return -> catch axe loop.
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Ballistic State Machine (9 Initial / 3 Pierce / 3 Chain / 4 Split / 1 Return / 64 Root Collisions)
+ * Enforces same-batch primary hit dedup, shared 2-extra-hit focus/return cap, bounded unused-chain &
+ * 1A 15-pt tactical single-target refraction (never on air-miss or multi-enemy chain), and 7B outbound -> return -> catch axe loop.
  */
 
 import type { BaseKindV4, ElementV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -44,6 +44,7 @@ export interface ProjectileEntityV4 {
   readonly allowReturnFlight: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
   readonly unusedChainSingleRefract?: boolean;
+  readonly extraSingleRefractHops?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -66,6 +67,7 @@ export interface ProjectileHitEventV4 {
   readonly isReturnHit: boolean;
   readonly heroActionBatch?: boolean;
   readonly singleEnemyRefractBonus: number;
+  readonly extraSingleEnemyRefractBonus?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -95,6 +97,7 @@ export function spawnProjectileBatchV4(params: {
   readonly isThrowingAxe?: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
   readonly unusedChainSingleRefract?: boolean;
+  readonly extraSingleRefractHops?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -149,6 +152,7 @@ export function spawnProjectileBatchV4(params: {
       allowReturnFlight: Boolean(params.returnFlight),
       allowScatterFocusExtraHit: params.allowScatterFocusExtraHit,
       unusedChainSingleRefract: params.unusedChainSingleRefract,
+      extraSingleRefractHops: params.extraSingleRefractHops,
       skillId: params.skillId,
       slot: params.slot,
       baseKind: params.baseKind,
@@ -166,15 +170,22 @@ export function spawnProjectileBatchV4(params: {
   return { tracker, projectiles };
 }
 
+function computeExtraSingleRefractBonusV44(extraHops?: number): number {
+  const hops = Math.max(0, Math.min(2, Math.floor(extraHops ?? 0)));
+  if (hops >= 2) return 0.16;
+  if (hops === 1) return 0.09;
+  return 0;
+}
+
 function handleDerivationOnCollision(
   p: ProjectileEntityV4,
   enemies: readonly { id: string; x: number; y: number }[],
   spawned: ProjectileEntityV4[],
-): number {
-  if (p.isReturning) return 0; // Return is terminal after finishing its flight
+): { readonly refractBonus: number; readonly extraRefractBonus: number } {
+  if (p.isReturning) return { refractBonus: 0, extraRefractBonus: 0 };
   if (p.remainingPierce > 0) {
     p.remainingPierce -= 1;
-    return 0;
+    return { refractBonus: 0, extraRefractBonus: 0 };
   }
   if (p.remainingChain > 0) {
     const candidates = enemies
@@ -187,12 +198,13 @@ function handleDerivationOnCollision(
       p.vel = { vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd };
       p.remainingChain -= 1;
       p.damageMultiplier *= 0.8;
-      return 0;
+      return { refractBonus: 0, extraRefractBonus: 0 };
     }
     const refractBonus = p.unusedChainSingleRefract ? Math.min(0.30, p.remainingChain * 0.12) : 0;
+    const extraRefractBonus = computeExtraSingleRefractBonusV44(p.extraSingleRefractHops);
     p.remainingChain = 0;
     if (!p.allowReturnFlight && p.splitCount <= 0) p.expired = true;
-    return refractBonus;
+    return { refractBonus, extraRefractBonus };
   }
   if (p.generation === 0 && !p.hasSplit && p.splitCount > 0) {
     p.hasSplit = true;
@@ -217,7 +229,7 @@ function handleDerivationOnCollision(
   if (!p.allowReturnFlight) {
     p.expired = true;
   }
-  return 0;
+  return { refractBonus: 0, extraRefractBonus: 0 };
 }
 
 function turnProjectileToReturn(p: ProjectileEntityV4): void {
@@ -268,7 +280,6 @@ export function stepProjectilesOneFrameV4(params: {
       if (p.expired || tracker.rootCollisions >= MAX_ROOT_COLLISIONS_V4) break;
       if (p.visitedEnemyIds.includes(enemy.id)) continue;
       const hitRadius = enemy.radius ?? 1.5;
-      // Sweep the step: stacked projectile speed can exceed a target's diameter.
       const dx = p.pos.x - enemy.x, dy = p.pos.y - enemy.y;
       const { vx, vy } = p.vel;
       const t = Math.max(0, Math.min(1, (dx * vx + dy * vy) / (vx * vx + vy * vy || 1)));
@@ -292,7 +303,7 @@ export function stepProjectilesOneFrameV4(params: {
       }
 
       tracker.rootCollisions += 1;
-      const refractBonus = handleDerivationOnCollision(p, params.enemies, spawned);
+      const { refractBonus, extraRefractBonus } = handleDerivationOnCollision(p, params.enemies, spawned);
       hits.push({
         projUid: p.projUid,
         rootId: p.rootId,
@@ -301,6 +312,7 @@ export function stepProjectilesOneFrameV4(params: {
         isReturnHit: p.isReturning,
         ...(tracker.heroActionBatch ? { heroActionBatch: true } : {}),
         singleEnemyRefractBonus: refractBonus,
+        ...(extraRefractBonus > 0 ? { extraSingleEnemyRefractBonus: extraRefractBonus } : {}),
         skillId: p.skillId,
         slot: p.slot,
         baseKind: p.baseKind,

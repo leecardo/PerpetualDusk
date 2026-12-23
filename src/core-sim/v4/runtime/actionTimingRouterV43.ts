@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · 5-Carrier & Time-Domain Action Frame Router,
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · 5-Carrier & Time-Domain Action Frame Router,
  * Dual-Source Zero-Double-Soft Inherited T-Slot Committer, Post-Customization Keystone Finalizer & Readiness Helpers.
  * Strictly isolates W(main/off), B(shield), K(boot), C(clawBody), S(cast_fcr), and construct_deploy speeds.
  */
@@ -33,6 +33,7 @@ import {
   decorateActionWithDirectedKeystoneV4,
   evaluateWorldSecondaryPassivesV43,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { resolveNativeTSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import {
   computeReplacedTacticalSlotModifiersV44,
   evaluateSkillPoolsV4,
@@ -339,6 +340,8 @@ export function isHeroSlotActionReadyV43(params: {
   }
   const bypassFloor = Boolean(params.ignoreManaTacticalFloor || _manualFloorBypassSlotV43 === slot);
   const floor = slot === 'P' || bypassFloor ? 0 : w.hero.manaTacticalFloor;
-  const manaCost = tReplacement ? tReplacement.manaCost : sk.manaCost;
+  const manaCost = tReplacement
+    ? tReplacement.manaCost
+    : (slot === 'T' ? resolveNativeTSlotManaCostV44(w, sk, pools) : sk.manaCost);
   return w.hero.mana >= manaCost && (w.hero.mana - manaCost) >= floor;
 }

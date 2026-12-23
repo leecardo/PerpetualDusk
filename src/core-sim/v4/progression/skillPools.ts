@@ -1,7 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Hard vs Soft Skill Points, Effective Cap 40, Three-Slope Growth G(slvl_eff),
- * P <-> Q 5/10/15 Cross-Slot Hard-Point Synergy & Replaced T-Slot Dual-Source Modifiers.
- * 100% hard-point gating for unlocks, branches, awakenings, cross-slot synergy, inheritance tiers, and keystone gates.
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Hard vs Soft Skill Points, Effective Cap 40, Three-Slope Growth G(slvl_eff),
+ * P <-> Q 5/10/15 Cross-Slot Hard-Point Synergy, Native T-Slot 5/10/15 Hard-Point Milestones (`T01~T07`, `T09`),
+ * 8C-P Hunter Mark Continuous Scaling (`18%..30%`), and Replaced T-Slot Dual-Source Modifiers.
+ * 100% hard-point gating for unlocks, branches, awakenings, cross-slot synergy, T milestones, inheritance tiers, and keystone gates.
  */
 
 import type { CharacterBuildSpecV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -22,6 +23,8 @@ export interface EvaluatedSkillPoolsV4 {
   readonly slotGrowthMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
   /** V4.4-M01: P <-> Q 5/10/15 hard-point cross-synergy multiplier (+3%/+6%/+9%, strictly hard points) */
   readonly pqCrossSynergyMult: Readonly<{ P: number; Q: number }>;
+  /** V4.4-M05: Native T-slot 5/10/15 hard-point milestone tier (0 when locked or replaced by cross-class inheritance `T09`) */
+  readonly tacticalMilestoneTier: 0 | 5 | 10 | 15;
   readonly branchUnlocked: boolean;
   readonly activeBranch: 'none' | 'L' | 'R';
   readonly awakeningUnlocked: boolean;
@@ -33,6 +36,39 @@ export interface EvaluatedSkillPoolsV4 {
   readonly effectiveSecondaryColumns: Readonly<{ r: number; t: number; k: number }>;
   readonly keystoneActive: boolean;
   readonly singleWolfEntityActive: boolean;
+}
+
+const INHERITED_T_REPLACEMENT_SOURCE_BY_ID_V44: Readonly<Record<string, string>> = Object.freeze({
+  '1b_inh_bipolar': '1B',
+  '2b_inh_toxin_extract': '2B',
+  '3b_inh_gravity': '3B',
+  '5b_inh_shield_art': '5B',
+  '6b_inh_boot_art': '6B',
+  '7a_inh_skirmish_step': '7A',
+  '7b_inh_throw_skill': '7B',
+});
+
+export function isNativeTSlotReplacedByInheritanceV44(build: CharacterBuildSpecV4): boolean {
+  if ((build.activeSlotReplacements ?? []).includes('rep_2a_active_sacrifice')) return false;
+  if (build.level < V4_POINT_BUDGET.secondaryUnlockLevel || build.secondary.kind !== 'dual_class') return false;
+  if (Math.floor(build.secondaryPoints.inh) < 1) return false;
+  const srcMastery = INHERITED_T_REPLACEMENT_SOURCE_BY_ID_V44[build.secondary.inheritanceChoiceId ?? ''];
+  return Boolean(srcMastery && srcMastery === build.secondary.secondaryMasteryId);
+}
+
+export function resolveTacticalMilestoneTierFromHardPointsV44(hardT: number): 0 | 5 | 10 | 15 {
+  const h = Math.max(0, Math.floor(hardT));
+  if (h >= 15) return 15;
+  if (h >= 10) return 10;
+  if (h >= 5) return 5;
+  return 0;
+}
+
+export function computeHunterMarkFocusMultV44(effectiveLevelP: number): number {
+  if (!Number.isFinite(effectiveLevelP) || effectiveLevelP <= 0) return 1;
+  const slvl = Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, Math.max(1, Math.floor(effectiveLevelP)));
+  const bonus = Math.min(0.30, 0.18 + 0.005 * (slvl - 1));
+  return Math.round((1 + bonus) * 10000) / 10000;
 }
 
 export function skillLevelGrowthMultiplierV4(effectiveLevel: number): number {
@@ -156,6 +192,10 @@ export function evaluateSkillPoolsV4(
     hK >= V4_POINT_BUDGET.singleWolfMinKeystonePoints &&
     Boolean(build.secondary.enableSingleWolfPath);
 
+  const tacticalMilestoneTier = pri.slotUnlocked.T && !isNativeTSlotReplacedByInheritanceV44(build)
+    ? resolveTacticalMilestoneTierFromHardPointsV44(build.primaryPoints.T)
+    : 0;
+
   return {
     totalPrimaryHard: pri.totalPrimaryHard,
     totalSecondaryHard,
@@ -166,6 +206,7 @@ export function evaluateSkillPoolsV4(
       P: resolveSlotCrossSynergyMultV44(build, 'P'),
       Q: resolveSlotCrossSynergyMultV44(build, 'Q'),
     },
+    tacticalMilestoneTier,
     branchUnlocked,
     activeBranch: branchUnlocked ? build.branchChoice : 'none',
     awakeningUnlocked,

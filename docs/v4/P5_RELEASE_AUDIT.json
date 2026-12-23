@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 387,
+  "v4FilesAudited": 389,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 344,
+  "totalSrcFilesClean": 345,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -44,9 +44,9 @@
       "baselineLabel": "3A+1A (含星轨雷暴有向契印 k=4)",
       "ablatedMechanismZh": "单变量消融有向契印机制 (k: 4 -> 0)",
       "metricName": "totalBossDamage900F",
-      "baselineValue": 43083.1,
-      "ablatedValue": 38493.1,
-      "deltaRatio": 0.107,
+      "baselineValue": 43321.8,
+      "ablatedValue": 38731.8,
+      "deltaRatio": 0.106,
       "expectedHypothesisZh": "消融有向契印后，周期契印脉冲消失，同阶段持续输出显著下降",
       "passed": true
     },
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 2.251,
-    "singleCoreFps": 319838
+    "elapsed8hSec": 2.137,
+    "singleCoreFps": 336913
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

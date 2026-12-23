@@ -57,8 +57,8 @@ function verifyGrowthClassifierAndJointKeystone(api) {
   const g1a = api.classifySkillGrowthStateV44({
     masteryId: '1A', slot: 'T', branch: 'L', unlocked: true, hardPoints: 3, effectiveLevel: 4,
   });
-  assert.equal(g1a.state, 'interval_growth');
-  assert.equal(g1a.nextJumpDeltaLevels, 2);
+  assert.equal(g1a.state, 'continuous_growth');
+  assert.equal(g1a.nextMilestoneHardTarget, 5);
 
   const g7aFull = api.classifySkillGrowthStateV44({
     masteryId: '7A', slot: 'T', branch: 'L', unlocked: true, hardPoints: 4, effectiveLevel: 5,
@@ -67,15 +67,19 @@ function verifyGrowthClassifierAndJointKeystone(api) {
   assert.equal(g7aFull.buttonTone, 'muted');
 
   const gFixed = api.classifySkillGrowthStateV44({
-    masteryId: '3A', slot: 'T', branch: 'L', unlocked: true, hardPoints: 0, effectiveLevel: 1,
+    masteryId: '5A', slot: 'T', branch: 'L', unlocked: true, hardPoints: 0, effectiveLevel: 1,
   });
   assert.equal(gFixed.state, 'base_full_effect');
 
   const g8cP4 = api.classifySkillGrowthStateV44({
     masteryId: '8C', slot: 'P', branch: 'L', unlocked: true, hardPoints: 4, effectiveLevel: 5,
   });
-  assert.equal(g8cP4.state, 'milestone_growth');
+  assert.equal(g8cP4.state, 'continuous_growth');
   assert.equal(g8cP4.pointsToNextMilestone, 1);
+  const g8cPCap = api.classifySkillGrowthStateV44({
+    masteryId: '8C', slot: 'P', branch: 'L', unlocked: true, hardPoints: 4, effectiveLevel: 25,
+  });
+  assert.equal(g8cPCap.state, 'milestone_growth');
 
   const gSoftCap = api.classifySkillGrowthStateV44({
     masteryId: '1A', slot: 'P', branch: 'L', unlocked: true, hardPoints: 8, effectiveLevel: 40,

@@ -97,10 +97,12 @@ export function registerLiveSlots(test, fresh, combatFixture) {
         return result;
       };
       const needsCorpse = pm.masteryId === '2B' && slot === 'Q';
+      let corpsesBeforeQ = 0;
       if (needsCorpse) {
         c.queuedManualSkill = 'curse_lr';
         tick();
-        assert.equal(w.corpses.length, 1);
+        corpsesBeforeQ = w.corpses.length;
+        assert.ok(corpsesBeforeQ >= 1);
         while (w.activeAction && w.frame < 20) tick();
         c.queuedManualSkill = key;
       }
@@ -116,7 +118,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
       }
       const direct = hits.filter(h => h.source === 'action');
       if (slot === 'P' || slot === 'Q') assert.ok(loss > 0, 'expected effective damage');
-      if (needsCorpse) assert.ok(w.corpses.every(corpse => corpse.consumedByEventSeq !== null));
+      if (needsCorpse) assert.equal(w.corpses.length, corpsesBeforeQ - 1);
       if (pm.masteryId === '2B' && slot === 'P') assert.ok(hits.some(h => h.source === 'dot'));
       if (slot === 'T' && !['4B', '4C', '8B'].includes(pm.masteryId)) {
         assert.equal(direct.length, 0, 'unexpected T hit');

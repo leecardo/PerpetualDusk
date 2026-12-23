@@ -1,7 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
  * Bridges SimBattleWorldV4 live state 1-to-1 into `decideNextHeroSkillV4` so live browser combat
- * executes every mastery's authentic `[5] T / [6] P / [7] Q / [8] U` & `none / L / R` branch mechanics.
+ * executes every mastery's authentic `[5] T / [6] P / [7] Q / [8] U` & `none / L / R` branch mechanics,
+ * including V4.4-M05 3A 15-pt overheat emergency break, 1B Phase Matrix weave, 2A 0-pt skeleton / 10-pt golem sacrifice, and 2B Blight Catalyst.
  */
 
 import type { ElementV4, MasteryIdV4 } from '../contracts/index.js';
@@ -10,6 +11,7 @@ import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/
 import { computeMerged4AParryChanceV43 } from '../masteries/c4_bloodsworn/twinAndBlood4A4B.js';
 import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import { can3ABreakOverheatWithTacticV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
@@ -23,6 +25,7 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly branch: 'none' | 'L' | 'R';
   readonly awakened: boolean;
   readonly effT: number;
+  readonly tacTier: 0 | 5 | 10 | 15;
   readonly hpRatio: number;
   readonly manaRatio: number;
   readonly secRes: number;
@@ -39,15 +42,21 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly elemBuildStacks: number;
   readonly hasInheritedT: boolean;
   readonly last1BElem: ElementV4 | null;
+  readonly hasPending1BPen: boolean;
   readonly shockStacks: number;
+  readonly hasPending1ARefract: boolean;
+  readonly isSingleEnemy: boolean;
   readonly targetMarkedPrey: boolean;
   readonly targetHasBleed: boolean;
   readonly poisonStacks: number;
   readonly corpsesAvailable: number;
+  readonly hasBlightCatalyst2B: boolean;
   readonly summonRosterFull: boolean;
   readonly summonNeedsHeal: boolean;
   readonly activeUndeadCount: number;
   readonly hasSacrifice2A: boolean;
+  readonly hasFreeRecruit2A: boolean;
+  readonly canBreakOverheat3A: boolean;
   readonly beastDownedCount: boolean;
   readonly orbitCount: number;
   readonly hammerCount: number;
@@ -86,7 +95,8 @@ export function captureLiveMasteryTacticalSnapV43(
   const branch = pools.activeBranch;
   const h = w.hero;
   const usableMana = Math.max(1, h.maxMana - (h.reservedMana ?? 0));
-  const target = w.enemies.find((e) => e.life > 0);
+  const aliveEnemies = w.enemies.filter((e) => e.life > 0);
+  const target = aliveEnemies[0];
   const hostTarget = Array.isArray(c?.enemies) ? c.enemies.find((e: any) => e && e.hp > 0) : null;
   const activeObjs = w.persistentObjects.filter((o) => o.terminationReason === null);
   const corpses = w.corpses.filter((o) => o.consumedByEventSeq === null && o.expireFrame > w.frame).length;
@@ -96,10 +106,12 @@ export function captureLiveMasteryTacticalSnapV43(
   const usedSummonCap = computeUsedSummonCapacityV4(w.companions);
   const targetSummonCap = mId === '2A' ? (branch === 'R' ? Math.min(h.summonCap, 4) : h.summonCap) : h.desiredSummonCapUsed;
   const healRatio = c?.gambitPreset === 'survival' ? 0.85 : 0.72;
+  const canSacGolem = pools.awakeningUnlocked || pools.tacticalMilestoneTier >= 10;
   const hasSacrifice2A = mId === '2A' &&
+    pools.slotUnlocked.T &&
     (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
     !resolveActiveInheritedTSlotMetaV44(w.build) &&
-    w.build.primaryPoints.T >= 12;
+    activeUndead.some((u) => u.role !== 'golem' || canSacGolem);
 
   const isMineR = mId === '6A' && branch === 'R';
   const constructCapLimit = mId === '6A' ? resolveAssassinConstructCapLimitV43(w, isMineR) : 3;
@@ -118,6 +130,7 @@ export function captureLiveMasteryTacticalSnapV43(
 
   return {
     masteryId: mId, branch, awakened: pools.awakeningUnlocked, effT: pools.effectiveSlotLevels.T,
+    tacTier: pools.tacticalMilestoneTier,
     hpRatio: h.life / Math.max(1, h.maxLife), manaRatio: h.mana / usableMana,
     secRes: h.secondaryResource, secResMax: Math.max(1, h.secondaryResourceMax || 1),
     activeAuraId: h.activeAuraId ?? null,
@@ -132,15 +145,21 @@ export function captureLiveMasteryTacticalSnapV43(
     elemBuildStacks: Number(c?.elemBuildStacks || 0),
     hasInheritedT: Boolean(resolveInheritedTSlotReplacementV43(w)),
     last1BElem: h.lastCastElement ?? null,
+    hasPending1BPen: (h.pending1BPhasePenetration ?? 0) > 0,
     shockStacks: target?.shockStacks ?? 0,
+    hasPending1ARefract: (h.pending1ASingleRefractQuota ?? 0) > 0,
+    isSingleEnemy: aliveEnemies.length === 1,
     targetMarkedPrey: Boolean(target?.markedPrey),
     targetHasBleed: Boolean(target?.ailments.some((a) => a.element === 'phys')),
     poisonStacks: target?.ailments.filter((a) => a.element === 'poison').length ?? 0,
     corpsesAvailable: corpses,
+    hasBlightCatalyst2B: (h.blightCatalystMult ?? 0) > 0 && w.frame < (h.blightCatalystEndFrame ?? 0),
     summonRosterFull: mId === '2A' && branch === 'R' ? activeUndead.some((u) => u.role === 'golem') : usedSummonCap >= targetSummonCap,
     summonNeedsHeal: activeUndead.some((u) => u.life < u.maxLife * healRatio),
     activeUndeadCount: activeUndead.length,
     hasSacrifice2A,
+    hasFreeRecruit2A: branch !== 'R' && (h.free2ARecruitBoneUntilFrame ?? 0) > w.frame,
+    canBreakOverheat3A: can3ABreakOverheatWithTacticV44(w, pools),
     beastDownedCount: w.companions.some((u) => u.category === 'Beast' && u.state === 'DOWNED_IN_PLACE'),
     orbitCount: activeObjs.filter((o) => o.kind === 'orbit').length,
     hammerCount: hammers.length, hammersDrifted,
@@ -172,7 +191,9 @@ function decideCasterMasteryV43(
     case '1A': {
       if (!s.manaShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
-      if (s.shockStacks < 2 && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
+      const wantShock = s.tacTier >= 5 ? 3 : 2;
+      const wantLoneRefract = s.tacTier >= 15 && s.isSingleEnemy && !s.hasPending1ARefract;
+      if ((s.shockStacks < wantShock || wantLoneRefract) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (s.shockStacks < 3 && legal('static_field')) return pick('static_field', 2, 1.08);
       const manaGate = fast ? 0.24 : safe ? 0.42 : 0.32;
       if (s.manaRatio > manaGate && legal('chain_light')) return pick('chain_light', 4, 1.38);
@@ -181,10 +202,14 @@ function decideCasterMasteryV43(
     case '1B': {
       const primed1B = s.last1BElem !== null || s.elemBuildStacks > 0;
       if (primed1B && !s.stormShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
-      if ((s.hasInheritedT || (s.stormShieldReady && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
+      if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (s.branch === 'R') {
+        if (!s.hasPending1BPen && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
         if (!s.stormShieldReady && s.elemBuildStacks === 0 && legal('static_field')) return pick('static_field', 2, 1.1);
         return legal('chain_light') ? pick('chain_light', 4, 1.42) : (legal('static_field') ? pick('static_field', 2, 1.1) : null);
+      }
+      if ((s.last1BElem === 'fire' || (s.stormShieldReady && !s.consecrationReady)) && legal('curse_lr')) {
+        return pick('curse_lr', 3, 1.08);
       }
       if (s.last1BElem === 'cold' && legal('chain_light')) return pick('chain_light', 4, 1.38);
       if (legal('static_field')) return pick('static_field', 2, 1.1);
@@ -194,9 +219,13 @@ function decideCasterMasteryV43(
       if (s.activeUndeadCount >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.02);
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
       if (s.hasSacrifice2A && s.activeUndeadCount >= (s.branch === 'R' ? 1 : 2) && legal('curse_lr')) return pick('curse_lr', 4, 1.35);
-      if ((s.summonNeedsHeal || (s.activeUndeadCount >= 1 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
+      if ((s.summonNeedsHeal || (s.activeUndeadCount >= 1 && !s.consecrationReady)) && !s.hasSacrifice2A && legal('curse_lr')) {
+        return pick('curse_lr', 2, 1.04);
+      }
       if (!s.summonRosterFull) {
-        return (s.secRes >= 1 && legal('chain_light')) ? pick('chain_light', 3, 1.3) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
+        return ((s.secRes >= 1 || s.hasFreeRecruit2A) && legal('chain_light'))
+          ? pick('chain_light', 3, 1.3)
+          : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
       }
       return legal('chain_light') ? pick('chain_light', 4, 1.42) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
     }
@@ -204,17 +233,22 @@ function decideCasterMasteryV43(
       if (s.poisonStacks >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.02);
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (s.branch === 'L') {
-        if (s.poisonStacks >= 1 && !s.consecrationReady && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
-        return (s.poisonStacks >= (fast ? 2 : 3) && legal('chain_light')) ? pick('chain_light', 4, 1.44) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
+        const detThreshold = fast ? 2 : 3;
+        if (s.poisonStacks >= detThreshold && !s.hasBlightCatalyst2B && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
+        return (s.poisonStacks >= detThreshold && legal('chain_light'))
+          ? pick('chain_light', 4, 1.44)
+          : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
       }
+      if (s.corpsesAvailable > 0 && (s.hasBlightCatalyst2B || !legal('curse_lr')) && legal('chain_light')) return pick('chain_light', 4, 1.46);
+      if (s.poisonStacks >= 1 && (s.corpsesAvailable === 0 || !s.hasBlightCatalyst2B) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
       if (s.corpsesAvailable > 0 && legal('chain_light')) return pick('chain_light', 4, 1.46);
-      if (s.poisonStacks >= 1 && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
       return legal('static_field') ? pick('static_field', 3, 1.08) : null;
     }
     case '3A': {
+      if (s.canBreakOverheat3A && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
       if (s.orbitCount < 2 && legal('light_bolt')) return pick('light_bolt', 3, 1.05);
-      const trimHeat = s.branch === 'R' ? (s.secRes > 94 && !legal('chain_light')) : s.secRes > 88;
-      if ((s.hasInheritedT || trimHeat || (s.secRes >= 22 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
+      const trimHeat = s.branch === 'R' ? (s.secRes > 94 && !legal('chain_light')) : s.secRes >= 76;
+      if ((s.hasInheritedT || trimHeat || (s.secRes >= 45 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
       const qHeat = s.branch === 'R' ? (fast ? 76 : 85) : (fast ? 42 : 48);
       return (s.secRes >= qHeat && legal('chain_light')) ? pick('chain_light', 4, 1.38) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
     }

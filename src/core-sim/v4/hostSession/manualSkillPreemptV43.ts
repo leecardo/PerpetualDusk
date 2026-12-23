@@ -1,12 +1,13 @@
 /**
- * PerpetualDusk V4.3 (v4.3.0.18) · Pure Zero-DOM Manual Skill Immediate Preemption & Anti-Drop Grace Buffer
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Pure Zero-DOM Manual Skill Immediate Preemption & Anti-Drop Grace Buffer
  * Ensures manual hotbar/button presses (`[5]~[8]`) immediately preempt auto-cast actions
  * on the very next simulation tick (`<= 16~40ms`), bypass AI tactical mana reserve floors when raw mana suffices,
- * and survive brief cooldown boundary ticks via a 20-tick (0.8s) grace window without silent key drops.
+ * permit 3A 15-pt `[5]` emergency overheat break during thermal lockout, and survive brief cooldown boundary ticks.
  */
 
 import type { PrimarySlotIdV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { can3ABreakOverheatWithTacticV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { isHeroSlotActionReadyV43 } from '../runtime/actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
@@ -54,14 +55,18 @@ export function prepareManualSkillPreemptionBeforeStepV43(
   if (!(Number(c.queuedManualSkillExpireTick) > 0)) {
     c.queuedManualSkillExpireTick = (Number(c.tick) || 0) + MANUAL_SKILL_GRACE_TICKS_V43;
   }
-  const upcomingFrame = w.frame + 1;
-  if (w.hero.isHardControlled || upcomingFrame < w.hero.overheatLockoutEndFrame) return null;
-  if (!w.enemies.some((e) => e.life > 0)) return null;
+  if (w.hero.isHardControlled || !w.enemies.some((e) => e.life > 0)) return null;
 
   const targetSlot = HOTBAR_TO_V4_SLOT[rawKey];
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId);
   if (!pm) return null;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const upcomingFrame = w.frame + 1;
+  if (upcomingFrame < w.hero.overheatLockoutEndFrame) {
+    if (targetSlot !== 'T' || !can3ABreakOverheatWithTacticV44({ build: w.build, frame: upcomingFrame, hero: w.hero }, pools)) {
+      return null;
+    }
+  }
   const lockTable = createFrameResourceLockTableV4(upcomingFrame);
 
   let canCastOnUpcomingFrame = false;
@@ -83,7 +88,6 @@ export function prepareManualSkillPreemptionBeforeStepV43(
 
   const curAct = w.activeAction;
   if (curAct) {
-    // Do not self-cancel the exact same slot on the frame it just launched; otherwise preempt auto-cast immediately.
     if (curAct.slot === targetSlot && curAct.startFrame >= w.frame) return targetSlot;
     curAct.phase = 'terminate';
     w.activeAction = null;

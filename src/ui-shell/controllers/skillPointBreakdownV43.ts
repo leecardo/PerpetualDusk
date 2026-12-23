@@ -1,11 +1,24 @@
 /**
- * PerpetualDusk V4.3 (v4.3.0.0) · Concrete Skill Damage & +1/+2 Point Differential Breakdown
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Concrete Skill Damage & +1/+2 Point Differential Breakdown
  * Provides exact live-character and Wiki-baseline numbers at Current / +1 Point / +2 Points
- * plus per-slot allocation priority badges across all 18 primary masteries (1A..8C).
+ * plus per-slot allocation priority badges across all 18 primary masteries (`1A..8C`),
+ * including V4.4-M05 `1A..3B` `T [5]` continuous + `◆5/◆10/◆15` milestones and `8C-P` continuous scaling.
  */
 
 import type { MasteryDefinitionV4, MasteryIdV4, PrimarySlotIdV4 } from '../../core-sim/v4/contracts';
-import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skillPools';
+import {
+  compute1AShockDurationFramesV44,
+  compute1BPhasePenetrationPctV44,
+  compute2ABoneRecastHealV44,
+  compute2ASacrificeBlastScaleV44,
+  compute2BBlightCatalystBonusV44,
+  compute3AThermalTrimBaseV44,
+  compute3BPullRadiusV44,
+} from '../../core-sim/v4/masteries/tacticalSlotMilestonesV44';
+import {
+  computeHunterMarkFocusMultV44,
+  skillLevelGrowthMultiplierV4,
+} from '../../core-sim/v4/progression/skillPools';
 import { skillRoles } from './skillGuide';
 import { escHtmlV41 as esc } from './v41ItemFormatterZh';
 
@@ -102,12 +115,12 @@ export function buildLiveSkillEvalContextV43(
 }
 
 export const MASTERY_ALLOC_ORDER_ZH_V43: Record<MasteryIdV4, string> = {
-  '1A': '推荐加点：主加 [7]连锁闪电(Q) → 副加 [8]魔力护盾(U，提法盾上限+全闪电独立增伤) → [5]雷云引导(T)凑至有效6级叠3层感电 → 富余补 [6]电弧(P)凑5/10/15硬点协同。',
-  '1B': '推荐加点：主加 [7]冰火主攻(Q) → 副加 [8]元素调谐(U，全法术+2.5%/级+回蓝) 与 [6]起手(P，凑5/10/15协同) → [5]极性翻转(T)点1点即可（多点无增益）。',
-  '2A': '推荐加点：优先对点 [7]亡灵号令(Q，+4.5%/级亡灵攻血) 与 [8]骸骨军势(U，+3.5%/级亡灵攻血+集火增伤) → [5]白骨重铸(T)按需点几级回血（或12硬点开献祭）→ [6]点1点产骨。',
-  '2B': '推荐加点：双核主加 [7]瘟疫引爆(Q) 与 [6]施毒造骸(P，直伤+毒底伤双成长) → 副加 [8]凋零增幅(U，全毒伤+2.5%/级) → [5]掘墓造骸(T)点1点即可。',
-  '3A': '推荐加点：双核优先 [7]星轨主攻(Q) 与 [8]环绕星体(U，星体脉冲+4.5底伤/级且放大Q) → 后期补 [6]星辉(P)协同 → [5]星门散热(T)固定降30热量，点1点即可。',
-  '3B': '推荐加点：主加 [7]奇点坍缩(Q) → 副加 [8]熵能护盾(U，全伤+2.5%/级+护盾+4%/级) 与 [6]引力起手(P) → [5]引力牵引(T)点1点聚怪产热即可。',
+  '1A': '推荐加点：主加 [7]连弧释放(Q) → 副加 [8]秘术法盾(U) → [5]导雷折光(T)按5/10/15硬点拿3层感电、-25F回12蓝与单目标+2折射 → [6]电弧(P)凑5/10/15协同。',
+  '1B': '推荐加点：主加 [7]塑能释放(Q) → 副加 [8]双极强化(U) → [5]调相矩阵(T)每级+0.45%异色穿抗且5/10/15硬点开零耗回蓝、子段+45%与冰火临抗 → [6](P)凑协同。',
+  '2A': '推荐加点：优先对点 [7]补员与号令(Q) 与 [8]主从保护(U) → [5]白骨重铸/骸骨献祭(T，0点可献祭骷髅，5点减伤/多返骨，10点献祭魔像，15点零耗骨/白骨盾) → [6]1点产骨。',
+  '2B': '推荐加点：双核主加 [7]毒雾与遗骸爆破(Q) 与 [6]施毒与造尸(P) → 副加 [8]瘟疫强化(U) 与 [5]补充媒介(T，4s疫源催化增伤+5点双尸/10点毒火易伤/15点首领返蓝)。',
+  '3A': '推荐加点：双核优先 [7]星轨释放(Q) 与 [8]轨道星体(U) → [5]校温散热(T，每级+1.1散热，5点回10%蓝、10点星体脉冲+16%、15点强解过载) → 补 [6](P)协同。',
+  '3B': '推荐加点：主加 [7]奇点坍缩(Q) → 副加 [8]熵盾转化(U) → [5]引力牵引(T，扩聚怪半径与安全蓄热，5点减速秘法易伤、10点首领补热-25F、15点前置熵盾) 与 [6](P)。',
   '4A': '推荐加点：主加 [7]旋风斩(Q) → 副加 [8]狂战怒吼(U，全近战+2.5%/级) 与 [6]双刃连击(P) → [5]双刃招架(T)补至有效16级拿满48%招架上限。',
   '4B': '推荐加点：主加 [7]舍身重斩(Q) 与 [8]血誓壁垒(U，全伤+2.8%/级+吸血/血盾成长) → 副加 [6]嗜血猛击(P，流血底伤+协同) → [5]追击(T)点1点即可。',
   '4C': '推荐加点：主加 [7]裂地重击(Q，直伤+余震双成长) → 副加 [8]巨力战吼(U，全伤+2.8%/级+右分支蓄力提速) 与 [6]横扫(P) → [5]跃击(T)点1点即可。',
@@ -119,22 +132,24 @@ export const MASTERY_ALLOC_ORDER_ZH_V43: Record<MasteryIdV4, string> = {
   '7B': '推荐加点：主加 [7]分裂/回旋主攻(Q) → 副加 [8]破空惯性(U，全投掷+2.8%/级) 与 [6]快速投掷(P) → [5]引索(T)点1点即可。',
   '8A': '推荐加点：双核主加 [7]火山地裂(Q，火焰脉冲) 与 [6]龙卷风径(P，物理风脉冲，风火交叠×1.18) → 副加 [8]自然苏醒(U，全灾变+3%/级) → [5]灾变迁跃(T)点1点移场即可。',
   '8B': '推荐加点：主加 [7]狂狼连袭/裂地熊震(Q) 与 [8]兽魂常驻(U，全变身+2.8%/级+每段击回成长) → 副加 [6]兽爪(P)凑协同 → [5]猛扑(T)点1点即可。',
-  '8C': '推荐加点：全力对点 [7]群兽奔袭(Q，每级+4.5%全兽群攻血) 与 [8]兽群同心(U，每级+3.5%兽群攻血+3%集火倍率)；[6]狩猎标记(P)与 [5]荒野复苏(T)均为固定效果，各点1点（或P不点）即可！',
+  '8C': '推荐加点：优先对点 [7]群兽奔袭(Q，+4.5%/级兽群攻血) 与 [8]兽群同心(U，+3.5%/级兽群攻血+3%集火) → 副加 [6]猎手印记(P，18%～30%集火+5/10/15硬点+3%/6%/9%协同)！',
 };
 
 function synMult(otherHard: number): number {
   return 1 + Math.min(9, Math.floor(Math.max(0, otherHard) / 5) * 3) / 100;
 }
 
-function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvRaw: number): string {
+function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvRaw: number, hardDelta = 0): string {
   const lv = Math.min(40, Math.max(1, lvRaw));
   const L = ctx.heroLevel;
   const br = ctx.branch;
   const u = slot === 'U' ? lv : Math.max(1, ctx.effLevels.U || 1);
   const q = slot === 'Q' ? lv : Math.max(1, ctx.effLevels.Q || 1);
+  const p = slot === 'P' ? lv : Math.max(1, ctx.effLevels.P || 1);
   const g = gMult(lv);
+  const hardSlot = Math.max(0, (ctx.hardRanks[slot] ?? 0) + hardDelta);
   const synP = synMult(ctx.hardRanks.Q);
-  const synQ = synMult(ctx.hardRanks.P);
+  const synQ = synMult(slot === 'P' ? hardSlot : ctx.hardRanks.P);
 
   switch (ctx.masteryId) {
     case '1A': {
@@ -145,7 +160,12 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
         const shock = r0((18 + 2.2 * L + 1.8 * lv) * uM);
         return br === 'R' ? `直伤 ${r0(base)} + 感电引爆 ${shock}/层` : `单跳约 ${r0(base)} 闪电伤（${p1(1.45 * g)}）`;
       }
-      if (slot === 'T') return `约 ${r0(ctx.spellScalar * g * uM)} 闪电伤 + ${lv >= 6 ? '3层' : '2层'}感电`;
+      if (slot === 'T') {
+        const dur = compute1AShockDurationFramesV44(lv);
+        const stacks = hardSlot >= 5 ? 3 : 2;
+        const mTail = hardSlot >= 15 ? ' · 125F回12蓝 · 单体Q+2折射' : hardSlot >= 10 ? ' · 125F回12蓝' : '';
+        return `折光 ${r0(ctx.spellScalar * g * uM)} 雷伤 + ${stacks}层感电(${dur}F)${mTail}`;
+      }
       return `法盾吸收 ${p1(Math.min(0.65, 0.38 + 0.015 * lv))} · 全闪电 +${Number((2.5 * lv).toFixed(1))}%`;
     }
     case '1B': {
@@ -157,7 +177,17 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
         const extra = br === 'R' ? `冰爆+${r0((28 + 2.2 * L + 2.4 * lv) * uM)}` : `热冲击+${r0((26 + 2 * L + 1.8 * lv) * uM)}`;
         return `直伤 ${hit} · ${extra}`;
       }
-      if (slot === 'T') return '瞬发切换冰/火极性（固定效果，不随等级提升）';
+      if (slot === 'T') {
+        const pen = compute1BPhasePenetrationPctV44(lv);
+        const mTail = hardSlot >= 15
+          ? ' · 0耗回8%蓝 · 子段+45% · 100F+8%冰火抗'
+          : hardSlot >= 10
+            ? ' · 0耗回8%蓝 · 下次Q子段+45%'
+            : hardSlot >= 5
+              ? ' · 0耗回8%蓝'
+              : '';
+        return `异色法术 +${Number(pen.toFixed(2))}% 元素穿透${mTail}`;
+      }
       return `全冰火 +${Number((2.5 * lv).toFixed(1))}% · 交替回蓝 ${p1(Math.min(0.4, 0.25 + 0.01 * lv))}`;
     }
     case '2A': {
@@ -168,7 +198,18 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
           ? `魔像 ${r0(320 * S)}血/${r0(50 * S)}攻 · 集火 ${r0(ctx.spellScalar * 1.45 * g * 1.1 * (1 + 0.025 * u))}`
           : `盾卫 ${r0(190 * S)}血/${r0(21 * S)}攻 · 法师 ${r0(30 * S)}攻`;
       }
-      if (slot === 'T') return `全体亡灵回血 ${r0(65 + 14 * lv + 2 * L)} 点`;
+      if (slot === 'T') {
+        const heal = compute2ABoneRecastHealV44(lv, L);
+        const sacMult = p1(compute2ASacrificeBlastScaleV44(lv));
+        const mTail = hardSlot >= 15
+          ? (br === 'R' ? ' · 可献祭魔像返50%蓝+14%白骨盾' : ' · 可献祭魔像+下次Q零耗骨')
+          : hardSlot >= 10
+            ? ' · 18%减伤/+3骨 · 可献祭魔像'
+            : hardSlot >= 5
+              ? ' · 18%减伤 / 献祭+3骨'
+              : '';
+        return `亡灵治疗 ${heal} · 献祭爆破 ${sacMult}${mTail}`;
+      }
       return `亡灵攻血系数 +${Number((3.5 * lv).toFixed(1))}% · 集火 +${Number((2.5 * lv).toFixed(1))}%`;
     }
     case '2B': {
@@ -184,7 +225,16 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
           ? `直伤 ${hit} + 引爆余毒×${p1(0.85 * (1.35 + 0.03 * lv + 0.025 * u))}`
           : `直伤 ${hit} + 尸爆 ${r0((48 + 4.4 * L + 4.5 * lv) * uM)}`;
       }
-      if (slot === 'T') return `瞬发制造 ${ctx.awakened ? '1～2' : '1'} 具遗骸（固定数量）`;
+      if (slot === 'T') {
+        const catPct = Number((compute2BBlightCatalystBonusV44(lv) * 100).toFixed(1));
+        const corpseCnt = hardSlot >= 5 ? '2' : (ctx.awakened ? '1～2' : '1');
+        const mTail = hardSlot >= 15
+          ? ' · 100F+10%毒火易伤 · 首领返Q 45%蓝'
+          : hardSlot >= 10
+            ? ' · 100F+10%/5%毒火易伤'
+            : '';
+        return `造 ${corpseCnt} 尸 + 4s疫源催化下次Q +${catPct}%${mTail}`;
+      }
       return `全毒直伤/毒雾/尸爆 +${Number((2.5 * lv).toFixed(1))}%`;
     }
     case '3A': {
@@ -194,7 +244,17 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
         const base = ctx.spellScalar * 1.45 * g * synQ * uM;
         return br === 'R' ? `常规 ${r0(base)} / 过载 ${r0(base * 2.35)}` : `常规 ${r0(base)} / 控温区 ${r0(base * 1.28)}`;
       }
-      if (slot === 'T') return '瞬发降低 30 热量（固定数值，不随等级变化）';
+      if (slot === 'T') {
+        const diss = Number(compute3AThermalTrimBaseV44(lv).toFixed(1));
+        const mTail = hardSlot >= 15
+          ? ' · 回10%蓝 · 稳态3脉冲+16% · 可强解过载'
+          : hardSlot >= 10
+            ? ' · 回10%蓝 · 稳态星体3脉冲+16%'
+            : hardSlot >= 5
+              ? ' · 回流10%可用魔力'
+              : '';
+        return `基础散热 ${diss} 点${mTail}`;
+      }
       const pulse = r0((24 + 1.15 * L + 4.5 * lv) * ctx.casterIncMult);
       return `单星每0.6秒 ${pulse} 伤(最多3颗) · 主攻 +${2 * lv}%`;
     }
@@ -206,7 +266,18 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
         const maxM = br === 'R' ? 2.45 : 1.225;
         return `空热 ${r0(base)} ～ 蓄热 ${r0(base * maxM)} 魔伤`;
       }
-      if (slot === 'T') return '瞬发聚怪 + 15热量（固定效果，不随等级提升）';
+      if (slot === 'T') {
+        const rad = Number(compute3BPullRadiusV44(lv).toFixed(2));
+        const safeHeat = Number(Math.min(98, 15 + 0.5 * (lv - 1)).toFixed(1));
+        const mTail = hardSlot >= 15
+          ? ' · 减速+8%秘法易伤 · 115F首领补热 · 14%熵盾'
+          : hardSlot >= 10
+            ? ' · 减速+8%秘法易伤 · 115F首领安全+10热'
+            : hardSlot >= 5
+              ? ' · 2.5s减速+8%/4%秘法易伤'
+              : '';
+        return `聚拢 ${rad}m + 安全蓄热 ${safeHeat}（封顶98）${mTail}`;
+      }
       return `全技能 +${Number((2.5 * lv).toFixed(1))}% · 奇点护盾转化 +${4 * lv}%`;
     }
     case '4A': {
@@ -351,10 +422,15 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     }
     case '8C': {
       const S = Math.max(0.65, (0.55 + 0.032 * (L - 1)) * (1 + 0.045 * q + 0.035 * u));
-      if (slot === 'P') return '标记目标使兽群奔袭×1.18（固定倍率，加点不提升）';
+      const markM = computeHunterMarkFocusMultV44(p);
+      if (slot === 'P') {
+        const synGain = Math.min(9, Math.floor(hardSlot / 5) * 3);
+        const synTail = synGain > 0 ? ` · 赋予奔袭 +${synGain}% 跨槽协同` : '';
+        return `标记目标使兽群普攻与奔袭×${Number(markM.toFixed(3))}（+${Number(((markM - 1) * 100).toFixed(1))}%）${synTail}`;
+      }
       if (slot === 'Q') {
         const wolfAtk = r0(27 * S);
-        const packHit = r0(wolfAtk * 3 * (1 + 0.03 * u) * 1.3 * 1.18);
+        const packHit = r0(wolfAtk * 3 * (1 + 0.03 * u) * 1.3 * markM * synQ);
         return `单狼 ${r0(155 * S)}血/${wolfAtk}攻 · 3狼标记奔袭约 ${packHit} 物伤`;
       }
       if (slot === 'T') return '复活1只野兽至 85% 生命（固定比例，加点不提升）';
@@ -379,21 +455,33 @@ function classifySlotAllocationV43(masteryId: MasteryIdV4, slot: PrimarySlotIdV4
       return { badge: '★双核主加', tone: 'text-amber-300 border-amber-500/70 bg-amber-950/60', reason: '持续物/剧毒底伤随每级直线增长，与主攻并列主力加点。' };
     }
     if (masteryId === '8C') {
-      return { badge: '●1点即可', tone: 'text-stone-300 border-stone-600 bg-stone-900/80', reason: '标记固定×1.18倍，+1/+2点无任何数值提升，仅过路解锁即可。' };
+      return { badge: '▲印记协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+0.5%兽群集火增幅（Lv.25封顶+30%），且每满5/10/15硬点给群兽奔袭+3%/6%/9%协同。' };
     }
     return { badge: '▲副加协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+5.5%起手基准倍率，且每满5/10/15硬点给主攻+3%/6%/9%协同增伤。' };
   }
   if (masteryId === '1A') {
-    return { badge: '◆6级阈值', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '有效6级起感电由2层升为3层，凑到6级性价比最高。' };
+    return { badge: '◆5/10/15阶', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每级提升折光直伤与感电帧；满5/10/15硬点依次解锁3层感电、-25F回12蓝与单目标Q+2折射。' };
+  }
+  if (masteryId === '1B') {
+    return { badge: '◆5/10/15阶', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每级+0.45%异色穿抗（封顶14%）；满5/10/15硬点解锁零耗回8%蓝、Q子段+45%与-25F冰火临抗。' };
+  }
+  if (masteryId === '2A') {
+    return { badge: '◆5/10/15阶', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每级+14亡灵治疗与+2.5%献祭爆破；5点减伤/+3骨，10点允许献祭魔像，15点零耗骨/白骨盾。' };
+  }
+  if (masteryId === '2B') {
+    return { badge: '◆5/10/15阶', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每级+0.6%「疫源催化」增幅（封顶18%）；5点双尸、10点-25F毒火易伤、15点单首领返Q 45%蓝。' };
+  }
+  if (masteryId === '3A') {
+    return { badge: '◆5/10/15阶', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每级+1.1基础散热量（封顶58）；5点回10%蓝、10点稳态星体3脉冲+16%、15点可破例强解过载。' };
+  }
+  if (masteryId === '3B') {
+    return { badge: '◆5/10/15阶', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '每级扩聚怪半径与安全蓄热；5点减速秘法易伤、10点-25F首领安全补热、15点按热结14%熵盾。' };
   }
   if (masteryId === '7A') {
     return { badge: '◆5级阈值', tone: 'text-purple-200 border-purple-500/70 bg-purple-950/50', reason: '1～4级仅标记降抗；有效5级质变额外+1瞄准层，到5级后无需再投。' };
   }
   if (masteryId === '4A') {
     return { badge: '▲补满招架', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+1.5%武器招架率，有效16级达48%招架封顶。' };
-  }
-  if (masteryId === '2A') {
-    return { badge: '▲按需/12点', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级多回14点亡灵生命；满12硬点额外解锁主动骸骨献祭爆发。' };
   }
   if (masteryId === '5B' && branch === 'R') {
     return { badge: '▲右系副加', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '右分支下融合盾击底伤×85%+每级+6荆棘盾反基础物伤并吃光环放大。' };
@@ -411,11 +499,15 @@ export function buildSlotPointPreviewV43(
   canAddPointsCount: number,
 ): SlotPointPreviewV43 {
   const meta = classifySlotAllocationV43(ctx.masteryId, slot, ctx.branch);
-  const atCur = evalSlotAtLevelV43(ctx, slot, curEffLevel);
+  const atCur = evalSlotAtLevelV43(ctx, slot, curEffLevel, 0);
   const lv1 = Math.min(40, curEffLevel + 1);
   const lv2 = Math.min(40, curEffLevel + 2);
-  const atPlus1 = canAddPointsCount >= 1 && lv1 > curEffLevel ? evalSlotAtLevelV43(ctx, slot, lv1) : '已达等级/投入上限';
-  const atPlus2 = canAddPointsCount >= 2 && lv2 > lv1 ? evalSlotAtLevelV43(ctx, slot, lv2) : '已达等级/投入上限';
+  const atPlus1 = canAddPointsCount >= 1 && (lv1 > curEffLevel || (ctx.hardRanks[slot] ?? 0) < 15)
+    ? evalSlotAtLevelV43(ctx, slot, lv1, 1)
+    : '已达等级/投入上限';
+  const atPlus2 = canAddPointsCount >= 2 && (lv2 > lv1 || (ctx.hardRanks[slot] ?? 0) + 1 < 15)
+    ? evalSlotAtLevelV43(ctx, slot, lv2, 2)
+    : '已达等级/投入上限';
   const noScale = atCur === atPlus1;
   const diffHint = noScale
     ? '提示：当前继续+1/+2点不会改变数值（或尚未跨过阈值），建议优先投资主攻/终极。'

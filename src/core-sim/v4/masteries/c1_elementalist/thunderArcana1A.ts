@@ -1,9 +1,10 @@
 /**
- * PerpetualDusk V4 · Vertical Prototype 1: 1A 雷霆秘术 (Thunder Arcana)
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Vertical Prototype 1: 1A 雷霆秘术 (Thunder Arcana)
  * - Continuous spellcasting + Mana / Merged Mana Shield contention (respects manaTacticalFloor & never overwrites higher gear MS)
+ * - T ('1a_lightning_rod'): Direct lightning refraction scaling with G(effLv), shock duration `100F + 3F*(effLv-1)` (cap 175F);
+ *   ◆5: 3 shock stacks per cast; ◆10: -25F CD & +12 mana refund; ◆15: +2 bounded single-target refraction hops on next Q vs lone target
  * - Branch L: Rapid Arc maintains shock vulnerability stacks (up to 5 -> +30% light vuln)
- * - Branch R: Focused Refraction grants bounded single-enemy unused-chain refraction (never on air-miss)
- *   and discharges shock stacks for a lightning reaction burst
+ * - Branch R: Focused Refraction grants bounded single-enemy unused-chain refraction & discharges shock stacks
  * - 30-pt Awakening: Shock discharge retains 1 residual shock stack & auto-guards P cast floor
  */
 
@@ -13,6 +14,11 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import {
+  compute1AShockDurationFramesV44,
+  refundHeroManaWithLedgerV44,
+} from '../tacticalSlotMilestonesV44.js';
 
 export const MAX_SHOCK_STACKS_1A = 5;
 export const SHOCK_VULN_PER_STACK_1A = 0.06;
@@ -38,10 +44,16 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (world.hero.manaShieldRatio + 1e-6 < targetMs && isReady('U')) {
       return { forcedSlot: 'U', reason: '1a_enable_mana_shield' };
     }
-    const primaryTarget = world.enemies.find((e) => e.life > 0);
+    const aliveEnemies = world.enemies.filter((e) => e.life > 0);
+    const primaryTarget = aliveEnemies[0];
     const shockStacks = primaryTarget?.shockStacks ?? 0;
+    const desiredShockFromT = pools.tacticalMilestoneTier >= 5 ? 3 : 2;
+    const wantsLoneRefractT =
+      pools.tacticalMilestoneTier >= 15 &&
+      aliveEnemies.length === 1 &&
+      (world.hero.pending1ASingleRefractQuota ?? 0) <= 0;
 
-    if (primaryTarget && shockStacks < 2 && isReady('T')) {
+    if (primaryTarget && (shockStacks < desiredShockFromT || wantsLoneRefractT) && isReady('T')) {
       return { forcedSlot: 'T', reason: '1a_conductive_mark_T' };
     }
     if (shockStacks < 2 && isReady('P')) {
@@ -74,16 +86,32 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return 'handled_instant';
     }
     if (slot === 'T') {
-      const target = world.enemies.find((e) => e.life > 0);
+      const aliveEnemies = world.enemies.filter((e) => e.life > 0);
+      const target = aliveEnemies[0];
+      const effT = Math.max(1, pools.effectiveSlotLevels.T);
       if (target) {
-        const addStacks = 2 + (pools.effectiveSlotLevels.T >= 6 ? 1 : 0);
+        const L = Math.max(1, Math.min(99, Math.floor(world.build.level)));
+        const spellBase = 24 + 4.5 * (L - 1) + (world.hero.spellAddedFlat?.[3] ?? 0);
+        const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
+        const rawRefractHit = spellBase * lightInc * pools.slotGrowthMultipliers.T * uPowerMult * Math.max(0.1, draft.routeMultiplier);
+        applyConvertedSecondaryDamageV43(world, target, rawRefractHit, 'light', world.hero.sourcePenetration);
+        const addStacks = pools.tacticalMilestoneTier >= 5 ? 3 : 2;
         target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, (target.shockStacks ?? 0) + addStacks);
+        target.shockExpireFrame = world.frame + compute1AShockDurationFramesV44(effT);
+      }
+      if (pools.tacticalMilestoneTier >= 10) {
+        refundHeroManaWithLedgerV44(world, 12, '1a_lightning_rod_refund');
+      }
+      if (pools.tacticalMilestoneTier >= 15 && aliveEnemies.length === 1) {
+        world.hero.pending1ASingleRefractQuota = 2;
       }
       return 'handled_instant';
     }
     if (slot === 'Q') {
       const isFocusedR = pools.activeBranch === 'R';
       const isRapidL = pools.activeBranch === 'L';
+      const extraHops = world.hero.pending1ASingleRefractQuota ?? 0;
+      world.hero.pending1ASingleRefractQuota = 0;
       return {
         ...draft,
         totalActionFrames: isRapidL ? Math.max(6, draft.totalActionFrames - 1) : draft.totalActionFrames,
@@ -96,6 +124,7 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           split: 0,
           returnFlight: false,
           unusedChainSingleRefract: isFocusedR,
+          ...(extraHops > 0 ? { extraSingleRefractHops: extraHops } : {}),
         },
       };
     }
@@ -110,8 +139,10 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     events: CombatEventV4[],
   ): void {
     const curShock = target.shockStacks ?? 0;
+    const shockDur = compute1AShockDurationFramesV44(Math.max(1, pools.effectiveSlotLevels.T || 1));
     if (action.slot === 'P' || (action.slot === 'Q' && pools.activeBranch !== 'R')) {
       target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, curShock + 1);
+      target.shockExpireFrame = Math.max(target.shockExpireFrame ?? 0, world.frame + shockDur);
       return;
     }
     if (action.slot === 'Q' && pools.activeBranch === 'R' && curShock > 0) {
@@ -119,7 +150,13 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
       const dischargeDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, rawDischarge, 'light', world.hero.sourcePenetration, true);
       target.life = Math.max(0, target.life - dischargeDmg);
-      target.shockStacks = pools.awakeningUnlocked ? 1 : 0;
+      if (pools.awakeningUnlocked) {
+        target.shockStacks = 1;
+        target.shockExpireFrame = Math.max(target.shockExpireFrame ?? 0, world.frame + shockDur);
+      } else {
+        target.shockStacks = 0;
+        target.shockExpireFrame = undefined;
+      }
       events.push({
         frame: world.frame,
         eventSeq: world.nextEventSeq++,

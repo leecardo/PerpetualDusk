@@ -2,6 +2,7 @@ import type { CombatEventV4 } from '../contracts/index.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { resolveEffectiveHeroResistancesV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
 import type { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { enqueueHeroPulseTriggerOnceV43 } from './actionTimingRouterV43.js';
@@ -34,6 +35,22 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
       w.hero.lastFhrScaledControlEndFrame = undefined;
     }
   }
+  if ((w.hero.blightCatalystEndFrame ?? 0) > 0 && w.frame >= w.hero.blightCatalystEndFrame!) {
+    w.hero.blightCatalystMult = 0;
+    w.hero.blightCatalystEndFrame = 0;
+  }
+  if ((w.hero.tacticalShieldExpireFrame ?? 0) > 0 && w.frame >= w.hero.tacticalShieldExpireFrame!) {
+    const remBonus = Math.max(0, w.hero.tacticalShieldBonus ?? 0);
+    if (remBonus > 0) w.hero.shield = Math.max(0, w.hero.shield - remBonus);
+    w.hero.tacticalShieldBonus = 0;
+    w.hero.tacticalShieldExpireFrame = 0;
+  }
+  for (const e of w.enemies) {
+    if (e.shockExpireFrame !== undefined && w.frame >= e.shockExpireFrame) {
+      e.shockStacks = 0;
+      e.shockExpireFrame = undefined;
+    }
+  }
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;
   w.hero.mana = Math.min(usableMaxMana, w.hero.mana + manaGain);
@@ -46,11 +63,12 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
       w.hero.secondaryResource = Math.max(0, w.hero.secondaryResource - (w.hero.combatEffects?.heatDissipationPct ?? 0) / 100);
     }
     if (w.hero.selfBurnEnabled) {
+      const effHeroRes = resolveEffectiveHeroResistancesV44(w);
       const sb = stepSelfBurnFiveFramesV4({
         frame: w.frame, eventSeq: w.nextEventSeq++, authorizedAndInCombat: w.enemies.some((e) => e.life > 0),
         prevState: w.hero.selfBurnState, currentLife: w.hero.life, maxLife: w.hero.maxLife,
         rawSelfDrainStep: w.hero.maxLife * 0.012 * Math.max(0, 1 - (w.hero.combatEffects?.selfBurnDrainReductionPct ?? 0) / 100),
-        playerFireResPct: w.hero.effectiveResistances?.[1] ?? 50, baseEnemyFireDotStep: 18,
+        playerFireResPct: w.hero.effectiveResistances ? effHeroRes[1] : 50, baseEnemyFireDotStep: 18,
       });
       w.hero.life = sb.nextLife;
       w.hero.selfBurnState = sb.nextState;
@@ -92,6 +110,7 @@ function stepPersistentObjectPulsesV43(
     const resPulseMult = obj.ownerId === 'hero' && matchesPersistentKindForResonanceV44(passives.activeResonanceId, obj.kind)
       ? passives.resonanceFieldPulseMult
       : 1;
+    const pulseBoost = (obj.boostedPulsesRemaining ?? 0) > 0 ? (obj.boostedPulseMult ?? 1) : 1;
     let pulsed = false;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
@@ -105,7 +124,7 @@ function stepPersistentObjectPulsesV43(
           if ((inWind && inFire) || (singleEnemy && w.build.primaryMasteryId === '8A' && w.build.level >= 30)) overlapMult = 1.18;
         }
         const effDmg = resolveConvertedPersistentPulseDamageV43(
-          w, e, obj.basePulseScalar * (1 + bonus) * overlapMult * resPulseMult, obj.element, obj.sourcePenetration, obj.ownerId === 'hero',
+          w, e, obj.basePulseScalar * (1 + bonus) * overlapMult * resPulseMult * pulseBoost, obj.element, obj.sourcePenetration, obj.ownerId === 'hero',
         );
         if (obj.ownerId === 'hero' && obj.element === 'cold' && effDmg > 0) accumulateChill(w, e, effDmg);
         effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
@@ -117,6 +136,10 @@ function stepPersistentObjectPulsesV43(
       }
     }
     if (pulsed && obj.remainingCharges !== null) obj.remainingCharges = Math.max(0, obj.remainingCharges - 1);
+    if (pulsed && (obj.boostedPulsesRemaining ?? 0) > 0) {
+      obj.boostedPulsesRemaining = Math.max(0, obj.boostedPulsesRemaining! - 1);
+      if (obj.boostedPulsesRemaining === 0) obj.boostedPulseMult = undefined;
+    }
   }
 }
 

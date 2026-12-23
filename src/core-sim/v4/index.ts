@@ -10,6 +10,7 @@ export * from './masteries/registry.js';
 export * from './masteries/runtimeHandlerTypes.js';
 export * from './masteries/handlerRegistry.js';
 export * from './masteries/secondaryAndKeystone/index.js';
+export * from './masteries/tacticalSlotMilestonesV44.js';
 export * from './uiProjection/index.js';
 export * from './hostSession/index.js';
 export { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from './masteries/c2_necromancer/undeadCommand2A.js';

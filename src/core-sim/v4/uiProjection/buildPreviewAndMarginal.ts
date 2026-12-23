@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
  * 4-Counter Trigger Telemetry, +1 Point Marginal Gain & Grail/Codex Jump Model
  */
 
@@ -18,10 +18,18 @@ import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
+import {
+  compute1BPhasePenetrationPctV44,
+  compute2ABoneRecastHealV44,
+  compute2BBlightCatalystBonusV44,
+  compute3AThermalTrimBaseV44,
+} from '../masteries/tacticalSlotMilestonesV44.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
 import {
+  computeHunterMarkFocusMultV44,
   computeReplacedTacticalSlotModifiersV44,
   evaluateSkillPoolsV4,
+  resolveSlotCrossSynergyMultV44,
   skillLevelGrowthMultiplierV4,
   type SoftSkillBonusesV4,
 } from '../progression/skillPools.js';
@@ -151,6 +159,43 @@ function buildTriggerLossRows(counters: readonly TriggerTelemetryCountersV4[]): 
   });
 }
 
+function computeSpecializedNativeTMarginalV44(
+  build: CharacterBuildSpecV4,
+  curEff: number,
+  nextEff: number,
+): { readonly metricNameZh: string; readonly beforeValue: number; readonly afterValue: number } | null {
+  const mId = build.primaryMasteryId;
+  if (mId === '1B') {
+    return {
+      metricNameZh: '调相异色元素穿透(%)',
+      beforeValue: curEff > 0 ? compute1BPhasePenetrationPctV44(curEff) : 0,
+      afterValue: nextEff > 0 ? compute1BPhasePenetrationPctV44(nextEff) : 0,
+    };
+  }
+  if (mId === '2A') {
+    return {
+      metricNameZh: '白骨重铸治疗量',
+      beforeValue: curEff > 0 ? compute2ABoneRecastHealV44(curEff, build.level) : 0,
+      afterValue: nextEff > 0 ? compute2ABoneRecastHealV44(nextEff, build.level) : 0,
+    };
+  }
+  if (mId === '2B') {
+    return {
+      metricNameZh: '疫源催化增幅(%)',
+      beforeValue: curEff > 0 ? Number((compute2BBlightCatalystBonusV44(curEff) * 100).toFixed(2)) : 0,
+      afterValue: nextEff > 0 ? Number((compute2BBlightCatalystBonusV44(nextEff) * 100).toFixed(2)) : 0,
+    };
+  }
+  if (mId === '3A') {
+    return {
+      metricNameZh: '基础校温散热量',
+      beforeValue: curEff > 0 ? compute3AThermalTrimBaseV44(curEff) : 0,
+      afterValue: nextEff > 0 ? compute3AThermalTrimBaseV44(nextEff) : 0,
+    };
+  }
+  return null;
+}
+
 function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: SoftSkillBonusesV4): PlusOneMarginalRowViewV4[] {
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
   const priUsed = build.primaryPoints.P + build.primaryPoints.Q + build.primaryPoints.T + build.primaryPoints.U;
@@ -169,24 +214,47 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
     const curPts = build.primaryPoints[slot];
     const curEff = pools.effectiveSlotLevels[slot];
     const canAlloc = priUsed < budget.maxPrimaryPoints && curPts < V4_POINT_BUDGET.slotCaps[slot];
+    const nextPools = canAlloc
+      ? evaluateSkillPoolsV4({ ...build, primaryPoints: { ...build.primaryPoints, [slot]: curPts + 1 } }, softSkills)
+      : pools;
+    const nextEff = nextPools.effectiveSlotLevels[slot];
+
     if (slot === 'T' && hasInheritedT) {
       const beforeMult = pools.slotUnlocked.T ? computeReplacedTacticalSlotModifiersV44(curPts).tacticalHardMult : 0;
       const afterMult = canAlloc ? computeReplacedTacticalSlotModifiersV44(curPts + 1).tacticalHardMult : beforeMult;
       return {
-        targetKey: 'primary:T',
-        labelZh: slotLabels.T,
-        currentPoints: curPts,
-        canAllocateNext: canAlloc,
+        targetKey: 'primary:T', labelZh: slotLabels.T, currentPoints: curPts, canAllocateNext: canAlloc,
         metricNameZh: '替换战术硬点倍率',
-        beforeValue: Number(beforeMult.toFixed(4)),
-        afterValue: Number(afterMult.toFixed(4)),
+        beforeValue: Number(beforeMult.toFixed(4)), afterValue: Number(afterMult.toFixed(4)),
         deltaValue: Number((afterMult - beforeMult).toFixed(4)),
       };
+    }
+    if (slot === 'P' && build.primaryMasteryId === '8C') {
+      const beforeMark = curEff > 0 ? computeHunterMarkFocusMultV44(curEff) * resolveSlotCrossSynergyMultV44(build, 'Q') : 0;
+      const afterBuild = canAlloc ? { ...build, primaryPoints: { ...build.primaryPoints, P: curPts + 1 } } : build;
+      const afterMark = nextEff > 0 ? computeHunterMarkFocusMultV44(nextEff) * resolveSlotCrossSynergyMultV44(afterBuild, 'Q') : beforeMark;
+      return {
+        targetKey: 'primary:P', labelZh: slotLabels.P, currentPoints: curPts, canAllocateNext: canAlloc,
+        metricNameZh: '猎手印记与主攻协同倍率',
+        beforeValue: Number(beforeMark.toFixed(4)), afterValue: Number(afterMark.toFixed(4)),
+        deltaValue: Number((afterMark - beforeMark).toFixed(4)),
+      };
+    }
+    if (slot === 'T') {
+      const specT = computeSpecializedNativeTMarginalV44(build, curEff, nextEff);
+      if (specT) {
+        return {
+          targetKey: 'primary:T', labelZh: slotLabels.T, currentPoints: curPts, canAllocateNext: canAlloc,
+          metricNameZh: specT.metricNameZh,
+          beforeValue: specT.beforeValue, afterValue: specT.afterValue,
+          deltaValue: Number((specT.afterValue - specT.beforeValue).toFixed(4)),
+        };
+      }
     }
     const crossBefore = slot === 'P' || slot === 'Q' ? pools.pqCrossSynergyMult[slot] : 1;
     const beforeMult = curEff > 0 ? skillLevelGrowthMultiplierV4(curEff) * crossBefore : 0;
     const afterMult = canAlloc
-      ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, curEff + 1)) * crossBefore
+      ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, nextEff)) * crossBefore
       : beforeMult;
     return {
       targetKey: `primary:${slot}`,

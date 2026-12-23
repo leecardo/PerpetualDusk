@@ -1,6 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
- * Hero Avoidance / Defense Reactions (incl. resonanceThornsMult), FHR Hard-Control Scaling, Enemy Pressure Attacks & Trigger Queue Drain.
+ * PerpetualDusk V4.4 (`v4.4.0.5`) · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
+ * Hero Avoidance / Defense Reactions (incl. resonanceThornsMult & 1B 15-pt +8% Fire/Cold resist),
+ * FHR Hard-Control Scaling, Enemy Pressure Attacks & Trigger Queue Drain.
  */
 
 import {
@@ -13,6 +14,10 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import {
+  resolveEffectiveHeroResistancesV44,
+  resolveEnemyTacticalVulnV44,
+} from '../masteries/tacticalSlotMilestonesV44.js';
 import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
@@ -60,13 +65,22 @@ export function resolveSubEntityDamageAgainstEnemyV4(
   const pre: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
   pre[idx] = Math.max(0, rawDamage);
   const strip = enemy.hostResistStrip ?? 0;
+  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
+  const hasTacVuln = plagueVuln > 0 || arcaneVuln > 0;
   return resolveResistancesAndArmorV4({
     preMitByElement: pre,
     attackerLevel: w.build.level,
     sunderAuthorized: inheritsHeroSunder ? w.hero.sunderAuthorized : undefined,
     sourcePenetration: ownPen,
     targetResDebuff: strip > 0 ? [strip, strip, strip, strip, strip, strip] : undefined,
-    target: { isMonster: true, resistances: enemy.resistances, currentShield: 0, currentMana: 0, currentLife: enemy.life },
+    target: {
+      isMonster: true,
+      resistances: enemy.resistances,
+      vulnerabilityByElement: hasTacVuln ? [0, plagueVuln, 0, 0, plagueVuln, arcaneVuln] : undefined,
+      currentShield: 0,
+      currentMana: 0,
+      currentLife: enemy.life,
+    },
   }).totalMitigatedDamage;
 }
 
@@ -88,7 +102,7 @@ export function accumulateChill(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, co
   enemy.chillProgress = (enemy.chillProgress ?? 0) + 20 * (1 + buildUpPct / 100);
   if (enemy.chillProgress >= 100) {
     enemy.chillProgress -= 100;
-    enemy.chilledUntil = w.frame + 25;
+    enemy.chilledUntil = Math.max(enemy.chilledUntil ?? 0, w.frame + 25);
   }
 }
 
@@ -237,7 +251,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     const prevShield = w.hero.shield;
     const heroTarget = {
       isMonster: false,
-      resistances: w.hero.effectiveResistances ?? ([0, 0, 0, 0, 0, 0] as Vec6),
+      resistances: resolveEffectiveHeroResistancesV44(w),
       playerMaxResCaps: w.hero.maxResCaps,
       armor: w.hero.v41DefenseWired ? w.hero.liveArmor : 0,
       physDr: w.hero.physDrPct ?? 0,
@@ -257,6 +271,10 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
       postResByElement: mit.postResByElement, totalMitigatedDamage: mit.totalMitigatedDamage,
       target: heroTarget,
     });
+    const shieldAbsorbed = Math.max(0, prevShield - absorb.nextShield);
+    if (shieldAbsorbed > 0 && (w.hero.tacticalShieldBonus ?? 0) > 0) {
+      w.hero.tacticalShieldBonus = Math.max(0, (w.hero.tacticalShieldBonus ?? 0) - shieldAbsorbed);
+    }
     w.hero.shield = absorb.nextShield;
     w.hero.mana = absorb.nextMana;
     if (absorb.manaShieldLedgerRecord) w.resourceLedger.push(absorb.manaShieldLedgerRecord);
