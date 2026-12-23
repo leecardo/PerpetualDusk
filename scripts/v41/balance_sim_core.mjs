@@ -50,6 +50,13 @@ export async function loadBalanceCoreModule() {
         export * from './src/core-sim/v4/validation/cardMatrixValidator.ts';
         export * from './src/core-sim/formulas/statsAndPierce.ts';
         export * from './src/storage-adapter/v41/index.ts';
+        export * from './src/core-sim/v4/masteries/tacticalSlotMilestonesV44.ts';
+        export * from './src/core-sim/v4/progression/skillPools.ts';
+        export * from './src/core-sim/v4/uiProjection/masteryGrowthAndStatusV44.ts';
+        export * from './src/core-sim/v4/uiProjection/buildPreviewAndMarginal.ts';
+        export * from './src/core-sim/v4/itemization/gemBatchCombineV44.ts';
+        export * from './src/core-sim/v4/itemization/runewordReadinessV44.ts';
+        export * from './src/core-sim/v4/hostSession/v41BuildSyncHelperV4.ts';
       `,
     },
     bundle: true,

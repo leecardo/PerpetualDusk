@@ -5,6 +5,7 @@
 import type { Vec6 } from '../contracts/index.js';
 import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
+import { overlayLiveHostTacticalDefenseV44, resolveEffectiveHeroDodgeChanceV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { pushLog } from '../../ports.js';
@@ -330,7 +331,7 @@ export function incomingDamage(
 ): number {
   const type = e.attackElement ?? 'phys';
   const fanatMult = type === 'phys' && (auras?.fanaticismPhysMult ?? 1) > 1 ? auras!.fanaticismPhysMult : 1;
-  const d = (e.atkDmg || 4) * posture * fanatMult;
+  const d = (e.atkDmg || 4) * (1 - (e._v44RoarDebuff ?? 0)) * posture * fanatMult;
   const dr = statusMods ? statusMods.physDr : (st.v41PhysDr ?? (st.damage_reduced_pct || 0) / 100);
   const res = statusMods ? statusMods.effectiveResistances : (st.v41Res ?? [0, 0, 0, 0, 0, 0]);
   const physVuln = statusMods ? statusMods.physVulnerability : (st.v41PhysVuln ?? 0);
@@ -424,7 +425,7 @@ function applyEnemyHitToHeroV42(
 function overlayKernelAvoidanceOnDefenseV43(c: any, heroSt: any, w: SimBattleWorldV4 | undefined, maneuverDodgeBonus: number): any {
   const defense = { ...heroSt };
   const baseDodge = Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12);
-  const kernelDodge = (w?.hero.dodgeChance ?? 0) * 100;
+  const kernelDodge = (w ? resolveEffectiveHeroDodgeChanceV44(w) : 0) * 100;
   if (maneuverDodgeBonus > 0 || kernelDodge > baseDodge) {
     defense.v41_dodge_pct = Math.min(75, Math.max(baseDodge, kernelDodge) + maneuverDodgeBonus);
   }
@@ -451,7 +452,10 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   rngState.rng ??= createRngStreamsV4(4206);
   const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
   const postureTakenMult = postureNow === 'speed' ? 1.10 : postureNow === 'survival' ? 0.88 : 1.0;
-  const brDr = getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0;
+  const { heroStEff, brDrEffPct: brDr } = overlayLiveHostTacticalDefenseV44(
+    heroSt, getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0, w,
+  );
+  heroSt = heroStEff;
   const maneuverDodgeBonus = (c.tacticalManeuverBuffTicks || 0) > 0 ? 35 : 0;
   c.defenseEvents = [];
   const defense = overlayKernelAvoidanceOnDefenseV43(c, heroSt, w, maneuverDodgeBonus);
@@ -465,9 +469,11 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
     if (e.hp <= 0) continue;
     const enemy = w?.enemies.find((t) => t.id === e.id);
     const chillMult = w && (enemy?.chilledUntil ?? 0) > w.frame ? 0.8 : 1;
-    e.elapsed = (e.elapsed || 0) + chillMult * speedAuraMult;
+    const leapMult = w && (enemy?.leapSlowEndFrame ?? 0) > w.frame ? Math.max(0.75, 1 - (enemy?.leapSlowPct ?? 0)) : 1;
+    e.elapsed = (e.elapsed || 0) + chillMult * leapMult * speedAuraMult;
     if (e.elapsed >= e.totalF) {
       e.elapsed = 0;
+      e._v44RoarDebuff = w && (enemy?.roarAttackDebuffEndFrame ?? 0) > w.frame ? (enemy?.roarAttackDebuffRatio ?? 0) : 0;
       const mercTargetPct = e.snipeProb > 0 ? Math.max(10, Math.round(72 * (1 - e.snipeProb))) : 72;
       const hitMerc = c.merc.hp > 0 && (c.mercLeashEndTick ?? 0) <= (c.tick ?? 0) && (drawCombatUint32V4(rngState) % 100) < mercTargetPct;
       if (hitMerc) {

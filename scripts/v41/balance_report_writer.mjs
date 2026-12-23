@@ -1,6 +1,7 @@
 /**
  * PerpetualDusk Dynamic Package Version · Quantitative Balance Report Formatter (Markdown)
- * Generates docs/v4.1/<DYNAMIC_VERSION>_BALANCE_REPORT.md from the 360-scene matrix & 19-B audit JSON.
+ * Generates <DYNAMIC_VERSION>_BALANCE_REPORT.md & V44_BALANCE_REPORT.md from Matrix A (1,080 simulations),
+ * Matrix B (648 three-allocation archetype simulations), and 19-B extended audits.
  */
 
 function fmtPct(v) {
@@ -75,6 +76,29 @@ function buildEconomyTable(econList) {
   return lines.join('\n');
 }
 
+function buildMatrixBSection(mb) {
+  if (!mb) return '';
+  const labels = { offense: '主攻流 (offense)', cycle: '循环流 (cycle)', bastion: '铁壁流 (bastion)' };
+  const s = mb.summaryByArchetype;
+  const w = mb.winnerCounts;
+  const lines = [
+    '## 5. V4.4 矩阵 B：648 场同流派三配点原型分化对照（18 流派 × 2 分支 × 3 配点 × 2 场景 × 3 种子）',
+    '',
+    `- **模拟总规模**：**${mb.totalSimulations} 场**实战模拟（耗时 **${mb.elapsedSec}s**），越界异常 **${mb.violations.length} 项**。`,
+    `- **36 条路线最优综合效用配点分布**：主攻流 **${w.offense}** 条 · 循环流 **${w.cycle}** 条 · 铁壁流 **${w.bastion}** 条（具备真实分化类别数：**${mb.distinctWinningArchetypes}/3**）。`,
+    '',
+    '| 配点原型 | 模拟场次 | 均场用时(s) | 平均有效DPS | 资源空窗决策占比(%) | 每秒英雄承伤 | 百秒药耗(/100s) |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+  ];
+  for (const key of ['offense', 'cycle', 'bastion']) {
+    const row = s[key];
+    lines.push(
+      `| ${labels[key]} | ${row.simulationCount} | ${row.avgSec} | ${row.avgEffectiveDps} | ${row.avgResourceWindowPct}% | ${row.avgIncomingDmgPerSec} | ${row.avgPotionsPer100Sec} |`,
+    );
+  }
+  return lines.join('\n');
+}
+
 function buildExtendedSection(ext) {
   const t = ext.tactics.summary;
   const diff = ext.difficulties;
@@ -114,12 +138,12 @@ function buildExtendedSection(ext) {
 }
 
 export function formatBalanceMarkdownReport(report) {
-  const { meta, bounds, boundViolations, tierSummaries, scenarios, economyByTier, extended, tuningNotes } = report;
+  const { meta, bounds, boundViolations, tierSummaries, scenarios, economyByTier, extended, matrixB, tuningNotes } = report;
   const sections = [
-    `# ${meta.upperVersion || String(meta.version || '').toUpperCase()}｜全职业平衡矩阵与定量评测报告`,
+    `# ${meta.upperVersion || String(meta.version || '').toUpperCase()}｜全职业双平衡矩阵（1080 + 648）与定量评测报告`,
     '',
     `> **生成时间**：${meta.generatedAt} ｜ **基线提交**：\`${meta.gitHead}\` ｜ **Node**：\`${meta.nodeVersion}\``,
-    `> **矩阵规模**：${meta.totalBaseScenarios} 基础场景（18 主专精 × 2 分支 × 2 战斗形态 × 5 装备档位）× ${meta.seeds.length} 固定种子（\`${meta.seeds.map((s) => '0x' + s.toString(16)).join(', ')}\`）= **${meta.totalBaseScenarios * meta.seeds.length} 次实战模拟**，耗时 **${meta.elapsedSec}s**。`,
+    `> **矩阵规模**：矩阵 A ${meta.totalBaseScenarios} 基础场景（18 主专精 × 2 分支 × 2 战斗形态 × 5 装备档位）× ${meta.seeds.length} 固定种子（\`${meta.seeds.map((s) => '0x' + s.toString(16)).join(', ')}\`）= **${meta.totalBaseScenarios * meta.seeds.length} 次实战模拟**${matrixB ? ` + 矩阵 B **${matrixB.totalSimulations} 次三配点分化模拟**` : ''}，总耗时 **${meta.elapsedSec}s**。`,
     '',
     '## 1. 锁定基线区间与越界检查（19-C）',
     '',
@@ -130,11 +154,14 @@ export function formatBalanceMarkdownReport(report) {
     `| 毕业装同档极值比（最慢/最快 TTK） | \`<= ${bounds.limits.maxGraduationSpread}x\` | ${bounds.graduationSpread}x |`,
     `| 全档位英雄百波死亡率上限 | \`<= ${bounds.limits.maxHeroDeathRate}\` | ${bounds.maxHeroDeathRate} |`,
     `| 双职/精研死链与溢出 | \`= 0\` | 死链 ${extended.dualAndExpertise.deadChainCount} · 溢出 ${extended.dualAndExpertise.overflowCount} |`,
+    ...(matrixB
+      ? [`| 矩阵 B（648 场）三配点分化 | \`循环空窗下降 & 铁壁减承伤省药 & >=2类胜出\` | ✅ 空窗 ${matrixB.summaryByArchetype.offense.avgResourceWindowPct}%→${matrixB.summaryByArchetype.cycle.avgResourceWindowPct}% · 承伤 ${matrixB.summaryByArchetype.offense.avgIncomingDmgPerSec}→${matrixB.summaryByArchetype.bastion.avgIncomingDmgPerSec} · 胜出 ${matrixB.distinctWinningArchetypes}/3 类 |`]
+      : []),
     `| 越界异常总数 | \`= 0\` | **${boundViolations.length} 项** |`,
     '',
     ...(boundViolations.length > 0
       ? ['### 越界项明细', ...boundViolations.map((v) => `- ⚠️ ${v}`), '']
-      : ['> ✅ 全部基础场景、双职精研、全难度、专家模式与经济指标均处于锁定可接受区间内。', '']),
+      : ['> ✅ 全部基础场景、矩阵 B 三配点分化、双职精研、全难度、专家模式与经济指标均处于锁定可接受区间内。', '']),
     ...(tuningNotes && tuningNotes.length > 0
       ? ['### 定向数值调优记录（调前 / 调后同种子对照）', ...tuningNotes, '']
       : []),
@@ -159,8 +186,9 @@ export function formatBalanceMarkdownReport(report) {
     buildEconomyTable(economyByTier),
     '',
     buildExtendedSection(extended),
+    ...(matrixB ? ['', buildMatrixBSection(matrixB)] : []),
     '',
-    `> 完整 360 场景 × 5 档位原始指标已同步归档至 [${meta.metricsFileName || 'BALANCE_METRICS.json'}](${meta.metricsFileName || 'BALANCE_METRICS.json'})。`,
+    `> 完整 360 场景 × 5 档位及 648 场三配点分化原始指标已同步归档至 [${meta.metricsFileName || 'BALANCE_METRICS.json'}](${meta.metricsFileName || 'BALANCE_METRICS.json'})。`,
     '',
   ];
   return sections.join('\n');

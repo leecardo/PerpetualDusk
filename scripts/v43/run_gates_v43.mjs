@@ -380,11 +380,13 @@ async function executeReleasePipeline(opts, workers) {
     hostL4Command: 'npm run verify:release -- --write-reports',
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
-  const outFile = opts.writeReports
-    ? path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json')
-    : reportPath('V43_RELEASE_AUDIT.json', ROOT);
-  fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  fs.writeFileSync(outFile, JSON.stringify(auditPayload, null, 2) + '\n', 'utf8');
+  const auditFiles = opts.writeReports
+    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json')]
+    : [reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
+  for (const outFile of auditFiles) {
+    fs.mkdirSync(path.dirname(outFile), { recursive: true });
+    fs.writeFileSync(outFile, JSON.stringify(auditPayload, null, 2) + '\n', 'utf8');
+  }
   console.log(`[V4.3 verify:release GREEN] deterministic=${stageB.length}, statistical=${stageC.length}, browser=${stageD.length}, skipped=${skippedRequiresHostChromium.length}, l4ReleaseReady=${auditPayload.l4ReleaseReady}`);
 }
 

@@ -306,6 +306,7 @@ export function planIntentV41(
   catalog: ItemCatalogLookupV41 = M0_TEST_FIXTURE_CATALOG_V41,
 ): PlannedIntentOutcomeV41 {
   const beforeEval = evaluateSessionCompilationV41(current, catalog);
+  if (current.domain === 'expert' && current.expertPermadeathFrozen) return makeRejectedPlan('EXPERT_PERMADEATH_FROZEN', [], beforeEval, false);
   if (current.inExpedition && intent.kind !== 'buyback_merc_v41') return makeRejectedPlan('EXPEDITION_LOCKED', [], beforeEval, false);
   if (intent.expectedRev !== current.rev) return makeRejectedPlan('STALE_REV', [], beforeEval, true);
 

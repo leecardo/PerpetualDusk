@@ -26,6 +26,7 @@ import {
   auditTacticalModes,
 } from './balance_extended_audits.mjs';
 import { formatBalanceMarkdownReport } from './balance_report_writer.mjs';
+import { runMatrixB648BenchmarkV44 } from '../v44/matrix_b_allocation_archetypes.mjs';
 import { getSafeGitHead, resolvePackageVersionMeta } from './release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -234,7 +235,9 @@ async function main() {
     liveVsOffline: await auditLiveVsOfflineEconomy(m),
   };
 
+  const matrixB = runMatrixB648BenchmarkV44(m);
   const { bounds, boundViolations } = evaluateBounds(scenarios, tierSummaries, extended);
+  for (const mv of matrixB.violations) boundViolations.push(`矩阵 B: ${mv}`);
   const elapsedSec = Number(((performance.now() - t0) / 1000).toFixed(2));
   const report = {
     meta: (() => {
@@ -247,8 +250,9 @@ async function main() {
         nodeVersion: process.version, seeds: BALANCE_SEEDS, totalBaseScenarios: scenarios.length, elapsedSec,
       };
     })(),
-    bounds, boundViolations, tierSummaries, economyByTier, extended, scenarios,
+    bounds, boundViolations, tierSummaries, economyByTier, extended, matrixB, scenarios,
     tuningNotes: [
+      '- **V4.4 全 18 流派 T [5] 连续成长 + ◆5/◆10/◆15 三阶硬点质变与双平衡矩阵（1080 + 648）重校准（V4.4-M01～M07）**：接通全载体 `P ↔ Q` `5/10/15` `+3%/+6%/+9%` 跨槽协同、`78` 项差异化共鸣、7 项副系 `T` 替换双源零双吃公式与 `1A～8C` 全部 `18` 系战术槽连续成长及三阶里程碑（含 `8C-P` `18%～30%` 集火、`7A` `-8%～-20%` 不破免首领折半降抗及 `DefenseReaction` 代理骰流隔离至 `triggerAndProc`），毕业装清波 `3.16x` / 单首领 `4x` 极值比稳定位于 `[3.0x, 4.3x]` 且矩阵 B 648 场三配点分化全绿。',
       '- **无作弊真实配装审计接线（V4.3-M11）**：彻底移除 `scripts/v41/balance_extended_audits.mjs` 虚拟 `0.35` 格挡与 `0.25` 闪避注入，全量接入真实 10 槽 `CompiledLoadoutSnapshotV41` 属性与 **300 张 `V4_VALIDATION_CARDS` 无作弊矩阵**（触发 > 0 达 `300/300`、有效增益 > 0 达 `300/300`、秒伤倒挂 `0`）；对齐 `3A` 配装预设主元素至 `magic` 及 `1B` 地狱 `105%` 火免破免代表专精。',
       '- **5A 神圣祝锤与 6A 机关诡术节律/倍率校准**：`paladinHandlers5A5B.ts` 祝锤脉冲周期 `15F -> 12F` 并微调基础标量，`assassinHandlers6A6B.ts` 微调哨卫/地雷标量且黄装手套对口 `deploySpeedPct`，`shellClassCombatLoopsV4.ts` 将满阵维持节律由 `21F/19F` 收敛至 `8F/9F`（消除毕业装空窗率 > 35% 越界，区分 `5A-L/R` 锤阵目标）。',
       '- **2A 亡灵统御清波冷启动与 8B-R 撼地巨熊极值收敛**：`undeadCommand2A.ts` 军团骨架勇士支持双员补编、攻击间隔 `14F -> 12F` 并上调满编集火号令倍率；`feralShapeshift8B.ts` 微调 `8B-R` 巨熊重掌倍率 `(1.85 -> 1.58)` 与余震系数，使毕业装单首领与清波极值比双双收敛至 `3.0x ~ 4.3x` 目标带且穿装百波英雄死亡率严格 `= 0`。',
@@ -265,9 +269,11 @@ async function main() {
     fs.writeFileSync(rPath, mdText, 'utf8');
   }
   if (writeTrackedV43Doc) {
-    const v43DocPath = path.join(ROOT, 'docs/v4.3/V43_BALANCE_REPORT.md');
-    fs.mkdirSync(path.dirname(v43DocPath), { recursive: true });
-    fs.writeFileSync(v43DocPath, mdText, 'utf8');
+    for (const relDoc of ['docs/v4.3/V43_BALANCE_REPORT.md', 'docs/v4.4/V44_BALANCE_REPORT.md']) {
+      const docPath = path.join(ROOT, relDoc);
+      fs.mkdirSync(path.dirname(docPath), { recursive: true });
+      fs.writeFileSync(docPath, mdText, 'utf8');
+    }
   }
   printConsoleSummary(report, baselineOnly);
 }

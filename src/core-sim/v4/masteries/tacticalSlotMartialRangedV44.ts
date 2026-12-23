@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6` · V4.4-M06) · Martial/Shield (`4A..5B`) & Assassin/Ranger/Druid (`6A..8C`)
+ * PerpetualDusk V4.4 (`v4.4.0`) · Martial/Shield (`4A..5B`) & Assassin/Ranger/Druid (`6A..8C`)
  * Native T-Slot (`[5]`) Continuous (`effLv = 1..40`) & `◆5 / ◆10 / ◆15` Milestone Pure Helpers.
  */
 
@@ -182,4 +182,41 @@ export function resolveEffectiveHeroDodgeChanceV44(w: Pick<SimBattleWorldV4, 'fr
   const base = w.hero.dodgeChance ?? 0;
   const bonus = (w.hero.poise6BDodgeEndFrame ?? 0) > w.frame ? (w.hero.poise6BDodgeBonus ?? 0) : 0;
   return Math.min(0.60, Math.max(0, base + bonus));
+}
+
+export function overlayLiveHostTacticalDefenseV44(
+  heroSt: any,
+  brDrPct: number,
+  w?: Pick<SimBattleWorldV4, 'frame' | 'hero' | 'persistentObjects' | 'build'>,
+): { readonly heroStEff: any; readonly brDrEffPct: number } {
+  if (!w) return { heroStEff: heroSt, brDrEffPct: brDrPct };
+  const tacDrPct = resolveEffectiveHeroGenericDrV44(w) * 100;
+  let armorMult = 1;
+  if ((w.hero.leap4CArmorAndImmuneEndFrame ?? 0) > w.frame) armorMult += 0.25;
+  if ((w.hero.bastion5BArmorEndFrame ?? 0) > w.frame) armorMult += w.hero.bastion5BArmorBonusPct ?? 0;
+  const has1BRes = (w.hero.temp1BFireColdResEndFrame ?? 0) > w.frame;
+  const has5BRes = (w.hero.temp5BAllElemResEndFrame ?? 0) > w.frame;
+  if (armorMult === 1 && !has1BRes && !has5BRes) {
+    return { heroStEff: heroSt, brDrEffPct: Math.min(50, brDrPct + tacDrPct) };
+  }
+  const nextSt = { ...heroSt };
+  if (armorMult > 1) {
+    const rawDef = Number(heroSt?.totalDefense ?? heroSt?.defense ?? 0);
+    nextSt.totalDefense = Math.round(rawDef * armorMult);
+    nextSt.defense = nextSt.totalDefense;
+  }
+  if (has1BRes || has5BRes) {
+    const baseRes: number[] = Array.isArray(heroSt?.v41Res) ? [...heroSt.v41Res] : [0, 0, 0, 0, 0, 0];
+    const addFc = (has1BRes ? 8 : 0) + (has5BRes ? 8 : 0);
+    const addOther = has5BRes ? 8 : 0;
+    nextSt.v41Res = [
+      baseRes[0] ?? 0,
+      Math.min(Number(heroSt?.max_fire_resist_cap ?? 75), (baseRes[1] ?? 0) + addFc),
+      Math.min(Number(heroSt?.max_cold_resist_cap ?? 75), (baseRes[2] ?? 0) + addFc),
+      Math.min(Number(heroSt?.max_lightning_resist_cap ?? 75), (baseRes[3] ?? 0) + addOther),
+      Math.min(Number(heroSt?.max_poison_resist_cap ?? 75), (baseRes[4] ?? 0) + addOther),
+      Math.min(Number(heroSt?.max_magic_resist_cap ?? 75), (baseRes[5] ?? 0) + addOther),
+    ];
+  }
+  return { heroStEff: nextSt, brDrEffPct: Math.min(50, brDrPct + tacDrPct) };
 }
