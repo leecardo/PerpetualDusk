@@ -28,6 +28,7 @@ import {
 } from '../../runtime/persistentObjects.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
+import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
 
 export const CASTER_PRIMARY_MASTERIES_V43: ReadonlySet<string> = new Set([
   '1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A', '8C',
@@ -156,7 +157,8 @@ export function commitCasterInheritedTacticV43(params: {
       stampTimedInhStripV44(target, w.frame, strip);
       if (target.ailments.length > 0) {
         const extracted = target.ailments[0];
-        const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5 * tMult);
+        const detMult = evaluateSecondaryResonanceAndTransmuteV4(w.build).resonanceDetonateMult;
+        const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5 * tMult * detMult);
         if (burst > 0) applySecondaryDamageV4(w, target, burst, 'poison', w.hero.sourcePenetration);
       }
       target.ailments.push({
@@ -213,8 +215,9 @@ export function applyCasterToPhysOnSpellEffectiveHitV43(
   if ((baseKind !== 'S' && !tags.includes('spell')) || postResByElement[0] <= 0 || target.life <= 0) return;
   const edges = [...(w.hero.stage2Conversions ?? []), ...(w.hero.stage3Conversions ?? [])];
   if (edges.length === 0) return;
-  const s3Phys = (w.hero.stage3Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? Math.max(m, e.ratio) : m), 0);
-  const s2Phys = (w.hero.stage2Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? Math.max(m, e.ratio) : m), 0);
+  if (w.build.primaryMasteryId === '8A' && slot === 'P') return;
+  const s3Phys = (w.hero.stage3Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? m + e.ratio : m), 0);
+  const s2Phys = (w.hero.stage2Conversions ?? []).reduce((m, e) => (e.to === 'phys' ? m + e.ratio : m), 0);
   const clampedRatio = Math.min(1, s2Phys + s3Phys);
   if (clampedRatio <= 0) return;
   const secMastery = w.build.secondary.secondaryMasteryId;
@@ -351,7 +354,8 @@ export function tryExecuteCasterDirectionalKeystoneV43(
     const existingMine = world.persistentObjects.find((o) => o.maxCountGroup === 'keystone_caster_6a_mine' && o.terminationReason === null);
     if (existingMine && draft.slot === 'Q') {
       detonatePersistentObjectLossyV4(existingMine, world.frame, true, 0.85, world.terminationsLog);
-      const blastRaw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 1.25);
+      const detMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceDetonateMult;
+      const blastRaw = Math.round(computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 1.25) * detMult);
       applySecondaryDamageV4(world, target, blastRaw, elem, world.hero.sourcePenetration);
     } else {
       const hitRaw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 0.72);

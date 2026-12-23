@@ -186,7 +186,7 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
 
 const WAVE_ENTRY_WARD_INH_IDS_V44 = new Set<string>([
   '2a_inh_bone_ward', '3b_inh_entropy_shield', '5b_inh_bastion', '8b_inh_stout_hide', '5b_inh_shield_art',
-  '4b_inh_last_stand', 'exp4_inh_bloodline', 'exp5_inh_vow', 'exp5_inh_bastion', 'exp4_inh_oath',
+  '4b_inh_last_stand', 'exp3_inh_ward', 'exp4_inh_bloodline', 'exp5_inh_vow',
 ]);
 
 export function computeWaveEntryPassiveShieldFloorV44(world: SimBattleWorldV4): number {

@@ -14,6 +14,7 @@ import {
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { onPriorityCrossClassEffectiveHitV44 } from '../masteries/secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import {
   resolveEnemyTacticalVulnV44,
   resolveEnemyTargetResDebuffVecV44,
@@ -167,6 +168,7 @@ export function executeSingleHitAgainstEnemyV4(
   const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
   const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
   const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
+  const whVuln = (enemy.wildHunterVulnEndFrame ?? 0) > w.frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
   const mods = buildDirectHitModsForWorldV4(w);
   const effSegWeight = act.segmentWeight * segmentWeightScale;
   const execMult = (act.executeUnder35Mult ?? 1) > 1 && enemy.life / Math.max(1, enemy.maxLife) < 0.35
@@ -200,7 +202,7 @@ export function executeSingleHitAgainstEnemyV4(
     lifeOnHitFlat: w.hero.lifeOnHitFlat,
     target: {
       isMonster: true, resistances: enemy.resistances,
-      vulnerabilityByElement: [sunderPhysVuln, plagueVuln, 0, shockVuln, plagueVuln, arcaneVuln],
+      vulnerabilityByElement: [sunderPhysVuln + whVuln, plagueVuln + whVuln, whVuln, shockVuln + whVuln, plagueVuln + whVuln, arcaneVuln + whVuln],
       currentShield: 0, currentMana: 0, currentLife: enemy.life,
     },
   });
@@ -225,6 +227,7 @@ export function executeSingleHitAgainstEnemyV4(
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   if (!act.tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events);
+  onPriorityCrossClassEffectiveHitV44(w, pools, act.baseKind, enemy, events);
   enqueueHitTriggersV4(w, act, 'direct_action', enemy, hit.isCrit, triggerQueue);
   return true;
 }
@@ -279,6 +282,7 @@ export function resolveProjectileHitsV4(
     const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
     const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
     const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
+    const whVuln = (enemy.wildHunterVulnEndFrame ?? 0) > w.frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
     const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > w.frame);
     const markedCrit = markActive ? (ph.bonusCritChanceOnMarkedTarget ?? 0) : 0;
 
@@ -306,7 +310,7 @@ export function resolveProjectileHitsV4(
       lifeOnHitFlat: w.hero.lifeOnHitFlat,
       target: {
         isMonster: true, resistances: enemy.resistances,
-        vulnerabilityByElement: [sunderPhysVuln, plagueVuln, 0, shockVuln, plagueVuln, arcaneVuln],
+        vulnerabilityByElement: [sunderPhysVuln + whVuln, plagueVuln + whVuln, whVuln, shockVuln + whVuln, plagueVuln + whVuln, arcaneVuln + whVuln],
         currentShield: 0, currentMana: 0, currentLife: enemy.life,
       },
     });

@@ -378,6 +378,9 @@ function applyEnemyHitToHeroV42(
     recordCombatHeroHitAndLethalHostV44(c, hpBeforeHit, c.hero.hp, el, String(e?.name || '深渊敌群'), e, affs);
   }
   if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
+  else if (w && !hit.avoided && w.keystoneConfig?.template === 'DefenseReaction' && w.frame >= w.keystoneState.icdEndFrame && (drawCombatUint32V4(w) % 100) < 40) {
+    applyLiveReaction(c, w, e, 'on_block');
+  }
   if (!statusCtx.enabled || hit.avoided) return;
   const streams = (w ?? c).rng;
   const effectOut = applyEnemyHitEffectsV42({

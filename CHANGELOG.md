@@ -1,3 +1,16 @@
+## [4.4.0.14] - 2026-12-23
+
+### Changed & Fixed (Phase 2 Class Expertise De-Homogenization, 6 Priority Cross-Class Loops & Secondary Cleanup)
+- **本职精研（`class_expertise`）去同质化与架构边界锁定**：严格保持 8 职业精研单转译通道（`transmutationChannels.length === 1`）并预留暗影刺客（`6C`）、诅咒死灵（`2C`）、光环骑士（`5C`）独立主专精空间；清理 `exp4_inh_oath` / `exp5_inh_bastion` / `exp6_inh_shadow` 3 处未注册幽灵 ID，为全部 **24 项精研传承**与 **18 项精研基石**实装专精专属机制（含 `6B` 武学气球消耗计入 `ActualPaid` 账单并回馈护体气球、`2B` `exp2_inh_corpse` 首领人工造尸，以及非召唤主修 `2B`/`8A`/`8B` 单通道 `perm_command` 精力/力量协同折算）。
+- **首批 6 组高优有向跨职玩法闭环**：
+  - `4A → 1A`（雷霆剑圣）：双持 `W` 有效命中积蓄雷刃层数（满 4 层释放有界 3 目标闪电链并叠感电，`20F` 独立 ICD、严禁递归）。
+  - `2B → 6A`（尸爆工程师）：`keystone_2b_6a_corpse_engineer` 遵循 `corpseContentionOrder`（英雄优先毒爆 / 机关优先火爆并为哨卫补弹），单首领无尸时自动补人工尸并保底哨卫火击。
+  - `7A → 8C`（荒野猎人）：修复 `7+8` 独狼（`keystone_single_wolf_78`）等级成长（Lv.80 由 `456 HP / 72 Atk` 成长至 `>= 900 HP / >= 140 Atk`），野兽撕咬猎印目标施加 `100F` 弱点易伤并向游侠回馈 `+1` 瞄准层数。
+  - `5B → 1A`（雷盾圣卫）与 `1A/7A/4A → 5B`（`DefenseReaction` 闭环）：`5B -> 1A` 格挡充能 `+2`（盾击主动慢充 `+1`）满 3 层释放雷盾新星；法系主职副修 `5B` 防御反击改为按法术元素 `%inc` 与 `spellAddedFlat` 自适应结算，并在实机无盾受击时补充 `40%` 防御反击触发闭环。
+  - `3A → 6A`（星械主宰）：稳态温区（`< 75`）为在场哨卫/诡雷充能并强化接续脉冲，高热温区（`>= 75`）释放超频聚变爆破并安全泄热 `8` 点。
+  - `8C → 1A`（雷狼领主）：按在场存活野兽数量（`1..4`）动态扩展雷狼协同放电倍率与有界多目标雷弧弹射（`1..3` 目标）。
+- **副系转译输出路由、传承零双吃与跨载体补完**：打通 `unit_ias_quality`（`summonSyncV43` 补传 `commandPerm` 加速召唤物帧间隔）、`pack_assist_quality`、`thorns_base` 与 `post_pay_shield_quality`（耗蓝实付结盾），校准 `5a_t_aura_magic`、`7a_t_pierce_chain` 与无武器 `5B`/`8B` 的 `4c_t_mass_wave` 输入；将 `5a_inh_sanctum`、`6a_inh_blade_trap` 等 10+ 项专属传承与 7 项第二资源传承纳入 `isAlreadyHandled` 彻底消除通用 `inh_*` 双吃；将 `1a_inh_enchant`/`1b_inh_enchant` 扩展至盾（`B`）/靴（`K`）/爪（`C`）并平衡冰火双元均分系数；恢复替换 `T` 技能的 `B/K/C/W` 载体就绪校验、补齐 `7b_inh_throw_skill` 双分裂投射物、对齐 `Cooldown`/`Transform` 模板 `50F` ICD、同步实机佣兵生死与等级成长并补齐无同伴 `Unit` 基石 `MISSING_COMPANION_OR_MERCENARY` 编译诊断；新增 `test_v44_14_expertise_priority_pairs_and_sec_cleanup.mjs`（`86/86` 确定性门禁通过）。
+
 ## [4.4.0.13] - 2026-12-23
 
 ### Fixed (Phase 1 P0 Dual-Class & Gear Audit Closure)

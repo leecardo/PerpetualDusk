@@ -289,7 +289,7 @@ export function getInheritedTSlotReplacementSpecV44(choiceId: string | null | un
       components: [{
         componentId: `${m.choiceId}_main`, baseKind: m.baseKind, nativeElement: m.nativeElement,
         routeMultiplier: 1.25, effectiveness: 1,
-        segmentWeight: m.choiceId === '7b_inh_throw_skill' ? 0.5 : (m.choiceId === '1b_inh_bipolar' ? 0.62 : 1),
+        segmentWeight: m.choiceId === '7b_inh_throw_skill' ? 0.55 : (m.choiceId === '1b_inh_bipolar' ? 0.62 : 1),
         tags: m.tags,
       }],
     },

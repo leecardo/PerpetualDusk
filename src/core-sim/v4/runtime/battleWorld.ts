@@ -53,6 +53,8 @@ export interface SimEnemyEntityV4 {
   plagueVulnEndFrame?: number;
   arcaneVulnPct?: number;
   arcaneVulnEndFrame?: number;
+  wildHunterVulnPct?: number;
+  wildHunterVulnEndFrame?: number;
   leapSlowPct?: number;
   leapSlowEndFrame?: number;
   roarAttackDebuffRatio?: number;
@@ -96,6 +98,9 @@ export interface SimBattleWorldV4 {
     secondaryResource: number;
     secondaryResourceMax: number;
     pendingBorrowedResourceQBoost?: number;
+    thunderbladeCharges?: number;
+    thunderbladeIcdEndFrame?: number;
+    shieldArcCharges?: number;
     pending1ASingleRefractQuota?: number;
     pending1BPhasePenetration?: number;
     pending1BPhaseTargetElem?: ElementV4;

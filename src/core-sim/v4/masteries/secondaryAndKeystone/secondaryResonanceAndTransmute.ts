@@ -23,6 +23,11 @@ import {
 export interface EvaluatedSecondaryPassiveBonusesV4 extends EvaluatedResonanceProfileV44 {
   readonly activeResonanceId: string | null;
   readonly transmutedFlatDamageScalar: number;
+  readonly transmutedHeroActionScalar: number;
+  readonly transmutedUnitIasBonusPct: number;
+  readonly transmutedPackAssistBonus: number;
+  readonly transmutedThornsBaseFlat: number;
+  readonly transmutedPostPayShieldFlat: number;
   readonly transmutedProcChanceBonus: number;
   readonly transmutedCooldownRecovery: number;
   readonly unitLifeSurvivalBonus: number;
@@ -64,7 +69,17 @@ export function buildPermStatSnapshotV43(
   const iasPerm = Math.max(0, permSpeeds?.ias ?? Math.floor(derived.perm.dex * 0.25));
   const deployPerm = Math.max(0, permSpeeds?.deploySpeed ?? 0);
   const deployDualSource = Math.max(deployPerm + iasPerm, Math.round(fcrPerm * 0.6));
-  const weaponMassPerm = Math.max(20, permSpeeds?.weaponMass ?? (45 + build.level * 1.8));
+  const rawMass = permSpeeds?.weaponMass && permSpeeds.weaponMass > 20 ? permSpeeds.weaponMass : (45 + build.level * 1.8);
+  const weaponMassPerm = Math.max(20, rawMass);
+  const isNonSummonExpCmd =
+    build.secondary.kind === 'class_expertise' &&
+    (build.primaryMasteryId === '2B' || build.primaryMasteryId === '8A' || build.primaryMasteryId === '8B');
+  const expCmdFallback = isNonSummonExpCmd ? Math.min(260, Math.round(derived.perm.ene * 0.52 + derived.perm.str * 0.32)) : 0;
+  const pierceFloor = build.primaryPoints.P + build.primaryPoints.Q >= 6 ? 2 : 1;
+  const auraInvest = Math.min(
+    145,
+    build.primaryPoints.U * 5 + (build.primaryPoints.P + build.primaryPoints.Q >= 10 ? 35 : 0) + Math.floor(build.level * 0.25),
+  );
   return applyDualCasterPermStatFallbacksV43(build, {
     perm_str: derived.perm.str,
     perm_dex: derived.perm.dex,
@@ -73,12 +88,12 @@ export function buildPermStatSnapshotV43(
     perm_max_life: derived.nakedPermLife,
     perm_max_mana: derived.baseMana,
     perm_armor: Math.max(0, armorPerm),
-    perm_command: calibratedCommandInput,
+    perm_command: Math.max(calibratedCommandInput, expCmdFallback),
     perm_fcr: fcrPerm,
     perm_ias: iasPerm,
     perm_deploy_speed: deployDualSource,
-    perm_pierce_count: Math.min(6, Math.max(1, Math.floor(build.primaryPoints.P / 5))),
-    perm_aura_invest: build.primaryPoints.U * 5,
+    perm_pierce_count: Math.min(6, Math.max(pierceFloor, Math.floor(build.primaryPoints.P / 5))),
+    perm_aura_invest: auraInvest,
     perm_weapon_mass: weaponMassPerm,
     perm_regen_invest: Math.round(derived.totalManaRegenPerSec * 2 + derived.perm.vit * 0.25),
   });
@@ -88,6 +103,11 @@ export const EMPTY_SECONDARY_PASSIVES_V4: EvaluatedSecondaryPassiveBonusesV4 = O
   ...EMPTY_EVALUATED_RESONANCE_V44,
   activeResonanceId: null,
   transmutedFlatDamageScalar: 0,
+  transmutedHeroActionScalar: 0,
+  transmutedUnitIasBonusPct: 0,
+  transmutedPackAssistBonus: 0,
+  transmutedThornsBaseFlat: 0,
+  transmutedPostPayShieldFlat: 0,
   transmutedProcChanceBonus: 0,
   transmutedCooldownRecovery: 0,
   unitLifeSurvivalBonus: 0,
@@ -97,6 +117,23 @@ export const EMPTY_SECONDARY_PASSIVES_V4: EvaluatedSecondaryPassiveBonusesV4 = O
   fieldPeriodSpeedBonus: 0,
   stage3ConversionEdges: [],
 });
+
+function routeTransmutedScalarsV44(build: CharacterBuildSpecV4, out: Readonly<Record<string, number>>): { flatSum: number; heroActionSum: number } {
+  let flatSum = 0;
+  let heroActionSum = 0;
+  const isSummonHost = build.primaryMasteryId === '2A' || build.primaryMasteryId === '8C';
+  for (const [k, v] of Object.entries(out)) {
+    if (!k.startsWith('flat_') && !k.endsWith('_quality') && k !== 'thorns_base') continue;
+    flatSum += v;
+    if (k === 'thorns_base' || k === 'post_pay_shield_quality') continue;
+    if (k === 'unit_ias_quality') {
+      if (!isSummonHost && build.secondary.kind === 'class_expertise') heroActionSum += v;
+      continue;
+    }
+    heroActionSum += k === 'pack_assist_quality' ? (isSummonHost ? v * 0.35 : v * 0.75) : v;
+  }
+  return { flatSum, heroActionSum };
+}
 
 export function evaluateSecondaryResonanceAndTransmuteV4(
   build: CharacterBuildSpecV4,
@@ -155,17 +192,17 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
 
   const dag = evaluateSingleHopTransmutationsV4(attrReqs, permMap);
   const out = dag.continuousOutputs;
-  let flatSum = 0;
-  for (const [k, v] of Object.entries(out)) {
-    if (k.startsWith('flat_') || k.endsWith('_quality') || k === 'thorns_base') {
-      flatSum += v;
-    }
-  }
+  const { flatSum, heroActionSum } = routeTransmutedScalarsV44(build, out);
 
   return {
     ...resProf,
     activeResonanceId: chosenRes?.choiceId ?? null,
     transmutedFlatDamageScalar: flatSum,
+    transmutedHeroActionScalar: heroActionSum,
+    transmutedUnitIasBonusPct: (out.unit_ias_quality ?? 0) * 0.45,
+    transmutedPackAssistBonus: Math.min(0.40, ((out.pack_assist_quality ?? 0) + (out.unit_ias_quality ?? 0) * 0.35) / 250),
+    transmutedThornsBaseFlat: out.thorns_base ?? 0,
+    transmutedPostPayShieldFlat: out.post_pay_shield_quality ?? 0,
     transmutedProcChanceBonus: (out.proc_chance_elem ?? 0) + (out.proc_chance_construct ?? 0) + resProf.resonanceProcChancePct,
     transmutedCooldownRecovery: Math.min(0.20, (out.cd_recovery ?? 0) / 100),
     unitLifeSurvivalBonus: (out.unit_life_survive ?? 0) + resProf.resonanceUnitLifeBonusPct,

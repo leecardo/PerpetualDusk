@@ -1,8 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Summon Stat Wiring, Domain-4 IAS Breakpoints, P->Q Cross-Synergy & Live Loadout Refresh
+ * PerpetualDusk V4.4 (`v4.4.0.14`) · Summon Stat Wiring, Domain-4 IAS Breakpoints, P->Q Cross-Synergy & Live Loadout Refresh
  * Connects `commandPerm` (`deriveCommandModelV4`), `summonDamageInc`, `summonIasPct`, `summonLifeInc`,
- * differentiated summon resonances, `P -> Q` 5/10/15 hard-point synergy, and `sourcePenetration` across
- * `2A` Undead, `8C` Beasts, `7+8` Lone Wolf, and `2a_inh_undead`.
+ * differentiated summon resonances, `unit_ias_quality` / `pack_assist_quality` transmutation, `P -> Q` 5/10/15 hard-point synergy,
+ * and `sourcePenetration` across `2A` Undead, `8C` Beasts, `7+8` Lone Wolf, and `2a_inh_undead`.
  */
 
 import type { ElementV4 } from '../contracts/index.js';
@@ -34,6 +34,7 @@ export function computeHeroSummonMultipliersV43(world: SimBattleWorldV4): {
   readonly commandPerm: number;
   readonly unitDamageMult: number;
   readonly unitLifeMult: number;
+  readonly totalSummonIas: number;
 } {
   const commandPerm = resolveEffectiveCommandPermV43(world);
   const cmd = deriveCommandModelV4({ commandPerm });
@@ -46,7 +47,7 @@ export function computeHeroSummonMultipliersV43(world: SimBattleWorldV4): {
       fcr: world.hero.globalFcrPct,
       ias: (world.hero.globalIasPct ?? 0) + (world.hero.mainHandLocalIasPct ?? 0),
       deploySpeed: world.hero.deploySpeedPct ?? 0,
-      weaponMass: world.hero.weaponMainPhys,
+      weaponMass: Math.max(world.hero.weaponMainPhys, world.hero.equippedShieldPhys, world.hero.clawBodyOverride ?? 0),
     },
   );
   const isPrimarySummoner = world.build.primaryMasteryId === '2A' || world.build.primaryMasteryId === '8C';
@@ -54,13 +55,16 @@ export function computeHeroSummonMultipliersV43(world: SimBattleWorldV4): {
   const unitDamageMult =
     passives.resonanceUnitDamageMult *
     pqSummonMult *
+    (1 + passives.transmutedPackAssistBonus) *
     (1 + cmd.incUnitDamage + Math.max(0, world.hero.summonDamageInc ?? 0));
   const unitLifeMult =
     (1 + cmd.incUnitLife + Math.max(0, world.hero.summonLifeInc ?? 0)) *
     (1 + Math.min(0.45, passives.unitLifeSurvivalBonus / 100));
+  const baseGearAndResIas = Math.max(world.hero.summonIasPct ?? 0, passives.resonanceUnitIasPct);
+  const totalSummonIas = Math.max(0, baseGearAndResIas + passives.transmutedUnitIasBonusPct);
   world.hero.unitDamageMult = unitDamageMult;
   world.hero.unitLifeMult = unitLifeMult;
-  return { commandPerm, unitDamageMult, unitLifeMult };
+  return { commandPerm, unitDamageMult, unitLifeMult, totalSummonIas };
 }
 
 export function buildHeroSummonUnitV43(
@@ -79,11 +83,9 @@ export function buildHeroSummonUnitV43(
   },
 ): CompanionEntityV4 {
   const mults = computeHeroSummonMultipliersV43(world);
-  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build);
   const scaledLife = Math.max(1, Math.round(spec.unscaledMaxLife * mults.unitLifeMult));
   const scaledAtk = Math.max(1, Math.round(spec.unscaledAttackScalar));
-  const totalSummonIas = Math.max(0, (world.hero.summonIasPct ?? 0), passives.resonanceUnitIasPct);
-  const interval = computeSummonActionFramesV4(spec.baseActionIntervalFrames, totalSummonIas);
+  const interval = computeSummonActionFramesV4(spec.baseActionIntervalFrames, mults.totalSummonIas);
   return {
     uid: spec.uid,
     category: spec.category,
@@ -120,7 +122,8 @@ function recomputeSummonUnscaledBaseV43(
   const uid = String(unit.uid ?? '');
   if (uid === KEYSTONE_SINGLE_WOLF_UID_V43) {
     const hK = pools.effectiveSecondaryColumns.k;
-    const secBoost = 1 + (hK - 5) * 0.06 + pools.effectiveSecondaryColumns.r * 0.03;
+    const lvlScale = 1 + Math.max(0, world.build.level - 1) * 0.042;
+    const secBoost = (1 + (hK - 5) * 0.06 + pools.effectiveSecondaryColumns.r * 0.03) * lvlScale;
     return { hp: Math.round(240 * secBoost), atk: Math.round(38 * secBoost) };
   }
   if (uid.startsWith('sec_undead_')) {
@@ -219,8 +222,6 @@ export function ensure8CPackRosterV43(world: SimBattleWorldV4, pools: EvaluatedS
 export function syncActiveCompanionStatsOnLoadoutChangeV43(world: SimBattleWorldV4): void {
   const mults = computeHeroSummonMultipliersV43(world);
   const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
-  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build);
-  const totalSummonIas = Math.max(0, (world.hero.summonIasPct ?? 0), passives.resonanceUnitIasPct);
   for (const unit of world.companions) {
     if (unit.category !== 'Beast' && unit.category !== 'Undead') continue;
     const base = recomputeSummonUnscaledBaseV43(world, pools, unit);
@@ -237,7 +238,7 @@ export function syncActiveCompanionStatsOnLoadoutChangeV43(world: SimBattleWorld
       unit.life = Math.max(1, Math.min(nextMax, Math.round(nextMax * ratio)));
     }
     unit.attackScalar = Math.max(1, Math.round(base.atk));
-    unit.actionIntervalFrames = computeSummonActionFramesV4(baseFrames, totalSummonIas);
+    unit.actionIntervalFrames = computeSummonActionFramesV4(baseFrames, mults.totalSummonIas);
     unit.nextActionFrame = Math.min(unit.nextActionFrame, world.frame + unit.actionIntervalFrames);
     unit.sourcePenetration = world.hero.sourcePenetration;
   }

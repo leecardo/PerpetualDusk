@@ -197,6 +197,25 @@ function collectSecondaryTransmuteAndInh(
       });
     }
   }
+  if (!input.hasCompanionOrMercenaryConfigured && build.secondaryPoints.k >= 5 &&
+      build.primaryMasteryId !== '2A' && build.primaryMasteryId !== '8C' &&
+      !(build.secondaryPoints.inh > 0 && build.secondary.inheritanceChoiceId === '2a_inh_undead')) {
+    const isUnitKs = build.secondary.kind === 'dual_class'
+      ? V4_STATIC_REGISTRY_BUNDLE.dualPairs
+          .find((p) => p.primaryClassId === build.primaryClassId && p.secondaryClassId === build.secondary.secondaryClassId)
+          ?.variants.find((v) => v.secondaryMasteryId === build.secondary.secondaryMasteryId)?.template === 'Unit'
+      : V4_STATIC_REGISTRY_BUNDLE.classExpertises
+          .find((e) => e.classId === build.primaryClassId)?.keystoneAdaptations[build.primaryMasteryId]?.template === 'Unit';
+    if (isUnitKs && !diagnostics.some((d) => d.code === 'MISSING_COMPANION_OR_MERCENARY')) {
+      diagnostics.push({
+        severity: 'incomplete',
+        slotOrField: 'secondaryPoints.k',
+        code: 'MISSING_COMPANION_OR_MERCENARY',
+        remediation: '伙伴协同契印（Unit 模板）需要至少一名在场召唤物或已招募佣兵协同',
+        normalAcquisitionNodeIds: ['N-ACQ-MERCENARY', 'N-ACQ-BEAST-PACK'],
+      });
+    }
+  }
 
   const transmutationSummary = evaluateSingleHopTransmutationsV4(activeReqs, permStatsRecord);
   if (!transmutationSummary.ok) {

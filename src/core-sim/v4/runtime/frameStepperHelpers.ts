@@ -61,6 +61,10 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
       e.inhResistStripPct = 0;
       e.inhResistStripEndFrame = undefined;
     }
+    if (e.wildHunterVulnEndFrame !== undefined && w.frame >= e.wildHunterVulnEndFrame) {
+      e.wildHunterVulnPct = 0;
+      e.wildHunterVulnEndFrame = undefined;
+    }
   }
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;
@@ -186,6 +190,11 @@ function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: Indepe
     unit.nextActionFrame = world.frame + effUnitInterval;
     let markBonus = 1.0;
     if (unit.category === 'Beast' && tgt.markedPrey) {
+      if (world.build.primaryMasteryId === '7A') {
+        tgt.wildHunterVulnPct = Math.max(tgt.wildHunterVulnPct ?? 0, 0.16);
+        tgt.wildHunterVulnEndFrame = world.frame + 100;
+        world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
+      }
       if (tgt.hunterMarkMult !== undefined) {
         markBonus = tgt.hunterMarkMult;
       } else if (world.build.primaryMasteryId === '8C') {

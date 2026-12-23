@@ -193,7 +193,7 @@ function commitHeroChosenSlotAction(
 
   const replacement = chosenSlot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
   const tags = replacement ? replacement.tags : sk.components[0].tags;
-  if (w.equipmentLoadout && !replacement && sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return;
+  if (w.equipmentLoadout && (replacement ? checkActionBaseLoadoutReadyV4(replacement.baseKind, replacement.tags, w.equipmentLoadout) : sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!)))) return;
   let resolvedCorpseUid = targetCorpseUid;
   if (!resolvedCorpseUid && !replacement && needsCorpseV4(w, tags, pools)) {
     resolvedCorpseUid = availableCorpseV4(w, lockTable)?.corpseUid ?? null;

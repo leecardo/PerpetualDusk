@@ -15,6 +15,11 @@ import {
   CASTER_T_SLOT_INHERITANCE_IDS_V43,
   resolveAdaptiveCasterEnchantSpellDeltaV43,
 } from './casterSecondaryEnhancementsV43.js';
+import {
+  attachClassExpertiseInheritanceOnInitV44,
+  HANDLED_EXPERTISE_INHERITANCE_IDS_V44,
+  stepClassExpertiseInheritanceCadenceV44,
+} from './expertiseAndPriorityPairsV44.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
 
 const ZERO_VEC6: Vec6 = [0, 0, 0, 0, 0, 0];
@@ -25,8 +30,10 @@ const GRANTS_SECOND_RESOURCE_IDS_V43 = new Set([
 const NATIVE_SECONDARY_RESOURCE_MASTERIES_V43 = new Set(['2A', '3A', '3B', '4A', '4C', '5B', '6B', '7A', '7B', '8B']);
 
 interface AppliedInhGearSnapshotV43 {
-  mainFlatRef?: Vec6; offFlatRef?: Vec6; spellFlatRef?: Vec6; incRef?: Vec6;
-  mainFlatDelta: Vec6; offFlatDelta: Vec6; spellFlatDelta: Vec6; incDelta: Vec6;
+  mainFlatRef?: Vec6; offFlatRef?: Vec6; shieldFlatRef?: Vec6; bootFlatRef?: Vec6; bodyFlatRef?: Vec6;
+  spellFlatRef?: Vec6; incRef?: Vec6;
+  mainFlatDelta: Vec6; offFlatDelta: Vec6; shieldFlatDelta: Vec6; bootFlatDelta: Vec6; bodyFlatDelta: Vec6;
+  spellFlatDelta: Vec6; incDelta: Vec6;
   mainLightScalarDelta: number; offFireScalarDelta: number;
 }
 const APPLIED_INH_GEAR_DELTAS_V43 = new WeakMap<SimBattleWorldV4['hero'], AppliedInhGearSnapshotV43>();
@@ -59,33 +66,41 @@ function resolveInheritanceElement(inhId: string): ElementV4 {
 function applyIdempotentElementalEnchantV43(world: SimBattleWorldV4, inhId: string, factor: number): void {
   const h = world.hero;
   const prev = APPLIED_INH_GEAR_DELTAS_V43.get(h) ?? {
-    mainFlatDelta: ZERO_VEC6, offFlatDelta: ZERO_VEC6, spellFlatDelta: ZERO_VEC6, incDelta: ZERO_VEC6,
-    mainLightScalarDelta: 0, offFireScalarDelta: 0,
+    mainFlatDelta: ZERO_VEC6, offFlatDelta: ZERO_VEC6, shieldFlatDelta: ZERO_VEC6, bootFlatDelta: ZERO_VEC6, bodyFlatDelta: ZERO_VEC6,
+    spellFlatDelta: ZERO_VEC6, incDelta: ZERO_VEC6, mainLightScalarDelta: 0, offFireScalarDelta: 0,
   };
   const flatAdd = Math.round((16 + world.build.level * 1.1) * factor);
   const isLight = inhId === '1a_inh_enchant';
-  const split = Math.round(flatAdd * 0.65);
-  const mainDelta: Vec6 = isLight ? [0, 0, 0, flatAdd, 0, 0] : [0, split, split, 0, 0, 0];
-  const offDelta: Vec6 = isLight ? (h.dualWieldWeapons ? [0, 0, 0, flatAdd, 0, 0] : ZERO_VEC6) : [0, flatAdd, split, 0, 0, 0];
+  const split = Math.round(flatAdd * 0.55);
+  const carrierDelta: Vec6 = isLight ? [0, 0, 0, flatAdd, 0, 0] : [0, split, split, 0, 0, 0];
+  const offDelta: Vec6 = h.dualWieldWeapons ? carrierDelta : ZERO_VEC6;
   const { spellDelta, incDelta } = resolveAdaptiveCasterEnchantSpellDeltaV43(world, isLight, flatAdd, factor);
 
-  const nextMain = addVec6Delta(h.weaponMainLocalFlat, prev.mainFlatRef, prev.mainFlatDelta, mainDelta);
-  const nextOff = (h.weaponOffLocalFlat || !isLight || h.dualWieldWeapons)
+  const nextMain = addVec6Delta(h.weaponMainLocalFlat, prev.mainFlatRef, prev.mainFlatDelta, carrierDelta);
+  const nextOff = (h.weaponOffLocalFlat || h.dualWieldWeapons)
     ? addVec6Delta(h.weaponOffLocalFlat, prev.offFlatRef, prev.offFlatDelta, offDelta)
     : undefined;
+  const nextShield = addVec6Delta(h.shieldFlat, prev.shieldFlatRef, prev.shieldFlatDelta, carrierDelta);
+  const nextBoot = addVec6Delta(h.bootFlat, prev.bootFlatRef, prev.bootFlatDelta, carrierDelta);
+  const nextBody = addVec6Delta(h.bodyFlat, prev.bodyFlatRef, prev.bodyFlatDelta, carrierDelta);
   const nextSpell = addVec6Delta(h.spellAddedFlat, prev.spellFlatRef, prev.spellFlatDelta, spellDelta);
   const nextInc = addVec6Delta(h.globalIncByElement, prev.incRef, prev.incDelta, incDelta);
 
   h.weaponMainLocalFlat = nextMain;
   if (nextOff) h.weaponOffLocalFlat = nextOff;
+  h.shieldFlat = nextShield;
+  h.bootFlat = nextBoot;
+  h.bodyFlat = nextBody;
   h.spellAddedFlat = nextSpell;
   h.globalIncByElement = nextInc;
   if (isLight) h.weaponMainLocalFlatLight = Math.max(0, h.weaponMainLocalFlatLight - prev.mainLightScalarDelta) + flatAdd;
-  else h.weaponOffLocalFlatFire = Math.max(0, h.weaponOffLocalFlatFire - prev.offFireScalarDelta) + flatAdd;
+  else h.weaponOffLocalFlatFire = Math.max(0, h.weaponOffLocalFlatFire - prev.offFireScalarDelta) + split;
   APPLIED_INH_GEAR_DELTAS_V43.set(h, {
-    mainFlatRef: nextMain, offFlatRef: nextOff, spellFlatRef: nextSpell, incRef: nextInc,
-    mainFlatDelta: mainDelta, offFlatDelta: offDelta, spellFlatDelta: spellDelta, incDelta,
-    mainLightScalarDelta: isLight ? flatAdd : 0, offFireScalarDelta: isLight ? 0 : flatAdd,
+    mainFlatRef: nextMain, offFlatRef: nextOff, shieldFlatRef: nextShield, bootFlatRef: nextBoot, bodyFlatRef: nextBody,
+    spellFlatRef: nextSpell, incRef: nextInc,
+    mainFlatDelta: carrierDelta, offFlatDelta: offDelta, shieldFlatDelta: carrierDelta, bootFlatDelta: carrierDelta, bodyFlatDelta: carrierDelta,
+    spellFlatDelta: spellDelta, incDelta,
+    mainLightScalarDelta: isLight ? flatAdd : 0, offFireScalarDelta: isLight ? 0 : split,
   });
 }
 
@@ -100,10 +115,10 @@ function attachReusablePrimitiveInheritancesV4(
   if (
     inhId === '2a_inh_bone_ward' || inhId === '3b_inh_entropy_shield' || inhId === '5b_inh_bastion' ||
     inhId === '8b_inh_stout_hide' || inhId === '4b_inh_last_stand' || inhId === '5b_inh_shield_art' ||
-    inhId === 'exp4_inh_bloodline' || inhId === 'exp5_inh_vow' || inhId === 'exp5_inh_bastion' || inhId === 'exp4_inh_oath'
+    inhId === 'exp4_inh_bloodline' || inhId === 'exp5_inh_vow'
   ) {
     if (!refreshGear) world.hero.shield = Math.min(world.hero.maxLife * 0.5, world.hero.shield + Math.round((65 + world.build.level * 2.0) * factor));
-    if (inhId === '5b_inh_shield_art' || inhId === '5b_inh_bastion' || inhId === 'exp5_inh_vow' || inhId === 'exp5_inh_bastion') {
+    if (inhId === '5b_inh_shield_art' || inhId === '5b_inh_bastion' || inhId === 'exp5_inh_vow') {
       const baseBlock = world.hero.gearBlockChance ?? world.hero.shieldBlockChance ?? 0;
       world.hero.shieldBlockChance = Math.min(0.75, Math.max(world.hero.shieldBlockChance, baseBlock + 0.08 * Math.min(1.5, factor)));
     }
@@ -113,19 +128,25 @@ function attachReusablePrimitiveInheritancesV4(
     applyIdempotentElementalEnchantV43(world, inhId, factor);
     return;
   }
-  if (inhId === '6b_inh_boot_art' || inhId === '7a_inh_skirmish_step' || inhId === '8b_inh_feral_chase' || inhId === 'exp6_inh_evade' || inhId === 'exp6_inh_shadow') {
+  if (inhId === '6b_inh_boot_art' || inhId === '7a_inh_skirmish_step' || inhId === '8b_inh_feral_chase' || inhId === 'exp6_inh_evade') {
     world.hero.dodgeChance = Math.min(0.60, (world.hero.dodgeChance ?? 0) + 0.08 * Math.min(1.5, factor));
   }
+  if (attachClassExpertiseInheritanceOnInitV44(world, inhId, tier, factor, refreshGear)) return;
   if (refreshGear) return;
 
   const isAlreadyHandled =
     CASTER_T_SLOT_INHERITANCE_IDS_V43.has(inhId) ||
+    HANDLED_EXPERTISE_INHERITANCE_IDS_V44.has(inhId) ||
+    GRANTS_SECOND_RESOURCE_IDS_V43.has(inhId) ||
     inhId === '1a_inh_lightning_proc' || inhId === '1b_inh_evocation' || inhId === '1a_inh_mana_shield' ||
-    inhId === '2a_inh_undead' || inhId === '2b_inh_corpse_explosion' || inhId === '5a_inh_blessing' ||
-    inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '6a_inh_sentry' ||
-    inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field' ||
+    inhId === '2a_inh_undead' || inhId === '2b_inh_corpse_explosion' || inhId === '2b_inh_venom' ||
+    inhId === '4b_inh_combat_leech' || inhId === '5a_inh_blessing' || inhId === '5b_inh_thorns_active' ||
+    inhId === '3a_inh_orbit_body' || inhId === '5a_inh_hammers' || inhId === '5a_inh_sanctum' ||
+    inhId === '6a_inh_sentry' || inhId === '6a_inh_ambush_mine' || inhId === '6a_inh_blade_trap' ||
+    inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field' || inhId === '8b_inh_feral_chase' ||
     inhId === '8c_inh_focus_order' || inhId === '8c_inh_pack_mend' || inhId === '8c_inh_master_sync' ||
-    inhId === '5b_inh_shield_art' || inhId === '6b_inh_boot_art' || inhId === '7a_inh_skirmish_step' || inhId === '7b_inh_throw_skill';
+    inhId === '5b_inh_shield_art' || inhId === '6b_inh_boot_art' ||
+    inhId === '7a_inh_prey_mark' || inhId === '7a_inh_skirmish_step' || inhId === '7b_inh_throw_skill';
   if (isAlreadyHandled) return;
 
   world.triggers.push({
@@ -196,7 +217,7 @@ export function attachSecondaryInheritanceOnInitV4(
   if (hasMercenaryRecruited && needsUnitMerc && !world.companions.some((u) => u.category === 'Mercenary')) {
     world.companions.push({
       uid: 'merc#1', category: 'Mercenary', role: 'mercenary', summonCapCost: 0, constructCapCost: 0, state: 'ACTIVE',
-      life: 320, maxLife: 320, attackScalar: 30, actionIntervalFrames: 15, nextActionFrame: 6, reviveEndFrame: null, pos: { x: 1.5, y: -0.5 },
+      life: 260 + world.build.level * 14, maxLife: 260 + world.build.level * 14, attackScalar: 22 + Math.round(world.build.level * 1.5), actionIntervalFrames: 15, nextActionFrame: 6, reviveEndFrame: null, pos: { x: 1.5, y: -0.5 },
     });
   }
 }
@@ -241,15 +262,25 @@ function stepPeriodicSecondaryObjectsAnd8C(
       inhId === '6a_inh_sentry' || inhId === '6a_inh_ambush_mine' || inhId === '6a_inh_blade_trap' ||
       inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field';
     if (isSecObj) {
+      const resPassives = evaluateSecondaryResonanceAndTransmuteV4(world.build);
       const kind = inhId === '3a_inh_orbit_body' ? 'orbit'
-        : (inhId === '5a_inh_hammers' || inhId === '5a_inh_sanctum') ? 'hammer'
+        : inhId === '5a_inh_hammers' ? 'hammer'
         : inhId === '6a_inh_ambush_mine' ? 'mine'
         : (inhId === '6a_inh_sentry' || inhId === '6a_inh_blade_trap') ? 'sentry'
         : 'field_dot';
+      if (inhId === '5a_inh_sanctum') {
+        world.hero.shield = Math.min(Math.round(world.hero.maxLife * 0.45), world.hero.shield + Math.round(12 * factor));
+      }
       const carrier = inhId === '8a_inh_carrier_field' ? (world.companions.find((u) => u.state === 'ACTIVE')?.uid ?? 'hero') : null;
-      const period = (inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field') ? resolveSecondaryNatureFieldPeriodV43(world, 20) : 20;
-      const elem = resolveInheritanceElement(inhId);
-      const pulseScalar = Math.round((18 + world.build.level * 0.9) * factor * computeInheritanceElemIncMultV43(world, elem));
+      const period = (inhId === '8a_inh_cataclysm' || inhId === '8a_inh_carrier_field')
+        ? resolveSecondaryNatureFieldPeriodV43(world, 20)
+        : inhId === '6a_inh_blade_trap' ? 12 : inhId === '5a_inh_hammers' ? 18 : 22;
+      const elem: ElementV4 = inhId === '6a_inh_blade_trap' ? 'phys' : inhId === '6a_inh_ambush_mine' ? 'fire' : resolveInheritanceElement(inhId);
+      const modeScale = inhId === '6a_inh_ambush_mine' ? 1.25 * resPassives.resonanceDetonateMult
+        : inhId === '5a_inh_hammers' ? 1.12
+        : inhId === '6a_inh_blade_trap' ? 0.78
+        : inhId === '5a_inh_sanctum' ? 0.88 : 1.0;
+      const pulseScalar = Math.round((18 + world.build.level * 0.9) * modeScale * factor * computeInheritanceElemIncMultV43(world, elem));
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `sec_${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: carrier,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 120,
@@ -260,16 +291,27 @@ function stepPeriodicSecondaryObjectsAnd8C(
     }
   }
   if (world.frame % 35 === 15) {
-    if (inhId === '7a_inh_prey_mark' || inhId === 'exp7_inh_mark') target.markedPrey = true;
+    if (inhId === '7a_inh_prey_mark') {
+      target.markedPrey = true;
+      target.preyMarkEndFrame = Math.max(target.preyMarkEndFrame ?? 0, world.frame + 100);
+      const rawMark = Math.round((16 + world.build.level * 0.85) * factor * computeInheritanceElemIncMultV43(world, 'phys'));
+      target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawMark, 'phys', world.hero.sourcePenetration, true));
+    }
     if (inhId === '2b_inh_venom') {
-      target.ailments.push({ instanceId: `sec_ven_${world.frame}_${world.nextEventSeq++}`, element: 'poison', unamplifiedBasePerSec: (14 + world.build.level * 1.1) * factor, remainingFrames: 75, dotMultiplier: 1.1 });
+      const ailMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceAilmentMult;
+      target.ailments.push({ instanceId: `sec_ven_${world.frame}_${world.nextEventSeq++}`, element: 'poison', unamplifiedBasePerSec: (15 + world.build.level * 1.15) * factor * ailMult, remainingFrames: 80, dotMultiplier: 1.12 });
     }
     if (inhId === '5b_inh_thorns_active') {
-      const raw = (24 + world.hero.liveArmor * 0.08) * factor * computeInheritanceElemIncMultV43(world, 'phys');
+      const pSec = evaluateSecondaryResonanceAndTransmuteV4(world.build, 0, Math.max(360, world.hero.liveArmor || 360));
+      const raw = (24 + pSec.transmutedThornsBaseFlat + world.hero.liveArmor * 0.08) * pSec.resonanceThornsMult * factor * computeInheritanceElemIncMultV43(world, 'phys');
       target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, 'phys', world.hero.sourcePenetration, true));
     }
     if (inhId === '4b_inh_combat_leech' || inhId === '2a_inh_bone_salvage') {
-      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(14 * factor));
+      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(16 * factor));
+      if (inhId === '4b_inh_combat_leech') {
+        const rawLeech = Math.round((18 + world.build.level * 0.9) * factor * computeInheritanceElemIncMultV43(world, 'phys'));
+        target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawLeech, 'phys', world.hero.sourcePenetration, true));
+      }
     }
   }
   if ((inhId === '8c_inh_focus_order' || inhId === '8c_inh_pack_mend' || inhId === '8c_inh_master_sync') && world.frame % 25 === 0) {
@@ -318,7 +360,8 @@ export function stepSecondaryInheritanceCadenceV4(
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
     world.hero.mana = Math.max(0, world.hero.mana - 10);
     world.cooldownEndFrames['sec_2b_ce'] = world.frame + 25;
-    const rawCe = Math.round((56 + world.build.level * 1.6) * Math.max(0.8, factor) * computeInheritanceElemIncMultV43(world, 'poison'));
+    const cbMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceCorpseBlastMult;
+    const rawCe = Math.round((56 + world.build.level * 1.6) * cbMult * Math.max(0.8, factor) * computeInheritanceElemIncMultV43(world, 'poison'));
     target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawCe, 'poison', world.hero.sourcePenetration, true));
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sec_2b_ce', parentEventId: null, kind: 'corpse_locked', actorId: 'hero:corpse_explosion', detail: freeCorpse.corpseUid });
   };
@@ -334,7 +377,8 @@ export function stepSecondaryInheritanceCadenceV4(
       return;
     }
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
-    const rawSentryCe = (54 + world.build.level * 1.4) * computeInheritanceElemIncMultV43(world, 'fire');
+    const cbMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceCorpseBlastMult;
+    const rawSentryCe = (54 + world.build.level * 1.4) * cbMult * computeInheritanceElemIncMultV43(world, 'fire');
     target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawSentryCe, 'fire', world.hero.sourcePenetration, true));
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sentry_ce', parentEventId: null, kind: 'corpse_locked', actorId: sentryId, detail: freeCorpse.corpseUid });
   };
@@ -342,6 +386,7 @@ export function stepSecondaryInheritanceCadenceV4(
   if (corpsePriorityOrder === 'hero_first') { tryHeroCorpseExplosion(); tryDeathSentryCorpseConsume(); }
   else { tryDeathSentryCorpseConsume(); tryHeroCorpseExplosion(); }
   stepPeriodicSecondaryObjectsAnd8C(world, inhId, factor, target);
+  stepClassExpertiseInheritanceCadenceV44(world, inhId, factor, target);
 }
 
 export function ensureMercenaryTimedReviveV4(world: SimBattleWorldV4): void {

@@ -14,6 +14,11 @@ import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
 import { tryExecuteCasterDirectionalKeystoneV43 } from './casterSecondaryEnhancementsV43.js';
+import {
+  resolveDefenseReactionAdaptivePayoffV44,
+  tryExecuteClassExpertiseKeystoneV44,
+  tryExecutePriorityCrossClassKeystoneV44,
+} from './expertiseAndPriorityPairsV44.js';
 
 export const SINGLE_WOLF_UID_78 = 'keystone_single_wolf_78';
 
@@ -43,7 +48,8 @@ export function resolveActiveKeystoneConfigV4(
     const exp = V4_STATIC_REGISTRY_BUNDLE.classExpertises.find((e) => e.classId === build.primaryClassId);
     const ad = exp?.keystoneAdaptations[build.primaryMasteryId];
     if (!ad) return null;
-    return { adaptationId: ad.adaptationId, template: ad.template, countThreshold: 3, groupIcdFrames: 25, paidPoolThreshold: 24, upkeepPeriodFrames: 25 };
+    const icd = (ad.template === 'Cooldown' || ad.template === 'Transform') ? 50 : 25;
+    return { adaptationId: ad.adaptationId, template: ad.template, countThreshold: 3, groupIcdFrames: icd, paidPoolThreshold: 24, upkeepPeriodFrames: 25 };
   }
   if (build.secondary.kind === 'dual_class') {
     const pair = V4_STATIC_REGISTRY_BUNDLE.dualPairs.find(
@@ -51,9 +57,10 @@ export function resolveActiveKeystoneConfigV4(
     );
     const variant = pair?.variants.find((v) => v.secondaryMasteryId === build.secondary.secondaryMasteryId);
     if (!pair || !variant) return null;
+    const icd = (variant.template === 'Cooldown' || variant.template === 'Transform') ? 50 : 25;
     return {
       adaptationId: `${pair.pairId}::${variant.secondaryMasteryId}`, template: variant.template,
-      countThreshold: 3, groupIcdFrames: 25, paidPoolThreshold: 24, upkeepPeriodFrames: 25,
+      countThreshold: 3, groupIcdFrames: icd, paidPoolThreshold: 24, upkeepPeriodFrames: 25,
     };
   }
   return null;
@@ -67,11 +74,12 @@ export function sync7Plus8SingleWolfEntityV4(world: SimBattleWorldV4, pools: Eva
   }
   if (existingIdx >= 0 || computeUsedSummonCapacityV4(world.companions) + 2 > world.hero.summonCap) return;
   const hK = pools.effectiveSecondaryColumns.k;
-  const secBoost = 1 + (hK - 5) * 0.06 + pools.effectiveSecondaryColumns.r * 0.03;
+  const lvlScale = 1 + Math.max(0, world.build.level - 1) * 0.042;
+  const secBoost = (1 + (hK - 5) * 0.04 + pools.effectiveSecondaryColumns.r * 0.02) * lvlScale;
   world.companions.push(
     buildHeroSummonUnitV43(world, {
       uid: SINGLE_WOLF_UID_78, category: 'Beast', role: 'wolf', summonCapCost: 2,
-      unscaledMaxLife: Math.round(240 * secBoost), unscaledAttackScalar: Math.round(38 * secBoost),
+      unscaledMaxLife: Math.round(220 * secBoost), unscaledAttackScalar: Math.round(36 * secBoost),
       baseActionIntervalFrames: 13, nextActionDelayFrames: 4, pos: { x: 2.0, y: 0.2 },
     }),
   );
@@ -127,7 +135,7 @@ export function stepDirectedKeystoneUpkeepPulseV43(
     windupFrames: 4, totalActionFrames: 8, routeMultiplier: 1,
     effectiveSkillLevel: pools.effectiveSlotLevels.Q, effectiveness: 1, segmentWeight: 1, committedStartupPaid: 0,
   };
-  executeDirectionalKeystonePayoff(world, cfg, pulseDraft, events, kScale, false, activeSynergyAllies, target);
+  executeDirectionalKeystonePayoff(world, pools, cfg, pulseDraft, events, kScale, false, activeSynergyAllies, target);
 }
 
 function executeNonWeapon4CKeystoneV43(
@@ -151,14 +159,43 @@ function executeNonWeapon4CKeystoneV43(
     }
     return { ...draft, windupFrames: draft.windupFrames + 5, totalActionFrames: draft.totalActionFrames + 5, routeMultiplier: draft.routeMultiplier * (1.24 * kScale) };
   }
-  const shockRaw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.68);
+  const shockRaw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.95);
   applySecondaryDamageV4(world, target, shockRaw, draft.nativeElement, world.hero.sourcePenetration);
-  const heavyCastMult = 1 + Math.min(0.32, 0.14 + (kScale - 1) * 0.48);
-  return { ...draft, windupFrames: draft.windupFrames + 2, totalActionFrames: draft.totalActionFrames + 2, routeMultiplier: draft.routeMultiplier * heavyCastMult };
+  const heavyCastMult = 1 + Math.min(0.36, 0.18 + (kScale - 1) * 0.48);
+  return { ...draft, windupFrames: draft.windupFrames + 1, totalActionFrames: draft.totalActionFrames + 1, routeMultiplier: draft.routeMultiplier * heavyCastMult };
+}
+
+function executeDruidBeastElemCarrierV44(
+  world: SimBattleWorldV4,
+  draft: CreateActionParamsV4,
+  events: CombatEventV4[],
+  kScale: number,
+  secMastery: '1A' | '1B',
+  activeSynergyAllies: SimBattleWorldV4['companions'],
+  target: SimBattleWorldV4['enemies'][number],
+): CreateActionParamsV4 {
+  const activeBeasts = activeSynergyAllies.filter((u) => u.category === 'Beast');
+  const packCount = Math.max(1, activeBeasts.length);
+  const lead = activeBeasts[0] ?? activeSynergyAllies[0];
+  const imbueElem: ElementV4 = secMastery === '1A' ? 'light' : 'fire';
+  const packMult = 1 + Math.min(3, packCount - 1) * 0.22;
+  const raw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, imbueElem, kScale, 0.92 * packMult);
+  const arcTargets = [target, ...world.enemies.filter((e) => e.id !== target.id && e.life > 0).slice(0, Math.min(2, packCount - 1))];
+  arcTargets.forEach((t, idx) => {
+    const scaled = idx === 0 ? raw : Math.round(raw * 0.58);
+    t.life = Math.max(0, t.life - resolveSubEntityDamageAgainstEnemyV4(world, t, scaled, imbueElem, lead.sourcePenetration ?? world.hero.sourcePenetration, lead.category !== 'Mercenary'));
+    if (secMastery === '1A') {
+      t.shockStacks = Math.min(5, (t.shockStacks ?? 0) + 1);
+      t.shockExpireFrame = world.frame + 125;
+    }
+  });
+  events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: lead.uid, detail: `keystone_8_beast_carrier_${secMastery}` });
+  return draft;
 }
 
 function executeDirectionalKeystonePayoff(
   world: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
   cfg: KeystoneRuntimeConfigV4,
   draft: CreateActionParamsV4,
   events: CombatEventV4[],
@@ -167,6 +204,12 @@ function executeDirectionalKeystonePayoff(
   activeSynergyAllies: SimBattleWorldV4['companions'],
   target: SimBattleWorldV4['enemies'][number],
 ): CreateActionParamsV4 {
+
+  const expHandled = tryExecuteClassExpertiseKeystoneV44(world, cfg, draft, events, kScale, target);
+  if (expHandled) return expHandled;
+  const prioHandled = tryExecutePriorityCrossClassKeystoneV44(world, pools, draft, events, kScale, target);
+  if (prioHandled) return prioHandled;
+
   const secMastery = world.build.secondary.secondaryMasteryId;
   const priClass = world.build.primaryClassId;
   const priMastery = world.build.primaryMasteryId;
@@ -206,12 +249,7 @@ function executeDirectionalKeystonePayoff(
   }
 
   if (priClass === 'c8_druid' && (secMastery === '1A' || secMastery === '1B') && activeSynergyAllies.length > 0) {
-    const lead = activeSynergyAllies[0];
-    const imbueElem: ElementV4 = secMastery === '1A' ? 'light' : 'fire';
-    const raw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, imbueElem, kScale, 0.95);
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, imbueElem, lead.sourcePenetration ?? world.hero.sourcePenetration, lead.category !== 'Mercenary'));
-    events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: lead.uid, detail: `keystone_8_beast_carrier_${secMastery}` });
-    return draft;
+    return executeDruidBeastElemCarrierV44(world, draft, events, kScale, secMastery, activeSynergyAllies, target);
   }
 
   if (cfg.template === 'Unit' && activeSynergyAllies.length > 0) {
@@ -253,14 +291,14 @@ export function applyDirectedKeystoneOnActionV4(
 
   const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
     frame: world.frame, isRootAction: true, rootId: draft.rootId,
-    actualPaidAmount: draft.committedStartupPaid, hasValidTarget: Boolean(target), currentMana: world.hero.mana,
+    actualPaidAmount: draft.committedStartupPaid + (world.build.primaryMasteryId === '6B' && draft.slot === 'Q' ? Math.max(1, world.hero.lastConsumedOrbs) * 9 : 0), hasValidTarget: Boolean(target), currentMana: world.hero.mana,
     primaryZoneActive: isPrimaryCombatZoneActiveV43(world, draft),
     secondaryZoneActive: isSecondaryCombatZoneActiveV43(world, pools),
     hasActiveAliveSynergyUnit: activeSynergyAllies.length > 0,
     transformChargeReady: isNonWeaponPlus4C ? draft.slot === 'Q' : true,
   });
   if (!res.fired || !target) return draft;
-  return executeDirectionalKeystonePayoff(world, cfg, draft, events, kScale, isNonWeaponPlus4C, activeSynergyAllies, target);
+  return executeDirectionalKeystonePayoff(world, pools, cfg, draft, events, kScale, isNonWeaponPlus4C, activeSynergyAllies, target);
 }
 
 export function triggerDirectedKeystoneOnDefenseEventV4(
@@ -276,16 +314,6 @@ export function triggerDirectedKeystoneOnDefenseEventV4(
     frame: world.frame, hasValidTarget: attacker.life > 0, currentMana: world.hero.mana, defenseEvent,
   });
   if (!res.fired) return false;
-  const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.03;
-  const physInc = Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
-  const counterBase = Math.max(24, (28 + world.build.level * 4.2 + world.hero.liveArmor * 0.08) * (1 + physInc) * kScale);
-  applySecondaryDamageV4(world, attacker, Math.round(counterBase), 'phys', world.hero.sourcePenetration);
-  const shieldGain = Math.round((24 + world.build.level * 1.2 + world.hero.maxLife * 0.025) * kScale);
-  world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + shieldGain);
-  events.push({
-    frame: world.frame, eventSeq: world.nextEventSeq++, rootId: `def_${world.nextRootSeq++}`,
-    parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: attacker.id,
-    detail: `keystone_defense_${defenseEvent}_${cfg.adaptationId}`,
-  });
+  resolveDefenseReactionAdaptivePayoffV44(world, pools, cfg, defenseEvent, attacker, events);
   return true;
 }

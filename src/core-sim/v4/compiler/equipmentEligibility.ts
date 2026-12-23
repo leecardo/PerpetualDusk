@@ -173,7 +173,7 @@ export function checkActionBaseLoadoutReadyV4(
   actionTags: readonly string[],
   loadout: EquipmentLoadoutV4,
 ): EquipmentIssueV4 | null {
-  if (requiredBase === 'S' || actionTags.includes('inherited_tactic')) return null;
+  if (requiredBase === 'S') return null;
   if (requiredBase === 'B') {
     if (loadout.offHand?.category !== 'shield') {
       return { severity: 'incomplete', slot: 'offHand', code: 'MISSING_SHIELD_FOR_B', remediation: '盾击动作 B 需要副手佩戴真实盾牌（可通过普通第一章 N-ACQ-SHIELD-BASE 取得）' };
@@ -191,6 +191,11 @@ export function checkActionBaseLoadoutReadyV4(
       return { severity: 'illegal', slot: 'loadout', code: 'CLAW_BODY_UNAUTHORIZED', remediation: '变形兽爪仅限野性变形主专精使用（副修不授予变形兽爪权限）' };
     }
     return null;
+  }
+  if (actionTags.includes('inherited_tactic')) {
+    return !loadout.mainHand
+      ? { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_WEAPON_FOR_W', remediation: '战术武器动作需要装备主手武器' }
+      : null;
   }
   if (!loadout.mainHand || loadout.mainHand.category === 'wand' || loadout.mainHand.category === 'staff') {
     return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_WEAPON_FOR_W', remediation: '武器动作 W 需要装备主手合法物理兵刃（魔杖与长杖为法系 S 底材）' };

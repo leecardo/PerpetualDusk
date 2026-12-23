@@ -326,12 +326,18 @@ export function applySecondaryPassivesToActionDraftV43(
     world.hero.pendingBorrowedResourceQBoost = 0;
     world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 1);
   }
+  if ((draft.committedStartupPaid ?? 0) > 0 && passives.transmutedPostPayShieldFlat > 0) {
+    world.hero.shield = Math.min(
+      Math.round(world.hero.maxLife * 0.50),
+      world.hero.shield + Math.round(passives.transmutedPostPayShieldFlat * 0.35),
+    );
+  }
   return {
     ...draft,
     limitedChainBonus: passives.limitedChainBonus,
     routeMultiplier:
       draft.routeMultiplier *
-      (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedFlatDamageScalar / 250)) *
+      (1 + passives.resonanceIncDamage + Math.min(0.45, passives.transmutedHeroActionScalar / 250)) *
       (1 + borrowedBoost),
   };
 }

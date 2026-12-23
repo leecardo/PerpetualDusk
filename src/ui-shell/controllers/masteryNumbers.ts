@@ -70,10 +70,10 @@ const inputs: Record<string, string> = {
   perm_fcr: '永久施法速度',
   perm_ias: '永久攻击速度（法系主职跨修时按max(攻速, round(施法速度×0.75))折算）',
   perm_deploy_speed: 'max(永久部署速度+永久攻速, round(永久施法速度×0.6))',
-  perm_command: '40 + 终极硬点×3 + 永久统御',
-  perm_weapon_mass: '主手物理底伤（法系无物理重武时按法术基准折算）',
+  perm_command: '40 + 终极硬点×3 + 永久统御（非召唤本职精研按精力/力量协同折算）',
+  perm_weapon_mass: '主手物理/盾牌/兽爪底伤（无物理重武时按等级质量基准折算）',
   perm_pierce_count: 'max(起手硬点÷5, 法系主攻硬点÷6)向下取整，限制1～6',
-  perm_aura_invest: '终极硬点×5',
+  perm_aura_invest: '终极硬点×5 + 主修协同 + 等级基底',
   perm_regen_invest: 'round(永久回蓝×2+永久体力×0.25)',
 };
 
@@ -101,7 +101,11 @@ function transmuteHtml(c: TransmutationChannelSpecV4): string {
   }
   const output = c.outputStat ?? '';
   let use = '同类输出合计÷250转为动作增伤，最高45%。';
-  if (output.startsWith('flat_') || output.endsWith('_quality') || output === 'thorns_base') use = '同类输出合计÷250转为动作增伤，最高45%；并非直接附加等额点伤。';
+  if (output === 'unit_ias_quality') use = '输出×0.45%附加为召唤物攻速，并按比例增强同伴协击质量。';
+  else if (output === 'pack_assist_quality') use = '输出按比例提升同伴伤害倍率与主攻协同动作增伤。';
+  else if (output === 'thorns_base') use = '输出直接附加至格挡/主动荆棘反伤底值。';
+  else if (output === 'post_pay_shield_quality') use = '实付法力施放技能后按输出凝结熵变护盾（受生命上限约束）。';
+  else if (output.startsWith('flat_') || output.endsWith('_quality')) use = '同类输出合计÷250转为动作增伤，最高45%；并非直接附加等额点伤。';
   else if (output === 'pressure_mitigation') use = '输出÷100转为物理减伤，最多18个百分点，总物免最多50%。';
   else if (output === 'unit_life_survive') use = '输出÷100转为现有同伴生命加成，最多35%。';
   else if (output === 'proc_chance_elem' || output === 'proc_chance_construct') use = '输出÷100增加已注册触发器概率，最多25个百分点，总概率最多95%。';
@@ -121,13 +125,13 @@ function inheritanceFormula(spec: InheritanceOptionSpecV4): string {
   if (spec.grantsSecondResource) {
     lines.push('借用副职第二资源：战斗中每25帧自动蓄能1层，按层数提供 min(42%, 层数×11%×F) 独立更多伤害；');
   }
-  const defensive = ['2a_inh_bone_ward', '3b_inh_entropy_shield', '5b_inh_bastion', '8b_inh_stout_hide', '4b_inh_last_stand', '5b_inh_shield_art', 'exp5_inh_bastion', 'exp4_inh_oath'].includes(id);
+  const defensive = ['2a_inh_bone_ward', '3b_inh_entropy_shield', '5b_inh_bastion', '8b_inh_stout_hide', '4b_inh_last_stand', '5b_inh_shield_art', 'exp5_inh_vow', 'exp4_inh_bloodline'].includes(id);
   if (defensive) {
-    lines.push('开战护盾 round((65+2L)×F)，累计最多50%最大生命。' + (['5b_inh_bastion', '5b_inh_shield_art', 'exp5_inh_bastion'].includes(id) ? '格挡增加8%×min(1.5,F)，总上限75%。' : ''));
+    lines.push('开战护盾 round((65+2L)×F)，累计最多50%最大生命。' + (['5b_inh_bastion', '5b_inh_shield_art', 'exp5_inh_vow'].includes(id) ? '格挡增加8%×min(1.5,F)，总上限75%。' : ''));
     return lines.join('');
   }
   if (id === '1a_inh_enchant' || id === '1b_inh_enchant') {
-    lines.push('元素点伤 round((16+1.1L)×F)（攻击主职附加至武器，法系主职自适应附加为法术点伤）；' + (id === '1a_inh_enchant' ? '闪电点伤且加法闪电增伤14%×F。' : '火焰点伤且加法火冷增伤各12%×F。'));
+    lines.push('元素点伤 round((16+1.1L)×F)（附加至武器/盾/靴/爪载体，法系主职自适应附加为法术点伤）；' + (id === '1a_inh_enchant' ? '闪电点伤且加法闪电增伤14%×F。' : '冰火双元均分点伤且加法火冷增伤各12%×F。'));
     return lines.join('');
   }
   if (id === '1a_inh_lightning_proc' || id === '1b_inh_evocation') {
@@ -150,18 +154,18 @@ function inheritanceFormula(spec: InheritanceOptionSpecV4): string {
     lines.push('无现有光环时保留15%最大法力；独立更多伤害 min(22%,10%×F)。');
     return lines.join('');
   }
-  if (['6b_inh_boot_art', '7a_inh_skirmish_step', '8b_inh_feral_chase', 'exp6_inh_shadow'].includes(id)) lines.push('闪避增加8%×min(1.5,F)，总上限60%。');
+  if (['6b_inh_boot_art', '7a_inh_skirmish_step', '8b_inh_feral_chase', 'exp6_inh_evade'].includes(id)) lines.push('闪避增加8%×min(1.5,F)，总上限60%。');
   const objects = ['3a_inh_orbit_body', '5a_inh_hammers', '5a_inh_sanctum', '6a_inh_sentry', '6a_inh_ambush_mine', '6a_inh_blade_trap', '8a_inh_cataclysm', '8a_inh_carrier_field'];
   if (objects.includes(id)) lines.push('每50帧维护1个持续物，存续120帧、每20帧脉冲；脉冲原始值 round((18+0.9L)×F)。');
   if (['7a_inh_prey_mark', 'exp7_inh_mark'].includes(id)) lines.push('每35帧标记目标。');
   if (['2b_inh_venom', '2b_inh_toxin_extract'].includes(id)) lines.push('每35帧施毒，持续75帧；每秒未增幅底值(14+1.1L)×F，持续伤害倍率1.1。');
-  if (id === '5b_inh_thorns_active') lines.push('每35帧造成(24+护甲×0.08)×F原始物理伤害。');
-  if (['4b_inh_combat_leech', '2a_inh_bone_salvage'].includes(id)) lines.push('每35帧回血 round(14×F)。');
+  if (id === '5b_inh_thorns_active') lines.push('每35帧造成(24+荆棘转化+护甲×0.08)×F原始物理伤害。');
+  if (['4b_inh_combat_leech', '2a_inh_bone_salvage'].includes(id)) lines.push('每35帧回血 round(16×F)。');
   if (['8c_inh_focus_order', '8c_inh_pack_mend', '8c_inh_master_sync'].includes(id)) {
     lines.push('需要存活同伴/随从，每25帧' + (id === '8c_inh_pack_mend' ? '为每个同伴恢复 round(18×F)生命。' : '追加 round((20+0.8L)×F)原始物理伤害。'));
     return lines.join('');
   }
-  if (!['3a_inh_orbit_body', '5a_inh_hammers', '6a_inh_sentry', '8a_inh_cataclysm', '8a_inh_carrier_field'].includes(id)) {
+  if (!['3a_inh_orbit_body', '5a_inh_hammers', '6a_inh_sentry', '8a_inh_cataclysm', '8a_inh_carrier_field', '5a_inh_sanctum', '6a_inh_blade_trap', '6a_inh_ambush_mine', '2b_inh_venom', '5b_inh_thorns_active', '4b_inh_combat_leech', '2a_inh_bone_salvage', '7a_inh_prey_mark', '8b_inh_feral_chase'].includes(id) && !spec.grantsSecondResource) {
     lines.push('有效命中后45%触发，10硬点起65%；独立冷却15帧，10硬点起10帧；原始伤害 round((24+1.4L)×F)，独立耗蓝0。');
   }
   return lines.join('');
@@ -174,5 +178,5 @@ export function secondaryNumbersHtml(spec: { resonanceChoices: readonly Resonanc
 }
 
 export function keystoneNumbersHtml(): string {
-  return detail('keystone:numbers', '基石逐点收益与触发限制', '<p>k=基石硬点，K=1+0.025k。通用追加原始伤害 round((22+3L+3.2×本次技能等级)×K)。实付/维持类另加护盾 round((16+0.6L)×K)，累计最多45%生命。计数需3次独立技能；实付累计24；维持间隔25帧；其他模板组冷却25帧（1秒），不会因加点缩短。防御反击用 D=1+0.03k，原始伤害 round(max(24,(22+3.8L+0.08×护甲)×D))，护盾 round(18D)，同样最多45%生命。职业定向效果优先于通用追加伤害，不叠加两份。</p><p>定向：法系主职+血誓双刃/巨武裂地的主攻多蓄5帧，路线分别×1.24K与×1.42K，亡灵协击为攻击×0.85K；法系主职+穿云长弓追加风矢穿透齐射 round((34+3.1L+2.8×技能等级)×K)；法系主职+圣辉骑士每25帧绽放圣光奉献脉冲 round((28+2.6L)×K) 并获护盾 round((20+0.8L)×K)；法系主职+机关诡术命中引爆暗影陷阱 round((32+2.9L+2.5×技能等级)×K)；法系主职+骸骨剧毒命中扩散凋零疫云，每秒底值(24+2.1L)×K持续3秒；血誓+亡灵统御每次加骨盾round(35K)；游侠+自然灾变追加round(40×1.05K)物理风压伤；荒野+元素法师且有同伴时追加round(34K)对应元素伤；同伴模板追加round(34K)同伴元素伤。非投射主修+碎星投枪移动持续物但不重置持续时间，无持续物时荒野主职追加round(32K)物伤。游侠+荒野的独狼需k≥5并启用，仅1只占2容量；质量=1+0.06(k−5)+0.03×共鸣硬点，生命round(240×质量)、攻击round(38×质量)、间隔13帧。</p>' + table(['硬点', '通用倍率K', '防反倍率D'], levels.map(n => [String(n), `${num(1 + 0.025 * n)}×`, `${num(1 + 0.03 * n)}×`])));
+  return detail('keystone:numbers', '基石逐点收益与触发限制', '<p>k=基石硬点，K=1+0.025k。通用追加原始伤害 round((22+3L+3.2×本次技能等级)×K)。实付/维持类另加护盾 round((16+0.6L)×K)，累计最多45%生命。计数需3次独立技能（25帧ICD）；实付累计24（25帧ICD）；维持间隔25帧；冷却与变形模板组冷却50帧（2秒）。防御反击用 D=1+0.03k，法系主职按法术元素增伤与法术点伤自适应结算，近战/盾卫按护甲结算，另加护盾最多45%生命。职业定向效果优先于通用追加伤害，不叠加两份。</p><p>定向：双刃+元素雷链4层引爆有界3目标雷弧（20帧ICD）；剧毒+机关尸爆工程师支持英雄优先/机关优先双模式；长弓+自然召唤独狼随等级成长（1+0.042(L−1)）并撕裂印记弱点回馈瞄准；盾卫+元素格挡积蓄雷盾新星；星界+机关稳态充能/高热聚变泄热；荒野+元素按在场狼群数量协同雷链放电。</p>' + table(['硬点', '通用倍率K', '防反倍率D'], levels.map(n => [String(n), `${num(1 + 0.025 * n)}×`, `${num(1 + 0.03 * n)}×`])));
 }

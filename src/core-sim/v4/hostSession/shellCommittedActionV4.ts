@@ -18,6 +18,12 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   const w = sess.getLiveWorld();
   const doctrine = w.build.primaryMasteryId.slice(1);
   const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
+  for (const u of w.companions) {
+    if (u.category === 'Mercenary' && c.merc) {
+      u.state = (c.merc.hp ?? 0) > 0 ? 'ACTIVE' : 'DOWNED_IN_PLACE';
+      if ((c.merc.maxHp ?? 0) > 0) { u.maxLife = c.merc.maxHp; u.life = Math.max(0, c.merc.hp ?? 0); }
+    }
+  }
   for (const enemy of w.enemies) {
     const host = c.enemies.find((e: any) => e.id === enemy.id);
     if (host) enemy.life = host.hp;

@@ -15,6 +15,7 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { applyConvertedSecondaryDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
+import { onExecutedInheritanceTriggerSideEffectV44 } from '../masteries/secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
   compute4AParryOverflowCounterBonusV44,
@@ -228,11 +229,11 @@ export function resolveDefenseReactionV4(
   }
   if (event === 'on_block' && w.build.primaryMasteryId === '5B') {
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
-    const thornsMult = evaluateWorldSecondaryPassivesV43(w).resonanceThornsMult;
+    const secP = evaluateWorldSecondaryPassivesV43(w);
     const counter = applySecondaryDamageV4(
       w,
       enemy,
-      Math.round((24 + w.hero.equippedShieldPhys * 0.45 + resolveEffectiveHeroLiveArmorV44(w) * 0.06) * thornsMult),
+      Math.round((24 + secP.transmutedThornsBaseFlat + w.hero.equippedShieldPhys * 0.45 + resolveEffectiveHeroLiveArmorV44(w) * 0.06) * secP.resonanceThornsMult),
       'phys',
     );
     const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));

@@ -242,8 +242,11 @@ export function commitInheritedTacticV43(
     nativeElement: 'phys',
     effectiveSkillLevel: level,
     routeMultiplier: hostMultiplier * baseScale * tierFactor * tacticalHardMult,
-    totalSegments: id === '7b_inh_throw_skill' ? 2 : 1,
+    totalSegments: 1,
     segmentWeight: id === '7b_inh_throw_skill' ? 0.55 : 1.0,
+    ...(id === '7b_inh_throw_skill'
+      ? { spawnsProjectile: true, projectileConfig: { count: 2, pierce: 0, chain: 0, split: 2, returnFlight: false, speedBonusPct: 15 } }
+      : {}),
   }, events));
   events.push({
     frame: w.frame,
@@ -378,8 +381,11 @@ export function isHeroSlotActionReadyV43(params: {
   const sk = pm.slots[slot];
   const tReplacement = slot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
   const hasTReplacement = Boolean(tReplacement);
-  if (w.equipmentLoadout && !hasTReplacement && sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) {
-    return false;
+  if (w.equipmentLoadout) {
+    const blocked = tReplacement
+      ? Boolean(checkActionBaseLoadoutReadyV4(tReplacement.baseKind, tReplacement.tags, w.equipmentLoadout))
+      : sk.components.some((c) => Boolean(checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!)));
+    if (blocked) return false;
   }
   if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
   const isManualSlot = Boolean(params.isManualPreemptCheck || _manualFloorBypassSlotV43 === slot);
