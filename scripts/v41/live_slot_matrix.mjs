@@ -67,7 +67,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
   for (const pm of masters) {
     const [primary, cls] = Object.entries(mod.UI_KEY_TO_V4_CLASS_ID).find(([, id]) => id === pm.classId);
     if (pm.masteryId === '3B') registerShieldCase(test, combatFixture, pm, cls, primary);
-    if (['6A', '8A'].includes(pm.masteryId)) test(`C02 ${pm.masteryId} T needs a matching object`, () => {
+    if (['5A', '6A', '8A'].includes(pm.masteryId)) test(`C02 ${pm.masteryId} T needs a matching object`, () => {
       const { c, w, tick } = combatFixture(70, pm.masteryId, cls, primary);
       c.hero.mana = 60; c.queuedManualSkill = 'curse_lr'; tick();
       assert.notEqual(w.activeAction?.slot, 'T');
@@ -75,14 +75,16 @@ export function registerLiveSlots(test, fresh, combatFixture) {
     });
     for (const [key, slot] of keys) test(`C01 live ${pm.masteryId} ${slot} ${pm.slots[slot].skillId}`, () => {
       const { c, w, sess, tick, chronicle } = combatFixture(70, pm.masteryId, cls, primary);
+      const shiftHammer = pm.masteryId === '5A' && slot === 'T';
       const relocate = pm.masteryId === '8A' && slot === 'T';
       const reload = pm.masteryId === '6A' && slot === 'T';
       const object = w.persistentObjects[0];
-      if (relocate || reload) Object.assign(object, { kind: relocate ? 'field_hit' : 'sentry', maxCountGroup: relocate ? '8a_cataclysm_fields' : '6a_sentry', pos: { x: 99, y: 0 }, nextTickFrame: 60 });
-      else w.persistentObjects.length = 0;
+      if (shiftHammer || relocate || reload) {
+        Object.assign(object, { kind: shiftHammer ? 'hammer' : relocate ? 'field_hit' : 'sentry',
+          maxCountGroup: shiftHammer ? '5a_hammers' : relocate ? '8a_cataclysm_fields' : '6a_sentry', pos: { x: 99, y: 0 }, nextTickFrame: 60 });
+      } else w.persistentObjects.length = 0;
       if (pm.masteryId === '6B' && slot === 'Q') w.hero.secondaryResource = 2;
-      c.hero.mana = 60;
-      c.queuedManualSkill = key;
+      c.hero.mana = 60; c.queuedManualSkill = key;
       const step = sess.stepLiveFrame.bind(sess);
       const hits = [];
       sess.stepLiveFrame = (emit, owner, choose) => {
@@ -99,10 +101,8 @@ export function registerLiveSlots(test, fresh, combatFixture) {
       const needsCorpse = pm.masteryId === '2B' && slot === 'Q';
       let corpsesBeforeQ = 0;
       if (needsCorpse) {
-        c.queuedManualSkill = 'curse_lr';
-        tick();
-        corpsesBeforeQ = w.corpses.length;
-        assert.ok(corpsesBeforeQ >= 1);
+        c.queuedManualSkill = 'curse_lr'; tick();
+        corpsesBeforeQ = w.corpses.length; assert.ok(corpsesBeforeQ >= 1);
         while (w.activeAction && w.frame < 20) tick();
         c.queuedManualSkill = key;
       }
@@ -122,7 +122,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
       if (pm.masteryId === '2B' && slot === 'P') assert.ok(hits.some(h => h.source === 'dot'));
       if (slot === 'T' && !['4B', '4C', '8B'].includes(pm.masteryId)) {
         assert.equal(direct.length, 0, 'unexpected T hit');
-        if (relocate) { assert.equal(object.pos.x, w.enemies[0].x); assert.equal(object.nextTickFrame, 60); }
+        if (shiftHammer || relocate) { assert.equal(object.pos.x, w.enemies[0].x); assert.equal(object.nextTickFrame, 60); }
         if (reload) assert.ok(object.remainingCharges > 8);
         if (pm.masteryId === '6B') assert.ok(c.shadowFadeTicks > 0);
         if (pm.masteryId.startsWith('7')) assert.ok(c.enemies[0].huntersMarkTicks > 0);

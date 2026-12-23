@@ -1,7 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Ballistic State Machine (9 Initial / 3 Pierce / 3 Chain / 4 Split / 1 Return / 64 Root Collisions)
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Ballistic State Machine (9 Initial / 3 Pierce / 3 Chain / 4 Split / 1 Return / 64 Root Collisions)
  * Enforces same-batch primary hit dedup, shared 2-extra-hit focus/return cap, bounded unused-chain &
- * 1A 15-pt tactical single-target refraction (never on air-miss or multi-enemy chain), and 7B outbound -> return -> catch axe loop.
+ * 1A 15-pt tactical single-target refraction (never on air-miss or multi-enemy chain),
+ * and 7B outbound -> return -> catch axe loop with tether split/return retention bonus (`<= 100%`).
  */
 
 import type { BaseKindV4, ElementV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -37,6 +38,9 @@ export interface ProjectileEntityV4 {
   readonly maxRange: number;
   travelDist: number;
   damageMultiplier: number;
+  readonly baseRouteMultiplier: number;
+  readonly splitReturnRetentionBonus?: number;
+  readonly bonusCritChanceOnMarkedTarget?: number;
   remainingPierce: number;
   remainingChain: number;
   readonly splitCount: number;
@@ -68,6 +72,7 @@ export interface ProjectileHitEventV4 {
   readonly heroActionBatch?: boolean;
   readonly singleEnemyRefractBonus: number;
   readonly extraSingleEnemyRefractBonus?: number;
+  readonly bonusCritChanceOnMarkedTarget?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -92,12 +97,15 @@ export function spawnProjectileBatchV4(params: {
   readonly maxRange?: number;
   readonly pierce?: number;
   readonly chain?: number;
+  readonly allowBoundedExtraChain?: boolean;
   readonly split?: number;
   readonly returnFlight?: boolean;
   readonly isThrowingAxe?: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
   readonly unusedChainSingleRefract?: boolean;
   readonly extraSingleRefractHops?: number;
+  readonly splitReturnRetentionBonus?: number;
+  readonly bonusCritChanceOnMarkedTarget?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -117,6 +125,7 @@ export function spawnProjectileBatchV4(params: {
   const dx = params.targetPos.x - params.origin.x;
   const dy = params.targetPos.y - params.origin.y;
   const baseAngle = Math.atan2(dy, dx);
+  const baseRoute = Math.max(0.1, params.routeMultiplier ?? 1.0);
 
   const tracker: ProjectileBatchTrackerV4 = {
     batchId: params.batchId,
@@ -144,9 +153,12 @@ export function spawnProjectileBatchV4(params: {
       vel: { vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed },
       maxRange: params.maxRange ?? 18,
       travelDist: 0,
-      damageMultiplier: Math.max(0.1, params.routeMultiplier ?? 1.0),
+      damageMultiplier: baseRoute,
+      baseRouteMultiplier: baseRoute,
+      splitReturnRetentionBonus: params.splitReturnRetentionBonus,
+      bonusCritChanceOnMarkedTarget: params.bonusCritChanceOnMarkedTarget,
       remainingPierce: Math.max(0, Math.min(MAX_PIERCE_COUNT_V4, Math.floor(params.pierce ?? 0))),
-      remainingChain: Math.max(0, Math.min(MAX_CHAIN_HOPS_V4, Math.floor(params.chain ?? 0))),
+      remainingChain: Math.max(0, Math.min(params.allowBoundedExtraChain ? MAX_CHAIN_HOPS_V4 + 1 : MAX_CHAIN_HOPS_V4, Math.floor(params.chain ?? 0))),
       splitCount: Math.max(0, Math.min(MAX_SPLIT_CHILDREN_V4, Math.floor(params.split ?? 0))),
       hasSplit: false,
       allowReturnFlight: Boolean(params.returnFlight),
@@ -210,6 +222,7 @@ function handleDerivationOnCollision(
     p.hasSplit = true;
     const spd = Math.hypot(p.vel.vx, p.vel.vy) || 2.5;
     const baseAng = Math.atan2(p.vel.vy, p.vel.vx);
+    const splitRetain = Math.min(1.0, 0.5 + Math.max(0, p.splitReturnRetentionBonus ?? 0));
     for (let k = 0; k < p.splitCount; k++) {
       const ang = baseAng + (k - (p.splitCount - 1) / 2) * 0.35;
       spawned.push({
@@ -218,7 +231,7 @@ function handleDerivationOnCollision(
         generation: 1,
         pos: { x: p.pos.x, y: p.pos.y },
         vel: { vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd },
-        damageMultiplier: p.damageMultiplier * 0.5,
+        damageMultiplier: p.damageMultiplier * splitRetain,
         remainingPierce: 0,
         remainingChain: 0,
         splitCount: 0,
@@ -236,7 +249,8 @@ function turnProjectileToReturn(p: ProjectileEntityV4): void {
   p.isReturning = true;
   p.travelDist = 0;
   p.visitedEnemyIds.length = 0;
-  p.damageMultiplier = 0.4;
+  const returnRetain = Math.min(1.0, 0.4 + Math.max(0, p.splitReturnRetentionBonus ?? 0));
+  p.damageMultiplier = p.baseRouteMultiplier * returnRetain;
 }
 
 export function stepProjectilesOneFrameV4(params: {
@@ -313,6 +327,7 @@ export function stepProjectilesOneFrameV4(params: {
         ...(tracker.heroActionBatch ? { heroActionBatch: true } : {}),
         singleEnemyRefractBonus: refractBonus,
         ...(extraRefractBonus > 0 ? { extraSingleEnemyRefractBonus: extraRefractBonus } : {}),
+        ...(p.bonusCritChanceOnMarkedTarget ? { bonusCritChanceOnMarkedTarget: p.bonusCritChanceOnMarkedTarget } : {}),
         skillId: p.skillId,
         slot: p.slot,
         baseKind: p.baseKind,

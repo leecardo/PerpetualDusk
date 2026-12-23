@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5` · V4.4-M05) · Pure Zero-DOM UI Projections:
+ * PerpetualDusk V4.4 (`v4.4.0.6` · V4.4-M06) · Pure Zero-DOM UI Projections:
  *  1. 3D Orthogonal Status System (Activation 6-State × Craft Risk 4-State × Selection 2-State)
- *  2. 5-State Structural Skill Growth Classifier (`T08` + `1A..3B` T-slot 5/10/15 milestones + `8C-P` continuous scaling)
+ *  2. 5-State Structural Skill Growth Classifier (`T08` + all 18 `1A..8C` T-slot 5/10/15 milestones + `8C-P` continuous scaling)
  *  3. Joint Keystone Deficit Formula (`S05`)
  */
 
@@ -11,6 +11,24 @@ import {
   type MasteryIdV4,
   type PrimarySlotIdV4,
 } from '../contracts/index.js';
+import {
+  compute4AParryChanceV44,
+  compute4AParryOverflowCounterBonusV44,
+  compute4BMissingLifeHealRatioV44,
+  compute4CShockwaveSlowPctV44,
+  compute5ASanctumPulseRatioV44,
+  compute5BLeftArmorBonusPctV44,
+  compute6AMinePenetrationPctV44,
+  compute6AReloadAmmoV44,
+  compute6ASentryVolleyBonusV44,
+  compute6BDodgeBonusV44,
+  compute7APreyMarkResDebuffPctV44,
+  compute7BTetherRetentionBonusV44,
+  compute8AStormPulseBonusV44,
+  compute8BRoarAttackDebuffRatioV44,
+  compute8CHealInjuredRatioV44,
+  compute8CReviveLifeRatioV44,
+} from '../masteries/tacticalSlotMilestonesV44.js';
 import { computeHunterMarkFocusMultV44 } from '../progression/skillPools.js';
 
 export type ActivationStateV44 =
@@ -80,14 +98,6 @@ export interface SkillGrowthClassificationV44 {
   readonly pointsToNextMilestone: number | null;
 }
 
-const FIXED_T_MASTERIES_PRE_M06_V44 = new Set<MasteryIdV4>([
-  '5A', '6B', '7B', '8A', '8C',
-]);
-
-const M05_UPGRADED_T_MASTERIES_V44 = new Set<MasteryIdV4>([
-  '1A', '1B', '2A', '2B', '3A', '3B',
-]);
-
 export function nextHardMilestoneV44(hardPts: number, targets: readonly number[]): number | null {
   for (const t of targets) {
     if (hardPts < t) return t;
@@ -124,49 +134,71 @@ function classifyReplacedTSlotGrowthV44(hardT: number, slotCap: number): SkillGr
   );
 }
 
-function describeM05TSlotMilestoneHintV44(masteryId: MasteryIdV4, target: number): string {
-  if (masteryId === '1A') return target === 5 ? '单次叠满 3 层感电' : target === 10 ? '冷却 -25F 并回流 12 魔力' : '单目标下 1 次 Q +2 折射';
-  if (masteryId === '1B') return target === 5 ? '调相零耗蓝并回 8% 魔力' : target === 10 ? '下 1 次 Q 热冲击/碎冰 +45%' : '冷却 -25F 且 2s 冰火抗 +8%';
-  if (masteryId === '2A') return target === 5 ? '重铸亡灵 18% 减伤 / 献祭 +1 骨储' : target === 10 ? '解锁献祭魔像' : '军团零耗骨补员 / 魔像返 50% 蓝与白骨盾';
-  if (masteryId === '2B') return target === 5 ? '单次生成 2 具遗骸' : target === 10 ? '冷却 -25F 且施加 10%/5% 毒火易伤' : '单首领无自然尸返 Q 45% 魔力';
-  if (masteryId === '3A') return target === 5 ? '散热回流 10% 魔力' : target === 10 ? '稳态窗星体 3 次脉冲 +16%' : '过载停机期可破例强解过载';
-  return target === 5 ? '牵引减速 + 8%/4% 秘法易伤' : target === 10 ? '冷却 -25F 且命中首领安全补热 +10' : '按热量结成最高 14% 生命熵盾';
+const T_MILESTONE_HINTS_V44: Readonly<Record<MasteryIdV4, readonly [string, string, string]>> = {
+  '1A': ['单次叠满 3 层感电', '冷却 -25F 并回流 12 魔力', '单目标下 1 次 Q +2 折射'],
+  '1B': ['调相零耗蓝并回 8% 魔力', '下 1 次 Q 热冲击/碎冰 +45%', '冷却 -25F 且 2s 冰火抗 +8%'],
+  '2A': ['重铸亡灵 18% 减伤 / 献祭 +1 骨储', '解锁献祭魔像', '军团零耗骨补员 / 魔像返 50% 蓝与白骨盾'],
+  '2B': ['单次生成 2 具遗骸', '冷却 -25F 且施加 10%/5% 毒火易伤', '单首领无自然尸返 Q 45% 魔力'],
+  '3A': ['散热回流 10% 魔力', '稳态窗星体 3 次脉冲 +16%', '过载停机期可破例强解过载'],
+  '3B': ['牵引减速 + 8%/4% 秘法易伤', '冷却 -25F 且命中首领安全补热 +10', '按热量结成最高 14% 生命熵盾'],
+  '4A': ['开启 +2 怒气且招架窗口 +20F', '首次招架反击延长 +20F（限 1 次）', '招架期免硬直且 2s 内旋风斩怒耗 -1'],
+  '4B': ['延长流血时长 +1.8s', '2.5s 内获 15% 直伤减免', '对 <35% 生命敌人 +18% 处决且返 Q 50% 血耗'],
+  '4C': ['落地命中获 +2 怒气', '右系下次 Q 蓄力帧×0.72 / 左系 2 次横扫半径 +18%', '跃击及落地 30F 护甲 +25% 且免硬直'],
+  '5A': ['在场祝锤恢复 +30F 寿命（限 1 次）', '冷却 -25F 且下次 P 铸锤零耗蓝', '在场祝锤接续 3 次脉冲缩至 10F'],
+  '5B': ['施放立即叠 +1 层圣盾裁决', '左系下次 Q +16% 破甲直伤 / 右系冷却 -25F', '获 2.5s 12% 生命圣盾与 +8% 元素抗性'],
+  '6A': ['左系重装弹药 +2 发 / 右系允许空场免费补 1 雷', '冷却 -20F 并集火锁定首领/精英', '2.5s 内机关部署速度 +18%'],
+  '6B': ['立即获 +1 颗聚气球', '下次 Q 逐球保留率 +10%（必耗至少 1 球）', '解除冰缓减速且下次 Q 踢击 +15%'],
+  '7A': ['施放额外获 +1 层瞄准层', '印记目标阵亡跳传 6m 内最近存活目标', '对印记目标下 2 次 Q 暴击率 +8%'],
+  '7B': ['立即获 +1 层破空势能', '左系下次 Q +1 连锁 / 右系触发接斧增益并回 8 蓝', '冷却 -20F 且单目标无分裂 Q +16% 专注'],
+  '8A': ['在场领域恢复 +25F 寿命（单场限 1 次）', '冷却 -20F 且单系场免费补 3s 互补交叠场', '身处自身领域内获 14% 减伤'],
+  '8B': ['命中 +1 野性并回复 4% 最大生命', '狼形 2.5s 兽爪攻速 +14% / 熊形 16% 护甲震地盾', '下次满野性 Q 释放期间免硬直打断'],
+  '8C': ['受复苏/治疗野兽 2.5s 22% 减伤与免控', '冷却 -25F 且单次同时复苏/治疗 2 只野兽', '在场存活野兽 2.5s +12% 攻速'],
+};
+
+function describeTSlotMilestoneHintV44(masteryId: MasteryIdV4, target: number): string {
+  const row = T_MILESTONE_HINTS_V44[masteryId];
+  return target === 5 ? row[0] : target === 10 ? row[1] : row[2];
 }
 
-function describeM05TSlotContinuousSummaryV44(masteryId: MasteryIdV4, effLv: number): string {
-  if (masteryId === '1A') return `下一级：折光闪电直伤与感电持续帧持续提升（当前 ${Math.min(175, 100 + 3 * (effLv - 1))}F）`;
-  if (masteryId === '1B') return `下一级：调相后下 1 次异色法术元素穿透提升（当前 +${Math.min(14, Number((0.45 * effLv).toFixed(2)))}%，封顶 +14%）`;
-  if (masteryId === '2A') return '下一级：全体亡灵重铸治疗 +14 点、献祭爆破倍率 +2.5%';
-  if (masteryId === '2B') return `下一级：4s 单次「疫源催化」增幅提升（当前 +${Math.min(18, Number((0.6 * effLv).toFixed(1)))}%，封顶 +18%）`;
-  if (masteryId === '3A') return `下一级：基础散热量提升（当前 ${Math.min(58, Number((30 + 1.1 * (effLv - 1)).toFixed(1)))} 点，封顶 58 点）`;
-  return `下一级：引力聚拢半径（当前 ${Math.min(4.4, Number((3.2 + 0.04 * (effLv - 1)).toFixed(2)))}m）与安全蓄热提升`;
+function describeTSlotContinuousSummaryV44(masteryId: MasteryIdV4, branch: 'none' | 'L' | 'R', effLv: number): string {
+  switch (masteryId) {
+    case '1A': return `下一级：折光闪电直伤与感电持续帧持续提升（当前 ${Math.min(175, 100 + 3 * (effLv - 1))}F）`;
+    case '1B': return `下一级：调相后下 1 次异色法术元素穿透提升（当前 +${Math.min(14, Number((0.45 * effLv).toFixed(2)))}%，封顶 +14%）`;
+    case '2A': return '下一级：全体亡灵重铸治疗 +14 点、献祭爆破倍率 +2.5%';
+    case '2B': return `下一级：4s 单次「疫源催化」增幅提升（当前 +${Math.min(18, Number((0.6 * effLv).toFixed(1)))}%，封顶 +18%）`;
+    case '3A': return `下一级：基础散热量提升（当前 ${Math.min(58, Number((30 + 1.1 * (effLv - 1)).toFixed(1)))} 点，封顶 58 点）`;
+    case '3B': return `下一级：引力聚拢半径（当前 ${Math.min(4.4, Number((3.2 + 0.04 * (effLv - 1)).toFixed(2)))}m）与安全蓄热提升`;
+    case '4A':
+      return effLv < 16
+        ? `下一级：反击物伤提升 + 武器招架率 ${(compute4AParryChanceV44(effLv) * 100).toFixed(1)}% → ${(compute4AParryChanceV44(effLv + 1) * 100).toFixed(1)}%`
+        : `下一级：反击基础倍率提升 + 超额反击直伤 +${(compute4AParryOverflowCounterBonusV44(effLv) * 100).toFixed(1)}%`;
+    case '4B': return `下一级：突进物伤与已损生命回复比例提升（当前 ${(compute4BMissingLifeHealRatioV44(effLv) * 100).toFixed(1)}%，封顶 14%）`;
+    case '4C': return `下一级：跳斩物伤与落地冲击波减速提升（当前 ${(compute4CShockwaveSlowPctV44(effLv) * 100).toFixed(1)}%，封顶 18%）`;
+    case '5A': return `下一级：合一圣环脉冲倍率提升（当前单锤 ${(compute5ASanctumPulseRatioV44(effLv, 1) * 100).toFixed(1)}%）`;
+    case '5B':
+      return branch === 'R'
+        ? `下一级：主动荆棘盾反基础点伤 +6（当前 +${6 * effLv}）`
+        : `下一级：举盾姿态 3s 护甲加成提升（当前 +${(compute5BLeftArmorBonusPctV44(effLv) * 100).toFixed(1)}%）`;
+    case '6A':
+      return branch === 'R'
+        ? `下一级：在场诡雷引爆火穿提升（当前 +${compute6AMinePenetrationPctV44(effLv).toFixed(1)}%，封顶 +12%）`
+        : `下一级：哨卫重装装弹与下 2 发齐射增幅提升（当前 +${(compute6ASentryVolleyBonusV44(effLv) * 100).toFixed(1)}%）`;
+    case '6B': return `下一级：2.5s 凝神闪避增益提升（当前 +${(compute6BDodgeBonusV44(effLv) * 100).toFixed(1)}%）`;
+    case '7A': return `下一级：猎物印记降抗幅度提升（当前 -${compute7APreyMarkResDebuffPctV44(effLv, false).toFixed(2)}%，首领折半，Lv.26 封顶 -20%）`;
+    case '7B': return `下一级：接续 3 次投掷分裂/回程伤害保持率提升（当前 +${(compute7BTetherRetentionBonusV44(effLv) * 100).toFixed(1)}%，封顶 +16%）`;
+    case '8A': return `下一级：在场灾变领域接续 2 次脉冲增幅提升（当前 +${(compute8AStormPulseBonusV44(effLv) * 100).toFixed(1)}%，封顶 +18%）`;
+    case '8B': return `下一级：猛扑兽爪物伤与咆哮降攻幅度提升（当前 -${(compute8BRoarAttackDebuffRatioV44(effLv) * 100).toFixed(2)}%，封顶 -14%）`;
+    case '8C': return `下一级：复苏血量（当前 ${(compute8CReviveLifeRatioV44(effLv) * 100).toFixed(1)}%）与伤兽治疗（当前 ${(compute8CHealInjuredRatioV44(effLv) * 100).toFixed(1)}%）持续提升`;
+  }
 }
 
-function classifyThresholdTSlotV44(masteryId: MasteryIdV4, branch: 'none' | 'L' | 'R', effLv: number): SkillGrowthClassificationV44 | null {
-  if (masteryId === '6A' && branch !== 'R') {
-    const curAmmo = 10 + Math.floor(effLv / 2);
-    const nextAmmo = 10 + Math.floor(Math.min(40, effLv + 1) / 2);
-    if (nextAmmo > curAmmo) {
-      return mkGrowthResultV44('continuous_growth', '连续成长', `下一级：哨卫装弹 ${curAmmo} → ${nextAmmo} 发`, 'highlight', 1);
-    }
-    if (effLv + 2 <= 40) {
-      return mkGrowthResultV44('interval_growth', '间隔成长', `下一级装弹不变 · 再升 2 级：哨卫装弹 ${curAmmo} → ${curAmmo + 1} 发`, 'normal', 2);
-    }
-  }
-  if (masteryId === '7A') {
-    if (effLv < 5) {
-      const gap = 5 - effLv;
-      return mkGrowthResultV44(
-        gap === 1 ? 'continuous_growth' : 'interval_growth',
-        gap === 1 ? '连续成长' : '间隔成长',
-        gap === 1 ? '下一级（至 Lv.5）：解锁标记额外 +1 层瞄准' : `再升 ${gap} 级（至 Lv.5）：解锁标记额外 +1 层瞄准`,
-        gap === 1 ? 'highlight' : 'normal',
-        gap,
-      );
-    }
-    return mkGrowthResultV44('base_full_effect', '基础满效', '已达 Lv.5 额外瞄准层满效 · 继续投入无额外收益', 'muted');
-  }
-  return null;
+function resolveTSlotContinuousCapLevelV44(masteryId: MasteryIdV4, branch: 'none' | 'L' | 'R'): number {
+  if (masteryId === '7A' || masteryId === '8A') return 26;
+  if (masteryId === '7B' || masteryId === '3A') return 27;
+  if (masteryId === '6A' && branch === 'R') return 24;
+  if (masteryId === '2B') return 30;
+  if (masteryId === '1B') return 32;
+  return 40;
 }
 
 function classifyNativeTSlotGrowthV44(
@@ -175,31 +207,65 @@ function classifyNativeTSlotGrowthV44(
   hardPts: number,
   effLv: number,
 ): SkillGrowthClassificationV44 {
-  if (M05_UPGRADED_T_MASTERIES_V44.has(masteryId)) {
-    const nextTier = nextHardMilestoneV44(hardPts, [5, 10, 15]);
-    const tierNote = nextTier !== null
-      ? ` · 再投 ${nextTier - hardPts} 点手动点（至 ${nextTier} 点）：${describeM05TSlotMilestoneHintV44(masteryId, nextTier)}`
-      : '';
-    return mkGrowthResultV44(
-      'continuous_growth',
-      '连续成长',
-      `${describeM05TSlotContinuousSummaryV44(masteryId, effLv)}${tierNote}`,
-      'highlight',
-      1,
-      nextTier,
-      nextTier !== null ? nextTier - hardPts : null,
-    );
+  const nextTier = nextHardMilestoneV44(hardPts, [5, 10, 15]);
+  const tierNote = nextTier !== null
+    ? ` · 再投 ${nextTier - hardPts} 点手动点（至 ${nextTier} 点）：${describeTSlotMilestoneHintV44(masteryId, nextTier)}`
+    : '';
+
+  if (masteryId === '6A' && branch !== 'R') {
+    const curTier: 0 | 5 | 10 | 15 = hardPts >= 15 ? 15 : hardPts >= 10 ? 10 : hardPts >= 5 ? 5 : 0;
+    const nxtTier: 0 | 5 | 10 | 15 = (hardPts + 1) >= 15 ? 15 : (hardPts + 1) >= 10 ? 10 : (hardPts + 1) >= 5 ? 5 : 0;
+    const curAmmo = compute6AReloadAmmoV44(effLv, curTier);
+    const nextAmmo = compute6AReloadAmmoV44(Math.min(40, effLv + 1), nxtTier);
+    if (nextAmmo > curAmmo) {
+      return mkGrowthResultV44(
+        'continuous_growth',
+        '连续成长',
+        `下一级：哨卫装弹 ${curAmmo} → ${nextAmmo} 发（下 2 发齐射 +${(compute6ASentryVolleyBonusV44(Math.min(40, effLv + 1)) * 100).toFixed(1)}%）${tierNote}`,
+        'highlight',
+        1,
+        nextTier,
+        nextTier !== null ? nextTier - hardPts : null,
+      );
+    }
+    if (effLv + 2 <= 40) {
+      return mkGrowthResultV44(
+        'interval_growth',
+        '间隔成长',
+        `下一级装弹不变（齐射增幅 +0.8%）· 再升 2 级：哨卫装弹 ${curAmmo} → ${curAmmo + 1} 发${tierNote}`,
+        'normal',
+        2,
+        nextTier,
+        nextTier !== null ? nextTier - hardPts : null,
+      );
+    }
   }
-  const th = classifyThresholdTSlotV44(masteryId, branch, effLv);
-  if (th) return th;
-  if (masteryId === '4A' || masteryId === '4B' || masteryId === '4C' || masteryId === '8B' || (masteryId === '5B' && branch === 'R')) {
-    const desc = masteryId === '4A' && effLv < 16 ? '下一级：反击物伤提升 + 武器招架率 +1.5%' : '下一级：战术技直伤随技能等级持续提升';
-    return mkGrowthResultV44('continuous_growth', '连续成长', desc, 'highlight', 1);
+
+  const contCap = resolveTSlotContinuousCapLevelV44(masteryId, branch);
+  if (effLv >= contCap) {
+    if (nextTier !== null) {
+      return mkGrowthResultV44(
+        'milestone_growth',
+        '阶段成长',
+        `连续成长项已达封顶 · 再投 ${nextTier - hardPts} 点手动点（至 ${nextTier} 点）：${describeTSlotMilestoneHintV44(masteryId, nextTier)}`,
+        'normal',
+        null,
+        nextTier,
+        nextTier - hardPts,
+      );
+    }
+    return mkGrowthResultV44('base_full_effect', '基础满效', '连续成长封顶与 5/10/15 阶战术里程碑均已拿满 · 继续投入无额外收益', 'muted');
   }
-  if (FIXED_T_MASTERIES_PRE_M06_V44.has(masteryId) || masteryId === '5B' || masteryId === '6A') {
-    return mkGrowthResultV44('base_full_effect', '基础满效', '基础功能已完整解锁（自带 Lv.1）· 继续投入无额外收益', 'muted');
-  }
-  return mkGrowthResultV44('continuous_growth', '连续成长', '下一级：技能数值持续提升', 'highlight', 1);
+
+  return mkGrowthResultV44(
+    'continuous_growth',
+    '连续成长',
+    `${describeTSlotContinuousSummaryV44(masteryId, branch, effLv)}${tierNote}`,
+    'highlight',
+    1,
+    nextTier,
+    nextTier !== null ? nextTier - hardPts : null,
+  );
 }
 
 export function classifySkillGrowthStateV44(params: {
@@ -253,14 +319,12 @@ export function classifySkillGrowthStateV44(params: {
       : mkGrowthResultV44('base_full_effect', '基础满效', '印记 +30% 集火与跨槽 +9% 协同均已拿满 · 继续投入无额外收益', 'muted');
   }
   if (params.effectiveLevel >= maxLv) {
-    const tMilestone = params.slot === 'T' && M05_UPGRADED_T_MASTERIES_V44.has(params.masteryId)
-      ? nextHardMilestoneV44(params.hardPoints, [5, 10, 15])
-      : null;
+    const tMilestone = params.slot === 'T' ? nextHardMilestoneV44(params.hardPoints, [5, 10, 15]) : null;
     const target = pqSynTarget ?? tMilestone;
     if (target !== null) {
       const desc = pqSynTarget !== null
         ? `赋予对向主槽 +${(target / 5) * 3}% 跨槽协同`
-        : describeM05TSlotMilestoneHintV44(params.masteryId, target);
+        : describeTSlotMilestoneHintV44(params.masteryId, target);
       return mkGrowthResultV44('milestone_growth', '阶段成长', `实际等级已达 Lv.40 封顶 · 再投 ${target - params.hardPoints} 点手动点（至 ${target} 点）：${desc}`, 'normal', null, target, target - params.hardPoints);
     }
     return mkGrowthResultV44('reached_cap', '达到上限', '实际等级已达 Lv.40 封顶且全部硬点里程碑已解锁', 'disabled');

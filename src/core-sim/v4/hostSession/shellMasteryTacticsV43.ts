@@ -1,8 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
- * Bridges SimBattleWorldV4 live state 1-to-1 into `decideNextHeroSkillV4` so live browser combat
- * executes every mastery's authentic `[5] T / [6] P / [7] Q / [8] U` & `none / L / R` branch mechanics,
- * including V4.4-M05 3A 15-pt overheat emergency break, 1B Phase Matrix weave, 2A 0-pt skeleton / 10-pt golem sacrifice, and 2B Blight Catalyst.
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
+ * Bridges SimBattleWorldV4 live state 1-to-1 into `decideNextHeroSkillV4` across all 18 masteries,
+ * including V4.4-M05/M06 3A 15-pt overheat break, 4A 15-pt -1 Rage Q, 5A/6A/8A empty-field locks,
+ * 6A-R 5-pt empty-field free mine, and 8C 4-tier revive/heal/frenzy/lock AI (`T12`).
  */
 
 import type { ElementV4, MasteryIdV4 } from '../contracts/index.js';
@@ -46,6 +46,7 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly shockStacks: number;
   readonly hasPending1ARefract: boolean;
   readonly isSingleEnemy: boolean;
+  readonly hasEliteOrBoss: boolean;
   readonly targetMarkedPrey: boolean;
   readonly targetHasBleed: boolean;
   readonly poisonStacks: number;
@@ -57,7 +58,10 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly hasSacrifice2A: boolean;
   readonly hasFreeRecruit2A: boolean;
   readonly canBreakOverheat3A: boolean;
+  readonly qRageNeed4A: number;
+  readonly beastCount: number;
   readonly beastDownedCount: boolean;
+  readonly beastInjured60: boolean;
   readonly orbitCount: number;
   readonly hammerCount: number;
   readonly hammersDrifted: boolean;
@@ -85,11 +89,7 @@ function mirrorSecondaryResourceToShellHudV43(mId: MasteryIdV4, h: SimBattleWorl
   }
 }
 
-export function captureLiveMasteryTacticalSnapV43(
-  w: SimBattleWorldV4,
-  c: any,
-  chronicle: any,
-): LiveMasteryTacticalSnapV43 {
+export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, chronicle: any): LiveMasteryTacticalSnapV43 {
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const mId = w.build.primaryMasteryId;
   const branch = pools.activeBranch;
@@ -107,18 +107,15 @@ export function captureLiveMasteryTacticalSnapV43(
   const targetSummonCap = mId === '2A' ? (branch === 'R' ? Math.min(h.summonCap, 4) : h.summonCap) : h.desiredSummonCapUsed;
   const healRatio = c?.gambitPreset === 'survival' ? 0.85 : 0.72;
   const canSacGolem = pools.awakeningUnlocked || pools.tacticalMilestoneTier >= 10;
-  const hasSacrifice2A = mId === '2A' &&
-    pools.slotUnlocked.T &&
-    (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
-    !resolveActiveInheritedTSlotMetaV44(w.build) &&
-    activeUndead.some((u) => u.role !== 'golem' || canSacGolem);
+  const hasSacrifice2A = mId === '2A' && pools.slotUnlocked.T && (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
+    !resolveActiveInheritedTSlotMetaV44(w.build) && activeUndead.some((u) => u.role !== 'golem' || canSacGolem);
 
   const isMineR = mId === '6A' && branch === 'R';
   const constructCapLimit = mId === '6A' ? resolveAssassinConstructCapLimitV43(w, isMineR) : 3;
   const mineBlastThreshold = Math.min(constructCapLimit, 3);
   const constructs = activeObjs.filter((o) => o.kind === (isMineR ? 'mine' : 'sentry'));
   const sentryNeedsReload = !isMineR && constructs.some(
-    (s) => (s.endFrame - w.frame < 40) || (s.remainingCharges !== null && s.remainingCharges <= 2),
+    (s) => (s.endFrame - w.frame < 40) || (s.remainingCharges !== null && s.remainingCharges <= 2) || !s.boostedPulsesRemaining,
   );
   const hammers = activeObjs.filter((o) => o.kind === 'hammer');
   const hammersDrifted = Boolean(target && hammers.length > 0 && Math.hypot(hammers[0].pos.x - target.x, hammers[0].pos.y - target.y) > 3.5);
@@ -127,6 +124,7 @@ export function captureLiveMasteryTacticalSnapV43(
   const calderaRem = branch === 'R' && catFields.length === 1 ? (catFields[0].endFrame - w.frame) : 999;
   const targetParry4A = mId === '4A' ? computeMerged4AParryChanceV43(w, pools.effectiveSlotLevels.T) : 0;
   const targetMs1A = mId === '1A' ? computeMerged1AManaShieldRatioV43(w, pools.effectiveSlotLevels.U) : 0;
+  const beasts = w.companions.filter((u) => u.category === 'Beast');
 
   return {
     masteryId: mId, branch, awakened: pools.awakeningUnlocked, effT: pools.effectiveSlotLevels.T,
@@ -139,9 +137,9 @@ export function captureLiveMasteryTacticalSnapV43(
     stormShieldReady: (c?.stormShieldTicks || 0) > 0,
     gravityWardReady: (c?.gravityWardTicks || 0) > 0,
     consecrationReady: (c?.consecrationTicks || 0) > 0,
-    shadowFadeReady: (c?.shadowFadeTicks || 0) > 0,
+    shadowFadeReady: (c?.shadowFadeTicks || 0) > 0 || (h.poise6BDodgeEndFrame ?? 0) > w.frame,
     qiCycleReady: (c?.qiCycleTicks || 0) > 0,
-    huntersMarkReady: (hostTarget?.huntersMarkTicks || 0) > 0,
+    huntersMarkReady: (hostTarget?.huntersMarkTicks || 0) > 0 || (h.pending7BTetherActionsQuota ?? 0) > 0,
     elemBuildStacks: Number(c?.elemBuildStacks || 0),
     hasInheritedT: Boolean(resolveInheritedTSlotReplacementV43(w)),
     last1BElem: h.lastCastElement ?? null,
@@ -149,7 +147,8 @@ export function captureLiveMasteryTacticalSnapV43(
     shockStacks: target?.shockStacks ?? 0,
     hasPending1ARefract: (h.pending1ASingleRefractQuota ?? 0) > 0,
     isSingleEnemy: aliveEnemies.length === 1,
-    targetMarkedPrey: Boolean(target?.markedPrey),
+    hasEliteOrBoss: aliveEnemies.some((e) => Boolean(e.isEliteOrBoss)),
+    targetMarkedPrey: Boolean(target?.markedPrey) && (target?.preyMarkEndFrame === undefined || target.preyMarkEndFrame > w.frame),
     targetHasBleed: Boolean(target?.ailments.some((a) => a.element === 'phys')),
     poisonStacks: target?.ailments.filter((a) => a.element === 'poison').length ?? 0,
     corpsesAvailable: corpses,
@@ -160,18 +159,17 @@ export function captureLiveMasteryTacticalSnapV43(
     hasSacrifice2A,
     hasFreeRecruit2A: branch !== 'R' && (h.free2ARecruitBoneUntilFrame ?? 0) > w.frame,
     canBreakOverheat3A: can3ABreakOverheatWithTacticV44(w, pools),
-    beastDownedCount: w.companions.some((u) => u.category === 'Beast' && u.state === 'DOWNED_IN_PLACE'),
+    qRageNeed4A: (h.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4,
+    beastCount: beasts.length, beastDownedCount: beasts.some((u) => u.state === 'DOWNED_IN_PLACE'),
+    beastInjured60: beasts.some((u) => u.state === 'ACTIVE' && u.life < u.maxLife * 0.60),
     orbitCount: activeObjs.filter((o) => o.kind === 'orbit').length,
     hammerCount: hammers.length, hammersDrifted,
     constructCount: Math.max(constructs.length, Number(chronicle?.activeSentries || 0)),
     realConstructCount: constructs.length,
     constructCapLimit, mineBlastThreshold, sentryNeedsReload,
-    weaponParryReady: mId === '4A' ? (h.weaponParryChance + 1e-6 >= targetParry4A) : true,
-    cataclysmCount: catFields.length,
-    cataclysmHasWind: catFields.some((f) => f.element === 'phys'),
-    cataclysmHasFire: catFields.some((f) => f.element === 'fire'),
-    cataclysmDrifted,
-    calderaReadyDetonate: calderaRem > 0 && calderaRem <= 45,
+    weaponParryReady: mId === '4A' ? (h.weaponParryChance + 1e-6 >= targetParry4A && (h.life >= h.maxLife * 0.65 || (h.parry4AWindowEndFrame ?? 0) > w.frame)) : true,
+    cataclysmCount: catFields.length, cataclysmHasWind: catFields.some((f) => f.element === 'phys'),
+    cataclysmHasFire: catFields.some((f) => f.element === 'fire'), cataclysmDrifted, calderaReadyDetonate: calderaRem > 0 && calderaRem <= 45,
   };
 }
 
@@ -274,11 +272,11 @@ function decideMartialMasteryV43(
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (!s.weaponParryReady && legal('curse_lr')) return pick('curse_lr', 2, 1.05);
       if (s.secRes >= 2 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      return (s.secRes >= 4 && legal('chain_light')) ? pick('chain_light', 4, 1.45) : (legal('static_field') ? pick('static_field', 2, 1.1) : null);
+      return (s.secRes >= s.qRageNeed4A && legal('chain_light')) ? pick('chain_light', 4, 1.45) : (legal('static_field') ? pick('static_field', 2, 1.1) : null);
     }
     case '4B': {
       if (s.targetHasBleed && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      if ((s.hasInheritedT || (s.targetHasBleed && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
+      if ((s.hasInheritedT || s.hpRatio < 0.78 || (s.targetHasBleed && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       const safeFloor = s.branch === 'R' ? (fast ? 0.24 : 0.28) : (fast ? 0.36 : safe ? 0.50 : 0.42);
       return (s.targetHasBleed && s.hpRatio > safeFloor && legal('chain_light'))
         ? pick('chain_light', 4, 1.48)
@@ -292,14 +290,16 @@ function decideMartialMasteryV43(
     }
     case '5A': {
       if (!s.activeAuraId && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
-      if ((s.hasInheritedT || s.hammersDrifted || (s.hammerCount >= 2 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
+      if ((s.hasInheritedT || (s.hammerCount > 0 && (s.hammersDrifted || (s.hammerCount >= 2 && !s.consecrationReady)))) && legal('curse_lr')) {
+        return pick('curse_lr', 3, 1.08);
+      }
       const hammerGoal = s.branch === 'R' ? 5 : (fast ? 2 : 3);
       if (s.hammerCount < hammerGoal && legal('static_field')) return pick('static_field', 3, 1.14);
       return legal('chain_light') ? pick('chain_light', 4, 1.42) : (legal('static_field') ? pick('static_field', 3, 1.14) : null);
     }
     case '5B': {
       if (!s.activeAuraId && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
-      if ((s.branch === 'R' || s.hasInheritedT || (s.secRes >= 1 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.16);
+      if ((s.branch === 'R' || s.hasInheritedT || !s.consecrationReady) && legal('curse_lr')) return pick('curse_lr', 3, 1.16);
       const needStacks = fast ? 1 : safe ? 3 : 2;
       return (s.secRes >= needStacks && legal('chain_light')) ? pick('chain_light', 3, 1.52) : (legal('static_field') ? pick('static_field', 1, 1.22) : null);
     }
@@ -307,19 +307,22 @@ function decideMartialMasteryV43(
       if (s.branch === 'R') {
         const mineGoal = fast ? 2 : s.mineBlastThreshold;
         if (s.constructCount >= mineGoal && legal('chain_light')) return pick('chain_light', 4, 1.48);
+        const canEmptyFreeMine = s.tacTier >= 5 && s.realConstructCount === 0;
+        if ((s.hasInheritedT || canEmptyFreeMine || (s.realConstructCount >= 1 && !s.shadowFadeReady)) && legal('curse_lr')) {
+          return pick('curse_lr', 3, 1.04);
+        }
         if (s.realConstructCount >= 1 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
-        if ((s.hasInheritedT || (s.realConstructCount >= 1 && !s.shadowFadeReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
         return legal('static_field') ? pick('static_field', 3, 1.08) : null;
       }
       if (s.realConstructCount >= 2 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
-      if ((s.hasInheritedT || (s.realConstructCount >= 2 && (s.sentryNeedsReload || !s.shadowFadeReady))) && legal('curse_lr')) {
+      if ((s.hasInheritedT || (s.realConstructCount >= 1 && (s.sentryNeedsReload || !s.shadowFadeReady))) && legal('curse_lr')) {
         return pick('curse_lr', 3, 1.04);
       }
       if (s.constructCount < s.constructCapLimit && legal('static_field')) return pick('static_field', 3, 1.08);
       return legal('chain_light') ? pick('chain_light', 4, 1.44) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
     }
     case '6B': {
-      if ((s.hasInheritedT || (!s.shadowFadeReady && (!fast || s.hpRatio < 0.7))) && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
+      if ((s.hasInheritedT || !s.shadowFadeReady) && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
       if (s.secRes >= 2 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
       const needOrbs = s.branch === 'R' ? 6 : (fast ? 2 : safe ? 4 : 3);
       return (s.secRes >= needOrbs && legal('chain_light'))
@@ -354,7 +357,10 @@ function decideRangerDruidMasteryV43(
     }
     case '8A': {
       if (s.cataclysmCount >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      if ((s.cataclysmDrifted || s.hasInheritedT || (s.cataclysmCount >= 1 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
+      const wantOverlap = s.branch !== 'R' && s.tacTier >= 10 && s.cataclysmCount > 0 && s.cataclysmHasWind !== s.cataclysmHasFire;
+      if ((s.hasInheritedT || (s.cataclysmCount >= 1 && (s.cataclysmDrifted || wantOverlap || !s.consecrationReady))) && legal('curse_lr')) {
+        return pick('curse_lr', 3, 1.06);
+      }
       if (s.branch === 'R') {
         return ((s.cataclysmCount === 0 || s.calderaReadyDetonate) && legal('chain_light'))
           ? pick('chain_light', 4, 1.48)
@@ -376,7 +382,13 @@ function decideRangerDruidMasteryV43(
     }
     case '8C': {
       if (s.targetMarkedPrey && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      if ((s.beastDownedCount || s.hasInheritedT || (s.targetMarkedPrey && !s.consecrationReady && s.hpRatio < 0.70)) && legal('curse_lr')) {
+      const want8CT = s.hasInheritedT || (s.beastCount > 0 && (
+        s.beastDownedCount ||
+        s.beastInjured60 ||
+        (s.tacTier >= 15 && s.hasEliteOrBoss) ||
+        (s.targetMarkedPrey && !s.consecrationReady && s.hpRatio < 0.70)
+      ));
+      if (want8CT && legal('curse_lr')) {
         return pick('curse_lr', 2, 1.04);
       }
       if (!s.targetMarkedPrey && legal('static_field')) return pick('static_field', 2, 1.05);

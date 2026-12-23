@@ -1,8 +1,9 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
  * Strictly records 5 termination reasons: natural_expiry | active_lossy_detonate |
  * reposition | cap_eviction | system_cleanup.
- * Supports bounded next-N boosted pulses (`boostedPulsesRemaining` / `boostedPulseMult`) without resetting `nextTickFrame`.
+ * Supports bounded next-N boosted pulses (`boostedPulsesRemaining`), single lifetime extension (`extendedOnce`),
+ * temporary fast pulse intervals (`fastPeriodPulsesRemaining`), and mine penetration bonuses (`bonusDetonatePenetrationPct`).
  */
 
 import type { ElementV4, PersistentTerminationReasonV4, Vec6 } from '../contracts/index.js';
@@ -26,13 +27,18 @@ export interface PersistentObjectInstanceV4 {
   pos: { x: number; y: number };
   readonly spawnFrame: number;
   endFrame: number;
+  readonly initialLifetimeFrames?: number;
+  extendedOnce?: boolean;
   readonly periodFrames: number;
   nextTickFrame: number;
+  fastPeriodPulsesRemaining?: number;
+  fastPeriodFrames?: number;
   readonly maxCountGroup: string;
   readonly maxGroupInstances: number;
   readonly element: ElementV4;
   readonly basePulseScalar: number;
-  readonly sourcePenetration?: Vec6;
+  sourcePenetration?: Vec6;
+  bonusDetonatePenetrationPct?: number;
   readonly radius: number;
   remainingCharges: number | null;
   boostedPulsesRemaining?: number;
@@ -47,6 +53,19 @@ export interface PersistentTerminationRecordV4 {
   readonly reason: PersistentTerminationReasonV4;
   readonly lossyDetonationDamage: number;
   readonly triggeredDeathBlast: false;
+}
+
+export function extendPersistentObjectLifetimeOnceV44(
+  obj: PersistentObjectInstanceV4,
+  frame: number,
+  bonusFrames: number,
+  defaultInitialLifetime: number,
+): boolean {
+  if (obj.terminationReason !== null || obj.extendedOnce || bonusFrames <= 0) return false;
+  const maxRem = Math.max(1, obj.initialLifetimeFrames ?? Math.max(defaultInitialLifetime, obj.endFrame - obj.spawnFrame));
+  obj.endFrame = Math.min(frame + maxRem, obj.endFrame + bonusFrames);
+  obj.extendedOnce = true;
+  return true;
 }
 
 export function spawnOrMaintainPersistentObjectV4(

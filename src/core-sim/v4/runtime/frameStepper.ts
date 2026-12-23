@@ -1,8 +1,8 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
- * Wires P <-> Q 5/10/15 hard-point cross-synergy, native T-slot 5/10/15 milestone mana/cooldowns,
- * 3A 15-pt overheat lockout emergency break (`T12`), 8C-P scaled Hunter Mark (`18%..30%`),
- * live persistent-field resonance pulse multipliers, projectile pierce resonance, and dual-source replaced-T cooldowns.
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
+ * Wires P <-> Q 5/10/15 hard-point cross-synergy, native T-slot 5/10/15 milestone mana/cooldowns across all 18 masteries,
+ * 3A 15-pt overheat lockout emergency break (`T12`), 7A 10-pt death mark transfer, 7B tether projectile speed & retention,
+ * 8C 15-pt Pack Frenzy (+12% beast IAS), live persistent-field resonance pulse multipliers, and replaced-T cooldowns.
  */
 
 import {
@@ -21,19 +21,21 @@ import {
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
   can3ABreakOverheatWithTacticV44,
+  resolveNativeSlotManaCostV44,
   resolveNativeTSlotBaseCooldownFramesV44,
-  resolveNativeTSlotManaCostV44,
+  transfer7APreyMarkOnDeathV44,
 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
 import {
   availableCorpseV4,
   needsCorpseV4,
+  pickPreferredTargetEnemyIdV44,
   runPhase1And2ContinuousAndExpiry,
+  stepCompanionAttacksPhase8V44,
   stepPersistentObjectPulsesV43,
 } from './frameStepperHelpers.js';
 import {
-  computeHunterMarkFocusMultV44,
   evaluateSkillPoolsV4,
   resolveSlotCrossSynergyMultV44,
 } from '../progression/skillPools.js';
@@ -51,6 +53,7 @@ import {
   resolveActionFramesByDomainV43,
   resolveCarrierAttackIasPctV43,
   resolveFallbackStrikeFramesV43,
+  resolveHeroEffectiveSpeedsV44,
   resolveInheritedTSlotReplacementV43,
   resolveReplacedTSlotCooldownFramesV44,
   resolveSkillCooldownFramesV43,
@@ -63,6 +66,7 @@ import {
   computeHardControlFramesWithFhrV43,
   drainTriggerQueueV4,
   executeActionHitsOnTargetsV4,
+  resolveDefenseReactionV4,
   resolveProjectileHitsV4,
   resolveSubEntityDamageAgainstEnemyV4,
   stepEnemyPressureAttacksV4,
@@ -81,6 +85,9 @@ export {
   resolveSkillCooldownFramesV43,
   applyHeroHardControlV43,
   computeHardControlFramesWithFhrV43,
+  resolveDefenseReactionV4,
+  resolveHeroEffectiveSpeedsV44,
+  resolveSubEntityDamageAgainstEnemyV4,
 };
 
 function runPhase3And4ActionsAndProjectiles(
@@ -104,29 +111,28 @@ function runPhase3And4ActionsAndProjectiles(
       if (act.spawnsProjectile && target) {
         const pierceBonus = evaluateWorldSecondaryPassivesV43(w).resonancePierceBonus;
         const batchId = `${act.rootId}_b${act.currentSegment}`;
+        const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (act.projectileConfig?.speedBonusPct ?? 0);
         const spawned = spawnProjectileBatchV4({
           batchId, rootId: act.rootId, ownerId: act.ownerId,
           origin: w.hero.pos, targetPos: { x: target.x, y: target.y },
-          speedPerFrame: 2.5 * (1 + (w.hero.combatEffects?.projectileSpeedPct ?? 0) / 100),
+          speedPerFrame: 2.5 * (1 + projSpdPct / 100),
           count: act.projectileConfig?.count ?? 1,
           routeMultiplier: act.routeMultiplier,
           pierce: (act.projectileConfig?.pierce ?? 0) + pierceBonus,
           chain: (act.projectileConfig?.chain ?? 0) + (act.limitedChainBonus ?? 0),
+          allowBoundedExtraChain: act.projectileConfig?.allowBoundedExtraChain,
           split: act.projectileConfig?.split, returnFlight: act.projectileConfig?.returnFlight,
           isThrowingAxe: act.projectileConfig?.isThrowingAxe,
           allowScatterFocusExtraHit: act.projectileConfig?.allowScatterFocusExtraHit,
           unusedChainSingleRefract: act.projectileConfig?.unusedChainSingleRefract,
           extraSingleRefractHops: act.projectileConfig?.extraSingleRefractHops,
+          splitReturnRetentionBonus: act.projectileConfig?.splitReturnRetentionBonus,
+          bonusCritChanceOnMarkedTarget: act.bonusCritChanceOnMarkedTarget,
           skillId: act.skillId,
           slot: (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U') ? act.slot : 'Q',
-          baseKind: act.baseKind,
-          activeHand: act.activeHand,
-          nativeElement: act.nativeElement,
-          tags: act.tags,
-          effectiveSkillLevel: act.effectiveSkillLevel,
-          committedStartupPaid: act.committedStartupPaid,
-          effectiveness: act.effectiveness,
-          segmentWeight: act.segmentWeight,
+          baseKind: act.baseKind, activeHand: act.activeHand, nativeElement: act.nativeElement, tags: act.tags,
+          effectiveSkillLevel: act.effectiveSkillLevel, committedStartupPaid: act.committedStartupPaid,
+          effectiveness: act.effectiveness, segmentWeight: act.segmentWeight,
         });
         if (effects) spawned.tracker.heroActionBatch = true;
         w.projectileBatches[batchId] = spawned.tracker;
@@ -149,17 +155,24 @@ function runPhase3And4ActionsAndProjectiles(
       }
       advanceActionAfterSegmentV4(act, w.frame, effHit);
     }
-    if (act.phase === 'terminate') w.activeAction = null;
+    if (act.phase === 'terminate') {
+      if (w.hero.feral8BUninterruptibleRootId === act.rootId) w.hero.feral8BUninterruptibleRootId = null;
+      w.activeAction = null;
+    }
   }
 
   stepPersistentObjectPulsesV43(w, triggerQueue, effects);
 
-  const projStep = stepProjectilesOneFrameV4({
-    projectiles: w.projectiles, trackers: w.projectileBatches,
-    enemies: w.enemies.filter((e) => e.life > 0), ownerPos: w.hero.pos,
-  });
-  w.projectiles = projStep.activeProjectiles;
-  resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
+  if (w.projectiles.length > 0) {
+    const projStep = stepProjectilesOneFrameV4({
+      projectiles: w.projectiles, trackers: w.projectileBatches,
+      enemies: w.enemies.filter((e) => e.life > 0), ownerPos: w.hero.pos,
+    });
+    w.projectiles = projStep.activeProjectiles;
+    if (projStep.hits.length > 0) {
+      resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
+    }
+  }
 }
 
 function commitHeroChosenSlotAction(
@@ -191,9 +204,7 @@ function commitHeroChosenSlotAction(
     if (cObj) cObj.consumedByEventSeq = w.nextEventSeq++;
   }
 
-  const manaCost = replacement
-    ? replacement.manaCost
-    : (chosenSlot === 'T' ? resolveNativeTSlotManaCostV44(w, sk, pools) : sk.manaCost);
+  const manaCost = replacement ? replacement.manaCost : resolveNativeSlotManaCostV44(w, chosenSlot, sk, pools);
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   w.totalManaDemanded += manaCost;
   const spend = commitActiveResourceSpendV4({
@@ -203,6 +214,9 @@ function commitHeroChosenSlotAction(
   if (!spend.affordable) {
     if (w.firstLowManaFrame === null) w.firstLowManaFrame = w.frame;
     return;
+  }
+  if (!replacement && chosenSlot === 'P' && w.build.primaryMasteryId === '5A' && (w.hero.pending5AFreeForgeCount ?? 0) > 0) {
+    w.hero.pending5AFreeForgeCount = Math.max(0, w.hero.pending5AFreeForgeCount! - 1);
   }
 
   w.hero.mana = spend.nextPool;
@@ -218,7 +232,8 @@ function commitHeroChosenSlotAction(
   }
 
   const previewHand = w.hero.activeHandToggle;
-  const scaledFrames = resolveActionFramesByDomainV43(sk, w.hero, sk.components[0].baseKind, previewHand);
+  const heroSpeeds = resolveHeroEffectiveSpeedsV44(w);
+  const scaledFrames = resolveActionFramesByDomainV43(sk, heroSpeeds, sk.components[0].baseKind, previewHand);
   const crossMult = resolveSlotCrossSynergyMultV44(w.build, chosenSlot);
   const rootId = `root_${w.nextRootSeq++}`;
   const baseDraft: CreateActionParamsV4 = {
@@ -252,7 +267,6 @@ function decideAndCommitPhase7Hero(
 
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
-
   const isSlotReady = (slot: PrimarySlotIdV4): boolean =>
     (!overheated || slot === 'T') &&
     isHeroSlotActionReadyV43({ w, pm, pools, slot, lockTable, hasHostChooser: Boolean(choose) });
@@ -260,8 +274,7 @@ function decideAndCommitPhase7Hero(
   if (choose) {
     const choice = choose(isSlotReady);
     if (choice && isSlotReady(choice.slot)) {
-      const target = w.enemies.find((e) => e.life > 0)!;
-      commitHeroChosenSlotAction(w, choice.slot, target.id, null, lockTable, events, choice.multiplier);
+      commitHeroChosenSlotAction(w, choice.slot, pickPreferredTargetEnemyIdV44(w)!, null, lockTable, events, choice.multiplier);
     }
     return;
   }
@@ -269,13 +282,11 @@ function decideAndCommitPhase7Hero(
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   const override = handler?.decideTacticsOverride?.(w, pools, isSlotReady) ?? null;
   if (!overheated && resolveInheritedTSlotReplacementV43(w) && isSlotReady('T') && override?.forcedSlot !== 'U') {
-    const tgtId = w.enemies.find((e) => e.life > 0)?.id ?? null;
-    commitHeroChosenSlotAction(w, 'T', tgtId, null, lockTable, events);
+    commitHeroChosenSlotAction(w, 'T', pickPreferredTargetEnemyIdV44(w), null, lockTable, events);
     return;
   }
   if (override?.forcedSlot) {
-    const tgtId = w.enemies.find((e) => e.life > 0)?.id ?? null;
-    commitHeroChosenSlotAction(w, override.forcedSlot, tgtId, override.targetCorpseUid ?? null, lockTable, events);
+    commitHeroChosenSlotAction(w, override.forcedSlot, pickPreferredTargetEnemyIdV44(w), override.targetCorpseUid ?? null, lockTable, events);
     return;
   }
   if (overheated) return;
@@ -299,7 +310,7 @@ function decideAndCommitPhase7Hero(
   } else if (dec.chosenSlot === 'basic_fallback' && dec.targetEnemyId) {
     const pComp = pm.slots.P.components[0];
     if (w.equipmentLoadout && checkActionBaseLoadoutReadyV4(pComp.baseKind, pComp.tags, w.equipmentLoadout)) return;
-    const fbFrames = resolveFallbackStrikeFramesV43(w.hero, pComp.baseKind, w.hero.activeHandToggle);
+    const fbFrames = resolveFallbackStrikeFramesV43(resolveHeroEffectiveSpeedsV44(w), pComp.baseKind, w.hero.activeHandToggle);
     const rootId = `root_${w.nextRootSeq++}`;
     w.activeAction = createCommittedActionV4({
       rootId, actorId: 'hero', skillId: 'basic_fallback_strike', slot: 'P',
@@ -315,6 +326,7 @@ function decideAndCommitPhase7Hero(
 export function settleEnemyDeathV4(world: SimBattleWorldV4, enemy: SimBattleWorldV4['enemies'][number]): void {
   if (!(enemy.life <= 0) || enemy.deathSettled) return;
   enemy.deathSettled = true;
+  transfer7APreyMarkOnDeathV44(world, enemy);
   world.xpGained += enemy.isEliteOrBoss ? 250 : 40;
   world.lootDropsCount += enemy.isEliteOrBoss ? 2 : 1;
   spawnBattlefieldCorpseV4(world.corpses, `corpse_${enemy.id}_f${world.frame}`, 'natural_enemy', world.frame, { x: enemy.x, y: enemy.y });
@@ -336,13 +348,21 @@ export function stepFrameV4(
   const openingLife = effects && new Map(world.enemies.map((e) => [e.id, e.life]));
   runPhase1And2ContinuousAndExpiry(world, events, effects);
   runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
-  drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
+  if (triggerQueue.length > 0) drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
 
   if (!options.shellEffects) {
     for (const enemy of world.enemies) settleEnemyDeathV4(world, enemy);
+  } else {
+    for (const enemy of world.enemies) {
+      if (enemy.life <= 0 && enemy.markedPrey && enemy.preyMarkTransferOnDeath) {
+        transfer7APreyMarkOnDeathV44(world, enemy);
+      }
+    }
   }
   const lockTable = createFrameResourceLockTableV4(world.frame);
-  stepSecondaryFrameHooksV4(world, lockTable, events, world.corpseContentionOrder ?? 'hero_first');
+  if (world.build.secondary.kind !== 'none') {
+    stepSecondaryFrameHooksV4(world, lockTable, events, world.corpseContentionOrder ?? 'hero_first');
+  }
   if (effects && openingLife) {
     for (const hit of effects.hits) openingLife.set(hit.targetId, (openingLife.get(hit.targetId) ?? 0) - hit.damage);
     for (const e of world.enemies) {
@@ -359,32 +379,7 @@ export function stepFrameV4(
     });
   }
 
-  let cached8CPools: ReturnType<typeof evaluateSkillPoolsV4> | null = null;
-  for (const unit of world.companions) {
-    if (options.shellEffects && unit.category === 'Mercenary') continue;
-    if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
-    const tgt = world.enemies.find((e) => e.life > 0);
-    if (!tgt) continue;
-    unit.nextActionFrame = world.frame + unit.actionIntervalFrames;
-    let markBonus = 1.0;
-    if (unit.category === 'Beast' && tgt.markedPrey) {
-      if (tgt.hunterMarkMult !== undefined) {
-        markBonus = tgt.hunterMarkMult;
-      } else if (world.build.primaryMasteryId === '8C') {
-        cached8CPools ??= evaluateSkillPoolsV4(world.build, world.hero.softSkills);
-        markBonus = computeHunterMarkFocusMultV44(cached8CPools.effectiveSlotLevels.P);
-      } else {
-        markBonus = 1.18;
-      }
-    }
-    const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus;
-    const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
-    const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
-      world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unitPen, unit.category !== 'Mercenary',
-    );
-    options.shellEffects?.hits.push({ targetId: tgt.id, source: 'companion', damage: Math.min(tgt.life, effUnitDmg) });
-    tgt.life = Math.max(0, tgt.life - effUnitDmg);
-  }
+  stepCompanionAttacksPhase8V44(world, options.shellEffects);
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);
 
   const usableMaxMana = Math.max(0, world.hero.maxMana - world.hero.reservedMana);

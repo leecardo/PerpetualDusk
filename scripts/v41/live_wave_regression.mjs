@@ -115,7 +115,7 @@ test('C05 instant 6A T reloads a sentry without a curse or direct damage', () =>
   const { c, w, tick } = combatFixture(70);
   const sentry = w.persistentObjects[0]; sentry.kind = 'sentry'; sentry.remainingCharges = 1;
   c.hero.mana = 40; c.queuedManualSkill = 'curse_lr'; tick();
-  assert.equal(w.activeAction.slot, 'T'); assert.equal(sentry.remainingCharges, 15);
+  assert.equal(w.activeAction.slot, 'T'); assert.equal(sentry.remainingCharges, 17);
   assert.ok(c.enemies.every(e => e.hp === e.maxHp && e.lowerResistTicks === 0));
   assert.equal(c.liveHeroDps, 0);
 });

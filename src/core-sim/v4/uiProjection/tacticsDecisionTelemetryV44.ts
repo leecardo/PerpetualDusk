@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.4` · V4.4-M04) · Auto-Tactics Off-Cooldown Decision-Point Telemetry
+ * PerpetualDusk V4.4 (`v4.4.0.6` · V4.4-M06) · Auto-Tactics Off-Cooldown Decision-Point Telemetry
  * & 8th Dynamic Resource-Starvation Character Diagnostic (§5.3.2 #8, §5.5.1).
  *
  * INVARIANTS:
@@ -11,11 +11,12 @@
 
 import type { PrimarySlotIdV4 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
-import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
-import { resolveNativeTSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
-import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { resolveNativeSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
+import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
 import type { StaticDiagnosticEntryV44 } from './characterStaticDiagnosticsV44.js';
@@ -93,8 +94,7 @@ function classifySingleReadySlotNonCastReasonV44(
   const tReplacement = slot === 'T' && !hasSacrifice2A ? resolveActiveInheritedTSlotMetaV44(w.build) : undefined;
   const tags = tReplacement ? tReplacement.tags : sk.components[0]?.tags ?? [];
 
-  // 1. Mana / tactical reserve floor / low-life blood-pay safety stop
-  const manaCost = tReplacement ? tReplacement.manaCost : (slot === 'T' ? resolveNativeTSlotManaCostV44(w, sk, pools) : sk.manaCost);
+  const manaCost = tReplacement ? tReplacement.manaCost : resolveNativeSlotManaCostV44(w, slot, sk, pools);
   const floor = slot === 'P' ? 0 : Math.max(w.hero.manaTacticalFloor, w.tacticsPolicy?.manaReserveFloor ?? 0);
   const lifeRatio = w.hero.life / Math.max(1, w.hero.maxLife);
   const lifeStop = (sk.lifeCost ?? 0) > 0 && (w.tacticsPolicy?.enableLowLifePayStop ?? true) &&
@@ -103,7 +103,6 @@ function classifySingleReadySlotNonCastReasonV44(
     return 'mana_or_life_shortage';
   }
 
-  // 2. Secondary resource / corpse / carrier unmet
   if (
     w.equipmentLoadout &&
     !tReplacement &&
@@ -117,11 +116,15 @@ function classifySingleReadySlotNonCastReasonV44(
   if (needsCorpse && !hasUnlockedCorpseAtFrameV44(w)) {
     return 'secondary_resource_unmet';
   }
+  if (slot === 'Q' && pm.masteryId === '4A') {
+    const reqRage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
+    if (w.hero.secondaryResource < reqRage) return 'secondary_resource_unmet';
+  }
   if (slot === 'Q' && pm.masteryId === '6B') {
     const reqCharges = pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1;
     if (w.hero.secondaryResource < reqCharges) return 'secondary_resource_unmet';
   }
-  if (slot === 'Q' && pm.masteryId === '2A' && w.hero.secondaryResource <= 0) {
+  if (slot === 'Q' && pm.masteryId === '2A' && w.hero.secondaryResource <= 0 && (w.hero.free2ARecruitBoneUntilFrame ?? 0) <= w.frame) {
     const usedSummon = computeUsedSummonCapacityV4(w.companions);
     if (usedSummon < w.hero.desiredSummonCapUsed) return 'secondary_resource_unmet';
   }
@@ -132,7 +135,7 @@ function classifySingleReadySlotNonCastReasonV44(
     return 'secondary_resource_unmet';
   }
 
-  return classifyTargetCapOrPreemptionV44(w, slot, pm.masteryId, sk.skillId, pools.activeBranch, Boolean(tReplacement), tags, chosenSlot);
+  return classifyTargetCapOrPreemptionV44(w, slot, pm.masteryId, sk.skillId, pools, Boolean(tReplacement), tags, chosenSlot);
 }
 
 function classifyTargetCapOrPreemptionV44(
@@ -140,27 +143,32 @@ function classifyTargetCapOrPreemptionV44(
   slot: PrimarySlotIdV4,
   masteryId: string,
   skillId: string,
-  activeBranch: string,
+  pools: EvaluatedSkillPoolsV4,
   hasTReplacement: boolean,
   tags: readonly string[],
   chosenSlot: PrimarySlotIdV4 | 'basic_fallback' | null,
 ): TacticsNonCastReasonV44 {
   if (!w.enemies.some((e) => e.life > 0)) return 'no_valid_target_or_cap_full';
   if (!hasTReplacement && tags.includes('beast_revive')) {
-    const hasInjuredOrDownedBeast = w.companions.some(
-      (u) => u.category === 'Beast' && (u.state === 'DOWNED_IN_PLACE' || u.life < u.maxLife * 0.85),
-    );
-    if (!hasInjuredOrDownedBeast) return 'no_valid_target_or_cap_full';
+    const beasts = w.companions.filter((u) => u.category === 'Beast');
+    const canFrenzy = pools.tacticalMilestoneTier >= 15 && w.enemies.some((e) => e.life > 0 && e.isEliteOrBoss);
+    const hasReason = beasts.some((u) => u.state === 'DOWNED_IN_PLACE' || u.life < u.maxLife * 0.60) || (beasts.length > 0 && canFrenzy);
+    if (!hasReason) return 'no_valid_target_or_cap_full';
   }
   if (!hasTReplacement && tags.includes('heat_trim') && w.hero.secondaryResource < (w.tacticsPolicy?.heatTrimThreshold ?? 82)) {
+    return 'no_valid_target_or_cap_full';
+  }
+  if (!hasTReplacement && skillId === '5a_sanctum_shift' && !w.persistentObjects.some((o) => o.kind === 'hammer' && !o.terminationReason)) {
     return 'no_valid_target_or_cap_full';
   }
   if (!hasTReplacement && skillId === '8a_storm_eye' && !w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) {
     return 'no_valid_target_or_cap_full';
   }
   if (!hasTReplacement && skillId === '6a_retarget_calibrate') {
-    const kind = activeBranch === 'R' ? 'mine' : 'sentry';
-    if (!w.persistentObjects.some((o) => o.kind === kind && !o.terminationReason)) return 'no_valid_target_or_cap_full';
+    const isMineR = pools.activeBranch === 'R';
+    const active = w.persistentObjects.filter((o) => o.kind === (isMineR ? 'mine' : 'sentry') && !o.terminationReason);
+    const canEmptyMine = isMineR && pools.tacticalMilestoneTier >= 5 && active.length < resolveAssassinConstructCapLimitV43(w, true);
+    if (active.length === 0 && !canEmptyMine) return 'no_valid_target_or_cap_full';
   }
   if (slot === 'Q' && masteryId === '2A' && computeUsedSummonCapacityV4(w.companions) >= w.hero.desiredSummonCapUsed) {
     return 'no_valid_target_or_cap_full';
@@ -184,7 +192,7 @@ export function evaluateDecisionPointSlotOutcomesV44(params: {
     if (!pools.slotUnlocked[slot]) continue;
     const sk = pm.slots[slot];
     const cdEnd = w.cooldownEndFrames[sk.skillId] ?? 0;
-    if (cdEnd > w.frame) continue; // Strictly skip on-cooldown skills!
+    if (cdEnd > w.frame) continue;
     if (params.chosenSlot === slot) {
       outcomes.push({ slot, committed: true, nonCastReason: null });
     } else {

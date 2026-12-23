@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Serializable Battle World State & Factory (Supports all 18 Primary Masteries)
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Serializable Battle World State & Factory (Supports all 18 Primary Masteries)
  */
 
 import type {
@@ -42,11 +42,19 @@ export interface SimEnemyEntityV4 {
   shockExpireFrame?: number;
   markedPrey?: boolean;
   hunterMarkMult?: number;
+  preyMarkEndFrame?: number;
+  preyMarkRawPct?: number;
+  preyMarkResDebuffPct?: number;
+  preyMarkTransferOnDeath?: boolean;
   sunderedArmor?: boolean;
   plagueVulnPct?: number;
   plagueVulnEndFrame?: number;
   arcaneVulnPct?: number;
   arcaneVulnEndFrame?: number;
+  leapSlowPct?: number;
+  leapSlowEndFrame?: number;
+  roarAttackDebuffRatio?: number;
+  roarAttackDebuffEndFrame?: number;
   readonly attackDamage?: number;
   readonly attackIntervalFrames?: number;
   nextAttackFrame?: number;
@@ -95,6 +103,41 @@ export interface SimBattleWorldV4 {
     blightCatalystMult?: number;
     blightCatalystEndFrame?: number;
     pending2BQManaRefundRatio?: number;
+    chilledUntil?: number;
+    slowedUntilFrame?: number;
+    parry4AWindowEndFrame?: number;
+    parry4AExtendedOnce?: boolean;
+    parry4ACanExtendOnce?: boolean;
+    parry4AHardControlImmune?: boolean;
+    whirlwind4ARageDiscountEndFrame?: number;
+    crimson4BDrEndFrame?: number;
+    pending4BQLifeRefundRatio?: number;
+    pending4CRightChargeShorten?: number;
+    pending4CLeftSweepRadiusQuota?: number;
+    leap4CArmorAndImmuneEndFrame?: number;
+    pending5AFreeForgeCount?: number;
+    bastion5BArmorBonusPct?: number;
+    bastion5BArmorEndFrame?: number;
+    pending5BLeftQArmorPierceMult?: number;
+    temp5BAllElemResEndFrame?: number;
+    temp6ADeploySpeedBonusPct?: number;
+    temp6ADeploySpeedEndFrame?: number;
+    retargeted6ATargetId?: string | null;
+    poise6BDodgeBonus?: number;
+    poise6BDodgeEndFrame?: number;
+    pending6BOrbRetainBonus?: number;
+    pending6BKickFinisherMult?: number;
+    pending7AMarkedQCritQuota?: number;
+    pending7BTetherActionsQuota?: number;
+    pending7BTetherRetentionBonus?: number;
+    pending7BLeftQExtraChain?: number;
+    pending7BCaughtAxeBonus?: number;
+    pending7BSingleFocusQQuota?: number;
+    storm8AFieldDrEndFrame?: number;
+    temp8BWolfClawIasBonusPct?: number;
+    temp8BWolfClawIasEndFrame?: number;
+    pending8BUninterruptibleFullQ?: number;
+    feral8BUninterruptibleRootId?: string | null;
     commandPerm?: number;
     summonCap: number;
     summonDamageInc?: number;

@@ -1,8 +1,10 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Class 5 Paladin Handlers: 5A 祝锤圣域 & 5B 圣盾壁垒
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Class 5 Paladin Handlers: 5A 神圣祝锤 & 5B 圣盾裁决
  * - Mutual-exclusion single active aura reservation (<= 1 active aura; re-activating same aura does not double-deduct)
- * - 5A: Orbiting hammers (`maxCountGroup: '5a_hammers'`, L swift recall vs R 5-hammer array) + hammer/detonate resonance & P<->Q synergy
- * - 5B: Strictly uses isolated Shield base 'B' (`equippedShieldPhys` + `shieldFlat`); R Active Thorns outlet scales with resonanceThornsMult
+ * - 5A: T ('5a_sanctum_shift') locked on 0 hammers in auto-tactics; emits single combined Holy Ring pulse,
+ *   ◆5 +30F hammer lifetime (1x, capped), ◆10 -25F CD & free next P, ◆15 next 3 hammer pulses 12F -> 10F.
+ * - 5B: Strictly uses isolated Shield base 'B'; T ('5b_bastion_guard') L +18%+1%/lv armor vs R Active Thorns splash,
+ *   ◆5 +1 Verdict, ◆10 L next Q +16% / R -25F CD, ◆15 2.5s 12% maxLife Holy Shield & +8% all elem res.
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -10,10 +12,21 @@ import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationD
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
-import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import {
+  detonatePersistentObjectLossyV4,
+  extendPersistentObjectLifetimeOnceV44,
+  repositionPersistentObjectV4,
+  spawnOrMaintainPersistentObjectV4,
+} from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
+import {
+  compute5ASanctumPulseRatioV44,
+  compute5BLeftArmorBonusPctV44,
+  grantTimedTacticalShieldV44,
+  resolveEffectiveHeroLiveArmorV44,
+} from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
@@ -43,7 +56,12 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const hammers = world.persistentObjects.filter((o) => o.kind === 'hammer' && o.terminationReason === null);
     const cap = pools.activeBranch === 'R' ? 5 : 3;
     const target = world.enemies.find((e) => e.life > 0);
-    if (target && hammers.length > 0 && Math.hypot(hammers[0].pos.x - target.x, hammers[0].pos.y - target.y) > 3.5 && isReady('T')) {
+    const drifted = Boolean(target && hammers.length > 0 && Math.hypot(hammers[0].pos.x - target.x, hammers[0].pos.y - target.y) > 3.5);
+    const wantExtendOrPulse = hammers.length >= 2 && (
+      (pools.tacticalMilestoneTier >= 5 && hammers.some((h) => !h.extendedOnce && h.endFrame - world.frame <= 80)) ||
+      (pools.tacticalMilestoneTier >= 10 && (world.hero.pending5AFreeForgeCount ?? 0) === 0)
+    );
+    if (target && hammers.length > 0 && (drifted || wantExtendOrPulse) && isReady('T')) {
       return { forcedSlot: 'T', reason: '5a_sanctum_shift_T' };
     }
     if (hammers.length < cap && isReady('P')) {
@@ -74,9 +92,31 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       ? (1.14 + pools.effectiveSlotLevels.U * 0.025)
       : 1.0;
     const awkMult = pools.awakeningUnlocked ? 1.22 : 1.0;
+    const initLife = pools.activeBranch === 'R' ? 200 : 125;
+
     if (slot === 'T') {
+      const tier = pools.tacticalMilestoneTier;
+      if (tier >= 10) world.hero.pending5AFreeForgeCount = 1;
       for (const h of hammers) {
         repositionPersistentObjectV4(h, { x: target.x, y: target.y }, world.frame, world.terminationsLog);
+        if (tier >= 5) extendPersistentObjectLifetimeOnceV44(h, world.frame, 30, initLife);
+        if (tier >= 15) {
+          h.fastPeriodPulsesRemaining = 3;
+          h.fastPeriodFrames = 10;
+        }
+      }
+      if (hammers.length > 0) {
+        const singlePulse = hammers[0].basePulseScalar;
+        const ringRatio = compute5ASanctumPulseRatioV44(pools.effectiveSlotLevels.T, hammers.length);
+        const passives = evaluateWorldSecondaryPassivesV43(world);
+        const hammerResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'hammer')
+          ? passives.resonanceFieldPulseMult
+          : 1;
+        const rawRing = singlePulse * ringRatio * hammerResMult;
+        for (const e of world.enemies) {
+          if (e.life <= 0 || Math.hypot(e.x - target.x, e.y - target.y) > 4.5) continue;
+          applyConvertedSecondaryDamageV43(world, e, rawRing, 'magic', world.hero.sourcePenetration);
+        }
       }
       return 'handled_instant';
     }
@@ -88,8 +128,9 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const hammerBase = (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
-        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (pools.activeBranch === 'R' ? 200 : 125),
-        periodFrames: 12, nextTickFrame: world.frame + 12, maxCountGroup: '5a_hammers', maxGroupInstances: cap,
+        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + initLife,
+        initialLifetimeFrames: initLife, periodFrames: 12, nextTickFrame: world.frame + 12,
+        maxCountGroup: '5a_hammers', maxGroupInstances: cap,
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
@@ -122,8 +163,9 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (!world.hero.activeAuraId && isReady('U')) {
       return { forcedSlot: 'U', reason: '5b_holy_thorns_aura_U' };
     }
-    if (pools.activeBranch === 'R' && isReady('T')) {
-      return { forcedSlot: 'T', reason: '5b_active_thorns_outlet_T' };
+    const wantBastionL = pools.activeBranch !== 'R' && (world.hero.bastion5BArmorEndFrame ?? 0) <= world.frame;
+    if ((pools.activeBranch === 'R' || wantBastionL) && isReady('T')) {
+      return { forcedSlot: 'T', reason: pools.activeBranch === 'R' ? '5b_active_thorns_outlet_T' : '5b_bastion_guard_T' };
     }
     if (world.hero.secondaryResource >= 2 && isReady('Q')) {
       return { forcedSlot: 'Q', reason: '5b_verdict_smite_Q' };
@@ -145,37 +187,57 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const auraMult = world.hero.activeAuraId === '5b_aura_bastion_thorns'
       ? (1.12 + pools.effectiveSlotLevels.U * 0.026)
       : 1.0;
-    if (slot === 'T' && pools.activeBranch === 'R') {
-      const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.22, 180);
-      const shieldCarrierPhys = world.hero.equippedShieldPhys * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
-      const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
-      const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const thornsResMult = evaluateWorldSecondaryPassivesV43(world).resonanceThornsMult;
-      const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6)
-        * physInc * auraMult * routeScale * thornsResMult;
-      const tgt = world.enemies.find((e) => e.life > 0);
-      if (tgt) {
-        for (const e of world.enemies) {
-          if (e.life <= 0 || Math.hypot(e.x - tgt.x, e.y - tgt.y) > 4.5) continue;
-          const splash = e.id === tgt.id ? 1.0 : 0.75;
-          applyConvertedSecondaryDamageV43(world, e, rawThorns * splash, 'phys', world.hero.sourcePenetration);
-        }
+    if (slot === 'T') {
+      const tier = pools.tacticalMilestoneTier;
+      if (tier >= 5) {
+        world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
       }
-      if (pools.awakeningUnlocked) world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + 60);
+      if (tier >= 15) {
+        grantTimedTacticalShieldV44(world, world.hero.maxLife * 0.12, 63);
+        world.hero.temp5BAllElemResEndFrame = world.frame + 63;
+      }
+      if (pools.activeBranch === 'R') {
+        const effArmor = resolveEffectiveHeroLiveArmorV44(world);
+        const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(effArmor, 0.22, 180);
+        const shieldCarrierPhys = world.hero.equippedShieldPhys * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
+        const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
+        const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
+        const thornsResMult = evaluateWorldSecondaryPassivesV43(world).resonanceThornsMult;
+        const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6)
+          * physInc * auraMult * routeScale * thornsResMult;
+        const tgt = world.enemies.find((e) => e.life > 0);
+        if (tgt) {
+          for (const e of world.enemies) {
+            if (e.life <= 0 || Math.hypot(e.x - tgt.x, e.y - tgt.y) > 4.5) continue;
+            const splash = e.id === tgt.id ? 1.0 : 0.75;
+            applyConvertedSecondaryDamageV43(world, e, rawThorns * splash, 'phys', world.hero.sourcePenetration);
+          }
+        }
+        if (pools.awakeningUnlocked) world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + 60);
+        return 'handled_instant';
+      }
+      world.hero.bastion5BArmorBonusPct = compute5BLeftArmorBonusPctV44(pools.effectiveSlotLevels.T);
+      world.hero.bastion5BArmorEndFrame = world.frame + 75;
+      if (tier >= 10) world.hero.pending5BLeftQArmorPierceMult = 1.16;
       return 'handled_instant';
     }
     if (slot === 'Q') {
       const stacks = world.hero.secondaryResource;
       world.hero.secondaryResource = 0;
-      const armorBonusRatio = computeBoundedLiveArmorHitBonusV4(world.hero.liveArmor, 0.15, 140) / 200;
+      const effArmor = resolveEffectiveHeroLiveArmorV44(world);
+      const armorBonusRatio = computeBoundedLiveArmorHitBonusV4(effArmor, 0.15, 140) / 200;
       const awkBoost = (pools.awakeningUnlocked && pools.activeBranch !== 'R') ? 1.22 : 1.0;
+      const leftTacMult = pools.activeBranch !== 'R' && (world.hero.pending5BLeftQArmorPierceMult ?? 0) > 1
+        ? world.hero.pending5BLeftQArmorPierceMult!
+        : 1.0;
+      world.hero.pending5BLeftQArmorPierceMult = 0;
       if (pools.awakeningUnlocked && pools.activeBranch !== 'R') {
-        world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + Math.round(32 + world.hero.liveArmor * 0.04));
+        world.hero.shield = Math.min(world.hero.maxLife * 0.4, world.hero.shield + Math.round(32 + effArmor * 0.04));
       }
       return {
         ...draft,
         baseKind: 'B',
-        routeMultiplier: draft.routeMultiplier * (1 + 0.18 * stacks + armorBonusRatio) * auraMult * awkBoost,
+        routeMultiplier: draft.routeMultiplier * (1 + 0.18 * stacks + armorBonusRatio) * auraMult * awkBoost * leftTacMult,
       };
     }
     return { ...draft, baseKind: 'B', routeMultiplier: draft.routeMultiplier * auraMult };

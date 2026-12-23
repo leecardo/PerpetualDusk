@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Pure Zero-DOM Manual Skill Immediate Preemption & Anti-Drop Grace Buffer
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Pure Zero-DOM Manual Skill Immediate Preemption & Anti-Drop Grace Buffer
  * Ensures manual hotbar/button presses (`[5]~[8]`) immediately preempt auto-cast actions
  * on the very next simulation tick (`<= 16~40ms`), bypass AI tactical mana reserve floors when raw mana suffices,
  * permit 3A 15-pt `[5]` emergency overheat break during thermal lockout, and survive brief cooldown boundary ticks.
@@ -80,6 +80,7 @@ export function prepareManualSkillPreemptionBeforeStepV43(
       lockTable,
       hasHostChooser: true,
       ignoreManaTacticalFloor: true,
+      isManualPreemptCheck: true,
     });
   } finally {
     w.frame = upcomingFrame - 1;

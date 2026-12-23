@@ -4,7 +4,7 @@ import { matchesPersistentKindForResonanceV44 } from '../masteries/secondaryAndK
 import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { resolveEffectiveHeroResistancesV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
-import type { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { computeHunterMarkFocusMultV44, evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { enqueueHeroPulseTriggerOnceV43 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { type createFrameResourceLockTableV4, isResourceLockedInFrameV4 } from './contentionLock.js';
@@ -13,6 +13,7 @@ import {
   accumulateChill,
   applySecondaryDamageV4,
   computeHardControlFramesWithFhrV43,
+  resolveSubEntityDamageAgainstEnemyV4,
   stepEnemyAilmentsV4,
 } from './frameCombatResolution.js';
 import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
@@ -50,6 +51,12 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
       e.shockStacks = 0;
       e.shockExpireFrame = undefined;
     }
+    if (e.preyMarkEndFrame !== undefined && w.frame >= e.preyMarkEndFrame) {
+      e.markedPrey = false;
+      e.preyMarkEndFrame = undefined;
+      e.preyMarkResDebuffPct = undefined;
+      e.preyMarkTransferOnDeath = false;
+    }
   }
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;
@@ -83,11 +90,15 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     }
   }
 
-  w.persistentObjects = cleanupExpiredPersistentObjectsV4(w.persistentObjects, w.frame, w.terminationsLog);
-  const rev = stepDownedRevivalsAndCorpsesV4(w.companions, w.corpses, w.frame);
-  w.corpses = rev.activeCorpses;
-  for (const uid of rev.revivedUnitUids) {
-    events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: 'sys', parentEventId: null, kind: 'entity_revived', actorId: uid });
+  if (w.persistentObjects.length > 0) {
+    w.persistentObjects = cleanupExpiredPersistentObjectsV4(w.persistentObjects, w.frame, w.terminationsLog);
+  }
+  if (w.companions.length > 0 || w.corpses.length > 0) {
+    const rev = stepDownedRevivalsAndCorpsesV4(w.companions, w.corpses, w.frame);
+    w.corpses = rev.activeCorpses;
+    for (const uid of rev.revivedUnitUids) {
+      events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: 'sys', parentEventId: null, kind: 'entity_revived', actorId: uid });
+    }
   }
 }
 
@@ -105,7 +116,12 @@ function stepPersistentObjectPulsesV43(
   for (const obj of w.persistentObjects) {
     if (obj.terminationReason !== null || w.frame < obj.nextTickFrame) continue;
     if (obj.remainingCharges !== null && obj.remainingCharges <= 0) continue;
-    obj.nextTickFrame += obj.periodFrames;
+    const useFast = (obj.fastPeriodPulsesRemaining ?? 0) > 0 && (obj.fastPeriodFrames ?? 0) > 0;
+    obj.nextTickFrame += useFast ? obj.fastPeriodFrames! : obj.periodFrames;
+    if (useFast) {
+      obj.fastPeriodPulsesRemaining = Math.max(0, obj.fastPeriodPulsesRemaining! - 1);
+      if (obj.fastPeriodPulsesRemaining === 0) obj.fastPeriodFrames = undefined;
+    }
     passives ??= evaluateWorldSecondaryPassivesV43(w);
     const resPulseMult = obj.ownerId === 'hero' && matchesPersistentKindForResonanceV44(passives.activeResonanceId, obj.kind)
       ? passives.resonanceFieldPulseMult
@@ -143,6 +159,48 @@ function stepPersistentObjectPulsesV43(
   }
 }
 
+function pickPreferredTargetEnemyIdV44(w: SimBattleWorldV4): string | null {
+  if (w.hero.retargeted6ATargetId) {
+    const focused = w.enemies.find((e) => e.id === w.hero.retargeted6ATargetId && e.life > 0);
+    if (focused) return focused.id;
+  }
+  return w.enemies.find((e) => e.life > 0)?.id ?? null;
+}
+
+function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
+  if (world.companions.length === 0) return;
+  let cached8CPools: ReturnType<typeof evaluateSkillPoolsV4> | null = null;
+  for (const unit of world.companions) {
+    if (effects && unit.category === 'Mercenary') continue;
+    if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
+    const tgt = world.enemies.find((e) => e.life > 0);
+    if (!tgt) continue;
+    const frenzyIas = (unit.frenzyIasEndFrame ?? 0) > world.frame ? (unit.frenzyIasPct ?? 0) : 0;
+    const effUnitInterval = frenzyIas > 0
+      ? Math.max(4, Math.round(unit.actionIntervalFrames / (1 + frenzyIas / 100)))
+      : unit.actionIntervalFrames;
+    unit.nextActionFrame = world.frame + effUnitInterval;
+    let markBonus = 1.0;
+    if (unit.category === 'Beast' && tgt.markedPrey) {
+      if (tgt.hunterMarkMult !== undefined) {
+        markBonus = tgt.hunterMarkMult;
+      } else if (world.build.primaryMasteryId === '8C') {
+        cached8CPools ??= evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+        markBonus = computeHunterMarkFocusMultV44(cached8CPools.effectiveSlotLevels.P);
+      } else {
+        markBonus = 1.18;
+      }
+    }
+    const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus;
+    const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
+    const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
+      world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unitPen, unit.category !== 'Mercenary',
+    );
+    effects?.hits.push({ targetId: tgt.id, source: 'companion', damage: Math.min(tgt.life, effUnitDmg) });
+    tgt.life = Math.max(0, tgt.life - effUnitDmg);
+  }
+}
+
 function needsCorpseV4(w: SimBattleWorldV4, tags: readonly string[], pools: ReturnType<typeof evaluateSkillPoolsV4>) {
   return tags.includes('corpse_consume') && !(w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L');
 }
@@ -151,4 +209,11 @@ function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createF
   return w.corpses.find(c => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
-export { runPhase1And2ContinuousAndExpiry, stepPersistentObjectPulsesV43, needsCorpseV4, availableCorpseV4 };
+export {
+  availableCorpseV4,
+  needsCorpseV4,
+  pickPreferredTargetEnemyIdV44,
+  runPhase1And2ContinuousAndExpiry,
+  stepCompanionAttacksPhase8V44,
+  stepPersistentObjectPulsesV43,
+};

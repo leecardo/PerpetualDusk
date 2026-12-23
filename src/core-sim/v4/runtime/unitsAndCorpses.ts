@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Four Entity Categories (Beast, Undead, Mercenary, Construct) & Corpses
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Four Entity Categories (Beast, Undead, Mercenary, Construct) & Corpses
  * - Beast: DOWNED_IN_PLACE at 0 HP (occupies capacity, auto-revive timer, zero corpse, non-sacrificable)
  * - Undead: destroyed at 0 HP freeing capacity (passive_death vs active_sacrifice)
  * - Mercenary: independent 1-slot companion with auto-revive
@@ -44,6 +44,9 @@ export interface CompanionEntityV4 {
   sourcePenetration?: Vec6;
   damageReductionRatio?: number;
   damageReductionEndFrame?: number;
+  controlImmuneEndFrame?: number;
+  frenzyIasPct?: number;
+  frenzyIasEndFrame?: number;
   actionIntervalFrames: number;
   baseUnscaledMaxLife?: number;
   baseUnscaledAttackScalar?: number;

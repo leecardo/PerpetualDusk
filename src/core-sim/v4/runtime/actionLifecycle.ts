@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · 6-Phase Action State Machine & Genuine Multi-Segment Sequences
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · 6-Phase Action State Machine & Genuine Multi-Segment Sequences
  */
 
 import type {
@@ -43,6 +43,9 @@ export interface ActiveActionInstanceV4 {
   readonly bonusPenetrationElement?: ElementV4;
   readonly subSegmentBoostMult?: number;
   readonly blightCatalystBonus?: number;
+  readonly aoeRadiusOverride?: number;
+  readonly bonusCritChanceOnMarkedTarget?: number;
+  readonly executeUnder35Mult?: number;
   readonly spawnsProjectile?: boolean;
   readonly limitedChainBonus?: number;
   readonly projectileConfig?: {
@@ -55,6 +58,9 @@ export interface ActiveActionInstanceV4 {
     readonly allowScatterFocusExtraHit?: boolean;
     readonly unusedChainSingleRefract?: boolean;
     readonly extraSingleRefractHops?: number;
+    readonly allowBoundedExtraChain?: boolean;
+    readonly speedBonusPct?: number;
+    readonly splitReturnRetentionBonus?: number;
   };
   readonly spawnsPersistentKind?: 'field_hit' | 'field_dot' | 'orbit' | 'hammer' | 'sentry' | 'trap' | 'mine';
 }
@@ -89,6 +95,9 @@ export interface CreateActionParamsV4 {
   readonly bonusPenetrationElement?: ElementV4;
   readonly subSegmentBoostMult?: number;
   readonly blightCatalystBonus?: number;
+  readonly aoeRadiusOverride?: number;
+  readonly bonusCritChanceOnMarkedTarget?: number;
+  readonly executeUnder35Mult?: number;
   readonly spawnsProjectile?: boolean;
   readonly limitedChainBonus?: number;
   readonly projectileConfig?: ActiveActionInstanceV4['projectileConfig'];
@@ -134,6 +143,9 @@ export function createCommittedActionV4(p: CreateActionParamsV4): ActiveActionIn
     bonusPenetrationElement: p.bonusPenetrationElement,
     subSegmentBoostMult: p.subSegmentBoostMult,
     blightCatalystBonus: p.blightCatalystBonus,
+    aoeRadiusOverride: p.aoeRadiusOverride,
+    bonusCritChanceOnMarkedTarget: p.bonusCritChanceOnMarkedTarget,
+    executeUnder35Mult: p.executeUnder35Mult,
     spawnsProjectile: p.spawnsProjectile,
     limitedChainBonus: p.limitedChainBonus,
     projectileConfig: p.projectileConfig,

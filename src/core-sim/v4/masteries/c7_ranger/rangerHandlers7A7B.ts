@@ -1,14 +1,20 @@
 /**
- * PerpetualDusk V4 · Class 7 Ranger Handlers: 7A 穿云箭术 & 7B 裂变投掷
- * - 7A: Aim stacks (0..3, retained on move/retarget); L 5-arrow volley sharing rootCollisions<=64
- *   + marked-boss scatter-focus extra hits vs R concentrated Hawkeye snipe; dual-wield hand crossbows alternate main/off hand
- * - 7B: Momentum (0..4); L Arc Fission (chain 3, split 2) vs R Returning Edge; dual-wield throwing weapons alternate main/off hand
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Class 7 Ranger Handlers: 7A 穿云箭术 & 7B 裂变投掷
+ * - 7A: T ('7a_prey_mark') 6s (150F) -8%..-20% Phys & Elem res mark (NEVER sunders immunity, 50% on Boss <= -10%);
+ *   ◆5 +1 Aim; ◆10 death transfer within 6m preserving remaining frames & recalculating 50% Boss factor; ◆15 next 2 Q +8% crit vs marked.
+ * - 7B: T ('7b_tether_guide') empowers next 3 throws (+25% speed & +0.6%/lv split/return retention <= 100%);
+ *   ◆5 +1 Momentum; ◆10 L next Q +1 chain / R immediate caught-axe bonus + 8 mana refund; ◆15 -20F CD & single-target Q +16% focus.
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import {
+  apply7APreyMarkToEnemyV44,
+  compute7BTetherRetentionBonusV44,
+  refundHeroManaWithLedgerV44,
+} from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function pickRangerActiveHandV43(world: SimBattleWorldV4): 'main' | 'off' {
@@ -31,7 +37,8 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
     const target = world.enemies.find((e) => e.life > 0);
-    if (target && !target.markedPrey && isReady('T')) {
+    const markActive = Boolean(target?.markedPrey) && (target?.preyMarkEndFrame === undefined || target.preyMarkEndFrame > world.frame);
+    if (target && !markActive && isReady('T')) {
       return { forcedSlot: 'T', reason: '7a_apply_prey_mark_T' };
     }
     const aimNeeded = pools.activeBranch === 'R' ? 3 : 2;
@@ -50,9 +57,13 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const target = world.enemies.find((e) => e.life > 0);
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'T') {
-      if (target) target.markedPrey = true;
-      if (pools.awakeningUnlocked || pools.effectiveSlotLevels.T >= 5) {
+      const tier = pools.tacticalMilestoneTier;
+      if (target) apply7APreyMarkToEnemyV44(target, world.frame, pools.effectiveSlotLevels.T, tier);
+      if (pools.awakeningUnlocked || tier >= 5) {
         world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
+      }
+      if (tier >= 15) {
+        world.hero.pending7AMarkedQCritQuota = 2;
       }
       return 'handled_instant';
     }
@@ -71,9 +82,16 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'Q') {
       const aim = world.hero.secondaryResource;
       world.hero.secondaryResource = 0;
+      let bonusCrit = 0;
+      if ((world.hero.pending7AMarkedQCritQuota ?? 0) > 0) {
+        bonusCrit = 0.08;
+        world.hero.pending7AMarkedQCritQuota = Math.max(0, world.hero.pending7AMarkedQCritQuota! - 1);
+      }
+      const critPatch = bonusCrit > 0 ? { bonusCritChanceOnMarkedTarget: bonusCrit } : {};
       if (pools.activeBranch === 'R') {
         return {
           ...draft,
+          ...critPatch,
           activeHand,
           routeMultiplier: draft.routeMultiplier * (1.35 + aim * 0.25) * uBoost,
           spawnsProjectile: true,
@@ -82,6 +100,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       return {
         ...draft,
+        ...critPatch,
         activeHand,
         routeMultiplier: draft.routeMultiplier * uBoost,
         spawnsProjectile: true,
@@ -107,6 +126,9 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     _pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
+    if ((world.hero.pending7BTetherActionsQuota ?? 0) === 0 && isReady('T')) {
+      return { forcedSlot: 'T', reason: '7b_tether_guide_T' };
+    }
     if (world.hero.secondaryResource >= 3 && isReady('Q')) {
       return { forcedSlot: 'Q', reason: '7b_fission_hurl_Q' };
     }
@@ -118,11 +140,36 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
-  ): CreateActionParamsV4 {
+  ): CreateActionParamsV4 | 'handled_instant' {
     const isReturnR = pools.activeBranch === 'R';
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
+    if (slot === 'T') {
+      const tier = pools.tacticalMilestoneTier;
+      world.hero.pending7BTetherActionsQuota = 3;
+      world.hero.pending7BTetherRetentionBonus = compute7BTetherRetentionBonusV44(pools.effectiveSlotLevels.T);
+      if (tier >= 5) {
+        world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
+      }
+      if (tier >= 10) {
+        if (isReturnR) {
+          world.hero.pending7BCaughtAxeBonus = (world.hero.pending7BCaughtAxeBonus ?? 0) + 1;
+          world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
+          refundHeroManaWithLedgerV44(world, 8, '7b_tether_guide');
+        } else {
+          world.hero.pending7BLeftQExtraChain = 1;
+        }
+      }
+      if (tier >= 15) {
+        world.hero.pending7BSingleFocusQQuota = 1;
+      }
+      return 'handled_instant';
+    }
     let caughtAxesBonus = 0;
     if (isReturnR) {
+      if ((world.hero.pending7BCaughtAxeBonus ?? 0) > 0 && (slot === 'P' || slot === 'Q')) {
+        caughtAxesBonus += world.hero.pending7BCaughtAxeBonus!;
+        world.hero.pending7BCaughtAxeBonus = 0;
+      }
       for (const tr of Object.values(world.projectileBatches)) {
         if (tr.caughtReturningAxes > 0) {
           caughtAxesBonus += tr.caughtReturningAxes;
@@ -136,29 +183,45 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const catchMult = 1 + Math.min(0.45, caughtAxesBonus * 0.15);
     if (slot === 'U') world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
     const activeHand = pickRangerActiveHandV43(world);
+    const consumeTetherPatch = () => {
+      if ((world.hero.pending7BTetherActionsQuota ?? 0) <= 0) return {};
+      const bonus = world.hero.pending7BTetherRetentionBonus ?? 0;
+      world.hero.pending7BTetherActionsQuota = Math.max(0, world.hero.pending7BTetherActionsQuota! - 1);
+      if (world.hero.pending7BTetherActionsQuota === 0) world.hero.pending7BTetherRetentionBonus = 0;
+      return { speedBonusPct: 25, splitReturnRetentionBonus: bonus };
+    };
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
+      const tether = consumeTetherPatch();
       return {
         ...draft,
         activeHand,
         routeMultiplier: draft.routeMultiplier * uBoost * catchMult,
         spawnsProjectile: true,
         projectileConfig: isReturnR
-          ? { count: 1, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true }
-          : { count: 1, pierce: 1, chain: 2, split: 2, returnFlight: false },
+          ? { count: 1, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true, ...tether }
+          : { count: 1, pierce: 1, chain: 2, split: 2, returnFlight: false, ...tether },
       };
     }
     if (slot === 'Q') {
       const mom = world.hero.secondaryResource;
       world.hero.secondaryResource = pools.awakeningUnlocked ? 1 : 0;
+      const tether = consumeTetherPatch();
+      const extraChain = !isReturnR && (world.hero.pending7BLeftQExtraChain ?? 0) > 0 ? 1 : 0;
+      world.hero.pending7BLeftQExtraChain = 0;
+      let singleFocusMult = 1;
+      if ((world.hero.pending7BSingleFocusQQuota ?? 0) > 0) {
+        world.hero.pending7BSingleFocusQQuota = 0;
+        if (world.enemies.filter((e) => e.life > 0).length === 1) singleFocusMult = 1.16;
+      }
       return {
         ...draft,
         activeHand,
-        routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2) * uBoost * catchMult,
+        routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2) * uBoost * catchMult * singleFocusMult,
         spawnsProjectile: true,
         projectileConfig: isReturnR
-          ? { count: 2, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true, allowScatterFocusExtraHit: true }
-          : { count: 1, pierce: 1, chain: 3, split: 3, returnFlight: false },
+          ? { count: 2, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true, allowScatterFocusExtraHit: true, ...tether }
+          : { count: 1, pierce: 1, chain: 3 + extraChain, allowBoundedExtraChain: extraChain > 0, split: 3, returnFlight: false, ...tether },
       };
     }
     return { ...draft, activeHand, routeMultiplier: draft.routeMultiplier * uBoost };

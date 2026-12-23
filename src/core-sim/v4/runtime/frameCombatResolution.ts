@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Frame Combat Resolution Helpers
- * Direct hit 12-step execution, AoE splash, and projectile 12-step hit pipeline.
- * Sub-entity mitigation, ailments, defense reactions, and trigger draining re-exported from frameAilmentAndDefenseV43.
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Frame Combat Resolution Helpers
+ * Direct hit 12-step execution (incl. `4B` ◆15 <35% execute, `4C` ◆10 AoE radius, `7A` non-sunder res mark & ◆15 marked crit),
+ * AoE splash, and projectile 12-step hit pipeline.
  */
 
 import {
@@ -14,7 +14,10 @@ import {
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
-import { resolveEnemyTacticalVulnV44 } from '../masteries/tacticalSlotMilestonesV44.js';
+import {
+  resolveEnemyTacticalVulnV44,
+  resolveEnemyTargetResDebuffVecV44,
+} from '../masteries/tacticalSlotMilestonesV44.js';
 import { resolveDirectHit12StepsV4, type IncModifierV4, type MoreModifierV4 } from '../math/damagePipeline.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
@@ -102,16 +105,15 @@ function applyKernelAttackHitSustainV43(
 
 function hitPenetration(
   w: SimBattleWorldV4,
-  enemy: SimEnemyEntityV4,
+  _enemy: SimEnemyEntityV4,
   bonusPen?: number,
   bonusElem?: ElementV4,
 ): Vec6 | undefined {
   const pen = w.hero.sourcePenetration;
-  const strip = enemy.hostResistStrip ?? 0;
   const bPen = bonusPen && bonusPen > 0 && bonusElem ? bonusPen : 0;
-  if (!strip && !bPen) return pen;
+  if (!bPen) return pen;
   const bIdx = bonusElem ? ELEMENT_INDEX_V4[bonusElem] : -1;
-  const add = (i: number) => (pen?.[i] ?? 0) + strip + (i === bIdx ? bPen : 0);
+  const add = (i: number) => (pen?.[i] ?? 0) + (i === bIdx ? bPen : 0);
   return [add(0), add(1), add(2), add(3), add(4), add(5)];
 }
 
@@ -167,6 +169,11 @@ export function executeSingleHitAgainstEnemyV4(
   const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
   const mods = buildDirectHitModsForWorldV4(w);
   const effSegWeight = act.segmentWeight * segmentWeightScale;
+  const execMult = (act.executeUnder35Mult ?? 1) > 1 && enemy.life / Math.max(1, enemy.maxLife) < 0.35
+    ? act.executeUnder35Mult!
+    : 1;
+  const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > w.frame);
+  const markedCrit = markActive ? (act.bonusCritChanceOnMarkedTarget ?? 0) : 0;
 
   const hit = resolveDirectHit12StepsV4({
     frame: w.frame,
@@ -176,7 +183,7 @@ export function executeSingleHitAgainstEnemyV4(
     actualPaidResource: act.committedStartupPaid,
     components: [{
       componentId: act.skillId, baseKind: act.baseKind, activeHand: act.activeHand, nativeSpellElement: act.nativeElement,
-      routeMultiplier: act.routeMultiplier, effectiveSkillLevel: act.effectiveSkillLevel,
+      routeMultiplier: act.routeMultiplier * execMult, effectiveSkillLevel: act.effectiveSkillLevel,
       effectiveness: act.effectiveness, segmentWeight: effSegWeight, tags: act.tags,
       addedFlatDamage: act.baseKind === 'S' ? w.hero.spellAddedFlat : undefined,
       conversionEdges: mods.conversionEdges,
@@ -185,8 +192,10 @@ export function executeSingleHitAgainstEnemyV4(
     moreModifiers: mods.moreModifiers,
     rngStreams: w.rng,
     sunderAuthorized: w.hero.sunderAuthorized,
-    critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
+    critChanceBonus: (w.hero.globalCritChance ?? 0) + markedCrit,
+    critDamageBonus: w.hero.globalCritMultiBonus,
     sourcePenetration: hitPenetration(w, enemy, act.bonusElementPenetration, act.bonusPenetrationElement),
+    targetResDebuff: resolveEnemyTargetResDebuffVecV44(w.frame, enemy),
     attackLeechRate: w.hero.attackLeechRate,
     lifeOnHitFlat: w.hero.lifeOnHitFlat,
     target: {
@@ -230,8 +239,9 @@ export function executeActionHitsOnTargetsV4(
 ): boolean {
   const hitPrimary = executeSingleHitAgainstEnemyV4(w, act, primaryTarget, triggerQueue, events, 1.0, effects);
   if (act.tags.includes('aoe')) {
+    const splashRadius = act.aoeRadiusOverride ?? 4.5;
     const splashTargets = w.enemies
-      .filter((e) => e.id !== primaryTarget.id && e.life > 0 && Math.hypot(e.x - primaryTarget.x, e.y - primaryTarget.y) <= 4.5)
+      .filter((e) => e.id !== primaryTarget.id && e.life > 0 && Math.hypot(e.x - primaryTarget.x, e.y - primaryTarget.y) <= splashRadius)
       .sort((a, b) => (Math.hypot(a.x - primaryTarget.x, a.y - primaryTarget.y) - Math.hypot(b.x - primaryTarget.x, b.y - primaryTarget.y)) || (a.id < b.id ? -1 : 1))
       .slice(0, 4);
     for (const splash of splashTargets) {
@@ -248,6 +258,7 @@ export function resolveProjectileHitsV4(
   events: CombatEventV4[],
   effects?: IndependentEffectsV4,
 ): void {
+  if (hits.length === 0) return;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   const mods = buildDirectHitModsForWorldV4(w);
@@ -267,6 +278,8 @@ export function resolveProjectileHitsV4(
     const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
     const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
     const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
+    const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > w.frame);
+    const markedCrit = markActive ? (ph.bonusCritChanceOnMarkedTarget ?? 0) : 0;
 
     const hit = resolveDirectHit12StepsV4({
       frame: w.frame,
@@ -284,8 +297,10 @@ export function resolveProjectileHitsV4(
       moreModifiers: mods.moreModifiers,
       rngStreams: w.rng,
       sunderAuthorized: w.hero.sunderAuthorized,
-      critChanceBonus: w.hero.globalCritChance, critDamageBonus: w.hero.globalCritMultiBonus,
+      critChanceBonus: (w.hero.globalCritChance ?? 0) + markedCrit,
+      critDamageBonus: w.hero.globalCritMultiBonus,
       sourcePenetration: hitPenetration(w, enemy),
+      targetResDebuff: resolveEnemyTargetResDebuffVecV44(w.frame, enemy),
       attackLeechRate: w.hero.attackLeechRate,
       lifeOnHitFlat: w.hero.lifeOnHitFlat,
       target: {

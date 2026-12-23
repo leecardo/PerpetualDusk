@@ -1,20 +1,27 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
- * - 6A: L Hive Sentry Upkeep (maintains/reloads without cap_eviction death blast) vs R Synchronized Mine Detonation;
- *   `constructCapBonus` unlocks sentry cap (3 + bonus, max 9) and mine cap (5 + bonus, max 9)
- * - 6B: P Claw/Weapon 'W' builds up to 6 Phoenix Orbs; Q strictly uses Boot base 'K' with per-orb retention
- *   (<= 85% cap incl. `6b_t_ias_retain` & resonanceChargeRetainBonus, STRICTLY guaranteeing >= 1 orb actually consumed!)
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
+ * - 6A: L reloads `10 + floor(effLv/2) + (◆5 ? 2 : 0)` ammo & boosts next 2 sentry volleys by `+min(20%, 0.8%*effLv)`;
+ *   R grants active mines `+min(12%, 0.5%*effLv)` Fire pen & ◆5 free mine deploy (allowed on empty field);
+ *   ◆10 -20F CD & Boss focus retarget; ◆15 2.5s +18% deploySpeedPct.
+ * - 6B: T grants 2.5s `+10% + 0.7%*(effLv-1)` dodge; ◆5 +1 Orb; ◆10 next Q +10% per-orb retain (<= 85% & >= 1 orb consumed);
+ *   ◆15 cleanses chill/slow & boosts next Q kick finisher +15%.
  */
 
-import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import type { PrimarySlotIdV4, Vec6 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
+import {
+  compute6AMinePenetrationPctV44,
+  compute6AReloadAmmoV44,
+  compute6ASentryVolleyBonusV44,
+  compute6BDodgeBonusV44,
+} from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export function resolveAssassinConstructCapLimitV43(world: SimBattleWorldV4, isMineR: boolean): number {
@@ -23,6 +30,45 @@ export function resolveAssassinConstructCapLimitV43(world: SimBattleWorldV4, isM
   if (rawCap < 6) return Math.max(1, Math.min(rawCap, baseLimit));
   const capBonus = Math.max(0, rawCap - 6);
   return Math.min(9, baseLimit + capBonus);
+}
+
+function buildFirePenVecV44(basePen: Vec6 | undefined, fireBonusPct: number): Vec6 | undefined {
+  if (fireBonusPct <= 0) return basePen;
+  return [
+    basePen?.[0] ?? 0,
+    (basePen?.[1] ?? 0) + fireBonusPct,
+    basePen?.[2] ?? 0,
+    basePen?.[3] ?? 0,
+    basePen?.[4] ?? 0,
+    basePen?.[5] ?? 0,
+  ];
+}
+
+function spawn6AConstructInstanceV44(
+  world: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  target: SimEnemyEntityV4,
+  isMineR: boolean,
+  capLimit: number,
+  routeScale: number,
+): void {
+  const kind = isMineR ? 'mine' : 'sentry';
+  const elemIdx = isMineR ? 1 : 3;
+  const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
+  const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
+  const awkMult = pools.awakeningUnlocked ? 1.25 : 1.0;
+  const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
+  const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72)
+    * elemInc * routeScale * awkMult * uBoost;
+  spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
+    uid: `${kind}_f${world.frame}_${world.nextEventSeq++}`, kind, ownerId: 'hero', carrierId: null,
+    pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
+    periodFrames: isMineR ? 20 : 12, nextTickFrame: world.frame + 12,
+    maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
+    element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
+    radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
+    sourcePenetration: world.hero.sourcePenetration,
+  }, !isMineR, world.terminationsLog);
 }
 
 export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
@@ -39,6 +85,12 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const capBonus = Math.max(0, (world.hero.constructCap ?? 6) - 6);
       const blastThreshold = Math.min(capLimit, 3 + capBonus);
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
+      if (pools.tacticalMilestoneTier >= 5 && mines.length === 0 && isReady('T')) {
+        return { forcedSlot: 'T', reason: '6a_free_calibrate_mine_T' };
+      }
+      if (mines.length >= blastThreshold && mines.some((m) => !m.bonusDetonatePenetrationPct) && isReady('T')) {
+        return { forcedSlot: 'T', reason: '6a_calibrate_mine_pen_T' };
+      }
       if (mines.length >= blastThreshold && isReady('Q')) {
         return { forcedSlot: 'Q', reason: '6a_synchronized_mine_blast_Q' };
       }
@@ -49,7 +101,10 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (sentries.length < capLimit && isReady('P')) {
       return { forcedSlot: 'P', reason: '6a_deploy_sentry_P' };
     }
-    if (isReady('T') && sentries.some((s) => s.endFrame - world.frame < 40)) {
+    const wantSentryCalibrate = sentries.some(
+      (s) => (s.endFrame - world.frame < 45) || (s.remainingCharges !== null && s.remainingCharges <= 3) || !(s.boostedPulsesRemaining),
+    );
+    if (sentries.length > 0 && wantSentryCalibrate && isReady('T')) {
       return { forcedSlot: 'T', reason: '6a_recalibrate_reload_sentries_T' };
     }
     if (isReady('Q')) return { forcedSlot: 'Q', reason: '6a_overload_sentries_Q' };
@@ -65,38 +120,48 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const target = world.enemies.find((e) => e.life > 0);
     if (!target) return draft;
     const isMineR = pools.activeBranch === 'R';
-    const awkMult = pools.awakeningUnlocked ? 1.25 : 1.0;
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
     const capLimit = resolveAssassinConstructCapLimitV43(world, isMineR);
 
     if (slot === 'P') {
-      const kind = isMineR ? 'mine' : 'sentry';
-      const elemIdx = isMineR ? 1 : 3;
-      const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
-      const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72) * elemInc * routeScale * awkMult * uBoost;
-      spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
-        uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
-        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
-        periodFrames: isMineR ? 20 : 12, nextTickFrame: world.frame + 12,
-        maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
-        element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
-        radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
-        sourcePenetration: world.hero.sourcePenetration,
-      }, !isMineR, world.terminationsLog);
+      spawn6AConstructInstanceV44(world, pools, target, isMineR, capLimit, routeScale);
       return 'handled_instant';
     }
 
     if (slot === 'T') {
-      const bonusCharges = 10 + Math.floor(pools.effectiveSlotLevels.T / 2);
-      for (const s of world.persistentObjects) {
-        if (isMineR && s.kind === 'mine' && !s.terminationReason) {
-          repositionPersistentObjectV4(s, { x: target.x, y: target.y }, world.frame, world.terminationsLog);
+      const tier = pools.tacticalMilestoneTier;
+      const effT = pools.effectiveSlotLevels.T;
+      const focusTarget = (tier >= 10 ? world.enemies.find((e) => e.life > 0 && e.isEliteOrBoss) : undefined) ?? target;
+      if (tier >= 10) world.hero.retargeted6ATargetId = focusTarget.id;
+      if (tier >= 15) {
+        world.hero.temp6ADeploySpeedBonusPct = 18;
+        world.hero.temp6ADeploySpeedEndFrame = world.frame + 63;
+      }
+      if (isMineR) {
+        const activeMines = world.persistentObjects.filter((o) => o.kind === 'mine' && !o.terminationReason);
+        if (tier >= 5 && activeMines.length < capLimit) {
+          spawn6AConstructInstanceV44(world, pools, focusTarget, true, capLimit, pools.pqCrossSynergyMult.P);
         }
+        const penBonus = compute6AMinePenetrationPctV44(effT);
+        for (const m of world.persistentObjects) {
+          if (m.kind === 'mine' && !m.terminationReason) {
+            repositionPersistentObjectV4(m, { x: focusTarget.x, y: focusTarget.y }, world.frame, world.terminationsLog);
+            m.bonusDetonatePenetrationPct = penBonus;
+            m.sourcePenetration = buildFirePenVecV44(world.hero.sourcePenetration, penBonus);
+          }
+        }
+        return 'handled_instant';
+      }
+      const reloadAmmo = compute6AReloadAmmoV44(effT, tier);
+      const volleyMult = 1 + compute6ASentryVolleyBonusV44(effT);
+      for (const s of world.persistentObjects) {
         if (s.kind === 'sentry' && s.terminationReason === null) {
+          if (tier >= 10) repositionPersistentObjectV4(s, { x: focusTarget.x, y: focusTarget.y }, world.frame, world.terminationsLog);
           s.endFrame = Math.max(s.endFrame, world.frame + 150);
-          s.remainingCharges = bonusCharges;
+          s.remainingCharges = reloadAmmo;
+          s.boostedPulsesRemaining = 2;
+          s.boostedPulseMult = volleyMult;
         }
       }
       return 'handled_instant';
@@ -105,21 +170,24 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'Q' && isMineR) {
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
       let blastTotal = 0;
+      let maxPenBonus = 0;
       const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.45) / 1.45);
       for (const m of mines) {
+        maxPenBonus = Math.max(maxPenBonus, m.bonusDetonatePenetrationPct ?? 0);
         blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale * routeScale;
       }
       const passives = evaluateWorldSecondaryPassivesV43(world);
       const mineResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'mine')
         ? passives.resonanceFieldPulseMult
         : 1;
+      const detPen = buildFirePenVecV44(world.hero.sourcePenetration, maxPenBonus);
       applyConvertedSecondaryDamageV43(
         world,
         target,
         blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)) * mineResMult * passives.resonanceDetonateMult,
         'fire',
-        world.hero.sourcePenetration,
+        detPen,
       );
       return 'handled_instant';
     }
@@ -142,6 +210,11 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
+    const poiseExpired = (world.hero.poise6BDodgeEndFrame ?? 0) <= world.frame;
+    const chilled = ((world.hero.chilledUntil ?? 0) > world.frame || (world.hero.slowedUntilFrame ?? 0) > world.frame) && pools.tacticalMilestoneTier >= 15;
+    if ((poiseExpired || chilled) && isReady('T')) {
+      return { forcedSlot: 'T', reason: '6b_focus_poise_T' };
+    }
     const needOrbs = pools.activeBranch === 'R' ? 6 : 2;
     if (world.hero.secondaryResource >= needOrbs && isReady('Q')) {
       return { forcedSlot: 'Q', reason: '6b_phoenix_kick_release_Q' };
@@ -154,14 +227,33 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
-  ): CreateActionParamsV4 {
+  ): CreateActionParamsV4 | 'handled_instant' {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
+    if (slot === 'T') {
+      const tier = pools.tacticalMilestoneTier;
+      world.hero.poise6BDodgeBonus = compute6BDodgeBonusV44(pools.effectiveSlotLevels.T);
+      world.hero.poise6BDodgeEndFrame = world.frame + 63;
+      if (tier >= 5) {
+        world.hero.secondaryResource = Math.min(6, world.hero.secondaryResource + 1);
+      }
+      if (tier >= 10) {
+        world.hero.pending6BOrbRetainBonus = 0.10;
+      }
+      if (tier >= 15) {
+        world.hero.chilledUntil = 0;
+        world.hero.slowedUntilFrame = 0;
+        world.hero.pending6BKickFinisherMult = 1.15;
+      }
+      return 'handled_instant';
+    }
     if (slot === 'Q') {
       const heldOrbs = world.hero.secondaryResource;
       const retainBonus = Math.max(0, evaluateWorldSecondaryPassivesV43(world).chargeRetainBonus);
+      const tacRetain = world.hero.pending6BOrbRetainBonus ?? 0;
+      world.hero.pending6BOrbRetainBonus = 0;
       const retainProb = Math.min(
         0.85,
-        (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012 + retainBonus,
+        (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012 + retainBonus + tacRetain,
       );
       let retained = 0;
       let rng = world.rng;
@@ -177,7 +269,9 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.lastConsumedOrbs = actualConsumed;
       world.hero.lastRetainedOrbs = retained;
 
-      const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost;
+      const finisherMult = (world.hero.pending6BKickFinisherMult ?? 1) > 1 ? world.hero.pending6BKickFinisherMult! : 1;
+      world.hero.pending6BKickFinisherMult = 1;
+      const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost * finisherMult;
       return {
         ...draft,
         baseKind: 'K',

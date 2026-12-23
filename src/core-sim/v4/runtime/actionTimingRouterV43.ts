@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · 5-Carrier & Time-Domain Action Frame Router,
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · 5-Carrier & Time-Domain Action Frame Router,
  * Dual-Source Zero-Double-Soft Inherited T-Slot Committer, Post-Customization Keystone Finalizer & Readiness Helpers.
  * Strictly isolates W(main/off), B(shield), K(boot), C(clawBody), S(cast_fcr), and construct_deploy speeds.
  */
@@ -19,6 +19,7 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { commitCasterInheritedTacticV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
@@ -33,7 +34,7 @@ import {
   decorateActionWithDirectedKeystoneV4,
   evaluateWorldSecondaryPassivesV43,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
-import { resolveNativeTSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
+import { resolveNativeSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import {
   computeReplacedTacticalSlotModifiersV44,
   evaluateSkillPoolsV4,
@@ -47,6 +48,7 @@ import {
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import type { createFrameResourceLockTableV4 } from './contentionLock.js';
 import { availableCorpseV4, needsCorpseV4 } from './frameStepperHelpers.js';
+import { ensure8CPackRosterV43 } from './summonSyncV43.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 
 export interface HeroActionTimingSpeedsV43 {
@@ -57,6 +59,26 @@ export interface HeroActionTimingSpeedsV43 {
   readonly offHandLocalIasPct?: number;
   readonly shieldLocalIasPct?: number;
   readonly bootLocalIasPct?: number;
+  readonly clawLocalIasPct?: number;
+}
+
+export function resolveHeroEffectiveSpeedsV44(
+  w: Pick<SimBattleWorldV4, 'frame' | 'hero'>,
+): HeroActionTimingSpeedsV43 {
+  const h = w.hero;
+  const chillPenalty = ((h.chilledUntil ?? 0) > w.frame || (h.slowedUntilFrame ?? 0) > w.frame) ? 15 : 0;
+  const deployBuff = (h.temp6ADeploySpeedEndFrame ?? 0) > w.frame ? (h.temp6ADeploySpeedBonusPct ?? 18) : 0;
+  const clawBuff = (h.temp8BWolfClawIasEndFrame ?? 0) > w.frame ? (h.temp8BWolfClawIasBonusPct ?? 14) : 0;
+  return {
+    globalIasPct: Math.max(0, (h.globalIasPct ?? 0) - chillPenalty),
+    globalFcrPct: Math.max(0, (h.globalFcrPct ?? 0) - chillPenalty),
+    deploySpeedPct: Math.max(0, (h.deploySpeedPct ?? 0) + deployBuff - chillPenalty),
+    mainHandLocalIasPct: h.mainHandLocalIasPct,
+    offHandLocalIasPct: h.offHandLocalIasPct,
+    shieldLocalIasPct: h.shieldLocalIasPct,
+    bootLocalIasPct: h.bootLocalIasPct,
+    clawLocalIasPct: clawBuff,
+  };
 }
 
 export function resolveCarrierAttackIasPctV43(
@@ -73,6 +95,7 @@ export function resolveCarrierAttackIasPctV43(
   }
   if (baseKind === 'B') return globalIas + (heroSpeeds.shieldLocalIasPct ?? 0);
   if (baseKind === 'K') return globalIas + (heroSpeeds.bootLocalIasPct ?? 0);
+  if (baseKind === 'C') return globalIas + (heroSpeeds.clawLocalIasPct ?? 0);
   return globalIas;
 }
 
@@ -202,7 +225,7 @@ export function commitInheritedTacticV43(
     : pools.inheritanceMilestoneTier === 10 ? 1.15
     : pools.inheritanceMilestoneTier === 5 ? 0.85 : 0.60;
   const baseKind: BaseKindV4 = meta?.baseKind ?? (id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W');
-  const totalFrames = computeAttackFramesV4(ownBaseFrames, resolveCarrierAttackIasPctV43(w.hero, baseKind, 'main'));
+  const totalFrames = computeAttackFramesV4(ownBaseFrames, resolveCarrierAttackIasPctV43(resolveHeroEffectiveSpeedsV44(w), baseKind, 'main'));
   if (id === '7a_inh_skirmish_step') {
     w.hero.shield = Math.min(w.hero.maxLife, w.hero.shield + Math.round(level * 2 * tacticalHardMult));
   } else if (id === '5b_inh_shield_art') {
@@ -256,7 +279,8 @@ export function commitCustomizedHeroSlotActionV43(params: {
   }
   const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
   if (rawCustomized !== 'handled_instant' && !support) {
-    const aligned = alignCustomizedActionFramesV43(sk, w.hero, passiveDecorated, rawCustomized, previewHand);
+    const heroSpeeds = resolveHeroEffectiveSpeedsV44(w);
+    const aligned = alignCustomizedActionFramesV43(sk, heroSpeeds, passiveDecorated, rawCustomized, previewHand);
     const keystoneFinal = applyDirectedKeystoneToActionDraftV43(w, aligned, events);
     w.activeAction = createCommittedActionV4(hostMultiplier === undefined ? keystoneFinal : {
       ...keystoneFinal,
@@ -310,6 +334,35 @@ export function withManualFloorBypassSlotV43<T>(slot: PrimarySlotIdV4 | null, fn
   }
 }
 
+export function isNativeTacticalFieldReadyV44(
+  w: SimBattleWorldV4,
+  skillId: string,
+  pools: EvaluatedSkillPoolsV4,
+): boolean {
+  if (skillId === '8a_storm_eye') {
+    return w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason);
+  }
+  if (skillId === '6a_retarget_calibrate') {
+    const isMineR = pools.activeBranch === 'R';
+    const active = w.persistentObjects.filter((o) => o.kind === (isMineR ? 'mine' : 'sentry') && !o.terminationReason);
+    if (active.length > 0) return true;
+    if (isMineR && pools.tacticalMilestoneTier >= 5) {
+      return active.length < resolveAssassinConstructCapLimitV43(w, true);
+    }
+    return false;
+  }
+  if (skillId === '5a_sanctum_shift') {
+    return w.persistentObjects.some((o) => o.kind === 'hammer' && !o.terminationReason);
+  }
+  if (skillId === '8c_nature_revive') {
+    if (!w.companions.some((u) => u.category === 'Beast') && w.hero.summonCap >= 2) {
+      ensure8CPackRosterV43(w, pools);
+    }
+    return w.companions.some((u) => u.category === 'Beast');
+  }
+  return true;
+}
+
 export function isHeroSlotActionReadyV43(params: {
   readonly w: SimBattleWorldV4;
   readonly pm: MasteryDefinitionV4;
@@ -318,6 +371,7 @@ export function isHeroSlotActionReadyV43(params: {
   readonly lockTable: ReturnType<typeof createFrameResourceLockTableV4>;
   readonly hasHostChooser: boolean;
   readonly ignoreManaTacticalFloor?: boolean;
+  readonly isManualPreemptCheck?: boolean;
 }): boolean {
   const { w, pm, pools, slot, lockTable, hasHostChooser } = params;
   if (!pools.slotUnlocked[slot]) return false;
@@ -328,20 +382,22 @@ export function isHeroSlotActionReadyV43(params: {
     return false;
   }
   if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
+  const isManualSlot = Boolean(params.isManualPreemptCheck || _manualFloorBypassSlotV43 === slot);
+  const min4ARage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
+  if (slot === 'Q' && pm.masteryId === '4A' && hasHostChooser && !isManualSlot && w.hero.secondaryResource < min4ARage) {
+    return false;
+  }
   if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) {
     return false;
   }
   if (hasHostChooser && !hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
-  if (hasHostChooser && !hasTReplacement && sk.skillId === '8a_storm_eye' && !w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) {
+  if (slot === 'T' && !hasTReplacement && !isNativeTacticalFieldReadyV44(w, sk.skillId, pools)) {
     return false;
   }
-  if (hasHostChooser && !hasTReplacement && sk.skillId === '6a_retarget_calibrate' && !w.persistentObjects.some((o) => o.kind === (pools.activeBranch === 'R' ? 'mine' : 'sentry') && !o.terminationReason)) {
-    return false;
-  }
-  const bypassFloor = Boolean(params.ignoreManaTacticalFloor || _manualFloorBypassSlotV43 === slot);
+  const bypassFloor = Boolean(params.ignoreManaTacticalFloor || isManualSlot);
   const floor = slot === 'P' || bypassFloor ? 0 : w.hero.manaTacticalFloor;
   const manaCost = tReplacement
     ? tReplacement.manaCost
-    : (slot === 'T' ? resolveNativeTSlotManaCostV44(w, sk, pools) : sk.manaCost);
+    : resolveNativeSlotManaCostV44(w, slot, sk, pools);
   return w.hero.mana >= manaCost && (w.hero.mana - manaCost) >= floor;
 }

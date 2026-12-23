@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
- * 4-Counter Trigger Telemetry, +1 Point Marginal Gain & Grail/Codex Jump Model
+ * PerpetualDusk V4.4 (`v4.4.0.6`) · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
+ * 4-Counter Trigger Telemetry, +1 Point Marginal Gain (All 18 Masteries `P/Q/T/U`) & Grail/Codex Jump Model
  */
 
 import type {
@@ -23,6 +23,18 @@ import {
   compute2ABoneRecastHealV44,
   compute2BBlightCatalystBonusV44,
   compute3AThermalTrimBaseV44,
+  compute3BPullRadiusV44,
+  compute4AParryChanceV44,
+  compute4AParryOverflowCounterBonusV44,
+  compute5ASanctumPulseRatioV44,
+  compute5BLeftArmorBonusPctV44,
+  compute6AMinePenetrationPctV44,
+  compute6ASentryVolleyBonusV44,
+  compute6BDodgeBonusV44,
+  compute7APreyMarkResDebuffPctV44,
+  compute7BTetherRetentionBonusV44,
+  compute8AStormPulseBonusV44,
+  compute8CHealInjuredRatioV44,
 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
 import {
@@ -161,38 +173,42 @@ function buildTriggerLossRows(counters: readonly TriggerTelemetryCountersV4[]): 
 
 function computeSpecializedNativeTMarginalV44(
   build: CharacterBuildSpecV4,
+  activeBranch: 'none' | 'L' | 'R',
   curEff: number,
   nextEff: number,
 ): { readonly metricNameZh: string; readonly beforeValue: number; readonly afterValue: number } | null {
   const mId = build.primaryMasteryId;
-  if (mId === '1B') {
-    return {
-      metricNameZh: '调相异色元素穿透(%)',
-      beforeValue: curEff > 0 ? compute1BPhasePenetrationPctV44(curEff) : 0,
-      afterValue: nextEff > 0 ? compute1BPhasePenetrationPctV44(nextEff) : 0,
-    };
+  const evalPair = (metricNameZh: string, fn: (lv: number) => number) => ({
+    metricNameZh,
+    beforeValue: curEff > 0 ? Number(fn(curEff).toFixed(4)) : 0,
+    afterValue: nextEff > 0 ? Number(fn(nextEff).toFixed(4)) : 0,
+  });
+  if (mId === '1B') return evalPair('调相异色元素穿透(%)', compute1BPhasePenetrationPctV44);
+  if (mId === '2A') return evalPair('白骨重铸治疗量', (lv) => compute2ABoneRecastHealV44(lv, build.level));
+  if (mId === '2B') return evalPair('疫源催化增幅(%)', (lv) => compute2BBlightCatalystBonusV44(lv) * 100);
+  if (mId === '3A') return evalPair('基础校温散热量', compute3AThermalTrimBaseV44);
+  if (mId === '3B') return evalPair('引力聚拢半径(m)', compute3BPullRadiusV44);
+  if (mId === '4A') {
+    return curEff >= 16
+      ? evalPair('超额招架反击直伤增幅(%)', (lv) => compute4AParryOverflowCounterBonusV44(lv) * 100)
+      : evalPair('武器招架率(%)', (lv) => compute4AParryChanceV44(lv) * 100);
   }
-  if (mId === '2A') {
-    return {
-      metricNameZh: '白骨重铸治疗量',
-      beforeValue: curEff > 0 ? compute2ABoneRecastHealV44(curEff, build.level) : 0,
-      afterValue: nextEff > 0 ? compute2ABoneRecastHealV44(nextEff, build.level) : 0,
-    };
+  if (mId === '5A') return evalPair('圣环合一脉冲倍率(%)', (lv) => compute5ASanctumPulseRatioV44(lv, 1) * 100);
+  if (mId === '5B') {
+    return activeBranch === 'R'
+      ? evalPair('荆棘盾反基础点伤', (lv) => 45 + 6 * lv)
+      : evalPair('举盾姿态护甲加成(%)', (lv) => compute5BLeftArmorBonusPctV44(lv) * 100);
   }
-  if (mId === '2B') {
-    return {
-      metricNameZh: '疫源催化增幅(%)',
-      beforeValue: curEff > 0 ? Number((compute2BBlightCatalystBonusV44(curEff) * 100).toFixed(2)) : 0,
-      afterValue: nextEff > 0 ? Number((compute2BBlightCatalystBonusV44(nextEff) * 100).toFixed(2)) : 0,
-    };
+  if (mId === '6A') {
+    return activeBranch === 'R'
+      ? evalPair('诡雷引爆火穿(%)', compute6AMinePenetrationPctV44)
+      : evalPair('重装哨卫齐射增幅(%)', (lv) => compute6ASentryVolleyBonusV44(lv) * 100);
   }
-  if (mId === '3A') {
-    return {
-      metricNameZh: '基础校温散热量',
-      beforeValue: curEff > 0 ? compute3AThermalTrimBaseV44(curEff) : 0,
-      afterValue: nextEff > 0 ? compute3AThermalTrimBaseV44(nextEff) : 0,
-    };
-  }
+  if (mId === '6B') return evalPair('凝神步法闪避增益(%)', (lv) => compute6BDodgeBonusV44(lv) * 100);
+  if (mId === '7A') return evalPair('猎物印记降抗幅度(%)', (lv) => compute7APreyMarkResDebuffPctV44(lv, false));
+  if (mId === '7B') return evalPair('引索分裂/回程保持率增幅(%)', (lv) => compute7BTetherRetentionBonusV44(lv) * 100);
+  if (mId === '8A') return evalPair('风眼迁移脉冲增幅(%)', (lv) => compute8AStormPulseBonusV44(lv) * 100);
+  if (mId === '8C') return evalPair('伤兽自然治疗比例(%)', (lv) => compute8CHealInjuredRatioV44(lv) * 100);
   return null;
 }
 
@@ -241,7 +257,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
       };
     }
     if (slot === 'T') {
-      const specT = computeSpecializedNativeTMarginalV44(build, curEff, nextEff);
+      const specT = computeSpecializedNativeTMarginalV44(build, pools.activeBranch, curEff, nextEff);
       if (specT) {
         return {
           targetKey: 'primary:T', labelZh: slotLabels.T, currentPoints: curPts, canAllocateNext: canAlloc,

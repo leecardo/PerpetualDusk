@@ -158,7 +158,7 @@ async function verifyIssue4AndIssue5CharacterAndWiki(doc, mod) {
   const priGrid = doc.getElementById('primarySkillTreeGrid');
   assert.equal(priGrid.children.length, 4);
   const gridTxt = priGrid.textContent;
-  for (const token of ['穿云箭', '天羽齐射', '猎物印记', '风弦专注', '+1点(', '+2点(', '★主加优先', '◆5级阈值', '+2.8%', '额外+1瞄准层']) {
+  for (const token of ['穿云箭', '天羽齐射', '猎物印记', '风弦专注', '+1点(', '+2点(', '★主加优先', '◆5/10/15阶', '+2.8%', '额外+1瞄准层']) {
     assert.ok(gridTxt.includes(token), `[Issue 5] 7A Character Skill Grid missing token: ${token}`);
   }
   assert.doesNotMatch(gridTxt, /\bundefined\b|\bNaN\b/);

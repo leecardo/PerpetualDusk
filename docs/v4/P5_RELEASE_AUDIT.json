@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 389,
+  "v4FilesAudited": 391,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 345,
+  "totalSrcFilesClean": 346,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -56,9 +56,9 @@
       "baselineLabel": "4B+5A (沸血自燃光环开启)",
       "ablatedMechanismZh": "关闭沸血双阈值自燃牺牲机制 (selfBurnEnabled -> false)",
       "metricName": "totalBossAndPackDamage750F",
-      "baselineValue": 62853.2,
-      "ablatedValue": 56315.6,
-      "deltaRatio": 0.104,
+      "baselineValue": 58091.1,
+      "ablatedValue": 51232.4,
+      "deltaRatio": 0.118,
       "expectedHypothesisZh": "关闭自燃牺牲后，范围燃血灼烧输出消失且主角自损停止（输出下降、剩余血量上升）",
       "passed": true
     },
@@ -80,9 +80,9 @@
       "baselineLabel": "6B+2B (铁靴 K 基础凤凰踢终结)",
       "ablatedMechanismZh": "卸除重铁靴底材基数 (equippedBootPhys: 145 -> 15，武器基数不变)",
       "metricName": "totalFinisherDamage750F",
-      "baselineValue": 29214.1,
-      "ablatedValue": 14802.7,
-      "deltaRatio": 0.493,
+      "baselineValue": 28264.7,
+      "ablatedValue": 14052.2,
+      "deltaRatio": 0.503,
       "expectedHypothesisZh": "五基础严格隔离下，削减铁靴 K 基数显著降低凤凰踢终结输出且不被主手武器基数掩盖",
       "passed": true
     },
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 2.137,
-    "singleCoreFps": 336913
+    "elapsed8hSec": 2.146,
+    "singleCoreFps": 335554
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,
