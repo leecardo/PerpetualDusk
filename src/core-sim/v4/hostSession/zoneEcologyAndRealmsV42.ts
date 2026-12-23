@@ -318,7 +318,7 @@ export function spawnWaypointWaveV42(input: SpawnWaypointWaveInputV42): SpawnedW
   const waveId = `${wp.waypointId}:${cycleIndex}:${waveNumber}`;
   const lootContextV42 = buildWaypointLootContextBaseV42({
     waypointId: wp.waypointId, difficulty, effectiveAreaLevel: levels.effectiveLevel,
-    isFinalWave, miDropMult: oath.miBonusMult, wsBonusMult: oath.wsBonusMult,
+    isFinalWave, tormentTier: oath.tier, miDropMult: oath.miBonusMult, wsBonusMult: oath.wsBonusMult,
   });
   const waveMeta: WaveV42 = Object.freeze({
     waveId, nodeId: wp.waypointId, difficulty, tormentTier: oath.tier,
@@ -369,7 +369,7 @@ export function spawnExpeditionWaveV42(input: SpawnExpeditionWaveInputV42): Spaw
   const nodeId = input.nodeId || `d${Math.max(1, Math.floor(Number(input.depth) || 1))}`;
   const waveId = `exp:${nodeId}:${waveSeq}`;
   const lootContextV42: WaveLootContextV42 = Object.freeze({
-    sourceKind: 'expedition', miDropMult: oath.miBonusMult, wsBonusMult: oath.wsBonusMult,
+    sourceKind: 'expedition', ...(oath.tier > 0 ? { tormentTier: oath.tier } : {}), miDropMult: oath.miBonusMult, wsBonusMult: oath.wsBonusMult,
   });
   const waveMeta: WaveV42 = Object.freeze({
     waveId, nodeId, difficulty, tormentTier: oath.tier,

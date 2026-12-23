@@ -75,6 +75,7 @@ export interface WaveLootContextV42 {
   readonly waypointId?: string;
   readonly realmKind?: 'secret_cow' | 'mini_uber' | 'uber_tristram' | 'wt3_pinnacle' | 'world_dclone';
   readonly namedMiCatalogIds?: readonly string[];   // 当前波次击杀的冠名精英绑定 MI ID（0..2）
+  readonly tormentTier?: 0 | 1 | 2 | 3;             // 苦痛阶位 WT0..WT3（驱动 WT1~3 天然 ★T0 1%/2%/3% 梯度）
   readonly miDropMult?: number;                     // 来自苦痛誓约 oath.miBonusMult（1.0..1.85）
   readonly wsBonusMult?: number;                    // 仅随机余烬；圣印由宿主使用同源倍率
   readonly paymentKind?: 'gold' | 'keys' | 'organs' | 'sigils' | 'embers';
@@ -92,6 +93,7 @@ export interface WaveLootContextV42 {
     readonly suppressMagicRareToBase?: boolean;     // 奶牛关压低蓝黄染色率，放大 2~6 孔灰白符语底材
     readonly preferCategories?: readonly string[];  // 优先底材/暗金类别（如首饰/盾甲/爪弓/双手重兵）
     readonly uniqueSetMult?: number;
+    readonly preferChaseUniques?: boolean;
     readonly relicWeightMult?: number;
     readonly relicFilter?: 'small_only' | 'skiller_only' | 'summon_construct_only' | 'all';
     readonly jewelWeightMult?: number;

@@ -45,8 +45,16 @@ export function waveRewardsForContextV42(params: SingleWaveRewardParamsV42): Wav
     return { ...base, emberGain: 0 };
   }
   const fixedGuarantee = Math.max(0, Math.floor(Number(params.guaranteedFixedEmbers) || 0));
-  // 07 §1: Merge waypoint fixed ember (e.g. Baal +1) with boss >= 45 base +1 into one share.
   const emberGain = fixedGuarantee > 0 ? Math.max(base.emberGain, fixedGuarantee) : base.emberGain;
+  if (ctx.sourceKind === 'expedition' && params.isBoss) {
+    return {
+      ...base,
+      dustGain: params.rollByte % 2 === 0 ? 1 : 0,
+      shardGain: params.rollByte % 5 === 0 ? 1 : 0,
+      emberGain,
+      rollEquipmentDrop: params.rollByte % 100 < 22,
+    };
+  }
   return { ...base, emberGain };
 }
 

@@ -143,24 +143,27 @@ function verifyWeaponUniqueLadder88(mod) {
   // Verify Normal and Hell loot streams actually drop the new ladder weapon uniques
   const newIds = new Set(mod.V41_UNIQUES_WEAPON_LADDER_16.map((u) => u.catalogId));
   let rng = mod.createRngStreamsV4(20260303);
-  let pity = { normalUniqueMissCount: mod.UNIQUE_SOFT_PITY_CAP_V41 - 1 };
-  let grail = { discoveredCatalogIds: [], discoveredNaturalT0Count: 0 };
+  let pity = { normalUniqueMissCount: 17, highRuneMissCount: 0 };
+  let grail = { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 };
   let hitNewNormal = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 800; i++) {
     const out = mod.rollExpeditionLootV41({
       rngStreams: rng,
       difficulty: 'normal',
       areaLevel: 24,
       nextItemSequence: i + 1,
-      lootProgress: { normalUniqueMissCount: mod.UNIQUE_SOFT_PITY_CAP_V41 - 1 },
+      lootProgress: pity,
       grail,
+      magicFind: 350,
       isBossEncounter: true,
+      lootContextV42: { sourceKind: 'waypoint', specialtyBias: { uniqueSetMult: 2.2 } },
     });
     rng = out.nextRng;
     pity = out.nextLootProgress;
+    grail = out.nextGrail;
     if (out.item.catalogRefId && newIds.has(out.item.catalogRefId)) hitNewNormal = true;
   }
-  assert.ok(hitNewNormal && pity.normalUniqueMissCount === 0, 'Expected Normal boss stream to drop new transition weapon uniques');
+  assert.ok(hitNewNormal && pity.normalUniqueMissCount === 17, 'Expected Normal boss stream to drop new transition weapon uniques without advancing endgame soft pity');
 }
 
 async function verifyRelicSatchel24AndSkillers(mod) {

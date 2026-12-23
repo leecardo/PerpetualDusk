@@ -173,10 +173,13 @@ function verifyM05EmpiricalRateDualCountersAndRetry() {
   let grailE = EMPTY_GRAIL;
   let progE = EMPTY_PITY;
   let seqE = 0, empHits = 0, empSame = 0, empOther = 0;
+  assert.equal(m.NAMED_MI_BASE_POOL_CHANCE_V42, 0.015);
+  assert.equal(m.MI_SOFT_PITY_MAX_MULT_V42, 2.8);
+  assert.equal(m.MI_DISCOVERED_REPEAT_DAMPENER_V42, 0.65);
   for (let i = 0; i < 6000; i++) {
     const r = m.rollTargetedNamedMiDropsV42({
       rngStreams: rngE, difficulty: 'hell', areaLevel: 85, nextItemSequence: seqE,
-      lootProgress: progE, grail: grailE, namedMiCatalogIds: [targetH], miDropMult: 1.85,
+      lootProgress: progE, grail: grailE, namedMiCatalogIds: [targetH], miDropMult: 1.0, baseChance: 0.25,
     });
     rngE = r.nextRng; seqE = r.nextItemSequence; progE = r.nextLootProgress; grailE = r.nextGrail;
     for (const it of r.items) { empHits++; if (it.catalogRefId === targetH) empSame++; else empOther++; }

@@ -27,6 +27,7 @@ export * from './runewordReadinessV44.js';
 export * from './altarCraftMatrixAndQuoteV44.js';
 export * from './altarStaticQuoteV44.js';
 export * from './economyArbitrageAuditV41.js';
+export * from './lootBalancePolicyV44.js';
 export * from './lootPipelineV41.js';
 export * from './targetedLootResolverV42.js';
 export * from './normalAcquisitionV41.js';

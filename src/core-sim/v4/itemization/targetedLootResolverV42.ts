@@ -46,9 +46,10 @@ import { ALL_24_RUNES_V41 } from './runesV41.js';
 
 export * from './realmRewardsV42.js';
 
-export const NAMED_MI_BASE_POOL_CHANCE_V42 = 0.058 as const;
+export const NAMED_MI_BASE_POOL_CHANCE_V42 = 0.015 as const;
 export const MI_TARGET_LOCK_BRANCH_THRESHOLD_V42 = 0.85 as const;
-export const MI_SOFT_PITY_MAX_MULT_V42 = 4.5 as const;
+export const MI_SOFT_PITY_MAX_MULT_V42 = 2.8 as const;
+export const MI_DISCOVERED_REPEAT_DAMPENER_V42 = 0.65 as const;
 export const NATURAL_SUNDER_RELIC_WEIGHT_V42 = 0.05 as const;
 
 const DIFF_RANK_V42: Readonly<Record<DifficultyTierV4, number>> = Object.freeze({
@@ -80,8 +81,10 @@ export function computeMiPoolEntryChanceV42(
   missCount: number,
   miDropMult = 1,
   baseChance: number = NAMED_MI_BASE_POOL_CHANCE_V42,
+  alreadyDiscovered = false,
 ): number {
-  return Math.min(1, baseChance * posMult(miDropMult) * computeMiSoftPityMultV42(missCount));
+  const pityOrRepeatMult = alreadyDiscovered ? MI_DISCOVERED_REPEAT_DAMPENER_V42 : computeMiSoftPityMultV42(missCount);
+  return Math.min(1, baseChance * posMult(miDropMult) * pityOrRepeatMult);
 }
 
 export function isMiCatalogEntryEligibleV42(
@@ -145,6 +148,7 @@ export function rollTargetedNamedMiDropsV42(params: {
   readonly grail: GrailDomainLedgerV41;
   readonly namedMiCatalogIds?: readonly string[];
   readonly miDropMult?: number;
+  readonly tormentTier?: 0 | 1 | 2 | 3;
   readonly baseChance?: number;
   readonly otherObtainedMiIds?: readonly string[];
 }): {
@@ -189,7 +193,10 @@ export function rollTargetedNamedMiDropsV42(params: {
   let grail = params.grail;
 
   for (const target of eligibleTargets) {
-    const entryChance = computeMiPoolEntryChanceV42(prevMissCounts?.[target.catalogId] ?? 0, params.miDropMult, params.baseChance);
+    const isDiscovered = grail.discoveredCatalogIds.includes(target.catalogId) || obtainedMiIds.has(target.catalogId);
+    const entryChance = computeMiPoolEntryChanceV42(
+      prevMissCounts?.[target.catalogId] ?? 0, params.miDropMult, params.baseChance, isDiscovered,
+    );
     if (pull() >= entryChance) continue;
     const branchRoll = pull();
     const fallbackRoll = branchRoll < MI_TARGET_LOCK_BRANCH_THRESHOLD_V42 ? 0 : pull();
@@ -198,6 +205,7 @@ export function rollTargetedNamedMiDropsV42(params: {
     seq += 1;
     const item = instantiateEquipmentDropV41({
       difficulty: params.difficulty, alvl, seq, rarity: 'monster_infrequent', base, catalogEntry: sel.entry, pull,
+      tormentTier: params.tormentTier, miDropMult: params.miDropMult,
     });
     items.push(item);
     obtainedMiIds.add(sel.entry.catalogId);
@@ -483,7 +491,7 @@ export function applySettleWaveLootV42Tail(params: {
     rngStreams: params.rngStreams, difficulty: params.difficulty, areaLevel: params.areaLevel,
     nextItemSequence: params.nextItemSequence, lootProgress: params.lootProgress, grail: params.grail,
     baseChance: ctx.specialtyBias?.namedMiBaseChance,
-    namedMiCatalogIds: ctx.namedMiCatalogIds, miDropMult: ctx.miDropMult, otherObtainedMiIds: params.otherObtainedMiIds,
+    namedMiCatalogIds: ctx.namedMiCatalogIds, miDropMult: ctx.miDropMult, tormentTier: ctx.tormentTier, otherObtainedMiIds: params.otherObtainedMiIds,
   });
   let rng = miRes.nextRng;
   let seq = miRes.nextItemSequence;

@@ -232,12 +232,18 @@ function testSoftPityBehavior() {
     grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 }, magicFind: 0,
   });
   assert.equal(lowRoll.nextLootProgress.normalUniqueMissCount, m.UNIQUE_SOFT_PITY_CAP_V41 - 1, 'alvl < 9 must not reset soft pity');
-  const pityRoll = m.rollExpeditionLootV41({
+  const normalBlocked = m.rollExpeditionLootV41({
     rngStreams: m.createRngStreamsV4(778899), difficulty: 'normal', areaLevel: 30, nextItemSequence: 2,
     lootProgress: { normalUniqueMissCount: m.UNIQUE_SOFT_PITY_CAP_V41 - 1, highRuneMissCount: 0 },
     grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 }, magicFind: 0,
   });
-  assert.equal(pityRoll.item.rarity, 'unique', '400th miss must trigger soft pity unique');
+  assert.equal(normalBlocked.nextLootProgress.normalUniqueMissCount, m.UNIQUE_SOFT_PITY_CAP_V41 - 1, 'Normal difficulty must not consume or advance 800 endgame soft pity');
+  const pityRoll = m.rollExpeditionLootV41({
+    rngStreams: m.createRngStreamsV4(778899), difficulty: 'hell', areaLevel: 68, nextItemSequence: 3,
+    lootProgress: { normalUniqueMissCount: m.UNIQUE_SOFT_PITY_CAP_V41 - 1, highRuneMissCount: 0 },
+    grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 }, magicFind: 0,
+  });
+  assert.equal(pityRoll.item.rarity, 'unique', '800th Hell/Torment miss must trigger soft pity unique');
   assert.equal(pityRoll.nextLootProgress.normalUniqueMissCount, 0, 'soft pity hit must reset miss counter');
 }
 
@@ -266,6 +272,7 @@ function testLootFilterSalvageConservation() {
     const shadow = m.rollExpeditionLootV41({
       rngStreams: shadowRng, magicFind: 50, difficulty: 'hell', areaLevel: 85,
       nextItemSequence: i, lootProgress: shadowPity, grail: shadowGrail, isBossEncounter: i % 10 === 0,
+      heroClassId: sess.build.primaryClassId, heroPrimaryMasteryId: sess.build.primaryMasteryId,
     });
     shadowRng = shadow.nextRng;
     shadowPity = shadow.nextLootProgress;

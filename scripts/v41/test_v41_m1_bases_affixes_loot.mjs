@@ -344,10 +344,28 @@ function testFourDifficultyLootAndSoftPity(mod) {
   assert.equal(b1.rng.triggerAndProc, initRng.triggerAndProc);
   assert.equal(b1.rng.encounterSpawn, initRng.encounterSpawn);
   assert.notEqual(b1.rng.lootAndForge, initRng.lootAndForge);
-  assert.ok(b1.grail.discoveredNaturalT0Count >= 1);
+  let t0Rng = initRng, t0Grail = { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 };
+  for (let i = 1; i <= 600; i++) {
+    const rt = rollExpeditionLootV41({
+      rngStreams: t0Rng, difficulty: 'torment', areaLevel: 88, nextItemSequence: 2000 + i,
+      lootProgress: { normalUniqueMissCount: 0, highRuneMissCount: 0 }, grail: t0Grail,
+      lootContextV42: { sourceKind: 'waypoint', tormentTier: 3 },
+    });
+    assertSingleLootInvariants(mod, rt.item, 'torment');
+    if (rt.item.isNaturalT0) assert.ok(rt.item.rarity === 'rare' || rt.item.rarity === 'monster_infrequent');
+    t0Rng = rt.nextRng; t0Grail = rt.nextGrail;
+  }
+  assert.ok(t0Grail.discoveredNaturalT0Count >= 1);
+
+  const normalNoPity = rollExpeditionLootV41({
+    rngStreams: initRng, difficulty: 'normal', areaLevel: 12, nextItemSequence: 199,
+    lootProgress: { normalUniqueMissCount: UNIQUE_SOFT_PITY_CAP_V41 - 1, highRuneMissCount: 0 },
+    grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 },
+  });
+  assert.equal(normalNoPity.nextLootProgress.normalUniqueMissCount, UNIQUE_SOFT_PITY_CAP_V41 - 1);
 
   const forcedUnique = rollExpeditionLootV41({
-    rngStreams: initRng, difficulty: 'normal', areaLevel: 12, nextItemSequence: 200,
+    rngStreams: initRng, difficulty: 'hell', areaLevel: 68, nextItemSequence: 200,
     lootProgress: { normalUniqueMissCount: UNIQUE_SOFT_PITY_CAP_V41 - 1, highRuneMissCount: 0 },
     grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 },
   });

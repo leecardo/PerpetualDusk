@@ -401,6 +401,7 @@ export function buildWaypointLootContextBaseV42(params: {
   readonly difficulty: string;
   readonly effectiveAreaLevel: number;
   readonly isFinalWave: boolean;
+  readonly tormentTier?: 0 | 1 | 2 | 3;
   readonly miDropMult?: number;
   readonly wsBonusMult?: number;
 }): WaveLootContextV42 {
@@ -414,6 +415,7 @@ export function buildWaypointLootContextBaseV42(params: {
     sourceKind: 'waypoint',
     waypointId: wp.waypointId,
     ...(namedMiCatalogIds && namedMiCatalogIds.length > 0 ? { namedMiCatalogIds } : {}),
+    ...(params.tormentTier && params.tormentTier > 0 ? { tormentTier: params.tormentTier } : {}),
     ...(params.miDropMult !== undefined ? { miDropMult: params.miDropMult } : {}),
     ...(params.wsBonusMult !== undefined ? { wsBonusMult: params.wsBonusMult } : {}),
     ...(Object.keys(specialtyBias).length > 0 ? { specialtyBias } : {}),

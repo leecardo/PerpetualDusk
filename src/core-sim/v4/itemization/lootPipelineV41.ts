@@ -5,6 +5,7 @@
  */
 
 import type {
+  ClassIdV4,
   DifficultyTierV4,
   EquipmentInstanceV41,
   GrailDomainLedgerV41,
@@ -13,18 +14,29 @@ import type {
   LootPityProgressV41,
   RngFourStreamsStateV4,
   RolledAffixInstanceV41,
-  SocketSlotStateV41,
   WaveLootContextV42,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
 import type { AffixFamilyDefinitionV41 } from './affixesLocalAndCoreV41.js';
 import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { rollWeightedAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
+import {
+  computeCatalogSelectionBaseWeightV44,
+  computeDroppedItemSalvageDustV44,
+  createVendorBaseItemV41,
+  isEndgameUniquePityActiveV44,
+  makeEmptySocketsV41,
+  maybePromoteSingleTormentNaturalT0V44,
+  quantizeAffixScalarV41,
+  resolveDynamicAffixSpawnWeightV44,
+} from './lootBalancePolicyV44.js';
 import { ALL_90_ITEM_BASES_V41, getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import {
   ALL_144_ENDGAME_CATALOG_ITEMS_V41,
   type UnifiedEndgameCatalogEntryV41,
 } from './catalogUniquesAndSetsV41.js';
+
+export { createVendorBaseItemV41, quantizeAffixScalarV41 };
 
 export const UNIQUE_SOFT_PITY_CAP_V41 = 800 as const;
 
@@ -41,21 +53,11 @@ export function computeAllowedMaxSocketsV41(base: ItemBaseDefinitionV41, rarity:
   return Math.min(3, base.maxSockets);
 }
 
-export function quantizeAffixScalarV41(rawVal: number, family: AffixFamilyDefinitionV41): number {
-  if (family.precisionDecimals === 0) return Math.round(rawVal);
-  const factor = family.precisionDecimals === 2 ? 100 : 10000;
-  return Math.round(rawVal * factor) / factor;
-}
-
 function highestEligibleAffixTier(family: AffixFamilyDefinitionV41, alvl: number): 1 | 2 | 3 | 4 | 5 | 0 {
   for (let t = 5; t >= 1; t--) {
     if (family.tierReqLevels[t - 1] <= alvl) return t as 1 | 2 | 3 | 4 | 5;
   }
   return 0;
-}
-
-function makeEmptySockets(count: number): readonly SocketSlotStateV41[] {
-  return Array.from({ length: Math.max(0, count) }, () => ({ kind: 'empty' as const }));
 }
 
 const PREFER_CATEGORY_GROUPS_V42: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -145,12 +147,13 @@ function pickLevelWeightedBase(
 function pickWeightedAffix(
   pool: readonly AffixFamilyDefinitionV41[],
   sample01: number,
+  difficulty?: DifficultyTierV4,
 ): AffixFamilyDefinitionV41 | null {
-  const totalWeight = pool.reduce((sum, a) => sum + a.spawnWeight, 0);
+  const totalWeight = pool.reduce((sum, a) => sum + resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty), 0);
   if (totalWeight <= 0) return null;
   let cursor = sample01 * totalWeight;
   for (const a of pool) {
-    cursor -= a.spawnWeight;
+    cursor -= resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty);
     if (cursor <= 0) return a;
   }
   return pool[pool.length - 1] ?? null;
@@ -164,6 +167,7 @@ export function rollScopedAffixesV41(params: {
   readonly targetTotal: number;
   readonly seededAffixIds?: readonly string[];
   readonly isBossTierBias?: boolean;
+  readonly difficulty?: DifficultyTierV4;
   readonly pull: () => number;
 }): RolledAffixInstanceV41[] {
   const usedMutex = new Set<string>();
@@ -194,7 +198,7 @@ export function rollScopedAffixesV41(params: {
       if (a.slotType === 'suffix' && suffCount >= params.maxSuffixes) return false;
       return true;
     });
-    const chosen = pickWeightedAffix(candidates, params.pull());
+    const chosen = pickWeightedAffix(candidates, params.pull(), params.difficulty);
     if (!chosen) break;
     const maxTier = highestEligibleAffixTier(chosen, params.alvl) as 1 | 2 | 3 | 4 | 5;
     const tier = rollWeightedAffixTierV43(maxTier, params.pull(), Boolean(params.isBossTierBias));
@@ -209,42 +213,6 @@ export function rollScopedAffixesV41(params: {
     });
   }
   return out;
-}
-
-function maybePromoteSingleTormentNaturalT0(
-  difficulty: DifficultyTierV4,
-  rarity: ItemRarityV41,
-  alvl: number,
-  affixes: readonly RolledAffixInstanceV41[],
-  pull: () => number,
-): {
-  readonly isNaturalT0: boolean;
-  readonly naturalT0AffixId: string | null;
-  readonly affixes: readonly RolledAffixInstanceV41[];
-} {
-  if (difficulty !== 'torment' || (rarity !== 'rare' && rarity !== 'magic' && rarity !== 'monster_infrequent')) {
-    return { isNaturalT0: false, naturalT0AffixId: null, affixes };
-  }
-  if (pull() >= 0.12) return { isNaturalT0: false, naturalT0AffixId: null, affixes };
-
-  const eligibleIndices: number[] = [];
-  affixes.forEach((inst, idx) => {
-    const fam = getAffixFamilyByIdV41(inst.affixId);
-    if (fam?.isCoreNaturalT0Eligible && alvl >= fam.tierReqLevels[4]) eligibleIndices.push(idx);
-  });
-  if (eligibleIndices.length === 0) return { isNaturalT0: false, naturalT0AffixId: null, affixes };
-
-  const chosenIdx = eligibleIndices[Math.floor(pull() * eligibleIndices.length)];
-  const target = affixes[chosenIdx];
-  const fam = getAffixFamilyByIdV41(target.affixId)!;
-  const t5Max = fam.tierRanges[4][1];
-  const t0Scalar = quantizeAffixScalarV41(t5Max * 1.2, fam);
-  const nextAffixes = affixes.map((inst, idx) =>
-    idx === chosenIdx
-      ? { ...inst, tier: 5 as const, reqLevel: fam.tierReqLevels[4], payload: fam.buildPayload(t0Scalar) }
-      : inst,
-  );
-  return { isNaturalT0: true, naturalT0AffixId: target.affixId, affixes: nextAffixes };
 }
 
 export function updateGrailForDropV41(
@@ -265,14 +233,15 @@ function pickGrailWeightedCatalogEntry(
   discoveredSet: ReadonlySet<string>,
   sample01: number,
   preferCategories?: readonly string[],
+  opts?: { readonly preferChaseUniques?: boolean; readonly heroClassId?: ClassIdV4; readonly heroPrimaryMasteryId?: string },
 ): UnifiedEndgameCatalogEntryV41 | undefined {
   if (pool.length === 0) return undefined;
   const entryW = (c: UnifiedEndgameCatalogEntryV41): number => {
     const bDef = getFormalBaseByIdV41(c.baseId);
-    const grailW = discoveredSet.has(c.catalogId) ? 1 : (c.rarity === 'unique' ? 1.75 : 3);
-    const isChaseUnique = c.rarity === 'unique' && (c.minDifficulty === 'torment' || c.minAreaLevel >= 72 || (bDef?.reqLevel ?? 1) >= 64);
-    const tierRarityW = isChaseUnique ? 0.45 : 1.0;
-    const baseW = grailW * tierRarityW;
+    const baseW = computeCatalogSelectionBaseWeightV44({
+      entry: c, baseDef: bDef, isDiscovered: discoveredSet.has(c.catalogId),
+      preferChaseUniques: opts?.preferChaseUniques, heroClassId: opts?.heroClassId, heroPrimaryMasteryId: opts?.heroPrimaryMasteryId,
+    });
     if (!preferCategories || preferCategories.length === 0) return baseW;
     return matchesPreferredCategoryV42(bDef, preferCategories) ? baseW * 2.65 : baseW;
   };
@@ -340,41 +309,43 @@ export function instantiateEquipmentDropV41(params: {
   readonly pull: () => number;
   readonly socketBiasMult?: number;
   readonly isBossEncounter?: boolean;
+  readonly isEliteTierBias?: boolean;
+  readonly tormentTier?: 0 | 1 | 2 | 3;
+  readonly miDropMult?: number;
 }): EquipmentInstanceV41 {
-  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult, isBossEncounter } = params;
+  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult, isBossEncounter, isEliteTierBias, tormentTier, miDropMult } = params;
   const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
   const openSocketCount = rollOpenSocketCountV41(allowedSockets, rarity, catalogEntry, pull, socketBiasMult);
-  const bossBias = Boolean(isBossEncounter);
+  const tierBias = Boolean(isBossEncounter || isEliteTierBias);
 
   let rawAffixes: RolledAffixInstanceV41[] = [];
   if (rarity === 'unique' || rarity === 'set') {
     rawAffixes = rollScopedAffixesV41({
       base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 3, maxSuffixes: 3,
-      targetTotal: catalogEntry?.fixedAffixIds.length ?? 2, seededAffixIds: catalogEntry?.fixedAffixIds, pull,
+      targetTotal: catalogEntry?.fixedAffixIds.length ?? 2, seededAffixIds: catalogEntry?.fixedAffixIds, difficulty, pull,
     });
   } else if (rarity === 'monster_infrequent') {
     rawAffixes = rollScopedAffixesV41({
       base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 2, maxSuffixes: 2,
       targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds,
-      isBossTierBias: true, pull,
+      isBossTierBias: true, difficulty, pull,
     });
   } else if (rarity === 'rare') {
     const fourAffixChance = difficulty === 'torment' ? 0.28 : difficulty === 'hell' ? 0.24 : difficulty === 'nightmare' ? 0.20 : 0.16;
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, isBossTierBias: bossBias, pull,
+      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, isBossTierBias: tierBias, difficulty, pull,
     });
   } else if (rarity === 'magic') {
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), isBossTierBias: bossBias, pull,
+      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), isBossTierBias: tierBias, difficulty, pull,
     });
   }
 
-  const t0Promoted = maybePromoteSingleTormentNaturalT0(difficulty, rarity, alvl, rawAffixes, pull);
+  const t0Promoted = maybePromoteSingleTormentNaturalT0V44(difficulty, rarity, alvl, rawAffixes, pull, tormentTier, miDropMult);
   const [fpMin, fpMax] = catalogEntry?.miFpRange ?? [base.initialFpMin, base.initialFpMax];
   const fp = fpMin + Math.floor(pull() * (fpMax - fpMin + 1));
   const dropSalvageGold = Math.max(10, Math.round(base.vendorBuyGold * 0.18) + t0Promoted.affixes.length * 6);
-  const dropSalvageDust =
-    rarity === 'normal' ? 0 : Math.max(1, t0Promoted.affixes.length + (rarity === 'unique' || rarity === 'set' ? 3 : 0));
+  const dropSalvageDust = computeDroppedItemSalvageDustV44(difficulty, alvl, rarity, t0Promoted.affixes.length);
 
   return Object.freeze({
     itemUid: `v41_drop_${seq}`,
@@ -383,7 +354,7 @@ export function instantiateEquipmentDropV41(params: {
     rarity,
     itemLevel: alvl,
     maxSockets: base.maxSockets,
-    sockets: makeEmptySockets(openSocketCount),
+    sockets: makeEmptySocketsV41(openSocketCount),
     activeRunewordId: null,
     remainingFp: fp,
     maxInitialFp: fp,
@@ -432,6 +403,8 @@ export function rollExpeditionLootV41(params: {
   readonly grail: GrailDomainLedgerV41;
   readonly magicFind?: number;
   readonly isBossEncounter?: boolean;
+  readonly heroClassId?: ClassIdV4;
+  readonly heroPrimaryMasteryId?: string;
   readonly lootContextV42?: WaveLootContextV42;
 }): {
   readonly item: EquipmentInstanceV41;
@@ -472,7 +445,8 @@ export function rollExpeditionLootV41(params: {
   const eligibleSetsOrMis = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
     (c) => c.rarity !== 'unique' && (isBoss || c.rarity !== 'monster_infrequent') && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
   );
-  const pityTriggered = eligibleUniques.length > 0 && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
+  const endgamePityActive = isEndgameUniquePityActiveV44(params.difficulty);
+  const pityTriggered = endgamePityActive && eligibleUniques.length > 0 && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
   const mf = Math.max(0, Math.min(500, params.magicFind ?? 0));
   const sample = pull();
   const qSample = sample / (1 + (1 - sample) * mf / (200 + mf));
@@ -481,17 +455,19 @@ export function rollExpeditionLootV41(params: {
   const hitUnique = eligibleUniques.length > 0 && (pityTriggered || uSample < baseUniqueChance);
   const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && sSample < baseUniqueChance + setOrMiSpan;
   const discoveredSet = new Set(params.grail.discoveredCatalogIds);
+  const preferChaseUniques = Boolean(bias?.preferChaseUniques || params.lootContextV42?.waypointId === 'wp_a5_baal');
+  const catOpts = { preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId };
 
   let rarity: ItemRarityV41;
   let base: ItemBaseDefinitionV41;
   let catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined;
 
   if (hitUnique) {
-    catalogEntry = pickGrailWeightedCatalogEntry(eligibleUniques, discoveredSet, pull(), bias?.preferCategories)!;
+    catalogEntry = pickGrailWeightedCatalogEntry(eligibleUniques, discoveredSet, pull(), bias?.preferCategories, catOpts)!;
     rarity = 'unique';
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else if (hitSetOrMi) {
-    catalogEntry = pickGrailWeightedCatalogEntry(eligibleSetsOrMis, discoveredSet, pull(), bias?.preferCategories)!;
+    catalogEntry = pickGrailWeightedCatalogEntry(eligibleSetsOrMis, discoveredSet, pull(), bias?.preferCategories, catOpts)!;
     rarity = catalogEntry.rarity;
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {
@@ -500,9 +476,11 @@ export function rollExpeditionLootV41(params: {
     rarity = resolveNonCatalogRarityV41(alvl, qSample, bias);
   }
 
+  const hasEliteTierBias = isBoss || (params.lootContextV42?.namedMiCatalogIds?.length ?? 0) > 0 || srcKind === 'realm';
   const item = instantiateEquipmentDropV41({
     difficulty: params.difficulty, alvl, seq, rarity, base, catalogEntry, pull,
-    socketBiasMult: bias?.baseSocketedWeightMult, isBossEncounter: isBoss,
+    socketBiasMult: bias?.baseSocketedWeightMult, isBossEncounter: isBoss, isEliteTierBias: hasEliteTierBias,
+    tormentTier: params.lootContextV42?.tormentTier, miDropMult: params.lootContextV42?.miDropMult,
   });
 
   const prevMiMiss = params.lootProgress.miMissCounts;
@@ -513,11 +491,13 @@ export function rollExpeditionLootV41(params: {
 
   const nextLootProgress: LootPityProgressV41 = {
     normalUniqueMissCount:
-      rarity === 'unique'
-        ? 0
-        : eligibleUniques.length > 0
-          ? params.lootProgress.normalUniqueMissCount + 1
-          : params.lootProgress.normalUniqueMissCount,
+      !endgamePityActive
+        ? params.lootProgress.normalUniqueMissCount
+        : rarity === 'unique'
+          ? 0
+          : eligibleUniques.length > 0
+            ? params.lootProgress.normalUniqueMissCount + 1
+            : params.lootProgress.normalUniqueMissCount,
     highRuneMissCount: params.lootProgress.highRuneMissCount,
     ...(nextMiMiss ? { miMissCounts: nextMiMiss } : {}),
     ...(params.lootProgress.collectedSunderElements ? { collectedSunderElements: params.lootProgress.collectedSunderElements } : {}),
@@ -530,36 +510,4 @@ export function rollExpeditionLootV41(params: {
     nextLootProgress,
     nextGrail: updateGrailForDropV41(params.grail, item),
   };
-}
-
-export function createVendorBaseItemV41(params: {
-  readonly itemUid: string;
-  readonly baseId: string;
-  readonly itemLevel: number;
-  readonly guaranteedOpenSockets?: number;
-}): EquipmentInstanceV41 {
-  const base = getFormalBaseByIdV41(params.baseId);
-  if (!base) throw new Error(`UNKNOWN_FORMAL_BASE_V41: ${params.baseId}`);
-  const openCount = Math.max(0, Math.min(base.maxSockets, Math.floor(params.guaranteedOpenSockets ?? 0)));
-  return Object.freeze({
-    itemUid: params.itemUid,
-    baseId: base.baseId,
-    tier: base.tier,
-    rarity: 'normal',
-    itemLevel: Math.max(base.reqLevel, Math.floor(params.itemLevel)),
-    maxSockets: base.maxSockets,
-    sockets: makeEmptySockets(openCount),
-    activeRunewordId: null,
-    remainingFp: base.initialFpMin,
-    maxInitialFp: base.initialFpMin,
-    corrupted: false,
-    isNaturalT0: false,
-    naturalT0AffixId: null,
-    locked: false,
-    affixes: [],
-    totalGoldInvested: base.vendorBuyGold,
-    totalDustInvested: 0,
-    dropSalvageGold: 0,
-    dropSalvageDust: 0,
-  });
 }

@@ -198,6 +198,8 @@ export function applyClaimExpeditionDropIntentV41(
     nextItemSequence: safeItemSeqV43(cur) + 1,
     lootProgress: cur.lootProgress,
     grail: cur.grail,
+    heroClassId: cur.build.primaryClassId,
+    heroPrimaryMasteryId: cur.build.primaryMasteryId,
   });
   const bagFull = cur.inventory.length >= BAG_CAPACITY_V41;
   const droppedItem = scopeMintedItemV43(cur, rolled.item);
@@ -292,7 +294,7 @@ function applySettleWaveLoot(
     if (shouldAutoSalvageDroppedItem(item, flt)) {
       bonusSalvageGold += item.dropSalvageGold;
       bonusSalvageDust += Math.max(1, item.dropSalvageDust);
-      if (item.rarity === 'rare') bonusSalvageShard += 1;
+      if (item.rarity === 'rare' && item.itemLevel >= 45) bonusSalvageShard += 1;
     } else if (nextInv.length >= BAG_CAPACITY_V41 ||
                (flt?.autoStashValuableBases && isValuableRunewordBaseV41(item))) {
       const merged = [...(nextStash ?? []), item];
@@ -308,6 +310,8 @@ function applySettleWaveLoot(
       rngStreams: rng, magicFind, difficulty: cur.difficulty, areaLevel: intent.areaLevel,
       nextItemSequence: nextSeq + 1, lootProgress: nextLootProg, grail: nextGrail,
       isBossEncounter: Boolean(intent.isBossEncounter),
+      heroClassId: cur.build.primaryClassId,
+      heroPrimaryMasteryId: cur.build.primaryMasteryId,
       ...(ctxV42 ? { lootContextV42: ctxV42 } : {}),
     });
     rng = rolled.nextRng;

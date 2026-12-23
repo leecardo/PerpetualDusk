@@ -246,7 +246,7 @@ export const WAYPOINT_HUNT_ZONES_V42: readonly WaypointCatalogEntryV42[] = Objec
   }),
   mkWp('wp_a5_baal', 5, 15, 'boss', '世界之石大殿·巴尔', [34, 59, 85], 'stage_a5_glacial_worldstone', ['phys', 'light'], ['a5_hellfire_imp', 'a5_frenzy_minotaur'], {
     tag: '高阶暗金×1.6 / 必掉余烬+1 / 腐败精华', mod: '世界之石核心 · 高阶圣杯暗金与必掉世界石余烬+1 · 地狱产腐败精华',
-    specialtySummary: '高阶圣杯暗金 ×1.6', specialtyBias: { uniqueSetMult: 1.6 },
+    specialtySummary: '高阶圣杯暗金 ×1.6（追逐暗金权重×2）', specialtyBias: { uniqueSetMult: 1.6, preferChaseUniques: true },
     boss: { bossId: 'boss_act5_baal', spriteKey: 'boss_act5_baal', name: '毁灭之王·巴尔', kind: 'act_boss', actBossNum: 5 },
     bossMaterialDrop: { kind: 'essence', materialId: 'festering', minDifficulty: 'hell', baseChance: 0.25, label: '腐败精华' },
     guaranteedEmbers: 1,
