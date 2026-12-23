@@ -19,6 +19,7 @@ import {
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { on5ATempestPilgrimHammerActionV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
@@ -112,12 +113,14 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const hammerResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'hammer')
           ? passives.resonanceFieldPulseMult
           : 1;
-        const rawRing = singlePulse * ringRatio * hammerResMult;
+        const fieldInc = 1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0);
+        const rawRing = singlePulse * ringRatio * hammerResMult * fieldInc;
         for (const e of world.enemies) {
           if (e.life <= 0 || Math.hypot(e.x - target.x, e.y - target.y) > 4.5) continue;
           applyConvertedSecondaryDamageV43(world, e, rawRing, 'magic', world.hero.sourcePenetration);
         }
       }
+      on5ATempestPilgrimHammerActionV44(world, pools, 'T', target, hammers[0]?.basePulseScalar ?? 40);
       return 'handled_instant';
     }
     if (slot === 'P') {
@@ -134,6 +137,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
+      on5ATempestPilgrimHammerActionV44(world, pools, 'P', target, hammerBase);
       return 'handled_instant';
     }
     if (slot === 'Q' && pools.activeBranch !== 'R' && hammers.length > 0) {
@@ -145,7 +149,8 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const hammerResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'hammer')
         ? passives.resonanceFieldPulseMult
         : 1;
-      const scaledRecall = recallSum * pools.pqCrossSynergyMult.Q * hammerResMult * passives.resonanceDetonateMult;
+      const fieldInc = 1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0);
+      const scaledRecall = recallSum * fieldInc * pools.pqCrossSynergyMult.Q * hammerResMult * passives.resonanceDetonateMult;
       applyConvertedSecondaryDamageV43(world, target, scaledRecall, 'magic', world.hero.sourcePenetration);
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
@@ -199,12 +204,13 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (pools.activeBranch === 'R') {
         const effArmor = resolveEffectiveHeroLiveArmorV44(world);
         const thornsActiveBonus = computeBoundedLiveArmorHitBonusV4(effArmor, 0.22, 180);
-        const shieldCarrierPhys = world.hero.equippedShieldPhys * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
+        const secP = evaluateWorldSecondaryPassivesV43(world);
+        const shieldCarrierPhys = (world.hero.equippedShieldPhys + (world.hero.shieldFlat?.[0] ?? 0))
+          * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
         const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
         const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-        const thornsResMult = evaluateWorldSecondaryPassivesV43(world).resonanceThornsMult;
-        const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6)
-          * physInc * auraMult * routeScale * thornsResMult;
+        const rawThorns = (45 + secP.transmutedThornsBaseFlat + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6)
+          * physInc * auraMult * routeScale * secP.resonanceThornsMult;
         const tgt = world.enemies.find((e) => e.life > 0);
         if (tgt) {
           for (const e of world.enemies) {

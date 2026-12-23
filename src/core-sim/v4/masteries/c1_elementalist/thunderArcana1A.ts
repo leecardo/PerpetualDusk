@@ -91,7 +91,8 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const effT = Math.max(1, pools.effectiveSlotLevels.T);
       if (target) {
         const L = Math.max(1, Math.min(99, Math.floor(world.build.level)));
-        const spellBase = 24 + 4.5 * (L - 1) + (world.hero.spellAddedFlat?.[3] ?? 0);
+        const burnManaBonus = Math.max(0, world.hero.mana - world.hero.manaTacticalFloor) * ((world.hero.combatEffects?.manaPoolToSpellFlatPct ?? 0) / 100);
+        const spellBase = 24 + 4.5 * (L - 1) + (world.hero.spellAddedFlat?.[3] ?? 0) + burnManaBonus;
         const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
         const rawRefractHit = spellBase * lightInc * pools.slotGrowthMultipliers.T * uPowerMult * Math.max(0.1, draft.routeMultiplier);
         applyConvertedSecondaryDamageV43(world, target, rawRefractHit, 'light', world.hero.sourcePenetration);
@@ -146,8 +147,9 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return;
     }
     if (action.slot === 'Q' && pools.activeBranch === 'R' && curShock > 0) {
+      const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
       const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8)
-        * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
+        * lightInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
       const dischargeDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, rawDischarge, 'light', world.hero.sourcePenetration, true);
       target.life = Math.max(0, target.life - dischargeDmg);
       if (pools.awakeningUnlocked) {

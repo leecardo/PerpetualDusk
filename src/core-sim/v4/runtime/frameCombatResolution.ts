@@ -14,7 +14,7 @@ import {
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
-import { onPriorityCrossClassEffectiveHitV44 } from '../masteries/secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
+import { onPriorityCrossClassEffectiveHitV44, onSecondaryCrossClassEffectiveHitV44 } from '../masteries/secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import {
   resolveEnemyTacticalVulnV44,
   resolveEnemyTargetResDebuffVecV44,
@@ -118,6 +118,32 @@ function hitPenetration(
   return [add(0), add(1), add(2), add(3), add(4), add(5)];
 }
 
+function resolveSpellAddedFlatWithManaBurnV44(
+  w: SimBattleWorldV4,
+  baseKind: BaseKindV4,
+  nativeElement: ElementV4,
+): Vec6 | undefined {
+  if (baseKind !== 'S') return undefined;
+  const pct = w.hero.combatEffects?.manaPoolToSpellFlatPct ?? 0;
+  const base = w.hero.spellAddedFlat;
+  if (pct <= 0 || (w.build.primaryMasteryId !== '1A' && nativeElement !== 'light' && nativeElement !== 'magic')) {
+    return base;
+  }
+  const burnable = Math.max(0, w.hero.mana - w.hero.manaTacticalFloor);
+  if (burnable <= 0) return base;
+  const bonus = burnable * (pct / 100);
+  const idx = ELEMENT_INDEX_V4[nativeElement];
+  const cur = base ?? [0, 0, 0, 0, 0, 0];
+  return [
+    cur[0] + (idx === 0 ? bonus : 0),
+    cur[1] + (idx === 1 ? bonus : 0),
+    cur[2] + (idx === 2 ? bonus : 0),
+    cur[3] + (idx === 3 ? bonus : 0),
+    cur[4] + (idx === 4 ? bonus : 0),
+    cur[5] + (idx === 5 ? bonus : 0),
+  ];
+}
+
 function buildActorContextV4(w: SimBattleWorldV4) {
   return {
     level: w.build.level,
@@ -187,7 +213,7 @@ export function executeSingleHitAgainstEnemyV4(
       componentId: act.skillId, baseKind: act.baseKind, activeHand: act.activeHand, nativeSpellElement: act.nativeElement,
       routeMultiplier: act.routeMultiplier * execMult, effectiveSkillLevel: act.effectiveSkillLevel,
       effectiveness: act.effectiveness, segmentWeight: effSegWeight, tags: act.tags,
-      addedFlatDamage: act.baseKind === 'S' ? w.hero.spellAddedFlat : undefined,
+      addedFlatDamage: resolveSpellAddedFlatWithManaBurnV44(w, act.baseKind, act.nativeElement),
       conversionEdges: mods.conversionEdges,
     }],
     incModifiers: mods.incModifiers,
@@ -228,6 +254,7 @@ export function executeSingleHitAgainstEnemyV4(
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   if (!act.tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events);
   onPriorityCrossClassEffectiveHitV44(w, pools, act.baseKind, enemy, events);
+  onSecondaryCrossClassEffectiveHitV44(w, pools, act, enemy, hit.mitigation.postResByElement, events);
   enqueueHitTriggersV4(w, act, 'direct_action', enemy, hit.isCrit, triggerQueue);
   return true;
 }
@@ -295,7 +322,7 @@ export function resolveProjectileHitsV4(
       components: [{
         componentId: skillId, baseKind, activeHand: ph.activeHand, nativeSpellElement: nativeElement,
         routeMultiplier, effectiveSkillLevel, effectiveness, segmentWeight, tags,
-        addedFlatDamage: baseKind === 'S' ? w.hero.spellAddedFlat : undefined,
+        addedFlatDamage: resolveSpellAddedFlatWithManaBurnV44(w, baseKind, nativeElement),
         conversionEdges: mods.conversionEdges,
       }],
       incModifiers: mods.incModifiers,
@@ -338,6 +365,7 @@ export function resolveProjectileHitsV4(
       routeMultiplier, effectiveSkillLevel, effectiveness, segmentWeight,
     };
     if (!tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, projAct, enemy, events);
+    onSecondaryCrossClassEffectiveHitV44(w, pools, projAct, enemy, hit.mitigation.postResByElement, events);
     enqueueHitTriggersV4(w, projAct, 'projectile', enemy, hit.isCrit, triggerQueue);
   }
 }

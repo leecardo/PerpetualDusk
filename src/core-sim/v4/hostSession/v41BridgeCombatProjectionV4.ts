@@ -57,10 +57,6 @@ function projectCarriersSkillsAndPierceV41(
   const mCode = sess.build.primaryMasteryId;
   const lvl = Math.max(1, sess.build.level);
   const classBonus = snap.softSkills.classSkills?.[sess.build.primaryClassId] ?? 0;
-  const secClassBonus =
-    sess.build.secondary.kind === 'dual_class'
-      ? Math.floor((snap.softSkills.classSkills?.[sess.build.secondary.secondaryClassId] ?? 0) * 0.65)
-      : 0;
   const slotSoft = {
     T: snap.softSkills.primarySlotSoft?.T ?? 0,
     P: snap.softSkills.primarySlotSoft?.P ?? 0,
@@ -72,7 +68,7 @@ function projectCarriersSkillsAndPierceV41(
   st.all_skills = snap.softSkills.allSkills ?? 0;
   st.v41_class_skill_bonus = classBonus;
   st.v41_slot_soft = slotSoft;
-  st.v41_inheritance_soft = (snap.softSkills.inheritanceSpecificSoft ?? 0) + secClassBonus;
+  st.v41_inheritance_soft = snap.softSkills.inheritanceSpecificSoft ?? 0;
   st.effective_skill_bonus = st.all_skills + classBonus;
 
   const prevPierce = st.pierce_by_elem ?? { phys: 0, fire: 0, cold: 0, light: 0, magic: 0, poison: 0 };
@@ -170,8 +166,8 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.faster_hit_recovery = Math.round(Number(st.faster_hit_recovery || 0) + snap.globalFhrPct);
   st.v41_move_speed_pct = Math.round(snap.moveSpeedPct);
   st.v41_life_on_hit = Math.round(snap.lifeOnHit);
-  st.life_leech_pct = Number((Number(st.life_leech_pct || 0) + snap.lifeLeechPct).toFixed(2));
-  st.mana_leech_pct = Number((Number(st.mana_leech_pct || 0) + snap.manaLeechPct).toFixed(2));
+  st.life_leech_pct = Number((snap.lifeLeechPct > 0 ? snap.lifeLeechPct : Number(st.life_leech_pct || 0)).toFixed(2));
+  st.mana_leech_pct = Number((snap.manaLeechPct > 0 ? snap.manaLeechPct : Number(st.mana_leech_pct || 0)).toFixed(2));
   st.damage_reduced_pct = Math.max(-50, Math.min(50, Math.round((snap.physDrPct - snap.physVuln) * 100)));
   st.v41_phys_vuln_pct = Math.round(snap.physVuln * 100);
 

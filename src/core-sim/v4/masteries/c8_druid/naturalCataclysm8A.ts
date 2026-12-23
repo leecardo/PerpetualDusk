@@ -156,8 +156,9 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const fieldResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'field_hit')
           ? passives.resonanceFieldPulseMult
           : 1;
+        const fieldInc = 1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0);
         const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog)
-          * uBoost * routeScale * fieldResMult * passives.resonanceDetonateMult;
+          * fieldInc * uBoost * routeScale * fieldResMult * passives.resonanceDetonateMult;
         applyCalderaDetonationSplash(world, target, detDmg);
       }
       const maxGroup = isCalderaR ? 1 : 3;

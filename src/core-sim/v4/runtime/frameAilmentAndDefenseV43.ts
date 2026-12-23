@@ -215,7 +215,7 @@ export function resolveDefenseReactionV4(
     const overflowBonus = compute4AParryOverflowCounterBonusV44(effT);
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     const physInc = 1 + Math.max(0, w.hero.globalIncByElement?.[0] ?? 0);
-    const wepPhys = w.hero.weaponMainPhys * (1 + Math.max(0, w.hero.weaponMainLocalEd ?? 0));
+    const wepPhys = (w.hero.weaponMainPhys + (w.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.weaponMainLocalEd ?? 0));
     const rawCounter = Math.round(wepPhys * g * (1 + overflowBonus) * uBoost * physInc);
     const dealt = applyConvertedSecondaryDamageV43(w, enemy, rawCounter, 'phys', w.hero.sourcePenetration);
     if ((w.hero.parry4AWindowEndFrame ?? 0) > w.frame && w.hero.parry4ACanExtendOnce && !w.hero.parry4AExtendedOnce) {
@@ -230,10 +230,12 @@ export function resolveDefenseReactionV4(
   if (event === 'on_block' && w.build.primaryMasteryId === '5B') {
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
     const secP = evaluateWorldSecondaryPassivesV43(w);
+    const shieldPhys = (w.hero.equippedShieldPhys + (w.hero.shieldFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.equippedShieldLocalEd ?? 0));
+    const physInc = 1 + Math.max(0, w.hero.globalIncByElement?.[0] ?? 0);
     const counter = applySecondaryDamageV4(
       w,
       enemy,
-      Math.round((24 + secP.transmutedThornsBaseFlat + w.hero.equippedShieldPhys * 0.45 + resolveEffectiveHeroLiveArmorV44(w) * 0.06) * secP.resonanceThornsMult),
+      Math.round((24 + secP.transmutedThornsBaseFlat + shieldPhys * 0.45 + resolveEffectiveHeroLiveArmorV44(w) * 0.06) * physInc * secP.resonanceThornsMult),
       'phys',
     );
     const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
@@ -345,7 +347,9 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
         const elemIdx = ELEMENT_INDEX_V4[current.element];
         const elemDotMult = 1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.60;
         const magMult = 1 + (gear?.ailmentMagnitudePct ?? 0) / 100;
-        applySecondaryDamageV4(w, enemy, step.tickDamage * magMult * elemDotMult, current.element, w.hero.sourcePenetration);
+        const septicMult = (enemy.septicDualAilmentEndFrame ?? 0) > w.frame ? 1.22 : 1;
+        const gearDualMult = (enemy.gearDualDotAmpEndFrame ?? 0) > w.frame ? 1.18 : 1;
+        applySecondaryDamageV4(w, enemy, step.tickDamage * magMult * elemDotMult * septicMult * gearDualMult, current.element, w.hero.sourcePenetration);
         current = step.nextInstance;
         progress -= 5;
       }

@@ -10,7 +10,7 @@ export const setsC5ToC8V41 = Object.freeze([
       mkPiece('v41_set_5A_amulet', 'v41_set_5A_p3', '晨曦圣约徽章', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_loop_resv_eff', 'v41_aff_core_all_attributes'], { manaRegenPerSec: 2.6 }),
     ],
     '2件：+12% 光环魔力保留效率与全元素抗性 +12%', { manaReservationEfficiency: 0.12, resistances: [0, 12, 12, 12, 12, 12] as const },
-    '3件：盟友光环授权、电/秘法增伤 +22% 且全主专精技能 +1', { allyAuraAuthorized: true, globalIncByElement: [0, 0, 0, 0.22, 0, 0.22] as const, allPrimarySkills: 1 },
+    '3件：盟友光环授权、祝锤与领域总伤 +22%、电/秘法增伤 +22% 且全主专精技能 +1', { allyAuraAuthorized: true, fieldAndConstructInc: 0.22, globalIncByElement: [0, 0, 0, 0.22, 0, 0.22] as const, allPrimarySkills: 1 },
     '偏重团队光环与保留效率，单手武器局部 DPS 需靠主手符语补齐',
   ),
   // 11. 5B Cathedral Bastion (offHand / gloves / belt) — includes M1 seed v41_set_cathedral_shield!
@@ -34,7 +34,7 @@ export const setsC5ToC8V41 = Object.freeze([
       mkPiece('v41_set_6A_amulet', 'v41_set_6A_p3', '夜梭无声徽记', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_con_cap_bonus', 'v41_aff_core_res_all_elem'], { poisonFasterTickPct: 14 }),
     ],
     '2件：+18% 机关部署速度与 +8% 闪避率', { deploySpeedPct: 18, dodgeChance: 0.08 },
-    '3件：机关容量 +1、机关总伤 +22% 且毒/电穿透 +6%', { constructCapBonus: 1, fieldAndConstructInc: 0.22, sourcePenetration: [0, 0, 0, 6, 6, 0] as const },
+    '3件：机关容量 +1、机关总伤 +26%、毒/电穿透 +6% 且触发减耗 +15%', { constructCapBonus: 1, fieldAndConstructInc: 0.26, sourcePenetration: [0, 0, 0, 6, 6, 0] as const, triggerManaCostReductionPct: 15 },
     '保留双爪槽位自由，本身无高护甲与高生命词缀',
   ),
   // 13. 6B Martial Kick K (bodyArmor / gloves / belt — leaves boots K open for Runeword/Unique/MI boots!)
@@ -94,7 +94,7 @@ export const setsC5ToC8V41 = Object.freeze([
       mkPiece('v41_set_8B_belt', 'v41_set_8B_p3', '血月兽筋腰带', 'belt', 'v41_base_28_belt_exc', ['v41_aff_loop_phys_dr', 'v41_aff_core_life_regen'], { moveSpeedPct: 10 }),
     ],
     '2件：兽爪身体倍率 +26% 与生命秒回 +16', { clawBodyScale: 0.26, lifeRegenPerSec: 16 },
-    '3件：兽爪身体点伤 +28 物/+28 火、全局攻速 +12% 与物/火穿透 +6%', { clawBodyFlat: [28, 28, 0, 0, 0, 0] as const, globalIasPct: 12, sourcePenetration: [6, 6, 0, 0, 0, 0] as const },
+    '3件：兽爪身体点伤 +28 物/+28 火、全局攻速 +12%、物/火穿透 +6% 与 +8% 狼熊流转增幅', { clawBodyFlat: [28, 28, 0, 0, 0, 0] as const, globalIasPct: 12, sourcePenetration: [6, 6, 0, 0, 0, 0] as const, shapeshiftStanceCyclePct: 8 },
     '留空胸甲可混搭《荒原狼王图腾铠》，但三件套抗性低于棱光散装',
   ),
   // 18. 8C Pack Summon (helm / offHand / amulet)

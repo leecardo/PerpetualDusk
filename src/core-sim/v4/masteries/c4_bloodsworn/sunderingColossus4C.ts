@@ -138,7 +138,8 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       target.sunderedArmor = true;
       if (isPrimaryHit) {
         const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
-        const rawAftershock = (24 + world.hero.weaponMainPhys * 0.52 + pools.effectiveSlotLevels.Q * 5 + 2.2 * world.build.level)
+        const effMainPhys = (world.hero.weaponMainPhys + (world.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, world.hero.weaponMainLocalEd ?? 0));
+        const rawAftershock = (24 + effMainPhys * 0.52 + pools.effectiveSlotLevels.Q * 5 + 2.2 * world.build.level)
           * physInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
         applyConvertedSecondaryDamageV43(world, target, rawAftershock, 'phys', world.hero.sourcePenetration);
       }

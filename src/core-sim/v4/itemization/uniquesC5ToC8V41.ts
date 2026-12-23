@@ -241,8 +241,8 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c8_alpha_pelt', '荒原狼王图腾铠', 'c8_druid', ['8B'], ['C'],
     'v41_base_26_body_armor_eli', 'hell', '地狱第5章先祖雪峰首领与苦痛掉落', 1,
     ['v41_aff_body_claw_scale', 'v41_aff_loop_phys_dr', 'v41_aff_core_max_life'],
-    '大幅放大常驻兽形 C 身体基础并赋予物理与火焰双系穿透',
-    { clawBodyScale: 0.52, clawBodyFlat: [34, 28, 0, 0, 0, 0] as const, sourcePenetration: [8, 8, 0, 0, 0, 0] as const },
+    '大幅放大常驻兽形 C 身体基础、赋予物/火穿透并强化狼熊流转增幅',
+    { clawBodyScale: 0.52, clawBodyFlat: [34, 28, 0, 0, 0, 0] as const, sourcePenetration: [8, 8, 0, 0, 0, 0] as const, shapeshiftStanceCyclePct: 12 },
     [21, 31], '仅野性变形狼熊形态可发挥完整兽爪威力',
   ),
   mkUniqueV41(

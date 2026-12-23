@@ -11,6 +11,7 @@
 
 import type { PrimarySlotIdV4, Vec6 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
+import { computeGenericAttributeIncV4 } from '../../foundation/softCurves.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
@@ -69,8 +70,11 @@ function spawn6AConstructInstanceV44(
   const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
   const awkMult = pools.awakeningUnlocked ? 1.25 : 1.0;
   const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
+  const attrBonus = world.hero.finalPermStats
+    ? computeGenericAttributeIncV4(world.hero.finalPermStats, ['martial', 'spell']).totalAttributeInc * 0.55
+    : 0;
   const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72)
-    * elemInc * routeScale * awkMult * uBoost;
+    * elemInc * (1 + attrBonus) * routeScale * awkMult * uBoost;
   spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
     uid: `${kind}_f${world.frame}_${world.nextEventSeq++}`, kind, ownerId: 'hero', carrierId: null,
     pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
@@ -286,7 +290,10 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
       const finisherMult = (world.hero.pending6BKickFinisherMult ?? 1) > 1 ? world.hero.pending6BKickFinisherMult! : 1;
       world.hero.pending6BKickFinisherMult = 1;
-      const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost * finisherMult;
+      const dualClawMult = world.hero.dualWieldWeapons
+        ? (1 + Math.min(0.18, (world.hero.offHandLocalIasPct ?? 0) * 0.003 + Math.max(0, world.hero.weaponOffLocalEd ?? 0) * 0.08 + 0.06))
+        : 1;
+      const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost * finisherMult * dualClawMult;
       return {
         ...draft,
         baseKind: 'K',
@@ -294,7 +301,9 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         routeMultiplier: draft.routeMultiplier * consumedScale,
       };
     }
-    return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * uBoost };
+    const currentHand = world.hero.dualWieldWeapons ? world.hero.activeHandToggle : 'main';
+    world.hero.activeHandToggle = world.hero.dualWieldWeapons ? (currentHand === 'main' ? 'off' : 'main') : 'main';
+    return { ...draft, baseKind: 'W', activeHand: currentHand, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 
   onEffectiveSegmentHit(

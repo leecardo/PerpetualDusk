@@ -165,8 +165,9 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (pools.activeBranch === 'R' && action.slot === 'Q') {
       const isCold = action.nativeElement === 'cold';
       if (isCold) {
+        const coldInc = 1 + Math.max(0, world.hero.globalIncByElement?.[2] ?? 0);
         const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4 + coldSpellFlat)
-          * prismScale * uBoost * qSynergy * subMult;
+          * coldInc * prismScale * uBoost * qSynergy * subMult;
         applyConvertedSecondaryDamageV43(world, target, shatterDmg, 'cold', effPen);
       } else {
         target.ailments.push({
@@ -179,8 +180,9 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         });
       }
     } else if (pools.activeBranch === 'L' && action.slot === 'Q') {
+      const fireInc = 1 + Math.max(0, world.hero.globalIncByElement?.[1] ?? 0);
       const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8 + fireSpellFlat)
-        * prismScale * uBoost * qSynergy * subMult;
+        * fireInc * prismScale * uBoost * qSynergy * subMult;
       applyConvertedSecondaryDamageV43(world, target, thermalShock, 'fire', effPen);
       events.push({
         frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId,

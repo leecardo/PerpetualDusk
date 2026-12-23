@@ -170,6 +170,7 @@ export function resolveEffectiveHeroGenericDrV44(
 ): number {
   let dr = 0;
   if ((w.hero.crimson4BDrEndFrame ?? 0) > w.frame) dr = Math.max(dr, 0.15);
+  if ((w.hero.feralStanceTransitionDrEndFrame ?? 0) > w.frame) dr = Math.max(dr, 0.06);
   const in8AField =
     (w.hero.storm8AFieldDrEndFrame ?? 0) > w.frame &&
     w.persistentObjects.some(

@@ -19,6 +19,7 @@ import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+import { on2ALegionCommanderTacticalReforgeV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import {
   compute2ABoneRecastHealV44,
@@ -82,6 +83,7 @@ function execute2ATacticalSlotV44(
     }
   }
 
+  on2ALegionCommanderTacticalReforgeV44(world, pools, unitScale, isLoneGolem);
   const healAmt = compute2ABoneRecastHealV44(effT, world.build.level);
   for (const u of undeadUnits) {
     u.life = Math.min(u.maxLife, u.life + healAmt);
@@ -129,7 +131,10 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
-    if (!hasSacrificeRep && isReady('T') && undeadUnits.some((u) => u.life < u.maxLife * 0.65)) {
+    const wantLegionChargeT = !hasSacrificeRep && world.build.secondary.kind === 'dual_class'
+      && world.build.secondary.secondaryMasteryId === '4C' && pools.keystoneActive
+      && (world.hero.pending2ALegionChargeMult ?? 1) <= 1;
+    if (!hasSacrificeRep && isReady('T') && (wantLegionChargeT || undeadUnits.some((u) => u.life < u.maxLife * 0.65))) {
       return { forcedSlot: 'T', reason: '2a_bone_recast_mend_T' };
     }
 

@@ -41,19 +41,21 @@ interface MasteryMechanicProfileV43 {
   readonly claw?: boolean;
   readonly heat?: boolean;
   readonly selfBurn?: boolean;
+  readonly manaPool?: boolean;
+  readonly dualAilment?: boolean;
 }
 
 const MASTERY_PROFILES_V43: Readonly<Record<string, MasteryMechanicProfileV43>> = Object.freeze({
-  '1A': { elems: [3, 5] },
-  '1B': { elems: [1, 2] },
+  '1A': { elems: [3, 5], manaPool: true },
+  '1B': { elems: [1, 2], dualAilment: true },
   '2A': { elems: [0, 5], summon: true },
-  '2B': { elems: [0, 4, 5] },
+  '2B': { elems: [0, 4, 5], dualAilment: true },
   '3A': { elems: [5], field: true, heat: true },
   '3B': { elems: [5], heat: true },
-  '4A': { elems: [0] },
-  '4B': { elems: [0, 1], selfBurn: true },
+  '4A': { elems: [0], dualAilment: true },
+  '4B': { elems: [0, 1], selfBurn: true, dualAilment: true },
   '4C': { elems: [0, 1] },
-  '5A': { elems: [1, 3, 5] },
+  '5A': { elems: [1, 3, 5], field: true },
   '5B': { elems: [0, 1, 5] },
   '6A': { elems: [0, 1, 3, 4], deploy: true, constructCap: true, field: true },
   '6B': { elems: [0, 1, 2, 3, 4] },
@@ -88,6 +90,9 @@ function auditPayloadAgainstMasteriesV43(
   if ((payload.selfBurnDrainReductionPct || payload.grantedSelfBurn) && !anyProf((p) => Boolean(p.selfBurn))) errors.push(`${sourceTag}: dead selfBurn stat on [${targetMasteries.join(',')}]`);
   if (payload.chillBuildUpPct && !anyProf((p) => p.elems.includes(2))) errors.push(`${sourceTag}: dead chillBuildUpPct on [${targetMasteries.join(',')}]`);
   if (payload.poisonFasterTickPct && !anyProf((p) => p.elems.includes(4))) errors.push(`${sourceTag}: dead poisonFasterTickPct on [${targetMasteries.join(',')}]`);
+  if (payload.manaPoolToSpellFlatPct && !anyProf((p) => Boolean(p.manaPool))) errors.push(`${sourceTag}: dead manaPoolToSpellFlatPct on [${targetMasteries.join(',')}]`);
+  if (payload.shapeshiftStanceCyclePct && !anyProf((p) => Boolean(p.claw))) errors.push(`${sourceTag}: dead shapeshiftStanceCyclePct on [${targetMasteries.join(',')}]`);
+  if (payload.dualAilmentReactionPct && !anyProf((p) => Boolean(p.dualAilment))) errors.push(`${sourceTag}: dead dualAilmentReactionPct on [${targetMasteries.join(',')}]`);
 
   for (const vecKey of ['globalIncByElement', 'sourcePenetration', 'spellAddedFlat', 'attackAddedFlat'] as const) {
     const vec = payload[vecKey];

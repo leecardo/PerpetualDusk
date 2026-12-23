@@ -170,7 +170,12 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
       routeMultiplier: c.routeMultiplier * slotMult * (1 + passives.resonanceIncDamage),
       effectiveSkillLevel: effLv, addedFlatDamage: c.baseKind === 'S' ? snap.spellAddedFlat : undefined,
       conversionEdges: plan.conversionEdges }));
-    const hands: readonly ('main' | 'off')[] = build.primaryMasteryId === '4A' && !isInheritedT ? ['main', 'off'] : ['main'];
+    const hasDualW = snap.mainHandCarrier?.actionBaseKind === 'W' && snap.offHandCarrier?.actionBaseKind === 'W';
+    const isDualMastery = build.primaryMasteryId === '4A' || (hasDualW && (build.primaryMasteryId === '6B' || build.primaryMasteryId === '7A' || build.primaryMasteryId === '7B'));
+    const hands: readonly ('main' | 'off')[] = isDualMastery && !isInheritedT && components[0]?.baseKind === 'W' ? ['main', 'off'] : ['main'];
+    const dualSynergyMult = hasDualW && ((build.primaryMasteryId === '6B' && components[0]?.baseKind === 'K') || ((build.primaryMasteryId === '7A' || build.primaryMasteryId === '7B') && components[0]?.baseKind === 'W'))
+      ? (1 + Math.min(0.18, (snap.offHandCarrier?.localIasPct ?? 0) * 0.003 + Math.max(0, snap.offHandCarrier?.localEd ?? 0) * 0.08 + 0.06))
+      : 1;
     const hit = (crit: boolean) => hands.reduce((sum, activeHand) => sum + (resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor,
       attributes: snap.heroWear.finalPermStats, components: components.map(c => ({ ...c, activeHand })), forceCritRoll: crit,
       incModifiers: snap.globalIncByElement.map((value, i) => ({ effectId: `element:${i}`, value: value + passives.resonanceIncByElement[i],
@@ -197,7 +202,7 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
       + Math.min(Math.max(0, carrierIas), speedProf.slotIasCapBySlot[slot]) * 0.002
       + Math.min(Math.max(0, totalDeploy), speedProf.slotDeployCapBySlot[slot]) * 0.0025
       + resEff * 0.08 + combatEffectSkillRateV43(build, skill, snap, passives.resonanceProjectileSpeedPct, (passives.resonanceAilmentMult - 1) * 100);
-    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * subBpRate * 25 / cycle * sustain;
+    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * dualSynergyMult * summonOffMult * subBpRate * 25 / cycle * sustain;
   }
   return { damagePerSecond, effectiveLife: measureLoadoutEffectiveLifeV44(session, snap, passives, damagePerSecond, isSummoner) };
 }

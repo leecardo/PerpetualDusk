@@ -225,7 +225,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const heal = Math.round((pools.activeBranch === 'L' ? 22 : 14) * (1 + pools.effectiveSlotLevels.U * 0.03));
         world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
       }
-      const wepPhysFlat = world.hero.weaponMainPhys * (1 + (world.hero.weaponMainLocalEd ?? 0)) * 0.18;
+      const wepPhysFlat = (world.hero.weaponMainPhys + (world.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + (world.hero.weaponMainLocalEd ?? 0)) * 0.18;
       target.ailments.push({
         instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
         element: 'phys',

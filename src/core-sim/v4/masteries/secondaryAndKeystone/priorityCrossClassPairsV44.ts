@@ -10,6 +10,7 @@ import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '..
 import type { KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
+import { tryExecuteSecondaryCrossClassKeystoneV44 } from './secondaryCrossClassPairsV44.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
 
 function scaledKeystoneRaw(w: SimBattleWorldV4, effLv: number, elem: ElementV4, kScale: number, coeff: number): number {
@@ -135,7 +136,7 @@ export function tryExecutePriorityCrossClassKeystoneV44(
     return draft;
   }
 
-  return null;
+  return tryExecuteSecondaryCrossClassKeystoneV44(w, pools, draft, events, kScale, target);
 }
 
 export function resolveDefenseReactionAdaptivePayoffV44(

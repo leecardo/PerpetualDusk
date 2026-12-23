@@ -7,6 +7,7 @@ import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
   type CharacterBuildSpecV4,
+  DifficultyTierV4,
   type ConversionEdgeSpecV4,
   type ElementV4,
   type EquipmentInstanceV41,
@@ -254,6 +255,7 @@ export function compileLoadoutToBattleWorldV4(params: {
   readonly relicSatchel: RelicSatchelV41;
   readonly mercEquippedBySlot?: Partial<Readonly<Record<MercEquipSlotV41, EquipmentInstanceV41>>>;
   readonly catalog: ItemCatalogLookupV41;
+  readonly difficulty?: DifficultyTierV4;
 }): CompiledLoadoutSnapshotV41 {
   const { build, catalog } = params;
   const sp = deriveSatchelPermStatsV43(params.relicSatchel, build.level);
@@ -285,7 +287,8 @@ export function compileLoadoutToBattleWorldV4(params: {
     75, Math.min(95, 75 + acc.maxResBonus[1]), Math.min(95, 75 + acc.maxResBonus[2]),
     Math.min(95, 75 + acc.maxResBonus[3]), Math.min(95, 75 + acc.maxResBonus[4]), Math.min(95, 75 + acc.maxResBonus[5]),
   ];
-  const effectiveResistances = [0, 1, 2, 3, 4, 5].map((i) => Math.max(-100, Math.min(maxResCaps[i], acc.rawRes[i]))) as unknown as Vec6;
+  const diffPen = params.difficulty === 'torment' ? -120 : params.difficulty === 'hell' ? -100 : params.difficulty === 'nightmare' ? -40 : 0;
+  const effectiveResistances = [0, 1, 2, 3, 4, 5].map((i) => Math.max(-100, Math.min(maxResCaps[i], acc.rawRes[i] + (i === 0 ? 0 : diffPen)))) as unknown as Vec6;
   const activeSetCounts: Record<string, number> = {};
   for (const [sid, pSet] of acc.setPiecesBySet.entries()) activeSetCounts[sid] = pSet.size;
   const sunderElements = Array.from(acc.sunderSet);

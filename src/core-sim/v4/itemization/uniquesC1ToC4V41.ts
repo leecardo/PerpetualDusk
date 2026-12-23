@@ -86,8 +86,8 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c1_bipolar_staff', '双极调相星轨杖', 'c1_elementalist', ['1B'], ['S'],
     'v41_base_17_staff_eli', 'hell', '地狱第4章熔炉回廊首领高权与全域掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_pen_fire', 'v41_aff_pen_cold'],
-    '火冰双相法术增幅与冻伤累积强化',
-    { globalIncByElement: [0, 0.28, 0.28, 0, 0, 0] as const, chillBuildUpPct: 25, manaTacticalFloorPct: 10 },
+    '火冰双相法术增幅、冻伤累积与双异常催化反应强化',
+    { globalIncByElement: [0, 0.28, 0.28, 0, 0, 0] as const, chillBuildUpPct: 25, manaTacticalFloorPct: 10, dualAilmentReactionPct: 22 },
     [20, 30], '双手占位，不可同时携带副手棱镜或圣盾',
   ),
   mkUniqueV41(
@@ -124,8 +124,8 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c1_leyline_sash', '魔网涌流织带', 'c1_elementalist', ['1A', '1B'], ['S'],
     'v41_base_28_belt_exc', 'nightmare', '噩梦第3章沉没神庙与全域掉落', 1,
     ['v41_aff_loop_global_fcr', 'v41_aff_core_max_life', 'v41_aff_core_res_cold'],
-    '抬升魔力战术底线并提供稳定回蓝',
-    { manaRegenPerSec: 4.5, manaTacticalFloorPct: 12, incMaxManaPct: 0.12 },
+    '抬升魔力战术底线、稳定回蓝并将底线以上魔力转化为奥能燃点伤害',
+    { manaRegenPerSec: 4.5, manaTacticalFloorPct: 12, incMaxManaPct: 0.12, manaPoolToSpellFlatPct: 8 },
     [12, 20], '无物理减伤词缀',
   ),
   mkUniqueV41(
@@ -198,8 +198,8 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c2_blight_grasps', '枯萎触须护手', 'c2_necromancer', ['2B'], ['S', 'W'],
     'v41_base_27_gloves_exc', 'nightmare', '噩梦第3章腐化丛林精英掉落', 1,
     ['v41_aff_loop_global_fcr', 'v41_aff_conv_s2_phys_poison', 'v41_aff_core_max_life'],
-    '加速毒蚀结算并提升持续异常强度',
-    { poisonFasterTickPct: 18, ailmentMagnitudePct: 18 },
+    '加速毒蚀结算、提升持续异常强度并激活双异常催化反应',
+    { poisonFasterTickPct: 18, ailmentMagnitudePct: 18, dualAilmentReactionPct: 24 },
     [14, 22], '仅对毒素与异常构筑产生完整收益',
   ),
   mkUniqueV41(
@@ -346,8 +346,8 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c4_crimson_gauntlets', '沸血断筋战手', 'c4_bloodsworn', ['4A', '4B'], ['W', 'B'],
     'v41_base_27_gloves_norm', 'normal', '普通第2章角斗场首领与世界掉落', 1,
     ['v41_aff_soft_martial_triad', 'v41_aff_conv_s2_phys_fire', 'v41_aff_core_max_life'],
-    '开荒期提供稳定攻速与流血/灼烧幅度加成',
-    { globalIasPct: 10, ailmentMagnitudePct: 16 },
+    '提供稳定攻速、流血/灼烧幅度加成与双异常催化反应',
+    { globalIasPct: 10, ailmentMagnitudePct: 16, dualAilmentReactionPct: 20 },
     [10, 18], '普通阶低护甲手套',
   ),
   mkUniqueV41(

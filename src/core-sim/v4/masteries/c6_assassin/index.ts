@@ -23,8 +23,8 @@ export const C6_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     classId: 'c6_assassin',
     label: '机关诡术',
     slots: {
-      P: makeSlotSpec('6a_deploy_device', 'P', '机关布设', 'S', 'light', 'construct_deploy', 14, 0, 8, ["construct","trap","light","fire"]),
-      Q: makeSlotSpec('6a_overload_detonate', 'Q', '超载与齐爆', 'S', 'fire', 'construct_deploy', 14, 0, 16, ["construct","detonate","aoe"]),
+      P: makeSlotSpec('6a_deploy_device', 'P', '机关布设', 'S', 'light', 'construct_deploy', 14, 0, 8, ["construct","trap","martial","light","fire"]),
+      Q: makeSlotSpec('6a_overload_detonate', 'Q', '超载与齐爆', 'S', 'fire', 'construct_deploy', 14, 0, 16, ["construct","detonate","martial","aoe"]),
       T: makeSlotSpec('6a_retarget_calibrate', 'T', '校靶重装', 'S', 'phys', 'active_cooldown', 10, 100, 8, ["construct","tactical"]),
       U: makeSlotSpec('6a_fuse_network', 'U', '引线网络', 'S', 'phys', 'active_cooldown', 10, 120, 10, ["construct","buff"]),
     },

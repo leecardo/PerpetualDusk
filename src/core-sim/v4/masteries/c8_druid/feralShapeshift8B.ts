@@ -15,6 +15,7 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
 import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { customize8BBloodclawAlphaQV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import {
   compute8BRoarAttackDebuffRatioV44,
   grantTimedTacticalShieldV44,
@@ -52,6 +53,14 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     const isBearR = pools.activeBranch === 'R';
+    const cyclePct = world.hero.combatEffects?.shapeshiftStanceCyclePct ?? 0;
+    const consumeStanceCycle = (): number => {
+      const stacks = world.hero.feralStanceMomentum ?? 0;
+      if (cyclePct <= 0 || stacks <= 0) return 1;
+      world.hero.feralStanceMomentum = 0;
+      world.hero.feralStanceTransitionDrEndFrame = world.frame + 50;
+      return 1 + stacks * (cyclePct / 100);
+    };
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
       if (tier >= 10) {
@@ -72,10 +81,11 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         baseKind: 'C',
         totalSegments: 1,
         segmentWeight: 1.0,
-        routeMultiplier: draft.routeMultiplier * uBoost,
+        routeMultiplier: draft.routeMultiplier * uBoost * consumeStanceCycle(),
       };
     }
     if (slot === 'Q') {
+      const stanceCycleMult = consumeStanceCycle();
       const heldFerocity = world.hero.secondaryResource;
       const isFullFerocity = heldFerocity >= world.hero.secondaryResourceMax;
       world.hero.secondaryResource = 0;
@@ -86,20 +96,20 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       if (isBearR) {
         const bearArmorScale = computeBoundedLiveArmorHitBonusV4(resolveEffectiveHeroLiveArmorV44(world), 0.16, 150) / 180;
-        return {
+        return customize8BBloodclawAlphaQV44(world, pools, {
           ...draft,
           baseKind: 'C',
           totalSegments: 1,
           segmentWeight: 1.0,
-          routeMultiplier: draft.routeMultiplier * (1.58 + bearArmorScale) * uBoost,
+          routeMultiplier: draft.routeMultiplier * (1.58 + bearArmorScale) * uBoost * stanceCycleMult,
           interruptibleFrames: false,
-        };
+        });
       }
       const clawIas = resolveCarrierAttackIasPctV43(resolveHeroEffectiveSpeedsV44(world), 'C', 'main');
       const totalF = Math.max(6, computeAttackFramesV4(15, clawIas));
       const segInt = Math.max(1, Math.floor((totalF - 3) / 3));
       const windupF = Math.max(1, totalF - segInt * 3 - 3);
-      return {
+      return customize8BBloodclawAlphaQV44(world, pools, {
         ...draft,
         baseKind: 'C',
         totalSegments: 4,
@@ -107,11 +117,11 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         totalActionFrames: totalF,
         windupFrames: windupF,
         segmentWeight: 0.42,
-        routeMultiplier: draft.routeMultiplier * uBoost,
+        routeMultiplier: draft.routeMultiplier * uBoost * stanceCycleMult,
         payMode: 'startup',
         interruptibleFrames: !consumeFullSuperArmor,
         allowMidSequenceRetarget: true,
-      };
+      });
     }
     return {
       ...draft,
@@ -149,6 +159,9 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (action.slot === 'P') {
       if (isPrimaryHit) {
         world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
+        if ((world.hero.combatEffects?.shapeshiftStanceCyclePct ?? 0) > 0) {
+          world.hero.feralStanceMomentum = Math.min(3, (world.hero.feralStanceMomentum ?? 0) + 1);
+        }
       }
     } else if (action.slot === 'Q') {
       if (isPrimaryHit) {

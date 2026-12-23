@@ -93,7 +93,7 @@ for (const s of m.ALL_18_THREE_PIECE_SETS_V41) {
     }
   }
 }
-assert.deepEqual([uniques, sets], [47, 14]);
+assert.deepEqual([uniques, sets], [48, 16]);
 const bases = m.ALL_90_ITEM_BASES_V41;
 for (const [kind, defs] of [['gem', m.ALL_24_GEMS_V41], ['rune', m.ALL_24_RUNES_V41]]) {
   for (const d of defs) for (const [host, p] of Object.entries(d.byHost)) {
@@ -180,7 +180,7 @@ function pulse(label, kind) {
   return step(w).find(h => h.source === 'pulse').damage;
 }
 for (const kind of ['field', 'sentry', 'mine', 'hammer']) {
-  assert.equal(pulse('星云坍缩指环', kind) > pulse(null, kind), kind !== 'hammer');
+  assert.ok(pulse('星云坍缩指环', kind) > pulse(null, kind), kind);
 }
 function heat(label, slot, initial) {
   const w = world('3A', label);

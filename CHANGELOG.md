@@ -1,3 +1,16 @@
+## [4.4.0.15] - 2026-12-23
+
+### Changed & Fixed (Phase 3 Secondary Cross-Class Loops, Full Carrier Gear Derivations & Set/Unique Playstyle Deepening)
+- **第二批 6 组有向跨职玩法闭环（严格坚守 18 主专精边界与本职精研单转译通道，预留 `6C`/`2C`/`5C`）**：
+  - `4B → 2B`（败血狂徒 · `keystone_4b_2b_septic_frenzy`）：`P` 在流血外同步播撒败血毒素，流血+毒素双异常并存激活 `+22%` DoT 跳伤增幅；付费 `Q`（`life_paid_ok`）在撕裂流血同时瞬爆结算 `55%` 剩余毒池。
+  - `2A → 4C`（冥军统帅 · `keystone_2a_4c_legion_commander`）：`T`（非献祭重铸）为未满编亡灵军团免费补招 1 名先锋骷髅战士并蓄势 `1.28x` 军团冲锋，`Q` 消耗冲锋倍率驱动全军重锤齐击并施加 `sunderedArmor` 破甲。
+  - `5A → 8A`（天灾巡礼者 · `keystone_5a_8a_tempest_pilgrim`）：`P` 锻锤维持严格单实例伴生风暴环（`maxGroupInstances: 1`，严禁随锤数倍增），`T` 圣域位移同步迁移风暴环并严格守恒 `endFrame` 与 `nextTickFrame` 脉冲相位。
+  - `6B → 1B`（霜火武僧 · `keystone_6b_1b_frostfire_monk`）：`P` 交替切换冰/火真气极性（叠冻伤或短灼烧），`Q`（实耗气球 `>= 1`）按实耗球数触发碎冰冷爆、灼炎热震与 `75F` `-10%` 元素减抗。
+  - `8B → 4B`（嗜血兽王 · `keystone_8b_4b_bloodclaw_alpha`）：`Q` 按生命比例双态切换——生命 `>= 45%` 时非致死支付 `6%` 当前生命换取 `+22%` 爪威与重度撕裂流血；`< 45%` 时零生命消耗、瞬回 `10%` 最大生命并获得 `12%` 最大生命血皮护盾。
+  - `1B → 3B`（极寒黑洞 · `keystone_1b_3b_cryo_singularity`）：群体战牵引 `6.5m` 内非首领敌人并碎冰爆破；面对免牵引精英/首领或单目标时将牵引预算折算为高密极寒坍缩（冰/魔双段爆发 + `65F` 秘法易伤 + `+35` 冻伤累积）。
+- **全载体装备派生、难度抗性对齐与双持评分/溢出补完**：补齐 `4C` 余震、`4B` 流血与 `4A` 招架反击对主手局部 `localEd` / `localFlat[0]` 的继承，补齐 `5B` 格挡反伤与 `5B-R` 主动荆棘对盾牌局部 `localEd` / `shieldFlat[0]` / `%inc` / `thorns_base` 的继承；为 `6A` 机关补齐 `"martial"` 标签与敏捷/精力属性收益，为 `8B` `T` 补齐 `"melee"` 力量加成标签；实装 `6B` 双爪主副手 `P` 交替挥击与 `Q` 副手协同加成；补齐 `1A-R` 放电、`1B` 碎冰/热震、`5A` 圣锤/圣环/召回与 `8A-R` 熔岩引爆的元素 `%inc` 及 `fieldAndConstructInc` 吃词条链路；`compileLoadoutToBattleWorldV4` 按难度（`0 / -40 / -100 / -120`）精确结算有效抗性且保留 `uncappedResistances` 原值防双重扣抗，自燃光环敌方灼烧随等级、火系 `%inc` 与异常幅度成长；双持评分与攻速溢出告警扩展覆盖 `['4A', '6B', '7A', '7B']`，并消除 `v41_inheritance_soft` 副职技能虚高与 V2 残留吸血叠加。
+- **18 套三件套与核心暗金流派机制深化及双平衡矩阵复验**：新增 `manaPoolToSpellFlatPct`（奥能燃点转化，接入雷织三件套与魔网腰带，构建魔力上限 vs 合并法盾真实博弈）、`shapeshiftStanceCyclePct`（狼熊流转增幅，接入血月三件套与荒原狼王铠，`P` 叠动量、`T/Q` 兑现增伤与 `50F` 过渡减伤）及非全局装备门控 `dualAilmentReactionPct`（双异常催化反应，`25F` 独立 ICD，接入双极星轨杖、枯萎护手、沸血战手与腐骨三件套），同步抬升 `5A` 晨曦三件套与 `6A` 夜梭三件套领域/机关收益；通过 `1,080 + 648` 双平衡矩阵复验与新增 `test_v44_15_phase3_pairs_gear_and_sets.mjs`（`87/87` 确定性门禁通过）。
+
 ## [4.4.0.14] - 2026-12-23
 
 ### Changed & Fixed (Phase 2 Class Expertise De-Homogenization, 6 Priority Cross-Class Loops & Secondary Cleanup)

@@ -7,6 +7,7 @@
 
 import type { CharacterBuildSpecV4, CombatEventV4, FourAttrMapV41, Vec6 } from '../../contracts/index.js';
 import type { FourAttributesV4 } from '../../progression/attributesAndCommand.js';
+import { readCombatEffectsV41 } from '../../itemization/combatEffectsV41.js';
 import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
@@ -222,11 +223,7 @@ function commitHeroResonanceDeltasV44(
   const ailmentMagPct = (p.resonanceAilmentMult - 1) * 100;
   const projSpeedPct = p.resonanceProjectileSpeedPct;
   if (ailmentMagPct !== 0 || projSpeedPct !== 0) {
-    const baseFx = h.combatEffects ?? {
-      chillBuildUpPct: 0, dodgeRecoveryPct: 0, onBlockHealFlat: 0, fieldAndConstructInc: 0,
-      ailmentMagnitudePct: 0, poisonFasterTickPct: 0, heatGenEfficiencyPct: 0, heatDissipationPct: 0,
-      projectileSpeedPct: 0, triggerManaCostReductionPct: 0, selfBurnDrainReductionPct: 0, manaTacticalFloorPct: 0,
-    };
+    const baseFx = h.combatEffects ?? readCombatEffectsV41({});
     h.combatEffects = {
       ...baseFx,
       ailmentMagnitudePct: baseFx.ailmentMagnitudePct + ailmentMagPct,

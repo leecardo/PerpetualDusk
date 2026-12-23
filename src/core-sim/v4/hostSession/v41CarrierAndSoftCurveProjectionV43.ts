@@ -79,7 +79,9 @@ export function resolveEffectiveLocalEdV41(snap: CompiledLoadoutSnapshotV41, mas
   }
   if (masteryId === '8B') return compressClawBodyScaleV43(snap.clawBodyScale);
   if (masteryId === '6B') {
-    const wepEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
+    const mhEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
+    const ohEd = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localEd : 0;
+    const wepEd = ohEd > 0 ? (mhEd + ohEd) * 0.5 : mhEd;
     const bootEd = snap.bootCarrier?.localBootEd ?? 0;
     return Math.max(wepEd, bootEd);
   }

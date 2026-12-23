@@ -55,6 +55,9 @@ export interface SimEnemyEntityV4 {
   arcaneVulnEndFrame?: number;
   wildHunterVulnPct?: number;
   wildHunterVulnEndFrame?: number;
+  septicDualAilmentEndFrame?: number;
+  dualReactionIcdEndFrame?: number;
+  gearDualDotAmpEndFrame?: number;
   leapSlowPct?: number;
   leapSlowEndFrame?: number;
   roarAttackDebuffRatio?: number;
@@ -145,6 +148,10 @@ export interface SimBattleWorldV4 {
     temp8BWolfClawIasEndFrame?: number;
     pending8BUninterruptibleFullQ?: number;
     feral8BUninterruptibleRootId?: string | null;
+    pending2ALegionChargeMult?: number;
+    frostfire6BPolarity?: 'cold' | 'fire';
+    feralStanceMomentum?: number;
+    feralStanceTransitionDrEndFrame?: number;
     commandPerm?: number;
     summonCap: number;
     summonDamageInc?: number;

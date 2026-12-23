@@ -5,6 +5,7 @@ export const EFFECT_LABELS_V41 = {
   triggerManaCostReductionPct: '触发减耗', ailmentMagnitudePct: '异常强度', chillBuildUpPct: '冻伤累积',
   dodgeRecoveryPct: '闪避恢复速度', poisonFasterTickPct: '毒跳速度', projectileSpeedPct: '投射物速度',
   fieldAndConstructInc: '领域与机关伤害', manaTacticalFloorPct: '魔力战术底线', selfBurnDrainReductionPct: '自燃消耗减免',
+  manaPoolToSpellFlatPct: '奥能燃点转化', shapeshiftStanceCyclePct: '狼熊流转增幅', dualAilmentReactionPct: '双异常催化反应',
 };
 type EffectKey = keyof typeof EFFECT_LABELS_V41;
 export type CombatEffectsV41 = Record<EffectKey, number>;

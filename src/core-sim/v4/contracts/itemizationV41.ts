@@ -139,6 +139,9 @@ export interface EquipmentStatPayloadV41 {
   readonly fieldAndConstructInc?: number;
   readonly manaTacticalFloorPct?: number;
   readonly selfBurnDrainReductionPct?: number;
+  readonly manaPoolToSpellFlatPct?: number;
+  readonly shapeshiftStanceCyclePct?: number;
+  readonly dualAilmentReactionPct?: number;
   readonly clawBodyScale?: number;
   readonly clawBodyFlat?: Vec6;
   readonly flatMaxLife?: number;

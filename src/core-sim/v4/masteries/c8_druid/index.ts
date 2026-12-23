@@ -41,7 +41,7 @@ export const C8_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     slots: {
       P: makeSlotSpec('8b_feral_claw', 'P', '兽击撕裂', 'C', 'phys', 'attack_ias', 9, 0, 0, ["claw_attack","melee","shapeshift","ferocity_gen"]),
       Q: makeSlotSpec('8b_rabid_flurry', 'Q', '狂袭与震地', 'C', 'phys', 'attack_ias', 12, 0, 12, ["claw_attack","melee","shapeshift","multi_segment","ferocity_spend"]),
-      T: makeSlotSpec('8b_predator_pounce', 'T', '追猎咆哮', 'C', 'phys', 'active_cooldown', 11, 110, 8, ["claw_attack","shapeshift","tactical"]),
+      T: makeSlotSpec('8b_predator_pounce', 'T', '追猎咆哮', 'C', 'phys', 'active_cooldown', 11, 110, 8, ["claw_attack","melee","shapeshift","tactical"]),
       U: makeSlotSpec('8b_beast_heart', 'U', '兽心常驻', 'C', 'phys', 'active_cooldown', 10, 100, 0, ["shapeshift","body","passive_upkeep"]),
     },
     branches: [

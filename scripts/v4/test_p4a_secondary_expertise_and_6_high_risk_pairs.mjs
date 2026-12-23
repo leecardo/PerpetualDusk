@@ -101,7 +101,7 @@ function testPair1AndPair2(v4) {
   const w2A4C = v4.createInitialBattleWorldV4({ build: b2A4C, rng: v4.createRngStreamsV4(4201), enemies: makeSoloBoss(), desiredSummonCapUsed: 4 });
   let events2A4C = [];
   for (let f = 0; f < 300; f++) events2A4C.push(...v4.stepFrameV4(w2A4C).stage.events);
-  assert.ok(events2A4C.some((e) => e.detail === 'keystone_nonweapon_4c_elite_command'), '2A+4C must empower Elite Legion Command via Transform charge');
+  assert.ok(events2A4C.some((e) => e.detail === 'keystone_2a_4c_legion_commander' || e.detail === 'keystone_nonweapon_4c_elite_command'), '2A+4C must empower Elite Legion Command via Transform charge');
 
   const b4C2A = makeDualBuild('c4_bloodsworn', '4C', 'L', 'c2_necromancer', '2A', '2a_inh_bone_ward');
   const w4C2A = v4.createInitialBattleWorldV4({ build: b4C2A, rng: v4.createRngStreamsV4(4202), enemies: makeSoloBoss() });

@@ -18,7 +18,7 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
       mkPiece('v41_set_1A_belt', 'v41_set_1A_p3', '雷织脉冲带', 'belt', 'v41_base_28_belt_exc', ['v41_aff_core_max_life', 'v41_aff_loop_global_fcr'], { manaRegenPerSec: 2.8 }),
     ],
     '2件：+3.5/s 固定回蓝与 +10% 合并法盾', { manaRegenPerSec: 3.5, manaShieldRatio: 0.10 },
-    '3件：+10% 闪电穿透、+22% 闪电增伤与 +15% 触发减耗', { sourcePenetration: [0, 0, 0, 10, 0, 0] as const, globalIncByElement: [0, 0, 0, 0.22, 0, 0] as const, triggerManaCostReductionPct: 15 },
+    '3件：+10% 闪电穿透、+22% 闪电增伤、+15% 触发减耗与 +6% 奥能燃点转化', { sourcePenetration: [0, 0, 0, 10, 0, 0] as const, globalIncByElement: [0, 0, 0, 0.22, 0, 0] as const, triggerManaCostReductionPct: 15, manaPoolToSpellFlatPct: 6 },
     '保留主副手自由搭配符语法杖，但三件套本身不提供物理减伤与高护甲',
   ),
   // 2. 1B Bipolar Phase (offHand / bodyArmor / amulet)
@@ -54,7 +54,7 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
       mkPiece('v41_set_2B_amulet', 'v41_set_2B_p3', '腐骨冥契项链', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_pen_magic_poison', 'v41_aff_soft_caster_triad'], { globalFcrPct: 10 }),
     ],
     '2件：毒与秘法抗性 +24% 且回蓝 +3.2/s', { resistances: [0, 0, 0, 0, 24, 24] as const, manaRegenPerSec: 3.2 },
-    '3件：毒素跳伤提速 +22%，毒/魔穿透 +8% 且毒/魔增伤 +20%', { poisonFasterTickPct: 22, sourcePenetration: [0, 0, 0, 0, 8, 8] as const, globalIncByElement: [0, 0, 0, 0, 0.20, 0.20] as const },
+    '3件：毒素跳伤提速 +22%，毒/魔穿透 +8%、毒/魔增伤 +20% 与 +18% 双异常催化反应', { poisonFasterTickPct: 22, sourcePenetration: [0, 0, 0, 0, 8, 8] as const, globalIncByElement: [0, 0, 0, 0, 0.20, 0.20] as const, dualAilmentReactionPct: 18 },
     '占用副手，无法搭配高格挡圆盾',
   ),
   // 5. 3A Astral Heat (helm / bodyArmor / belt)

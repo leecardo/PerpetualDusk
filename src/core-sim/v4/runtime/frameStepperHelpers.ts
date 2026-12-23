@@ -83,7 +83,8 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
         frame: w.frame, eventSeq: w.nextEventSeq++, authorizedAndInCombat: w.enemies.some((e) => e.life > 0),
         prevState: w.hero.selfBurnState, currentLife: w.hero.life, maxLife: w.hero.maxLife,
         rawSelfDrainStep: w.hero.maxLife * 0.012 * Math.max(0, 1 - (w.hero.combatEffects?.selfBurnDrainReductionPct ?? 0) / 100),
-        playerFireResPct: w.hero.effectiveResistances ? effHeroRes[1] : 50, baseEnemyFireDotStep: 18,
+        playerFireResPct: w.hero.effectiveResistances ? effHeroRes[1] : 50,
+        baseEnemyFireDotStep: (18 + Math.max(0, w.build.level - 1) * 1.15) * (1 + Math.max(0, w.hero.globalIncByElement?.[1] ?? 0)) * (1 + (w.hero.combatEffects?.ailmentMagnitudePct ?? 0) / 100),
       });
       w.hero.life = sb.nextLife;
       w.hero.selfBurnState = sb.nextState;
@@ -138,7 +139,7 @@ function stepPersistentObjectPulsesV43(
     let pulsed = false;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
-        const bonus = obj.ownerId === 'hero' && obj.kind !== 'hammer' ? w.hero.combatEffects?.fieldAndConstructInc ?? 0 : 0;
+        const bonus = obj.ownerId === 'hero' ? (w.hero.combatEffects?.fieldAndConstructInc ?? 0) : 0;
         let overlapMult = 1.0;
         if (obj.maxCountGroup === '8a_cataclysm_fields') {
           active8AWind ??= w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'phys');

@@ -185,6 +185,7 @@ export function evaluateSessionCompilationV41(session: V41SessionState, catalog:
   const compiledLoadout = compileLoadoutToBattleWorldV4({
     build: session.build, equippedBySlot: session.equippedBySlot,
     relicSatchel: session.relicSatchel, mercEquippedBySlot: session.mercEquippedBySlot, catalog,
+    difficulty: session.difficulty,
   });
   const permGear = extractPermGearFromFinalStatsV43(compiledLoadout.heroWear.finalPermStats, session.build.allocatedAttributes);
   const rawBuildPlan = compileBuildV4({
