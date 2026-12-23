@@ -1,8 +1,8 @@
 /**
- * PerpetualDusk V4 · Class 5 Paladin Handlers: 5A 祝锤圣域 & 5B 圣盾壁垒
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Class 5 Paladin Handlers: 5A 祝锤圣域 & 5B 圣盾壁垒
  * - Mutual-exclusion single active aura reservation (<= 1 active aura; re-activating same aura does not double-deduct)
- * - 5A: Orbiting hammers (`maxCountGroup: '5a_hammers'`, L swift recall vs R 5-hammer array)
- * - 5B: Strictly uses isolated Shield base 'B' (`equippedShieldPhys` + `shieldFlat`); R Active Thorns outlet against low-frequency bosses
+ * - 5A: Orbiting hammers (`maxCountGroup: '5a_hammers'`, L swift recall vs R 5-hammer array) + hammer/detonate resonance & P<->Q synergy
+ * - 5B: Strictly uses isolated Shield base 'B' (`equippedShieldPhys` + `shieldFlat`); R Active Thorns outlet scales with resonanceThornsMult
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -12,6 +12,8 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
@@ -98,7 +100,12 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const h of hammers) {
         recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
-      applyConvertedSecondaryDamageV43(world, target, recallSum, 'magic', world.hero.sourcePenetration);
+      const passives = evaluateWorldSecondaryPassivesV43(world);
+      const hammerResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'hammer')
+        ? passives.resonanceFieldPulseMult
+        : 1;
+      const scaledRecall = recallSum * pools.pqCrossSynergyMult.Q * hammerResMult * passives.resonanceDetonateMult;
+      applyConvertedSecondaryDamageV43(world, target, scaledRecall, 'magic', world.hero.sourcePenetration);
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },
@@ -143,7 +150,9 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const shieldCarrierPhys = world.hero.equippedShieldPhys * (1 + Math.max(0, world.hero.equippedShieldLocalEd ?? 0)) * 0.85;
       const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6) * physInc * auraMult * routeScale;
+      const thornsResMult = evaluateWorldSecondaryPassivesV43(world).resonanceThornsMult;
+      const rawThorns = (45 + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6)
+        * physInc * auraMult * routeScale * thornsResMult;
       const tgt = world.enemies.find((e) => e.life > 0);
       if (tgt) {
         for (const e of world.enemies) {

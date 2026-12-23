@@ -1,6 +1,7 @@
 /**
- * PerpetualDusk V4 · Single-Slot Unique Replacement & Town Respec State Conservation
- * Enforces conflict rejection (never silent overwrite) and zero-exploit town respec invariants.
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Single-Slot Unique Replacement & Town Respec State Conservation
+ * Enforces conflict rejection (never silent overwrite), P<->Q cross-synergy projection,
+ * dual-source zero-double-soft replaced T-slot multipliers, and zero-exploit town respec invariants.
  */
 
 import type {
@@ -13,7 +14,12 @@ import type {
   SkillSlotSpecV4,
   SlotReplacementSpecV4,
 } from '../contracts/index.js';
-import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4 } from './skillPools.js';
+import { INHERITED_T_REPLACEMENT_METAS_V44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import {
+  computeReplacedTacticalSlotModifiersV44,
+  evaluateSkillPoolsV4,
+  skillLevelGrowthMultiplierV4,
+} from './skillPools.js';
 
 export interface SlotReplacementConflictV4 {
   readonly slot: PrimarySlotIdV4;
@@ -70,23 +76,28 @@ export function resolveSlotReplacementsV4(
   for (const slot of ['P', 'Q', 'T', 'U'] as const) {
     const rep = bySlot.get(slot)?.[0];
     if (!rep) {
+      const crossSynergy = slot === 'P' || slot === 'Q' ? pools.pqCrossSynergyMult[slot] : 1;
       resolvedSlots[slot] = {
         slot,
         isReplaced: false,
         skill: mastery.slots[slot],
-        primaryNumericalMultiplier: pools.slotGrowthMultipliers[slot],
+        primaryNumericalMultiplier: Math.round(pools.slotGrowthMultipliers[slot] * crossSynergy * 10000) / 10000,
         inheritanceMechanismTier: 0,
         deactivatedLegacyNotes: [],
       };
     } else {
+      const isInheritedTactic = Boolean(INHERITED_T_REPLACEMENT_METAS_V44[rep.replacementId]);
       const effLvl = pools.slotUnlocked[slot] ? 1 + Math.max(0, Math.floor(build.primaryPoints[slot])) : 0;
+      const primaryMult = isInheritedTactic
+        ? (pools.slotUnlocked[slot] ? computeReplacedTacticalSlotModifiersV44(build.primaryPoints[slot]).tacticalHardMult : 0)
+        : skillLevelGrowthMultiplierV4(effLvl);
       resolvedSlots[slot] = {
         slot,
         isReplaced: true,
         replacementId: rep.replacementId,
         skill: rep.replacedSkill,
-        primaryNumericalMultiplier: skillLevelGrowthMultiplierV4(effLvl),
-        inheritanceMechanismTier: pools.inheritanceMilestoneTier,
+        primaryNumericalMultiplier: primaryMult,
+        inheritanceMechanismTier: isInheritedTactic ? pools.inheritanceMilestoneTier : 0,
         deactivatedLegacyNotes: [
           `原槽位 ${slot} 动作 [${mastery.slots[slot].skillId}] 及其专属旧分支/不兼容觉醒修饰已停用，不与替换动作叠加`,
         ],

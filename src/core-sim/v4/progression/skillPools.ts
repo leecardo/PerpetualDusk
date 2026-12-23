@@ -1,6 +1,7 @@
 /**
- * PerpetualDusk V4.3 · Hard vs Soft Skill Points, Effective Cap 40 & Three-Slope Growth G(slvl_eff)
- * 100% hard-point gating for unlocks, branches, awakenings, inheritance tiers, and keystone gates.
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Hard vs Soft Skill Points, Effective Cap 40, Three-Slope Growth G(slvl_eff),
+ * P <-> Q 5/10/15 Cross-Slot Hard-Point Synergy & Replaced T-Slot Dual-Source Modifiers.
+ * 100% hard-point gating for unlocks, branches, awakenings, cross-slot synergy, inheritance tiers, and keystone gates.
  */
 
 import type { CharacterBuildSpecV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -19,6 +20,8 @@ export interface EvaluatedSkillPoolsV4 {
   readonly slotUnlocked: Readonly<Record<PrimarySlotIdV4, boolean>>;
   readonly effectiveSlotLevels: Readonly<Record<PrimarySlotIdV4, number>>;
   readonly slotGrowthMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
+  /** V4.4-M01: P <-> Q 5/10/15 hard-point cross-synergy multiplier (+3%/+6%/+9%, strictly hard points) */
+  readonly pqCrossSynergyMult: Readonly<{ P: number; Q: number }>;
   readonly branchUnlocked: boolean;
   readonly activeBranch: 'none' | 'L' | 'R';
   readonly awakeningUnlocked: boolean;
@@ -47,6 +50,25 @@ export function skillLevelGrowthMultiplierV4(effectiveLevel: number): number {
 export function computeLimitedPQCrossSynergyIncV4(oppositeSlotHardPoints: number): number {
   const capped = Math.min(15, Math.max(0, Math.floor(oppositeSlotHardPoints)));
   return Math.floor(capped / 5) * 0.03;
+}
+
+export function resolveSlotCrossSynergyMultV44(
+  build: Pick<CharacterBuildSpecV4, 'primaryPoints'>,
+  slot: PrimarySlotIdV4,
+): number {
+  if (slot === 'Q') return Math.round((1 + computeLimitedPQCrossSynergyIncV4(build.primaryPoints.P)) * 10000) / 10000;
+  if (slot === 'P') return Math.round((1 + computeLimitedPQCrossSynergyIncV4(build.primaryPoints.Q)) * 10000) / 10000;
+  return 1;
+}
+
+export function computeReplacedTacticalSlotModifiersV44(hardPointsT: number): {
+  readonly tacticalHardMult: number;
+  readonly tacticalCdr: number;
+} {
+  const hT = Math.max(0, Math.min(V4_POINT_BUDGET.slotCaps.T, Math.floor(hardPointsT)));
+  const tacticalHardMult = Math.round((1 + 0.02 * hT) * 10000) / 10000;
+  const tacticalCdr = hT >= 15 ? 0.20 : hT >= 10 ? 0.15 : hT >= 5 ? 0.08 : 0;
+  return { tacticalHardMult, tacticalCdr };
 }
 
 function resolveInheritanceTierFromHardPoints(hardInh: number): 0 | 1 | 5 | 10 | 15 {
@@ -140,6 +162,10 @@ export function evaluateSkillPoolsV4(
     slotUnlocked: pri.slotUnlocked,
     effectiveSlotLevels: pri.effectiveSlotLevels,
     slotGrowthMultipliers: pri.slotGrowthMultipliers,
+    pqCrossSynergyMult: {
+      P: resolveSlotCrossSynergyMultV44(build, 'P'),
+      Q: resolveSlotCrossSynergyMultV44(build, 'Q'),
+    },
     branchUnlocked,
     activeBranch: branchUnlocked ? build.branchChoice : 'none',
     awakeningUnlocked,

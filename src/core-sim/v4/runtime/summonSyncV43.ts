@@ -1,14 +1,18 @@
 /**
- * PerpetualDusk V4.3 · Summon Stat Wiring, Domain-4 IAS Breakpoints & Live Loadout Refresh (`V4.3-M04`)
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Summon Stat Wiring, Domain-4 IAS Breakpoints, P->Q Cross-Synergy & Live Loadout Refresh
  * Connects `commandPerm` (`deriveCommandModelV4`), `summonDamageInc`, `summonIasPct`, `summonLifeInc`,
- * and `sourcePenetration` across `2A` Undead, `8C` Beasts, `7+8` Lone Wolf, and `2a_inh_undead`,
- * and refreshes live companions proportionally on gear/level changes without resetting HP ratio.
+ * differentiated summon resonances, `P -> Q` 5/10/15 hard-point synergy, and `sourcePenetration` across
+ * `2A` Undead, `8C` Beasts, `7+8` Lone Wolf, and `2a_inh_undead`.
  */
 
 import type { ElementV4 } from '../contracts/index.js';
 import { computeSummonActionFramesV4 } from '../foundation/breakpoints.js';
 import { deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
-import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
+import {
+  evaluateSkillPoolsV4,
+  resolveSlotCrossSynergyMultV44,
+  type EvaluatedSkillPoolsV4,
+} from '../progression/skillPools.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import {
@@ -45,11 +49,15 @@ export function computeHeroSummonMultipliersV43(world: SimBattleWorldV4): {
       weaponMass: world.hero.weaponMainPhys,
     },
   );
+  const isPrimarySummoner = world.build.primaryMasteryId === '2A' || world.build.primaryMasteryId === '8C';
+  const pqSummonMult = isPrimarySummoner ? resolveSlotCrossSynergyMultV44(world.build, 'Q') : 1;
   const unitDamageMult =
-    passives.resonanceUnitDamageMult * (1 + cmd.incUnitDamage + Math.max(0, world.hero.summonDamageInc ?? 0));
+    passives.resonanceUnitDamageMult *
+    pqSummonMult *
+    (1 + cmd.incUnitDamage + Math.max(0, world.hero.summonDamageInc ?? 0));
   const unitLifeMult =
     (1 + cmd.incUnitLife + Math.max(0, world.hero.summonLifeInc ?? 0)) *
-    (1 + Math.min(0.35, passives.unitLifeSurvivalBonus / 100));
+    (1 + Math.min(0.45, passives.unitLifeSurvivalBonus / 100));
   world.hero.unitDamageMult = unitDamageMult;
   world.hero.unitLifeMult = unitLifeMult;
   return { commandPerm, unitDamageMult, unitLifeMult };
@@ -71,9 +79,11 @@ export function buildHeroSummonUnitV43(
   },
 ): CompanionEntityV4 {
   const mults = computeHeroSummonMultipliersV43(world);
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build);
   const scaledLife = Math.max(1, Math.round(spec.unscaledMaxLife * mults.unitLifeMult));
   const scaledAtk = Math.max(1, Math.round(spec.unscaledAttackScalar));
-  const interval = computeSummonActionFramesV4(spec.baseActionIntervalFrames, world.hero.summonIasPct ?? 0);
+  const totalSummonIas = Math.max(0, (world.hero.summonIasPct ?? 0), passives.resonanceUnitIasPct);
+  const interval = computeSummonActionFramesV4(spec.baseActionIntervalFrames, totalSummonIas);
   return {
     uid: spec.uid,
     category: spec.category,
@@ -209,6 +219,8 @@ export function ensure8CPackRosterV43(world: SimBattleWorldV4, pools: EvaluatedS
 export function syncActiveCompanionStatsOnLoadoutChangeV43(world: SimBattleWorldV4): void {
   const mults = computeHeroSummonMultipliersV43(world);
   const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build);
+  const totalSummonIas = Math.max(0, (world.hero.summonIasPct ?? 0), passives.resonanceUnitIasPct);
   for (const unit of world.companions) {
     if (unit.category !== 'Beast' && unit.category !== 'Undead') continue;
     const base = recomputeSummonUnscaledBaseV43(world, pools, unit);
@@ -225,7 +237,7 @@ export function syncActiveCompanionStatsOnLoadoutChangeV43(world: SimBattleWorld
       unit.life = Math.max(1, Math.min(nextMax, Math.round(nextMax * ratio)));
     }
     unit.attackScalar = Math.max(1, Math.round(base.atk));
-    unit.actionIntervalFrames = computeSummonActionFramesV4(baseFrames, world.hero.summonIasPct ?? 0);
+    unit.actionIntervalFrames = computeSummonActionFramesV4(baseFrames, totalSummonIas);
     unit.nextActionFrame = Math.min(unit.nextActionFrame, world.frame + unit.actionIntervalFrames);
     unit.sourcePenetration = world.hero.sourcePenetration;
   }

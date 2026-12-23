@@ -1,9 +1,9 @@
 /**
- * PerpetualDusk V4 · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
  * - 6A: L Hive Sentry Upkeep (maintains/reloads without cap_eviction death blast) vs R Synchronized Mine Detonation;
  *   `constructCapBonus` unlocks sentry cap (3 + bonus, max 9) and mine cap (5 + bonus, max 9)
  * - 6B: P Claw/Weapon 'W' builds up to 6 Phoenix Orbs; Q strictly uses Boot base 'K' with per-orb retention
- *   (<= 85% cap incl. `6b_t_ias_retain`, STRICTLY guaranteeing >= 1 orb actually consumed every release!)
+ *   (<= 85% cap incl. `6b_t_ias_retain` & resonanceChargeRetainBonus, STRICTLY guaranteeing >= 1 orb actually consumed!)
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -13,6 +13,7 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -83,12 +84,11 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
         radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,
-      }, !isMineR, world.terminationsLog); // Sentries maintain in-place without cap_eviction!
+      }, !isMineR, world.terminationsLog);
       return 'handled_instant';
     }
 
     if (slot === 'T') {
-      // Reload active sentries (reload != new deployment)
       const bonusCharges = 10 + Math.floor(pools.effectiveSlotLevels.T / 2);
       for (const s of world.persistentObjects) {
         if (isMineR && s.kind === 'mine' && !s.terminationReason) {
@@ -103,7 +103,6 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'Q' && isMineR) {
-      // Synchronized blast in deterministic spawn order (supports stationary add-less bosses!)
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
       let blastTotal = 0;
       const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
@@ -111,11 +110,20 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const m of mines) {
         blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale * routeScale;
       }
-      applyConvertedSecondaryDamageV43(world, target, blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)), 'fire', world.hero.sourcePenetration);
+      const passives = evaluateWorldSecondaryPassivesV43(world);
+      const mineResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'mine')
+        ? passives.resonanceFieldPulseMult
+        : 1;
+      applyConvertedSecondaryDamageV43(
+        world,
+        target,
+        blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)) * mineResMult * passives.resonanceDetonateMult,
+        'fire',
+        world.hero.sourcePenetration,
+      );
       return 'handled_instant';
     }
     if (slot === 'Q' && !isMineR) {
-      // Branch L Sentry Overload: accelerate all active sentries' next volley + empower pulse
       const sentries = world.persistentObjects.filter((o) => o.kind === 'sentry' && o.terminationReason === null);
       for (const s of sentries) {
         s.nextTickFrame = Math.min(s.nextTickFrame, world.frame + 1);
@@ -163,14 +171,12 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         if (r.hit) retained += 1;
       }
       world.rng = rng;
-      // HARD INVARIANT: At least 1 orb MUST actually be consumed every release!
       if (retained >= heldOrbs) retained = heldOrbs - 1;
       const actualConsumed = heldOrbs - retained;
       world.hero.secondaryResource = retained;
       world.hero.lastConsumedOrbs = actualConsumed;
       world.hero.lastRetainedOrbs = retained;
 
-      // Finisher strictly uses isolated Boot base 'K' and scales by actualConsumed orbs
       const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost;
       return {
         ...draft,

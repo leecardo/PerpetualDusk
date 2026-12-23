@@ -1,10 +1,10 @@
 /**
- * PerpetualDusk V4 · Vertical Prototype 3: 2A 亡灵统御 (Undead Command)
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Vertical Prototype 3: 2A 亡灵统御 (Undead Command)
  * - Cold restart from 0 Bone Stock + 0 Undead + 0 Mana via master zero-cost P ('2a_bone_craft')
  * - Dual-mode Q ('2a_legion_command'): replenishes missing roster first, switches to Command Order at full cap
  * - Branch L ('2a_L_legion'): Warrior(1) / Guard(2) / Mage(2) mixed legion up to summonCap
  * - Branch R ('2a_R_lone_golem'): Strictly 1 Golem (cost 6); excess summonCap > 6 converts to bounded quality
- * - T Replacement ('rep_2a_active_sacrifice'): Deterministic active sacrifice (distinct from passive_death)
+ * - T Replacement ('rep_2a_active_sacrifice'): Mutually exclusive with active `replacesSlot: 'T'` inheritance (`S08~S09`)
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -14,12 +14,13 @@ import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
+import { resolveActiveInheritedTSlotMetaV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export const ACTIVE_SACRIFICE_REPLACEMENT_ID_2A = 'rep_2a_active_sacrifice';
 
 function desiredCapFor2A(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4, summonCap: number): number {
-  if (pools.activeBranch === 'R') return 6; // Lone Golem takes exactly 6 cap
+  if (pools.activeBranch === 'R') return 6;
   if (world.hero.v41DefenseWired) return summonCap;
   return Math.min(summonCap, Math.max(4, world.hero.desiredSummonCapUsed || 6));
 }
@@ -38,7 +39,6 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const isLoneGolem = pools.activeBranch === 'R';
     const needsRecruit = isLoneGolem ? undeadUnits.length === 0 : usedCap < targetCap;
 
-    // 1. Zero-bone & missing roster -> zero-cost P bone craft restart!
     if (needsRecruit) {
       if (world.hero.secondaryResource < 1) {
         return isReady('P') ? { forcedSlot: 'P', reason: '2a_zero_bone_restart_P' } : null;
@@ -49,8 +49,9 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return isReady('P') ? { forcedSlot: 'P', reason: '2a_low_mana_bone_P' } : null;
     }
 
-    // 2. Active Sacrifice replacement on T (when enabled and legal sacrifice candidate exists)
-    const hasSacrificeRep = world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
+    const hasSacrificeRep =
+      world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
+      !resolveActiveInheritedTSlotMetaV44(world.build);
     if (hasSacrificeRep && isReady('T') && undeadUnits.length > 0) {
       const canSacGolem = pools.awakeningUnlocked || world.build.primaryPoints.T >= 12;
       const candidate = undeadUnits.find((u) => u.role !== 'golem' || canSacGolem);
@@ -59,12 +60,10 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
-    // 2b. Default Bone Recast mend when any undead drops below 65% HP
     if (!hasSacrificeRep && isReady('T') && undeadUnits.some((u) => u.life < u.maxLife * 0.65)) {
       return { forcedSlot: 'T', reason: '2a_bone_recast_mend_T' };
     }
 
-    // 3. Keep 1 emergency bone stock in reserve before issuing full-roster Command Order Q
     if (world.hero.secondaryResource < 1 && isReady('P')) {
       return { forcedSlot: 'P', reason: '2a_stock_emergency_bone_P' };
     }
@@ -94,7 +93,6 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (isLoneGolem) {
         if (undeadUnits.length === 0 && world.hero.secondaryResource >= 1) {
           world.hero.secondaryResource -= 1;
-          // Excess capacity > 6 converts into bounded golem quality, NEVER spawning a 2nd golem
           const excessCap = Math.max(0, summonCap - 6);
           const qualityScale = (1 + Math.min(0.72, excessCap * 0.12)) * unitScale;
           world.companions.push(
@@ -145,7 +143,6 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           return 'handled_instant';
         }
       }
-      // Full roster -> Command Order empowers active undead next swing & deals focus command pulse
       for (const u of undeadUnits) {
         u.nextActionFrame = Math.min(u.nextActionFrame, world.frame + 2);
       }
@@ -153,7 +150,9 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'T') {
-      const hasSacrificeRep = world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
+      const hasSacrificeRep =
+        world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
+        !resolveActiveInheritedTSlotMetaV44(world.build);
       if (hasSacrificeRep && undeadUnits.length > 0) {
         const canSacGolem = pools.awakeningUnlocked || world.build.primaryPoints.T >= 12;
         const idx = world.companions.findIndex((u) => u.category === 'Undead' && (u.role !== 'golem' || canSacGolem));
@@ -177,7 +176,6 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           return 'handled_instant';
         }
       } else {
-        // Default Bone Recast: mend active undead scaling with T level
         const healAmt = Math.round(65 + pools.effectiveSlotLevels.T * 14 + world.build.level * 2);
         for (const u of undeadUnits) u.life = Math.min(u.maxLife, u.life + healAmt);
         return 'handled_instant';

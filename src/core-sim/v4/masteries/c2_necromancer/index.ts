@@ -28,6 +28,14 @@ export const C2_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
       T: makeSlotSpec('2a_recast_or_sac', 'T', '白骨重铸', 'S', 'phys', 'active_cooldown', 14, 150, 12, ["spell","summon","tactical"]),
       U: makeSlotSpec('2a_soul_bond', 'U', '主从保护', 'S', 'magic', 'active_cooldown', 10, 120, 10, ["spell","summon","defense"]),
     },
+    optionalSlotReplacements: [
+      {
+        replacementId: 'rep_2a_active_sacrifice',
+        targetSlot: 'T',
+        sourceId: '2A',
+        replacedSkill: makeSlotSpec('rep_2a_active_sacrifice', 'T', '骸骨献祭', 'S', 'phys', 'active_cooldown', 12, 125, 10, ["spell","summon","sacrifice","aoe"]),
+      },
+    ],
     branches: [
       { branch: 'L', branchId: '2a_L_legion', label: '多角色军团', summary: '战士、盾卫与单法术骷髅法师协同编队' },
       { branch: 'R', branchId: '2a_R_lone_golem', label: '独尊魔像', summary: '唯一魔像承载白骨/铁壁/血肉形态并将超额容量有限转质量' },

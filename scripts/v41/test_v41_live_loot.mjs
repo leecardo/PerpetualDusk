@@ -232,7 +232,7 @@ function testKeystoneInheritanceAndHudBypassFixes() {
     w.companions.push({ uid: 'sk1', category: 'Undead', role: 'skeleton_warrior', summonCapCost: 1, constructCapCost: 0, state: 'ACTIVE', life: 200, maxLife: 200, attackScalar: 100, actionIntervalFrames: 10, nextActionFrame: 40, reviveEndFrame: null, pos: { x: 1, y: 0 } });
     const lost = fireKeystone(w, 'Transform');
     if (expectZero) assert.equal(lost, 0, '2A+4C undead command must deal 0 to phys-immune without phys sunder');
-    else near(lost, Math.round(100 * 0.85 * (1 + 6 * 0.025)) * 0.05, '2A+4C undead command sunder 95');
+    else near(lost, Math.round(100 * (w.hero.unitDamageMult || 1) * 0.85 * (1 + 6 * 0.025)) * 0.05, '2A+4C undead command sunder 95');
   }
   // 8C + 7B pack redirect (phys), 7B + 8A nature wind burst (phys), 8C + 1B beast imbue (fire).
   assert.equal(fireKeystone(mkWorld('c8_druid', '8C', 'c7_ranger', '7B', [120, 0, 0, 0, 0, 0], maskFor(1)), 'Transform'), 0);

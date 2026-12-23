@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.3 · 5-Carrier & Time-Domain Action Frame Router,
- * Inherited T-Slot Tactic Committer, Post-Customization Keystone Finalizer & Hero Slot Readiness Helpers (Pure Zero-DOM).
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · 5-Carrier & Time-Domain Action Frame Router,
+ * Dual-Source Zero-Double-Soft Inherited T-Slot Committer, Post-Customization Keystone Finalizer & Readiness Helpers.
  * Strictly isolates W(main/off), B(shield), K(boot), C(clawBody), S(cast_fcr), and construct_deploy speeds.
  */
 
@@ -18,16 +18,26 @@ import {
 } from '../foundation/breakpoints.js';
 import { rollChanceV4 } from '../foundation/rng.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { commitCasterInheritedTacticV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import {
+  computeReplacedTacticalCooldownFramesV44,
+  INHERITED_T_REPLACEMENT_METAS_V44,
+  resolveActiveInheritedTSlotMetaV44,
+  type InheritedTacticMetaV44,
+} from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import {
   applyDirectedKeystoneToActionDraftV43,
   applySecondaryPassivesToActionDraftV43,
   decorateActionWithDirectedKeystoneV4,
   evaluateWorldSecondaryPassivesV43,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
-import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
-import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
+import {
+  computeReplacedTacticalSlotModifiersV44,
+  evaluateSkillPoolsV4,
+  type EvaluatedSkillPoolsV4,
+} from '../progression/skillPools.js';
 import {
   createCommittedActionV4,
   createInstantRecoveryActionV4,
@@ -85,10 +95,20 @@ export function resolveActionFramesByDomainV43(
 
 export function resolveSkillCooldownFramesV43(w: SimBattleWorldV4, baseCooldownFrames: number): number {
   if (baseCooldownFrames <= 0) return 0;
-  const cdr = Math.min(0.20, Math.max(0, evaluateWorldSecondaryPassivesV43(w).transmutedCooldownRecovery));
+  const passives = evaluateWorldSecondaryPassivesV43(w);
+  const cdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
   if (cdr <= 0) return baseCooldownFrames;
   const floorFrames = Math.min(baseCooldownFrames, 4);
   return Math.max(floorFrames, Math.round(baseCooldownFrames * (1 - cdr)));
+}
+
+export function resolveReplacedTSlotCooldownFramesV44(
+  w: SimBattleWorldV4,
+  replacementBaseCooldownFrames: number,
+): number {
+  const passives = evaluateWorldSecondaryPassivesV43(w);
+  const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
+  return computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames, passiveCdr, w.build.primaryPoints.T);
 }
 
 export function settleDefaultSecondaryResourceSpendV43(w: SimBattleWorldV4, heldBefore: number): void {
@@ -141,12 +161,9 @@ export function resolveFallbackStrikeFramesV43(
   return computeAttackFramesV4(12, resolveCarrierAttackIasPctV43(heroSpeeds, baseKind, activeHand));
 }
 
-export function resolveInheritedTSlotReplacementV43(w: SimBattleWorldV4) {
-  if (w.build.secondaryPoints.inh < 1) return undefined;
-  const secondary = w.build.secondary;
-  return V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries
-    .find((m) => m.masteryId === secondary.secondaryMasteryId)
-    ?.inheritanceChoices.find((c) => c.choiceId === secondary.inheritanceChoiceId && c.replacesSlot === 'T');
+export function resolveInheritedTSlotReplacementV43(w: SimBattleWorldV4): InheritedTacticMetaV44 | undefined {
+  if ((w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A)) return undefined;
+  return resolveActiveInheritedTSlotMetaV44(w.build);
 }
 
 function resolveInheritedTacticBaseScaleV43(w: SimBattleWorldV4, baseKind: BaseKindV4, inhLevel: number): number {
@@ -167,24 +184,42 @@ export function commitInheritedTacticV43(
   hostMultiplier = 1,
   slotBaseFrames = baseDraft.totalActionFrames,
 ): void {
-  if (commitCasterInheritedTacticV43({ w, id, baseDraft, events, hostMultiplier, slotBaseFrames, decorate: decorateActionWithDirectedKeystoneV4 })) {
+  const meta = INHERITED_T_REPLACEMENT_METAS_V44[id];
+  const ownBaseFrames = meta?.baseFrames ?? slotBaseFrames;
+  const { tacticalHardMult } = computeReplacedTacticalSlotModifiersV44(w.build.primaryPoints.T);
+  if (
+    commitCasterInheritedTacticV43({
+      w, id, baseDraft, events, hostMultiplier, slotBaseFrames: ownBaseFrames,
+      tacticalHardMult, decorate: decorateActionWithDirectedKeystoneV4,
+    })
+  ) {
     return;
   }
-  const level = evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveInheritanceLevel;
-  const baseKind: BaseKindV4 = id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W';
-  const totalFrames = computeAttackFramesV4(slotBaseFrames, resolveCarrierAttackIasPctV43(w.hero, baseKind, 'main'));
-  if (id === '7a_inh_skirmish_step') w.hero.shield = Math.min(w.hero.maxLife, w.hero.shield + level * 2);
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const level = pools.effectiveInheritanceLevel;
+  const tierFactor = pools.inheritanceMilestoneTier === 15 ? 1.45
+    : pools.inheritanceMilestoneTier === 10 ? 1.15
+    : pools.inheritanceMilestoneTier === 5 ? 0.85 : 0.60;
+  const baseKind: BaseKindV4 = meta?.baseKind ?? (id === '5b_inh_shield_art' ? 'B' : id === '6b_inh_boot_art' ? 'K' : 'W');
+  const totalFrames = computeAttackFramesV4(ownBaseFrames, resolveCarrierAttackIasPctV43(w.hero, baseKind, 'main'));
+  if (id === '7a_inh_skirmish_step') {
+    w.hero.shield = Math.min(w.hero.maxLife, w.hero.shield + Math.round(level * 2 * tacticalHardMult));
+  } else if (id === '5b_inh_shield_art') {
+    w.hero.shield = Math.min(Math.round(w.hero.maxLife * 0.5), w.hero.shield + Math.round((18 + level * 2.2) * tierFactor * tacticalHardMult));
+  }
   const baseScale = resolveInheritedTacticBaseScaleV43(w, baseKind, level);
   w.activeAction = createCommittedActionV4(decorateActionWithDirectedKeystoneV4(w, {
     ...baseDraft,
     skillId: id,
     baseKind,
+    tags: meta?.tags ?? ['inherited_tactic'],
     totalActionFrames: totalFrames,
     windupFrames: Math.max(2, Math.floor(totalFrames / 2)),
     nativeElement: 'phys',
     effectiveSkillLevel: level,
-    routeMultiplier: hostMultiplier * baseScale,
+    routeMultiplier: hostMultiplier * baseScale * tierFactor * tacticalHardMult,
     totalSegments: id === '7b_inh_throw_skill' ? 2 : 1,
+    segmentWeight: id === '7b_inh_throw_skill' ? 0.55 : 1.0,
   }, events));
   events.push({
     frame: w.frame,
@@ -286,7 +321,8 @@ export function isHeroSlotActionReadyV43(params: {
   const { w, pm, pools, slot, lockTable, hasHostChooser } = params;
   if (!pools.slotUnlocked[slot]) return false;
   const sk = pm.slots[slot];
-  const hasTReplacement = slot === 'T' && Boolean(resolveInheritedTSlotReplacementV43(w));
+  const tReplacement = slot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
+  const hasTReplacement = Boolean(tReplacement);
   if (w.equipmentLoadout && !hasTReplacement && sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) {
     return false;
   }
@@ -294,7 +330,7 @@ export function isHeroSlotActionReadyV43(params: {
   if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) {
     return false;
   }
-  if (hasHostChooser && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
+  if (hasHostChooser && !hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
   if (hasHostChooser && !hasTReplacement && sk.skillId === '8a_storm_eye' && !w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) {
     return false;
   }
@@ -303,5 +339,6 @@ export function isHeroSlotActionReadyV43(params: {
   }
   const bypassFloor = Boolean(params.ignoreManaTacticalFloor || _manualFloorBypassSlotV43 === slot);
   const floor = slot === 'P' || bypassFloor ? 0 : w.hero.manaTacticalFloor;
-  return w.hero.mana >= sk.manaCost && (w.hero.mana - sk.manaCost) >= floor;
+  const manaCost = tReplacement ? tReplacement.manaCost : sk.manaCost;
+  return w.hero.mana >= manaCost && (w.hero.mana - manaCost) >= floor;
 }

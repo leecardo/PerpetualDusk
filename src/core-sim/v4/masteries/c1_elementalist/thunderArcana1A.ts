@@ -34,7 +34,6 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
-    // Maintain Mana Shield buff via U whenever merged skill+gear ratio exceeds current ratio
     const targetMs = computeMerged1AManaShieldRatioV43(world, pools.effectiveSlotLevels.U);
     if (world.hero.manaShieldRatio + 1e-6 < targetMs && isReady('U')) {
       return { forcedSlot: 'U', reason: '1a_enable_mana_shield' };
@@ -45,7 +44,6 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (primaryTarget && shockStacks < 2 && isReady('T')) {
       return { forcedSlot: 'T', reason: '1a_conductive_mark_T' };
     }
-    // Build shock/refraction stacks with cheap P before spending Q, or when mana is near tactical floor
     if (shockStacks < 2 && isReady('P')) {
       return { forcedSlot: 'P', reason: '1a_build_shock_stacks_P' };
     }
@@ -116,9 +114,9 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, curShock + 1);
       return;
     }
-    // Branch R on Q hit: discharge shock stacks for non-rootable elemental reaction damage
     if (action.slot === 'Q' && pools.activeBranch === 'R' && curShock > 0) {
-      const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8) * (1 + pools.effectiveSlotLevels.U * 0.025);
+      const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8)
+        * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
       const dischargeDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, rawDischarge, 'light', world.hero.sourcePenetration, true);
       target.life = Math.max(0, target.life - dischargeDmg);
       target.shockStacks = pools.awakeningUnlocked ? 1 : 0;

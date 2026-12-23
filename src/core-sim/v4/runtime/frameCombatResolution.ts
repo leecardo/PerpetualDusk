@@ -305,7 +305,7 @@ export function resolveProjectileHitsV4(
       interruptibleFrames: false, allowMidSequenceRetarget: false, committedStartupPaid: ph.committedStartupPaid ?? 0,
       routeMultiplier, effectiveSkillLevel, effectiveness, segmentWeight,
     };
-    handler?.onEffectiveSegmentHit?.(w, pools, projAct, enemy, events);
+    if (!tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, projAct, enemy, events);
     enqueueHitTriggersV4(w, projAct, 'projectile', enemy, hit.isCrit, triggerQueue);
   }
 }

@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.3 · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
  * Bridges SimBattleWorldV4 live state 1-to-1 into `decideNextHeroSkillV4` so live browser combat
  * executes every mastery's authentic `[5] T / [6] P / [7] Q / [8] U` & `none / L / R` branch mechanics.
  */
@@ -9,6 +9,7 @@ import { computeMerged1AManaShieldRatioV43 } from '../masteries/c1_elementalist/
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { computeMerged4AParryChanceV43 } from '../masteries/c4_bloodsworn/twinAndBlood4A4B.js';
 import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
+import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
@@ -97,6 +98,7 @@ export function captureLiveMasteryTacticalSnapV43(
   const healRatio = c?.gambitPreset === 'survival' ? 0.85 : 0.72;
   const hasSacrifice2A = mId === '2A' &&
     (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
+    !resolveActiveInheritedTSlotMetaV44(w.build) &&
     w.build.primaryPoints.T >= 12;
 
   const isMineR = mId === '6A' && branch === 'R';
@@ -218,7 +220,7 @@ function decideCasterMasteryV43(
     }
     case '3B': {
       if (s.secRes >= 22 && !s.gravityWardReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      if (s.secRes <= 80 && !s.consecrationReady && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
+      if ((s.hasInheritedT || (s.secRes <= 80 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
       const qHeat = s.branch === 'R' ? (fast ? 68 : 75) : (fast ? 44 : 50);
       return (s.secRes >= qHeat && legal('chain_light')) ? pick('chain_light', 4, 1.62) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
     }
@@ -235,8 +237,8 @@ function decideMartialMasteryV43(
 ): ClassSkillDecisionV4 | null {
   switch (s.masteryId) {
     case '4A': {
-      if (!s.weaponParryReady && legal('curse_lr')) return pick('curse_lr', 2, 1.05);
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
+      if (!s.weaponParryReady && legal('curse_lr')) return pick('curse_lr', 2, 1.05);
       if (s.secRes >= 2 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       return (s.secRes >= 4 && legal('chain_light')) ? pick('chain_light', 4, 1.45) : (legal('static_field') ? pick('static_field', 2, 1.1) : null);
     }

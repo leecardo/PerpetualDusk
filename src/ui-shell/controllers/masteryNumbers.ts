@@ -1,5 +1,6 @@
 import type { InheritanceOptionSpecV4, MasteryDefinitionV4, ResonanceOptionSpecV4, TransmutationChannelSpecV4 } from '../../core-sim/v4/contracts';
 import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skillPools';
+import { evaluateDifferentiatedResonanceV44, RESONANCE_PROFILES_BY_ID_V44 } from '../../core-sim/v4/masteries/secondaryAndKeystone/resonanceProfilesV44';
 import { resonanceContinuousScaleV4 } from '../../core-sim/v4/masteries/secondaryAndKeystone/secondaryResonanceAndTransmute';
 import { inheritanceContinuousFactorV4 } from '../../core-sim/v4/masteries/secondaryAndKeystone/secondaryInheritanceRuntime';
 import { ELEMENT_LABELS_ZH_V41 as elements, escHtmlV41 as esc } from './v41ItemFormatterZh';
@@ -10,7 +11,7 @@ const pct = (n: number) => `${num(n * 100)}%`;
 const levels = Array.from({ length: 15 }, (_, i) => i + 1);
 const table = (headers: string[], rows: string[][]) => `<div class="overflow-x-auto"><table class="text-[11px] w-full"><thead><tr>${headers.map(h => `<th class="p-1 text-left">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td class="p-1 border-t border-stone-800">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const detail = (key: string, title: string, html: string) => `<details data-detail-key="${esc(key)}"><summary class="cursor-pointer text-sky-200">${esc(title)}</summary>${html}</details>`;
-// 对照各主专精最新 V4.3 runtime handler；持续物、召唤与即时技能不套用通用伤害成长表。
+// 对照各主专精最新 V4.4 runtime handler；持续物、召唤与即时技能不套用通用伤害成长表。
 const primaryFormulas: Record<string, string> = {
   '1A': '动作倍率×(1+0.025u)。U法盾=min(65%,38%+1.5%u)；T加2层感电，t≥6加3层。右分支Q路线再×1.25，放电原始值=感电层数×(18+2.2L+1.8q)×(1+0.025u)；左分支Q多1连锁并少1动作帧（最低6帧）。',
   '1B': '动作倍率×(1+0.025u)，右分支再×1.38；左分支交替元素返还实付法力的min(40%,25%+1%u)。Q左分支追加(26+2L+1.8q)×(1+0.025u)火伤；右分支冰爆为(28+2.2L+2.4q)×(1+0.025u)，点燃每秒底值为(22+1.8L+1.6q)×(1+0.025u)，持续100帧、持续伤害倍率1.35；觉醒对精英/首领上述追加值×1.30。T没有独立逐级系数。',
@@ -38,10 +39,18 @@ export function primaryNumbersHtml(m: MasteryDefinitionV4): string {
     + '<p>下表为注册基础值，职业公式可能覆盖消耗、动作和段数。1秒=25帧；L=角色等级，p/q/t/u=起手/主攻/战术/终极的有效等级（未解锁为0）。解锁所需主修总硬点为0/2/4/6，分支需10点，觉醒需30点；软等级不提前解锁。按角色实际条件代入公式即可比较本级与下一级，原始伤害仍须经过抗性等结算。</p>'
     + table(['技能', '基础消耗', '基础动作 / 冷却', '基础组件（非最终伤害）'], rows)
     + detail(`primary-formula:${m.masteryId}`, '本路线独立数值公式（含分支、召唤与持续物）', `<p>${esc(primaryFormulas[m.masteryId])}</p>`)
-    + detail(`growth:${m.masteryId}`, '逐级伤害倍率（1～40级）', '<p>有效等级 = 1 + 硬点 + 适用装备技能，最高40。1～26级每级增加基准的5.5%，27～35级每级增加3%，36～40级每级增加1.8%；不是每级把最终伤害乘1.055。P/Q交叉协同每5硬点+3%加法增伤，最多9%。下表只描述通用伤害成长，姿态、召唤、蓄力、分支等独立机制不按此表同比增长。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 40 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 40 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));
+    + detail(`growth:${m.masteryId}`, '逐级伤害倍率（1～40级）', '<p>有效等级 = 1 + 硬点 + 适用装备技能，最高40。1～26级每级增加基准的5.5%，27～35级每级增加3%，36～40级每级增加1.8%；不是每级把最终伤害乘1.055。P/Q交叉协同每5硬点+3%独立协同乘区，最多9%（全战斗载体生效）。下表只描述通用伤害成长，姿态、召唤、蓄力、分支等独立机制不按此表同比增长。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 40 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 40 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));
 }
 
 function resonanceHtml(r: ResonanceOptionSpecV4): string {
+  if (RESONANCE_PROFILES_BY_ID_V44[r.choiceId]) {
+    return detail(`res:${r.choiceId}`, `${r.label} · 逐点收益`, table(['硬点', '动作+元素增伤', '每秒回蓝 / 回血', '护盾 / 减免', '召唤 / 专项倍率'], levels.map(n => {
+      const p = evaluateDifferentiatedResonanceV44(r.choiceId, n, resonanceContinuousScaleV4(n));
+      const defPct = p.resonanceBlockBonus + p.resonanceDodgeBonus + p.resonancePhysDrBonus + p.resonanceManaShieldBonus;
+      const specMult = Math.max(p.resonanceUnitDamageMult, p.resonanceFieldPulseMult, p.resonanceAilmentMult, p.resonanceDetonateMult, p.resonanceCorpseBlastMult, p.resonanceThornsMult);
+      return [String(n), pct(p.resonanceIncDamage + Math.max(...p.resonanceIncByElement)), `${num(p.resonanceManaRegenFlat)} / ${num(p.resonanceLifeRegenFlat)}`, defPct > 0 ? `${p.resonanceShieldBonus} / ${pct(defPct)}` : String(p.resonanceShieldBonus), `${num(specMult)}×`];
+    })));
+  }
   const tags = r.focusTags;
   const defensive = tags.some(t => ['defense', 'shield', 'mana_shield', 'max_life', 'armor', 'dodge'].includes(t));
   const units = tags.some(t => ['summon', 'summon_life', 'command'].includes(t));
@@ -107,7 +116,7 @@ function inheritanceFormula(spec: InheritanceOptionSpecV4): string {
   const id = spec.choiceId;
   const lines: string[] = [];
   if (spec.replacesSlot === 'T') {
-    lines.push('可在副专精面板启用「替换战术键」主动施放（法系主动传承按施法速度断点结算）；');
+    lines.push('接管战术槽[5]后原T效果停用；等级与阶梯读传承栏，主系T硬点提供+2%/点倍率与5/10/15点-8%/-15%/-20%冷却（下限40帧）；');
   }
   if (spec.grantsSecondResource) {
     lines.push('借用副职第二资源：战斗中每25帧自动蓄能1层，按层数提供 min(42%, 层数×11%×F) 独立更多伤害；');

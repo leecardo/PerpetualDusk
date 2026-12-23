@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.3 · Pure Zero-DOM World Hero <- V4.1 Compiled Loadout Synchronizer
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Pure Zero-DOM World Hero <- V4.1 Compiled Loadout Synchronizer
  * Preserves active skill parry (`4A`), bastion shield block (`5B`), and skill mana shield (`1A`)
- * across mid-combat gear changes while cleanly resetting Stage-3 conversions on respec.
+ * across mid-combat gear changes while cleanly resetting Stage-3 conversions & differentiated resonances on respec.
  */
 
 import type { CharacterBuildSpecV4 } from '../contracts/index.js';
@@ -17,7 +17,7 @@ import {
 import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 import { computeSkill1AManaShieldTargetV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
 import { refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
-import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { applyResonancePassivesToWorldHeroV44 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
@@ -62,7 +62,7 @@ function syncWorldHeroCarriersFromV41Snapshot(world: SimBattleWorldV4, snap: Com
 }
 
 function computeBuildSyncSigV43(b: CharacterBuildSpecV4): string {
-  return `${b.level}:${b.primaryMasteryId}:${b.branchChoice}:${b.primaryPoints.P},${b.primaryPoints.Q},${b.primaryPoints.T},${b.primaryPoints.U}:${b.secondary.kind}:${b.secondary.secondaryMasteryId ?? ''}:${b.secondary.resonanceChoiceId ?? ''}:${b.secondary.inheritanceChoiceId ?? ''}:${b.secondaryPoints.r},${b.secondaryPoints.t},${b.secondaryPoints.inh},${b.secondaryPoints.k}:${(b.secondary.transmutationChannels ?? []).map((c) => `${c.channelId}=${c.points}`).join('|')}`;
+  return `${b.level}:${b.primaryMasteryId}:${b.branchChoice}:${b.primaryPoints.P},${b.primaryPoints.Q},${b.primaryPoints.T},${b.primaryPoints.U}:${b.secondary.kind}:${b.secondary.secondaryMasteryId ?? ''}:${b.secondary.resonanceChoiceId ?? ''}:${b.secondary.inheritanceChoiceId ?? ''}:${b.secondaryPoints.r},${b.secondaryPoints.t},${b.secondaryPoints.inh},${b.secondaryPoints.k}:${(b.secondary.transmutationChannels ?? []).map((c) => `${c.channelId}=${c.points}`).join('|')}:${(b.activeSlotReplacements ?? []).join(',')}`;
 }
 
 const _worldSyncMemoV43 = new WeakMap<SimBattleWorldV4, {
@@ -89,7 +89,7 @@ function syncNonDestructiveAvoidanceV43(world: SimBattleWorldV4, snap: CompiledL
   h.shieldBlockChance = h.activeAuraId === '5b_aura_bastion_thorns'
     ? Math.min(0.75, Math.max(block, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01)
     : block;
-  const hadSkillMs = world.build.primaryMasteryId === '1A' && h.manaShieldRatio > (h.gearManaShieldRatio ?? 0) + 1e-6;
+  const hadSkillMs = world.build.primaryMasteryId === '1A' && (h.skillManaFloor ?? 0) >= 8;
   h.gearManaShieldRatio = snap.manaShieldRatio;
   h.manaShieldRatio = hadSkillMs
     ? computeSkill1AManaShieldTargetV43(snap.manaShieldRatio, pools.effectiveSlotLevels.U)
@@ -159,12 +159,8 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.lifeOnHitFlat = Math.max(0, snap.lifeOnHit);
   h.v41DefenseWired = true;
   syncWorldHeroCarriersFromV41Snapshot(world, snap);
+  applyResonancePassivesToWorldHeroV44(world, true);
   if (world.build.secondary.kind !== 'none') {
-    const passives = evaluateWorldSecondaryPassivesV43(world);
-    h.manaRegenPerSec += passives.resonanceManaRegenFlat;
-    h.lifeRegenPerSec += passives.resonanceLifeRegenFlat;
-    h.physDrPct = Math.min(0.5, h.physDrPct + passives.pressureMitigationBonus);
-    if (passives.stage3ConversionEdges.length > 0) h.stage3Conversions = [...passives.stage3ConversionEdges];
     refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   }
   syncActiveCompanionStatsOnLoadoutChangeV43(world);

@@ -1,9 +1,8 @@
 /**
- * PerpetualDusk V4 · Vertical Prototype 4: 8A 自然灾变 (Natural Cataclysm)
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Vertical Prototype 4: 8A 自然灾变 (Natural Cataclysm)
  * - Branch L ('8a_L_gale_roam'): Multi-field wind(phys)/volcano(fire) limit (up to 3 concurrent fields with wind+fire overlap)
  * - Branch R ('8a_R_caldera_focus'): Single high-quality caldera field (max 1, 2.25x scalar) + lossy early detonation
  * - T ('8a_storm_eye'): Reposition active field to current target WITHOUT resetting endFrame or nextTickFrame
- * - Single add-less boss progression without requiring add kills
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -16,6 +15,7 @@ import {
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
+import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -102,8 +102,13 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'Q' || (slot === 'P' && (activeFields.length < (isCalderaR ? 1 : 3) || needsWindReseed))) {
       const baseSlotRoute = slot === 'Q' ? 1.45 : 1.0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || baseSlotRoute) / baseSlotRoute);
+      const passives = evaluateWorldSecondaryPassivesV43(world);
       if (isCalderaR && slot === 'Q' && activeFields.length === 1) {
-        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog) * uBoost * routeScale;
+        const fieldResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'field_hit')
+          ? passives.resonanceFieldPulseMult
+          : 1;
+        const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog)
+          * uBoost * routeScale * fieldResMult * passives.resonanceDetonateMult;
         applyCalderaDetonationSplash(world, target, detDmg);
       }
       const maxGroup = isCalderaR ? 1 : 3;
@@ -114,7 +119,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const slotLvl = slot === 'Q' ? pools.effectiveSlotLevels.Q : pools.effectiveSlotLevels.P;
       const scaledCore = isCalderaR ? (42 + world.build.level * 1.6 + slotLvl * 4.2) : (22 + world.build.level * 0.9 + slotLvl * 2.5);
       const baseScalar = (scaledCore + elemFlat * 0.65) * elemInc * routeScale * (pools.awakeningUnlocked ? 1.25 : 1.0) * uBoost;
-      const periodHaste = Math.min(0.25, Math.max(0, evaluateWorldSecondaryPassivesV43(world).fieldPeriodSpeedBonus));
+      const periodHaste = Math.min(0.25, Math.max(0, passives.fieldPeriodSpeedBonus));
       const fieldPeriod = Math.max(8, Math.round(15 * (1 - periodHaste)));
       spawnOrMaintainPersistentObjectV4(
         world.persistentObjects,

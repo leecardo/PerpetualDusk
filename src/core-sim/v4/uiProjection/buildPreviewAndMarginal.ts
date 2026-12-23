@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
  * 4-Counter Trigger Telemetry, +1 Point Marginal Gain & Grail/Codex Jump Model
  */
 
@@ -14,9 +14,17 @@ import type {
 import { V4_ELEMENTS, V4_POINT_BUDGET } from '../contracts/index.js';
 import { compileBuildV4, type BuildCompilerDiagnosticV4, type CompileBuildInputV4 } from '../compiler/buildCompiler.js';
 import { queryCodexBidirectionalV4, queryGrailCompletionV4, type GrailDomainLedgerV4 } from '../economy/grailAndCodex.js';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
-import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4, type SoftSkillBonusesV4 } from '../progression/skillPools.js';
+import {
+  computeReplacedTacticalSlotModifiersV44,
+  evaluateSkillPoolsV4,
+  skillLevelGrowthMultiplierV4,
+  type SoftSkillBonusesV4,
+} from '../progression/skillPools.js';
 
 export interface ReadinessBadgeViewV4 {
   readonly status: BuildReadinessV4;
@@ -147,6 +155,9 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
   const priUsed = build.primaryPoints.P + build.primaryPoints.Q + build.primaryPoints.T + build.primaryPoints.U;
   const pools = evaluateSkillPoolsV4(build, softSkills);
+  const hasInheritedT =
+    Boolean(resolveActiveInheritedTSlotMetaV44(build)) &&
+    !(build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
   const slotLabels: Readonly<Record<PrimarySlotIdV4, string>> = {
     P: '主槽 P (+1 硬点)',
     Q: '主槽 Q (+1 硬点)',
@@ -158,8 +169,25 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
     const curPts = build.primaryPoints[slot];
     const curEff = pools.effectiveSlotLevels[slot];
     const canAlloc = priUsed < budget.maxPrimaryPoints && curPts < V4_POINT_BUDGET.slotCaps[slot];
-    const beforeMult = curEff > 0 ? skillLevelGrowthMultiplierV4(curEff) : 0;
-    const afterMult = canAlloc ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, curEff + 1)) : beforeMult;
+    if (slot === 'T' && hasInheritedT) {
+      const beforeMult = pools.slotUnlocked.T ? computeReplacedTacticalSlotModifiersV44(curPts).tacticalHardMult : 0;
+      const afterMult = canAlloc ? computeReplacedTacticalSlotModifiersV44(curPts + 1).tacticalHardMult : beforeMult;
+      return {
+        targetKey: 'primary:T',
+        labelZh: slotLabels.T,
+        currentPoints: curPts,
+        canAllocateNext: canAlloc,
+        metricNameZh: '替换战术硬点倍率',
+        beforeValue: Number(beforeMult.toFixed(4)),
+        afterValue: Number(afterMult.toFixed(4)),
+        deltaValue: Number((afterMult - beforeMult).toFixed(4)),
+      };
+    }
+    const crossBefore = slot === 'P' || slot === 'Q' ? pools.pqCrossSynergyMult[slot] : 1;
+    const beforeMult = curEff > 0 ? skillLevelGrowthMultiplierV4(curEff) * crossBefore : 0;
+    const afterMult = canAlloc
+      ? skillLevelGrowthMultiplierV4(Math.min(V4_POINT_BUDGET.maxEffectiveSkillLevel, curEff + 1)) * crossBefore
+      : beforeMult;
     return {
       targetKey: `primary:${slot}`,
       labelZh: slotLabels[slot],
@@ -173,6 +201,21 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
   });
 }
 
+function measureResonanceHeadlinePctV44(build: CharacterBuildSpecV4): number {
+  const p = evaluateSecondaryResonanceAndTransmuteV4(build);
+  const maxElem = Math.max(...p.resonanceIncByElement);
+  const maxMult = Math.max(
+    p.resonanceFieldPulseMult - 1,
+    p.resonanceAilmentMult - 1,
+    p.resonanceDetonateMult - 1,
+    p.resonanceCorpseBlastMult - 1,
+    p.resonanceThornsMult - 1,
+    p.resonanceUnitDamageMult - 1,
+  );
+  const defSum = p.resonanceMaxLifePct + p.resonanceArmorPct + p.resonanceBlockBonus + p.resonanceDodgeBonus + p.resonancePhysDrBonus + p.resonanceManaShieldBonus;
+  return (p.resonanceIncDamage + Math.max(maxElem, maxMult, defSum)) * 100;
+}
+
 function computeSecondaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: SoftSkillBonusesV4): PlusOneMarginalRowViewV4[] {
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
   const secUsed = build.secondaryPoints.r + build.secondaryPoints.t + build.secondaryPoints.inh + build.secondaryPoints.k;
@@ -180,8 +223,10 @@ function computeSecondaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: S
   const sp = build.secondaryPoints;
   const pools = evaluateSkillPoolsV4(build, softSkills);
 
-  const rBefore = pools.effectiveSecondaryColumns.r * 2.5;
-  const rAfter = canSec && sp.r < 15 ? (pools.effectiveSecondaryColumns.r + 1) * 2.5 : rBefore;
+  const rBefore = sp.r > 0 ? measureResonanceHeadlinePctV44(build) : 0;
+  const rAfter = canSec && sp.r < 15
+    ? measureResonanceHeadlinePctV44({ ...build, secondaryPoints: { ...sp, r: sp.r + 1 } })
+    : rBefore;
   const tBefore = (Math.min(15, sp.t) / 15) * 60;
   const tAfter = canSec && sp.t < 15 ? (Math.min(15, sp.t + 1) / 15) * 60 : tBefore;
   const curEffInh = sp.inh > 0 ? pools.effectiveInheritanceLevel : 0;
@@ -196,7 +241,7 @@ function computeSecondaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: S
   return [
     {
       targetKey: 'secondary:r', labelZh: '副系共鸣 r (+1 硬点)', currentPoints: sp.r,
-      canAllocateNext: canSec && sp.r < 15, metricNameZh: '共鸣增益估值(%)',
+      canAllocateNext: canSec && sp.r < 15, metricNameZh: '共鸣核心增益(%)',
       beforeValue: Number(rBefore.toFixed(2)), afterValue: Number(rAfter.toFixed(2)), deltaValue: Number((rAfter - rBefore).toFixed(2)),
     },
     {
@@ -229,8 +274,11 @@ export function evaluateV4BuildPreviewPanel(params: {
   const slot = params.previewSlot ?? 'P';
   const build = params.compileInput.build;
   const softSkills = params.compileInput.softSkills;
+  const resolvedSlot = compiled.resolvedSlots?.[slot];
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === build.primaryMasteryId);
-  const activeBaseKind: BaseKindV4 = pm ? pm.slots[slot].components[0].baseKind : 'W';
+  const activeBaseKind: BaseKindV4 = resolvedSlot
+    ? resolvedSlot.skill.components[0].baseKind
+    : (pm ? pm.slots[slot].components[0].baseKind : 'W');
 
   const priRefund = build.primaryPoints.P + build.primaryPoints.Q + build.primaryPoints.T + build.primaryPoints.U;
   const secRefund = build.secondaryPoints.r + build.secondaryPoints.t + build.secondaryPoints.inh + build.secondaryPoints.k;

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.3 · 3-Tier Concurrent Gate Orchestrator (`scripts/v43/run_gates_v43.mjs`)
+ * PerpetualDusk V4.3 & V4.4 · 3-Tier Concurrent Gate Orchestrator (`scripts/v43/run_gates_v43.mjs`)
  * Tiers:
  *   - L1 `npm run verify:fast` (supports `-- --shard=01..12`): hygiene + parallel (tsc --noEmit || targeted memory tests) (<= 15s)
- *   - L2 `npm run verify:core`: L1 + multi-core worker pool running all deterministic V4/V4.1/V4.2/V4.3 Node suites (0 tracked-file writes)
+ *   - L2 `npm run verify:core`: L1 + multi-core worker pool running all deterministic V4/V4.1/V4.2/V4.3/V4.4 Node suites (0 tracked-file writes)
  *   - L3 `npm run verify:release` (supports `-- --no-browser` & `-- --write-reports`):
  *       Stage A (single dual build + dist SHA-256 snapshot) -> Stage B (L2 pool) -> Stage C (statistical & economy pool)
  *       -> Stage D (shared read-only static HTTP server serial Chromium suites, or honest --no-browser degradation)
@@ -113,13 +113,20 @@ const SHARD_TEST_MAP = Object.freeze({
   '12': ['scripts/v42/test_v42_16_release_candidate.mjs', 'scripts/v43/test_v43_01_hygiene_and_gates.mjs'],
 });
 
-function discoverV43Suites() {
-  const dir = path.join(ROOT, 'scripts/v43');
+function discoverSuitesByPrefix(subDir, regex) {
+  const dir = path.join(ROOT, subDir);
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir)
-    .filter((n) => /^test_v43_.*\.mjs$/.test(n))
+    .filter((n) => regex.test(n))
     .sort()
-    .map((n) => `scripts/v43/${n}`);
+    .map((n) => `${subDir}/${n}`);
+}
+
+function discoverV43AndV44Suites() {
+  return [
+    ...discoverSuitesByPrefix('scripts/v43', /^test_v43_.*\.mjs$/),
+    ...discoverSuitesByPrefix('scripts/v44', /^test_v44_.*\.mjs$/),
+  ];
 }
 
 function parseCliOptions(argv) {
@@ -136,9 +143,10 @@ function parseCliOptions(argv) {
 
 function resolveFastSuites(shard) {
   const set = new Set();
+  const dynamicSuites = discoverV43AndV44Suites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    for (const s of discoverV43Suites()) if (s.includes(`test_v43_${shard}_`)) set.add(s);
+    for (const s of dynamicSuites) if (s.includes(`test_v43_${shard}_`) || s.includes(`test_v44_${shard}_`)) set.add(s);
     return [...set];
   }
   let changed = [];
@@ -163,8 +171,9 @@ function resolveFastSuites(shard) {
     }
   }
   set.add('scripts/v43/test_v43_01_hygiene_and_gates.mjs');
+  for (const s of discoverSuitesByPrefix('scripts/v44', /^test_v44_.*\.mjs$/).slice(-2)) set.add(s);
   if (set.size === 1) set.add('scripts/v42/test_v42_p0_baseline.mjs');
-  return [...set].filter((s) => fs.existsSync(path.join(ROOT, s))).slice(0, 4);
+  return [...set].filter((s) => fs.existsSync(path.join(ROOT, s))).slice(0, 5);
 }
 
 function runNodeScriptAsync(scriptRel, args = [], extraEnv = {}) {
@@ -316,13 +325,13 @@ async function executeReleasePipeline(opts, workers) {
 
   console.log(`[Stage B] Running deterministic suites across ${workers} worker(s)...`);
   const heavyFirst = [
-      'scripts/v43/test_v43_00_playtest_fixes.mjs',
-      'scripts/v41/test_v41_m4_release_gate.mjs',
-      'scripts/v41/test_v41_full_ui_integrity.mjs',
-      'scripts/v41/test_v41_live_rescue_regression.mjs',
-    ];
-    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
-    const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
+    'scripts/v43/test_v43_00_playtest_fixes.mjs',
+    'scripts/v41/test_v41_m4_release_gate.mjs',
+    'scripts/v41/test_v41_full_ui_integrity.mjs',
+    'scripts/v41/test_v41_live_rescue_regression.mjs',
+  ];
+  const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43AndV44Suites()];
+  const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
   const stageB = await runPool(coreSuites, workers);
 
   console.log('[Stage C] Running heavy statistical & economy benchmarks...');
@@ -407,7 +416,7 @@ async function main() {
       'scripts/v41/test_v41_full_ui_integrity.mjs',
       'scripts/v41/test_v41_live_rescue_regression.mjs',
     ];
-    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
+    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43AndV44Suites()];
     const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
     console.log(`[V4.3 verify:core] Running tsc --noEmit + ${coreSuites.length} deterministic suites across ${workers} worker(s)...`);
     await runTscNoEmitAsync();

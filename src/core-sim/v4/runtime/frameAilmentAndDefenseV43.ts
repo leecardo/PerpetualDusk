@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.3 · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
- * Hero Avoidance / Defense Reactions, FHR Hard-Control Scaling, Enemy Pressure Attacks & Trigger Queue Drain (Pure Zero-DOM).
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
+ * Hero Avoidance / Defense Reactions (incl. resonanceThornsMult), FHR Hard-Control Scaling, Enemy Pressure Attacks & Trigger Queue Drain.
  */
 
 import {
@@ -12,6 +12,7 @@ import {
 } from '../contracts/index.js';
 import { rollChanceV4 } from '../foundation/rng.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
@@ -181,7 +182,13 @@ export function resolveDefenseReactionV4(
   if (event !== 'on_parry') resolveGearDefenseEventV41(w, enemy, event);
   if (event === 'on_block' && w.build.primaryMasteryId === '5B') {
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
-    const counter = applySecondaryDamageV4(w, enemy, Math.round(24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06), 'phys');
+    const thornsMult = evaluateWorldSecondaryPassivesV43(w).resonanceThornsMult;
+    const counter = applySecondaryDamageV4(
+      w,
+      enemy,
+      Math.round((24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06) * thornsMult),
+      'phys',
+    );
     const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
     w.hero.life += heal;
     events.push({

@@ -1,19 +1,24 @@
 /**
- * PerpetualDusk V4 · Read-Only Tri-State Build Compiler (illegal | incomplete | runnable)
- * Zero RNG draws, zero storage writes; emits conflict remediation, 3-stage conversion preview,
- * single-hop transmutation summary, wasted investment warnings, and +1 point diff preview.
+ * PerpetualDusk V4.4 (`v4.4.0.1`) · Read-Only Tri-State Build Compiler (illegal | incomplete | runnable)
+ * Zero RNG draws, zero storage writes; auto-merges `activeSlotReplacements` (`2A` sacrifice) + active `replacesSlot: 'T'`
+ * inheritance specs so simultaneous activation strictly emits `SLOT_REPLACEMENT_CONFLICT` (`illegal`, `S09`).
  */
 
 import type {
   BuildReadinessV4,
   CharacterBuildSpecV4,
   ConversionEdgeSpecV4,
+  MasteryDefinitionV4,
   PrimarySlotIdV4,
   SlotReplacementSpecV4,
   StaticRegistryBundleV4,
 } from '../contracts/index.js';
 import { expandStage3ChannelEdgesV43, validateBuildSpecV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import {
+  getInheritedTSlotReplacementSpecV44,
+  resolveActiveInheritedTSlotMetaV44,
+} from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { buildPermStatSnapshotV43 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4, type FourAttributesV4 } from '../progression/attributesAndCommand.js';
 import { computeSkillPointBudgetsV4 } from '../progression/pointSchedule.js';
@@ -64,6 +69,27 @@ export interface CompileBuildInputV4 {
   readonly commandPerm?: number;
   readonly hasCompanionOrMercenaryConfigured?: boolean;
   readonly registry?: StaticRegistryBundleV4;
+}
+
+function collectMergedSlotReplacementsV44(
+  pm: MasteryDefinitionV4 | undefined,
+  build: CharacterBuildSpecV4,
+  explicit: readonly SlotReplacementSpecV4[] | undefined,
+): SlotReplacementSpecV4[] {
+  const merged: SlotReplacementSpecV4[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (spec: SlotReplacementSpecV4 | undefined) => {
+    if (!spec || seen.has(spec.replacementId)) return;
+    seen.add(spec.replacementId);
+    merged.push(spec);
+  };
+  for (const r of explicit ?? []) pushUnique(r);
+  const activeIds = build.activeSlotReplacements ?? [];
+  for (const opt of pm?.optionalSlotReplacements ?? []) {
+    if (activeIds.includes(opt.replacementId)) pushUnique(opt);
+  }
+  pushUnique(getInheritedTSlotReplacementSpecV44(resolveActiveInheritedTSlotMetaV44(build)?.choiceId));
+  return merged;
 }
 
 function collectBudgetAndSchemaDiagnostics(
@@ -245,31 +271,22 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
     allowDualCrossbows: build.primaryMasteryId === '7A',
     allowUnarmedMainWithShield: build.primaryMasteryId === '5B',
   };
-  const loadout: EquipmentLoadoutV4 = rawLoadout.primaryClassId
-    ? rawLoadout
-    : { ...rawLoadout, primaryClassId: build.primaryClassId };
+  const loadout = rawLoadout.primaryClassId ? rawLoadout : { ...rawLoadout, primaryClassId: build.primaryClassId };
 
   collectBudgetAndSchemaDiagnostics(build, registry, diagnostics);
-
   const permGear = deriveBuildPermGear(loadout, input.permGear);
-  const derivedAttrs = deriveAttributesAndPoolsV4({
-    level: build.level,
-    allocated: build.allocatedAttributes,
-    permGear,
-  });
+  const derivedAttrs = deriveAttributesAndPoolsV4({ level: build.level, allocated: build.allocatedAttributes, permGear });
 
   for (const eqIssue of validateLoadoutOccupancyV4(loadout, build.level, derivedAttrs.perm)) {
     diagnostics.push({ severity: eqIssue.severity, slotOrField: eqIssue.slot, code: eqIssue.code, remediation: eqIssue.remediation });
   }
-
   const hasDualWield = Boolean(loadout.mainHand?.slotKind === 'weapon' && loadout.offHand?.slotKind === 'weapon');
-  const enchRes = resolvePrimaryEnchantmentsV4(input.requestedEnchantments ?? [], hasDualWield);
-  for (const c of enchRes.conflicts) {
+  for (const c of resolvePrimaryEnchantmentsV4(input.requestedEnchantments ?? [], hasDualWield).conflicts) {
     diagnostics.push({ severity: 'illegal', slotOrField: `enchantment.${c.hand}`, code: 'PRIMARY_ENCHANT_CONFLICT', remediation: c.remediation });
   }
 
   const pm = registry.primaryMasteries.find((m) => m.masteryId === build.primaryMasteryId);
-  const slotRes = pm ? resolveSlotReplacementsV4(pm, input.requestedReplacements ?? [], build) : null;
+  const slotRes = pm ? resolveSlotReplacementsV4(pm, collectMergedSlotReplacementsV44(pm, build, input.requestedReplacements), build) : null;
   if (slotRes && !slotRes.ok) {
     for (const c of slotRes.conflicts) {
       diagnostics.push({ severity: 'illegal', slotOrField: `slots.${c.slot}`, code: 'SLOT_REPLACEMENT_CONFLICT', remediation: c.remediationHint });
@@ -279,35 +296,25 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
   const commandModel = deriveCommandModelV4({ commandPerm: input.commandPerm ?? 0 });
   const permArmor = Math.max(input.liveArmor ?? 0, 360 + Math.max(0, build.level - 1) * 14);
   const permRecord = buildPermStatSnapshotV43(build, commandModel.commandPerm, permArmor, {
-    permGear,
-    fcr: input.fcr,
-    ias: input.ias,
-    deploySpeed: input.deploySpeed,
-    weaponMass: loadout.mainHand?.basePhys,
+    permGear, fcr: input.fcr, ias: input.ias, deploySpeed: input.deploySpeed, weaponMass: loadout.mainHand?.basePhys,
   });
   const { transmutationSummary, stage3Edges } = collectSecondaryTransmuteAndInh(input, registry, permRecord, diagnostics);
 
   const pools = evaluateSkillPoolsV4(build, input.softSkills);
   if (build.secondaryPoints.k > 0 && !pools.keystoneActive) {
     diagnostics.push({
-      severity: 'warning',
-      slotOrField: 'secondaryPoints.k',
-      code: 'KEYSTONE_INACTIVE_BELOW_GATE',
+      severity: 'warning', slotOrField: 'secondaryPoints.k', code: 'KEYSTONE_INACTIVE_BELOW_GATE',
       remediation: '契印已投点但尚未满足激活总门槛（主硬点>=10 且 副硬点>=6 且 k>=1），当前为 0 生效',
     });
   }
 
+  const allConvEdges = [...(input.stage1And2Conversions ?? []), ...stage3Edges];
   const conversionPreviewBySlot = buildSlotConversionPreviews(
-    slotRes?.ok ? slotRes.resolvedSlots : undefined,
-    pools.slotUnlocked,
-    loadout,
-    [...(input.stage1And2Conversions ?? []), ...stage3Edges],
-    diagnostics,
+    slotRes?.ok ? slotRes.resolvedSlots : undefined, pools.slotUnlocked, loadout, allConvEdges, diagnostics,
   );
-
-  const hasIllegal = diagnostics.some((d) => d.severity === 'illegal');
-  const hasIncomplete = diagnostics.some((d) => d.severity === 'incomplete');
-  const readiness: BuildReadinessV4 = hasIllegal ? 'illegal' : hasIncomplete ? 'incomplete' : 'runnable';
+  const readiness: BuildReadinessV4 = diagnostics.some((d) => d.severity === 'illegal')
+    ? 'illegal'
+    : diagnostics.some((d) => d.severity === 'incomplete') ? 'incomplete' : 'runnable';
   const curEffP = pools.effectiveSlotLevels.P;
   const nextPointMarginalGainP = build.primaryPoints.P < 25 && curEffP < 35
     ? skillLevelGrowthMultiplierV4(curEffP + 1) - skillLevelGrowthMultiplierV4(curEffP)
@@ -320,7 +327,7 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
     diagnostics,
     resolvedSlots: slotRes?.resolvedSlots ?? null,
     conversionPreviewBySlot,
-    conversionEdges: [...(input.stage1And2Conversions ?? []), ...stage3Edges],
+    conversionEdges: allConvEdges,
     transmutationSummary,
     summonCap: commandModel.summonCap,
     nextPointMarginalGainP,

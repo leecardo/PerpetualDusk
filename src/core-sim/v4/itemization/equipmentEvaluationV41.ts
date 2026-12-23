@@ -1,14 +1,22 @@
-/** Read-only, build-aware equipment comparison using the shared wear and combat math (effective marginal scoring). */
+/** Read-only, build-aware equipment comparison using shared V4.4 wear, P<->Q synergy, 78 resonances & replaced-T math. */
 import type { BaseKindV4, CharacterBuildSpecV4, EquipmentInstanceV41, HeroEquipSlotV41, Vec6 } from '../contracts/index.js';
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { computeAttackFramesV4, computeCastFramesV4, computeDeployFramesV4 } from '../foundation/breakpoints.js';
 import { evaluateEffectiveClawBodyPhysV43, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
+import {
+  computeReplacedTacticalCooldownFramesV44,
+  INHERITED_T_REPLACEMENT_METAS_V44,
+} from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import {
+  evaluateSecondaryResonanceAndTransmuteV4,
+  type EvaluatedSecondaryPassiveBonusesV4,
+} from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { extractPermGearFromFinalStatsV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/actionBases.js';
 import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
-import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { computeReplacedTacticalSlotModifiersV44, evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import { canClassEquipBaseInHeroSlotV43, shouldSmartUnloadCounterpartHandV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
@@ -59,19 +67,67 @@ function combatEffectSkillRateV43(
   build: CharacterBuildSpecV4,
   skill: { readonly components: readonly { readonly tags: readonly string[]; readonly nativeElement: string }[] },
   snap: CompiledLoadoutSnapshotV41,
+  extraProjSpeedPct = 0,
+  extraAilMagPct = 0,
 ): number {
   const fx = snap.combatEffects;
   const hasProj = skill.components.some((c) => c.tags.includes('projectile')) || build.primaryMasteryId === '7A' || build.primaryMasteryId === '7B';
   const hasPoison = skill.components.some((c) => c.nativeElement === 'poison') || build.primaryMasteryId === '2B' || build.primaryMasteryId === '6A';
   const hasAil = hasPoison || skill.components.some((c) => c.nativeElement === 'fire')
     || build.primaryMasteryId === '4A' || build.primaryMasteryId === '4B' || build.primaryMasteryId === '1B';
-  return (hasProj ? fx.projectileSpeedPct * 0.002 : 0) + (hasAil ? fx.ailmentMagnitudePct * 0.0025 : 0) + (hasPoison ? fx.poisonFasterTickPct * 0.0025 : 0);
+  return (hasProj ? (fx.projectileSpeedPct + extraProjSpeedPct) * 0.002 : 0)
+    + (hasAil ? (fx.ailmentMagnitudePct + extraAilMagPct) * 0.0025 : 0)
+    + (hasPoison ? fx.poisonFasterTickPct * 0.0025 : 0);
+}
+
+function measureLoadoutEffectiveLifeV44(
+  session: V41SessionState,
+  snap: CompiledLoadoutSnapshotV41,
+  passives: EvaluatedSecondaryPassiveBonusesV4,
+  damagePerSecond: number,
+  isSummoner: boolean,
+): number {
+  const penalty = session.difficulty === 'torment' ? 120 : session.difficulty === 'hell' ? 100 : session.difficulty === 'nightmare' ? 40 : 0;
+  const incoming: Vec6 = [40, 14, 14, 14, 14, 4];
+  const maxLife = Math.round(snap.maxLife * (1 + passives.resonanceMaxLifePct));
+  const armor = Math.round(snap.liveArmor * (1 + passives.resonanceArmorPct));
+  const physDr = Math.min(0.50, snap.physDrPct + passives.pressureMitigationBonus);
+  const mitigated = resolveResistancesAndArmorV4({
+    preMitByElement: incoming,
+    attackerLevel: session.build.level,
+    target: {
+      isMonster: false,
+      resistances: [
+        snap.uncappedResistances[0], snap.uncappedResistances[1] - penalty,
+        snap.uncappedResistances[2] - penalty, snap.uncappedResistances[3] - penalty,
+        snap.uncappedResistances[4] - penalty, snap.uncappedResistances[5] - penalty,
+      ],
+      playerMaxResCaps: snap.maxResCaps, armor, physDr,
+      currentLife: maxLife, currentMana: snap.maxMana, currentShield: passives.resonanceShieldBonus,
+    },
+  }).totalMitigatedDamage;
+  const dodge = Math.min(0.6, snap.dodgeChance + passives.resonanceDodgeBonus);
+  const block = Math.min(0.75, (snap.offHandCarrier?.blockChance ?? 0) + passives.resonanceBlockBonus);
+  const avoidance = (1 - dodge) * (1 - Math.min(0.5, snap.weaponParryChance)) * (1 - block);
+  const sustainPool = (snap.lifeOnHit + passives.resonanceLifeOnHitFlat) * 3.2
+    + damagePerSecond * ((snap.lifeLeechPct / 100) * 0.12 + passives.resonanceLeechRateBonus * 0.35)
+    + (isSummoner ? maxLife * (snap.summonLifeInc + passives.unitLifeSurvivalBonus / 100) * 0.2 : 0);
+  const fhrFactor = 1 + Math.min(0.25, snap.globalFhrPct * 0.004);
+  const msRatio = Math.min(0.75, snap.manaShieldRatio + passives.resonanceManaShieldBonus);
+  const pool = maxLife + passives.resonanceShieldBonus + Math.min(maxLife * msRatio, snap.maxMana)
+    + (snap.lifeRegenPerSec + passives.resonanceLifeRegenFlat) * 5 + sustainPool;
+  return pool * fhrFactor * 100 / Math.max(1, mitigated * avoidance);
 }
 
 export function measureLoadoutBenefitV41(session: V41SessionState, snap: CompiledLoadoutSnapshotV41): LoadoutBenefitV41 {
   const build = session.build;
   const isSummoner = build.primaryMasteryId === '2A' || build.primaryMasteryId === '8C';
   const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, build.allocatedAttributes);
+  const permArmor = Math.max(snap.liveArmor, 360 + Math.max(0, build.level - 1) * 14);
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(build, snap.commandPerm, permArmor, {
+    permGear, fcr: snap.globalFcrPct, ias: snap.globalIasPct, deploySpeed: snap.deploySpeedPct,
+    weaponMass: snap.mainHandCarrier?.basePhys,
+  });
   const plan = compileBuildV4({ build, loadout: snap.compilerLoadout, permGear, liveArmor: snap.liveArmor,
     fcr: snap.globalFcrPct, ias: snap.globalIasPct, deploySpeed: snap.deploySpeedPct, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
@@ -80,6 +136,9 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
   const hand = (h: CompiledLoadoutSnapshotV41['mainHandCarrier']) => h?.actionBaseKind === 'W'
     ? { basePhys: h.basePhys, localEd: h.localEd, localFlat: h.localFlat, localIasPct: h.localIasPct,
       localCritChance: 0.05 + h.localCritChance } : undefined;
+  const totalFcr = snap.globalFcrPct + passives.resonanceFcrPct;
+  const totalIas = snap.globalIasPct + passives.resonanceIasPct;
+  const totalDeploy = snap.deploySpeedPct + passives.resonanceDeployPct;
   const actor: ActorSourceContextV4 = {
     level: build.level, mainHand: hand(snap.mainHandCarrier), offHand: hand(snap.offHandCarrier),
     shield: snap.offHandCarrier?.actionBaseKind === 'B' ? { shieldBasePhys: snap.offHandCarrier.basePhys,
@@ -87,70 +146,60 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     boots: snap.bootCarrier ? { bootBasePhys: snap.bootCarrier.baseKickPhys,
       localBootEd: snap.bootCarrier.localBootEd, bootFlat: snap.bootCarrier.localBootFlat } : undefined,
     clawBody: { level: build.level, bodyBaseOverride: evaluateEffectiveClawBodyPhysV43(build.level, snap.clawBodyScale, 0), bodyFlat: snap.clawBodyFlat },
-    globalIasPct: snap.globalIasPct, globalFcrPct: snap.globalFcrPct,
+    globalIasPct: totalIas, globalFcrPct: totalFcr,
   };
   const resistance = session.difficulty === 'normal' ? 8 : session.difficulty === 'nightmare' ? 22 : 45;
   const targetRes: Vec6 = [resistance, resistance, resistance, resistance, resistance, resistance];
   const summonOffMult = (isSummoner || snap.commandPerm > 0)
-    ? 1 + (snap.summonDamageInc + snap.summonIasPct / 100 * 0.65) * (isSummoner ? 1 : 0.35) : 1;
+    ? (isSummoner ? pools.pqCrossSynergyMult.Q : 1) * passives.resonanceUnitDamageMult
+      * (1 + (snap.summonDamageInc + (snap.summonIasPct + passives.resonanceUnitIasPct) / 100 * 0.65) * (isSummoner ? 1 : 0.35))
+    : 1;
+  const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
   let damagePerSecond = 0;
   for (const slot of ['P', 'Q', 'T', 'U'] as const) {
     const resolved = plan.resolvedSlots?.[slot];
     if (!resolved || !pools.slotUnlocked[slot]) continue;
     const skill = resolved.skill;
     if (skill.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) continue;
+    const isInheritedT = slot === 'T' && Boolean(resolved.isReplaced && INHERITED_T_REPLACEMENT_METAS_V44[resolved.replacementId ?? '']);
+    const effLv = isInheritedT ? pools.effectiveInheritanceLevel : pools.effectiveSlotLevels[slot];
+    const slotMult = (slot === 'P' || slot === 'Q')
+      ? pools.pqCrossSynergyMult[slot]
+      : (isInheritedT ? computeReplacedTacticalSlotModifiersV44(build.primaryPoints.T).tacticalHardMult : 1);
     const components = skill.components.map((c) => ({ ...c, nativeSpellElement: c.nativeElement,
-      effectiveSkillLevel: pools.effectiveSlotLevels[slot],
-      addedFlatDamage: c.baseKind === 'S' ? snap.spellAddedFlat : undefined,
-      conversionEdges: plan.conversionEdges,
-    }));
-    const hands: readonly ('main' | 'off')[] = build.primaryMasteryId === '4A' ? ['main', 'off'] : ['main'];
+      routeMultiplier: c.routeMultiplier * slotMult * (1 + passives.resonanceIncDamage),
+      effectiveSkillLevel: effLv, addedFlatDamage: c.baseKind === 'S' ? snap.spellAddedFlat : undefined,
+      conversionEdges: plan.conversionEdges }));
+    const hands: readonly ('main' | 'off')[] = build.primaryMasteryId === '4A' && !isInheritedT ? ['main', 'off'] : ['main'];
     const hit = (crit: boolean) => hands.reduce((sum, activeHand) => sum + (resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor,
       attributes: snap.heroWear.finalPermStats, components: components.map(c => ({ ...c, activeHand })), forceCritRoll: crit,
-      incModifiers: snap.globalIncByElement.map((value, i) => ({ effectId: `element:${i}`, value,
+      incModifiers: snap.globalIncByElement.map((value, i) => ({ effectId: `element:${i}`, value: value + passives.resonanceIncByElement[i],
         elements: [(['phys', 'fire', 'cold', 'light', 'poison', 'magic'] as const)[i]] })),
       sourcePenetration: snap.sourcePenetration, sunderAuthorized: snap.sunderAuthorizedMask,
       target: { isMonster: true, resistances: targetRes, currentLife: 1e12, currentMana: 0, currentShield: 0 },
     }).mitigation?.totalMitigatedDamage ?? 0), 0) / hands.length;
     const kind = (components[0]?.baseKind ?? 'S') as BaseKindV4;
     const action = resolveIsolatedActionBaseV4(kind, actor);
-    const critChance = Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, action.baseCritChance + snap.globalCritChance));
-    const critHit = hit(true) * (1 + snap.globalCritMultiBonus * 0.65);
-    const carrierIas = resolveCarrierIasForBaseKindV43(kind, build, snap, 'avg');
-    const frames = skill.timeDomain === 'construct_deploy'
-      ? computeDeployFramesV4(skill.baseFrames, snap.deploySpeedPct)
-      : kind === 'S'
-        ? computeCastFramesV4(skill.baseFrames, snap.globalFcrPct)
-        : computeAttackFramesV4(skill.baseFrames, carrierIas);
-    const cycle = Math.max(frames, skill.baseCooldownFrames, 1);
-    const manaDemand = skill.manaCost * 25 / cycle;
-    const manaRecover = (snap.manaRegenPerSec + snap.maxMana / 20) * (1 + snap.manaReservationEfficiency * 0.25)
+    const critChance = Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, action.baseCritChance + snap.globalCritChance + passives.resonanceCritChanceBonus));
+    const critHit = hit(true) * (1 + (snap.globalCritMultiBonus + passives.resonanceCritMultiBonus) * 0.65);
+    const carrierIas = resolveCarrierIasForBaseKindV43(kind, build, snap, 'avg') + passives.resonanceIasPct;
+    const frames = skill.timeDomain === 'construct_deploy' ? computeDeployFramesV4(skill.baseFrames, totalDeploy)
+      : kind === 'S' ? computeCastFramesV4(skill.baseFrames, totalFcr) : computeAttackFramesV4(skill.baseFrames, carrierIas);
+    const cdFrames = isInheritedT
+      ? computeReplacedTacticalCooldownFramesV44(skill.baseCooldownFrames, passiveCdr, build.primaryPoints.T)
+      : (skill.baseCooldownFrames > 0 ? Math.max(4, Math.round(skill.baseCooldownFrames * (1 - passiveCdr))) : 0);
+    const cycle = Math.max(frames, cdFrames, 1);
+    const resEff = Math.min(0.60, snap.manaReservationEfficiency + passives.resonanceAuraReserveBonus);
+    const manaRecover = (snap.manaRegenPerSec + passives.resonanceManaRegenFlat + snap.maxMana / 20) * (1 + resEff * 0.25)
       + (kind !== 'S' ? snap.manaLeechPct * 0.45 : 0);
-    const sustain = manaDemand > 0 ? Math.min(1, manaRecover / manaDemand) : 1;
-    const effFcr = Math.min(Math.max(0, snap.globalFcrPct), speedProf.slotFcrCapBySlot[slot]);
-    const effIas = Math.min(Math.max(0, carrierIas), speedProf.slotIasCapBySlot[slot]);
-    const effDep = Math.min(Math.max(0, snap.deploySpeedPct), speedProf.slotDeployCapBySlot[slot]);
-    const subBpRate = 1 + effFcr * 0.002 + effIas * 0.002 + effDep * 0.0025
-      + snap.manaReservationEfficiency * 0.08 + combatEffectSkillRateV43(build, skill, snap);
+    const sustain = skill.manaCost > 0 ? Math.min(1, manaRecover / (skill.manaCost * 25 / cycle)) : 1;
+    const subBpRate = 1 + Math.min(Math.max(0, totalFcr), speedProf.slotFcrCapBySlot[slot]) * 0.002
+      + Math.min(Math.max(0, carrierIas), speedProf.slotIasCapBySlot[slot]) * 0.002
+      + Math.min(Math.max(0, totalDeploy), speedProf.slotDeployCapBySlot[slot]) * 0.0025
+      + resEff * 0.08 + combatEffectSkillRateV43(build, skill, snap, passives.resonanceProjectileSpeedPct, (passives.resonanceAilmentMult - 1) * 100);
     damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * subBpRate * 25 / cycle * sustain;
   }
-  const penalty = session.difficulty === 'torment' ? 120 : session.difficulty === 'hell' ? 100 : session.difficulty === 'nightmare' ? 40 : 0;
-  const incoming: Vec6 = [40, 14, 14, 14, 14, 4];
-  const mitigated = resolveResistancesAndArmorV4({ preMitByElement: incoming, attackerLevel: build.level,
-    target: { isMonster: false, resistances: [snap.uncappedResistances[0], snap.uncappedResistances[1] - penalty,
-      snap.uncappedResistances[2] - penalty, snap.uncappedResistances[3] - penalty,
-      snap.uncappedResistances[4] - penalty, snap.uncappedResistances[5] - penalty],
-      playerMaxResCaps: snap.maxResCaps, armor: snap.liveArmor, physDr: snap.physDrPct,
-      currentLife: snap.maxLife, currentMana: snap.maxMana, currentShield: 0 },
-  }).totalMitigatedDamage;
-  const avoidance = (1 - Math.min(0.6, snap.dodgeChance)) * (1 - Math.min(0.5, snap.weaponParryChance))
-    * (1 - (snap.offHandCarrier?.blockChance ?? 0));
-  const sustainPool = snap.lifeOnHit * 3.2 + damagePerSecond * (snap.lifeLeechPct / 100) * 0.12
-    + (isSummoner ? snap.maxLife * snap.summonLifeInc * 0.2 : 0);
-  const fhrFactor = 1 + Math.min(0.25, snap.globalFhrPct * 0.004);
-  const effectiveLife = (snap.maxLife + Math.min(snap.maxLife * snap.manaShieldRatio, snap.maxMana) + snap.lifeRegenPerSec * 5 + sustainPool)
-    * fhrFactor * 100 / Math.max(1, mitigated * avoidance);
-  return { damagePerSecond, effectiveLife };
+  return { damagePerSecond, effectiveLife: measureLoadoutEffectiveLifeV44(session, snap, passives, damagePerSecond, isSummoner) };
 }
 
 export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {

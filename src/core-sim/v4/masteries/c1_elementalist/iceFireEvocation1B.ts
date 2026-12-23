@@ -22,7 +22,6 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
     if (pools.activeBranch === 'L') {
-      // Alternate real cold (P) and fire (Q) casts
       if (world.hero.lastCastElement !== 'cold' && isReady('P')) {
         return { forcedSlot: 'P', reason: '1b_bipolar_cold_phase_P' };
       }
@@ -45,7 +44,6 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const isPolarizedR = pools.activeBranch === 'R';
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (isPolarizedR) {
-      // Polarized R supports mono-cold shatter (when P/T cold invested > Q fire) or mono-fire ignite
       const preferCold = world.build.primaryPoints.P > world.build.primaryPoints.Q + 2;
       const elem = preferCold ? 'cold' : 'fire';
       return {
@@ -83,24 +81,25 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): void {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     const prismScale = (pools.awakeningUnlocked && target.isEliteOrBoss) ? 1.30 : 1.0;
+    const qSynergy = pools.pqCrossSynergyMult.Q;
     const fireSpellFlat = (world.hero.spellAddedFlat?.[1] ?? 0) * 0.45;
     const coldSpellFlat = (world.hero.spellAddedFlat?.[2] ?? 0) * 0.45;
     if (pools.activeBranch === 'R' && action.slot === 'Q') {
       const isCold = action.nativeElement === 'cold';
       if (isCold) {
-        const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4 + coldSpellFlat) * prismScale * uBoost;
+        const shatterDmg = (28 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 2.4 + coldSpellFlat) * prismScale * uBoost * qSynergy;
         applyConvertedSecondaryDamageV43(world, target, shatterDmg, 'cold', world.hero.sourcePenetration);
       } else {
         target.ailments.push({
           instanceId: `ignite_${world.frame}_${world.nextEventSeq++}`,
           element: 'fire',
-          unamplifiedBasePerSec: (22 + 1.8 * world.build.level + pools.effectiveSlotLevels.Q * 1.6 + fireSpellFlat) * prismScale * uBoost,
+          unamplifiedBasePerSec: (22 + 1.8 * world.build.level + pools.effectiveSlotLevels.Q * 1.6 + fireSpellFlat) * prismScale * uBoost * qSynergy,
           remainingFrames: 100,
           dotMultiplier: 1.35,
         });
       }
     } else if (pools.activeBranch === 'L' && action.slot === 'Q') {
-      const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8 + fireSpellFlat) * prismScale * uBoost;
+      const thermalShock = (26 + 2.0 * world.build.level + pools.effectiveSlotLevels.Q * 1.8 + fireSpellFlat) * prismScale * uBoost * qSynergy;
       applyConvertedSecondaryDamageV43(world, target, thermalShock, 'fire', world.hero.sourcePenetration);
       events.push({
         frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId,

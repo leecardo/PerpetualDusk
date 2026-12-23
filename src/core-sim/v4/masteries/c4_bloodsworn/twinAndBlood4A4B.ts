@@ -11,6 +11,7 @@ import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export function computeMerged4AParryChanceV43(world: SimBattleWorldV4, effT: number): number {
@@ -157,17 +158,19 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       target.ailments.push({
         instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
         element: 'phys',
-        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat) * (1 + pools.effectiveSlotLevels.U * 0.025),
+        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat)
+          * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.P,
         remainingFrames: 125,
         dotMultiplier: 1.25,
       });
     } else if (action.slot === 'Q' && action.tags.includes('life_paid_ok')) {
       const eff = pools.awakeningUnlocked ? 0.95 : 0.75;
+      const detMult = pools.pqCrossSynergyMult.Q * evaluateWorldSecondaryPassivesV43(world).resonanceDetonateMult;
       const nextAils = [];
       for (const ail of target.ailments) {
         if (ail.element === 'phys') {
           const rend = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.6, extractionEfficiency: eff, consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03 });
-          applySecondaryDamageV4(world, target, rend.directConsumptionDamage, 'phys', world.hero.sourcePenetration);
+          applySecondaryDamageV4(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration);
           if (rend.nextInstance) nextAils.push(rend.nextInstance);
         } else {
           nextAils.push(ail);

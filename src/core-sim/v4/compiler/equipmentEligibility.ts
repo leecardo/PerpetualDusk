@@ -168,7 +168,7 @@ export function checkActionBaseLoadoutReadyV4(
   actionTags: readonly string[],
   loadout: EquipmentLoadoutV4,
 ): EquipmentIssueV4 | null {
-  if (requiredBase === 'S') return null;
+  if (requiredBase === 'S' || actionTags.includes('inherited_tactic')) return null;
   if (requiredBase === 'B') {
     if (loadout.offHand?.category !== 'shield') {
       return { severity: 'incomplete', slot: 'offHand', code: 'MISSING_SHIELD_FOR_B', remediation: '盾击动作 B 需要副手佩戴真实盾牌（可通过普通第一章 N-ACQ-SHIELD-BASE 取得）' };
@@ -187,7 +187,6 @@ export function checkActionBaseLoadoutReadyV4(
     }
     return null;
   }
-  // Base 'W'
   if (!loadout.mainHand) {
     return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_WEAPON_FOR_W', remediation: '武器动作 W 需要装备主手合法武器底材' };
   }

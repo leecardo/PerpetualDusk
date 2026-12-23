@@ -132,8 +132,8 @@ test('C05 instant mine detonation keeps the kernel blast exactly once', () => {
   assert.equal(w.activeAction.slot, 'Q');
   const loss = 100000 - c.enemies[0].hp;
   const blast = w.terminationsLog.at(-1).lossyDetonationDamage;
-  const level = mod.evaluateSkillPoolsV4(w.build, w.hero.softSkills).effectiveSlotLevels.Q;
-  const expected = blast * (1 + level * 0.04) * (1 - w.enemies[0].resistances[1] / 100);
+  const pools = mod.evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const expected = blast * (1 + pools.effectiveSlotLevels.Q * 0.04) * pools.pqCrossSynergyMult.Q * (1 - w.enemies[0].resistances[1] / 100);
   assert.ok(blast > 0 && Math.abs(loss - expected) < 1e-6, `blast after fire resistance: ${loss} vs ${expected}`);
   assert.equal(c.enemies[1].hp, 100000);
   assert.ok(Math.abs(loss - c.recentDmgWindow.at(-1).heroDmg) < 1e-6);
