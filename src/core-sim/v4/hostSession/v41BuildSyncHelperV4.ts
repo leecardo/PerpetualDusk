@@ -105,7 +105,7 @@ export function inspectHostAllocationV4(sl: any) {
     if (!def?.inheritanceChoices.some(x => x.choiceId === inheritanceChoiceId)) errors.push('传承不匹配');
     if ((t || b.secChannelId) && !channels.some(x => x.channelId === first)) errors.push('转化通道无效');
     if (b.secChannel2 || split !== 0) {
-      if (!Number.isInteger(split) || t < 10 || split < 1 || split >= t || first === b.secChannel2 || !channels.some(x => x.channelId === b.secChannel2)) errors.push('双通道需10转化硬点、不同通道且各至少1点');
+      if (!Number.isInteger(split) || t < 10 || split < 0 || split > t || (split > 0 && !b.secChannel2) || first === b.secChannel2 || (b.secChannel2 && !channels.some(x => x.channelId === b.secChannel2))) errors.push('双通道需10转化硬点、不同通道且点数和不超转化硬点');
     }
   }
   if (b.singleWolf && (pri?.num !== '7' || !sm || sm.classId !== 'c8_druid' || k < 5 || spentPrimary < 10 || spentSecondary < 6)) errors.push('独狼需要游侠兼修德鲁伊，主10、副6、基石5硬点');
@@ -116,7 +116,7 @@ export function inspectHostAllocationV4(sl: any) {
     ...(sm ? {kind:'dual_class',secondaryClassId:sm.classId,secondaryMasteryId:sm.masteryId} : {kind:'class_expertise',keystoneAdaptationId:adaptation?.adaptationId}),
     resonanceChoiceId, inheritanceChoiceId,
     ...(b.singleWolf ? {enableSingleWolfPath:true} : {}),
-    transmutationChannels: t ? [{channelId:first,points:t-split},...(split ? [{channelId:b.secChannel2,points:split}] : [])] : [],
+    transmutationChannels: t ? [{channelId:first,points:t-split},...(b.secChannel2 && t >= 10 ? [{channelId:b.secChannel2,points:split}] : [])] : [],
   };
   return {budget,errors,spentPrimary,spentSecondary,spentStat,primaryPoints,secondaryPoints,allocatedAttributes,secondary,replacement};
 }

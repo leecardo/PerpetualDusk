@@ -169,7 +169,7 @@ function collectSecondaryTransmuteAndInh(
       });
       continue;
     }
-    if (ch.kind === 'attribute_transmute') {
+    if (ch.kind === 'attribute_transmute' && alloc.points > 0) {
       activeReqs.push({ channel: ch, allocatedPoints: alloc.points });
     } else if (ch.kind === 'stage3_conversion' && alloc.points > 0) {
       stage3Edges.push(...expandStage3ChannelEdgesV43(ch, alloc.points));

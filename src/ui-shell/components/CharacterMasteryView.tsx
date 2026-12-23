@@ -7,14 +7,14 @@ export interface CharacterMasteryViewProps {
 }
 
 /**
- * 13 · 角色栏重构 (`docs/13_CHARACTER_REFACTOR.md` + `docs/v3/UI.md`, `13:C01–C15`)
- * 一个统一角色页头、一条四页导航（角色概览 / 专精技能 / 战斗详情 / 自动战术）、一个可见内容区（桌面与手机共用 DOM，无重复 ID）。
+ * V4.4-M02 (`v4.4.0.2`) · 角色与专精界面产品化重构
+ * 一个统一角色页头、一条四页导航（角色概览 / 专精技能 / 战斗详情 / 自动战术）、一个可见内容区（桌面与手机共用同一棵 DOM 树，静态 ID 零重复）。
  */
 export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
   return (
     <Fragment>
       <section id="view-character" className="hidden space-y-4 text-[#C8BBA5]">
-        {/* §2 统一页头与四页导航 */}
+        {/* 统一页头与四页导航 */}
         <header className="d2-card bg-[#151310] border border-[#59462F] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
@@ -35,7 +35,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
               </div>
             </div>
 
-            {/* 点数快捷直达与「更多」管理入口（洗点归配点菜单，不与归隐相邻） */}
             <div className="flex flex-wrap items-center gap-2 text-xs mono-num relative">
               <span id="charUnspentSummaryBadge" className="sr-only">
                 未分配: 0 属性 / 0 技能
@@ -98,10 +97,8 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             </div>
           </div>
 
-          {/* 单条细经验进度条（3–5px，满级显示「已满级」） */}
           <div id="charSheetXpProgressCard" className="text-[11px] mono-num text-[#9C907E] space-y-1"></div>
 
-          {/* 四页统一导航（桌面与窄屏共用同一套按钮与 aria-selected，支持方向键/Home/End） */}
           <nav
             id="mobCharSubTabBar"
             role="tablist"
@@ -151,16 +148,21 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           </nav>
         </header>
 
-        {/* ==================== 1. 角色概览与配点 (`overview`, 桌面 38:62 单外框) ==================== */}
+        {/* ==================== 1. 角色概览 (`overview`) ==================== */}
         <div
           id="charPaneOverview"
           role="tabpanel"
           data-char-pane="overview"
           data-mob-char-pane="stats"
-          className="d2-card bg-[#151310] border border-[#59462F] p-4"
+          className="d2-card bg-[#151310] border border-[#59462F] p-4 space-y-4"
         >
+          {/* V4.4-M02 §5.3.1 当前生效专精构筑卡 & §5.3.2 七项静态确定性短板诊断 */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start border-b border-[#332C23] pb-4">
+            <div id="charActiveMasteryBuildCard" className="lg:col-span-6 space-y-2 text-xs"></div>
+            <div id="charStaticDiagnosticsPanel" className="lg:col-span-6 space-y-2 text-xs"></div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* 左 38%（5/12）：像素全身像与神装异象 */}
             <div id="charHero8BitShrineCard" className="lg:col-span-5 space-y-3">
               <div className="flex items-center justify-between border-b border-[#332C23] pb-1.5">
                 <span className="gothic-title text-sm font-bold text-[#E9D8B7]">先驱全身像与神装异象</span>
@@ -185,7 +187,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
               </div>
             </div>
 
-            {/* 右 62%（7/12）：四维属性表 + 推荐配点/洗点确认菜单 + 核心生存四抗摘要 */}
             <div className="lg:col-span-7 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-2">
                 <span className="gothic-title text-sm font-bold text-[#E9D8B7]">基础属性与配点</span>
@@ -242,7 +243,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
                 </div>
               </div>
 
-              {/* 配点/洗点预览确认面板（选择后先看增量与消耗，确认才写入） */}
               <div
                 id="charAllocPreviewConfirmBanner"
                 className="hidden p-3 bg-[#1B1814] border border-[#D6AC61] text-xs space-y-2"
@@ -253,7 +253,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           </div>
         </div>
 
-        {/* ==================== 2. 专精技能 (`skills`, 主副同位切换 + 路线独立锁定保护) ==================== */}
+        {/* ==================== 2. 专精技能 (`skills` · V4.4-M02 双页签与四合一能力卡) ==================== */}
         <div
           id="charPaneSkills"
           role="tabpanel"
@@ -261,50 +261,127 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           data-mob-char-pane="skills"
           className="hidden d2-card bg-[#151310] border border-[#59462F] p-4 space-y-3.5"
         >
+          {/* V4.4-M02 §3.1 页头构筑栏（主专精/副路线模式/65与35预算/渐进解锁预告） */}
+          <div id="v44MasteryBuildHeaderBar" className="space-y-2 border-b border-[#332C23] pb-2.5 text-xs"></div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-2">
             <div id="charMasteryTreeSwitchBar" className="inline-flex items-center gap-1.5">
               <button
                 type="button"
                 data-char-tree-toggle="primary"
-                className="min-h-[40px] px-3.5 py-1.5 ruin-btn-ember text-xs font-semibold"
+                className="min-h-[40px] px-3.5 py-1.5 ruin-btn-ember text-sm font-semibold"
               >
-                <span id="priTreeHeaderTitle">主专精</span>
+                <span>[主专精技能]</span>{' '}
+                <span id="priTreeHeaderTitle" className="text-xs font-normal text-[#E9D8B7]">主专精</span>
               </button>
               <button
                 type="button"
                 data-char-tree-toggle="secondary"
-                className="min-h-[40px] px-3.5 py-1.5 ruin-btn text-xs font-semibold"
+                className="min-h-[40px] px-3.5 py-1.5 ruin-btn text-sm font-semibold"
               >
-                <span id="secTreeHeaderTitle">副专精</span>{' '}
-                <span id="secInvestedCountBadge" className="mono-num text-[11px] text-[#D6AC61]">
-                  0/24
+                <span>[副专精能力]</span>{' '}
+                <span id="secTreeHeaderTitle" className="sr-only">副专精</span>
+                <span id="secInvestedCountBadge" className="mono-num text-xs text-[#D6AC61]">
+                  0/35
                 </span>
               </button>
             </div>
-            <span className="text-xs text-[#9C907E]">主、副专精分别锁定。投入第一点后，换路线需要洗点。装备增加的等级不计入解锁条件。</span>
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                id="btnV44ToggleRouteDrawer"
+                type="button"
+                data-v44-toggle-route-drawer="1"
+                className="min-h-[36px] px-2.5 py-1 ruin-btn text-xs text-[#D6AC61]"
+              >
+                流派路线与城镇洗点 ▾
+              </button>
+            </div>
           </div>
 
-          {/* 主专精面板 */}
-          <div id="charPrimaryTreeContainer" className="space-y-3">
+          {/* 低频流派/副职业路线切换与洗点抽屉（保持单 DOM 树内原有容器 ID 零破坏） */}
+          <div id="v44MasteryRouteManageDrawer" className="hidden p-3 bg-[#110F0C] border border-[#3B3022] space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2B2319] pb-1.5">
+              <span className="font-semibold text-[#E9D8B7]">更换主修流派 / 切换副专精路线（0 点自由改选，已投点需城镇洗点）</span>
+              <button
+                id="btnV44DrawerTownRespec"
+                type="button"
+                data-v44-quick-town-respec="1"
+                className="min-h-[34px] px-2.5 py-1 ruin-btn-ember text-xs font-semibold"
+              >
+                城镇重置配点
+              </button>
+            </div>
             <div id="priDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-            <div id="priBranchSwitchBar"></div>
-            <button id="btnPrimarySkillWiki" type="button" data-goto-codex-tab="build_master_guide" className="ruin-btn p-2 text-xs">圣典：技能逐级数值与分支说明</button>
-            <div id="primarySkillTreeGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div id="secModeSwitchBar"></div>
+            <div id="secDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
           </div>
 
-          {/* 副专精面板（同位切换，不上下堆叠两棵树） */}
+          {/* [主专精技能] 页签 */}
+          <div id="charPrimaryTreeContainer" className="space-y-3">
+            <div id="priBranchSwitchBar"></div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span id="v44PrimaryLoopFormulaLine" className="text-xs text-[#D8C7AB]"></span>
+              <button
+                id="btnPrimarySkillWiki"
+                type="button"
+                data-goto-codex-tab="build_master_guide"
+                className="ruin-btn px-2.5 py-1.5 text-xs"
+              >
+                圣典：技能逐级数值与分支说明
+              </button>
+            </div>
+            <div id="primarySkillTreeGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          {/* [副专精能力] 页签（四合一能力卡） */}
           <div id="charSecondaryTreeContainer" className="hidden space-y-3">
-            <div id="secModeSwitchBar"></div>
-            <p id="secKeystoneAwakenHint" className="text-xs text-[#9C907E]">
-              选择副专精后，可查看基石解锁进度。
-            </p>
-            <div id="secDoctrineSwitchBar" className="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-            <div id="secManifestStatusCard" className="p-2.5 bg-[#1B1814] border border-[#332C23] text-xs"></div>
-            <div id="secondarySkillTreeGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <p id="secKeystoneAwakenHint" className="text-xs text-[#C8BBA5]"></p>
+            <div id="secManifestStatusCard" className="p-2.5 bg-[#181511] border border-[#332C23] text-xs"></div>
+            <div id="secondarySkillTreeGrid" className="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+          </div>
+
+          {/* V4.4-M02 §3.3 副专精能力切换前后得失对比弹窗（保留已投点数免洗点切换） */}
+          <div
+            id="v44SecSwitchDiffModal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="副专精能力切换前后对比"
+            className="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3"
+          >
+            <div className="w-full max-w-xl bg-[#151310] border border-[#D6AC61] p-4 shadow-2xl space-y-3 text-sm">
+              <div className="flex items-center justify-between border-b border-[#332C23] pb-2">
+                <h3 id="v44SecSwitchDiffTitle" className="gothic-title text-base font-bold text-[#E9D8B7]">
+                  更换副专精能力（保留已投点数）
+                </h3>
+                <button
+                  id="btnV44CloseSecSwitchDiff"
+                  type="button"
+                  data-v44-close-sec-diff="1"
+                  className="px-2.5 py-1 ruin-btn text-xs"
+                >
+                  关闭
+                </button>
+              </div>
+              <div id="v44SecSwitchCandidateList" className="space-y-1.5 max-h-56 overflow-y-auto"></div>
+              <div id="v44SecSwitchBeforeAfterBox" className="p-3 bg-[#0E0C0A] border border-[#3A2F22] space-y-2 text-xs"></div>
+              <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#332C23]">
+                <button type="button" data-v44-close-sec-diff="1" className="min-h-[38px] px-3 py-1.5 ruin-btn text-xs">
+                  取消
+                </button>
+                <button
+                  id="btnV44ConfirmSecSwitchDiff"
+                  type="button"
+                  data-v44-confirm-sec-diff="1"
+                  className="min-h-[38px] px-3.5 py-1.5 ruin-btn-ember text-xs font-bold"
+                >
+                  确认切换（保留已投点数）
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* ==================== 3. 战斗详情 (`details`, 五组对齐数值表 + V3 六行转换缺口与实测/估算分栏) ==================== */}
+        {/* ==================== 3. 战斗详情 (`details` · 六组可展开属性来源树) ==================== */}
         <div
           id="charPaneDetails"
           role="tabpanel"
@@ -314,7 +391,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         >
           <div id="charBreakpointAscensionBanner" className="hidden p-2.5 bg-[#1B1814] border border-[#D6AC61]/60 text-xs mono-num"></div>
           <div className="flex items-center justify-between border-b border-[#332C23] pb-2">
-            <span className="gothic-title text-sm font-bold text-[#E9D8B7]">战斗详情 · 伤害、防御、抗性与速度</span>
+            <span className="gothic-title text-sm font-bold text-[#E9D8B7]">战斗详情 · 六组属性来源树与档位面板</span>
             <button
               id="btnCharJumpCodexConversionGap"
               type="button"
@@ -323,10 +400,12 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
               去圣典了解战斗属性 →
             </button>
           </div>
+          {/* V4.4-M02 §5.3.3 六组可展开属性来源树 */}
+          <div id="charSixGroupSourceTree" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs"></div>
           <div id="charDerivedMetricsGrid" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs mono-num"></div>
           <details className="rounded bg-[#110E0B] border border-[#332C23] text-xs">
             <summary className="cursor-pointer select-none px-3 py-2 font-semibold text-[#C8B79B] hover:text-amber-200">
-              查看伤害转化和加点收益
+              查看三阶段伤害转化实算台账与 +1 点边际收益
             </summary>
             <div className="p-2 border-t border-[#2A231B]">
               <V4BuildTelemetryPanel />
@@ -375,7 +454,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             </div>
           </div>
 
-          {/* 实时优先级规则摘要 */}
           <p
             id="gambitActivePostureReadout"
             className="text-xs text-[#C8BBA5] mono-num bg-[#1B1814] border border-[#332C23] px-3 py-2"
@@ -383,25 +461,23 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
             选择一种战术，决定自动战斗时优先清怪、攻击首领还是保护自己。
           </p>
 
-          {/* 第五主动跨职技能槽 */}
           <div id="gambitFifthSlotCard" className="p-3 bg-[#1B1814] border border-[#59462F] text-xs space-y-1.5"></div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
-              <div className="font-bold text-amber-200">⚡ 速刷清场（推荐普通/日常割草）</div>
+              <div className="font-bold text-amber-200">速刷清场（推荐普通/日常割草）</div>
               <div className="text-[#9C907E]">更早使用范围攻击清怪，较晚喝药。</div>
             </div>
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
-              <div className="font-bold text-[#E9D8B7]">⚖ 均衡推进（开荒默认免操心）</div>
+              <div className="font-bold text-[#E9D8B7]">均衡推进（开荒默认免操心）</div>
               <div className="text-[#9C907E]">兼顾防护和攻击，先积攒力量，再释放主攻技能。</div>
             </div>
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
-              <div className="font-bold text-emerald-300">🛡 稳健保命（推荐首领攻坚/专家模式）</div>
+              <div className="font-bold text-emerald-300">稳健保命（推荐首领攻坚/专家模式）</div>
               <div className="text-[#9C907E]">优先维持护盾和减伤，更早喝药，降低阵亡风险。</div>
             </div>
           </div>
 
-          {/* 进阶构筑多方案槽与流派分享码（普通开荒默认折叠减负，噩梦后期按需展开） */}
           <details
             id="charV3PresetsAndShareBox"
             className="p-3 bg-[#1B1814] border border-[#332C23] text-xs space-y-2.5 rounded"
@@ -415,18 +491,10 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
               <div id="charV3PerturbAndGoalRow" className="p-2 bg-[#13110E] border border-[#2C251D] text-[11px] space-y-1"></div>
               <div className="space-y-1.5 pt-1 border-t border-[#2C251D]">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    id="btnCharExportPd31"
-                    type="button"
-                    className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold"
-                  >
+                  <button id="btnCharExportPd31" type="button" className="ruin-btn-ember px-2.5 py-1 text-[11px] font-semibold">
                     导出当前流派分享码
                   </button>
-                  <button
-                    id="btnCharImportPd31"
-                    type="button"
-                    className="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-emerald-200 border-emerald-800/70"
-                  >
+                  <button id="btnCharImportPd31" type="button" className="ruin-btn px-2.5 py-1 text-[11px] font-semibold text-emerald-200 border-emerald-800/70">
                     导入流派目标参考
                   </button>
                 </div>

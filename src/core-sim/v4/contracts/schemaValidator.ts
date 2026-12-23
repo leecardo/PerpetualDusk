@@ -349,7 +349,7 @@ export function validateBuildSpecV4(
   if (sec.inheritanceChoiceId && !def?.inheritanceChoices.some(c=>c.choiceId===sec.inheritanceChoiceId)) invalid('inheritanceChoiceId','传承不匹配');
   const ids = new Set<string>();
   for (const {channelId,points} of sec.transmutationChannels) {
-    if (!Number.isInteger(points) || points <= 0 || ids.has(channelId) || !def?.transmutationChannels.some(c=>c.channelId===channelId)) invalid('transmutationChannels','转化通道或点数无效');
+    if (!Number.isInteger(points) || points < 0 || ids.has(channelId) || !def?.transmutationChannels.some(c=>c.channelId===channelId)) invalid('transmutationChannels','转化通道或点数无效');
     ids.add(channelId);
   }
   if (build.secondary.transmutationChannels.length > 2) {

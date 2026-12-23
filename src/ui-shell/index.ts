@@ -343,3 +343,6 @@ export async function bootPerpetualDuskBrowserApp(
   }
   return snap;
 }
+
+export * from './controllers/v44CharacterDiagnosticsUi';
+export * from './controllers/v44MasteryCardsUi';

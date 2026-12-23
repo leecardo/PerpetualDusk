@@ -14,6 +14,16 @@ import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { renderV41MainCodexChapter } from './v41MainCodexController';
 import { renderActiveSessionCapBadgesCardHtmlV43 } from './v41EquipCompareAndSmartWear';
 import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
+import { renderCharacterOverviewAndSourceTreeV44 } from './v44CharacterDiagnosticsUi';
+import {
+  closeSecSwitchDiffModalV44,
+  openOrRefreshSecSwitchDiffModalV44,
+  readPendingSecSwitchSelectionV44,
+  renderMasteryHeaderBarV44,
+  renderPrimarySkillCardsV44,
+  renderSecondaryFourCardsDomV44,
+  type SecDiffModalModeV44,
+} from './v44MasteryCardsUi';
 /**
  * Campfire Lobby, 65/35 Character Skill Sheet & Official Horadric Codex UI Controller (`codexAndBuildController.ts`)
  * Extends pure headless `BuildSynergyCore` (`src/core-sim/formulas/buildSynergyEngine.ts`).
@@ -699,63 +709,21 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       effBySlot,
       hardBySlot,
     );
-    replaceHtmlPreservingDetails(document.getElementById('primarySkillTreeGrid'), priEntries.map(({ slot, idx, spec, role }) => {
-      const extra = curDoc === 'C' && (slot === 'Q' || slot === 'U');
-      const baseRk = hardBySlot[slot];
-      const maxCap = limits.slotCaps[slot];
-      const required = limits.slotUnlockHardPoints[slot];
-      const unlocked = priSum >= required;
-      const bonus = gearBonus + Math.max(0, Math.floor(Number(st.v41_slot_soft?.[slot] || 0)));
-      const rawRk = 1 + baseRk + bonus;
-      const effRk = Math.min(limits.maxEffectiveSkillLevel, rawRk);
-      const rkCapWarn = unlocked && rawRk >= limits.maxEffectiveSkillLevel
-        ? `<span data-v43-overflow-badge="skill_slot_${slot}" class="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/75 bg-amber-950/65 text-amber-300 text-[10px] mono-num font-semibold">⚠ 主技能[${slot}槽]：已达上限 (有效 Lv.${limits.maxEffectiveSkillLevel} / 溢出 +${Math.max(0, rawRk - limits.maxEffectiveSkillLevel)}级)</span>`
-        : '';
-      const growth = (level: number) => `${Number((skillLevelGrowthMultiplierV4(level) * 100).toFixed(1))}%`;
-      const skEmblem = StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc, activeBrProf?.branch ?? 'none', b.priSkills);
-      const isPixEmb = StageBridge.tier === 'fc_8bit';
-      const name = activeBrProf?.skillNames[slot] ?? spec.name;
-      const disablePriBtn = sl.allocationReview || !unlocked || pools.unspentPrimary < 1 || baseRk >= maxCap;
-      const allocAttrs = extra ? `data-alloc-v2-skill="${spec.id}" data-alloc-v2-route="${curDoc}"` : `data-alloc-skill="pri" data-skill-idx="${idx}"`;
-      const description = activeBrProf && slot === 'Q' ? `${guide.Q} ${guide[activeBrProf.branch]}` : guide[slot];
-      const preview = buildSlotPointPreviewV43(evalCtxV43, slot, effRk, Math.max(0, maxCap - baseRk));
-      return `
-        <div class="p-3 bg-[#13100d] border border-[#4a3c29] flex flex-col justify-between space-y-2">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-1.5">
-              <div class="flex items-center gap-2 min-w-0">
-                ${skEmblem ? `<span class="w-8 h-8 rounded bg-black/80 border ${unlocked ? 'border-amber-600/60' : 'border-stone-800'} flex items-center justify-center shrink-0"><img src="${skEmblem}" alt="" class="w-7 h-7 object-contain" style="${isPixEmb ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
-                <span class="text-xs font-bold text-[#ead7b7]">${unlocked ? '' : '🔒 '}${name}</span>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${preview.allocTone}">${preview.allocBadge}</span>
-                <span class="text-[11px] text-[#b8a586]">${role}</span>
-              </div>
-            </div>
-            <p class="text-xs text-[#d8c7ab]"><strong class="text-amber-200">${skillRoles[curPriDocV2.masteryCodeV4][slot]}</strong> · ${description}</p>
-            <p class="text-[11px] text-[#b8a586]">魔力 ${spec.manaCost}${spec.cooldownTicks ? ` · 基础冷却 ${spec.cooldownTicks / 25} 秒` : ''} · 已投入 ${baseRk}/${maxCap}</p>
-            <div class="p-1.5 rounded bg-black/45 border border-[#32271b] text-[11px] space-y-0.5 mono-num">
-              <div class="text-amber-100 flex flex-wrap items-center justify-between gap-1"><span>当前(${unlocked ? `Lv.${effRk}` : '解锁1级'}): <strong>${preview.atCur}</strong></span>${rkCapWarn}</div>
-              <div class="text-emerald-300">+1点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 1)}级): ${preview.atPlus1}</div>
-              <div class="text-sky-300">+2点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 2)}级): ${preview.atPlus2}</div>
-            </div>
-            ${unlocked ? `<div class="text-[11px] text-emerald-300">技能等级 ${effRk}${bonus ? `（装备 +${bonus}，最高 ${limits.maxEffectiveSkillLevel} 级）` : ''} · 基准表倍率 ${growth(effRk)}</div>
-              <p class="text-[11px] text-[#cbb894]">${preview.diffHint}</p>
-              <details data-detail-key="skill:${spec.id}" class="text-[11px] text-[#b8a586]"><summary class="cursor-pointer">查看技能倍率与属性</summary>
-              ${Object.keys(spec.baseDamageWeights).map(e => this.ELEMENT_NAMES_CN[e] || e).join(' / ')} · 基础动作 ${spec.baseFrames} 帧<br>
-              上方数值已按角色当前面板底伤与有效等级实时折算（未扣怪物抗性）。<br>
-              ${priSum < limits.slotUnlockHardPoints.Q ? `先给起手技能加点，主专精累计 ${limits.slotUnlockHardPoints.Q} 点可用主攻。` : `${guide.style}`}</details>` : `<p class="text-[11px] text-[#cbb894]">${preview.diffHint}</p>`}
-          </div>
-          <div class="flex items-center justify-between pt-1.5 border-t border-[#241e18] mono-num">
-            <span class="text-[11px] text-[#b8a586]">${!unlocked ? `主专精再投 ${required - priSum} 点解锁` : baseRk >= maxCap ? '已加满' : sl.allocationReview ? '请先确认配点' : pools.unspentPrimary < 1 ? '暂无主专精点' : '投入技能点'}</span>
-            <div class="flex items-center gap-1">
-              <button type="button" ${allocAttrs} data-alloc-amt="1" ${disablePriBtn ? 'disabled' : ''} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed">+1</button>
-              <button type="button" ${allocAttrs} data-alloc-amt="5" ${disablePriBtn || pools.unspentPrimary < 5 || baseRk+5 > maxCap ? 'disabled' : ''} class="ruin-btn px-2 py-0.5 text-xs disabled:opacity-25 disabled:cursor-not-allowed">+5</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join(''));
+    renderPrimarySkillCardsV44({
+      sl,
+      curDoc,
+      masteryId: curPriDocV2.masteryCodeV4,
+      activeBrProf,
+      priSum,
+      gearBonus,
+      st,
+      pools,
+      evalCtxV43,
+      elementNamesCn: this.ELEMENT_NAMES_CN,
+      getEmblemUri: (idx: number) => StageBridge.getSkillEmblemUri(sl.primaryMastery, idx, curDoc, activeBrProf?.branch ?? 'none', b.priSkills),
+      isPixelTier: StageBridge.tier === 'fc_8bit',
+      priEntries,
+    });
 
     const isExpertiseMode = b.secMode === 'class_expertise';
     const allSecDocCodes = Object.keys(secPlugV2.secDoctrines);
@@ -764,14 +732,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       ? getClassExpertiseViewV4(sl.primaryMastery, curDoc, b.secInhChoiceId)
       : getSecondaryDoctrineV2(sl.secondaryMastery, curSecDoc, b.secInhChoiceId);
     const inhChoicesNow = secDocV2Now.inheritanceChoices || [];
-    const activeInhObj = inhChoicesNow.find((x: any) => x.id === b.secInhChoiceId) || inhChoicesNow[0] || null;
-    const {def,adaptation,sm} = secondaryOptionsV4(sl);
-    const res = def?.resonanceChoices ?? [];
-    const channels = def?.transmutationChannels ?? [];
-    const first = b.secChannelId ?? channels[0]?.channelId;
-    const t = b.secSkills[1];
-    const activeKey = priSum >= limits.keystoneMinPrimaryPoints && secSum >= limits.keystoneMinSecondaryPoints && b.secSkills[3] >= limits.keystoneMinColumnPoints;
-    const secList = ['共鸣','转化','传承','基石'];
+    const { def, adaptation, sm } = secondaryOptionsV4(sl);
     const secDocLocked = secSum > 0;
     const secHeaderName = isExpertiseMode ? `${priPlugV2.name}·本职精研` : secDef.name;
     const primary = registry.primaryMasteries.find(m => m.masteryId === curPriDocV2.masteryCodeV4);
@@ -779,6 +740,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       ? undefined
       : registry.dualPairs.find(p => p.primaryClassId === primary?.classId && p.secondaryClassId === def?.classId);
     const template = adaptation?.template ?? pair?.variants.find(v => v.secondaryMasteryId === (sm && sm.masteryId))?.template;
+    const keystoneTitleZh = isExpertiseMode ? `${secHeaderName} · 本职宗师基石` : (pair?.title ?? `${secHeaderName} · 双职基石`);
     const effect = isExpertiseMode && adaptation
       ? `${adaptation.summary}（${triggerText[adaptation.template] || '解锁本职宗师基石'}）`
       : pair && sm && template
@@ -786,12 +748,38 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         : template
           ? triggerText[template]
           : '解锁所选职业组合的特殊能力';
-    const missing = [priSum < limits.keystoneMinPrimaryPoints && `主专精还差 ${limits.keystoneMinPrimaryPoints - priSum} 点`, secSum < limits.keystoneMinSecondaryPoints && `副专精还差 ${limits.keystoneMinSecondaryPoints - secSum} 点`, !b.secSkills[3] && '副专精中至少 1 点投给基石'].filter(Boolean);
+
+    const needPri = Math.max(0, limits.keystoneMinPrimaryPoints - priSum);
+    const needK = Math.max(0, limits.keystoneMinColumnPoints - (b.secSkills[3] || 0));
+    const needExtraSec = Math.max(0, limits.keystoneMinSecondaryPoints - (secSum + needK));
+    const activeKey = needPri === 0 && needK === 0 && needExtraSec === 0;
+    const jointHint = activeKey
+      ? '已激活'
+      : (needPri === 0 && needExtraSec === 0 && needK > 0)
+        ? `未激活：再投 ${needK} 点基石即可激活`
+        : `未激活：${[needPri > 0 && `主专精还差 ${needPri} 点`, needK > 0 && `基石需投 ${needK} 点`, needExtraSec > 0 && `副专精其余栏还差 ${needExtraSec} 点`].filter(Boolean).join('，')}`;
+
     document.getElementById('secTreeHeaderTitle').textContent = isExpertiseMode
       ? `副专精：${secDocV2Now.title} · 单职宗师深化（${curPriDocV2.name}） · ${secDocLocked ? '路线已锁定' : '可自由选择'}`
       : `副专精：${secHeaderName} · ${secDocV2Now.title} · ${secDocLocked ? '路线已锁定' : '可自由选择'}`;
-    document.getElementById('secInvestedCountBadge').textContent = `已投入 ${secSum} / ${pools.maxSecondaryPoints} 点 · ${limits.secondaryUnlockLevel} 级开放`;
-    document.getElementById('secKeystoneAwakenHint').textContent = `${isExpertiseMode ? secHeaderName : (pair?.title ?? secHeaderName)} · 基石${activeKey ? '已激活' : '未激活：' + missing.join('，')}`;
+    document.getElementById('secInvestedCountBadge').textContent = `${secSum}/${pools.maxSecondaryPoints}`;
+    document.getElementById('secKeystoneAwakenHint').textContent = `${keystoneTitleZh} · 基石${jointHint}`;
+
+    renderMasteryHeaderBarV44({
+      sl,
+      primaryTitleZh: curPriTitle,
+      isExpertiseMode,
+      secHeaderNameZh: secHeaderName,
+      pools,
+    });
+
+    const routeDrawer = document.getElementById('v44MasteryRouteManageDrawer');
+    if (routeDrawer) {
+      const shouldOpen = this._v44RouteDrawerManualOpen !== undefined
+        ? Boolean(this._v44RouteDrawerManualOpen)
+        : (priSum === 0 && secSum === 0);
+      routeDrawer.classList.toggle('hidden', !shouldOpen);
+    }
 
     const secModeBar = document.getElementById('secModeSwitchBar');
     if (secModeBar) {
@@ -803,56 +791,32 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         secDocBar.className = 'grid grid-cols-1 gap-2';
         secDocBar.innerHTML = `<div class="p-2.5 rounded border border-amber-600/60 bg-[#1e170f] text-xs text-[#f0dcb0] flex flex-wrap items-center justify-between gap-2">
           <div><strong>⚜ ${secDocV2Now.title}（单职业纯粹宗师路线）</strong><span class="ml-2 text-[11px] text-[#cbb692]">不引入外职技能，专注放大本职业【${curPriDocV2.name}】核心机制与护卫韧性</span></div>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/60 text-amber-200 mono-num">${secDocLocked ? '🔒路线已锁定' : '0点可切回双职兼修'}</span>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/60 text-amber-200 mono-num">${secDocLocked ? '🔒路线已锁定' : '0点可切回双职兼修'}</span>
         </div>`;
       } else {
         secDocBar.className = allSecDocCodes.length >= 3 ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2';
         secDocBar.innerHTML = this.renderSecondaryDoctrineButtonsHtml(sl, curSecDoc, secSum);
       }
     }
-    const secManCard = document.getElementById('secManifestStatusCard');
-    if (secManCard) {
-      const choices = (kind:string, list:readonly {choiceId?:string;channelId?:string;label:string}[], current:string) => list.map(x => {
-        const id = x.choiceId ?? x.channelId;
-        const channel = channels.find(c => c.channelId === id);
-        const invested = kind === 'secChannel2' ? b.secSplit ?? 0 : t - (b.secSplit ?? 0);
-        const label = channel ? channelText(channel, current === id ? invested : undefined) : x.label;
-        return `<button type="button" class="ruin-btn p-2" data-sec-choice="${kind}" data-choice-id="${id}" aria-pressed="${current===id}">${current===id?'★ ':''}${label}</button>`;
-      }).join('');
-      const inhPillsHtml = inhChoicesNow.length > 1 ? `
-        <div class="pt-1.5 border-t border-[#261f17] flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[11px] text-[#d8c7ab] font-semibold">✦ 传承秘技选择（${inhChoicesNow.length}选1 · 随时可调）：</span>
-          <div class="flex flex-wrap gap-1.5">
-            ${inhChoicesNow.map((ch: any) => {
-              const isOn = activeInhObj && activeInhObj.id === ch.id;
-              return `<button type="button" data-switch-sec-inh="${ch.id}" title="${ch.desc}" class="px-2.5 py-0.5 rounded border text-[11px] transition ${isOn ? 'bg-amber-900/75 border-amber-400 text-amber-100 font-bold' : 'bg-[#14110d] border-[#3a3024] text-[#a9987e] hover:border-amber-600/70'}">${isOn ? '★ ' : ''}传承·${ch.label}</button>`;
-            }).join('')}
-          </div>
-        </div>` : '';
-      secManCard.innerHTML = `<div class="space-y-2 text-xs">
-        <button type="button" data-goto-codex-tab="masteries" class="ruin-btn p-2">前往圣典查阅双专精百科</button>
-        ${sl.primaryMastery === 'valkyrie_ranger' && sl.secondaryMastery === 'primal_druid' && !isExpertiseMode ? `<button type="button" class="ruin-btn p-2" data-sec-choice="singleWolf" aria-pressed="${!!b.singleWolf}">独狼（基石5点）${b.singleWolf?'已启用':'未启用'}</button>` : ''}
-        ${sl.primaryMastery === 'necrotic_artifice' && b.doctrine === 'A' ? `<button type="button" class="ruin-btn p-2" data-sec-choice="sacrifice" aria-pressed="${!!b.sacrifice}">战术替换：${b.sacrifice?'主动献祭':'白骨重铸'}</button>` : ''}
-        <div>共鸣 ${choices('secResId',res,b.secResId ?? res[0]?.choiceId)}</div>
-        <div>第一种转化 · ${t-(b.secSplit ?? 0)} 点 ${choices('secChannelId',channels,first)}</div>
-        ${channels.length < 2 ? '' : `<div>第二种转化 · ${b.secSplit ?? 0} 点 ${t < limits.dualTransmuteUnlockPoints ? `转化栏再投 ${limits.dualTransmuteUnlockPoints-t} 点解锁` : `${choices('secChannel2',channels.filter(x=>x.channelId!==first),b.secChannel2)}
-        <button type="button" class="ruin-btn p-2" data-sec-choice="minus">−1</button><button type="button" class="ruin-btn p-2" data-sec-choice="plus">+1</button> 从第一种转移点数，减到 0 关闭`}</div>`}
-        ${inhPillsHtml}<div>当前传承：${activeInhObj?.label ?? '未选择'}。${activeInhObj?.desc ?? ''} 投入 1、5、10、15 点时分别解锁新阶段。</div></div>`;
-    }
 
-    document.getElementById('secondarySkillTreeGrid').innerHTML = secList.map((name,idx) => {
-      const rk = b.secSkills[idx];
-      const disableAdd = sl.allocationReview || sl.level < 10 || !def || pools.unspentSecondary < 1 || rk >= 15;
-      const nextTier = [1,5,10,15].find(n => n > rk);
-      const hint = ['强化上方选中的被动加成。', '改变伤害类型，或让角色属性带来额外加成。', nextTier ? `再投 ${nextTier-rk} 点解锁第 ${nextTier} 点的传承效果。` : '已解锁所有传承阶段。', effect][idx];
-      return `<div class="p-2.5 bg-[#12100e] border border-[#6e5835] text-xs">${name} · 已投入 ${rk}/${limits.secondaryColumnCap}<p class="text-[#cbb894] my-1">${hint}</p>
-          <div class="flex items-center justify-end gap-1">
-            <button type="button" data-alloc-skill="sec" data-skill-idx="${idx}" data-alloc-amt="1" ${disableAdd ? 'disabled' : ''} class="ruin-btn-ember px-2 py-0.5 text-xs font-bold disabled:opacity-30">+1</button>
-            <button type="button" data-alloc-skill="sec" data-skill-idx="${idx}" data-alloc-amt="5" ${disableAdd || pools.unspentSecondary < 5 || rk > 10 ? 'disabled' : ''} class="ruin-btn px-2 py-0.5 text-xs disabled:opacity-30">+5</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    renderSecondaryFourCardsDomV44({
+      sl,
+      b,
+      pools,
+      isExpertiseMode,
+      keystoneTitleZh,
+      keystoneEffectZh: effect,
+      inhChoicesV2: inhChoicesNow,
+    });
+
+    renderCharacterOverviewAndSourceTreeV44({
+      sl,
+      unspentStatPoints: pools.unspentStat,
+      primaryMasteryTitleZh: `${priPlugV2.name} · ${curPriDocV2.name}`,
+      branchLabelZh: activeBrProf ? `${activeBrProf.titleZh}` : '基础形态（满10点选分支）',
+      keystoneTitleZh,
+      keystoneEffectZh: effect,
+    });
   },
 
   renderPrimaryBranchSelectorHtml(sl: any, curPriDocV2: any, priSum: number) {
@@ -876,7 +840,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           <span class="text-xs font-extrabold ${on ? 'text-amber-200' : 'text-[#e2d2b5]'}">${sp.icon} ${sp.titleZh}</span>
           <span class="text-[10px] px-1.5 py-0.2 rounded border mono-num ${
             on ? 'bg-amber-900/80 border-amber-400 text-amber-100 font-bold' : 'bg-[#1a1612] border-[#3a3024] text-[#9b8d78]'
-          }">${on ? '★ 当前激活形态' : '点击切换分支'}</span>
+          }">${on ? '● 当前配置' : '○ 候选条目'}</span>
         </div>
         <div class="mt-1 text-[11px] font-semibold ${on ? 'text-emerald-300' : 'text-amber-300/85'}">⚡ ${sp.rhythmTagZh}</div>
         <p class="mt-0.5 text-[11px] leading-snug ${on ? 'text-[#dfd0b4]' : 'text-[#8e816e]'}">${skillGuide[mCode][sp.branch]}</p>
@@ -911,10 +875,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         <div class="flex flex-wrap gap-1.5">
           <button type="button" data-switch-sec-mode="dual_class" ${locked && isExpertiseMode ? 'disabled' : ''} class="px-2.5 py-1 rounded border text-[11px] transition ${
             !isExpertiseMode ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0] font-bold' : 'bg-[#15120e] border-[#332a20] text-[#9c8e7b] disabled:opacity-40'
-          }">${!isExpertiseMode ? '★ ' : ''}⚔ 双职兼修（学习其他职业能力）</button>
+          }">${!isExpertiseMode ? '● ' : '○ '}双职兼修（学习其他职业能力）</button>
           <button type="button" data-switch-sec-mode="class_expertise" ${locked && !isExpertiseMode ? 'disabled' : ''} class="px-2.5 py-1 rounded border text-[11px] transition ${
             isExpertiseMode ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0] font-bold' : 'bg-[#15120e] border-[#332a20] text-[#9c8e7b] disabled:opacity-40'
-          }">${isExpertiseMode ? '★ ' : ''}⚜ 本职精研（强化本职业）</button>
+          }">${isExpertiseMode ? '● ' : '○ '}本职精研（强化本职业）</button>
         </div>
       </div>
       ${classPills}
@@ -940,7 +904,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const lockedOther = !on && priDocLocked;
       return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `主专精已投 ${priSum} 点，路线已锁定；点击右上【✦ 洗点】后可改选` : '0点状态下可自由切换预选主专精流派'}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs font-bold">${on ? (priDocLocked ? '★🔒 ' : '★ ') : (lockedOther ? '🔒 ' : '')}${title}</span>
+          <span class="text-xs font-bold">${on ? (priDocLocked ? '●🔒 ' : '● ') : (lockedOther ? '🔒 ' : '○ ')}${title}</span>
           <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#382914] border-[#b89248] text-[#fde68a]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : tag}</span>
         </div>
         <div class="flex flex-wrap items-center gap-1 mt-1">
@@ -966,7 +930,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const lockedOther = !on && secDocLocked;
       return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `副专精已投 ${secSum} 点，倾向已锁定；点击右上【✦ 洗点】后可改选` : '副专精0点状态下可自由切换倾向并预览4项技能与图标'}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs font-bold">${on ? (secDocLocked ? '❖🔒 ' : '❖ ') : (lockedOther ? '🔒 ' : '')}${title}</span>
+          <span class="text-xs font-bold">${on ? (secDocLocked ? '●🔒 ' : '● ') : (lockedOther ? '🔒 ' : '○ ')}${title}</span>
           <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#332512] border-[#a88442] text-[#e6cc8c]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : tag}</span>
         </div>
         <p class="mt-1 text-xs text-[#dfd0b4]">${secondaryGuide[v2s.masteryCodeV4]}</p>
@@ -3876,6 +3840,79 @@ ${v3PriProf.twoLineStory[1]}`
         switchCharFourSubTab(navJumpBtn.getAttribute('data-char-nav-jump') || 'overview');
         return;
       }
+      if (target.closest('[data-v44-toggle-route-drawer]')) {
+        const drawer = document.getElementById('v44MasteryRouteManageDrawer');
+        const nextOpen = drawer ? drawer.classList.contains('hidden') : true;
+        this._v44RouteDrawerManualOpen = nextOpen;
+        drawer?.classList.toggle('hidden', !nextOpen);
+        return;
+      }
+      if (target.closest('[data-v44-quick-town-respec]')) {
+        openCharAllocPreview('respec', '城镇重置配点（退回全部已投入属性与主副专精点，并解除双路线锁定）');
+        switchCharFourSubTab('overview');
+        return;
+      }
+      const openDiffBtn = target.closest('[data-v44-open-sec-diff]');
+      if (openDiffBtn) {
+        const mode = openDiffBtn.getAttribute('data-v44-open-sec-diff') as SecDiffModalModeV44;
+        openOrRefreshSecSwitchDiffModalV44(ChronicleRuntime.getActiveSlot(), mode);
+        return;
+      }
+      const candBtn = target.closest('[data-v44-diff-candidate]');
+      if (candBtn) {
+        const stModal = readPendingSecSwitchSelectionV44();
+        if (stModal.mode) {
+          openOrRefreshSecSwitchDiffModalV44(ChronicleRuntime.getActiveSlot(), stModal.mode, candBtn.getAttribute('data-v44-diff-candidate') || undefined);
+        }
+        return;
+      }
+      if (target.closest('[data-v44-close-sec-diff]')) {
+        closeSecSwitchDiffModalV44();
+        return;
+      }
+      if (target.closest('[data-v44-confirm-sec-diff]')) {
+        const hero = ChronicleRuntime.getActiveSlot();
+        const stModal = readPendingSecSwitchSelectionV44();
+        if (hero && !hero.isFallenHardcore && !hero.allocationReview && stModal.mode && stModal.candidateId) {
+          if (stModal.mode === 'inheritance') {
+            this.switchSecondaryInheritance(stModal.candidateId);
+          } else {
+            const bCur = this.ensureBuild(hero);
+            const next = { ...bCur };
+            if (stModal.mode === 'resonance') next.secResId = stModal.candidateId;
+            else if (stModal.mode === 'transmute1') {
+              next.secChannelId = stModal.candidateId;
+              if (next.secChannel2 === stModal.candidateId) {
+                delete next.secChannel2;
+                next.secSplit = 0;
+              }
+            } else if (stModal.mode === 'transmute2') {
+              next.secChannel2 = stModal.candidateId;
+              if (typeof next.secSplit !== 'number') next.secSplit = 0;
+            }
+            const { errors } = inspectHostAllocationV4({ ...hero, charBuild: next });
+            if (errors.length) {
+              showToast(errors.join('；'), 'warn');
+              return;
+            }
+            hero.charBuild = next;
+            ChronicleRuntime.syncLedgerScopesAndSave();
+          }
+          closeSecSwitchDiffModalV44();
+          void syncV41HeroProgressionFromHostSlotV4(hero).then(() => renderAll());
+        } else {
+          closeSecSwitchDiffModalV44();
+        }
+        return;
+      }
+      const fillAttrBtn = target.closest('[data-v44-fill-attr]');
+      if (fillAttrBtn) {
+        const attrKey = fillAttrBtn.getAttribute('data-v44-fill-attr') || 'str';
+        const needPts = Math.max(1, Number(fillAttrBtn.getAttribute('data-v44-fill-need')) || 1);
+        this.allocateAttr(attrKey, needPts);
+        void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
+        return;
+      }
       const treeTog = target.closest('[data-char-tree-toggle]');
       if (treeTog) {
         const which = treeTog.getAttribute('data-char-tree-toggle') || 'primary';
@@ -3948,8 +3985,7 @@ ${v3PriProf.twoLineStory[1]}`
         const next = {...b};
         const kind = choice.getAttribute('data-sec-choice');
         if (kind === 'plus' || kind === 'minus') {
-          next.secSplit = (b.secSplit ?? 0)+(kind === 'plus' ? 1 : -1);
-          if (!next.secSplit) delete next.secChannel2;
+          next.secSplit = Math.max(0, Math.min(b.secSkills[1] || 0, (b.secSplit ?? 0) + (kind === 'plus' ? 1 : -1)));
         } else if (kind === 'singleWolf' || kind === 'sacrifice') {
           next[kind] = !b[kind];
         } else if (['secResId','secChannelId','secChannel2'].includes(kind)) {
