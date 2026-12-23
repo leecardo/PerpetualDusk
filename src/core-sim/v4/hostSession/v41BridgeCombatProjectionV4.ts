@@ -268,9 +268,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const attrCasterPct = Math.max(0, Number(heroSt.v2_caster_ene_inc_pct || 0)) / 100;
   const pierceMap = (heroSt.pierce_by_elem as Record<string, number> | undefined) ?? { phys: 0, fire: 0, cold: 0, light: 0, poison: 0, magic: 0 };
   const triAll = Number(heroSt.pierce_all_elem || 0);
-  const debuffStrip =
-    ((targetEnemy?.lowerResistTicks || 0) > 0 ? 32 : 0) +
-    ((targetEnemy?.huntersMarkTicks || 0) > 0 ? 24 : 0);
+  const debuffStrip = (targetEnemy?.lowerResistTicks || 0) > 0 ? 32 : 0;
   const baseEnemyRes = Number(targetEnemy?.rawLightRes ?? 15);
 
   let mitigatedTotal = 0;

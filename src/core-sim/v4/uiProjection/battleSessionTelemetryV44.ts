@@ -276,7 +276,7 @@ export function evaluateBossImmunityAndSunderDiagnosticV44(params: {
   const activeElems = resolvePrimaryDamageElementsV44(params.session, params.snap);
   const equippedSunders = params.session.relicSatchel.equippedRelics.filter((r) => r.isSunderRelic && r.payload.sunderElement);
   const sunderSet = new Set<ElementV4>(equippedSunders.map((r) => r.payload.sunderElement!));
-  const stripBonus = ((focus.lowerResistTicks ?? 0) > 0 ? 32 : 0) + ((focus.huntersMarkTicks ?? 0) > 0 ? 24 : 0);
+  const stripBonus = (focus.lowerResistTicks ?? 0) > 0 ? 32 : 0;
 
   for (const el of activeElems) {
     const idx = ELEMENT_INDEX_V4[el];

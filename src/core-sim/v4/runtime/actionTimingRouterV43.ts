@@ -277,7 +277,7 @@ export function commitCustomizedHeroSlotActionV43(params: {
   if (tags.some((t) => t.endsWith('_spend'))) {
     settleDefaultSecondaryResourceSpendV43(w, secBeforeCustomize);
   }
-  const support = hostMultiplier !== undefined && (chosenSlot === 'U' || tags.includes('support'));
+  const support = hostMultiplier !== undefined && chosenSlot === 'U';
   if (rawCustomized !== 'handled_instant' && !support) {
     const heroSpeeds = resolveHeroEffectiveSpeedsV44(w);
     const aligned = alignCustomizedActionFramesV43(sk, heroSpeeds, passiveDecorated, rawCustomized, previewHand);

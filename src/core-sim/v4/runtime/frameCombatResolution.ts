@@ -274,7 +274,8 @@ export function resolveProjectileHitsV4(
     const effectiveSkillLevel = ph.effectiveSkillLevel ?? pools.effectiveSlotLevels[slot];
     const effectiveness = ph.effectiveness ?? 1.0;
     const segmentWeight = ph.segmentWeight ?? 1.0;
-    const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus) * (1 + (ph.extraSingleEnemyRefractBonus ?? 0));
+    const execMult = (ph.executeUnder35Mult ?? 1) > 1 && enemy.life / Math.max(1, enemy.maxLife) < 0.35 ? ph.executeUnder35Mult! : 1;
+    const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus) * (1 + (ph.extraSingleEnemyRefractBonus ?? 0)) * execMult;
     const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
     const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
     const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
@@ -299,7 +300,7 @@ export function resolveProjectileHitsV4(
       sunderAuthorized: w.hero.sunderAuthorized,
       critChanceBonus: (w.hero.globalCritChance ?? 0) + markedCrit,
       critDamageBonus: w.hero.globalCritMultiBonus,
-      sourcePenetration: hitPenetration(w, enemy),
+      sourcePenetration: hitPenetration(w, enemy, ph.bonusElementPenetration, ph.bonusPenetrationElement),
       targetResDebuff: resolveEnemyTargetResDebuffVecV44(w.frame, enemy),
       attackLeechRate: w.hero.attackLeechRate,
       lifeOnHitFlat: w.hero.lifeOnHitFlat,

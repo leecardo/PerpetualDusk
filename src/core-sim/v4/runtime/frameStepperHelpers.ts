@@ -57,6 +57,10 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
       e.preyMarkResDebuffPct = undefined;
       e.preyMarkTransferOnDeath = false;
     }
+    if (e.inhResistStripEndFrame !== undefined && w.frame >= e.inhResistStripEndFrame) {
+      e.inhResistStripPct = 0;
+      e.inhResistStripEndFrame = undefined;
+    }
   }
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;

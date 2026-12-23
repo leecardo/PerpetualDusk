@@ -142,7 +142,7 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
     protoNum: '06', key: 'greatsword', names: ['破军巨剑', '斩岳重剑', '诸神黄昏巨剑'],
     heroSlots: ['mainHand'], mercSlots: ['mercWeapon'], category: 'two_hand_sword',
     actionBaseKind: 'W', socketHostContext: 'W_weapon', twoHanded: true,
-    reqLevels: [1, 35, 64], normReqStats: { str: 16, dex: 10 }, normPhys: 124, baseFrames: 14,
+    reqLevels: [1, 35, 64], normReqStats: { str: 10, dex: 10 }, normPhys: 124, baseFrames: 14,
     normArmor: 0, blockChance: 0, socketsByTier: [3, 4, 4], normFp: [24, 34], normGold: 180,
     implicits: [{ localCritChance: 0.015 }, { localCritChance: 0.015 }, { localCritChance: 0.015 }],
   },

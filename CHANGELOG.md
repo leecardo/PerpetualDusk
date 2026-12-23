@@ -1,3 +1,11 @@
+## [4.4.0.13] - 2026-12-23
+
+### Fixed (Phase 1 P0 Dual-Class & Gear Audit Closure)
+- **实机/内核属性与护盾权威同步**：消除 `shellLiveCombatDriverV4` / `shellCommittedActionV4` 用裸装 `heroSt` 反向覆盖 `w.hero`（共鸣/传承生命、护甲、物免、回复、偷取/击回与波次入场被动护盾），保留跨职 `1a_inh_mana_shield` 与转化触发率加成，清理 `-32%`/`-24%` 旧版减抗残留并将 `1b_inh_bipolar`/`2b_inh_toxin_extract` 规范为 `125F` 限时减抗，消除 `loadoutConservationV41` 局部 `localEd` 二次乘算并在城镇洗点时驱逐旧主系召唤物与构装体。
+- **专精战斗帧率与乘区修复**：修复 `3B` `T`（`3b_gravity_well`）实机零直伤、`7A-L`/`7B-R` 散射聚焦 `0.25` 覆盖 `damageMultiplier`、`7A-L` `Q` 消耗瞄准层数无倍率、`4C-L`/`8B-L`/`4A-R` `Q` 攻速帧率锁定，以及单武器 `4A` 空副手挥击。
+- **Upkeep 基石饥饿修复与法系+4C 乘区收敛**：打通第 6 阶段 `stepDirectedKeystoneUpkeepPulseV43` 有向收益结算（含 `2B+5A` 圣域护盾与精研 `Upkeep`），并将非亡灵法系 `+4A/4C` 基石净收益从 `+48.4%` 收敛至 `~+10%~16%` 常规区间。
+- **箭袋与武器载体校验**：在 `wearFixedPointV41` 与 `equipmentEligibility` 强制执行 `QUIVER_REQUIRES_BOW_OR_XBOW`、`MISSING_WEAPON_FOR_W`（拦截法杖/长杖触发 `W` 武技）与 `MISSING_TWO_HAND_WEAPON`，新增 `test_v44_13_p0_sync_combat_and_wear_fixes.mjs`（`85/85` 确定性门禁通过）。
+
 ## [v4.4.0.12] - 2026-12-23（装备掉率与词缀经济精调版：特绿独立通道收紧与已解锁重复衰减、苦痛 WT1～WT3 黄装/特绿专属太古梯度、18 套职业绿装轻度定向、P/Q/T/U 技能词缀对称化与终局基础属性降权、普通速刷经济收敛与地狱/苦痛专属 800 暗金保底、巴尔高阶暗金优待）
 
 - **特绿（MI）独立掉落通道深度收紧与已解锁重复衰减（保留特绿默认防分解保护）**：

@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 393,
+  "v4FilesAudited": 401,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 346,
+  "totalSrcFilesClean": 348,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -44,9 +44,9 @@
       "baselineLabel": "3A+1A (含星轨雷暴有向契印 k=4)",
       "ablatedMechanismZh": "单变量消融有向契印机制 (k: 4 -> 0)",
       "metricName": "totalBossDamage900F",
-      "baselineValue": 43321.8,
+      "baselineValue": 43699.8,
       "ablatedValue": 38731.8,
-      "deltaRatio": 0.106,
+      "deltaRatio": 0.114,
       "expectedHypothesisZh": "消融有向契印后，周期契印脉冲消失，同阶段持续输出显著下降",
       "passed": true
     },
@@ -56,9 +56,9 @@
       "baselineLabel": "4B+5A (沸血自燃光环开启)",
       "ablatedMechanismZh": "关闭沸血双阈值自燃牺牲机制 (selfBurnEnabled -> false)",
       "metricName": "totalBossAndPackDamage750F",
-      "baselineValue": 58091.1,
-      "ablatedValue": 51232.4,
-      "deltaRatio": 0.118,
+      "baselineValue": 47471.4,
+      "ablatedValue": 37820.9,
+      "deltaRatio": 0.203,
       "expectedHypothesisZh": "关闭自燃牺牲后，范围燃血灼烧输出消失且主角自损停止（输出下降、剩余血量上升）",
       "passed": true
     },
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 2.012,
-    "singleCoreFps": 357882
+    "elapsed8hSec": 1.33,
+    "singleCoreFps": 541470
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

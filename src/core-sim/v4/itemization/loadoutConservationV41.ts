@@ -4,6 +4,12 @@
  */
 
 import { evaluateEffectiveClawBodyPhysV43 } from '../foundation/softCurves.js';
+import { inheritanceContinuousFactorV4, refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
+import {
+  applyResonancePassivesToWorldHeroV44,
+  evaluateWorldSecondaryPassivesV43,
+} from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
@@ -18,7 +24,11 @@ export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: Compi
   h.selfBurnEnabled = snapshot.selfBurnGranted;
   if (!h.selfBurnEnabled) h.selfBurnState = 'INACTIVE';
   else if (h.selfBurnState === 'INACTIVE') h.selfBurnState = h.life <= h.maxLife * 0.20 ? 'PAUSED' : 'ACTIVE';
-  world.triggers = [...world.triggers.filter(t => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...snapshot.equipmentTriggers];
+  const procBonus = world.build?.secondary ? Math.max(0, evaluateWorldSecondaryPassivesV43(world).transmutedProcChanceBonus) / 100 : 0;
+  const scaledEqTriggers = procBonus > 0
+    ? snapshot.equipmentTriggers.map((t) => ({ ...t, baseChance: Math.min(0.95, t.baseChance + procBonus) }))
+    : snapshot.equipmentTriggers;
+  world.triggers = [...world.triggers.filter((t) => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...scaledEqTriggers];
 }
 
 function evictOverflowSummonsLifo(world: SimBattleWorldV4, nextCap: number): void {
@@ -37,13 +47,59 @@ function evictOverflowSummonsLifo(world: SimBattleWorldV4, nextCap: number): voi
   }
 }
 
+function assignRawCarriersAndSpeedsV44(world: SimBattleWorldV4, snapshot: CompiledLoadoutSnapshotV41): void {
+  const h = world.hero;
+  const lvl = Math.max(1, world.build.level);
+  const speeds = extractCarrierLocalSpeedsV43(snapshot.mainHandCarrier, snapshot.offHandCarrier, snapshot.bootCarrier);
+  const main = snapshot.mainHandCarrier?.actionBaseKind === 'W' ? snapshot.mainHandCarrier : undefined;
+  const off = snapshot.offHandCarrier?.actionBaseKind === 'W' ? snapshot.offHandCarrier : undefined;
+  const shield = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier : undefined;
+  h.globalIasPct = snapshot.globalIasPct;
+  h.mainHandLocalIasPct = speeds.mainHandLocalIasPct;
+  h.offHandLocalIasPct = speeds.offHandLocalIasPct;
+  h.shieldLocalIasPct = speeds.shieldLocalIasPct;
+  h.bootLocalIasPct = speeds.bootLocalIasPct;
+  h.deploySpeedPct = snapshot.deploySpeedPct;
+  h.globalFcrPct = snapshot.globalFcrPct;
+  h.globalFhrPct = snapshot.globalFhrPct;
+  h.dualWieldWeapons = Boolean((main && off) || (!snapshot.mainHandCarrier && !snapshot.offHandCarrier && snapshot.compilerLoadout?.mainHand?.slotKind === 'weapon' && snapshot.compilerLoadout?.offHand?.slotKind === 'weapon'));
+  h.globalCritChance = snapshot.globalCritChance;
+  h.globalCritMultiBonus = snapshot.globalCritMultiBonus;
+  h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
+  h.weaponOffCrit = 0.05 + (off?.localCritChance ?? 0);
+  h.weaponMainPhys = main?.basePhys ?? 0;
+  h.weaponMainLocalEd = main?.localEd ?? 0;
+  h.weaponMainLocalFlat = main?.localFlat;
+  h.weaponMainLocalFlatLight = main?.localFlat[3] ?? 0;
+  h.weaponOffPhys = off?.basePhys ?? 0;
+  h.weaponOffLocalEd = off?.localEd ?? 0;
+  h.weaponOffLocalFlat = off?.localFlat;
+  h.weaponOffLocalFlatFire = off?.localFlat[1] ?? 0;
+  h.equippedShieldPhys = shield?.basePhys ?? 0;
+  h.equippedShieldLocalEd = shield?.localEd ?? 0;
+  h.shieldFlat = shield?.localFlat;
+  h.equippedBootPhys = snapshot.bootCarrier?.baseKickPhys ?? 0;
+  h.equippedBootLocalEd = snapshot.bootCarrier?.localBootEd ?? 0;
+  h.bootFlat = snapshot.bootCarrier?.localBootFlat;
+  h.clawBodyOverride = evaluateEffectiveClawBodyPhysV43(lvl, snapshot.clawBodyScale, 0);
+  h.bodyFlat = snapshot.clawBodyFlat;
+}
+
 export function applyCompiledLoadoutWithConservationV41(
   world: SimBattleWorldV4,
   snapshot: CompiledLoadoutSnapshotV41,
   persistedEquipCooldowns: Readonly<Record<string, number>>,
 ): Readonly<Record<string, number>> {
   const h = world.hero;
-  const speeds = extractCarrierLocalSpeedsV43(snapshot.mainHandCarrier, snapshot.offHandCarrier, snapshot.bootCarrier);
+  const shield = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier : undefined;
+  const pools = evaluateSkillPoolsV4(world.build, snapshot.softSkills);
+  const hasInhMs =
+    world.build.secondary.kind !== 'none' &&
+    world.build.secondary.inheritanceChoiceId === '1a_inh_mana_shield' &&
+    pools.inheritanceMilestoneTier > 0;
+  const inhMsAdd = hasInhMs
+    ? 0.22 * Math.min(1.5, inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel))
+    : 0;
   h.maxLife = snapshot.maxLife;
   h.life = Math.min(h.life, snapshot.maxLife);
   h.maxMana = snapshot.maxMana;
@@ -56,9 +112,13 @@ export function applyCompiledLoadoutWithConservationV41(
   h.manaRegenPerSec = snapshot.manaRegenPerSec;
   h.lifeRegenPerSec = snapshot.lifeRegenPerSec;
   h.liveArmor = snapshot.liveArmor;
-  h.shieldBlockChance = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.blockChance : 0;
+  h.gearBlockChance = shield ? shield.blockChance : 0;
+  h.shieldBlockChance = h.gearBlockChance;
+  h.gearParryChance = snapshot.weaponParryChance;
   h.weaponParryChance = snapshot.weaponParryChance;
-  h.manaShieldRatio = snapshot.manaShieldRatio;
+  h.gearManaShieldRatio = snapshot.manaShieldRatio;
+  h.manaShieldRatio = Math.min(0.75, snapshot.manaShieldRatio + inhMsAdd);
+  if (hasInhMs) h.skillManaFloor = Math.max(h.skillManaFloor ?? 0, 10);
   h.dodgeChance = snapshot.dodgeChance;
   h.commandPerm = snapshot.commandPerm;
   h.summonCap = snapshot.summonCap;
@@ -66,30 +126,7 @@ export function applyCompiledLoadoutWithConservationV41(
   h.summonIasPct = snapshot.summonIasPct;
   h.summonLifeInc = snapshot.summonLifeInc;
   h.constructCap = snapshot.constructCap;
-  h.globalIasPct = snapshot.globalIasPct;
-  h.mainHandLocalIasPct = speeds.mainHandLocalIasPct;
-  h.offHandLocalIasPct = speeds.offHandLocalIasPct;
-  h.shieldLocalIasPct = speeds.shieldLocalIasPct;
-  h.bootLocalIasPct = speeds.bootLocalIasPct;
-  h.deploySpeedPct = snapshot.deploySpeedPct;
-  h.globalFcrPct = snapshot.globalFcrPct;
-  h.globalFhrPct = snapshot.globalFhrPct;
-  h.weaponMainPhys = snapshot.mainHandCarrier?.actionBaseKind === 'W' ? snapshot.mainHandCarrier.effectivePhys : 0;
-  h.weaponMainLocalEd = snapshot.mainHandCarrier?.localEd ?? 0;
-  h.weaponMainLocalFlat = snapshot.mainHandCarrier?.localFlat;
-  h.weaponMainLocalFlatLight = snapshot.mainHandCarrier?.localFlat[3] ?? 0;
-  h.weaponOffPhys = snapshot.offHandCarrier?.actionBaseKind === 'W' ? snapshot.offHandCarrier.effectivePhys : 0;
-  h.weaponOffLocalEd = snapshot.offHandCarrier?.localEd ?? 0;
-  h.weaponOffLocalFlat = snapshot.offHandCarrier?.localFlat;
-  h.weaponOffLocalFlatFire = snapshot.offHandCarrier?.localFlat[1] ?? 0;
-  h.equippedShieldPhys = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.effectivePhys : 0;
-  h.equippedShieldLocalEd = snapshot.offHandCarrier?.localEd ?? 0;
-  h.shieldFlat = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier.localFlat : undefined;
-  h.equippedBootPhys = snapshot.bootCarrier ? snapshot.bootCarrier.effectiveKickPhys : 0;
-  h.equippedBootLocalEd = snapshot.bootCarrier?.localBootEd ?? 0;
-  h.bootFlat = snapshot.bootCarrier?.localBootFlat;
-  h.clawBodyOverride = evaluateEffectiveClawBodyPhysV43(world.build.level, snapshot.clawBodyScale, 0);
-  h.bodyFlat = snapshot.clawBodyFlat;
+  assignRawCarriersAndSpeedsV44(world, snapshot);
   h.softSkills = snapshot.softSkills;
   h.sunderAuthorized = snapshot.sunderAuthorizedMask;
   h.sourcePenetration = snapshot.sourcePenetration;
@@ -106,6 +143,10 @@ export function applyCompiledLoadoutWithConservationV41(
   h.lifeOnHitFlat = Math.max(0, snapshot.lifeOnHit);
   h.v41DefenseWired = true;
 
+  applyResonancePassivesToWorldHeroV44(world, true);
+  if (world.build.secondary.kind !== 'none') {
+    refreshInheritanceGearBonusesV4(world, pools);
+  }
   syncEquipmentEffectsV41(world, snapshot);
   evictOverflowSummonsLifo(world, snapshot.summonCap);
   syncActiveCompanionStatsOnLoadoutChangeV43(world);

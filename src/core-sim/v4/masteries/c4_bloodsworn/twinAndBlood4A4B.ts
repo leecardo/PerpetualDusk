@@ -6,12 +6,14 @@
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
 import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
 import { commitActiveResourceSpendV4, createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
+import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
   compute4AParryChanceV44,
@@ -68,19 +70,26 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       return 'handled_instant';
     }
-    const currentHand = world.hero.activeHandToggle;
-    world.hero.activeHandToggle = currentHand === 'main' ? 'off' : 'main';
+    const currentHand = world.hero.dualWieldWeapons ? world.hero.activeHandToggle : 'main';
+    world.hero.activeHandToggle = world.hero.dualWieldWeapons ? (currentHand === 'main' ? 'off' : 'main') : 'main';
 
     if (slot === 'Q') {
       const qCost = (world.hero.whirlwind4ARageDiscountEndFrame ?? 0) > world.frame ? 3 : 4;
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - qCost);
       const isProcR = pools.activeBranch === 'R';
+      const segs = isProcR ? 4 : 2;
+      const handIas = resolveCarrierAttackIasPctV43(resolveHeroEffectiveSpeedsV44(world), 'W', currentHand);
+      const totalF = Math.max(segs + 1, computeAttackFramesV4(isProcR ? 14 : 10, handIas));
+      const segInt = Math.max(1, Math.floor((totalF - 2) / Math.max(1, segs - 1)));
+      const windupF = Math.max(1, totalF - segInt * (segs - 1) - 1);
       return {
         ...draft,
         baseKind: 'W',
         activeHand: currentHand,
-        totalSegments: isProcR ? 4 : 2,
-        segmentIntervalFrames: 3,
+        totalSegments: segs,
+        segmentIntervalFrames: Math.min(3, segInt),
+        totalActionFrames: totalF,
+        windupFrames: windupF,
         segmentWeight: isProcR ? 0.34 : 0.68,
         routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.28 : draft.routeMultiplier) * uBoost,
       };

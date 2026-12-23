@@ -102,7 +102,7 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         ...draft,
         ...critPatch,
         activeHand,
-        routeMultiplier: draft.routeMultiplier * uBoost,
+        routeMultiplier: draft.routeMultiplier * (1 + aim * 0.14) * uBoost,
         spawnsProjectile: true,
         projectileConfig: {
           count: 5,

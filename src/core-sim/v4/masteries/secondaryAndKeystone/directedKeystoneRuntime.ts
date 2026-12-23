@@ -114,13 +114,20 @@ export function stepDirectedKeystoneUpkeepPulseV43(
   if (!res.fired) return;
   const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.025;
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === world.build.primaryMasteryId);
-  const elem = pm?.slots.Q.components[0].nativeElement ?? 'magic';
-  const raw = computeScaledKeystoneRawDamageV43(world, pools.effectiveSlotLevels.Q, elem, kScale, 0.85);
-  applySecondaryDamageV4(world, target, raw, elem, world.hero.sourcePenetration);
-  events.push({
-    frame: world.frame, eventSeq: world.nextEventSeq++, rootId: `upkeep_${world.frame}`,
-    parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: `keystone_${cfg.adaptationId}`,
-  });
+  const qSpec = pm?.slots.Q;
+  const elem = qSpec?.components[0].nativeElement ?? 'magic';
+  const activeSynergyAllies = world.companions.filter(
+    (u) => u.state === 'ACTIVE' && (u.category === 'Beast' || u.category === 'Undead' || u.category === 'Mercenary'),
+  );
+  const qComp = qSpec?.components[0];
+  const pulseDraft: CreateActionParamsV4 = {
+    rootId: `upkeep_${world.frame}`, actorId: 'hero', payerId: 'hero', ownerId: 'hero',
+    skillId: qSpec?.skillId ?? 'upkeep_pulse', slot: 'Q', baseKind: qComp?.baseKind ?? 'S',
+    nativeElement: elem, tags: qComp?.tags ?? ['spell'], targetId: target.id, frame: world.frame,
+    windupFrames: 4, totalActionFrames: 8, routeMultiplier: 1,
+    effectiveSkillLevel: pools.effectiveSlotLevels.Q, effectiveness: 1, segmentWeight: 1, committedStartupPaid: 0,
+  };
+  executeDirectionalKeystonePayoff(world, cfg, pulseDraft, events, kScale, false, activeSynergyAllies, target);
 }
 
 function executeNonWeapon4CKeystoneV43(
@@ -144,9 +151,10 @@ function executeNonWeapon4CKeystoneV43(
     }
     return { ...draft, windupFrames: draft.windupFrames + 5, totalActionFrames: draft.totalActionFrames + 5, routeMultiplier: draft.routeMultiplier * (1.24 * kScale) };
   }
-  const shockRaw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 1.15);
+  const shockRaw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.68);
   applySecondaryDamageV4(world, target, shockRaw, draft.nativeElement, world.hero.sourcePenetration);
-  return { ...draft, windupFrames: draft.windupFrames + 2, totalActionFrames: draft.totalActionFrames + 2, routeMultiplier: draft.routeMultiplier * (1.42 * kScale) };
+  const heavyCastMult = 1 + Math.min(0.32, 0.14 + (kScale - 1) * 0.48);
+  return { ...draft, windupFrames: draft.windupFrames + 2, totalActionFrames: draft.totalActionFrames + 2, routeMultiplier: draft.routeMultiplier * heavyCastMult };
 }
 
 function executeDirectionalKeystonePayoff(

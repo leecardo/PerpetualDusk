@@ -150,6 +150,9 @@ export function applyTownRespecConservationV4(params: {
 
   const prevPools = evaluateSkillPoolsV4(params.prevBuild);
   const nextPools = evaluateSkillPoolsV4(params.nextBuild);
+  const primaryIdentityChanged =
+    params.prevBuild.primaryMasteryId !== params.nextBuild.primaryMasteryId ||
+    params.prevBuild.branchChoice !== params.nextBuild.branchChoice;
   const secondaryIdentityChanged =
     params.prevBuild.secondary.kind !== params.nextBuild.secondary.kind ||
     params.prevBuild.secondary.secondaryMasteryId !== params.nextBuild.secondary.secondaryMasteryId ||
@@ -164,12 +167,13 @@ export function applyTownRespecConservationV4(params: {
       retained.push(unit);
       continue;
     }
+    const revokedPrimary = primaryIdentityChanged && unit.sourceTag !== 'keystone_single_wolf' && unit.sourceTag !== 'secondary_inheritance';
     const revokedWolf = unit.sourceTag === 'keystone_single_wolf' &&
       (prevPools.singleWolfEntityActive && !nextPools.singleWolfEntityActive);
     const revokedSecInh = unit.sourceTag === 'secondary_inheritance' &&
       (secondaryIdentityChanged || nextPools.inheritanceMilestoneTier === 0);
 
-    if (revokedWolf || revokedSecInh) {
+    if (revokedPrimary || revokedWolf || revokedSecInh) {
       dismissed.push({ entityUid: unit.entityUid, terminationReason: 'system_cleanup', deathRewardGranted: false });
       continue;
     }

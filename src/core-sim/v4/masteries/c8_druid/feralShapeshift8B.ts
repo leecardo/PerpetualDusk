@@ -9,9 +9,11 @@
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
+import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
+import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
   compute8BRoarAttackDebuffRatioV44,
@@ -93,13 +95,17 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           interruptibleFrames: false,
         };
       }
+      const clawIas = resolveCarrierAttackIasPctV43(resolveHeroEffectiveSpeedsV44(world), 'C', 'main');
+      const totalF = Math.max(6, computeAttackFramesV4(15, clawIas));
+      const segInt = Math.max(1, Math.floor((totalF - 3) / 3));
+      const windupF = Math.max(1, totalF - segInt * 3 - 3);
       return {
         ...draft,
         baseKind: 'C',
         totalSegments: 4,
-        segmentIntervalFrames: 3,
-        totalActionFrames: 15,
-        windupFrames: 3,
+        segmentIntervalFrames: segInt,
+        totalActionFrames: totalF,
+        windupFrames: windupF,
         segmentWeight: 0.42,
         routeMultiplier: draft.routeMultiplier * uBoost,
         payMode: 'startup',

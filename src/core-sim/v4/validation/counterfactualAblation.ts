@@ -93,17 +93,20 @@ function runCombatSample(params: {
   }
   const initialTotalEnemyLife = world.enemies.reduce((s, e) => s + e.maxLife, 0);
   let lastTele = stepFrameV4(world, { emitStageProjection: false }).telemetry;
+  let lifeSum = world.hero.life;
   for (let i = 1; i < params.frames; i++) {
     if (params.disableSummonFrontline && world.companions.length > 0) {
       world.companions = [];
     }
     lastTele = stepFrameV4(world, { emitStageProjection: false }).telemetry;
+    lifeSum += world.hero.life;
   }
   const remEnemyLife = world.enemies.reduce((s, e) => s + Math.max(0, e.life), 0);
   return {
     world,
     totalDamageDealt: initialTotalEnemyLife - remEnemyLife,
     heroLifeRemaining: world.hero.life,
+    avgHeroLife: lifeSum / Math.max(1, params.frames),
     manaSupplyRatio: lastTele.manaSupplyToDemandRatio,
     activeCompanionsCount: world.companions.filter((u) => u.state === 'ACTIVE').length,
     persistentSpawnedCount: world.persistentObjects.length + world.terminationsLog.length,
@@ -183,7 +186,7 @@ function buildCase4Bloodsworn(): CounterfactualAblationCaseResultV4 {
     ablatedValue: Number(ablRun.totalDamageDealt.toFixed(1)),
     deltaRatio: Number(((baseRun.totalDamageDealt - ablRun.totalDamageDealt) / Math.max(1, baseRun.totalDamageDealt)).toFixed(3)),
     expectedHypothesisZh: '关闭自燃牺牲后，范围燃血灼烧输出消失且主角自损停止（输出下降、剩余血量上升）',
-    passed: baseRun.totalDamageDealt > ablRun.totalDamageDealt && ablRun.heroLifeRemaining >= baseRun.heroLifeRemaining,
+    passed: baseRun.totalDamageDealt > ablRun.totalDamageDealt && ablRun.avgHeroLife > baseRun.avgHeroLife,
   };
 }
 

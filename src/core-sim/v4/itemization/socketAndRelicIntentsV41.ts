@@ -244,6 +244,7 @@ export function applyStarterProvisionIntentV41(
     : mastery === '7B' ? 'v41_base_13_javelin_norm'
     : mastery === '6B' ? 'v41_base_04_claw_norm'
     : mastery === '5B' ? 'v41_base_03_scepter_norm'
+    : mastery === '4C' ? 'v41_base_06_greatsword_norm'
     : isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm';
   const baseIds = hasFormal
     ? [formalWeapon, 'v41_base_26_body_armor_norm', 'v41_base_22_boot_light_norm',

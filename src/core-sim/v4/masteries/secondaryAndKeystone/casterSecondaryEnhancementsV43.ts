@@ -107,6 +107,13 @@ function resolveCasterInheritanceFactor(w: SimBattleWorldV4): { readonly level: 
   return { level, factor: tierBase * (1 + Math.min(39, level - 1) * 0.03) };
 }
 
+function stampTimedInhStripV44(e: SimEnemyEntityV4, frame: number, strip: number): void {
+  const cur = (e.inhResistStripEndFrame ?? 0) > frame ? (e.inhResistStripPct ?? 0) : 0;
+  e.inhResistStripPct = Math.max(cur, strip);
+  e.inhResistStripEndFrame = frame + 125;
+  e.hostResistStrip = Math.max(e.hostResistStrip ?? 0, strip);
+}
+
 export function commitCasterInheritedTacticV43(params: {
   readonly w: SimBattleWorldV4;
   readonly id: string;
@@ -131,7 +138,7 @@ export function commitCasterInheritedTacticV43(params: {
       const strip = Math.min(18, Math.round((7 + 4 * factor) * (0.9 + 0.1 * tMult)));
       for (const e of w.enemies) {
         if (e.life <= 0 || Math.hypot(e.x - target.x, e.y - target.y) > 5.0) continue;
-        e.hostResistStrip = Math.max(e.hostResistStrip ?? 0, strip);
+        stampTimedInhStripV44(e, w.frame, strip);
         accumulateChill(w, e, 35);
         e.ailments.push({
           instanceId: `inh_1b_bipolar_${w.frame}_${w.nextEventSeq++}`,
@@ -146,7 +153,7 @@ export function commitCasterInheritedTacticV43(params: {
     nativeElement = 'poison';
     if (target) {
       const strip = Math.min(17, Math.round((6 + 3.5 * factor) * (0.9 + 0.1 * tMult)));
-      target.hostResistStrip = Math.max(target.hostResistStrip ?? 0, strip);
+      stampTimedInhStripV44(target, w.frame, strip);
       if (target.ailments.length > 0) {
         const extracted = target.ailments[0];
         const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5 * tMult);

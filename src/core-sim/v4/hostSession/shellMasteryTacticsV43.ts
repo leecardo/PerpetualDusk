@@ -386,7 +386,7 @@ function decideRangerDruidMasteryV43(
         s.beastDownedCount ||
         s.beastInjured60 ||
         (s.tacTier >= 15 && s.hasEliteOrBoss) ||
-        (s.targetMarkedPrey && !s.consecrationReady && s.hpRatio < 0.70)
+        (s.targetMarkedPrey && !s.consecrationReady && (s.hpRatio < 0.75 || s.absorbShieldReady))
       ));
       if (want8CT && legal('curse_lr')) {
         return pick('curse_lr', 2, 1.04);

@@ -41,6 +41,9 @@ export interface ProjectileEntityV4 {
   readonly baseRouteMultiplier: number;
   readonly splitReturnRetentionBonus?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
+  readonly bonusElementPenetration?: number;
+  readonly bonusPenetrationElement?: ElementV4;
+  readonly executeUnder35Mult?: number;
   remainingPierce: number;
   remainingChain: number;
   readonly splitCount: number;
@@ -73,6 +76,9 @@ export interface ProjectileHitEventV4 {
   readonly singleEnemyRefractBonus: number;
   readonly extraSingleEnemyRefractBonus?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
+  readonly bonusElementPenetration?: number;
+  readonly bonusPenetrationElement?: ElementV4;
+  readonly executeUnder35Mult?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -106,6 +112,9 @@ export function spawnProjectileBatchV4(params: {
   readonly extraSingleRefractHops?: number;
   readonly splitReturnRetentionBonus?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
+  readonly bonusElementPenetration?: number;
+  readonly bonusPenetrationElement?: ElementV4;
+  readonly executeUnder35Mult?: number;
   readonly skillId?: string;
   readonly slot?: PrimarySlotIdV4;
   readonly baseKind?: BaseKindV4;
@@ -157,6 +166,9 @@ export function spawnProjectileBatchV4(params: {
       baseRouteMultiplier: baseRoute,
       splitReturnRetentionBonus: params.splitReturnRetentionBonus,
       bonusCritChanceOnMarkedTarget: params.bonusCritChanceOnMarkedTarget,
+      bonusElementPenetration: params.bonusElementPenetration,
+      bonusPenetrationElement: params.bonusPenetrationElement,
+      executeUnder35Mult: params.executeUnder35Mult,
       remainingPierce: Math.max(0, Math.min(MAX_PIERCE_COUNT_V4, Math.floor(params.pierce ?? 0))),
       remainingChain: Math.max(0, Math.min(params.allowBoundedExtraChain ? MAX_CHAIN_HOPS_V4 + 1 : MAX_CHAIN_HOPS_V4, Math.floor(params.chain ?? 0))),
       splitCount: Math.max(0, Math.min(MAX_SPLIT_CHILDREN_V4, Math.floor(params.split ?? 0))),
@@ -306,7 +318,7 @@ export function stepProjectilesOneFrameV4(params: {
           const usedExtra = tracker.extraSameTargetHits[enemy.id] ?? 0;
           if (!p.allowScatterFocusExtraHit || usedExtra >= MAX_EXTRA_SAME_TARGET_HITS_V4) continue;
           tracker.extraSameTargetHits[enemy.id] = usedExtra + 1;
-          mult = 0.25;
+          mult = p.damageMultiplier * 0.25;
         } else {
           tracker.primaryHitEnemyIds.push(enemy.id);
         }
@@ -328,6 +340,9 @@ export function stepProjectilesOneFrameV4(params: {
         singleEnemyRefractBonus: refractBonus,
         ...(extraRefractBonus > 0 ? { extraSingleEnemyRefractBonus: extraRefractBonus } : {}),
         ...(p.bonusCritChanceOnMarkedTarget ? { bonusCritChanceOnMarkedTarget: p.bonusCritChanceOnMarkedTarget } : {}),
+        ...(p.bonusElementPenetration ? { bonusElementPenetration: p.bonusElementPenetration } : {}),
+        ...(p.bonusPenetrationElement ? { bonusPenetrationElement: p.bonusPenetrationElement } : {}),
+        ...(p.executeUnder35Mult ? { executeUnder35Mult: p.executeUnder35Mult } : {}),
         skillId: p.skillId,
         slot: p.slot,
         baseKind: p.baseKind,

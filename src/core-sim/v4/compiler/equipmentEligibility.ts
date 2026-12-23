@@ -142,8 +142,13 @@ export function validateLoadoutOccupancyV4(
     issues.push({ severity: 'illegal', slot: 'mainHand', code: 'DUAL_OR_MAIN_SHIELD_FORBIDDEN', remediation: '主手不允许装备盾牌（不开放双盾）' });
   }
   const mhIs2H = Boolean(mh && (mh.twoHanded || TWO_HAND_CATEGORIES.has(mh.category)));
-  if (mhIs2H && oh && !((mh?.category === 'bow' || mh?.category === 'heavy_crossbow') && oh.category === 'quiver')) {
+  const archeryWithQuiver =
+    Boolean(mh && (mh.category === 'bow' || mh.category === 'heavy_crossbow' || mh.category === 'hand_crossbow')) &&
+    oh?.category === 'quiver';
+  if (mhIs2H && oh && !archeryWithQuiver) {
     issues.push({ severity: 'illegal', slot: 'offHand', code: 'TWO_HAND_OFFHAND_CONFLICT', remediation: '双手武器占位冲突：弓弩仅允许搭配箭袋，其余双手武器需卸下副手' });
+  } else if (oh?.category === 'quiver' && !archeryWithQuiver) {
+    issues.push({ severity: 'illegal', slot: 'offHand', code: 'QUIVER_REQUIRES_BOW_OR_XBOW', remediation: '箭袋仅可搭配猎弓、重弩或手弩' });
   }
   if (!mh && oh?.category === 'shield' && !loadout.allowUnarmedMainWithShield) {
     issues.push({ severity: 'illegal', slot: 'mainHand', code: 'UNARMED_SHIELD_UNAUTHORIZED', remediation: '空主手持盾需专项授权，请装备主手武器或启用空手持盾专项' });
@@ -187,8 +192,11 @@ export function checkActionBaseLoadoutReadyV4(
     }
     return null;
   }
-  if (!loadout.mainHand) {
-    return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_WEAPON_FOR_W', remediation: '武器动作 W 需要装备主手合法武器底材' };
+  if (!loadout.mainHand || loadout.mainHand.category === 'wand' || loadout.mainHand.category === 'staff') {
+    return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_WEAPON_FOR_W', remediation: '武器动作 W 需要装备主手合法物理兵刃（魔杖与长杖为法系 S 底材）' };
+  }
+  if (actionTags.includes('two_handed') && !Boolean(loadout.mainHand.twoHanded || TWO_HAND_CATEGORIES.has(loadout.mainHand.category))) {
+    return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_TWO_HAND_WEAPON', remediation: '巨武动作需要主手装备双手武器底材' };
   }
   if (actionTags.includes('throwing') && !THROWING_CATEGORIES.has(loadout.mainHand.category)) {
     return { severity: 'incomplete', slot: 'mainHand', code: 'MISSING_THROWING_WEAPON', remediation: '投掷动作需要投枪/飞刀/飞斧底材（长矛近战不可替代投枪弹体；见 N-ACQ-THROWING-SET）' };

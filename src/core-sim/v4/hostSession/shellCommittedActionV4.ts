@@ -21,20 +21,28 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   for (const enemy of w.enemies) {
     const host = c.enemies.find((e: any) => e.id === enemy.id);
     if (host) enemy.life = host.hp;
-    enemy.hostResistStrip = (host?.lowerResistTicks > 0 ? 32 : 0) + (host?.huntersMarkTicks > 0 ? 24 : 0);
+    const inhStrip = (enemy.inhResistStripEndFrame ?? 0) > w.frame ? (enemy.inhResistStripPct ?? 0) : 0;
+    enemy.hostResistStrip = Math.max(host?.lowerResistTicks > 0 ? 32 : 0, inhStrip);
   }
-  const cap = Math.max(0, c.hero.maxMana - (w.hero.reservedMana ?? 0));
+  if (!w.hero.v41DefenseWired) {
+    w.hero.maxLife = c.hero.maxHp;
+    w.hero.maxMana = c.hero.maxMana;
+  } else {
+    c.hero.maxHp = w.hero.maxLife;
+    c.hero.maxMana = c.hero.maxMp = w.hero.maxMana;
+  }
+  const cap = Math.max(0, w.hero.maxMana - (w.hero.reservedMana ?? 0));
   const prevShield = c.hero.absorbShield ?? 0;
-  w.hero.maxLife = c.hero.maxHp;
-  w.hero.life = c.hero.hp;
+  w.hero.life = Math.min(w.hero.maxLife, c.hero.hp);
   w.hero.shield = prevShield;
-  w.hero.maxMana = c.hero.maxMana;
   w.hero.mana = Math.min(cap, c.hero.mana);
   const oath = getActiveHellTormentOathV42(sl?.difficulty || 'normal', sl?.hellTormentTier ?? 0);
   const atkLeechPct = Math.max(0, Number(heroSt.life_leech_pct || 0) + (brFeel?.leechBonusPct ?? 0));
   w.hero.attackLeechRate = (atkLeechPct / 100) * 0.35 * oath.leechMult;
-  w.hero.manaLeechRate = (Math.max(0, Number(heroSt.mana_leech_pct || 0)) / 100) * 0.22;
-  w.hero.lifeOnHitFlat = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
+  if (!w.hero.v41DefenseWired) {
+    w.hero.manaLeechRate = (Math.max(0, Number(heroSt.mana_leech_pct || 0)) / 100) * 0.22;
+    w.hero.lifeOnHitFlat = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
+  }
   w.hero.healEfficiencyMult = c.heroStatusModifiersV42?.healEfficiencyMult ?? 1;
 
   const previous = w.activeAction;

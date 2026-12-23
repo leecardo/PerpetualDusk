@@ -8,7 +8,7 @@
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
-import { computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
+import { computeAttackFramesV4, computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
@@ -85,13 +85,15 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 2);
       const sweep = consumeSweepRadius();
+      const effIas = resolveCarrierAttackIasPctV43(resolveHeroEffectiveSpeedsV44(world), 'W', 'main');
+      const totalF = computeAttackFramesV4(11, effIas);
       return {
         ...draft,
         baseKind: 'W',
         tags: sweep.tags,
         aoeRadiusOverride: sweep.aoeRadiusOverride,
-        windupFrames: 5,
-        totalActionFrames: 11,
+        windupFrames: Math.max(2, Math.floor(totalF * 0.45)),
+        totalActionFrames: totalF,
         routeMultiplier: draft.routeMultiplier * 1.25 * uBoost,
       };
     }

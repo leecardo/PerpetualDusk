@@ -179,11 +179,13 @@ function checkHeroHandOccupancy(
   if (mh && SHIELD_CATS.has(mh.category)) {
     errors.push({ code: 'MAIN_HAND_SHIELD_FORBIDDEN', slotOrField: 'mainHand', message: '主手禁止装备盾牌' });
   }
-  if (mh?.twoHanded && oh) {
-    const bowWithQuiver = (mh.category === 'bow' || mh.category === 'heavy_crossbow') && oh.category === 'quiver';
-    if (!bowWithQuiver) {
-      errors.push({ code: 'TWO_HAND_OFFHAND_CONFLICT', slotOrField: 'offHand', message: '双手武器物理占位冲突（仅弓与重弩可搭配箭袋）' });
-    }
+  const archeryWithQuiver =
+    Boolean(mh && (mh.category === 'bow' || mh.category === 'heavy_crossbow' || mh.category === 'hand_crossbow')) &&
+    oh?.category === 'quiver';
+  if (mh?.twoHanded && oh && !archeryWithQuiver) {
+    errors.push({ code: 'TWO_HAND_OFFHAND_CONFLICT', slotOrField: 'offHand', message: '双手武器物理占位冲突（仅弓与重弩可搭配箭袋）' });
+  } else if (oh?.category === 'quiver' && !archeryWithQuiver) {
+    errors.push({ code: 'QUIVER_REQUIRES_BOW_OR_XBOW', slotOrField: 'offHand', message: '箭袋仅可搭配猎弓、重弩或手弩' });
   }
   if (!mh && oh && SHIELD_CATS.has(oh.category) && !opts.allowUnarmedShield) {
     errors.push({ code: 'UNARMED_SHIELD_UNAUTHORIZED', slotOrField: 'offHand', message: '空主手持盾需专项授权' });

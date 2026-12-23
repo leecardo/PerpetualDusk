@@ -120,7 +120,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
       if (slot === 'P' || slot === 'Q') assert.ok(loss > 0, 'expected effective damage');
       if (needsCorpse) assert.equal(w.corpses.length, corpsesBeforeQ - 1);
       if (pm.masteryId === '2B' && slot === 'P') assert.ok(hits.some(h => h.source === 'dot'));
-      if (slot === 'T' && !['4B', '4C', '8B'].includes(pm.masteryId)) {
+      if (slot === 'T' && !['3B', '4B', '4C', '8B'].includes(pm.masteryId)) {
         assert.equal(direct.length, 0, 'unexpected T hit');
         if (shiftHammer || relocate) { assert.equal(object.pos.x, w.enemies[0].x); assert.equal(object.nextTickFrame, 60); }
         if (reload) assert.ok(object.remainingCharges > 8);

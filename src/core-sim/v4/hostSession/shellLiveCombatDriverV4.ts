@@ -57,6 +57,7 @@ import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
 import { hasLiveRealmV42, prepareLiveRealmTickV42, commitLiveRealmTickV42, restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
 import { offlineRuntimeBlockedV42 } from './offlineLiveRuntimeV42.js';
 import { recordOnlineSimulatedFrameHostV44, recordOnlineWaveClearHostV44 } from './liveSessionTelemetryHostV44.js';
+import { projectAuthoritativeWorldHeroToHostV44, refreshWaveStartWardShieldV44 } from './v4WorldHeroSyncV43.js';
 
 export function monsterResistancesV4(difficulty: string, affinity: number, elite: boolean) {
   const base = difficulty === 'hell' ? 45 : difficulty === 'nightmare' ? 22 : 8;
@@ -73,6 +74,13 @@ function isSafeCampNode(sl: any, curr: any): boolean {
   if (!curr) return true;
   if (sl?.battleTrackMode === 'waypoint') return false;
   return (curr.depth || 0) === 0 || curr.type === 'camp';
+}
+
+function syncLiveHeroStatsV44(sess: V4LiveRuntimeSession, sl: any): any {
+  sess.syncLoadoutToLiveWorld();
+  const st = getHeroAggregatedStats();
+  projectAuthoritativeWorldHeroToHostV44(sess.getLiveWorld(), st, sl?.difficulty);
+  return st;
 }
 
 function syncVitalsCapsFromGear(c: any, heroSt: any, mercSt: any, fullHeal: boolean): void {
@@ -107,7 +115,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
   projectV41LoadoutToHostGameV4();
   const sl = chronicle.getActiveSlot();
   const curr = chronicle.getCurrentDagNode();
-  const heroSt = getHeroAggregatedStats();
+  const heroSt = syncLiveHeroStatsV44(sess, sl);
   const mercSt = getMercAggregatedStats();
 
   if (isSafeCampNode(sl, curr)) {
@@ -132,6 +140,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
 
   const w = sess.getLiveWorld();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
+  refreshWaveStartWardShieldV44(w, c);
   syncHeroVitals(c, w);
   _waveSeq += 1;
   const isWaypoint = Boolean(sl?.battleTrackMode === 'waypoint' || curr?.isDirectWaypoint);
@@ -354,9 +363,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     const hitTargets = [primary, ...alive.filter(e => e !== primary)].slice(0, effTargetCap);
     const hits = cast.stepped.effects?.hits.filter(h => h.source === 'action' && h.rootId === cast.rootId) ?? [];
     const damage = hits.reduce((sum, hit) => sum + hit.damage, 0);
-    if (skKey === 'curse_lr') {
-      for (const tgt of hitTargets) if (hits.some(h => h.targetId === tgt.id)) tgt.lowerResistTicks = 150;
-    }
+
     const isMeleeCast = MELEE_ACTION_BASES_V42.has(String(cast.world.activeAction?.baseKind ?? ''));
     if (isMeleeCast && damage > 0) {
       for (const tgt of hitTargets) {
@@ -430,7 +437,7 @@ function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld
 
 function stepSafeCampTickV4(c: any, chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
   c.tick = (c.tick || 0) + 1;
-  const heroStCamp = getHeroAggregatedStats();
+  const heroStCamp = syncLiveHeroStatsV44(sess, sl);
   syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
   syncHeroVitals(c, sess.getLiveWorld());
   c.enemies = [];
@@ -471,9 +478,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const activeV41 = getRegisteredV41SessionForHostV4();
   if (!inRealm && activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
     if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
-      sl.currentNodeId = 'd0_camp';
-      sl.battleTrackMode = 'expedition';
-      sl._manualCampHold = true;
+      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true });
       AutoCruiseCore.wavesClearedInCurrentNode = 0;
       chronicle.syncDagToLegacyMapNodes();
       chronicle.syncLedgerScopesAndSave?.();
@@ -494,10 +499,11 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   }
   sl.waveTicks = (sl.waveTicks || 0) + 1;
   recordOnlineSimulatedFrameHostV44(chronicle, sl, curr);
-  sess.syncLoadoutToLiveWorld();
-  const heroSt = getHeroAggregatedStats();
+  const heroSt = syncLiveHeroStatsV44(sess, sl);
+  const prevMax = c.hero.maxHp || heroSt.maxHp;
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
+  if (c.hero.maxHp > prevMax && c.hero.hp >= prevMax - 0.5) c.hero.hp = c.hero.maxHp;
   decayClassBuffTimersV4(c);
   const kit = getActiveMasteryKit();
   const manaBeforeCast = c.hero.mana;

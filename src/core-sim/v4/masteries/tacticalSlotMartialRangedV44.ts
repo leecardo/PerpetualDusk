@@ -94,7 +94,11 @@ export function compute8CHealInjuredRatioV44(effectiveLevelT: number): number {
 }
 
 export function resolveEnemyTargetResDebuffVecV44(frame: number, enemy: SimEnemyEntityV4): Vec6 | undefined {
-  const strip = enemy.hostResistStrip ?? 0;
+  const inhActive = (enemy.inhResistStripEndFrame ?? 0) > frame ? (enemy.inhResistStripPct ?? 0) : 0;
+  const rawHost = enemy.inhResistStripEndFrame !== undefined && enemy.hostResistStrip === enemy.inhResistStripPct
+    ? 0
+    : (enemy.hostResistStrip ?? 0);
+  const strip = Math.max(rawHost, inhActive);
   const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > frame);
   const preyDebuff = markActive ? (enemy.preyMarkResDebuffPct ?? 0) : 0;
   if (strip <= 0 && preyDebuff <= 0) return undefined;

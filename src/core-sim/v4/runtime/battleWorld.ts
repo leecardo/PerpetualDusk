@@ -28,6 +28,8 @@ import type { BattlefieldCorpseV4, CompanionEntityV4 } from './unitsAndCorpses.j
 
 export interface SimEnemyEntityV4 {
   hostResistStrip?: number;
+  inhResistStripPct?: number;
+  inhResistStripEndFrame?: number;
   readonly id: string;
   x: number;
   y: number;

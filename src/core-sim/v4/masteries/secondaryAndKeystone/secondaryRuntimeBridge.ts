@@ -133,7 +133,7 @@ export function extractPermGearFromFinalStatsV43(
 
 export function evaluateWorldSecondaryPassivesV43(world: SimBattleWorldV4): EvaluatedSecondaryPassiveBonusesV4 {
   const b = world.build;
-  if (b.secondary.kind === 'none' || (b.secondaryPoints.r <= 0 && b.secondaryPoints.t <= 0)) {
+  if (!b?.secondary || b.secondary.kind === 'none' || (b.secondaryPoints.r <= 0 && b.secondaryPoints.t <= 0)) {
     return EMPTY_SECONDARY_PASSIVES_V4;
   }
   const h = world.hero;

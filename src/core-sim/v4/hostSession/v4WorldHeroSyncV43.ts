@@ -16,8 +16,11 @@ import {
 } from '../itemization/index.js';
 import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 import { computeSkill1AManaShieldTargetV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
-import { refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
-import { applyResonancePassivesToWorldHeroV44 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { inheritanceContinuousFactorV4, refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
+import {
+  applyResonancePassivesToWorldHeroV44,
+  evaluateWorldSecondaryPassivesV43,
+} from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
@@ -38,7 +41,7 @@ function syncWorldHeroCarriersFromV41Snapshot(world: SimBattleWorldV4, snap: Com
   const main = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : undefined;
   const off = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : undefined;
   const shield = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : undefined;
-  h.dualWieldWeapons = Boolean(main && off);
+  h.dualWieldWeapons = Boolean((main && off) || (!snap.mainHandCarrier && !snap.offHandCarrier && snap.compilerLoadout?.mainHand?.slotKind === 'weapon' && snap.compilerLoadout?.offHand?.slotKind === 'weapon'));
   h.globalCritChance = snap.globalCritChance;
   h.globalCritMultiBonus = snap.globalCritMultiBonus;
   h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
@@ -90,10 +93,21 @@ function syncNonDestructiveAvoidanceV43(world: SimBattleWorldV4, snap: CompiledL
     ? Math.min(0.75, Math.max(block, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01)
     : block;
   const hadSkillMs = world.build.primaryMasteryId === '1A' && (h.skillManaFloor ?? 0) >= 8;
+  const hasInhMs =
+    world.build.secondary.kind !== 'none' &&
+    world.build.secondary.inheritanceChoiceId === '1a_inh_mana_shield' &&
+    pools.inheritanceMilestoneTier > 0;
   h.gearManaShieldRatio = snap.manaShieldRatio;
-  h.manaShieldRatio = hadSkillMs
-    ? computeSkill1AManaShieldTargetV43(snap.manaShieldRatio, pools.effectiveSlotLevels.U)
-    : snap.manaShieldRatio;
+  if (hadSkillMs) {
+    h.manaShieldRatio = computeSkill1AManaShieldTargetV43(snap.manaShieldRatio, pools.effectiveSlotLevels.U);
+  } else if (hasInhMs) {
+    const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
+    h.manaShieldRatio = Math.min(0.75, snap.manaShieldRatio + 0.22 * Math.min(1.5, factor));
+    h.skillManaFloor = Math.max(h.skillManaFloor ?? 0, 10);
+  } else {
+    h.manaShieldRatio = snap.manaShieldRatio;
+    if (world.build.primaryMasteryId !== '1A' && (h.skillManaFloor ?? 0) > 0) h.skillManaFloor = 0;
+  }
 }
 
 export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = false): void {
@@ -163,8 +177,61 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   if (world.build.secondary.kind !== 'none') {
     refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   }
+  syncEquipmentEffectsV41(world, snap);
   syncActiveCompanionStatsOnLoadoutChangeV43(world);
   _worldSyncMemoV43.set(world, {
     snap, compKey, buildRef: world.build, buildSig, activeAuraId: h.activeAuraId ?? null, difficulty: curDiff, companionsLen: world.companions.length,
   });
+}
+
+const WAVE_ENTRY_WARD_INH_IDS_V44 = new Set<string>([
+  '2a_inh_bone_ward', '3b_inh_entropy_shield', '5b_inh_bastion', '8b_inh_stout_hide', '5b_inh_shield_art',
+  '4b_inh_last_stand', 'exp4_inh_bloodline', 'exp5_inh_vow', 'exp5_inh_bastion', 'exp4_inh_oath',
+]);
+
+export function computeWaveEntryPassiveShieldFloorV44(world: SimBattleWorldV4): number {
+  const passives = evaluateWorldSecondaryPassivesV43(world);
+  let ward = Math.max(0, Math.round(passives.resonanceShieldBonus));
+  if (world.build.secondary.kind !== 'none') {
+    const inhId = world.build.secondary.inheritanceChoiceId ?? '';
+    const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+    if (pools.inheritanceMilestoneTier > 0 && WAVE_ENTRY_WARD_INH_IDS_V44.has(inhId)) {
+      const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
+      ward += Math.round((65 + world.build.level * 2.0) * factor);
+    }
+  }
+  return Math.min(Math.round(world.hero.maxLife * 0.55), ward);
+}
+
+export function refreshWaveStartWardShieldV44(world: SimBattleWorldV4, c: any): void {
+  const wardFloor = computeWaveEntryPassiveShieldFloorV44(world);
+  if (wardFloor <= 0) return;
+  const nextShield = Math.max(c?.hero?.absorbShield ?? 0, wardFloor);
+  world.hero.shield = nextShield;
+  if (c?.hero) {
+    c.hero.absorbShield = nextShield;
+    c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 180);
+  }
+}
+
+export function projectAuthoritativeWorldHeroToHostV44(
+  world: SimBattleWorldV4,
+  heroSt: any,
+  difficulty?: string,
+): void {
+  const h = world.hero;
+  if (!h.v41DefenseWired || !heroSt) return;
+  heroSt.maxHp = h.maxLife;
+  heroSt.maxMana = h.maxMana;
+  heroSt.v41_mana_regen_per_sec = h.manaRegenPerSec;
+  heroSt.v41_life_regen_per_sec = h.lifeRegenPerSec;
+  heroSt.totalDefense = h.liveArmor;
+  heroSt.defense = h.liveArmor;
+  heroSt.v41PhysDr = h.physDrPct;
+  heroSt.v41PhysVuln = h.physVuln;
+  heroSt.v41Res = h.effectiveResistances;
+  heroSt.v41_life_on_hit = h.lifeOnHitFlat;
+  const baseDiffLeech = Math.max(0.05, resolveBaseDifficultyLeechMultV43(difficulty as any));
+  heroSt.life_leech_pct = Math.max(0, (h.attackLeechRate / (0.35 * baseDiffLeech)) * 100);
+  heroSt.mana_leech_pct = Math.max(0, (h.manaLeechRate / 0.22) * 100);
 }
