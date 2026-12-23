@@ -55,7 +55,11 @@ import {
   tryApplyAltarQuoteWithTokenGuardV44,
   type RunewordFilterTabV44,
 } from './v44AltarWorkbenchUi';
-import { executeAtomicBatchCombineGemsUiV44, renderGemBatchCombineToolbarHtmlV44 } from './v44InventoryDecisionUi';
+import {
+  executeAtomicBatchCombineGemsUiV44,
+  executeAtomicBatchCombineRunesUiV44,
+  renderGemBatchCombineToolbarHtmlV44,
+} from './v44InventoryDecisionUi';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 const NAV_TAB_TO_DEFAULT_CRAFT: Readonly<Record<string, string>> = {
@@ -730,6 +734,14 @@ export function bindV41MainWorkshopEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const mode = (batchGemBtn.getAttribute('data-v44-batch-gems-mode') || 'keep_2_for_runes') as GemBatchCombineModeV44;
         await executeAtomicBatchCombineGemsUiV44({ v41, mode, selectedColor: _wsBatchGemColor });
+        refreshAllViews(v41);
+        return;
+      }
+
+      const batchRuneBtn = target.closest('[data-v44-batch-runes]') as HTMLElement | null;
+      if (batchRuneBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await executeAtomicBatchCombineRunesUiV44({ v41, reserveEach: 2 });
         refreshAllViews(v41);
         return;
       }

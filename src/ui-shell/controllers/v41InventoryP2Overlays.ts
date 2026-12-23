@@ -7,6 +7,7 @@ import {
   ALL_64_AFFIX_FAMILIES_V41,
   ChronicleRuntime,
   computeSalvageYieldV41,
+  evaluateBatchCombineRunesV44,
   FORMAL_CATALOG_V41,
   isSalvageProtectedV41,
   formatEquipmentDisplayNameV41,
@@ -582,23 +583,21 @@ export function openV41BatchMenuModal(params: {
 
 export async function bulkCombineV41RunesKeepingReserve(v41: V41LiveSession, reserveEach = 2): Promise<number> {
   if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-  let totalUpgraded = 0;
-  for (const rec of V41_RUNE_UPGRADE_RECIPES) {
-    let guard = 0;
-    while (guard++ < 64) {
-      const w = v41.getSession().wallet;
-      const have = w.runes[rec.inputRuneId] ?? 0;
-      if (have - reserveEach < rec.inputRuneCount) break;
-      if (w.arcaneDust < rec.dustCost) break;
-      if (rec.requiredGemId && (w.gems[rec.requiredGemId] ?? 0) < 1) break;
-      const res = await v41.commitIntent({
-        kind: 'workshop_craft_v41',
-        expectedRev: v41.getSession().rev,
-        craft: { craftId: 'W07', material: { kind: 'rune', outputRuneId: rec.outputRuneId } },
-      });
-      if (!res.ok) break;
-      totalUpgraded++;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const sess = v41.getSession();
+    const preview = evaluateBatchCombineRunesV44(sess.wallet, reserveEach);
+    if (!preview.ok) return 0;
+    const res = await v41.commitIntent({
+      kind: 'batch_combine_runes_v44',
+      expectedRev: sess.rev,
+      reserveEach,
+    });
+    if (res.ok) return preview.totalCombines;
+    if (res.errorCode === 'STALE_REV' || res.errorCode === 'EXPECTED_REV_MISMATCH') {
+      await v41.reloadFromGateway();
+      continue;
     }
+    return 0;
   }
-  return totalUpgraded;
+  return 0;
 }

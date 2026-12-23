@@ -92,6 +92,7 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   PREFIX_OR_SUFFIX_SLOTS_FULL: '该装备前缀或后缀槽位已满（最多 2 前缀 + 2 后缀）',
   ITEM_LEVEL_TOO_LOW_FOR_TIER: '该装备物品等级（ilvl）不足以解锁目标词缀阶位',
   NO_COMBINABLE_GEMS: '当前各色宝石超出预留余量的部分暂不足 3 颗，无需合并',
+  NO_COMBINABLE_RUNES: '当前各阶符文扣除 2 枚保底余量后暂无可继续合阶项（中高阶符文需对应无瑕/完美宝石与粉尘）',
   STALE_PREVIEW_TOKEN: '祭坛报价已更新，请核对最新报价后再执行',
   CRIMSON_CONFIRM_REQUIRED: '不可逆高危工艺需先勾选红色二次确认框',
 };

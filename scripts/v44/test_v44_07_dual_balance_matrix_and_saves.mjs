@@ -56,12 +56,12 @@ function verifyFormalVersionAndHygiene(m) {
   const lock = JSON.parse(readText('package-lock.json'));
   const tauri = JSON.parse(readText('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(ROOT);
-  assert.equal(pkg.version, '4.4.0', 'package.json#version must be sealed at formal 4.4.0');
-  assert.equal(lock.version, '4.4.0');
-  assert.equal(lock.packages?.['']?.version, '4.4.0');
-  assert.equal(tauri.version, '4.4.0');
-  assert.equal(vMeta.rawVersion, '4.4.0');
-  assert.equal(readText('src/releaseVersion.ts').includes("'4.4.0'"), true);
+  assert.match(pkg.version, /^4\.4\.0(\.\d+)?$/, 'package.json#version must stay on formal 4.4.0(.x) release track');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages?.['']?.version, pkg.version);
+  assert.equal(tauri.version, pkg.version);
+  assert.equal(vMeta.rawVersion, pkg.version);
+  assert.equal(readText('src/releaseVersion.ts').includes(`'${pkg.version}'`), true);
 
   const cl = readText('CHANGELOG.md');
   assert.ok(cl.includes('## [v4.4.0]'), 'CHANGELOG.md must document formal [v4.4.0] release');

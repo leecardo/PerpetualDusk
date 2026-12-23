@@ -5,12 +5,14 @@
 
 import {
   evaluateBatchCombineGemsV44,
+  evaluateBatchCombineRunesV44,
   evaluateInventoryItemL3V44,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   GEM_COLOR_LABELS_ZH_V44,
   GEM_COLORS_V44,
   HERO_SLOT_LABELS_ZH_V41,
+  type BatchCombineRunesOutcomeV44,
   type EconomyWalletV41,
   type EquipmentInstanceV41,
   type GemBatchCombineModeV44,
@@ -19,6 +21,8 @@ import {
   type InventoryItemL1StaticV44,
   type InventoryItemL2TriageV44,
   type PostRunLootTriageSummaryV44,
+  type RuneCascadeBlockedHintV44,
+  type RuneIdV41,
   type V41LiveSession,
 } from '../../core-sim';
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
@@ -322,4 +326,91 @@ export async function executeAtomicBatchCombineGemsUiV44(params: {
   const reserveNote = params.mode === 'keep_2_for_runes' ? '（已保留每色 G2/G3 余量）' : '（已全量冲刺 G4）';
   showToast(`⚡ 已单次原子完成 ${preview.totalCombines} 步宝石向上合并${reserveNote}：${changedColors}`, 'gold');
   return true;
+}
+
+let _runeCombineInFlightV44 = false;
+let _lastRuneCombineGainsV44: Readonly<Partial<Record<RuneIdV41, number>>> = {};
+
+export function getLastRuneCombineGainV44(runeId: RuneIdV41): number {
+  return _lastRuneCombineGainsV44[runeId] ?? 0;
+}
+
+export function clearLastRuneCombineGainsV44(): void {
+  _lastRuneCombineGainsV44 = {};
+}
+
+export function formatRuneCombineBlockerSummaryZhV44(
+  hints: readonly RuneCascadeBlockedHintV44[],
+  maxItems = 2,
+): string {
+  if (hints.length === 0) return '';
+  const parts = hints.slice(0, maxItems).map((h) => {
+    const lacks: string[] = [];
+    if (h.missingGemLabelZh) lacks.push(`缺${h.missingGemLabelZh}`);
+    if (h.missingDust > 0) lacks.push(`缺奥术粉尘×${h.missingDust}`);
+    return `${h.inputRuneId}(余${h.remainingRunes})→${h.outputRuneId} ${lacks.join('+') || '材料不足'}`;
+  });
+  return hints.length > maxItems ? `${parts.join('；')} 等${hints.length}项` : parts.join('；');
+}
+
+export async function executeAtomicBatchCombineRunesUiV44(params: {
+  readonly v41: V41LiveSession;
+  readonly reserveEach?: number;
+}): Promise<BatchCombineRunesOutcomeV44 | null> {
+  if (_runeCombineInFlightV44) return null;
+  _runeCombineInFlightV44 = true;
+  const reserveEach = params.reserveEach ?? 2;
+  try {
+    if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const sess = params.v41.getSession();
+      const preview = evaluateBatchCombineRunesV44(sess.wallet, reserveEach);
+      if (!preview.ok) {
+        _lastRuneCombineGainsV44 = {};
+        const blockerZh = formatRuneCombineBlockerSummaryZhV44(preview.blockedSurplusHints, 3);
+        showToast(
+          blockerZh
+            ? `⚠ 符文余量充足但受材料门禁阻断：${blockerZh}（可先合并宝石补充无瑕 G3 / 完美 G4）`
+            : `当前各阶符文扣除 ${reserveEach} 枚保底余量后暂无可继续合阶项`,
+          blockerZh ? 'warn' : 'info',
+        );
+        return preview;
+      }
+      const res = await params.v41.commitIntent({
+        kind: 'batch_combine_runes_v44',
+        expectedRev: sess.rev,
+        reserveEach,
+      });
+      if (!res.ok) {
+        if (attempt === 0 && (res.errorCode === 'STALE_REV' || res.errorCode === 'EXPECTED_REV_MISMATCH')) {
+          await params.v41.reloadFromGateway();
+          continue;
+        }
+        showToast(`符文一键合阶未生效 (${res.errorCode ?? 'REJECTED'})`, 'warn');
+        return null;
+      }
+      const gainsMap: Partial<Record<RuneIdV41, number>> = {};
+      for (const g of preview.gainedRunes) gainsMap[g.runeId] = g.netGain;
+      _lastRuneCombineGainsV44 = gainsMap;
+      const gainZh = preview.gainedRunes
+        .slice(0, 4)
+        .map((g) => `${g.labelZh} +${g.netGain} (${g.beforeCount}→${g.afterCount})`)
+        .join('、');
+      const gemCostZh = preview.consumedGems.map((c) => `${c.labelZh}×${c.count}`).join('、');
+      const costParts = [gemCostZh, preview.consumedDust > 0 ? `粉尘×${preview.consumedDust}` : ''].filter(Boolean);
+      const blockerZh = formatRuneCombineBlockerSummaryZhV44(preview.blockedSurplusHints, 2);
+      const tailZh = [
+        costParts.length > 0 ? `消耗 ${costParts.join('+')}` : '',
+        blockerZh ? `停于 ${blockerZh}` : '',
+      ].filter(Boolean).join('；');
+      showToast(
+        `⚡ 单次原子完成 ${preview.totalCombines} 步符文合阶（各留 ${reserveEach} 枚）｜新增：${gainZh || preview.highestCreatedLabelZh || '已合阶'}${tailZh ? `（${tailZh}）` : ''}`,
+        'gold',
+      );
+      return preview;
+    }
+    return null;
+  } finally {
+    _runeCombineInFlightV44 = false;
+  }
 }

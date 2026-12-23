@@ -504,10 +504,13 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                       id="btnBulkCombineRunes"
                       type="button"
                       className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
-                      title="为 1#~28# 每种符文保留 2 枚符语底材余量，将超出余量的符文一键向上合阶"
+                      title="为 R01~R23 每种符文保留 2 枚符语底材余量，单次原子向上级联合阶（R09~R16 需无瑕宝石 G3，R17~R24 需完美宝石 G4 与粉尘）"
                     >
                       ⚡ 保留 2 枚批量合阶
                     </button>
+                  </div>
+                  <div id="invRuneCombineRuleBanner" className="px-2.5 py-1.5 rounded bg-[#14100c] border border-stone-800 text-[11px] text-[#b5a388]">
+                    规则：R01→R08 仅需 3 合 1；R08→R16 每步需 1 颗无瑕宝石(G3)；R16→R24 每步需 2 合 1 + 1 颗完美宝石(G4) + 奥术粉尘。
                   </div>
                   <div id="currencyDrawerGrid" className="pd-inv-scroll-list grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 pr-1"></div>
                 </div>

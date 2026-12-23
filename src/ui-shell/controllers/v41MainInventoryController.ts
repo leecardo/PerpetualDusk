@@ -15,9 +15,11 @@ import {
   compareMercSlotCandidateV41,
   computeSalvageYieldV41,
   createInventoryL1ContextV44,
+  evaluateBatchCombineRunesV44,
   evaluateInventoryItemL1V44,
   evaluateInventoryItemL2V44,
   evaluatePostRunLootTriageV44,
+  getFormalGemByIdV41,
   isValuableRunewordBaseV41,
   isEquipmentCollectibleV41,
   FORMAL_CATALOG_V41,
@@ -94,6 +96,9 @@ import { replaceHtmlPreservingDetails } from './detailsState';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 import {
   executeAtomicBatchCombineGemsUiV44,
+  executeAtomicBatchCombineRunesUiV44,
+  formatRuneCombineBlockerSummaryZhV44,
+  getLastRuneCombineGainV44,
   renderGemBatchCombineToolbarHtmlV44,
   renderPostRunLootTriageBarHtmlV44,
   renderRoleTagBadgesHtmlV44,
@@ -534,8 +539,9 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
 
   if (location === 'bag' || location === 'stash') {
     for (const hs of (base?.allowedHeroSlots ?? []).filter((s) => base ? canClassEquipBaseInHeroSlotV43(base, s, sess.build) : true)) {
+      const slotLabelZh = hs === 'offHand' && base?.actionBaseKind === 'W' ? '副手兵刃' : HERO_SLOT_LABELS_ZH_V41[hs];
       actions.push(
-        `<button type="button" data-v41-equip-hero="${escHtmlV41(item.itemUid)}" data-v41-slot="${escHtmlV41(hs)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hs])})</button>`,
+        `<button type="button" data-v41-equip-hero="${escHtmlV41(item.itemUid)}" data-v41-slot="${escHtmlV41(hs)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold">穿戴(${escHtmlV41(slotLabelZh)})</button>`,
       );
     }
     for (const ms of base?.allowedMercSlots ?? []) {
@@ -611,6 +617,40 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   const actor = location === 'merc' ? 'merc' : location === 'hero' ? 'hero' : uiState.actor;
   replaceHtmlPreservingDetails(box, `${mobHeader}<div class="pd-insp-scroll-body text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, actor))}${compareHtml}</div>
     <div class="pd-insp-sticky-actions pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${styledActions.join('')}</div>`);
+}
+
+function renderCardHeroEquipButtonsHtmlV44(
+  itemUid: string,
+  legalSlots: readonly HeroEquipSlotV41[],
+  preferredSlot: HeroEquipSlotV41,
+  hasHeroSlots: boolean,
+  isStash: boolean,
+): string {
+  const uid = escHtmlV41(itemUid);
+  const canDualHands = legalSlots.includes('mainHand') && legalSlots.includes('offHand');
+  if (canDualHands) {
+    const mhEmber = preferredSlot === 'mainHand' ? 'ruin-btn-ember font-semibold' : 'ruin-btn';
+    const ohEmber = preferredSlot === 'offHand' ? 'ruin-btn-ember font-semibold' : 'ruin-btn';
+    const mhText = isStash ? '装主手' : '穿戴(主手)';
+    const ohText = isStash ? '装副手' : '穿戴(副手)';
+    return `<button type="button" data-v41-equip-hero="${uid}" data-v41-slot="mainHand" class="px-2 py-0.5 ${mhEmber} text-[11px]">${mhText}</button>
+      <button type="button" data-v41-equip-hero="${uid}" data-v41-slot="offHand" class="px-2 py-0.5 ${ohEmber} text-[11px]">${ohText}</button>`;
+  }
+  const canDualRings = legalSlots.includes('ringLeft') && legalSlots.includes('ringRight');
+  if (canDualRings) {
+    const rlEmber = !isStash && preferredSlot === 'ringLeft' ? 'ruin-btn-ember font-semibold' : 'ruin-btn';
+    const rrEmber = preferredSlot === 'ringRight' ? 'ruin-btn-ember font-semibold' : 'ruin-btn';
+    const rlText = isStash ? '装左戒' : '穿戴(左戒)';
+    const rrText = isStash ? '装右戒' : '穿戴(右戒)';
+    return `<button type="button" data-v41-equip-hero="${uid}" data-v41-slot="ringLeft" class="px-2 py-0.5 ${rlEmber} text-[11px]">${rlText}</button>
+      <button type="button" data-v41-equip-hero="${uid}" data-v41-slot="ringRight" class="px-2 py-0.5 ${rrEmber} text-[11px]">${rrText}</button>`;
+  }
+  if (isStash) {
+    return hasHeroSlots
+      ? `<button type="button" data-v41-equip-hero="${uid}" data-v41-slot="${escHtmlV41(preferredSlot)}" class="px-2 py-0.5 ruin-btn text-[11px]">穿戴</button>`
+      : '';
+  }
+  return `<button type="button" data-v41-equip-hero="${uid}" data-v41-slot="${escHtmlV41(preferredSlot)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[preferredSlot])})</button>`;
 }
 
 function renderBagOrStashGrid(v41: V41LiveSession): void {
@@ -724,8 +764,18 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
               const l2 = evaluateInventoryItemL2V44(it, l1, l1Ctx);
               const upgRes = upgradeEvaluate ? upgradeEvaluate(it) : null;
               const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
-              const hSlot = upgRes?.bestSlot ?? l1.primaryHeroSlot ?? base?.allowedHeroSlots[0] ?? 'mainHand';
+              const hSlot =
+                l1.primaryHeroSlot === 'offHand' || l1.primaryHeroSlot === 'ringRight'
+                  ? l1.primaryHeroSlot
+                  : (upgRes?.bestSlot ?? l1.primaryHeroSlot ?? base?.allowedHeroSlots[0] ?? 'mainHand');
               const mSlot = base?.allowedMercSlots?.[0] ?? '';
+              const heroEquipBtnsHtml = renderCardHeroEquipButtonsHtmlV44(
+                it.itemUid,
+                l1.legalHeroSlots,
+                hSlot,
+                Boolean(base && base.allowedHeroSlots.length > 0),
+                isStash,
+              );
               const selected = uiState.selectedItemUid === it.itemUid;
               const multiChecked = uiState.multiSelectedUids.has(it.itemUid);
               const cls = multiChecked
@@ -766,10 +816,10 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                   ${
                     isStash
                       ? `<button type="button" data-v41-withdraw-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">取回背包</button>
-                         ${base && base.allowedHeroSlots.length > 0 ? `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn text-[11px]">穿戴</button>` : ''}
+                         ${heroEquipBtnsHtml}
                          ${mSlot ? `<button type="button" data-v41-equip-merc="${escHtmlV41(it.itemUid)}" data-v41-mslot="${escHtmlV41(mSlot)}" class="px-2 py-0.5 ruin-btn text-[11px] text-teal-200">随从</button>` : ''}
                          <button type="button" data-v41-focus-ws="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px] text-sky-200">祭坛</button>`
-                      : `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(hSlot)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[hSlot])})</button>
+                      : `${heroEquipBtnsHtml}
                          ${mSlot ? `<button type="button" data-v41-equip-merc="${escHtmlV41(it.itemUid)}" data-v41-mslot="${escHtmlV41(mSlot)}" class="px-2 py-0.5 ruin-btn text-[11px] text-teal-200">随从</button>` : ''}
                          <button type="button" data-v41-deposit-one="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px]">入库</button>
                          <button type="button" data-v41-focus-ws="${escHtmlV41(it.itemUid)}" class="px-2 py-0.5 ruin-btn text-[11px] text-sky-200">祭坛</button>`
@@ -899,6 +949,25 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
   document.getElementById('invMatCurrenciesSection')?.classList.toggle('hidden', uiState.matSubtab !== 'currencies');
 
   const ownedOnly = Boolean((document.getElementById('chkRunesOwnedOnly') as HTMLInputElement | null)?.checked);
+  const runeBatchPreview = evaluateBatchCombineRunesV44(w, 2);
+  const bulkRuneBtn = document.getElementById('btnBulkCombineRunes');
+  if (bulkRuneBtn) {
+    bulkRuneBtn.textContent = runeBatchPreview.totalCombines > 0
+      ? `⚡ 保留 2 枚批量合阶 · 可合 ${runeBatchPreview.totalCombines} 步`
+      : runeBatchPreview.blockedSurplusHints.length > 0
+        ? '⚡ 保留 2 枚批量合阶 · 待补宝石/粉尘'
+        : '⚡ 保留 2 枚批量合阶';
+  }
+  const ruleBanner = document.getElementById('invRuneCombineRuleBanner');
+  if (ruleBanner) {
+    if (runeBatchPreview.blockedSurplusHints.length > 0) {
+      ruleBanner.className = 'px-2.5 py-1.5 rounded bg-amber-950/45 border border-amber-500/70 text-[11px] text-amber-200';
+      ruleBanner.textContent = `⚠ 级联停驻提示：${formatRuneCombineBlockerSummaryZhV44(runeBatchPreview.blockedSurplusHints, 3)}（可切至「宝珠」页合并宝石补齐无瑕 G3 / 完美 G4）`;
+    } else {
+      ruleBanner.className = 'px-2.5 py-1.5 rounded bg-[#14100c] border border-stone-800 text-[11px] text-[#b5a388]';
+      ruleBanner.textContent = '规则：R01→R08 仅需 3 合 1；R08→R16 每步需 1 颗无瑕宝石(G3)；R16→R24 每步需 2 合 1 + 1 颗完美宝石(G4) + 奥术粉尘。';
+    }
+  }
   const runeGrid = document.getElementById('currencyDrawerGrid');
   if (runeGrid && uiState.matSubtab === 'runes') {
     const runes = ALL_24_RUNES_V41.filter((r) => !ownedOnly || (w.runes[r.runeId] ?? 0) > 0);
@@ -908,22 +977,36 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
         : runes
             .map((r) => {
               const cnt = w.runes[r.runeId] ?? 0;
+              const lastGain = getLastRuneCombineGainV44(r.runeId);
               const upRec = V41_RUNE_UPGRADE_RECIPES.find((x) => x.inputRuneId === r.runeId);
+              const reqGem = upRec?.requiredGemId ? getFormalGemByIdV41(upRec.requiredGemId) : undefined;
+              const haveReqGem = upRec?.requiredGemId ? (w.gems[upRec.requiredGemId] ?? 0) : 0;
               const canUp =
                 upRec &&
                 cnt >= upRec.inputRuneCount &&
                 w.arcaneDust >= upRec.dustCost &&
-                (!upRec.requiredGemId || (w.gems[upRec.requiredGemId] ?? 0) >= 1);
+                (!upRec.requiredGemId || haveReqGem >= 1);
               const rBorder = r.tierBand === 'high' ? 'border-amber-500/80' : r.tierBand === 'mid' ? 'border-sky-500/70' : 'border-stone-700';
-              return `<div data-hover-rune="${escHtmlV41(r.runeId)}" class="p-2 rounded-lg bg-[#15110d] border border-[#3a2f22] text-xs space-y-1">
+              const cardCls = lastGain > 0 ? 'bg-[#131d16] border-emerald-500/75' : 'bg-[#15110d] border-[#3a2f22]';
+              const gainBadge = lastGain > 0
+                ? `<span data-v44-rune-gain="${escHtmlV41(r.runeId)}" class="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/75 text-emerald-300 text-[10px] font-bold mono-num">▲ +${lastGain}</span>`
+                : '';
+              const costTags = [
+                reqGem ? `${reqGem.label}(持${haveReqGem})` : '',
+                upRec && upRec.dustCost > 0 ? `${upRec.dustCost}尘` : '',
+              ].filter(Boolean).join('+');
+              const upBtnLabel = upRec
+                ? `${upRec.inputRuneCount}合1 → ${upRec.outputRuneId}${costTags ? ` (${costTags})` : ''}`
+                : '';
+              return `<div data-hover-rune="${escHtmlV41(r.runeId)}" class="p-2 rounded-lg border text-xs space-y-1 ${cardCls}">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="font-bold text-amber-300 flex items-center gap-1.5 min-w-0">${renderV41IconBoxHtml(getV41RuneIconUri(r.runeId), 'w-7 h-7', 'w-5 h-5', rBorder, cnt === 0 ? 'opacity-45' : '')}<span class="truncate">${escHtmlV41(r.label)}</span></span>
-                  <span class="mono-num text-stone-200 shrink-0">×${cnt}</span>
+                  <span class="flex items-center gap-1 shrink-0">${gainBadge}<span class="mono-num text-stone-200">×${cnt}</span></span>
                 </div>
                 <div class="text-[10px] text-[#a9987e]">需Lv.${r.reqLevel} · 兵刃:${escHtmlV41(formatPayloadLinesZhV41(r.byHost.W_weapon)[0] ?? '')}</div>
                 ${
                   upRec
-                    ? `<button type="button" data-v41-up-rune="${escHtmlV41(upRec.outputRuneId)}" ${canUp ? '' : 'disabled'} class="w-full py-0.5 ruin-btn text-[10px] disabled:opacity-35">${upRec.inputRuneCount}合1 → ${upRec.outputRuneId} (粉尘${upRec.dustCost})</button>`
+                    ? `<button type="button" data-v41-up-rune="${escHtmlV41(upRec.outputRuneId)}" ${canUp ? '' : 'disabled'} class="w-full py-0.5 ruin-btn text-[10px] disabled:opacity-35">${escHtmlV41(upBtnLabel)}</button>`
                     : ''
                 }
               </div>`;
@@ -1400,14 +1483,10 @@ export function bindV41MainInventoryEvents(): void {
         return;
       }
 
-      // P2 Materials: Bulk Combine Runes Keeping 2 Reserve & Jewel -> Altar Quick Jump
+      // P2 Materials: Atomic Bulk Combine Runes Keeping 2 Reserve & Jewel -> Altar Quick Jump
       if (target.closest('#btnBulkCombineRunes')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const cnt = await bulkCombineV41RunesKeepingReserve(v41, 2);
-        showToast(
-          cnt > 0 ? `⚡ 已保留每种 2 枚符语底材余量，自动完成 ${cnt} 次符文向上合阶！` : '当前各阶符文超出 2 枚保底余量的部分暂不足以继续合阶',
-          cnt > 0 ? 'gold' : 'info',
-        );
+        await executeAtomicBatchCombineRunesUiV44({ v41, reserveEach: 2 });
         finish();
         return;
       }

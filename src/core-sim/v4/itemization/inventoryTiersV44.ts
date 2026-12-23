@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.3` · V4.4-M03) · 500-Item Inventory `L1 / L2 / L3` 3-Tier Evaluation Engine
+ * PerpetualDusk V4.4 (`v4.4.0.8` · V4.4-M03) · 500-Item Inventory `L1 / L2 / L3` 3-Tier Evaluation Engine
  *  - L1 (`O(1)`): Static feature extraction (`T5..★T0太古`, `[首次圣杯]`, `[符语底材]`, `[随从可用]`, `[跨职珍品]`,
- *    and static wearability check against already-compiled `heroPermStats`) with ZERO per-item `BuildCompiler` runs.
+ *    dual-wield empty offHand / ringRight smart slot targeting, and static wearability check).
  *  - L2 (`O(affixes)`): Lightweight candidate triage (`[值得比较]`) & post-run loot triage preserving `isSalvageProtectedV41`.
  *  - L3 (`compilationKey` cached): Exact single-item swap compilation & honest 3-class comparison split.
  */
@@ -13,13 +13,14 @@ import {
   type ElementV4,
   type EquipmentInstanceV41,
   type HeroEquipSlotV41,
+  type ItemBaseDefinitionV41,
 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { evaluatePrimarySpeedTrackV44, type SpeedTrackDiagnosticSummaryV44 } from '../uiProjection/characterStaticDiagnosticsV44.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import { measureLoadoutBenefitV41, simulateEquipmentSwapV41, type LoadoutBenefitV41 } from './equipmentEvaluationV41.js';
-import { canClassEquipBaseInHeroSlotV43 } from './handOccupancyRulesV43.js';
+import { canClassEquipBaseInHeroSlotV43, checkDualWieldWeaponPairErrorV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
@@ -50,6 +51,10 @@ export interface InventoryL1ContextV44 {
   readonly activeElements: ReadonlySet<ElementV4>;
   readonly activeBaseKinds: ReadonlySet<BaseKindV4>;
   readonly primarySpeedTrack: SpeedTrackDiagnosticSummaryV44;
+  readonly equippedMainHandBase?: ItemBaseDefinitionV41;
+  readonly offHandOccupied?: boolean;
+  readonly ringLeftOccupied?: boolean;
+  readonly ringRightOccupied?: boolean;
   readonly catalog: ItemCatalogLookupV41;
 }
 
@@ -58,6 +63,7 @@ export interface InventoryItemL1StaticV44 {
   readonly effectiveReqLevel: number;
   readonly highestTierBadgeZh: string | null;
   readonly primaryHeroSlot: HeroEquipSlotV41 | null;
+  readonly legalHeroSlots: readonly HeroEquipSlotV41[];
   readonly isFirstGrail: boolean;
   readonly isRunewordBase: boolean;
   readonly isMercUsable: boolean;
@@ -136,6 +142,36 @@ function diffPenaltyV44(diff: V41SessionState['difficulty']): number {
   return diff === 'torment' ? 120 : diff === 'hell' ? 100 : diff === 'nightmare' ? 40 : 0;
 }
 
+export function resolveSmartPreferredHeroSlotV44(
+  base: ItemBaseDefinitionV41 | undefined,
+  legalHeroSlots: readonly HeroEquipSlotV41[],
+  ctx: Pick<InventoryL1ContextV44, 'build' | 'equippedMainHandBase' | 'offHandOccupied' | 'ringLeftOccupied' | 'ringRightOccupied'>,
+): HeroEquipSlotV41 | null {
+  if (legalHeroSlots.length === 0) return base?.allowedHeroSlots[0] ?? null;
+  if (
+    base &&
+    legalHeroSlots.includes('mainHand') &&
+    legalHeroSlots.includes('offHand') &&
+    ctx.equippedMainHandBase &&
+    !ctx.offHandOccupied
+  ) {
+    const pairErr = checkDualWieldWeaponPairErrorV43({
+      mhCategory: ctx.equippedMainHandBase.category,
+      mhIsWeapon: ctx.equippedMainHandBase.actionBaseKind === 'W',
+      mhTwoHanded: ctx.equippedMainHandBase.twoHanded,
+      ohCategory: base.category,
+      ohIsWeapon: base.actionBaseKind === 'W',
+      primaryClassId: ctx.build.primaryClassId,
+      allowDualCrossbows: ctx.build.primaryMasteryId === '7A',
+    });
+    if (!pairErr) return 'offHand';
+  }
+  if (legalHeroSlots.includes('ringLeft') && legalHeroSlots.includes('ringRight') && ctx.ringLeftOccupied && !ctx.ringRightOccupied) {
+    return 'ringRight';
+  }
+  return legalHeroSlots[0];
+}
+
 export function createInventoryL1ContextV44(
   session: V41SessionState,
   currentSnap: CompiledLoadoutSnapshotV41,
@@ -160,12 +196,17 @@ export function createInventoryL1ContextV44(
       hasResCapDeficit = true;
     }
   }
+  const mhEq = session.equippedBySlot.mainHand;
   return {
     heroLevel: session.build.level, difficulty: session.difficulty, build: session.build,
     heroPermStats: currentSnap.heroWear.finalPermStats, hasResCapDeficit,
     discoveredGrailIds: new Set(session.grail.discoveredCatalogIds),
     activeElements, activeBaseKinds,
     primarySpeedTrack: evaluatePrimarySpeedTrackV44(session.build, currentSnap),
+    equippedMainHandBase: mhEq ? catalog.getBaseById(mhEq.baseId) : undefined,
+    offHandOccupied: Boolean(session.equippedBySlot.offHand),
+    ringLeftOccupied: Boolean(session.equippedBySlot.ringLeft),
+    ringRightOccupied: Boolean(session.equippedBySlot.ringRight),
     catalog,
   };
 }
@@ -193,7 +234,7 @@ export function evaluateInventoryItemL1V44(
   }
   const highestTierBadgeZh = item.isNaturalT0 ? '★T0太古' : maxInternalTier > 0 ? `T${Math.max(1, 6 - maxInternalTier)}` : null;
   const legalHeroSlots = (base?.allowedHeroSlots ?? []).filter((s) => base ? canClassEquipBaseInHeroSlotV43(base, s, ctx.build) : false);
-  const primaryHeroSlot = legalHeroSlots[0] ?? base?.allowedHeroSlots[0] ?? null;
+  const primaryHeroSlot = resolveSmartPreferredHeroSlotV44(base, legalHeroSlots, ctx);
   const classRestrictedOut = Boolean(base && base.allowedHeroSlots.length > 0 && legalHeroSlots.length === 0);
 
   const isFirstGrail = Boolean(item.catalogRefId && !ctx.discoveredGrailIds.has(item.catalogRefId));
@@ -212,14 +253,14 @@ export function evaluateInventoryItemL1V44(
   if (!base || base.allowedHeroSlots.length === 0) {
     return {
       itemUid: item.itemUid, effectiveReqLevel: reqs.effectiveReqLevel, highestTierBadgeZh,
-      primaryHeroSlot: null, isFirstGrail, isRunewordBase, isMercUsable, isCrossClassTreasure,
+      primaryHeroSlot: null, legalHeroSlots, isFirstGrail, isRunewordBase, isMercUsable, isCrossClassTreasure,
       roleTagsZh, staticWearable: false, staticBlockBadgeZh: '仅随从可穿戴',
     };
   }
   if (legalHeroSlots.length === 0) {
     return {
       itemUid: item.itemUid, effectiveReqLevel: reqs.effectiveReqLevel, highestTierBadgeZh,
-      primaryHeroSlot, isFirstGrail, isRunewordBase, isMercUsable, isCrossClassTreasure,
+      primaryHeroSlot, legalHeroSlots, isFirstGrail, isRunewordBase, isMercUsable, isCrossClassTreasure,
       roleTagsZh, staticWearable: false, staticBlockBadgeZh: '职业武器受限',
     };
   }
@@ -231,7 +272,7 @@ export function evaluateInventoryItemL1V44(
   }
   return {
     itemUid: item.itemUid, effectiveReqLevel: reqs.effectiveReqLevel, highestTierBadgeZh,
-    primaryHeroSlot, isFirstGrail, isRunewordBase, isMercUsable, isCrossClassTreasure,
+    primaryHeroSlot, legalHeroSlots, isFirstGrail, isRunewordBase, isMercUsable, isCrossClassTreasure,
     roleTagsZh, staticWearable: gaps.length === 0,
     staticBlockBadgeZh: gaps.length === 0 ? '✓ 可穿戴' : `未达属性要求（${gaps.join(' · ')}）`,
   };
@@ -428,7 +469,7 @@ export function evaluateInventoryItemL3V44(params: {
   const l2 = evaluateInventoryItemL2V44(item, l1, ctx);
   const roleTags: string[] = [...(l2.worthComparing ? ['[值得比较]'] : []), ...l1.roleTagsZh];
   const base = catalog.getBaseById(item.baseId);
-  const legalSlots = (base?.allowedHeroSlots ?? []).filter((s) => base ? canClassEquipBaseInHeroSlotV43(base, s, session.build) : false);
+  const legalSlots = l1.legalHeroSlots;
   if (!base || legalSlots.length === 0) {
     const fb = makeFallbackL3ReportV44(
       base?.allowedHeroSlots[0] ?? null,
@@ -450,7 +491,7 @@ export function evaluateInventoryItemL3V44(params: {
       bestOut = cand;
     }
   }
-  const finalOut = bestOut ?? makeFallbackL3ReportV44(legalSlots[0], l1.staticBlockBadgeZh, ctx.primarySpeedTrack, roleTags);
+  const finalOut = bestOut ?? makeFallbackL3ReportV44(l1.primaryHeroSlot ?? legalSlots[0], l1.staticBlockBadgeZh, ctx.primarySpeedTrack, roleTags);
   if (_l3ReportCacheV44.size >= 256) {
     const oldest = _l3ReportCacheV44.keys().next().value;
     if (oldest !== undefined) _l3ReportCacheV44.delete(oldest);

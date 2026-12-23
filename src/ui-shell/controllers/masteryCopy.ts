@@ -58,6 +58,8 @@ export function channelText(c: TransmutationChannelSpecV4, invested?: number): s
         ? '，附带破甲弹片'
         : c.channelId.startsWith('5b_t_') && isToPhys
           ? '，附带圣盾护佑'
-          : '';
+          : c.channelId === '7a_t_all_to_cold'
+            ? '，寒冰箭纯冰定位，联动冰穿与冻伤；需转物理可选裂变投掷[破甲猎矢]'
+            : '';
   return `${fromText}（${value}${rider}）`;
 }
