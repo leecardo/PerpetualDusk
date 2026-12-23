@@ -32,6 +32,7 @@ import {
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
+import { renderHonestL3ComparisonSectionHtmlV44 } from './v44InventoryDecisionUi';
 
 const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBaseCategoryV41[]>> = {
   '1A': ['wand', 'staff', 'caster_focus'],
@@ -90,6 +91,9 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   AFFIX_MUTEX_CONFLICT: '与装备现有同互斥组词缀冲突',
   PREFIX_OR_SUFFIX_SLOTS_FULL: '该装备前缀或后缀槽位已满（最多 2 前缀 + 2 后缀）',
   ITEM_LEVEL_TOO_LOW_FOR_TIER: '该装备物品等级（ilvl）不足以解锁目标词缀阶位',
+  NO_COMBINABLE_GEMS: '当前各色宝石超出预留余量的部分暂不足 3 颗，无需合并',
+  STALE_PREVIEW_TOKEN: '祭坛报价已更新，请核对最新报价后再执行',
+  CRIMSON_CONFIRM_REQUIRED: '不可逆高危工艺需先勾选红色二次确认框',
 };
 
 export function renderCapOverflowBadgesHtmlV43(warnings: readonly CapOverflowWarningV43[]): string {
@@ -389,25 +393,16 @@ export function renderEquippedComparisonHtmlV41(params: {
     </div>`;
   }).join('');
 
-  const evalRes = getEquipmentEvaluatorForSessionV41(v41)(item);
-  const topCapWarnings = (evalRes.capWarnings && evalRes.capWarnings.length > 0)
-    ? evalRes.capWarnings
-    : [...topCapWarningByDomain.values()];
+  const topCapWarnings = [...topCapWarningByDomain.values()];
   const topCapBanner = topCapWarnings.length > 0
     ? `<div class="flex flex-wrap gap-1">${renderCapOverflowBadgesHtmlV43(topCapWarnings)}</div>`
     : '';
-  const summaryLine = evalRes.wearable
-    ? `<div class="text-[11px] text-emerald-200">构筑有效边际估算：输出 ${evalRes.damageGainPct >= 0 ? '+' : ''}${evalRes.damageGainPct.toFixed(1)}% · 生存 ${evalRes.survivalGainPct >= 0 ? '+' : ''}${evalRes.survivalGainPct.toFixed(1)}%（仅计未溢出有效增量）</div>`
-    : `<div class="text-[11px] text-amber-300 font-semibold">⚠ ${escHtmlV41(firstBlockReason ?? '当前属性或配装限制下不可穿戴')}</div>`;
-
-  return `<div class="mt-2 pt-2 border-t border-stone-800 text-left space-y-1.5">
-    ${summaryLine}
-    ${topCapBanner}
-    <details data-detail-key="compare:${escHtmlV41(item.itemUid)}:${params.actor ?? 'hero'}"><summary class="cursor-pointer text-[11px] text-stone-400">展开详细构筑收益与属性差值</summary>
-    <div class="text-[11px] font-bold text-amber-200/90">⚖ 与当前在身装备属性对比</div>
-    ${rowsHtml}
-    <div class="text-[10px] text-stone-500">固定目标估算，非实战 DPS；触及上限或帧底线的溢出词缀按 0 边际增量计分。</div></details>
-  </div>`;
+  return renderHonestL3ComparisonSectionHtmlV44({
+    v41,
+    item,
+    capBadgesHtml: topCapBanner,
+    detailRowsHtml: rowsHtml,
+  });
 }
 
 export async function executeSmartHeroEquipV41(

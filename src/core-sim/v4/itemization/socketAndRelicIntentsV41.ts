@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.1 · Transactional Socket, Lossless Unsocket, 3->1 Gem Synthesis & Relic Satchel Intents
- * Enforces strict single-location ownership conservation (wallet <-> socket) and monotonic satchel unlock.
+ * PerpetualDusk V4.1 / V4.4 · Transactional Socket, Lossless Unsocket, 3->1 Gem Synthesis,
+ * Starter Provision, Base Tier Upgrade & Relic Satchel Intents
  */
 
 import {
@@ -19,6 +19,7 @@ import { combineThreeGemsDeterministicV41, getFormalGemByIdV41 } from './gemsAnd
 import type { V41SessionState } from './intentPlannerV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { computeUnlockedSatchelCapacityV41 } from './relicSatchelAndSunderV41.js';
+import { BAG_CAPACITY_V41, heroUidTagV43, safeItemSeqV43 } from './stashAndCombatIntentsV41.js';
 
 interface LocatedEquipmentV41 {
   readonly item: EquipmentInstanceV41;
@@ -179,6 +180,83 @@ export function applyRecordDifficultyClearIntentV41(
       ...cur,
       progression: nextProg,
       relicSatchel: { ...cur.relicSatchel, unlockedCapacity: nextUnlocked },
+    },
+  };
+}
+
+export function applyUpgradeBaseIntentV41(
+  cur: V41SessionState,
+  itemUid: string,
+  goldCost: number,
+  catalog: ItemCatalogLookupV41,
+): { readonly next?: V41SessionState; readonly errorCode?: string } {
+  if (!Number.isSafeInteger(goldCost) || goldCost < 0 || cur.wallet.gold < goldCost) {
+    return { errorCode: 'INSUFFICIENT_WALLET' };
+  }
+  let foundItem: EquipmentInstanceV41 | undefined;
+  let foundHeroSlot: HeroEquipSlotV41 | null = null;
+  for (const s of HERO_EQUIP_SLOTS_V41) {
+    if (cur.equippedBySlot[s]?.itemUid === itemUid) {
+      foundItem = cur.equippedBySlot[s];
+      foundHeroSlot = s;
+    }
+  }
+  const invIdx = foundItem ? -1 : cur.inventory.findIndex((x) => x.itemUid === itemUid);
+  if (!foundItem && invIdx >= 0) foundItem = cur.inventory[invIdx];
+  if (!foundItem) return { errorCode: 'ITEM_NOT_FOUND' };
+  if (foundItem.corrupted) return { errorCode: 'ITEM_CORRUPTED_LOCKED' };
+  const nextBase = catalog.getNextTierBase(foundItem.baseId);
+  if (!nextBase) return { errorCode: 'ALREADY_MAX_TIER' };
+  const upgraded: EquipmentInstanceV41 = {
+    ...foundItem, baseId: nextBase.baseId, tier: nextBase.tier,
+    maxSockets: nextBase.maxSockets, totalGoldInvested: foundItem.totalGoldInvested + goldCost,
+  };
+  const nextWallet = { ...cur.wallet, gold: cur.wallet.gold - goldCost };
+  if (foundHeroSlot) {
+    return { next: { ...cur, wallet: nextWallet, equippedBySlot: { ...cur.equippedBySlot, [foundHeroSlot]: upgraded } } };
+  }
+  const nextInv = [...cur.inventory];
+  nextInv[invIdx] = upgraded;
+  return { next: { ...cur, wallet: nextWallet, inventory: nextInv } };
+}
+
+function makeStarterItemV41(uidStr: string, baseId: string, catalog: ItemCatalogLookupV41): EquipmentInstanceV41 {
+  const b = catalog.getBaseById(baseId)!;
+  return {
+    itemUid: uidStr, baseId, tier: b.tier, rarity: 'normal', itemLevel: 1,
+    maxSockets: b.maxSockets, sockets: [], activeRunewordId: null,
+    remainingFp: b.initialFpMin, maxInitialFp: b.initialFpMin,
+    corrupted: false, isNaturalT0: false, naturalT0AffixId: null, locked: false, affixes: [],
+    totalGoldInvested: 0, totalDustInvested: 0, dropSalvageGold: 0, dropSalvageDust: 0,
+    isTestFixture: b.isTestFixture,
+  };
+}
+
+export function applyStarterProvisionIntentV41(
+  cur: V41SessionState,
+  catalog: ItemCatalogLookupV41,
+): { readonly next?: V41SessionState; readonly errorCode?: string } {
+  if (cur.heroMeta.starterProvisionClaimed) return { errorCode: 'STARTER_ALREADY_CLAIMED' };
+  const hasFormal = Boolean(catalog.getBaseById('v41_base_01_broadsword_norm'));
+  const mastery = cur.build.primaryMasteryId;
+  const isCaster = ['1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A', '8C'].includes(mastery);
+  const formalWeapon = mastery === '7A' ? 'v41_base_09_bow_norm'
+    : mastery === '7B' ? 'v41_base_13_javelin_norm'
+    : mastery === '6B' ? 'v41_base_04_claw_norm'
+    : mastery === '5B' ? 'v41_base_03_scepter_norm'
+    : isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm';
+  const baseIds = hasFormal
+    ? [formalWeapon, 'v41_base_26_body_armor_norm', 'v41_base_22_boot_light_norm',
+      ...(mastery === '5B' ? ['v41_base_19_shield_light_norm'] : mastery === '4A' ? ['v41_base_02_waraxe_norm'] : [])]
+    : [isCaster ? 'm0_fix_wand_norm' : 'm0_fix_sword_norm', 'm0_fix_armor_starter', 'm0_fix_boots_iron'];
+  if (cur.inventory.length + baseIds.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
+  const baseSeq = safeItemSeqV43(cur);
+  const items = baseIds.map((id, i) => makeStarterItemV41(`v41_item_${heroUidTagV43(cur)}${baseSeq + i + 1}`, id, catalog));
+  return {
+    next: {
+      ...cur, heroMeta: { ...cur.heroMeta, starterProvisionClaimed: true },
+      itemSequence: baseSeq + items.length, claimWatermark: cur.claimWatermark + 1,
+      inventory: [...cur.inventory, ...items],
     },
   };
 }

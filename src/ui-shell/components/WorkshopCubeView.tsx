@@ -169,6 +169,19 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
                       </div>
                     </div>
 
+                    <div
+                      id="wsCrimsonRiskConfirmPanel"
+                      className="hidden p-2.5 rounded-lg bg-rose-950/55 border border-rose-500/80 space-y-1.5 text-xs text-rose-100"
+                    >
+                      <div id="txtV44WsCrimsonWorstCase" className="font-semibold text-rose-200">
+                        绯红不可逆高危警示：此工艺执行后不可撤销，请先核对最坏结果。
+                      </div>
+                      <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-rose-100 pd-touch-target">
+                        <input id="chkV44WsConfirmIrreversibleRisk" type="checkbox" className="accent-rose-500" />
+                        <span>我已核对最坏结果，确认执行此不可逆高危工艺</span>
+                      </label>
+                    </div>
+
                     <div className="p-2.5 rounded-lg bg-[#16120e] border border-[#3a2f22] flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-3 text-xs text-[#d8c7a8]">
                         <label id="wsRiskWrapDisable" className="hidden inline-flex items-center gap-1.5 cursor-pointer pd-touch-target">

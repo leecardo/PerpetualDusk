@@ -346,3 +346,5 @@ export async function bootPerpetualDuskBrowserApp(
 
 export * from './controllers/v44CharacterDiagnosticsUi';
 export * from './controllers/v44MasteryCardsUi';
+export * from './controllers/v44InventoryDecisionUi';
+export * from './controllers/v44AltarWorkbenchUi';

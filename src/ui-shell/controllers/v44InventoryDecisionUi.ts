@@ -1,0 +1,325 @@
+/**
+ * PerpetualDusk V4.4 (`v4.4.0.3` · V4.4-M03) · Inventory L1/L2/L3 UI Helpers,
+ * Honest 3-Class Comparison Card, Post-Run Loot Triage Bar & Shared Six-Color Gem Batch Combine Bar
+ */
+
+import {
+  evaluateBatchCombineGemsV44,
+  evaluateInventoryItemL3V44,
+  FORMAL_CATALOG_V41,
+  formatEquipmentDisplayNameV41,
+  GEM_COLOR_LABELS_ZH_V44,
+  GEM_COLORS_V44,
+  HERO_SLOT_LABELS_ZH_V41,
+  type EconomyWalletV41,
+  type EquipmentInstanceV41,
+  type GemBatchCombineModeV44,
+  type GemColorV41,
+  type HonestComparisonReportV44,
+  type InventoryItemL1StaticV44,
+  type InventoryItemL2TriageV44,
+  type PostRunLootTriageSummaryV44,
+  type V41LiveSession,
+} from '../../core-sim';
+import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
+import { showToast } from './hudAndViewsController';
+import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
+
+export function renderRoleTagBadgesHtmlV44(
+  l1: InventoryItemL1StaticV44,
+  l2?: InventoryItemL2TriageV44 | null,
+): string {
+  const pills: string[] = [];
+  if (l2?.worthComparing) {
+    pills.push(
+      `<span data-v44-tag="worth_compare" class="px-1.5 py-0.5 rounded bg-emerald-950/75 border border-emerald-500/70 text-emerald-200 text-[11px] font-semibold">[值得比较]</span>`,
+    );
+  }
+  if (l1.isFirstGrail) {
+    pills.push(
+      `<span data-v44-tag="first_grail" class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-400/75 text-amber-200 text-[11px] font-semibold">[首次圣杯]</span>`,
+    );
+  }
+  if (l1.isRunewordBase) {
+    pills.push(
+      `<span data-v44-tag="runeword_base" class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-600/60 text-amber-100 text-[11px]">[符语底材]</span>`,
+    );
+  }
+  if (l1.isMercUsable) {
+    pills.push(
+      `<span data-v44-tag="merc_usable" class="px-1.5 py-0.5 rounded bg-teal-950/65 border border-teal-600/60 text-teal-200 text-[11px]">[随从可用]</span>`,
+    );
+  }
+  if (l1.isCrossClassTreasure) {
+    pills.push(
+      `<span data-v44-tag="cross_class" class="px-1.5 py-0.5 rounded bg-fuchsia-950/65 border border-fuchsia-600/60 text-fuchsia-200 text-[11px]">[跨职珍品]</span>`,
+    );
+  }
+  return pills.join('');
+}
+
+export function renderPostRunLootTriageBarHtmlV44(
+  triage: PostRunLootTriageSummaryV44,
+  activeDecisionFilter: string,
+  isStash: boolean,
+): string {
+  if (triage.totalItems === 0) return '';
+  const worthActive = activeDecisionFilter === 'worth_compare';
+  const salvCnt = triage.safeSalvageCandidates.length;
+  return `<div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      <span class="font-bold text-amber-200">${isStash ? '仓库分类筛查：' : '收获分类整理：'}</span>
+      <button type="button" data-v41-decision="${worthActive ? 'all' : 'worth_compare'}" class="px-2 py-0.5 rounded border text-xs font-semibold ${worthActive ? 'bg-emerald-900/80 border-emerald-400 text-emerald-100' : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-200 hover:border-emerald-400'}">
+        ✦ 值得比较 ${triage.worthCompareUids.length} 件
+      </button>
+      <span class="px-2 py-0.5 rounded bg-stone-900/90 border border-amber-700/45 text-amber-100 text-xs" title="自动保护：🔒锁定、含镶嵌物、★T0太古、+技能、符语底材、首次圣杯、暗金/套装/特绿/符语/手工橙装及高阶4词亮金">
+        🛡 圣杯/底材/锁保保留 ${triage.keepProtectedUids.length} 件
+      </span>
+      <span class="px-2 py-0.5 rounded bg-stone-900/90 border border-stone-700 text-[#cbb894] text-xs">
+        ♻ 可安全分解过渡装 ${salvCnt} 件${salvCnt > 0 ? ` (+${triage.safeSalvageGold}G / +${triage.safeSalvageDust}尘)` : ''}
+      </span>
+    </div>
+    ${
+      salvCnt > 0
+        ? `<button id="${isStash ? 'btnV44StashTriageSalvage' : 'btnV44BagTriageSalvage'}" type="button" data-v44-triage-salvage="1" class="px-2.5 py-1 ruin-btn text-xs text-rose-200 font-semibold">
+             ♻ 预览清理过渡装 (${salvCnt})
+           </button>`
+        : ''
+    }
+  </div>`;
+}
+
+function formatSignedPctV44(val: number): string {
+  const sign = val > 0 ? '+' : '';
+  return `${sign}${val.toFixed(1)}%`;
+}
+
+function renderExactPanelRowsHtmlV44(rep: HonestComparisonReportV44): string {
+  const ep = rep.exactPanel;
+  const lines: string[] = [];
+
+  if (ep.beforeSpeedPct !== ep.afterSpeedPct || ep.frameDelta !== 0) {
+    const frameTag = ep.frameDelta < 0
+      ? `<span class="text-emerald-300 font-semibold">▲ 加快 ${Math.abs(ep.frameDelta)} 帧（跨档生效）</span>`
+      : ep.frameDelta > 0
+        ? `<span class="text-rose-300 font-semibold">▼ 变慢 ${ep.frameDelta} 帧</span>`
+        : `<span class="text-stone-400">帧档未变${ep.afterDeltaToNextBpPct !== null ? `（距下一档差 +${ep.afterDeltaToNextBpPct}%）` : '（已达极速帧底线）'}</span>`;
+    lines.push(
+      `<div class="text-xs text-[#e6d5b8]">· ${escHtmlV41(ep.speedTrackLabelZh)}：<span class="mono-num">${ep.beforeSpeedPct}% → ${ep.afterSpeedPct}%</span>（动作帧 <span class="mono-num font-bold">${ep.beforeFrames}F → ${ep.afterFrames}F</span> · ${frameTag}）</div>`,
+    );
+  }
+
+  if (ep.resistanceDeltas.length > 0) {
+    const resChips = ep.resistanceDeltas
+      .map((r) => {
+        const cls = r.deltaEffective > 0 ? 'text-emerald-300' : r.deltaEffective < 0 ? 'text-rose-300' : 'text-stone-300';
+        const gapTxt = r.afterCapGap > 0 ? `缺口${r.afterCapGap}%` : '已满上限';
+        return `<span class="${cls} mono-num">${escHtmlV41(r.labelZh)} ${r.beforeEffective}%→${r.afterEffective}% (${r.deltaEffective >= 0 ? '+' : ''}${r.deltaEffective}%·${gapTxt})</span>`;
+      })
+      .join(' ｜ ');
+    lines.push(`<div class="text-xs text-[#e6d5b8]">· 净有效抗性与上限缺口：${resChips}</div>`);
+  }
+
+  const statParts: string[] = [];
+  for (const [lbl, d] of [
+    ['最大生命', ep.deltaLife],
+    ['最大魔力', ep.deltaMana],
+    ['护甲', ep.deltaArmor],
+    ['力量', ep.deltaStr],
+    ['敏捷', ep.deltaDex],
+    ['体力', ep.deltaVit],
+    ['精力', ep.deltaEne],
+  ] as const) {
+    if (d !== 0) {
+      const cls = d > 0 ? 'text-emerald-300' : 'text-rose-300';
+      statParts.push(`<span class="${cls} mono-num">${lbl} ${d > 0 ? '+' : ''}${d}</span>`);
+    }
+  }
+  if (statParts.length > 0) {
+    lines.push(`<div class="text-xs text-[#e6d5b8]">· 面板基础与永久属性：${statParts.join(' · ')}</div>`);
+  }
+
+  if (lines.length === 0) {
+    return '<div class="text-xs text-stone-400">· 抗性、当前主攻速度轨帧档与四维永久属性无变化</div>';
+  }
+  return lines.join('');
+}
+
+export function renderHonestL3ComparisonSectionHtmlV44(params: {
+  readonly v41: V41LiveSession;
+  readonly item: EquipmentInstanceV41;
+  readonly capBadgesHtml: string;
+  readonly detailRowsHtml: string;
+}): string {
+  const { v41, item, capBadgesHtml, detailRowsHtml } = params;
+  const sess = v41.getSession();
+  const beforeSnap = v41.getCompiledLoadout();
+  const compKey = typeof v41.getCompilationKeyV43 === 'function'
+    ? v41.getCompilationKeyV43()
+    : JSON.stringify([sess.difficulty, sess.build, sess.equippedBySlot, sess.mercEquippedBySlot, sess.relicSatchel]);
+
+  const rep = evaluateInventoryItemL3V44({
+    session: sess,
+    compilationKey: compKey,
+    beforeSnap,
+    item,
+    catalog: FORMAL_CATALOG_V41,
+  });
+
+  const slotZh = rep.targetSlot ? HERO_SLOT_LABELS_ZH_V41[rep.targetSlot] : '目标槽位';
+  const curEq = rep.targetSlot ? sess.equippedBySlot[rep.targetSlot] : undefined;
+  const curEqLabel = curEq
+    ? `<span class="${rarityTextClassV41(curEq.rarity)} font-semibold">${escHtmlV41(formatEquipmentDisplayNameV41(curEq, FORMAL_CATALOG_V41))}</span>`
+    : '<span class="text-stone-400">当前空槽</span>';
+
+  const roleHtml = rep.roleTagsZh.length > 0
+    ? `<div class="flex flex-wrap items-center gap-1 pt-0.5"><span class="text-[11px] text-[#a89880]">用途去向：</span>${rep.roleTagsZh.map((t) => `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-700/50 text-amber-200 text-[11px] font-semibold">${escHtmlV41(t)}</span>`).join('')}</div>`
+    : '';
+
+  const offVal = rep.marginalEstimate.estimatedOffensePct;
+  const ehpVal = rep.marginalEstimate.estimatedEffectiveLifePct;
+  const offCls = offVal > 0.05 ? 'text-emerald-300 border-emerald-600/60 bg-emerald-950/50'
+    : offVal < -0.05 ? 'text-rose-300 border-rose-600/60 bg-rose-950/50'
+    : 'text-stone-300 border-stone-700 bg-stone-900/70';
+  const ehpCls = ehpVal > 0.05 ? 'text-emerald-300 border-emerald-600/60 bg-emerald-950/50'
+    : ehpVal < -0.05 ? 'text-rose-300 border-rose-600/60 bg-rose-950/50'
+    : 'text-stone-300 border-stone-700 bg-stone-900/70';
+
+  const marginalBlock = rep.wearable
+    ? `<div class="p-2 rounded-lg bg-[#14100c] border border-[#3a2f22] space-y-1">
+         <div class="flex items-center justify-between gap-1 text-[11px] text-[#b8a78c]">
+           <span>固定目标边际估算（非实战秒伤）</span>
+           <span class="mono-num">溢出上限按 0 计</span>
+         </div>
+         <div class="flex flex-wrap items-center gap-1.5">
+           <span data-v44-est="offense" class="px-2 py-0.5 rounded border text-xs mono-num font-bold ${offCls}">
+             预计主攻输出 ${offVal >= 0 ? '▲' : '▼'} ${formatSignedPctV44(offVal)}
+           </span>
+           <span data-v44-est="ehp" class="px-2 py-0.5 rounded border text-xs mono-num font-bold ${ehpCls}">
+             预计有效生命 ${ehpVal >= 0 ? '▲' : '▼'} ${formatSignedPctV44(ehpVal)}
+           </span>
+         </div>
+       </div>`
+    : `<div class="p-2 rounded-lg bg-amber-950/35 border border-amber-600/55 text-xs text-amber-200 font-semibold">
+         ⚠ ${escHtmlV41(rep.unmetReasonZh ?? '当前未满足穿戴条件')}
+       </div>`;
+
+  return `<div data-v44-honest-compare="1" class="mt-2.5 pt-2.5 border-t border-stone-800 text-left space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
+      <span class="font-bold text-amber-200">⚖ 与当前在身装备属性对比</span>
+      <span class="text-[#cbb894]">对比在身【${escHtmlV41(slotZh)}】：${curEqLabel}</span>
+    </div>
+    <div data-v44-exact-panel="1" class="p-2 rounded-lg bg-[#100d0a] border border-emerald-800/45 space-y-1">
+      <div class="text-[11px] font-bold text-emerald-300">精确面板计算（实心直显）</div>
+      ${renderExactPanelRowsHtmlV44(rep)}
+    </div>
+    ${marginalBlock}
+    ${roleHtml}
+    ${capBadgesHtml}
+    <details data-detail-key="compare:${escHtmlV41(item.itemUid)}:hero">
+      <summary class="cursor-pointer text-xs text-stone-400 hover:text-amber-200">展开全部细分属性差值明细</summary>
+      <div class="pt-1.5 space-y-1">${detailRowsHtml}</div>
+    </details>
+  </div>`;
+}
+
+export function renderGemBatchCombineToolbarHtmlV44(
+  wallet: EconomyWalletV41,
+  scope: 'inv' | 'ws',
+  selectedColor: 'all' | GemColorV41 = 'all',
+): string {
+  const keep2 = evaluateBatchCombineGemsV44(wallet, 'keep_2_for_runes');
+  const targetCol = selectedColor === 'all' ? undefined : selectedColor;
+  const fullG4 = evaluateBatchCombineGemsV44(wallet, 'full_to_g4', targetCol);
+
+  const btnKeepId = scope === 'inv' ? 'btnInvBatchCombineGemsKeep2' : 'btnAltarBatchCombineGemsKeep2';
+  const btnFullId = scope === 'inv' ? 'btnInvBatchCombineGemsFull' : 'btnAltarBatchCombineGemsFull';
+  const selColorId = scope === 'inv' ? 'selInvBatchGemColor' : 'selAltarBatchGemColor';
+
+  const colorOpts = [
+    `<option value="all" ${selectedColor === 'all' ? 'selected' : ''}>全部六色 → 完美 G4</option>`,
+    ...GEM_COLORS_V44.map(
+      (c) => `<option value="${c}" ${selectedColor === c ? 'selected' : ''}>仅${GEM_COLOR_LABELS_ZH_V44[c]} → 完美 G4</option>`,
+    ),
+  ].join('');
+
+  return `<div data-v44-gem-batch-bar="${scope}" class="p-2.5 rounded-lg bg-[#17120d] border border-amber-700/55 space-y-2 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <div class="font-bold text-amber-200">◆ 六色宝石一键原子向上合并（G1→G2→G3→G4 单次事务）</div>
+        <div class="text-[11px] text-[#b5a388]">默认每色保留 2 颗标准(G2)与无瑕(G3)宝石供中高阶符文合成，杜绝抽干卡死</div>
+      </div>
+      <button
+        id="${btnKeepId}"
+        type="button"
+        data-v44-batch-gems-mode="keep_2_for_runes"
+        data-v44-batch-gems-scope="${scope}"
+        ${keep2.ok ? '' : 'disabled'}
+        class="px-3 py-1.5 ruin-btn-ember text-xs font-bold disabled:opacity-40 pd-touch-target"
+      >
+        ⚡ 一键向上合并（每色留 2 颗 G2/G3 供合符文）${keep2.totalCombines > 0 ? ` · 可合 ${keep2.totalCombines} 步` : ''}
+      </button>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-800/80">
+      <span class="text-[11px] text-[#a89880]">后期冲刺手工橙装(W03)或底材晋升(W08)急需完美宝石时：</span>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <select
+          id="${selColorId}"
+          data-v44-batch-gem-color="${scope}"
+          aria-label="选择合至完美宝石的色系范围"
+          class="px-2 py-1 rounded bg-[#0c0a08] border border-[#4a3c2a] text-xs text-amber-100"
+        >${colorOpts}</select>
+        <button
+          id="${btnFullId}"
+          type="button"
+          data-v44-batch-gems-mode="full_to_g4"
+          data-v44-batch-gems-scope="${scope}"
+          ${fullG4.ok ? '' : 'disabled'}
+          class="px-2.5 py-1 ruin-btn text-xs text-sky-200 font-semibold disabled:opacity-40 pd-touch-target"
+        >
+          ✦ 单色 / 全量合至完美 G4${fullG4.totalCombines > 0 ? ` (${fullG4.totalCombines}步)` : ''}
+        </button>
+      </div>
+    </div>
+  </div>`;
+}
+
+export async function executeAtomicBatchCombineGemsUiV44(params: {
+  readonly v41: V41LiveSession;
+  readonly mode: GemBatchCombineModeV44;
+  readonly selectedColor: 'all' | GemColorV41;
+}): Promise<boolean> {
+  if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+  const sess = params.v41.getSession();
+  const targetColor = params.mode === 'full_to_g4' && params.selectedColor !== 'all'
+    ? params.selectedColor
+    : undefined;
+  const preview = evaluateBatchCombineGemsV44(sess.wallet, params.mode, targetColor);
+  if (!preview.ok) {
+    showToast(
+      params.mode === 'keep_2_for_runes'
+        ? '当前各色宝石扣除 2 颗 G2/G3 符文预留后暂无可合并余量'
+        : '所选范围内暂无满 3 颗可向上合并的同阶宝石',
+      'info',
+    );
+    return false;
+  }
+  const res = await params.v41.commitIntent({
+    kind: 'batch_combine_gems_v44',
+    expectedRev: sess.rev,
+    mode: params.mode,
+    ...(targetColor ? { targetColor } : {}),
+  });
+  if (!res.ok) {
+    showToast(`宝石一键合并未生效 (${res.errorCode ?? 'REJECTED'})`, 'warn');
+    return false;
+  }
+  const changedColors = GEM_COLORS_V44
+    .map((c) => preview.byColor[c])
+    .filter((s) => s.totalSteps > 0)
+    .map((s) => `${s.labelZh}(${s.totalSteps}步)`)
+    .join('、');
+  const reserveNote = params.mode === 'keep_2_for_runes' ? '（已保留每色 G2/G3 余量）' : '（已全量冲刺 G4）';
+  showToast(`⚡ 已单次原子完成 ${preview.totalCombines} 步宝石向上合并${reserveNote}：${changedColors}`, 'gold');
+  return true;
+}

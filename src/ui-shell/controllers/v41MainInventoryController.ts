@@ -14,6 +14,10 @@ import {
   canClassEquipBaseInHeroSlotV43,
   compareMercSlotCandidateV41,
   computeSalvageYieldV41,
+  createInventoryL1ContextV44,
+  evaluateInventoryItemL1V44,
+  evaluateInventoryItemL2V44,
+  evaluatePostRunLootTriageV44,
   isValuableRunewordBaseV41,
   isEquipmentCollectibleV41,
   FORMAL_CATALOG_V41,
@@ -27,6 +31,8 @@ import {
   projectV41LoadoutToHostGameV4,
   V41_RUNE_UPGRADE_RECIPES,
   type EquipmentInstanceV41,
+  type GemBatchCombineModeV44,
+  type GemColorV41,
   type GemIdV41,
   type HeroEquipSlotV41,
   type MercEquipSlotV41,
@@ -86,6 +92,12 @@ import {
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
+import {
+  executeAtomicBatchCombineGemsUiV44,
+  renderGemBatchCombineToolbarHtmlV44,
+  renderPostRunLootTriageBarHtmlV44,
+  renderRoleTagBadgesHtmlV44,
+} from './v44InventoryDecisionUi';
 
 type RightPaneV41 = 'bag' | 'stash' | 'charms' | 'materials';
 type ActorPaneV41 = 'hero' | 'merc';
@@ -100,7 +112,7 @@ const uiState = {
   hunt: createDefaultV41HuntState(),
   viewMode: 'gallery' as 'gallery' | 'detail',
   page: 0,
-  decisionFilter: 'all' as 'all' | 'upgrade' | 'wearable' | 'collection',
+  decisionFilter: 'all' as 'all' | 'worth_compare' | 'upgrade' | 'wearable' | 'collection',
   pageKey: '',
   multiSelectActive: false,
   multiSelectedUids: new Set<string>(),
@@ -109,6 +121,8 @@ const uiState = {
   selectedVendorSpec: '',
   selectedRelicUid: '',
   mobileShowEquip: false,
+  mobileInspectorOpen: false,
+  invBatchGemColor: 'all' as 'all' | GemColorV41,
 };
 
 export function resetV41MainInventoryUiState(): void {
@@ -126,8 +140,12 @@ export function resetV41MainInventoryUiState(): void {
   uiState.matSubtab = 'runes';
   uiState.selectedItemUid = '';
   uiState.mobileShowEquip = false;
+  uiState.mobileInspectorOpen = false;
+  uiState.invBatchGemColor = 'all';
   if (typeof document !== 'undefined') {
     document.getElementById('view-inventory')?.removeAttribute('data-mob-equip-mode');
+    document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
+    document.getElementById('mobInvSheetBackdrop')?.classList.add('hidden');
   }
 }
 
@@ -158,6 +176,7 @@ export function focusAndInspectV41ItemByUid(itemUid: string): boolean {
   const found = findItemEverywhere(v41, itemUid);
   if (!found) return false;
   uiState.selectedItemUid = itemUid;
+  uiState.mobileInspectorOpen = true;
   if (found.location === 'stash') uiState.rightPane = 'stash';
   else if (found.location === 'bag') uiState.rightPane = 'bag';
   else if (found.location === 'merc') uiState.actor = 'merc';
@@ -248,7 +267,12 @@ function findItemEverywhere(v41: V41LiveSession, uid: string) {
 function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): EquipmentInstanceV41[] {
   const kw = uiState.searchKw.trim().toLowerCase();
   const v41 = getActiveV41LiveSession();
-  const evaluate = v41 && (uiState.decisionFilter === 'upgrade' || uiState.decisionFilter === 'wearable') ? getEquipmentEvaluatorForSessionV41(v41) : null;
+  const l1Ctx = v41
+    ? createInventoryL1ContextV44(v41.getSession(), v41.getCompiledLoadout(), FORMAL_CATALOG_V41)
+    : null;
+  const upgradeEvaluate = v41 && uiState.decisionFilter === 'upgrade'
+    ? getEquipmentEvaluatorForSessionV41(v41)
+    : null;
   return sourceList.filter((it) => {
     if (uiState.partFilter !== 'all' && classifyPartGroup(it.baseId) !== uiState.partFilter) return false;
     if (uiState.qualityFilter !== 'all') {
@@ -267,11 +291,12 @@ function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): Equip
       if (!title.includes(kw) && !sub.includes(kw)) return false;
     }
     if (uiState.decisionFilter === 'collection' && !isEquipmentCollectibleV41(it)) return false;
-    if (evaluate) {
-      const e = evaluate(it);
-      if (uiState.decisionFilter === 'upgrade' && !e.upgrade) return false;
-      if (uiState.decisionFilter === 'wearable' && !e.wearable) return false;
+    if (uiState.decisionFilter === 'wearable' && l1Ctx && !evaluateInventoryItemL1V44(it, l1Ctx).staticWearable) return false;
+    if (uiState.decisionFilter === 'worth_compare' && l1Ctx) {
+      const l1 = evaluateInventoryItemL1V44(it, l1Ctx);
+      if (!evaluateInventoryItemL2V44(it, l1, l1Ctx).worthComparing) return false;
     }
+    if (upgradeEvaluate && !upgradeEvaluate(it).upgrade) return false;
     return true;
   });
 }
@@ -414,7 +439,11 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
       found = findItemEverywhere(v41, fallback.itemUid);
     }
   }
+  const backdrop = document.getElementById('mobInvSheetBackdrop');
   if (!found) {
+    uiState.mobileInspectorOpen = false;
+    box.removeAttribute('data-mob-sheet-open');
+    backdrop?.classList.add('hidden');
     box.innerHTML = `<div class="my-auto py-6 text-xs text-[#9c8d78] space-y-2">
       <div>当前尚未选中任何装备。</div>
       <div>可在右侧背包领取【新手开荒配给】、在铁匠铺购入空白符语底材，或在征战舞台击败魔物获取 V4.1 战利品。</div>
@@ -484,9 +513,21 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
     compact: false,
   });
 
+  if (uiState.mobileInspectorOpen) {
+    box.setAttribute('data-mob-sheet-open', '1');
+    backdrop?.classList.remove('hidden');
+  } else {
+    box.removeAttribute('data-mob-sheet-open');
+    backdrop?.classList.add('hidden');
+  }
+  const mobHeader = `<div class="lg:hidden flex items-center justify-between gap-2 pb-2 mb-2 border-b border-stone-800">
+    <span class="text-xs font-bold text-amber-200">装备详情与三类对比</span>
+    <button type="button" data-v44-close-mob-inspector="1" class="px-2.5 py-1 ruin-btn text-xs text-amber-100">✕ 收起详情</button>
+  </div>`;
+  const styledActions = actions.map((a) => a.replace('class="', 'class="insp-act-btn '));
   const actor = location === 'merc' ? 'merc' : location === 'hero' ? 'hero' : uiState.actor;
-  replaceHtmlPreservingDetails(box, `<div class="text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, actor))}${compareHtml}</div>
-    <div class="pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${actions.join('')}</div>`);
+  replaceHtmlPreservingDetails(box, `${mobHeader}<div class="pd-insp-scroll-body text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, actor))}${compareHtml}</div>
+    <div class="pd-insp-sticky-actions pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${styledActions.join('')}</div>`);
 }
 
 function renderBagOrStashGrid(v41: V41LiveSession): void {
@@ -508,11 +549,23 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
   uiState.page = Math.min(uiState.page, pageCount - 1);
   const pageItems = filtered.slice(uiState.page * 48, (uiState.page + 1) * 48);
-  const evaluate = getEquipmentEvaluatorForSessionV41(v41);
+  const l1Ctx = createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
+  const upgradeEvaluate = uiState.decisionFilter === 'upgrade' ? getEquipmentEvaluatorForSessionV41(v41) : null;
+  const triage = evaluatePostRunLootTriageV44(sourceList, l1Ctx);
+  const triageBar = document.getElementById('invPostRunTriageBar');
+  if (triageBar) {
+    if (sourceList.length === 0) {
+      triageBar.classList.add('hidden');
+      triageBar.innerHTML = '';
+    } else {
+      triageBar.classList.remove('hidden');
+      triageBar.innerHTML = renderPostRunLootTriageBarHtmlV44(triage, uiState.decisionFilter, isStash);
+    }
+  }
   const decisionBar = document.getElementById('invDecisionFilters');
   if (decisionBar) {
     decisionBar.replaceChildren(...[
-      ['all', '全部'], ['upgrade', '↑ 可提升'], ['wearable', '✓ 可穿戴'], ['collection', '★ 收藏'],
+      ['all', '全部'], ['worth_compare', '✦ 值得比较'], ['upgrade', '↑ 可提升'], ['wearable', '✓ 可穿戴'], ['collection', '★ 收藏'],
     ].map(([key, label]) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -584,9 +637,11 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
           </div>`
         : pageItems
             .map((it) => {
-              const evaluation = evaluate(it);
+              const l1 = evaluateInventoryItemL1V44(it, l1Ctx);
+              const l2 = evaluateInventoryItemL2V44(it, l1, l1Ctx);
+              const upgRes = upgradeEvaluate ? upgradeEvaluate(it) : null;
               const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
-              const hSlot = evaluation.bestSlot ?? base?.allowedHeroSlots[0] ?? 'mainHand';
+              const hSlot = upgRes?.bestSlot ?? l1.primaryHeroSlot ?? base?.allowedHeroSlots[0] ?? 'mainHand';
               const mSlot = base?.allowedMercSlots?.[0] ?? '';
               const selected = uiState.selectedItemUid === it.itemUid;
               const multiChecked = uiState.multiSelectedUids.has(it.itemUid);
@@ -597,26 +652,32 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                   : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
               const eagerDetail = uiState.viewMode === 'detail';
               const craftDetailsHtml = eagerDetail
-                ? `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-craft-hydrated="1"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>${buildCraftDetailInnerHtmlV43(it, true)}</details>`
-                : `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-lazy-craft-uid="${escHtmlV41(it.itemUid)}"><summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary></details>`;
+                ? `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-craft-hydrated="1"><summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>${buildCraftDetailInnerHtmlV43(it, true)}</details>`
+                : `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-lazy-craft-uid="${escHtmlV41(it.itemUid)}"><summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary></details>`;
               const chkHtml = uiState.multiSelectActive
                 ? `<input type="checkbox" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
                 : '';
 
-              const effReqLv = computeTrueEffectiveReqLevelV41(it);
+              const effReqLv = l1.effectiveReqLevel;
               const reqUnmet = sess.build.level < effReqLv;
-              const blockBadge = evaluation.wearable
-                ? ''
-                : base && base.allowedHeroSlots.length > 0
-                  ? (describeHeroEquipBlockReasonZhV41(v41, it, hSlot)?.badge ?? '未达属性或配装要求')
-                  : '仅随从可穿戴';
+              const tierPill = l1.highestTierBadgeZh
+                ? `<span class="px-1 py-0.2 rounded border text-[11px] mono-num ${it.isNaturalT0 ? 'border-amber-400 bg-amber-950/80 text-amber-200 font-bold' : 'border-stone-700 bg-stone-900 text-[#d8c7a8]'}">${escHtmlV41(l1.highestTierBadgeZh)}</span>`
+                : '';
+              const socPill = it.sockets.length > 0
+                ? `<span class="px-1 py-0.2 rounded bg-stone-900 border border-stone-700 text-[11px] mono-num text-sky-200">${it.sockets.length}孔</span>`
+                : '';
+              const corPill = it.corrupted
+                ? `<span class="px-1 py-0.2 rounded bg-rose-950/80 border border-rose-600/70 text-[11px] text-rose-200">已腐化</span>`
+                : '';
+              const rolePills = renderRoleTagBadgesHtmlV44(l1, l2);
+              const collectible = isEquipmentCollectibleV41(it);
               const cardIcon = renderV41IconBoxHtml(getCachedEquipIconUriV43(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
               return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="pd-inv-item-card p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${chkHtml}${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
-                  <span class="text-[10px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
+                  <span class="text-[11px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
                 </div>
-                <div class="text-[11px] flex flex-wrap gap-2"><span class="${evaluation.upgrade ? 'text-emerald-300' : 'text-stone-500'}">${evaluation.upgrade ? '↑ 可提升' : '— 暂无明确提升'}</span><span class="${evaluation.wearable ? 'text-stone-400' : 'text-red-300'}">${evaluation.wearable ? '✓ 可穿戴' : `✕ ${escHtmlV41(blockBadge)}`}</span>${evaluation.collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
+                <div class="text-[11px] flex flex-wrap items-center gap-1.5">${tierPill}${socPill}${corPill}${rolePills}${upgRes?.upgrade ? '<span class="text-emerald-300 font-semibold">↑ 可提升</span>' : ''}<span class="${l1.staticWearable ? 'text-stone-300' : 'text-red-300'}">${l1.staticWearable ? '✓ 可穿戴' : `✕ ${escHtmlV41(l1.staticBlockBadgeZh)}`}</span>${collectible ? '<span class="text-amber-200">★ 收藏</span>' : ''}</div>
                 ${craftDetailsHtml}
                 <div class="flex flex-wrap items-center gap-1 pt-1">
                   ${
@@ -818,7 +879,9 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
               </div>`,
             )
             .join('');
-    jewelStrip.innerHTML = `<div class="text-xs font-bold text-amber-200">六色四阶宝石（24 种静态五宿主 · 零随机 3 合 1）</div>
+    const gemBatchBar = renderGemBatchCombineToolbarHtmlV44(w, 'inv', uiState.invBatchGemColor);
+    jewelStrip.innerHTML = `${gemBatchBar}
+      <div class="text-xs font-bold text-amber-200">六色四阶宝石（24 种静态五宿主 · 零随机 3 合 1）</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${gemCards}</div>
       <div class="pt-2 text-xs font-bold text-fuchsia-200">刻面与亮金宝珠匣 (${w.jewels.length} 枚)</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${jewelCards}</div>`;
@@ -1043,7 +1106,36 @@ export function bindV41MainInventoryEvents(): void {
         renderBagOrStashGrid(v41);
         return;
       }
-      if (target.closest('summary, details')) return;
+      if (target.closest('summary')) return;
+
+      if (target.id === 'mobInvSheetBackdrop' || target.closest('[data-v44-close-mob-inspector]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.mobileInspectorOpen = false;
+        renderUnifiedInspector(v41);
+        return;
+      }
+      if (target.closest('[data-v44-triage-salvage]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const isStash = uiState.rightPane === 'stash';
+        const src = isStash ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        const l1Ctx = createInventoryL1ContextV44(v41.getSession(), v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
+        const triage = evaluatePostRunLootTriageV44(src, l1Ctx);
+        openV41BatchSalvagePreviewModal({
+          v41,
+          titleZh: isStash ? `仓库过渡装安全分解预览 (${triage.safeSalvageCandidates.length} 件)` : `刷宝收获过渡装安全分解预览 (${triage.safeSalvageCandidates.length} 件)`,
+          candidates: triage.safeSalvageCandidates,
+          onCommitted: finish,
+        });
+        return;
+      }
+      const batchGemBtn = target.closest('[data-v44-batch-gems-mode]') as HTMLElement | null;
+      if (batchGemBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const mode = (batchGemBtn.getAttribute('data-v44-batch-gems-mode') || 'keep_2_for_runes') as GemBatchCombineModeV44;
+        await executeAtomicBatchCombineGemsUiV44({ v41, mode, selectedColor: uiState.invBatchGemColor });
+        finish();
+        return;
+      }
 
       // Mobile <1024px Paper-Doll Drawer toggle
       if (target.closest('#btnOpenMobEquipPane')) {
@@ -1055,6 +1147,7 @@ export function bindV41MainInventoryEvents(): void {
       if (target.closest('#btnCloseMobEquipPane')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         uiState.mobileShowEquip = false;
+        uiState.mobileInspectorOpen = false;
         renderV41MainInventoryWorkspace(v41);
         return;
       }
@@ -1517,6 +1610,7 @@ export function bindV41MainInventoryEvents(): void {
           else uiState.multiSelectedUids.add(uid);
         }
         uiState.selectedItemUid = uid;
+        uiState.mobileInspectorOpen = true;
         renderV41MainInventoryWorkspace(v41);
       }
     },
@@ -1554,6 +1648,10 @@ export function bindV41MainInventoryEvents(): void {
         uiState.selectedVendorSpec = (t as HTMLSelectElement).value;
       } else if (t.id === 'selV41RelicCatalog') {
         uiState.selectedRelicUid = (t as HTMLSelectElement).value;
+      } else if (t.id === 'selInvBatchGemColor') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.invBatchGemColor = ((t as HTMLSelectElement).value || 'all') as 'all' | GemColorV41;
+        renderV41MainInventoryWorkspace();
       }
     },
     true,

@@ -1,12 +1,12 @@
-/** PerpetualDusk V4.1/V4.3 · Intent Dry-Run Planner & Expedition Gate */
+/** PerpetualDusk V4.1/V4.4 · Intent Dry-Run Planner & Expedition Gate */
 
 import {
-  HERO_EQUIP_SLOTS_V41,
   type CharacterBuildSpecV4,
   type ChronicleSaveEnvelopeV41,
   type DifficultyTierV4,
   type EconomyWalletV41,
   type EquipmentInstanceV41,
+  type GemColorV41,
   type GemIdV41,
   type HeroEquipSlotV41,
   type HeroMetaV41,
@@ -21,6 +21,7 @@ import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { createRngStreamsV4 } from '../foundation/rng.js';
 import { extractPermGearFromFinalStatsV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4 } from '../progression/attributesAndCommand.js';
+import { applyBatchCombineGemsIntentV44, type GemBatchCombineModeV44 } from './gemBatchCombineV44.js';
 import {
   isDisabledHandInducedIllegalDiagV43,
   shouldSmartUnloadCounterpartHandV43,
@@ -31,8 +32,10 @@ import {
   applyCombineGems3To1IntentV41,
   applyRecordDifficultyClearIntentV41,
   applySocketItemIntentV41,
+  applyStarterProvisionIntentV41,
   applyUnequipRelicIntentV41,
   applyUnsocketCleanIntentV41,
+  applyUpgradeBaseIntentV41,
 } from './socketAndRelicIntentsV41.js';
 import {
   applyBuyVendorBaseIntentV41,
@@ -42,7 +45,6 @@ import {
   applyEquipMercItemIntentV41,
   applyStashOrCombatIntentV41,
   isStashOrCombatIntentV41,
-  heroUidTagV43,
   safeItemSeqV43,
   type StashAndCombatIntentV41,
 } from './stashAndCombatIntentsV41.js';
@@ -82,6 +84,7 @@ export type IntentV41 =
   | { readonly kind: 'buy_vendor_base_v41'; readonly expectedRev: number; readonly baseId: string; readonly guaranteedOpenSockets?: number }
   | { readonly kind: 'claim_expedition_drop_v41'; readonly expectedRev: number; readonly claimId: number; readonly areaLevel: number }
   | { readonly kind: 'combine_gems_3to1_v41'; readonly expectedRev: number; readonly gemId: GemIdV41 }
+  | { readonly kind: 'batch_combine_gems_v44'; readonly expectedRev: number; readonly mode: GemBatchCombineModeV44; readonly targetColor?: GemColorV41 }
   | { readonly kind: 'socket_item_v41'; readonly expectedRev: number; readonly itemUid: string; readonly insert: { readonly kind: 'gem'; readonly gemId: GemIdV41 } | { readonly kind: 'jewel'; readonly jewelUid: string } }
   | { readonly kind: 'unsocket_clean_v41'; readonly expectedRev: number; readonly itemUid: string; readonly goldCost: number; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'workshop_craft_v41'; readonly expectedRev: number; readonly craft: WorkshopCraftSpecV41; readonly confirmDisableRisk?: boolean }
@@ -169,18 +172,6 @@ export function computeNormalizedSessionHashV41(session: V41SessionState): strin
   return sha256CanonicalV4(toEnvelopeDraftV41(session, Math.max(1, session.rev)));
 }
 
-function makeStarterItem(uidStr: string, baseId: string, catalog: ItemCatalogLookupV41): EquipmentInstanceV41 {
-  const b = catalog.getBaseById(baseId)!;
-  return {
-    itemUid: uidStr, baseId, tier: b.tier, rarity: 'normal', itemLevel: 1,
-    maxSockets: b.maxSockets, sockets: [], activeRunewordId: null,
-    remainingFp: b.initialFpMin, maxInitialFp: b.initialFpMin,
-    corrupted: false, isNaturalT0: false, naturalT0AffixId: null, locked: false, affixes: [],
-    totalGoldInvested: 0, totalDustInvested: 0, dropSalvageGold: 0, dropSalvageDust: 0,
-    isTestFixture: b.isTestFixture,
-  };
-}
-
 export function evaluateSessionCompilationV41(session: V41SessionState, catalog: ItemCatalogLookupV41) {
   const hardErrors = validateLoadoutHardConstraintsV41({
     heroLevel: session.build.level, equippedBySlot: session.equippedBySlot,
@@ -220,71 +211,6 @@ export function evaluateSessionCompilationV41(session: V41SessionState, catalog:
   return { hardErrors, compiledLoadout, compiledBuild };
 }
 
-function applyUpgradeBaseIntent(
-  cur: V41SessionState,
-  itemUid: string,
-  goldCost: number,
-  catalog: ItemCatalogLookupV41,
-): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  if (!Number.isSafeInteger(goldCost) || goldCost < 0 || cur.wallet.gold < goldCost) {
-    return { errorCode: 'INSUFFICIENT_WALLET' };
-  }
-  let foundItem: EquipmentInstanceV41 | undefined;
-  let foundHeroSlot: HeroEquipSlotV41 | null = null;
-  for (const s of HERO_EQUIP_SLOTS_V41) {
-    if (cur.equippedBySlot[s]?.itemUid === itemUid) {
-      foundItem = cur.equippedBySlot[s];
-      foundHeroSlot = s;
-    }
-  }
-  const invIdx = foundItem ? -1 : cur.inventory.findIndex((x) => x.itemUid === itemUid);
-  if (!foundItem && invIdx >= 0) foundItem = cur.inventory[invIdx];
-  if (!foundItem) return { errorCode: 'ITEM_NOT_FOUND' };
-  if (foundItem.corrupted) return { errorCode: 'ITEM_CORRUPTED_LOCKED' };
-  const nextBase = catalog.getNextTierBase(foundItem.baseId);
-  if (!nextBase) return { errorCode: 'ALREADY_MAX_TIER' };
-  const upgraded: EquipmentInstanceV41 = {
-    ...foundItem, baseId: nextBase.baseId, tier: nextBase.tier,
-    maxSockets: nextBase.maxSockets, totalGoldInvested: foundItem.totalGoldInvested + goldCost,
-  };
-  const nextWallet = { ...cur.wallet, gold: cur.wallet.gold - goldCost };
-  if (foundHeroSlot) {
-    return { next: { ...cur, wallet: nextWallet, equippedBySlot: { ...cur.equippedBySlot, [foundHeroSlot]: upgraded } } };
-  }
-  const nextInv = [...cur.inventory];
-  nextInv[invIdx] = upgraded;
-  return { next: { ...cur, wallet: nextWallet, inventory: nextInv } };
-}
-
-function applyStarterProvisionIntent(
-  cur: V41SessionState,
-  catalog: ItemCatalogLookupV41,
-): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  if (cur.heroMeta.starterProvisionClaimed) return { errorCode: 'STARTER_ALREADY_CLAIMED' };
-  const hasFormal = Boolean(catalog.getBaseById('v41_base_01_broadsword_norm'));
-  const mastery = cur.build.primaryMasteryId;
-  const isCaster = ['1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A', '8C'].includes(mastery);
-  const formalWeapon = mastery === '7A' ? 'v41_base_09_bow_norm'
-    : mastery === '7B' ? 'v41_base_13_javelin_norm'
-    : mastery === '6B' ? 'v41_base_04_claw_norm'
-    : mastery === '5B' ? 'v41_base_03_scepter_norm'
-    : isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm';
-  const baseIds = hasFormal
-    ? [formalWeapon, 'v41_base_26_body_armor_norm', 'v41_base_22_boot_light_norm',
-      ...(mastery === '5B' ? ['v41_base_19_shield_light_norm'] : mastery === '4A' ? ['v41_base_02_waraxe_norm'] : [])]
-    : [isCaster ? 'm0_fix_wand_norm' : 'm0_fix_sword_norm', 'm0_fix_armor_starter', 'm0_fix_boots_iron'];
-  if (cur.inventory.length + baseIds.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
-  const baseSeq = safeItemSeqV43(cur);
-  const items = baseIds.map((id, i) => makeStarterItem(`v41_item_${heroUidTagV43(cur)}${baseSeq + i + 1}`, id, catalog));
-  return {
-    next: {
-      ...cur, heroMeta: { ...cur.heroMeta, starterProvisionClaimed: true },
-      itemSequence: baseSeq + items.length, claimWatermark: cur.claimWatermark + 1,
-      inventory: [...cur.inventory, ...items],
-    },
-  };
-}
-
 function applyIntentToClonedSession(
   cur: V41SessionState,
   intent: IntentV41,
@@ -292,10 +218,11 @@ function applyIntentToClonedSession(
   magicFind: number,
 ): { readonly next?: V41SessionState; readonly errorCode?: string } {
   if (isStashOrCombatIntentV41(intent)) return applyStashOrCombatIntentV41(cur, intent, magicFind);
-  if (intent.kind === 'claim_starter_provision') return applyStarterProvisionIntent(cur, catalog);
+  if (intent.kind === 'claim_starter_provision') return applyStarterProvisionIntentV41(cur, catalog);
   if (intent.kind === 'buy_vendor_base_v41') return applyBuyVendorBaseIntentV41(cur, intent.baseId, intent.guaranteedOpenSockets, catalog);
   if (intent.kind === 'claim_expedition_drop_v41') return applyClaimExpeditionDropIntentV41(cur, intent.claimId, intent.areaLevel, magicFind);
   if (intent.kind === 'combine_gems_3to1_v41') return applyCombineGems3To1IntentV41(cur, intent.gemId);
+  if (intent.kind === 'batch_combine_gems_v44') return applyBatchCombineGemsIntentV44(cur, intent.mode, intent.targetColor);
   if (intent.kind === 'socket_item_v41') return applySocketItemIntentV41(cur, intent.itemUid, intent.insert, catalog);
   if (intent.kind === 'unsocket_clean_v41') return applyUnsocketCleanIntentV41(cur, intent.itemUid, intent.goldCost);
   if (intent.kind === 'workshop_craft_v41') return applyWorkshopCraftV41(cur, intent.craft, catalog);
@@ -355,7 +282,7 @@ function applyIntentToClonedSession(
       relicSatchel: { ...cur.relicSatchel, equippedRelics: [...cur.relicSatchel.equippedRelics, relic] },
     } };
   }
-  if (intent.kind === 'upgrade_item_base_tier') return applyUpgradeBaseIntent(cur, intent.itemUid, intent.goldCost, catalog);
+  if (intent.kind === 'upgrade_item_base_tier') return applyUpgradeBaseIntentV41(cur, intent.itemUid, intent.goldCost, catalog);
   return { next: { ...cur, build: intent.nextBuild } };
 }
 

@@ -258,8 +258,12 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                   </button>
                 </div>
 
-                {/* 工具栏第 3 行：搜索（内置清除） + 品质/快捷用途 + 寻猎 + 排序 */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* 工具栏第 3 行：渐进折叠低频搜索/品质/复合寻猎筛选栏 */}
+                <details id="invSecondaryFilterDrawer" open={true} className="rounded-lg bg-[#110e0b] border border-[#2f261c] px-2.5 py-1.5">
+                  <summary className="cursor-pointer text-[11px] text-[#cbb894] font-semibold select-none">
+                    筛选与整理工具栏（关键词搜索 · 品质用途 · 高级复合筛选）
+                  </summary>
+                  <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
                   <div className="relative flex-1 min-w-[148px]">
                     <input
                       id="inpInventorySearch"
@@ -319,7 +323,14 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                   >
                     <span id="invSortBtnLabel">⇅ 整理</span>
                   </button>
-                </div>
+                  </div>
+                </details>
+
+                {/* V4.4-M03 刷宝收获分类整理条（值得比较 / 圣杯底材锁保保留 / 安全分解过渡装） */}
+                <div
+                  id="invPostRunTriageBar"
+                  className="hidden px-2.5 py-2 rounded-lg bg-[#15110c] border border-amber-700/45 text-xs"
+                ></div>
 
                 {/* 按需出现：激活条件摘要 / 命中计数 / 清除全部 */}
                 <div
