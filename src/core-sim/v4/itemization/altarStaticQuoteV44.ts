@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.3` · V4.4-M03) · Zero-RNG Static Altar Quote Engine (`W01..W10`)
+ * PerpetualDusk V4.4 (`v4.4.0.10`) · Zero-RNG Static Altar Quote Engine (`W01..W10`)
  * Computes exact legality, currency/material costs, static `[lo..hi]` roll bounds, `"数值可能低于当前"`
  * variance warnings, and crimson worst-case disclosures WITHOUT touching `RngFourStreamsStateV4`.
  */
@@ -9,8 +9,10 @@ import { getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import {
   buildAltarPreviewTokenV44,
   classifyCraftModeRiskV44,
+  evaluateW06CleanSocketsPolicyV44,
   FORGEABLE_RARITY_SET_V44,
   getRiskLabelZhV44,
+  inspectItemSocketContentsV44,
   UPGRADEABLE_RARITY_SET_V44,
   type AltarCraftRiskLabelZhV44,
   type AltarCraftRiskTierV44,
@@ -178,7 +180,7 @@ function quoteFpAndOrangeW01ToW03V44(
   const gemColor: GemColorV41 = params.gemColor ?? 'ruby';
   if (item.rarity !== 'magic') return fail('W03_REQUIRES_MAGIC_BASE');
   if (item.isNaturalT0) return fail('NATURAL_T0_INGREDIENT_FORBIDDEN');
-  if (item.sockets.some((s) => s.kind !== 'empty')) return fail('W03_SOCKETS_MUST_BE_EMPTY');
+  if (inspectItemSocketContentsV44(item).hasAnySocketed) return fail('W03_SOCKETS_MUST_BE_EMPTY');
   const reqGem: GemIdV41 = `gem_${gemColor}_g4`;
   const reqRune = W03_RUNE_MAP_V44[gemColor];
   if (w.gold < 120 || w.arcaneDust < 25 || (w.gems[reqGem] ?? 0) < 1 || (w.runes[reqRune] ?? 0) < 1) {
@@ -190,6 +192,50 @@ function quoteFpAndOrangeW01ToW03V44(
     rollBoundsZh: `保底 1 条手工固定词缀 + 随机生成 [2 .. 3] 条适配词缀（潜能上限收束至 ${Math.min(item.remainingFp, 22)}）`,
     mayLowerCurrentStats: true, varianceWarningZh: '⚠ 随机重铸警示：原有魔法词缀将被全部重塑，单项数值可能低于当前属性！',
     requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
+  };
+}
+
+function quoteW06CleanSocketsV44(
+  session: V41SessionState,
+  found: LocatedWorkshopItemV41,
+  itemUid: string,
+  previewToken: string,
+  riskTier: AltarCraftRiskTierV44,
+): StaticAltarQuoteV44 {
+  const { item } = found;
+  const w = session.wallet;
+  const riskLabelZh = getRiskLabelZhV44(riskTier);
+  const fail = (code: string) => makeFailQuoteV44(previewToken, 'W06', itemUid, riskTier, code);
+  if (!inspectItemSocketContentsV44(item).hasAnySocketed) return fail('SOCKETS_ALREADY_EMPTY');
+  const w06Pol = evaluateW06CleanSocketsPolicyV44(item);
+  if (w06Pol.isRunewordWipe) {
+    if (w.gold < w06Pol.goldCost) return fail('INSUFFICIENT_WALLET');
+    if ((w.runes.R08 ?? 0) < 1) return fail('INSUFFICIENT_RUNES');
+    const runeListZh = w06Pol.socketedRunes.length > 0 ? `【${w06Pol.socketedRunes.join('、')}】` : '全部已嵌符文';
+    return {
+      previewToken, craftMode: 'W06', itemUid, riskTier, riskLabelZh, ok: true,
+      costSummaryZh: '消耗 120 金币 + 1×R08', rollBoundsZh: '还原为干净有孔灰白底材（孔数保留）',
+      mayLowerCurrentStats: false, varianceWarningZh: null, requiresCrimsonConfirm: true,
+      worstCaseDisclosureZh: `绯红高危：洗白符文之语将永久销毁孔内符文${runeListZh}且不可恢复！`,
+    };
+  }
+  if (w.gold < w06Pol.goldCost) return fail('INSUFFICIENT_WALLET');
+  if (w06Pol.destroysRunes) {
+    const runeListZh = w06Pol.socketedRunes.join('、');
+    const rollBoundsZh = w06Pol.refundableNonRuneCount > 0
+      ? '退还孔内宝石与宝珠至行囊，但永久销毁孔内全部已嵌符文'
+      : '清空全部镶孔（孔内已嵌符文永久销毁，0 退还）';
+    return {
+      previewToken, craftMode: 'W06', itemUid, riskTier, riskLabelZh, ok: true,
+      costSummaryZh: '消耗 40 金币（永久销毁已嵌符文）', rollBoundsZh, mayLowerCurrentStats: false,
+      varianceWarningZh: null, requiresCrimsonConfirm: true,
+      worstCaseDisclosureZh: `绯红高危：该装备尚未激活完整符文之语（或含散嵌符文），执行清孔将永久销毁孔内符文【${runeListZh}】且不可恢复！`,
+    };
+  }
+  return {
+    previewToken, craftMode: 'W06', itemUid, riskTier, riskLabelZh, ok: true,
+    costSummaryZh: '消耗 40 金币', rollBoundsZh: '100% 无损退还孔内全部宝石与宝珠至行囊材料库',
+    mayLowerCurrentStats: false, varianceWarningZh: null, requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
   };
 }
 
@@ -222,25 +268,7 @@ function quoteSocketsW04ToW06V44(
     };
   }
 
-  if (craftMode === 'W06') {
-    if (!item.sockets.some((s) => s.kind !== 'empty')) return fail('SOCKETS_ALREADY_EMPTY');
-    if (item.rarity === 'runeword') {
-      if (w.gold < 120) return fail('INSUFFICIENT_WALLET');
-      if ((w.runes.R08 ?? 0) < 1) return fail('INSUFFICIENT_RUNES');
-      return {
-        previewToken, craftMode, itemUid, riskTier, riskLabelZh, ok: true,
-        costSummaryZh: '消耗 120 金币 + 1×R08', rollBoundsZh: '还原为干净有孔灰白底材（孔数保留）',
-        mayLowerCurrentStats: false, varianceWarningZh: null, requiresCrimsonConfirm: true,
-        worstCaseDisclosureZh: '绯红高危：洗白符文之语将永久销毁孔内全部已嵌符文且不可恢复！',
-      };
-    }
-    if (w.gold < 40) return fail('INSUFFICIENT_WALLET');
-    return {
-      previewToken, craftMode, itemUid, riskTier, riskLabelZh, ok: true,
-      costSummaryZh: '消耗 40 金币', rollBoundsZh: '100% 无损退还孔内全部宝石与宝珠至行囊材料库',
-      mayLowerCurrentStats: false, varianceWarningZh: null, requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
-    };
-  }
+  if (craftMode === 'W06') return quoteW06CleanSocketsV44(session, found, itemUid, previewToken, riskTier);
 
   if (item.rarity === 'runeword') return fail('RUNEWORD_SOCKETS_LOCKED');
   const emptyIdx = item.sockets.findIndex((s) => s.kind === 'empty');
@@ -328,7 +356,7 @@ function quoteUpgradeCorruptSalvageW08ToW10V44(
 
   if (location.container === 'hero' || location.container === 'merc') return fail('EQUIPPED_ITEM_CANNOT_SALVAGE');
   if (item.locked) return fail('ITEM_LOCKED');
-  const socketed = item.sockets.some((s) => s.kind !== 'empty');
+  const socketed = inspectItemSocketContentsV44(item).hasAnySocketed;
   if (socketed && !params.confirmDestroySocketed) return fail('SOCKETED_ITEM_REQUIRES_UNSOCKET_OR_CONFIRM');
   const y = computeSalvageYieldV41(item);
   return {
@@ -351,7 +379,9 @@ export function evaluateStaticAltarQuoteV44(params: EvaluateStaticAltarQuoteInpu
     : craftMode === 'W04' ? String(params.targetSockets ?? 2)
     : craftMode === 'W05_GEM' || craftMode === 'W07_GEM' ? gemId
     : craftMode === 'W05_RUNE' || craftMode === 'W07_RUNE' ? runeId
-    : craftMode === 'W05_JEWEL' ? (params.jewelUid ?? '') : '-';
+    : craftMode === 'W05_JEWEL' ? (params.jewelUid ?? '')
+    : craftMode === 'W10' ? (params.confirmDestroySocketed ? 'destroy_soc' : 'safe')
+    : '-';
   const previewToken = buildAltarPreviewTokenV44({
     itemUid: craftMode === 'W07_GEM' || craftMode === 'W07_RUNE' ? 'WALLET' : itemUid,
     craftMode, materialSig: matSig, envelopeRev: session.rev,

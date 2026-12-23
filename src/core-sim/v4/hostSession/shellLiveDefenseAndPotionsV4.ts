@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 / V4.1 · Live Combat Defense, Potion Automation & DPS Window Helpers (Pure Zero-DOM)
+ * PerpetualDusk V4 / V4.1 / V4.4 (`v4.4.0.10`) · Live Combat Defense, Potion Automation & DPS Window Helpers (Pure Zero-DOM)
  */
 
 import type { Vec6 } from '../contracts/index.js';
@@ -35,7 +35,7 @@ import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { resolveDefenseReactionV4 } from '../runtime/frameCombatResolution.js';
 import { applyDamageToCompanionV4 } from '../runtime/unitsAndCorpses.js';
 import { stepMercLeashV4 } from './shellMercRescueV4.js';
-import { captureOnlineDefeatPostMortemHostV44, recordOnlineHeroIncomingHitHostV44 } from './liveSessionTelemetryHostV44.js';
+import { captureOnlineDefeatPostMortemHostV44, recordCombatHeroHitAndLethalHostV44 } from './liveSessionTelemetryHostV44.js';
 
 export function updateLiveDpsWindowV4(c: any, heroDmgSum: number, mercDmgSum: number): void {
   const tickDmgSum = heroDmgSum + mercDmgSum;
@@ -187,51 +187,22 @@ function tryInterceptHitWithFrontlineCompanionV43(
 function buildHeroDefenseInputV42(st: any, branchDr = 0): HeroStatusDefenseInputV42 {
   const res = st?.v41Res ?? [0, 0, 0, 0, 0, 0];
   const uncapped: Vec6 = typeof st?.uncapped_fire_resist === 'number'
-    ? [
-        res[0] ?? 0,
-        st.uncapped_fire_resist,
-        st.uncapped_cold_resist ?? res[2] ?? 0,
-        st.uncapped_lightning_resist ?? res[3] ?? 0,
-        st.uncapped_poison_resist ?? res[4] ?? 0,
-        st.uncapped_magic_resist ?? st.magic_resist ?? res[5] ?? 0,
-      ]
+    ? [res[0] ?? 0, st.uncapped_fire_resist, st.uncapped_cold_resist ?? res[2] ?? 0, st.uncapped_lightning_resist ?? res[3] ?? 0, st.uncapped_poison_resist ?? res[4] ?? 0, st.uncapped_magic_resist ?? st.magic_resist ?? res[5] ?? 0]
     : [res[0] ?? 0, res[1] ?? 0, res[2] ?? 0, res[3] ?? 0, res[4] ?? 0, res[5] ?? 0];
-  const maxResCaps: Vec6 = [
-    75,
-    Number(st?.max_fire_resist_cap ?? 95),
-    Number(st?.max_cold_resist_cap ?? 95),
-    Number(st?.max_lightning_resist_cap ?? 95),
-    Number(st?.max_poison_resist_cap ?? 95),
-    Number(st?.max_magic_resist_cap ?? 95),
-  ];
+  const maxResCaps: Vec6 = [75, Number(st?.max_fire_resist_cap ?? 95), Number(st?.max_cold_resist_cap ?? 95), Number(st?.max_lightning_resist_cap ?? 95), Number(st?.max_poison_resist_cap ?? 95), Number(st?.max_magic_resist_cap ?? 95)];
   return {
-    uncappedResistances: uncapped,
-    maxResCaps,
-    armor: st?.totalDefense ?? st?.defense ?? 0,
-    physDr: st?.v41PhysDr ?? (st?.damage_reduced_pct || 0) / 100,
-    genericDr: branchDr / 100,
-    basePhysVuln: st?.v41PhysVuln ?? 0,
+    uncappedResistances: uncapped, maxResCaps, armor: st?.totalDefense ?? st?.defense ?? 0,
+    physDr: st?.v41PhysDr ?? (st?.damage_reduced_pct || 0) / 100, genericDr: branchDr / 100, basePhysVuln: st?.v41PhysVuln ?? 0,
   };
 }
 
 function toLiveStatusUnitV42(e: any): LiveEnemyStatusUnitV42 {
   const affixIds = Array.isArray(e?.affixIds) ? e.affixIds : Array.isArray(e?.affixes) ? e.affixes : undefined;
   return {
-    id: String(e?.id ?? e?.uid ?? ''),
-    hp: Number(e?.hp ?? 0),
-    lvl: e?.lvl,
-    atkDmg: Number(e?.atkDmg ?? 0),
-    isUber: Boolean(e?.isUber),
-    isUberMephisto: Boolean(e?.isUberMephisto),
-    convictionStrip: e?.convictionStrip,
-    affixIds,
-    cursePool: e?.cursePool,
-    curseChance: e?.curseChance,
-    dotKind: e?.dotKind,
-    altDotKind: e?.altDotKind,
-    dotChance: e?.dotChance,
-    electricThorns: e?.electricThorns,
-    manaBurnPct: e?.manaBurnPct,
+    id: String(e?.id ?? e?.uid ?? ''), hp: Number(e?.hp ?? 0), lvl: e?.lvl, atkDmg: Number(e?.atkDmg ?? 0),
+    isUber: Boolean(e?.isUber), isUberMephisto: Boolean(e?.isUberMephisto), convictionStrip: e?.convictionStrip,
+    affixIds, cursePool: e?.cursePool, curseChance: e?.curseChance, dotKind: e?.dotKind, altDotKind: e?.altDotKind,
+    dotChance: e?.dotChance, electricThorns: e?.electricThorns, manaBurnPct: e?.manaBurnPct,
   };
 }
 
@@ -297,9 +268,9 @@ export function applyHeroMeleeElectricThornsV42(
   });
   c.enemyStatusV42 = res.state;
   if (res.triggered) {
-    const lost = Math.max(0, c.hero.hp - res.nextHeroHp);
+    const hpBefore = c.hero.hp;
     c.hero.hp = res.nextHeroHp;
-    if (lost > 0) recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: 'light', mitigatedDamage: lost, sourceName: String(enemy?.name || '闪电荆棘'), affixIds: ['electric_thorns'] });
+    recordCombatHeroHitAndLethalHostV44(c, hpBefore, c.hero.hp, 'light', String(enemy?.name || '闪电荆棘'), undefined, ['electric_thorns']);
   }
   return { triggered: res.triggered, damage: res.damage, reason: res.reason };
 }
@@ -310,9 +281,10 @@ export function applyBloodManaOnHeroSpendV42(
 ): { readonly hpLost: number; readonly nextHp: number } {
   const state: EnemyStatusRuntimeStateV42 | undefined = c?.enemyStatusV42;
   if (!state) return { hpLost: 0, nextHp: c?.hero?.hp ?? 0 };
-  const res = resolveBloodManaOnSpendV42(state, c.hero.hp, actualManaSpent);
-  if (res.hpLost > 0) recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: 'magic', mitigatedDamage: res.hpLost, sourceName: '血魔法诅咒' });
+  const hpBefore = c.hero.hp;
+  const res = resolveBloodManaOnSpendV42(state, hpBefore, actualManaSpent);
   c.hero.hp = res.nextHp;
+  recordCombatHeroHitAndLethalHostV44(c, hpBefore, c.hero.hp, 'magic', '血魔法诅咒');
   return res;
 }
 
@@ -374,7 +346,7 @@ function initCounterStatusCtxV42(c: any, heroSt: any, alive: any[], brDr: number
   });
   if (c.hero.hp > stepRes.heroHp) {
     const dotEl = curState.dots.poison ? 'poison' : curState.dots.burn ? 'fire' : 'phys';
-    recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: dotEl, mitigatedDamage: c.hero.hp - stepRes.heroHp, sourceName: '持续异常伤害' });
+    recordCombatHeroHitAndLethalHostV44(c, c.hero.hp, stepRes.heroHp, dotEl, '持续异常伤害');
   }
   c.hero.hp = stepRes.heroHp;
   const heroMods = computeHeroStatusModifiersV42(stepRes.state, heroDefense, liveUnits);
@@ -403,7 +375,7 @@ function applyEnemyHitToHeroV42(
     const elRaw = String(e?.attackElement || 'phys');
     const el = (['phys', 'fire', 'cold', 'light', 'poison', 'magic'].includes(elRaw) ? elRaw : 'phys') as any;
     const affs = Array.isArray(e?.affixIds) ? e.affixIds : Array.isArray(e?.affixes) ? e.affixes : undefined;
-    recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: el, mitigatedDamage: hpBeforeHit - c.hero.hp, sourceName: String(e?.name || '深渊敌群'), affixIds: affs });
+    recordCombatHeroHitAndLethalHostV44(c, hpBeforeHit, c.hero.hp, el, String(e?.name || '深渊敌群'), e, affs);
   }
   if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
   if (!statusCtx.enabled || hit.avoided) return;
@@ -448,6 +420,7 @@ function overlayKernelAvoidanceOnDefenseV43(c: any, heroSt: any, w: SimBattleWor
 }
 
 export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], w?: SimBattleWorldV4): boolean {
+  if (c.hero.hp > 0) c._v44Killer = null;
   const rngState = w ?? c;
   rngState.rng ??= createRngStreamsV4(4206);
   const postureNow = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
@@ -466,7 +439,7 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   stepTacticalPotionsV4(c, postureNow);
   const speedAuraMult = statusCtx.auras?.fanaticismSpeedMult ?? 1;
   for (const e of c.enemies) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || c.hero.hp <= 0) continue;
     const enemy = w?.enemies.find((t) => t.id === e.id);
     const chillMult = w && (enemy?.chilledUntil ?? 0) > w.frame ? 0.8 : 1;
     const leapMult = w && (enemy?.leapSlowEndFrame ?? 0) > w.frame ? Math.max(0.75, 1 - (enemy?.leapSlowPct ?? 0)) : 1;
@@ -499,11 +472,12 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   if (c.hero.hp <= 0) {
     if (c.activeWaveV42?.lootContextV42?.sourceKind === 'realm') return true;
     chronicle.invalidateOfflineQualification?.('defeat');
+    const killer = c._v44Killer ?? alive[0];
     if (sl.realm === 'hardcore') {
-      chronicle.settleDefeat(alive[0]?.name || '深渊敌群');
+      chronicle.settleDefeat(killer?.name || '深渊敌群', killer);
       return true;
     }
-    captureOnlineDefeatPostMortemHostV44(chronicle, alive[0]?.name || '深渊敌群', alive[0]);
+    captureOnlineDefeatPostMortemHostV44(chronicle, killer?.name || '深渊敌群', killer);
     const cleanState = createEnemyStatusRuntimeStateV42(c.tick ?? 0);
     syncStatusMirrorFieldsV42(c, cleanState, computeHeroStatusModifiersV42(cleanState, statusCtx.heroDefense, statusCtx.liveUnits));
     c.hero.hp = c.hero.maxHp;

@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.4` · V4.4-M04) · Pure Zero-DOM Live Session Telemetry Host Coordinator
+ * PerpetualDusk V4.4 (`v4.4.0.10`) · Pure Zero-DOM Live Session Telemetry Host Coordinator
  * Non-persistent in-memory ring trackers for online battle efficiency, decision-point non-cast counters,
  * 8th dynamic resource diagnostic, Boss immunity -> Sunder Relic diagnostic, and 10s pre-death defeat loop.
  */
@@ -181,7 +181,7 @@ export function getLiveDynamicResourceDiagnosticHostV44(chronicle?: any): Static
   return evaluateDynamicResourceDiagnosticV44(getLiveTacticsTelemetrySnapshotHostV44(chronicle));
 }
 
-export function getLiveBossImmunityDiagnosticHostV44(chronicle?: any): BossImmunityDiagnosticV44 | null {
+export function getLiveBossImmunityDiagnosticHostV44(_chronicle?: any): BossImmunityDiagnosticV44 | null {
   const v41 = getRegisteredV41SessionForHostV4();
   if (!v41) return null;
   const enemies = Array.isArray(Game.combat?.enemies) ? Game.combat.enemies : [];
@@ -191,6 +191,29 @@ export function getLiveBossImmunityDiagnosticHostV44(chronicle?: any): BossImmun
     snap: v41.getCompiledLoadout(),
     enemies,
   });
+}
+
+export function recordCombatHeroHitAndLethalHostV44(
+  c: any,
+  hpBefore: number,
+  hpAfter: number,
+  element: ElementV4,
+  sourceName: string,
+  killerRef?: any,
+  affixIds?: readonly string[],
+): void {
+  const lost = hpBefore - hpAfter;
+  if (!(lost > 0)) return;
+  recordOnlineHeroIncomingHitHostV44({
+    frame: c?.tick ?? 0,
+    element,
+    mitigatedDamage: lost,
+    sourceName,
+    affixIds,
+  });
+  if (hpBefore > 0 && hpAfter <= 0 && c) {
+    c._v44Killer = killerRef ?? { name: sourceName, attackElement: element, affixIds: affixIds ?? [] };
+  }
 }
 
 export function recordOnlineHeroIncomingHitHostV44(params: {
@@ -265,18 +288,24 @@ export function captureOnlineDefeatPostMortemHostV44(
     Number(heroSt?.max_magic_resist_cap ?? 75),
   ];
   const physDrPct = Math.round(Number(heroSt?.damage_reduced_pct ?? (heroSt?.v41PhysDr ?? 0) * 100));
-  const deathFrame = Math.max(0, Number(Game.combat?.tick ?? 0));
+  const slotKey = resolveActiveSlotKeyV44(chronicle, sl);
+  const ring = getPreDeathRingForSlotV44(slotKey);
+  const deathFrame = Math.max(0, Number(Game.combat?.tick ?? 0), ring.getLatestFrame());
   const buildId = v41 ? v41.getSession().build.primaryMasteryId : String(sl.primaryMastery || '1A');
   const secId = v41 ? (v41.getSession().build.secondary.secondaryMasteryId ?? (v41.getSession().build.secondary.kind === 'class_expertise' ? '本职深造' : '未选')) : String(sl.secondaryMastery || '无');
   const finalBuildSnapshotZh = `Lv.${sl.level || 1} ${sl.heroName} · 主系 ${buildId} / 副路线 ${secId} · 生命上限 ${Game.combat?.hero?.maxHp ?? 140} · 构筑指纹 #${ctx.buildFingerprint.slice(0, 6)}`;
-  const aliveFocus = killerEnemy ?? (Game.combat?.enemies ?? []).find((e: any) => e && e.hp > 0);
-  const affixIds = Array.isArray(aliveFocus?.affixIds) ? aliveFocus.affixIds : Array.isArray(aliveFocus?.affixes) ? aliveFocus.affixes : undefined;
-  const slotKey = resolveActiveSlotKeyV44(chronicle, sl);
-  const report = getPreDeathRingForSlotV44(slotKey).buildPostMortem({
+  const enemies = Array.isArray(Game.combat?.enemies) ? Game.combat.enemies : [];
+  const matchedByName = killerNameZh ? enemies.find((e: any) => e && e.name === killerNameZh) : undefined;
+  const resolvedKiller = killerEnemy ?? (Game.combat as any)?._v44Killer ?? matchedByName;
+  const affixIds = resolvedKiller
+    ? (Array.isArray(resolvedKiller.affixIds) ? resolvedKiller.affixIds : Array.isArray(resolvedKiller.affixes) ? resolvedKiller.affixes : undefined)
+    : undefined;
+  const effectiveKillerNameZh = String(resolvedKiller?.name || killerNameZh || '');
+  const report = ring.buildPostMortem({
     domain,
     deathFrame,
-    killerNameZh,
-    killerElementFallback: aliveFocus?.attackElement,
+    killerNameZh: effectiveKillerNameZh,
+    killerElementFallback: resolvedKiller?.attackElement,
     killerAffixIds: affixIds,
     heroEffectiveRes: effRes,
     heroResCaps: resCaps,
@@ -298,9 +327,9 @@ export function dismissNormalDefeatPostMortemHostV44(chronicle?: any): void {
   if (cur && cur.domain === 'normal') defeatMapV44().delete(key);
 }
 
-export function resetAllLiveSessionTelemetryHostV44(): void {
-  _efficiencyTracker = null;
-  tacMapV44().clear();
-  ringMapV44().clear();
+export function clearAllDefeatPostMortemsForTestV44(): void {
   defeatMapV44().clear();
+  ringMapV44().clear();
+  tacMapV44().clear();
+  _efficiencyTracker = null;
 }

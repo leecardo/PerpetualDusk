@@ -1,9 +1,11 @@
 import { renderEndgameWorkbenchV42 } from './endgameUiV42';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 /**
- * PerpetualDusk V4.4 (`v4.4.0.3` · V4.4-M03) · Dual-State Horadric Altar Workbench (`#view-workshop`)
+ * PerpetualDusk V4.4 (`v4.4.0.10`) · Dual-State Horadric Altar Workbench (`#view-workshop`)
  *  - State A (Target Item Loaded): 4-tier risk craft matrix (`W01..W10`), disabled reasons & zero-RNG `previewToken` quote
  *  - State B (No Target Item Overview): Single-source 36-Runeword readiness filter + W07 atomic gem/rune readiness card
+ *  - Enforces strict per-item / per-craft confirmation isolation across `#chkV44WsConfirmIrreversibleRisk`,
+ *    `#chkV41WsConfirmDestroySocketed` (`W10`), and `#chkV41WsConfirmDisableRisk` (`W08`).
  */
 
 import { clearSocketsWarning, corruptionWarning } from './workshopCopy';
@@ -126,9 +128,16 @@ const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; re
   W10: { title: '装备拆解与铁匠底材铺', costRule: '拆解装备回收金币与奥术粉尘；或在下方铁匠铺直购灰白符语底材' },
 };
 
+const WORKSHOP_RISK_CHECKBOX_IDS_V44 = [
+  'chkV44WsConfirmIrreversibleRisk',
+  'chkV41WsConfirmDestroySocketed',
+  'chkV41WsConfirmDisableRisk',
+] as const;
+
 let _wsVendorSpec = 'v41_base_15_throw_axe_norm:2';
 let _wsTargetSockets = 2;
 let _lastRenderedWsTab = '';
+let _lastRenderedAltarItemUid = '';
 let _wsRwFilter: RunewordFilterTabV44 = 'all';
 let _wsBatchGemColor: 'all' | GemColorV41 = 'all';
 let _activeAltarPreviewToken = '';
@@ -138,20 +147,21 @@ export function getActiveAltarPreviewTokenV44(): string {
   return _activeAltarPreviewToken;
 }
 
+function resetAllWorkshopRiskConfirmationsDom(): void {
+  if (typeof document === 'undefined') return;
+  for (const id of WORKSHOP_RISK_CHECKBOX_IDS_V44) {
+    const chk = document.getElementById(id) as HTMLInputElement | null;
+    if (chk) chk.checked = false;
+  }
+}
+
 export function resetAltarWorkbenchUiStateV44(): void {
   _wsRwFilter = 'all';
   _wsBatchGemColor = 'all';
   _activeAltarPreviewToken = '';
+  _lastRenderedAltarItemUid = '';
   _interactiveCrimsonGateArmed = false;
-  const chk = typeof document !== 'undefined'
-    ? (document.getElementById('chkV44WsConfirmIrreversibleRisk') as HTMLInputElement | null)
-    : null;
-  if (chk) chk.checked = false;
-}
-
-function resetCrimsonCheckboxDom(): void {
-  const chk = document.getElementById('chkV44WsConfirmIrreversibleRisk') as HTMLInputElement | null;
-  if (chk) chk.checked = false;
+  resetAllWorkshopRiskConfirmationsDom();
 }
 
 function syncLeftNavHighlight(): void {
@@ -388,18 +398,21 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
     subBox.innerHTML = `<div class="space-y-3">
       ${matrixHtml}
       <div class="space-y-2">
-        <div class="text-xs font-bold text-amber-200">${base ? `适配【${escHtmlV41(base.label)}】(最大 ${base.maxSockets} 孔) 的符文之语配方 (${rws.length} 条 · 点击符文号可直接选入镶嵌栏)` : '精选符文之语配方'}</div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${rwCards}</div>
+        <div class="text-xs font-bold text-amber-200">◆ 当前底材适配符文之语序列（点击符文徽标即可填入参数）</div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">${rwCards || '<div class="text-xs text-stone-400">当前部位暂无符文之语配方。</div>'}</div>
       </div>
     </div>`;
     return;
   }
 
   if (mode === 'W04') {
-    const maxS = base ? base.maxSockets : 4;
+    const curS = selectedItem.sockets.length;
+    const maxS = base?.maxSockets ?? 4;
     const btns = [1, 2, 3, 4]
-      .filter((n) => n <= Math.max(1, maxS))
-      .map((n) => `<button type="button" data-v41-ws-soc-cnt="${n}" class="px-3 py-1 rounded text-xs ${_wsTargetSockets === n ? 'ruin-btn-ember font-bold' : 'ruin-btn'}">定向开启 ${n} 孔</button>`)
+      .filter((k) => k > curS && k <= maxS)
+      .map(
+        (k) => `<button type="button" data-v41-ws-soc-cnt="${k}" class="px-2.5 py-1 rounded border text-xs ${_wsTargetSockets === k ? 'bg-amber-900 border-amber-400 text-amber-100 font-bold' : 'bg-[#14100d] border-[#4a3c2a] text-[#cbb894]'}">开启至 ${k} 孔</button>`,
+      )
       .join('');
     subBox.innerHTML = `<div class="space-y-3">
       ${matrixHtml}
@@ -524,6 +537,10 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   }
 
   const selectedUid = targetSel?.value || '';
+  if (Boolean(focusedUid) || selectedUid !== _lastRenderedAltarItemUid) {
+    resetAllWorkshopRiskConfirmationsDom();
+    _lastRenderedAltarItemUid = selectedUid;
+  }
   const selectedItem = allItems.find((x) => x.uid === selectedUid)?.it ?? null;
   const selectedBase = selectedItem ? FORMAL_CATALOG_V41.getBaseById(selectedItem.baseId) : null;
 
@@ -675,7 +692,7 @@ export function bindV41MainWorkshopEvents(): void {
         const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = '';
         _interactiveCrimsonGateArmed = false;
-        resetCrimsonCheckboxDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -691,7 +708,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (targetSel) targetSel.value = uid;
         if (craftSel) craftSel.value = 'W05_RUNE';
         _interactiveCrimsonGateArmed = false;
-        resetCrimsonCheckboxDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
         if (runeSel) runeSel.value = rid;
@@ -710,7 +727,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (targetSel) targetSel.value = uid;
         if (craftSel) craftSel.value = 'W04';
         _interactiveCrimsonGateArmed = false;
-        resetCrimsonCheckboxDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -724,7 +741,7 @@ export function bindV41MainWorkshopEvents(): void {
         const mappedTab = CRAFT_MODE_TO_NAV_TAB[nextMode];
         if (mappedTab) Game.workshopTab = mappedTab;
         _interactiveCrimsonGateArmed = nextMode === 'W09' || nextMode === 'W06';
-        resetCrimsonCheckboxDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -772,8 +789,8 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         const defMode = NAV_TAB_TO_DEFAULT_CRAFT[firstTab];
         if (craftSel && defMode) craftSel.value = defMode;
-        _interactiveCrimsonGateArmed = defMode === 'W09';
-        resetCrimsonCheckboxDom();
+        _interactiveCrimsonGateArmed = defMode === 'W09' || defMode === 'W06';
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -786,8 +803,8 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         const defMode = NAV_TAB_TO_DEFAULT_CRAFT[ws];
         if (craftSel && defMode) craftSel.value = defMode;
-        _interactiveCrimsonGateArmed = defMode === 'W09';
-        resetCrimsonCheckboxDom();
+        _interactiveCrimsonGateArmed = defMode === 'W09' || defMode === 'W06';
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -799,7 +816,7 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         if (craftSel) craftSel.value = nextMode;
         _interactiveCrimsonGateArmed = nextMode === 'W06' || nextMode === 'W09';
-        resetCrimsonCheckboxDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -813,6 +830,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (craftSel) craftSel.value = 'W05_RUNE';
         if (runeSel) runeSel.value = rid;
         _interactiveCrimsonGateArmed = false;
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41QuotePreviewDom(v41);
         return;
       }
@@ -841,6 +859,7 @@ export function bindV41MainWorkshopEvents(): void {
           const newest = v41.getSession().inventory[v41.getSession().inventory.length - 1];
           const g = globalThis as Record<string, any>;
           if (newest && g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = newest.itemUid;
+          resetAllWorkshopRiskConfirmationsDom();
           showToast('已购入灰白底材并载入祭坛目标槽！', 'gold');
         } else {
           showToast(`底材购买失败: ${res.errorCode}`, 'warn');
@@ -927,7 +946,7 @@ export function bindV41MainWorkshopEvents(): void {
             ? `✓ 锻造完成，装备与背包已即时生效并自动保存。`
             : `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh(res.errorCode))}（原装备与材料未发生任何变动）。<span class="hidden">${escHtmlV41(res.errorCode ?? '')}</span>`;
         }
-        if (res.ok) resetCrimsonCheckboxDom();
+        if (res.ok) resetAllWorkshopRiskConfirmationsDom();
         if (res.ok && selectedUidBefore && intent.kind === 'workshop_craft_v41') {
           const afterItem = collectAllCraftableItems(v41).find((x) => x.uid === selectedUidBefore)?.it ?? null;
           if (afterItem && afterItem.activeRunewordId && afterItem.activeRunewordId !== prevItem?.activeRunewordId) {
@@ -977,8 +996,11 @@ export function bindV41MainWorkshopEvents(): void {
           const mappedTab = CRAFT_MODE_TO_NAV_TAB[nextMode];
           if (mappedTab) Game.workshopTab = mappedTab;
           _interactiveCrimsonGateArmed = nextMode === 'W09' || nextMode === 'W06';
+        } else {
+          const curMode = (document.getElementById('selV41WsCraftId') as HTMLSelectElement | null)?.value || '';
+          if (curMode === 'W06' || curMode === 'W09') _interactiveCrimsonGateArmed = true;
         }
-        resetCrimsonCheckboxDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
       } else if (
         t.id === 'selV41WsAffixOrGemParam' ||

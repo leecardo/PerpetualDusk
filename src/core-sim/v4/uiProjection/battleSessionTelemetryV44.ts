@@ -378,6 +378,7 @@ export interface DefeatPostMortemReportV44 {
   readonly recommendedGemLabelZh: string;
   readonly fatalKillerNameZh: string;
   readonly fatalAffixLabelsZh: readonly string[];
+  readonly windowContributorAffixLabelsZh: readonly string[];
   readonly finalBuildSnapshotZh: string;
   readonly shortfallPostMortemZh: string;
   readonly elementRows: readonly DefeatElementShareRowV44[];
@@ -398,6 +399,10 @@ export class PreDeathDamageRingBufferV44 {
 
   public clear(): void {
     this.events = [];
+  }
+
+  public getLatestFrame(): number {
+    return this.events.length > 0 ? this.events[this.events.length - 1].frame : 0;
   }
 
   public recordIncomingHit(sample: PreDeathDamageSampleV44): void {
@@ -426,15 +431,31 @@ export class PreDeathDamageRingBufferV44 {
   }): DefeatPostMortemReportV44 {
     const minFrame = params.deathFrame - PRE_DEATH_WINDOW_FRAMES_V44;
     const windowHits = this.events.filter((e) => e.frame >= minFrame && e.frame <= params.deathFrame);
+    const lethalSample = windowHits.length > 0 ? windowHits[windowHits.length - 1] : undefined;
+    const resolvedKillerNameZh = params.killerNameZh || lethalSample?.sourceName || '深渊敌群';
     const sums: number[] = [0, 0, 0, 0, 0, 0];
-    const affixIdSet = new Set<string>(params.killerAffixIds ?? []);
+    const fatalAffixIdSet = new Set<string>(params.killerAffixIds ?? []);
+    if (params.killerAffixIds === undefined) {
+      if (lethalSample && lethalSample.sourceName === resolvedKillerNameZh) {
+        for (const a of lethalSample.affixIds ?? []) fatalAffixIdSet.add(a);
+      } else {
+        for (const h of windowHits) {
+          if (h.sourceName === resolvedKillerNameZh) {
+            for (const a of h.affixIds ?? []) fatalAffixIdSet.add(a);
+          }
+        }
+      }
+    }
+    const contributorAffixIdSet = new Set<string>();
     for (const h of windowHits) {
       sums[ELEMENT_INDEX_V4[h.element]] += h.mitigatedDamage;
-      for (const a of h.affixIds ?? []) affixIdSet.add(a);
+      for (const a of h.affixIds ?? []) {
+        if (!fatalAffixIdSet.has(a)) contributorAffixIdSet.add(a);
+      }
     }
     let total = sums.reduce((a, b) => a + b, 0);
     if (total <= 0) {
-      const fbEl = params.killerElementFallback ?? (/电|雷/.test(params.killerNameZh) ? 'light' : /火|炎/.test(params.killerNameZh) ? 'fire' : /冰|霜/.test(params.killerNameZh) ? 'cold' : /毒|疫/.test(params.killerNameZh) ? 'poison' : 'phys');
+      const fbEl = params.killerElementFallback ?? (/电|雷/.test(resolvedKillerNameZh) ? 'light' : /火|炎/.test(resolvedKillerNameZh) ? 'fire' : /冰|霜/.test(resolvedKillerNameZh) ? 'cold' : /毒|疫/.test(resolvedKillerNameZh) ? 'poison' : 'phys');
       sums[ELEMENT_INDEX_V4[fbEl]] = 100;
       total = 100;
     }
@@ -459,9 +480,12 @@ export class PreDeathDamageRingBufferV44 {
       };
     });
     const dominant = [...rows].sort((a, b) => b.totalDamage - a.totalDamage)[0];
-    const fatalAffixLabelsZh = Array.from(affixIdSet)
-      .map((id) => ENEMY_AFFIX_DEFS_V42[id as EnemyAffixIdV42]?.name ?? id)
-      .filter(Boolean);
+    const mapAffixLabelsZh = (ids: Iterable<string>): readonly string[] =>
+      Array.from(ids)
+        .map((id) => ENEMY_AFFIX_DEFS_V42[id as EnemyAffixIdV42]?.name ?? id)
+        .filter(Boolean);
+    const fatalAffixLabelsZh = mapAffixLabelsZh(fatalAffixIdSet);
+    const windowContributorAffixLabelsZh = mapAffixLabelsZh(contributorAffixIdSet);
     const shortfallPostMortemZh =
       dominant.element === 'phys'
         ? `致死前 10s 内物理承伤占比 ${dominant.sharePct}%（当前物免 ${dominant.effectiveResPct}%，距 50% 上限差 ${dominant.resDeficitPct}%）。`
@@ -481,8 +505,9 @@ export class PreDeathDamageRingBufferV44 {
       dominantResDeficitPct: dominant.resDeficitPct,
       recommendedGemColor: dominant.recommendedGemColor,
       recommendedGemLabelZh: dominant.recommendedGemLabelZh,
-      fatalKillerNameZh: params.killerNameZh,
+      fatalKillerNameZh: resolvedKillerNameZh,
       fatalAffixLabelsZh,
+      windowContributorAffixLabelsZh,
       finalBuildSnapshotZh: params.finalBuildSnapshotZh,
       shortfallPostMortemZh,
       elementRows: rows,

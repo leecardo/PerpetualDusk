@@ -1,9 +1,10 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.3` · V4.4-M03) · Altar Dual-State Item Craft Matrix,
- * 4-Tier Risk Classification (§2.2 Dimension B) & Anti-Stale `previewToken` Helpers
+ * PerpetualDusk V4.4 (`v4.4.0.10`) · Altar Dual-State Item Craft Matrix,
+ * Shared Socket/Rune Destruction Risk Policy, 4-Tier Risk Classification (§2.2 Dimension B)
+ * & Anti-Stale `previewToken` Helpers
  */
 
-import type { EquipmentInstanceV41, ItemRarityV41 } from '../contracts/index.js';
+import type { EquipmentInstanceV41, ItemRarityV41, RuneIdV41 } from '../contracts/index.js';
 import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
@@ -35,12 +36,78 @@ export interface AltarCraftMatrixRowV44 {
   readonly costSummaryZh: string;
 }
 
+export interface ItemSocketInspectionV44 {
+  readonly hasAnySocketed: boolean;
+  readonly hasEmptySocket: boolean;
+  readonly socketedRunes: readonly RuneIdV41[];
+  readonly socketedGemCount: number;
+  readonly socketedJewelCount: number;
+  readonly refundableNonRuneCount: number;
+}
+
+export interface W06CleanSocketsPolicyV44 {
+  readonly isRunewordWipe: boolean;
+  readonly goldCost: number;
+  readonly requiresR08: boolean;
+  readonly destroysRunes: boolean;
+  readonly requiresCrimsonConfirm: boolean;
+  readonly socketedRunes: readonly RuneIdV41[];
+  readonly refundableNonRuneCount: number;
+}
+
 export const FORGEABLE_RARITY_SET_V44 = new Set<ItemRarityV41>([
   'normal', 'magic', 'rare', 'crafted', 'monster_infrequent',
 ]);
 export const UPGRADEABLE_RARITY_SET_V44 = new Set<ItemRarityV41>([
   'rare', 'crafted', 'monster_infrequent', 'unique', 'set',
 ]);
+
+export function inspectItemSocketContentsV44(item: EquipmentInstanceV41 | null): ItemSocketInspectionV44 {
+  if (!item) {
+    return {
+      hasAnySocketed: false,
+      hasEmptySocket: false,
+      socketedRunes: [],
+      socketedGemCount: 0,
+      socketedJewelCount: 0,
+      refundableNonRuneCount: 0,
+    };
+  }
+  const socketedRunes: RuneIdV41[] = [];
+  let socketedGemCount = 0;
+  let socketedJewelCount = 0;
+  let hasEmptySocket = false;
+  for (const s of item.sockets) {
+    if (s.kind === 'empty') hasEmptySocket = true;
+    else if (s.kind === 'rune') socketedRunes.push(s.runeId);
+    else if (s.kind === 'gem') socketedGemCount += 1;
+    else if (s.kind === 'jewel') socketedJewelCount += 1;
+  }
+  const refundableNonRuneCount = socketedGemCount + socketedJewelCount;
+  return {
+    hasAnySocketed: socketedRunes.length > 0 || refundableNonRuneCount > 0,
+    hasEmptySocket,
+    socketedRunes,
+    socketedGemCount,
+    socketedJewelCount,
+    refundableNonRuneCount,
+  };
+}
+
+export function evaluateW06CleanSocketsPolicyV44(item: EquipmentInstanceV41 | null): W06CleanSocketsPolicyV44 {
+  const soc = inspectItemSocketContentsV44(item);
+  const isRunewordWipe = item?.rarity === 'runeword';
+  const destroysRunes = Boolean(isRunewordWipe || soc.socketedRunes.length > 0);
+  return {
+    isRunewordWipe,
+    goldCost: isRunewordWipe ? 120 : 40,
+    requiresR08: isRunewordWipe,
+    destroysRunes,
+    requiresCrimsonConfirm: destroysRunes,
+    socketedRunes: soc.socketedRunes,
+    refundableNonRuneCount: soc.refundableNonRuneCount,
+  };
+}
 
 export function getRiskLabelZhV44(tier: AltarCraftRiskTierV44): AltarCraftRiskLabelZhV44 {
   if (tier === 'safe_reversible') return '安全可逆';
@@ -53,12 +120,13 @@ export function classifyCraftModeRiskV44(
   craftMode: string,
   item: EquipmentInstanceV41 | null,
 ): AltarCraftRiskTierV44 {
-  if (craftMode === 'W06') return item?.rarity === 'runeword' ? 'irreversible_hazard' : 'safe_reversible';
+  if (craftMode === 'W06') {
+    return evaluateW06CleanSocketsPolicyV44(item).destroysRunes ? 'irreversible_hazard' : 'safe_reversible';
+  }
   if (craftMode === 'W02' || craftMode === 'W03') return 'random_variance';
   if (craftMode === 'W09') return 'irreversible_hazard';
   if (craftMode === 'W10') {
-    const hasSocketed = Boolean(item?.sockets.some((s) => s.kind !== 'empty'));
-    return hasSocketed ? 'irreversible_hazard' : 'deterministic_cost';
+    return inspectItemSocketContentsV44(item).hasAnySocketed ? 'irreversible_hazard' : 'deterministic_cost';
   }
   return 'deterministic_cost';
 }
@@ -76,6 +144,15 @@ export function isAltarPreviewTokenFreshV44(renderedToken: string, expectedToken
   return Boolean(renderedToken) && renderedToken === expectedToken;
 }
 
+function formatW06MatrixSummaryV44(w06Pol: W06CleanSocketsPolicyV44): { titleZh: string; costZh: string } {
+  if (w06Pol.isRunewordWipe) return { titleZh: '洗白符语底材（销毁符文）', costZh: '120 金币 + 1×R08' };
+  if (w06Pol.destroysRunes) {
+    const costZh = w06Pol.refundableNonRuneCount > 0 ? '40 金币（退还宝石/宝珠，永久销毁符文）' : '40 金币（永久销毁已嵌符文，0 退还）';
+    return { titleZh: '清孔（永久销毁孔内符文）', costZh };
+  }
+  return { titleZh: '无损清孔退还宝石/宝珠', costZh: '40 金币（全额退还宝石/宝珠）' };
+}
+
 export function evaluateAltarItemCraftMatrixV44(
   session: V41SessionState,
   itemUid: string,
@@ -85,8 +162,8 @@ export function evaluateAltarItemCraftMatrixV44(
   if (!loc.found) return [];
   const { item, base, location } = loc.found;
   const w = session.wallet;
-  const hasEmptySoc = item.sockets.some((s) => s.kind === 'empty');
-  const hasFilledSoc = item.sockets.some((s) => s.kind !== 'empty');
+  const soc = inspectItemSocketContentsV44(item);
+  const w06Pol = evaluateW06CleanSocketsPolicyV44(item);
   const isEquipped = location.container === 'hero' || location.container === 'merc';
   const maxSoc = item.rarity === 'unique' || item.rarity === 'set'
     ? Math.min(computeAllowedMaxSocketsV41(base, item.rarity), item.sockets.length + 1)
@@ -124,14 +201,14 @@ export function evaluateAltarItemCraftMatrixV44(
   const w03Reason = isCorruptedReason
     ?? (item.rarity !== 'magic' ? '仅限蓝色魔法装备作为手工橙装底材' : null)
     ?? (item.isNaturalT0 ? '★T0 天选装备不可重铸覆盖' : null)
-    ?? (hasFilledSoc ? '须先清空镶孔后再铸造手工橙装' : null);
+    ?? (soc.hasAnySocketed ? '须先清空镶孔后再铸造手工橙装' : null);
   const w04Reason = isCorruptedReason
     ?? (item.rarity === 'runeword' ? '符文之语孔位已锁定' : null)
     ?? (item.sockets.length >= maxSoc ? `已达品质最大孔数 (${maxSoc}孔)` : null);
   const w05Reason = isCorruptedReason
     ?? (item.rarity === 'runeword' ? '符文之语孔位已满' : null)
-    ?? (!hasEmptySoc ? '无空余镶孔（请先打孔 W04 或清孔 W06）' : null);
-  const w06Reason = isCorruptedReason ?? (!hasFilledSoc ? '当前镶孔已为空' : null);
+    ?? (!soc.hasEmptySocket ? '无空余镶孔（请先打孔 W04 或清孔 W06）' : null);
+  const w06Reason = isCorruptedReason ?? (!soc.hasAnySocketed ? '当前镶孔已为空' : null);
   const w08Reason = isCorruptedReason
     ?? (!UPGRADEABLE_RARITY_SET_V44.has(item.rarity) ? '仅亮金/手工/特绿/暗金/套装可升阶底材' : null)
     ?? (!nextBase ? '已达精华最高阶底材' : null);
@@ -142,9 +219,10 @@ export function evaluateAltarItemCraftMatrixV44(
     : item.locked ? '装备已上锁保护，请先解锁' : null;
   const y = computeSalvageYieldV41(item);
 
+  const { titleZh: w06TitleZh, costZh: w06CostZh } = formatW06MatrixSummaryV44(w06Pol);
+
   return [
-    mkRow('W06', 'W06 清孔', item.rarity === 'runeword' ? '洗白符语底材（销毁符文）' : '无损清孔退还宝石/宝珠', w06Reason,
-      item.rarity === 'runeword' ? '120 金币 + 1×R08' : '40 金币（全额退还宝石/宝珠）'),
+    mkRow('W06', 'W06 清孔', w06TitleZh, w06Reason, w06CostZh),
     mkRow('W04', 'W04 打孔', '铁匠定向开启镶孔', w04Reason,
       item.rarity === 'unique' || item.rarity === 'set' ? '100 金币 + 2 碎块 + 1 余烬' : '100 金币 + 2 铁匠碎块'),
     mkRow('W05_RUNE', 'W05 镶嵌', '符文 / 宝石 / 宝珠镶嵌', w05Reason, '消耗 1 枚所选符文/宝石/宝珠'),
@@ -154,7 +232,7 @@ export function evaluateAltarItemCraftMatrixV44(
     mkRow('W02', 'W02 洗值', '重置词缀数值区间', w02Reason, '4 潜能 + 80 金币 + 6 奥术粉尘'),
     mkRow('W03', 'W03 橙装', '赫拉迪姆手工橙装重铸', w03Reason, '120 金币 + 25 粉尘 + 完美宝石 + R09~R14'),
     mkRow('W09', 'W09 腐化', '世界之石瓦尔腐化洗礼', w09Reason, '150 金币 + 1 世界石余烬'),
-    mkRow('W10', 'W10 拆解', hasFilledSoc ? '带镶嵌物强制拆解' : '拆解回收金币与粉尘', w10Reason,
+    mkRow('W10', 'W10 拆解', soc.hasAnySocketed ? '带镶嵌物强制拆解' : '拆解回收金币与粉尘', w10Reason,
       `回收 +${y.goldReturned} 金币 / +${y.dustReturned} 奥术粉尘`),
   ];
 }

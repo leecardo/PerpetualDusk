@@ -1,8 +1,10 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
+ * PerpetualDusk V4.4 (`v4.4.0.10`) · Class 6 Assassin Handlers: 6A 机关诡术 & 6B 凤凰武学
  * - 6A: L reloads `10 + floor(effLv/2) + (◆5 ? 2 : 0)` ammo & boosts next 2 sentry volleys by `+min(20%, 0.8%*effLv)`;
- *   R grants active mines `+min(12%, 0.5%*effLv)` Fire pen & ◆5 free mine deploy (allowed on empty field);
- *   ◆10 -20F CD & Boss focus retarget; ◆15 2.5s +18% deploySpeedPct.
+ *   R grants currently active mines `+min(12%, 0.5%*effLv)` detonation Fire pen (per-mine, detonation-only, never leaking
+ *   to periodic pulses or subsequently deployed mines) & ◆5 free mine deploy (allowed on empty field);
+ *   ◆10 -20F CD & Boss focus retarget (`retargeted6ATargetId` honored across P/Q detonation with dead-target fallback);
+ *   ◆15 2.5s +18% deploySpeedPct.
  * - 6B: T grants 2.5s `+10% + 0.7%*(effLv-1)` dodge; ◆5 +1 Orb; ◆10 next Q +10% per-orb retain (<= 85% & >= 1 orb consumed);
  *   ◆15 cleanses chill/slow & boosts next Q kick finisher +15%.
  */
@@ -42,6 +44,15 @@ function buildFirePenVecV44(basePen: Vec6 | undefined, fireBonusPct: number): Ve
     basePen?.[4] ?? 0,
     basePen?.[5] ?? 0,
   ];
+}
+
+function resolve6APreferredTargetV44(world: SimBattleWorldV4, fallbackTarget: SimEnemyEntityV4): SimEnemyEntityV4 {
+  const lockedId = world.hero.retargeted6ATargetId;
+  if (!lockedId) return fallbackTarget;
+  const locked = world.enemies.find((e) => e.id === lockedId && e.life > 0);
+  if (locked) return locked;
+  world.hero.retargeted6ATargetId = undefined;
+  return fallbackTarget;
 }
 
 function spawn6AConstructInstanceV44(
@@ -117,22 +128,23 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
-    const target = world.enemies.find((e) => e.life > 0);
-    if (!target) return draft;
+    const firstAlive = world.enemies.find((e) => e.life > 0);
+    if (!firstAlive) return draft;
+    const preferredTarget = resolve6APreferredTargetV44(world, firstAlive);
     const isMineR = pools.activeBranch === 'R';
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
     const capLimit = resolveAssassinConstructCapLimitV43(world, isMineR);
 
     if (slot === 'P') {
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      spawn6AConstructInstanceV44(world, pools, target, isMineR, capLimit, routeScale);
+      spawn6AConstructInstanceV44(world, pools, preferredTarget, isMineR, capLimit, routeScale);
       return 'handled_instant';
     }
 
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
       const effT = pools.effectiveSlotLevels.T;
-      const focusTarget = (tier >= 10 ? world.enemies.find((e) => e.life > 0 && e.isEliteOrBoss) : undefined) ?? target;
+      const focusTarget = (tier >= 10 ? world.enemies.find((e) => e.life > 0 && e.isEliteOrBoss) : undefined) ?? preferredTarget;
       if (tier >= 10) world.hero.retargeted6ATargetId = focusTarget.id;
       if (tier >= 15) {
         world.hero.temp6ADeploySpeedBonusPct = 18;
@@ -148,7 +160,6 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           if (m.kind === 'mine' && !m.terminationReason) {
             repositionPersistentObjectV4(m, { x: focusTarget.x, y: focusTarget.y }, world.frame, world.terminationsLog);
             m.bonusDetonatePenetrationPct = penBonus;
-            m.sourcePenetration = buildFirePenVecV44(world.hero.sourcePenetration, penBonus);
           }
         }
         return 'handled_instant';
@@ -169,26 +180,26 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     if (slot === 'Q' && isMineR) {
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
-      let blastTotal = 0;
-      let maxPenBonus = 0;
       const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.45) / 1.45);
-      for (const m of mines) {
-        maxPenBonus = Math.max(maxPenBonus, m.bonusDetonatePenetrationPct ?? 0);
-        blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale * routeScale;
-      }
       const passives = evaluateWorldSecondaryPassivesV43(world);
       const mineResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'mine')
         ? passives.resonanceFieldPulseMult
         : 1;
-      const detPen = buildFirePenVecV44(world.hero.sourcePenetration, maxPenBonus);
-      applyConvertedSecondaryDamageV43(
-        world,
-        target,
-        blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)) * mineResMult * passives.resonanceDetonateMult,
-        'fire',
-        detPen,
-      );
+      const blastMult =
+        qScale *
+        routeScale *
+        (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)) *
+        mineResMult *
+        passives.resonanceDetonateMult;
+      for (const m of mines) {
+        const rawMineBlast = detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * blastMult;
+        if (rawMineBlast <= 0) continue;
+        const activeTarget = resolve6APreferredTargetV44(world, world.enemies.find((e) => e.life > 0) ?? preferredTarget);
+        if (activeTarget.life <= 0) break;
+        const detPen = buildFirePenVecV44(world.hero.sourcePenetration, m.bonusDetonatePenetrationPct ?? 0);
+        applyConvertedSecondaryDamageV43(world, activeTarget, rawMineBlast, 'fire', detPen);
+      }
       return 'handled_instant';
     }
     if (slot === 'Q' && !isMineR) {
@@ -196,9 +207,13 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const s of sentries) {
         s.nextTickFrame = Math.min(s.nextTickFrame, world.frame + 1);
       }
-      return { ...draft, routeMultiplier: draft.routeMultiplier * (1 + sentries.length * 0.12) * uBoost };
+      return {
+        ...draft,
+        targetId: preferredTarget.id,
+        routeMultiplier: draft.routeMultiplier * (1 + sentries.length * 0.12) * uBoost,
+      };
     }
-    return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
+    return { ...draft, targetId: preferredTarget.id, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };
 

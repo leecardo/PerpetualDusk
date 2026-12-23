@@ -1,4 +1,5 @@
 import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
+import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
 import { decideNextHeroSkillV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
 import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
@@ -9,6 +10,7 @@ import { Game } from '../../state.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
 import { getActiveHellTormentOathV42 } from './zoneEcologyTypesV42.js';
 import { recordOnlineDecisionPointHostV44 } from './liveSessionTelemetryHostV44.js';
+import { capturePreDecisionWorldSnapshotV44 } from '../uiProjection/tacticsDecisionTelemetryV44.js';
 
 const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
 
@@ -40,10 +42,12 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     c.enemies.some((e: any) => e && e.hp > 0);
   const manualSlot = prepareManualSkillPreemptionBeforeStepV43(w, c);
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
+  let preDecisionWorldSnap: SimBattleWorldV4 | null = null;
   const stepped = withManualFloorBypassSlotV43(manualSlot, () =>
     sess.stepLiveFrame(true, 'shell', ready => {
       const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
       if (!alive.length) return null;
+      preDecisionWorldSnap = capturePreDecisionWorldSnapshotV44(w);
       c._v4TacticalSnap = captureLiveMasteryTacticalSnapV43(w, c, chronicle);
       selected.decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt,
         key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
@@ -55,11 +59,11 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     }),
   );
   const act = w.activeAction;
-  if (wasIdleDecisionPoint) {
+  if (wasIdleDecisionPoint && preDecisionWorldSnap) {
     const chosenSlot = act && act !== previous
       ? (act.tags.includes('basic_fallback') ? 'basic_fallback' : (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U' ? act.slot : null))
       : null;
-    recordOnlineDecisionPointHostV44(chronicle, w, true, chosenSlot);
+    recordOnlineDecisionPointHostV44(chronicle, preDecisionWorldSnap, true, chosenSlot);
   }
   if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
   c.hero.hp = w.hero.life;

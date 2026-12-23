@@ -97,14 +97,15 @@ function renderNormalDefeatLoopCardHtmlV44(rep: DefeatPostMortemReportV44): stri
          ⚔ 返回原节点重战（${esc(rep.originRetryTarget.labelZh)}）
        </button>`
     : '';
-  const affTxt = rep.fatalAffixLabelsZh.length > 0 ? ` · 词缀：${rep.fatalAffixLabelsZh.join(' / ')}` : '';
+  const affTxt = rep.fatalAffixLabelsZh.length > 0 ? ` · 致命词缀：${rep.fatalAffixLabelsZh.join(' / ')}` : '';
+  const winAffTxt = rep.windowContributorAffixLabelsZh.length > 0 ? `（近 10s 其他参战词缀：${rep.windowContributorAffixLabelsZh.join(' / ')}）` : '';
   return `
     <div id="v44NormalDefeatLoopCard" data-v44-defeat-domain="normal" class="p-3 bg-[#1D1410] border border-amber-500/75 text-xs space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="gothic-title text-sm font-bold text-amber-200">⚜ 战败短板诊断与整备重战（致死前 10s 承伤复盘）</span>
         <button type="button" data-v44-defeat-act="dismiss_normal" class="px-2 py-0.5 ruin-btn text-[11px] text-[#B8A992]">收起 ✕</button>
       </div>
-      <div class="text-[#E9D8B7]">致命来源：<strong>${esc(rep.fatalKillerNameZh)}</strong>${esc(affTxt)} · ${esc(rep.shortfallPostMortemZh)}</div>
+      <div class="text-[#E9D8B7]">致命来源：<strong>${esc(rep.fatalKillerNameZh)}</strong>${esc(affTxt)}${esc(winAffTxt)} · ${esc(rep.shortfallPostMortemZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
       <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-[#3B2C20]">
         <button type="button" data-v44-defeat-act="filter_inv_res" data-v44-res-el="${esc(rep.dominantElement)}" class="min-h-[36px] px-2.5 py-1 ruin-btn text-xs font-semibold text-emerald-200">
@@ -121,6 +122,9 @@ function renderNormalDefeatLoopCardHtmlV44(rep: DefeatPostMortemReportV44): stri
 
 function renderExpertFallenRecapCardHtmlV44(rep: DefeatPostMortemReportV44): string {
   const affTxt = rep.fatalAffixLabelsZh.length > 0 ? rep.fatalAffixLabelsZh.join(' · ') : '高危直伤爆发';
+  const winAffHtml = rep.windowContributorAffixLabelsZh.length > 0
+    ? `<div class="text-[11px] text-[#E6B8B0]">近 10s 其他参战词缀：${esc(rep.windowContributorAffixLabelsZh.join(' · '))}</div>`
+    : '';
   return `
     <div id="v44ExpertFallenRecapCard" data-v44-defeat-domain="expert" class="p-3.5 bg-[#221010] border-2 border-[#CF6860] text-[#F5D8D4] text-xs space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#5A2623] pb-1.5">
@@ -128,7 +132,7 @@ function renderExpertFallenRecapCardHtmlV44(rep: DefeatPostMortemReportV44): str
         <span class="px-2 py-0.5 rounded bg-red-950 border border-red-500/75 text-[11px] font-bold mono-num">永久封档 · 无重战入口</span>
       </div>
       <div class="text-[#F0C9C2] mono-num">最终构筑快照：${esc(rep.finalBuildSnapshotZh)}</div>
-      <div class="text-[#F5D8D4]">致命强敌：<strong>${esc(rep.fatalKillerNameZh)}</strong>（致命词缀：${esc(affTxt)}）</div>
+      <div class="text-[#F5D8D4]">致命强敌：<strong>${esc(rep.fatalKillerNameZh)}</strong>（致命词缀：${esc(affTxt)}）</div>${winAffHtml}
       <div class="text-amber-200 font-semibold">${esc(rep.shortfallPostMortemZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
       <div class="pt-1.5 border-t border-[#5A2623] flex flex-wrap items-center justify-between gap-2">

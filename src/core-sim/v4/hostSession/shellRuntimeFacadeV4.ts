@@ -431,12 +431,13 @@ export const ChronicleRuntime: any = {
   selectDirectWaypoint(wpId: string): boolean { return executeSelectDirectWaypointV43(this, wpId); },
   setBattleTrackMode(mode: 'expedition' | 'waypoint'): boolean { return executeSetBattleTrackModeV43(this, mode); },
   switchSlotDifficulty(diff: string, extractFirst = false): boolean { return executeSwitchSlotDifficultyV43(this, diff, extractFirst); },
-  settleDefeat(killerName = '深渊精英重击') {
+  settleDefeat(killerName = '深渊精英重击', killerEnemy?: any) {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
-    captureOnlineDefeatPostMortemHostV44(this, killerName);
+    const resolvedKillerName = String(killerEnemy?.name || killerName || '深渊精英重击');
+    captureOnlineDefeatPostMortemHostV44(this, resolvedKillerName, killerEnemy);
     invalidateLiveOfflineV42('defeat');
-    if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${killerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
+    if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${resolvedKillerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
     else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
     this.syncLedgerScopesAndSave(); renderAll();
   },

@@ -1,3 +1,17 @@
+## [v4.4.0.10] - 2026-12-23（V4.4 代码审查资产安全与战斗正确性修复版：半成品符语清孔绯红保护、W10 拆解确认隔离、6A 集火与单雷独立穿透、施法前遥测采样、死亡复盘致死归因分离及 V4.5 基线文档更新）
+
+- **P0 赫拉迪姆祭坛 `W06` 半成品符语/单嵌符文清孔资产安全与共享风险策略**：
+  - `altarCraftMatrixAndQuoteV44.ts` 抽取共享镶孔内容与 `W06` 风险判定（`inspectItemSocketContentsV44` / `evaluateW06CleanSocketsPolicyV44`），不再仅凭 `item.rarity === 'runeword'` 判断销毁风险：任何孔内含单嵌或半成品符文的非符语底材执行 `W06` 均统一标为 `irreversible_hazard`（「不可逆高危」）。
+  - `altarStaticQuoteV44.ts` 与 `v41MainWorkshopController.ts` 对含符文底材强制启用 `requiresCrimsonConfirm = true`，在绯红警告面板中逐枚列明将被永久销毁的符文编号（如 `【R17】`），未勾选二次确认前禁用提交并零扣费拦截。
+- **P1 赫拉迪姆祭坛 `W10` 强制拆解确认状态跨装备/跨工艺隔离**：
+  - `v41MainWorkshopController.ts` 新增 `resetAllWorkshopRiskConfirmationsDom()`，在切换目标装备（下拉切换、行囊「送往祭坛锻造」`focusedWorkshopItemUid` 跳转、铁匠铺直购载入）、切换工艺页签/子模式及每次工艺提交成功后，统一清空 `#chkV44WsConfirmIrreversibleRisk`、`#chkV41WsConfirmDestroySocketed` 与 `#chkV41WsConfirmDisableRisk`，杜绝旧装备确认状态跨装备继承误毁镶嵌物。
+- **P1 暮影刺客 `6A 机关诡术` 右系 `T` 10 点首领集火生效与诡雷引爆穿透边界收敛**：
+  - `assassinHandlers6A6B.ts` 新增 `resolve6APreferredTargetV44`，使 `Q` 诡雷同步引爆、`P` 机关布设与左系过载射击统一遵循 `T` 10 点锁定的 `retargeted6ATargetId`（小怪排前、首领排后时精准引爆首领，锁定目标死亡后自动清除锁定并回退常规选敌）。
+  - 修复 `T` 校准直接改写 `sourcePenetration` 导致常规周期脉冲误享引爆穿透、以及 `Q` 取全场 `maxPenBonus` 令后部署新雷蹭旧雷穿透的两处越界：穿透仅写入已校准诡雷的 `bonusDetonatePenetrationPct`，`Q` 引爆时按每枚诡雷自身穿透加成逐枚独立结算，并重跑 `1,080 + 648` 双平衡矩阵复验通过。
+- **P2 自动战术遥测施法前快照采样与战败复盘致死来源/词缀精确分离**：
+  - `tacticsDecisionTelemetryV44.ts`（`capturePreDecisionWorldSnapshotV44`）与 `shellCommittedActionV4.ts` 改为在 Phase 7 扣除魔力与写入冷却之前采样技能就绪态与资源池，消除刚施放技能因进入冷却被漏计、以及同帧其余就绪技能因施法后余蓝下降被误判为「魔力/生命不足」的问题。
+  - `shellLiveDefenseAndPotionsV4.ts`、`shellRuntimeFacadeV4.ts`、`liveSessionTelemetryHostV44.ts`、`battleSessionTelemetryV44.ts` 与 `v44BattleTelemetryAndDefeatUi.ts` 精确捕获实际致死一击来源（取代 `alive[0]` 误归因），并将复盘报告拆分为「致死敌人词缀 `fatalAffixLabelsZh`」与「近 10s 其他参战词缀 `windowContributorAffixLabelsZh`」；新增六项端到端回归套件 `scripts/v44/test_v44_10_code_review_fixes.mjs` 并同步更新 `docs/v4.5/README.md` 接收基线。
+
 ## [v4.4.0.9] - 2026-12-23（V4.4 战斗舞台与掉率热修：纯文字模式消除左侧空白、FC 8-Bit 恢复原版锐利像素背景与整数 DPR 采样、暗金/绿装套装/特绿整体掉率再收紧与单波守关魔神驻刷衰减）
 
 - **纯文字哥特模式（`text_gothic`）征战页消除左侧大片空白**：

@@ -1,10 +1,11 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6` · V4.4-M06) · Auto-Tactics Off-Cooldown Decision-Point Telemetry
+ * PerpetualDusk V4.4 (`v4.4.0.10`) · Auto-Tactics Off-Cooldown Decision-Point Telemetry
  * & 8th Dynamic Resource-Starvation Character Diagnostic (§5.3.2 #8, §5.5.1).
  *
  * INVARIANTS:
  * 1. Evaluated ONLY at true hero action decision points (`activeAction === null` & not hard-controlled
- *    & not overheat-locked & alive enemies present). Never accumulates per-frame while mid-action or on cooldown.
+ *    & not overheat-locked & alive enemies present), using the PRE-ACTION world snapshot captured
+ *    BEFORE mana deduction and cooldown assignment.
  * 2. Each unlocked off-cooldown (`cooldownReady`) skill not committed at that decision point increments
  *    AT MOST ONE (`1`) mutually exclusive reason among the 4 canonical categories.
  */
@@ -67,6 +68,19 @@ const SLOT_HOTKEY_ZH_V44: Readonly<Record<PrimarySlotIdV4, string>> = Object.fre
   P: '[8]',
 });
 const RECENT_DECISION_RING_CAP_V44 = 160;
+
+export function capturePreDecisionWorldSnapshotV44(w: SimBattleWorldV4): SimBattleWorldV4 {
+  return {
+    ...w,
+    activeAction: null,
+    hero: { ...w.hero },
+    cooldownEndFrames: { ...w.cooldownEndFrames },
+    enemies: w.enemies.map((e) => ({ ...e })),
+    corpses: w.corpses.map((c) => ({ ...c })),
+    companions: w.companions.map((u) => ({ ...u })),
+    persistentObjects: w.persistentObjects.map((o) => ({ ...o })),
+  };
+}
 
 export function isHeroDecisionPointFrameV44(
   w: Pick<SimBattleWorldV4, 'activeAction' | 'hero' | 'frame' | 'enemies'>,
