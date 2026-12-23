@@ -210,6 +210,7 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
             <div class="flex flex-wrap items-center gap-1 shrink-0">
               ${renderStatusBadgeHtmlV44(actBadge)}
               <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${preview.allocTone}">${esc(preview.allocBadge)}</span>
+              <button type="button" data-v44-open-codex-term="${esc(name)}" data-v44-codex-origin="角色专精面板" class="px-1.5 py-0.5 ruin-btn text-[11px] text-[#D6AC61]" title="在先驱圣典中查阅该技能机制并返回原页">📖 圣典</button>
             </div>
           </div>
 

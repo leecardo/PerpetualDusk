@@ -14,7 +14,7 @@ import {
   type V41LiveSession,
 } from '../../core-sim';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
-import { switchMainTab } from './eventRouter';
+import { openCodexWithContextSnapshotV44, renderGrailOneMissingTrackerDomV44 } from './v44GrailAndCodexLoopUi';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import { getV41EquipmentIconUri, rarityBorderClassV41, renderV41IconBoxHtml } from './v41IconRenderer';
 import {
@@ -242,6 +242,7 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   });
 
   const cntLbl = document.getElementById('grailResultCountLabel');
+  renderGrailOneMissingTrackerDomV44(v41);
   if (cntLbl) cntLbl.textContent = `结果 ${filtered.length} / ${totalAll} 件`;
 
   const pinnedId = String((Game as any)._grailPinnedTipKey || '');
@@ -320,11 +321,7 @@ export function bindV41MainGrailEvents(): void {
     const codexBtn = target.closest('[data-v41-grail-to-codex]') as HTMLElement | null;
     if (codexBtn) {
       const kw = codexBtn.getAttribute('data-v41-grail-to-codex') || '';
-      switchMainTab('codex');
-      const inp = document.getElementById('inpV41CodexKeyword') as HTMLInputElement | null;
-      if (inp) inp.value = kw;
-      SanctuaryBuildAndCodex.renderCodexView?.(true);
-      document.getElementById('btnV41CodexSearch')?.dispatchEvent(new Event('click'));
+      openCodexWithContextSnapshotV44(kw, '永恒圣杯图鉴');
     }
   });
 

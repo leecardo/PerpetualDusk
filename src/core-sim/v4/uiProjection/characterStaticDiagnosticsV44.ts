@@ -37,7 +37,8 @@ export type StaticDiagnosticIdV44 =
   | 'special_carrier_lag'
   | 'skill_level_overflow'
   | 'secondary_idle_or_keystone_gap'
-  | 'stage3_transmute_mismatch_or_overflow';
+  | 'stage3_transmute_mismatch_or_overflow'
+  | 'live_resource_starvation';
 
 export interface StaticDiagnosticEntryV44 {
   readonly id: StaticDiagnosticIdV44;

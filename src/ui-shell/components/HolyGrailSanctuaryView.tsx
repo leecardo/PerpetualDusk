@@ -84,6 +84,9 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
           </div>
         </header>
 
+        {/* V4.4-M04 §5.5.3 圣杯置顶「差 1 件圆满」与真实掉落古路点追踪 */}
+        <div id="v44GrailOneMissingTracker" className="hidden pd-grail-banner d2-card rounded-md p-3 space-y-2 border border-amber-600/70"></div>
+
         {/* 手机紧凑分卷触发器 + 独立幻影挑战入口 */}
         <div className="flex lg:hidden items-center justify-between gap-2">
           <button

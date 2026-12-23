@@ -146,6 +146,7 @@ function renderSingleRunewordReadinessCardHtmlV44(
       <div class="flex flex-wrap items-center gap-1">
         ${contentionPill}
         <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${statusCls}">${statusLabelZh}</span>
+        <button type="button" data-v44-open-codex-term="${escHtmlV41(rw.label)}" data-v44-codex-origin="赫拉迪姆祭坛" class="px-1.5 py-0.5 ruin-btn text-[11px] text-amber-200">📖 圣典</button>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-0.5">${seqBadges}</div>

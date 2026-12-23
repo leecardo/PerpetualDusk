@@ -463,6 +463,9 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
 
           <div id="gambitFifthSlotCard" className="p-3 bg-[#1B1814] border border-[#59462F] text-xs space-y-1.5"></div>
 
+          {/* V4.4-M04 §5.5.1 自动战术「就绪决策点」未释放互斥统计 */}
+          <div id="v44TacticsDecisionTelemetryPanel" className="p-3 bg-[#1B1814] border border-[#59462F] text-xs space-y-2"></div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <div className="p-2.5 rounded bg-[#181410] border border-[#332C23] space-y-0.5">
               <div className="font-bold text-amber-200">速刷清场（推荐普通/日常割草）</div>

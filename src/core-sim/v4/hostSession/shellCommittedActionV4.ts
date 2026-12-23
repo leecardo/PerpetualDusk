@@ -8,6 +8,7 @@ import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { Game } from '../../state.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
 import { getActiveHellTormentOathV42 } from './zoneEcologyTypesV42.js';
+import { recordOnlineDecisionPointHostV44 } from './liveSessionTelemetryHostV44.js';
 
 const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
 
@@ -35,6 +36,8 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   w.hero.healEfficiencyMult = c.heroStatusModifiersV42?.healEfficiencyMult ?? 1;
 
   const previous = w.activeAction;
+  const wasIdleDecisionPoint = !previous && !w.hero.isHardControlled && w.frame >= w.hero.overheatLockoutEndFrame &&
+    c.enemies.some((e: any) => e && e.hp > 0);
   const manualSlot = prepareManualSkillPreemptionBeforeStepV43(w, c);
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
   const stepped = withManualFloorBypassSlotV43(manualSlot, () =>
@@ -52,6 +55,12 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     }),
   );
   const act = w.activeAction;
+  if (wasIdleDecisionPoint) {
+    const chosenSlot = act && act !== previous
+      ? (act.tags.includes('basic_fallback') ? 'basic_fallback' : (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U' ? act.slot : null))
+      : null;
+    recordOnlineDecisionPointHostV44(chronicle, w, true, chosenSlot);
+  }
   if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
   c.hero.hp = w.hero.life;
   c.hero.absorbShield = w.hero.shield;

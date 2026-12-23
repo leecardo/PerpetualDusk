@@ -1,3 +1,4 @@
+import { captureOnlineDefeatPostMortemHostV44 } from './liveSessionTelemetryHostV44.js';
 /**
  * PerpetualDusk V4 · Pure Zero-DOM Host Runtime Facade
  * Drives shell/render hooks through V4LiveRuntimeSession and isolated V4 storage.
@@ -433,6 +434,7 @@ export const ChronicleRuntime: any = {
   settleDefeat(killerName = '深渊精英重击') {
     const sl = this.getActiveSlot();
     if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
+    captureOnlineDefeatPostMortemHostV44(this, killerName);
     invalidateLiveOfflineV42('defeat');
     if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${killerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
     else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }

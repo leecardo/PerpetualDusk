@@ -1,6 +1,8 @@
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41MainGrailSanctuary } from './v41MainGrailController';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, resolveActiveInheritedTSlotMetaV44 } from '../../core-sim';
+import { renderBattleTelemetryAndDefeatUiV44, renderTacticsDecisionTelemetryPanelV44 } from './v44BattleTelemetryAndDefeatUi';
 import {
   ensureGlobalFocusGuardFlushBoundV43,
   isInteractiveControlFocusedInsideV43,
@@ -268,10 +270,18 @@ export function renderBattleDynamic() {
       ['chain_light', '7'],
       ['light_bolt', '8']
     ];
+    const v41BuildNow = v41Bat?.getSession().build;
+    const has2ASac = Boolean(v41BuildNow?.activeSlotReplacements?.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A));
+    const inhTMeta = !has2ASac && v41BuildNow ? resolveActiveInheritedTSlotMetaV44(v41BuildNow) : undefined;
+    const tReplaceDisplay = has2ASac
+      ? { nameZh: '骸骨献祭', tagZh: '献祭' }
+      : inhTMeta
+        ? { nameZh: inhTMeta.label, tagZh: '传承' }
+        : null;
     const oskSig = mountedOskTac
       ? `osk:${mountedOskTac.oskillId}:${mountedOskTac.effectiveSkillLevel}`
       : (blockedOskTac ? `blk:${blockedOskTac.oskillId}` : 'osk:none');
-    const kitSig = `${getActiveMasteryKey()}:${kitNow.doctrine || 'A'}:${oskSig}`;
+    const kitSig = `${getActiveMasteryKey()}:${kitNow.doctrine || 'A'}:${oskSig}:${tReplaceDisplay ? `${tReplaceDisplay.tagZh}:${tReplaceDisplay.nameZh}` : 't:orig'}`;
     if (tacStrip.getAttribute('data-kit-sig') !== kitSig || !tacStrip.querySelector('[data-tactical-dash]') || !tacStrip.querySelector('[data-manual-oskill]')) {
       tacStrip.setAttribute('data-kit-sig', kitSig);
       const btnsHtml = skOrder.map(([k, hk]) => {
@@ -299,17 +309,22 @@ export function renderBattleDynamic() {
       if (!btnEl || !skObj) continue;
       const isCastingThis = c.hero.state === 'casting' && c.hero.skillKind === k;
       const isQueuedThis = c.queuedManualSkill === k;
+      const isReplaced5 = hk === '5' && tReplaceDisplay !== null;
       const nextCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${(isCastingThis || isQueuedThis)
         ? 'bg-amber-900/90 border-amber-300 text-amber-100 font-bold'
-        : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]'}`;
+        : isReplaced5
+          ? 'bg-sky-950/75 hover:bg-sky-900/80 border-sky-500/75 text-sky-100 font-semibold'
+          : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]'}`;
       if (btnEl.className !== nextCls) btnEl.className = nextCls;
-      const nextLbl = `[${hk}] ${skObj.name}`;
+      const nextLbl = isReplaced5
+        ? `[5] ✦${tReplaceDisplay!.nameZh}·${tReplaceDisplay!.tagZh}`
+        : `[${hk}] ${skObj.name}`;
       if (btnEl.textContent !== nextLbl) btnEl.textContent = nextLbl;
     }
     const oskBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-manual-oskill="1"]');
     if (oskBtnEl) {
-      let oskLbl = '[9] 第5槽:空';
-      let oskCls = 'px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#100e0c] border-dashed border-[#332a20] text-[#786d5d]';
+      let oskLbl = '[9] 空';
+      let oskCls = 'px-1.5 py-0.5 rounded border transition cursor-pointer select-none bg-[#100e0c] border-dashed border-[#332a20] text-[#786d5d] text-[11px] opacity-85';
       if (mountedOskTac) {
         const oid = mountedOskTac.oskillId;
         const shortN = mountedOskTac.spec.name.split(' ')[0];
@@ -719,6 +734,7 @@ export function renderBattleDynamic() {
       </div>
     `;
   }).join('');
+  renderBattleTelemetryAndDefeatUiV44();
 }
 
 export function renderRoguelikeMap() {
@@ -1002,6 +1018,7 @@ export function renderGambitAndAtlasView() {
     }
   }
 
+  renderTacticsDecisionTelemetryPanelV44();
   if (showAtlasInAltar) {
     ensureStandaloneInventoryDeps();
     WorkshopWorkspace.renderAtlasWorkshopPane();

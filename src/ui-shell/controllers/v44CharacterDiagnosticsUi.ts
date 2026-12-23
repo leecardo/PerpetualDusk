@@ -4,7 +4,9 @@
  */
 
 import {
+  ChronicleRuntime,
   computeItemEffectiveReqsAndPermV41,
+  getLiveDynamicResourceDiagnosticHostV44,
   evaluateActiveMasteryOverviewV44,
   evaluateSixGroupStatSourceTreeV44,
   evaluateStaticCharacterDiagnosticsV44,
@@ -149,15 +151,17 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
 
   const diagBox = document.getElementById('charStaticDiagnosticsPanel');
   if (diagBox) {
-    const diags = evaluateStaticCharacterDiagnosticsV44({
+    const staticDiags = evaluateStaticCharacterDiagnosticsV44({
       compileInput: ctx.compileInput,
       snap: ctx.snap,
       difficulty: ctx.difficulty,
       targetGearRequirements: ctx.targetGear,
     });
+    const dynDiag = typeof ChronicleRuntime !== 'undefined' ? getLiveDynamicResourceDiagnosticHostV44(ChronicleRuntime) : null;
+    const diags = dynDiag ? [...staticDiags, dynDiag] : staticDiags;
     diagBox.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-1.5">
-        <span class="gothic-title text-sm font-bold text-[#E9D8B7]">角色短板静态诊断（精确面板校验）</span>
+        <span class="gothic-title text-sm font-bold text-[#E9D8B7]">角色短板诊断（7项静态面板 + 实战资源遥测）</span>
         <button type="button" data-char-nav-jump="details" class="min-h-[34px] px-2.5 py-1 ruin-btn text-xs text-[#D6AC61]">查看六组来源树 →</button>
       </div>
       <div class="space-y-1.5">
@@ -171,7 +175,9 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
                   : 'border-[#3E3325] bg-[#14110D] text-[#D8C7AB]';
               const quickBtn = d.quickAllocAttr && params.unspentStatPoints > 0
                 ? `<button type="button" data-v44-fill-attr="${d.quickAllocAttr.attr}" data-v44-fill-need="${d.quickAllocAttr.missingPoints}" class="mt-1 px-2.5 py-1 ruin-btn-ember text-xs font-semibold">加至目标 +${Math.min(params.unspentStatPoints, d.quickAllocAttr.missingPoints)} ${d.quickAllocAttr.attr === 'str' ? '力量' : '敏捷'}</button>`
-                : '';
+                : d.id === 'live_resource_starvation'
+                  ? `<button type="button" data-char-nav-jump="tactics" class="mt-1 px-2.5 py-1 ruin-btn text-xs text-[#D6AC61] font-semibold">查看就绪决策点统计 →</button>`
+                  : '';
               return `<div data-v44-diag-id="${esc(d.id)}" class="p-2.5 border ${tone} space-y-0.5">
                 <div class="font-bold text-xs">${esc(d.titleZh)}</div>
                 <div class="text-xs opacity-95 leading-snug">${esc(d.detailZh)}</div>

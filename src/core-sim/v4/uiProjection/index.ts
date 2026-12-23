@@ -4,3 +4,6 @@ export * from './secondarySwitchDiffsV44.js';
 export * from './secondaryFourCardsV44.js';
 export * from './characterStaticDiagnosticsV44.js';
 export * from './characterStatSourceTreeV44.js';
+export * from './battleSessionTelemetryV44.js';
+export * from './tacticsDecisionTelemetryV44.js';
+export * from './grailOneMissingTrackerV44.js';

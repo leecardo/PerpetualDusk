@@ -125,6 +125,83 @@ const uiState = {
   invBatchGemColor: 'all' as 'all' | GemColorV41,
 };
 
+export interface V41InventoryContextSnapshotV44 {
+  readonly actor: ActorPaneV41;
+  readonly rightPane: RightPaneV41;
+  readonly partFilter: typeof uiState.partFilter;
+  readonly qualityFilter: string;
+  readonly searchKw: string;
+  readonly decisionFilter: typeof uiState.decisionFilter;
+  readonly page: number;
+  readonly selectedItemUid: string;
+  readonly mobileShowEquip: boolean;
+  readonly mobileInspectorOpen: boolean;
+  readonly bagGridScrollTop: number;
+  readonly inspectorScrollTop: number;
+}
+
+export function exportV41InventoryUiSnapshotV44(): V41InventoryContextSnapshotV44 {
+  const bagEl = typeof document !== 'undefined' ? document.getElementById('inventoryItemsGrid') : null;
+  const inspEl = typeof document !== 'undefined' ? document.getElementById('itemInspectorBox') : null;
+  return {
+    actor: uiState.actor,
+    rightPane: uiState.rightPane,
+    partFilter: uiState.partFilter,
+    qualityFilter: uiState.qualityFilter,
+    searchKw: uiState.searchKw,
+    decisionFilter: uiState.decisionFilter,
+    page: uiState.page,
+    selectedItemUid: uiState.selectedItemUid,
+    mobileShowEquip: uiState.mobileShowEquip,
+    mobileInspectorOpen: uiState.mobileInspectorOpen,
+    bagGridScrollTop: Number(bagEl?.scrollTop || 0),
+    inspectorScrollTop: Number(inspEl?.scrollTop || 0),
+  };
+}
+
+export function restoreV41InventoryUiSnapshotV44(snap: V41InventoryContextSnapshotV44): void {
+  const v41 = getActiveV41LiveSession();
+  uiState.actor = snap.actor;
+  uiState.rightPane = snap.rightPane;
+  uiState.partFilter = snap.partFilter;
+  uiState.qualityFilter = snap.qualityFilter;
+  uiState.searchKw = snap.searchKw;
+  uiState.decisionFilter = snap.decisionFilter;
+  uiState.page = snap.page;
+  uiState.selectedItemUid = snap.selectedItemUid;
+  uiState.mobileShowEquip = snap.mobileShowEquip;
+  uiState.mobileInspectorOpen = snap.mobileInspectorOpen;
+  if (typeof document !== 'undefined') {
+    const inp = document.getElementById('inpInvSearch') as HTMLInputElement | null;
+    if (inp) inp.value = snap.searchKw;
+  }
+  if (v41) renderV41MainInventoryWorkspace(v41);
+  if (typeof document !== 'undefined') {
+    const bagEl = document.getElementById('inventoryItemsGrid');
+    if (bagEl) bagEl.scrollTop = snap.bagGridScrollTop;
+    const inspEl = document.getElementById('itemInspectorBox');
+    if (inspEl) inspEl.scrollTop = snap.inspectorScrollTop;
+  }
+}
+
+export function openV41InventoryFilteredToV44(opts: {
+  readonly rightPane?: RightPaneV41;
+  readonly searchKw?: string;
+  readonly decisionFilter?: typeof uiState.decisionFilter;
+}): void {
+  const v41 = getActiveV41LiveSession();
+  if (opts.rightPane) uiState.rightPane = opts.rightPane;
+  if (opts.searchKw !== undefined) uiState.searchKw = opts.searchKw;
+  if (opts.decisionFilter) uiState.decisionFilter = opts.decisionFilter;
+  uiState.page = 0;
+  switchMainTab('inventory');
+  if (typeof document !== 'undefined' && opts.searchKw !== undefined) {
+    const inp = document.getElementById('inpInvSearch') as HTMLInputElement | null;
+    if (inp) inp.value = opts.searchKw;
+  }
+  if (v41) renderV41MainInventoryWorkspace(v41);
+}
+
 export function resetV41MainInventoryUiState(): void {
   uiState.actor = 'hero';
   uiState.rightPane = 'bag';
@@ -497,6 +574,12 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   );
   actions.push(
     `<button type="button" data-v41-focus-ws="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs text-sky-200">⚒ 送往祭坛锻造</button>`,
+  );
+  const codexKw = item.catalogRefId
+    ? formatEquipmentDisplayNameV41(item, FORMAL_CATALOG_V41)
+    : (base?.label ?? formatEquipmentDisplayNameV41(item, FORMAL_CATALOG_V41));
+  actions.push(
+    `<button type="button" data-v44-open-codex-term="${escHtmlV41(codexKw)}" data-v44-codex-origin="行囊装备检视" class="px-2.5 py-1 ruin-btn text-xs text-amber-200">📖 查阅圣典词条</button>`,
   );
   if (location === 'bag' || location === 'stash') {
     const y = computeSalvageYieldV41(item);

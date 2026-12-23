@@ -43,6 +43,8 @@ import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAllUi as renderAll, showToast } from './hudAndViewsController';
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
 import { bindV41MainGrailEvents, renderV41MainGrailSanctuary } from './v41MainGrailController';
+import { bindV44BattleTelemetryAndDefeatEvents, renderBattleTelemetryAndDefeatUiV44 } from './v44BattleTelemetryAndDefeatUi';
+import { bindV44GrailAndCodexLoopEvents } from './v44GrailAndCodexLoopUi';
 import {
   bindV41MainInventoryEvents,
   focusAndInspectV41ItemByUid,
@@ -1428,6 +1430,8 @@ export function bindV41SanctuaryUiEvents(): void {
   bindV41MainInventoryEvents();
   bindV41MainWorkshopEvents();
   bindV41MainGrailEvents();
+  bindV44BattleTelemetryAndDefeatEvents();
+  bindV44GrailAndCodexLoopEvents();
   exposeGlobalV41Hooks();
 
   document.getElementById('btnCampfireOpenV41Panel')?.addEventListener('click', openV41CampfireOverlay);

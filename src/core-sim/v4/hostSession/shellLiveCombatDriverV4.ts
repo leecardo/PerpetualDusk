@@ -1,8 +1,4 @@
-/**
- * PerpetualDusk V4 / V4.1 · Pure Zero-DOM Zone-Scaled Live Combat, Wave & Loot Driver
- * Synchronizes V4 / V4.1 kernel frames 1-to-1 with `Game.combat`, `StageBridge` animations/VFX/damage popups,
- * combat logs, XP/level-ups, single-source V4.1 drops (with legacy V4 fallback when unregistered), camp resting, and DAG auto-cruise.
- */
+/** PerpetualDusk V4.4 · Pure Zero-DOM Live Combat, Wave, Loot & Telemetry Driver */
 
 import {
   getActiveMasteryKit,
@@ -60,6 +56,7 @@ import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
 import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
 import { hasLiveRealmV42, prepareLiveRealmTickV42, commitLiveRealmTickV42, restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
 import { offlineRuntimeBlockedV42 } from './offlineLiveRuntimeV42.js';
+import { recordOnlineSimulatedFrameHostV44, recordOnlineWaveClearHostV44 } from './liveSessionTelemetryHostV44.js';
 
 export function monsterResistancesV4(difficulty: string, affinity: number, elite: boolean) {
   const base = difficulty === 'hell' ? 45 : difficulty === 'nightmare' ? 22 : 8;
@@ -186,6 +183,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
 }
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
+  recordOnlineWaveClearHostV44(chronicle, sl, curr);
   const { zoneLvl: mlvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
   const rollDraw = drawUint32V4(sess.getLiveWorld().rng, 'lootAndForge');
   sess.getLiveWorld().rng = rollDraw.streams;
@@ -495,6 +493,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     spawnZoneWaveV4(chronicle, sess);
   }
   sl.waveTicks = (sl.waveTicks || 0) + 1;
+  recordOnlineSimulatedFrameHostV44(chronicle, sl, curr);
   sess.syncLoadoutToLiveWorld();
   const heroSt = getHeroAggregatedStats();
   const mercSt = getMercAggregatedStats();

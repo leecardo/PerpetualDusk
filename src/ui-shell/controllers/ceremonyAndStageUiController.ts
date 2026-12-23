@@ -1,3 +1,4 @@
+import { renderBattleTelemetryAndDefeatUiV44, setBattleAdjustExpeditionDrawerOpenV44 } from './v44BattleTelemetryAndDefeatUi';
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
@@ -655,6 +656,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (mapGridEl) mapGridEl.classList.toggle('hidden', showWpPanel);
 
     if (showWpPanel && wpPanel) {
+      setBattleAdjustExpeditionDrawerOpenV44(true);
       const diffSpecWp = ensureSlotDifficultyFields(sl);
       const tzUnlockedWpUi = this.isTerrorZoneUnlockedForSlot(sl);
       const hellOathWpUi = this.getActiveHellTormentSpec(sl);
@@ -835,6 +837,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {
       RuinsUxRuntime.renderExpeditionAutoGuide();
     }
+    renderBattleTelemetryAndDefeatUiV44();
   },
 
   renderKeystonePreviewInModal() {

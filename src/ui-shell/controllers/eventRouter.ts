@@ -1,3 +1,4 @@
+import { hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
 /**
  * UI Event Delegation & Main Loop Timer Router (`src/ui-shell/controllers/eventRouter.ts`)
  */
@@ -1134,6 +1135,7 @@ export function bindAllEvents() {
   };
 
   const popCrossPageOrigin = () => {
+    if (hasPendingCodexContextReturnV44()) { restoreCodexOriginContextV44(); return; }
     const idSig = getActiveIdentitySig();
     const stack = (Game as any)._crossPageOriginStack;
     if (!Array.isArray(stack) || stack.length === 0) return;

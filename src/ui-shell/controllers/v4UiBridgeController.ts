@@ -1,3 +1,4 @@
+import { hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
 /**
  * PerpetualDusk V4 / V4.1 / V4.3 · Player-Friendly UI Controller Bridge for Advanced Combat Breakdown & Overflow Warnings
  */
@@ -211,6 +212,7 @@ export function bindV4TelemetryUiEvents(): void {
   });
 
   const handleReturnToV4Build = () => {
+    if (hasPendingCodexContextReturnV44()) { restoreCodexOriginContextV44(); return; }
     if (session.getJumpState().activeDestination === 'build') return;
     session.navigateGrailCodex('build', 'details');
     document.getElementById('grailCrossPageReturnBar')?.classList.add('hidden');

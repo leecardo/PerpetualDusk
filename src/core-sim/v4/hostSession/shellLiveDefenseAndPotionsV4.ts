@@ -34,6 +34,7 @@ import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { resolveDefenseReactionV4 } from '../runtime/frameCombatResolution.js';
 import { applyDamageToCompanionV4 } from '../runtime/unitsAndCorpses.js';
 import { stepMercLeashV4 } from './shellMercRescueV4.js';
+import { captureOnlineDefeatPostMortemHostV44, recordOnlineHeroIncomingHitHostV44 } from './liveSessionTelemetryHostV44.js';
 
 export function updateLiveDpsWindowV4(c: any, heroDmgSum: number, mercDmgSum: number): void {
   const tickDmgSum = heroDmgSum + mercDmgSum;
@@ -294,7 +295,11 @@ export function applyHeroMeleeElectricThornsV42(
     aliveEnemies: alive.map(toLiveStatusUnitV42),
   });
   c.enemyStatusV42 = res.state;
-  if (res.triggered) c.hero.hp = res.nextHeroHp;
+  if (res.triggered) {
+    const lost = Math.max(0, c.hero.hp - res.nextHeroHp);
+    c.hero.hp = res.nextHeroHp;
+    if (lost > 0) recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: 'light', mitigatedDamage: lost, sourceName: String(enemy?.name || '闪电荆棘'), affixIds: ['electric_thorns'] });
+  }
   return { triggered: res.triggered, damage: res.damage, reason: res.reason };
 }
 
@@ -305,6 +310,7 @@ export function applyBloodManaOnHeroSpendV42(
   const state: EnemyStatusRuntimeStateV42 | undefined = c?.enemyStatusV42;
   if (!state) return { hpLost: 0, nextHp: c?.hero?.hp ?? 0 };
   const res = resolveBloodManaOnSpendV42(state, c.hero.hp, actualManaSpent);
+  if (res.hpLost > 0) recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: 'magic', mitigatedDamage: res.hpLost, sourceName: '血魔法诅咒' });
   c.hero.hp = res.nextHp;
   return res;
 }
@@ -365,6 +371,10 @@ function initCounterStatusCtxV42(c: any, heroSt: any, alive: any[], brDr: number
     aliveEnemies: liveUnits,
     antiAffixGambit: readAntiAffixGambitV42(),
   });
+  if (c.hero.hp > stepRes.heroHp) {
+    const dotEl = curState.dots.poison ? 'poison' : curState.dots.burn ? 'fire' : 'phys';
+    recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: dotEl, mitigatedDamage: c.hero.hp - stepRes.heroHp, sourceName: '持续异常伤害' });
+  }
   c.hero.hp = stepRes.heroHp;
   const heroMods = computeHeroStatusModifiersV42(stepRes.state, heroDefense, liveUnits);
   syncStatusMirrorFieldsV42(c, stepRes.state, heroMods);
@@ -383,10 +393,17 @@ function applyEnemyHitToHeroV42(
 ): void {
   const dmg = e.percentStrikeV42 ? Math.max(1, c.hero.maxHp * e.percentStrikeV42)
     : incomingDamage(e, heroSt, postureTakenMult, brDr, statusCtx.heroMods, statusCtx.auras);
+  const hpBeforeHit = c.hero.hp;
   const hit = applyV41HeroIncomingHitDefenseV4(
     c, defense, dmg, w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0),
     w ?? c,
   );
+  if (!hit.avoided && hpBeforeHit > c.hero.hp) {
+    const elRaw = String(e?.attackElement || 'phys');
+    const el = (['phys', 'fire', 'cold', 'light', 'poison', 'magic'].includes(elRaw) ? elRaw : 'phys') as any;
+    const affs = Array.isArray(e?.affixIds) ? e.affixIds : Array.isArray(e?.affixes) ? e.affixes : undefined;
+    recordOnlineHeroIncomingHitHostV44({ frame: c.tick ?? 0, element: el, mitigatedDamage: hpBeforeHit - c.hero.hp, sourceName: String(e?.name || '深渊敌群'), affixIds: affs });
+  }
   if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
   if (!statusCtx.enabled || hit.avoided) return;
   const streams = (w ?? c).rng;
@@ -480,6 +497,7 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
       chronicle.settleDefeat(alive[0]?.name || '深渊敌群');
       return true;
     }
+    captureOnlineDefeatPostMortemHostV44(chronicle, alive[0]?.name || '深渊敌群', alive[0]);
     const cleanState = createEnemyStatusRuntimeStateV42(c.tick ?? 0);
     syncStatusMirrorFieldsV42(c, cleanState, computeHeroStatusModifiersV42(cleanState, statusCtx.heroDefense, statusCtx.liveUnits));
     c.hero.hp = c.hero.maxHp;

@@ -1,0 +1,345 @@
+/**
+ * PerpetualDusk V4.4 (`v4.4.0.4` · V4.4-M04) · Auto-Tactics Off-Cooldown Decision-Point Telemetry
+ * & 8th Dynamic Resource-Starvation Character Diagnostic (§5.3.2 #8, §5.5.1).
+ *
+ * INVARIANTS:
+ * 1. Evaluated ONLY at true hero action decision points (`activeAction === null` & not hard-controlled
+ *    & not overheat-locked & alive enemies present). Never accumulates per-frame while mid-action or on cooldown.
+ * 2. Each unlocked off-cooldown (`cooldownReady`) skill not committed at that decision point increments
+ *    AT MOST ONE (`1`) mutually exclusive reason among the 4 canonical categories.
+ */
+
+import type { PrimarySlotIdV4 } from '../contracts/index.js';
+import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
+import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
+import type { StaticDiagnosticEntryV44 } from './characterStaticDiagnosticsV44.js';
+
+export type TacticsNonCastReasonV44 =
+  | 'mana_or_life_shortage'
+  | 'secondary_resource_unmet'
+  | 'no_valid_target_or_cap_full'
+  | 'preempted_by_higher_priority';
+
+export const TACTICS_NON_CAST_REASON_LABELS_ZH_V44: Readonly<Record<TacticsNonCastReasonV44, string>> = Object.freeze({
+  mana_or_life_shortage: '魔力/生命不足',
+  secondary_resource_unmet: '副资源未达条件',
+  no_valid_target_or_cap_full: '无合法目标或场上限已满',
+  preempted_by_higher_priority: '被高优先级技能抢占',
+});
+
+export interface SlotDecisionCounterV44 {
+  readonly slot: PrimarySlotIdV4;
+  readonly hotkeyZh: string;
+  readonly skillNameZh: string;
+  readonly unlocked: boolean;
+  readonly readyDecisionPoints: number;
+  readonly committedCasts: number;
+  readonly nonCastByReason: Readonly<Record<TacticsNonCastReasonV44, number>>;
+}
+
+export interface DecisionPointSlotOutcomeV44 {
+  readonly slot: PrimarySlotIdV4;
+  readonly committed: boolean;
+  readonly nonCastReason: TacticsNonCastReasonV44 | null;
+}
+
+export interface TacticsDecisionTelemetrySnapshotV44 {
+  readonly buildFingerprint: string;
+  readonly totalDecisionPoints: number;
+  readonly recentWindowDecisionPoints: number;
+  readonly recentResourceBlockedPoints: number;
+  readonly recentResourceBlockSharePct: number;
+  readonly slots: readonly SlotDecisionCounterV44[];
+}
+
+const SLOT_ORDER_V44: readonly PrimarySlotIdV4[] = ['T', 'U', 'Q', 'P'];
+const SLOT_HOTKEY_ZH_V44: Readonly<Record<PrimarySlotIdV4, string>> = Object.freeze({
+  T: '[5]',
+  U: '[6]',
+  Q: '[7]',
+  P: '[8]',
+});
+const RECENT_DECISION_RING_CAP_V44 = 160;
+
+export function isHeroDecisionPointFrameV44(
+  w: Pick<SimBattleWorldV4, 'activeAction' | 'hero' | 'frame' | 'enemies'>,
+  wasIdleBeforeStep = w.activeAction === null,
+): boolean {
+  if (!wasIdleBeforeStep) return false;
+  if (w.hero.isHardControlled) return false;
+  if (w.frame < w.hero.overheatLockoutEndFrame) return false;
+  return w.enemies.some((e) => e.life > 0);
+}
+
+function hasUnlockedCorpseAtFrameV44(w: SimBattleWorldV4): boolean {
+  return w.corpses.some((c) => c.consumedByEventSeq === null && w.frame < c.expireFrame);
+}
+
+function classifySingleReadySlotNonCastReasonV44(
+  w: SimBattleWorldV4,
+  slot: PrimarySlotIdV4,
+  chosenSlot: PrimarySlotIdV4 | 'basic_fallback' | null,
+): TacticsNonCastReasonV44 {
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const sk = pm.slots[slot];
+  const hasSacrifice2A = (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
+  const tReplacement = slot === 'T' && !hasSacrifice2A ? resolveActiveInheritedTSlotMetaV44(w.build) : undefined;
+  const tags = tReplacement ? tReplacement.tags : sk.components[0]?.tags ?? [];
+
+  // 1. Mana / tactical reserve floor / low-life blood-pay safety stop
+  const manaCost = tReplacement ? tReplacement.manaCost : sk.manaCost;
+  const floor = slot === 'P' ? 0 : Math.max(w.hero.manaTacticalFloor, w.tacticsPolicy?.manaReserveFloor ?? 0);
+  const lifeRatio = w.hero.life / Math.max(1, w.hero.maxLife);
+  const lifeStop = (sk.lifeCost ?? 0) > 0 && (w.tacticsPolicy?.enableLowLifePayStop ?? true) &&
+    lifeRatio <= (w.tacticsPolicy?.lifeSafetyRatio ?? 0.30);
+  if (w.hero.mana < manaCost || w.hero.mana - manaCost < floor || lifeStop) {
+    return 'mana_or_life_shortage';
+  }
+
+  // 2. Secondary resource / corpse / carrier unmet
+  if (
+    w.equipmentLoadout &&
+    !tReplacement &&
+    sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))
+  ) {
+    return 'secondary_resource_unmet';
+  }
+  const needsCorpse =
+    !tReplacement &&
+    (tags.includes('corpse_consume') || (w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L' && slot === 'Q'));
+  if (needsCorpse && !hasUnlockedCorpseAtFrameV44(w)) {
+    return 'secondary_resource_unmet';
+  }
+  if (slot === 'Q' && pm.masteryId === '6B') {
+    const reqCharges = pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1;
+    if (w.hero.secondaryResource < reqCharges) return 'secondary_resource_unmet';
+  }
+  if (slot === 'Q' && pm.masteryId === '2A' && w.hero.secondaryResource <= 0) {
+    const usedSummon = computeUsedSummonCapacityV4(w.companions);
+    if (usedSummon < w.hero.desiredSummonCapUsed) return 'secondary_resource_unmet';
+  }
+  if (slot === 'Q' && tags.some((t) => t.endsWith('_spend')) && w.hero.secondaryResourceMax > 0) {
+    if (w.hero.secondaryResource < w.hero.secondaryResourceMax) return 'secondary_resource_unmet';
+  }
+  if ((pm.masteryId === '3A' || pm.masteryId === '3B') && slot === 'Q' && w.hero.secondaryResource >= 95) {
+    return 'secondary_resource_unmet';
+  }
+
+  return classifyTargetCapOrPreemptionV44(w, slot, pm.masteryId, sk.skillId, pools.activeBranch, Boolean(tReplacement), tags, chosenSlot);
+}
+
+function classifyTargetCapOrPreemptionV44(
+  w: SimBattleWorldV4,
+  slot: PrimarySlotIdV4,
+  masteryId: string,
+  skillId: string,
+  activeBranch: string,
+  hasTReplacement: boolean,
+  tags: readonly string[],
+  chosenSlot: PrimarySlotIdV4 | 'basic_fallback' | null,
+): TacticsNonCastReasonV44 {
+  if (!w.enemies.some((e) => e.life > 0)) return 'no_valid_target_or_cap_full';
+  if (!hasTReplacement && tags.includes('beast_revive')) {
+    const hasInjuredOrDownedBeast = w.companions.some(
+      (u) => u.category === 'Beast' && (u.state === 'DOWNED_IN_PLACE' || u.life < u.maxLife * 0.85),
+    );
+    if (!hasInjuredOrDownedBeast) return 'no_valid_target_or_cap_full';
+  }
+  if (!hasTReplacement && tags.includes('heat_trim') && w.hero.secondaryResource < (w.tacticsPolicy?.heatTrimThreshold ?? 82)) {
+    return 'no_valid_target_or_cap_full';
+  }
+  if (!hasTReplacement && skillId === '8a_storm_eye' && !w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) {
+    return 'no_valid_target_or_cap_full';
+  }
+  if (!hasTReplacement && skillId === '6a_retarget_calibrate') {
+    const kind = activeBranch === 'R' ? 'mine' : 'sentry';
+    if (!w.persistentObjects.some((o) => o.kind === kind && !o.terminationReason)) return 'no_valid_target_or_cap_full';
+  }
+  if (slot === 'Q' && masteryId === '2A' && computeUsedSummonCapacityV4(w.companions) >= w.hero.desiredSummonCapUsed) {
+    return 'no_valid_target_or_cap_full';
+  }
+  if (chosenSlot && chosenSlot !== slot) return 'preempted_by_higher_priority';
+  return 'no_valid_target_or_cap_full';
+}
+
+export function evaluateDecisionPointSlotOutcomesV44(params: {
+  readonly worldBeforeOrAtDecision: SimBattleWorldV4;
+  readonly wasIdleAtDecisionStart: boolean;
+  readonly chosenSlot: PrimarySlotIdV4 | 'basic_fallback' | null;
+}): readonly DecisionPointSlotOutcomeV44[] {
+  const w = params.worldBeforeOrAtDecision;
+  if (!isHeroDecisionPointFrameV44(w, params.wasIdleAtDecisionStart)) return [];
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId);
+  if (!pm) return [];
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const outcomes: DecisionPointSlotOutcomeV44[] = [];
+  for (const slot of SLOT_ORDER_V44) {
+    if (!pools.slotUnlocked[slot]) continue;
+    const sk = pm.slots[slot];
+    const cdEnd = w.cooldownEndFrames[sk.skillId] ?? 0;
+    if (cdEnd > w.frame) continue; // Strictly skip on-cooldown skills!
+    if (params.chosenSlot === slot) {
+      outcomes.push({ slot, committed: true, nonCastReason: null });
+    } else {
+      outcomes.push({
+        slot,
+        committed: false,
+        nonCastReason: classifySingleReadySlotNonCastReasonV44(w, slot, params.chosenSlot),
+      });
+    }
+  }
+  return outcomes;
+}
+
+interface MutableSlotCounterV44 {
+  readyDecisionPoints: number;
+  committedCasts: number;
+  nonCastByReason: Record<TacticsNonCastReasonV44, number>;
+}
+
+function createEmptySlotCounterV44(): MutableSlotCounterV44 {
+  return {
+    readyDecisionPoints: 0,
+    committedCasts: 0,
+    nonCastByReason: {
+      mana_or_life_shortage: 0,
+      secondary_resource_unmet: 0,
+      no_valid_target_or_cap_full: 0,
+      preempted_by_higher_priority: 0,
+    },
+  };
+}
+
+export class TacticsDecisionTelemetryTrackerV44 {
+  private buildFingerprint = '';
+  private totalDecisionPoints = 0;
+  private readonly counters: Record<PrimarySlotIdV4, MutableSlotCounterV44> = {
+    T: createEmptySlotCounterV44(),
+    U: createEmptySlotCounterV44(),
+    Q: createEmptySlotCounterV44(),
+    P: createEmptySlotCounterV44(),
+  };
+  private recentResourceBlockRing: boolean[] = [];
+
+  public reset(nextFingerprint = this.buildFingerprint): void {
+    this.buildFingerprint = nextFingerprint;
+    this.totalDecisionPoints = 0;
+    for (const s of SLOT_ORDER_V44) {
+      this.counters[s] = createEmptySlotCounterV44();
+    }
+    this.recentResourceBlockRing = [];
+  }
+
+  public ensureFingerprint(fp: string): void {
+    if (fp && fp !== this.buildFingerprint) this.reset(fp);
+  }
+
+  public recordDecisionPoint(params: {
+    readonly buildFingerprint: string;
+    readonly world: SimBattleWorldV4;
+    readonly wasIdleAtDecisionStart: boolean;
+    readonly chosenSlot: PrimarySlotIdV4 | 'basic_fallback' | null;
+  }): readonly DecisionPointSlotOutcomeV44[] {
+    this.ensureFingerprint(params.buildFingerprint);
+    const outcomes = evaluateDecisionPointSlotOutcomesV44({
+      worldBeforeOrAtDecision: params.world,
+      wasIdleAtDecisionStart: params.wasIdleAtDecisionStart,
+      chosenSlot: params.chosenSlot,
+    });
+    if (outcomes.length === 0) return outcomes;
+    this.totalDecisionPoints += 1;
+    let resourceStarvedOnPrimaryOffense = false;
+    for (const o of outcomes) {
+      const c = this.counters[o.slot];
+      c.readyDecisionPoints += 1;
+      if (o.committed) {
+        c.committedCasts += 1;
+      } else if (o.nonCastReason) {
+        c.nonCastByReason[o.nonCastReason] += 1;
+        if (
+          (o.slot === 'Q' || o.slot === 'T' || o.slot === 'P') &&
+          (o.nonCastReason === 'mana_or_life_shortage' || o.nonCastReason === 'secondary_resource_unmet') &&
+          (params.chosenSlot === null || params.chosenSlot === 'basic_fallback' || (o.slot === 'Q' && o.nonCastReason === 'mana_or_life_shortage'))
+        ) {
+          resourceStarvedOnPrimaryOffense = true;
+        }
+      }
+    }
+    this.recentResourceBlockRing.push(resourceStarvedOnPrimaryOffense);
+    if (this.recentResourceBlockRing.length > RECENT_DECISION_RING_CAP_V44) {
+      this.recentResourceBlockRing.shift();
+    }
+    return outcomes;
+  }
+
+  public snapshot(params: {
+    readonly buildFingerprint: string;
+    readonly primaryMasteryId: string;
+    readonly slotUnlocked: Readonly<Record<PrimarySlotIdV4, boolean>>;
+    readonly skillNamesBySlot?: Partial<Record<PrimarySlotIdV4, string>>;
+  }): TacticsDecisionTelemetrySnapshotV44 {
+    this.ensureFingerprint(params.buildFingerprint);
+    const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === params.primaryMasteryId);
+    const recentTotal = this.recentResourceBlockRing.length;
+    const recentBlocked = this.recentResourceBlockRing.filter(Boolean).length;
+    const recentShare = recentTotal > 0 ? Math.round((recentBlocked / recentTotal) * 1000) / 10 : 0;
+    const slots: SlotDecisionCounterV44[] = SLOT_ORDER_V44.map((slot) => {
+      const c = this.counters[slot];
+      return {
+        slot,
+        hotkeyZh: SLOT_HOTKEY_ZH_V44[slot],
+        skillNameZh: params.skillNamesBySlot?.[slot] ?? pm?.slots[slot].label ?? slot,
+        unlocked: Boolean(params.slotUnlocked[slot]),
+        readyDecisionPoints: c.readyDecisionPoints,
+        committedCasts: c.committedCasts,
+        nonCastByReason: { ...c.nonCastByReason },
+      };
+    });
+    return {
+      buildFingerprint: this.buildFingerprint,
+      totalDecisionPoints: this.totalDecisionPoints,
+      recentWindowDecisionPoints: recentTotal,
+      recentResourceBlockedPoints: recentBlocked,
+      recentResourceBlockSharePct: recentShare,
+      slots,
+    };
+  }
+}
+
+export function evaluateDynamicResourceDiagnosticV44(
+  snap: TacticsDecisionTelemetrySnapshotV44 | null,
+): StaticDiagnosticEntryV44 | null {
+  if (!snap || snap.recentWindowDecisionPoints < 6) return null;
+  const manaBlocks = snap.slots.reduce((s, r) => s + r.nonCastByReason.mana_or_life_shortage, 0);
+  const secBlocks = snap.slots.reduce((s, r) => s + r.nonCastByReason.secondary_resource_unmet, 0);
+  const totalStarved = manaBlocks + secBlocks;
+  if (snap.recentResourceBlockedPoints < 3 || snap.recentResourceBlockSharePct < 25 || totalStarved < 3) {
+    return null;
+  }
+  const topStarved = [...snap.slots]
+    .map((r) => ({
+      row: r,
+      starve: r.nonCastByReason.mana_or_life_shortage + r.nonCastByReason.secondary_resource_unmet,
+    }))
+    .filter((x) => x.starve > 0)
+    .sort((a, b) => b.starve - a.starve)[0];
+  const dominantBottleneck =
+    manaBlocks >= secBlocks ? '魔力/生命不足（或保留底线偏高）' : '副资源未达条件（热量过载/缺尸骸/蓄力不足）';
+  const targetSkillZh = topStarved ? `${topStarved.row.hotkeyZh} ${topStarved.row.skillNameZh}` : '核心主动技能';
+  return {
+    id: 'live_resource_starvation',
+    severity: snap.recentResourceBlockSharePct >= 50 ? 'critical' : 'warn',
+    titleZh: `实战资源断档：近期 ${snap.recentResourceBlockSharePct.toFixed(1)}% 就绪决策点受阻`,
+    detailZh: `近 ${snap.recentWindowDecisionPoints} 次英雄可出手决策点中，${targetSkillZh} 冷却已就绪但因【${dominantBottleneck}】阻塞 ${snap.recentResourceBlockedPoints} 次（累计缺蓝/低血 ${manaBlocks} 次 · 副资源受阻 ${secBlocks} 次）。`,
+    actionHintZh:
+      manaBlocks >= secBlocks
+        ? '补充法力回复/击中吸蓝词缀、雇佣冥思光环佣兵，或在自动战术面板调低保留魔力阈值。'
+        : '提升起手攒能/产尸技能优先级、投入 T [5] 散热/战术辅助点，或佩戴对应职业专属特绿缩短资源空窗。',
+  };
+}
