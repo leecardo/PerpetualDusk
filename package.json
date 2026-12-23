@@ -1,6 +1,6 @@
 {
   "name": "perpetual-dusk",
-  "version": "4.4.0.1",
+  "version": "4.3.0.24",
   "private": true,
   "type": "module",
   "description": "永暮（PerpetualDusk V4 / V4.1）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",
@@ -53,8 +53,7 @@
     "verify:fast": "node scripts/v43/run_gates_v43.mjs --tier=fast",
     "verify:core": "node scripts/v43/run_gates_v43.mjs --tier=core",
     "verify:release": "node scripts/v43/run_gates_v43.mjs --tier=release",
-    "test:v43-01": "node scripts/v43/test_v43_01_hygiene_and_gates.mjs",
-    "test:v44-01": "node scripts/v44/test_v44_01_synergy_resonance_and_t_replace.mjs"
+    "test:v43-01": "node scripts/v43/test_v43_01_hygiene_and_gates.mjs"
   },
   "dependencies": {
     "preact": "^10.24.3"

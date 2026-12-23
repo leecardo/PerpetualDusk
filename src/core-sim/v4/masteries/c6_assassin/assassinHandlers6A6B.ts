@@ -13,7 +13,7 @@ import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
-import { evaluateWorldPersistentResonanceMultV44, evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export function resolveAssassinConstructCapLimitV43(world: SimBattleWorldV4, isMineR: boolean): number {
@@ -74,7 +74,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const elemInc = 1 + (world.hero.globalIncByElement?.[elemIdx] ?? 0);
       const elemFlat = world.hero.spellAddedFlat?.[elemIdx] ?? 0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72) * elemInc * routeScale * awkMult * uBoost * pools.slotCrossSynergyMultipliers.P;
+      const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72) * elemInc * routeScale * awkMult * uBoost;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `${kind}_f${world.frame}`, kind, ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
@@ -111,8 +111,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const m of mines) {
         blastTotal += detonatePersistentObjectLossyV4(m, world.frame, true, 0.85, world.terminationsLog) * qScale * routeScale;
       }
-      const mineBlastMult = pools.slotCrossSynergyMultipliers.Q * evaluateWorldPersistentResonanceMultV44(world, 'mine') * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0));
-      applyConvertedSecondaryDamageV43(world, target, blastTotal * mineBlastMult, 'fire', world.hero.sourcePenetration);
+      applyConvertedSecondaryDamageV43(world, target, blastTotal * (1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0)), 'fire', world.hero.sourcePenetration);
       return 'handled_instant';
     }
     if (slot === 'Q' && !isMineR) {
@@ -151,8 +150,7 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
     if (slot === 'Q') {
       const heldOrbs = world.hero.secondaryResource;
-      const secP6 = evaluateWorldSecondaryPassivesV43(world);
-      const retainBonus = Math.max(0, secP6.chargeRetainBonus + secP6.resonanceDetail.chargeRetainBonus);
+      const retainBonus = Math.max(0, evaluateWorldSecondaryPassivesV43(world).chargeRetainBonus);
       const retainProb = Math.min(
         0.85,
         (pools.awakeningUnlocked ? 0.65 : 0.35) + pools.effectiveSlotLevels.U * 0.012 + retainBonus,

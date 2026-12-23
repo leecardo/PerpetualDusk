@@ -13,7 +13,7 @@ import {
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { resolveDirectHit12StepsV4, type IncModifierV4, type MoreModifierV4 } from '../math/damagePipeline.js';
-import { computeSlotCrossSynergyMultiplierV44, evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import {
@@ -37,7 +37,7 @@ export {
   type IndependentEffectsV4,
 } from './frameAilmentAndDefenseV43.js';
 
-function buildDirectHitModsForWorldV4(w: SimBattleWorldV4, slot?: string, tags?: readonly string[]) {
+function buildDirectHitModsForWorldV4(w: SimBattleWorldV4) {
   const conversionEdges = [
     ...(w.hero.stage2Conversions ?? []),
     ...(w.hero.stage3Conversions ?? []),
@@ -52,10 +52,6 @@ function buildDirectHitModsForWorldV4(w: SimBattleWorldV4, slot?: string, tags?:
   const moreModifiers: MoreModifierV4[] = (w.hero.moreMultipliers ?? [])
     .filter((v) => v !== 0)
     .map((value, idx) => ({ effectId: `hero_more_${idx}`, moreGroup: `hero_grp_${idx}`, value }));
-  if ((slot === 'P' || slot === 'Q') && !(tags ?? []).includes('basic_fallback')) {
-    const pqSyn = computeSlotCrossSynergyMultiplierV44(w.build, slot) - 1;
-    if (pqSyn > 0) moreModifiers.push({ effectId: 'pq_cross_synergy', moreGroup: 'pq_cross_synergy', value: pqSyn });
-  }
   const fallbackAttrs = w.hero.v41DefenseWired
     ? {
         str: 10 + w.build.allocatedAttributes.str,
@@ -158,7 +154,7 @@ export function executeSingleHitAgainstEnemyV4(
 ): boolean {
   const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
   const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
-  const mods = buildDirectHitModsForWorldV4(w, act.slot, act.tags);
+  const mods = buildDirectHitModsForWorldV4(w);
   const effSegWeight = act.segmentWeight * segmentWeightScale;
 
   const hit = resolveDirectHit12StepsV4({
@@ -243,6 +239,7 @@ export function resolveProjectileHitsV4(
 ): void {
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
+  const mods = buildDirectHitModsForWorldV4(w);
 
   for (const ph of hits) {
     const enemy = w.enemies.find((e) => e.id === ph.enemyId);
@@ -256,7 +253,6 @@ export function resolveProjectileHitsV4(
     const effectiveness = ph.effectiveness ?? 1.0;
     const segmentWeight = ph.segmentWeight ?? 1.0;
     const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus);
-    const mods = buildDirectHitModsForWorldV4(w, slot, tags);
     const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
     const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
 

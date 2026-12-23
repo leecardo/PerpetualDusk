@@ -33,14 +33,6 @@ export const C2_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
       { branch: 'R', branchId: '2a_R_lone_golem', label: '独尊魔像', summary: '唯一魔像承载白骨/铁壁/血肉形态并将超额容量有限转质量' },
     ],
     awakening: { awakeningId: '2a_awk_undying_marshal', label: '不朽统帅觉醒', summary: '零兵零骨紧急制骨提速且满编号令附带集中破甲窗口' },
-    optionalSlotReplacements: [
-      {
-        replacementId: 'rep_2a_active_sacrifice',
-        targetSlot: 'T',
-        sourceId: '2A',
-        replacedSkill: makeSlotSpec('rep_2a_active_sacrifice', 'T', '骸骨献祭', 'S', 'phys', 'active_cooldown', 14, 150, 12, ["spell","summon","tactical"]),
-      },
-    ],
   },
   {
     masteryId: '2B',

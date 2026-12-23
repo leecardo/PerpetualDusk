@@ -12,7 +12,6 @@ import {
 } from '../contracts/index.js';
 import { rollChanceV4 } from '../foundation/rng.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
-import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
@@ -182,8 +181,7 @@ export function resolveDefenseReactionV4(
   if (event !== 'on_parry') resolveGearDefenseEventV41(w, enemy, event);
   if (event === 'on_block' && w.build.primaryMasteryId === '5B') {
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
-    const counterMult = 1 + evaluateWorldSecondaryPassivesV43(w).resonanceDetail.shieldAndThornsInc;
-    const counter = applySecondaryDamageV4(w, enemy, Math.round((24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06) * counterMult), 'phys');
+    const counter = applySecondaryDamageV4(w, enemy, Math.round(24 + w.hero.equippedShieldPhys * 0.45 + w.hero.liveArmor * 0.06), 'phys');
     const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
     w.hero.life += heal;
     events.push({
@@ -266,7 +264,6 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
 
 export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
   const gear = w.hero.combatEffects;
-  const resDotMult = 1 + evaluateWorldSecondaryPassivesV43(w).resonanceDetail.ailmentDotInc;
   for (const enemy of w.enemies) {
     if (enemy.life <= 0 || !enemy.ailments.length) continue;
     const next: AilmentInstanceV4[] = [];
@@ -279,7 +276,7 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
         const step = stepAilmentFiveFramesV4(current);
         const elemIdx = ELEMENT_INDEX_V4[current.element];
         const elemDotMult = 1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.60;
-        const magMult = (1 + (gear?.ailmentMagnitudePct ?? 0) / 100) * resDotMult;
+        const magMult = 1 + (gear?.ailmentMagnitudePct ?? 0) / 100;
         applySecondaryDamageV4(w, enemy, step.tickDamage * magMult * elemDotMult, current.element, w.hero.sourcePenetration);
         current = step.nextInstance;
         progress -= 5;

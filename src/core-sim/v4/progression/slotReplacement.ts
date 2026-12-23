@@ -1,148 +1,19 @@
 /**
- * PerpetualDusk V4.4 · Single-Slot Unique Replacement, 7 Cross-Class T-Slot Dual-Source Specs & Town Respec Conservation
- * Enforces conflict rejection (incl. 2A sacrifice vs inherited T-slot mutual exclusion) and zero soft-point double-dipping.
+ * PerpetualDusk V4 · Single-Slot Unique Replacement & Town Respec State Conservation
+ * Enforces conflict rejection (never silent overwrite) and zero-exploit town respec invariants.
  */
 
 import type {
-  BaseKindV4,
   CharacterBuildSpecV4,
-  ElementV4,
   EntityCategoryV4,
   MasteryDefinitionV4,
-  MasteryIdV4,
   PersistentTerminationReasonV4,
   PrimarySlotIdV4,
   SimRuntimeStateV4,
   SkillSlotSpecV4,
   SlotReplacementSpecV4,
-  TimeDomainV4,
 } from '../contracts/index.js';
-import {
-  computeReplacementFinalCooldownFramesV44,
-  computeTacticalReplacementHardCdrV44,
-  computeTacticalReplacementHardMultV44,
-  evaluateSkillPoolsV4,
-  skillLevelGrowthMultiplierV4,
-  type SoftSkillBonusesV4,
-} from './skillPools.js';
-
-export interface InheritedTSlotCanonicalMetaV44 {
-  readonly choiceId: string;
-  readonly sourceMasteryId: MasteryIdV4;
-  readonly label: string;
-  readonly baseKind: BaseKindV4;
-  readonly nativeElement: ElementV4;
-  readonly timeDomain: TimeDomainV4;
-  readonly baseFrames: number;
-  readonly baseCooldownFrames: number;
-  readonly manaCost: number;
-  readonly tags: readonly string[];
-}
-
-function makeInheritedTSlotSpec(meta: InheritedTSlotCanonicalMetaV44): SlotReplacementSpecV4 {
-  return {
-    replacementId: meta.choiceId,
-    targetSlot: 'T',
-    sourceId: meta.sourceMasteryId,
-    replacedSkill: {
-      skillId: meta.choiceId,
-      slot: 'T',
-      label: meta.label,
-      timeDomain: meta.timeDomain,
-      baseFrames: meta.baseFrames,
-      baseCooldownFrames: meta.baseCooldownFrames,
-      manaCost: meta.manaCost,
-      payMode: 'startup',
-      interruptibleFrames: true,
-      allowMidSequenceRetarget: false,
-      components: [
-        {
-          componentId: `${meta.choiceId}_main`,
-          baseKind: meta.baseKind,
-          nativeElement: meta.nativeElement,
-          routeMultiplier: 1.22,
-          effectiveness: 1.0,
-          segmentWeight: 1.0,
-          tags: meta.tags,
-        },
-      ],
-    },
-  };
-}
-
-export const INHERITED_T_SLOT_METAS_V44: Readonly<Record<string, InheritedTSlotCanonicalMetaV44>> = Object.freeze({
-  '1b_inh_bipolar': {
-    choiceId: '1b_inh_bipolar', sourceMasteryId: '1B', label: '双极调和',
-    baseKind: 'S', nativeElement: 'cold', timeDomain: 'cast_fcr', baseFrames: 12, baseCooldownFrames: 125, manaCost: 12,
-    tags: ['inherited_tactic', 'spell', 'aoe'],
-  },
-  '2b_inh_toxin_extract': {
-    choiceId: '2b_inh_toxin_extract', sourceMasteryId: '2B', label: '毒素萃取',
-    baseKind: 'S', nativeElement: 'poison', timeDomain: 'cast_fcr', baseFrames: 13, baseCooldownFrames: 125, manaCost: 12,
-    tags: ['inherited_tactic', 'spell', 'aoe'],
-  },
-  '3b_inh_gravity': {
-    choiceId: '3b_inh_gravity', sourceMasteryId: '3B', label: '引力牵制',
-    baseKind: 'S', nativeElement: 'magic', timeDomain: 'cast_fcr', baseFrames: 12, baseCooldownFrames: 140, manaCost: 12,
-    tags: ['inherited_tactic', 'spell', 'aoe'],
-  },
-  '5b_inh_shield_art': {
-    choiceId: '5b_inh_shield_art', sourceMasteryId: '5B', label: '盾牌战技',
-    baseKind: 'B', nativeElement: 'phys', timeDomain: 'attack_ias', baseFrames: 11, baseCooldownFrames: 125, manaCost: 10,
-    tags: ['inherited_tactic', 'shield_attack', 'melee'],
-  },
-  '6b_inh_boot_art': {
-    choiceId: '6b_inh_boot_art', sourceMasteryId: '6B', label: '靴术战技',
-    baseKind: 'K', nativeElement: 'phys', timeDomain: 'attack_ias', baseFrames: 10, baseCooldownFrames: 110, manaCost: 8,
-    tags: ['inherited_tactic', 'kick', 'martial'],
-  },
-  '7a_inh_skirmish_step': {
-    choiceId: '7a_inh_skirmish_step', sourceMasteryId: '7A', label: '游击步法',
-    baseKind: 'W', nativeElement: 'phys', timeDomain: 'attack_ias', baseFrames: 10, baseCooldownFrames: 100, manaCost: 8,
-    tags: ['inherited_tactic', 'attack'],
-  },
-  '7b_inh_throw_skill': {
-    choiceId: '7b_inh_throw_skill', sourceMasteryId: '7B', label: '有限投掷战技',
-    baseKind: 'W', nativeElement: 'phys', timeDomain: 'attack_ias', baseFrames: 11, baseCooldownFrames: 100, manaCost: 8,
-    tags: ['inherited_tactic', 'attack'],
-  },
-});
-
-export const INHERITED_T_REPLACEMENT_SPECS_V44: Readonly<Record<string, SlotReplacementSpecV4>> = Object.freeze(
-  Object.fromEntries(Object.entries(INHERITED_T_SLOT_METAS_V44).map(([k, v]) => [k, makeInheritedTSlotSpec(v)])),
-);
-
-export function getInheritedTReplacementSlotSpecV44(choiceId: string | undefined): SlotReplacementSpecV4 | undefined {
-  return choiceId ? INHERITED_T_REPLACEMENT_SPECS_V44[choiceId] : undefined;
-}
-
-export function collectEffectiveSlotReplacementsV44(
-  mastery: MasteryDefinitionV4,
-  build: CharacterBuildSpecV4,
-  explicitRequests?: readonly SlotReplacementSpecV4[],
-): readonly SlotReplacementSpecV4[] {
-  const merged: SlotReplacementSpecV4[] = [];
-  const seen = new Set<string>();
-  const pushUnique = (rep: SlotReplacementSpecV4 | undefined) => {
-    if (!rep || seen.has(rep.replacementId)) return;
-    seen.add(rep.replacementId);
-    merged.push(rep);
-  };
-  for (const rep of explicitRequests ?? []) pushUnique(rep);
-  const activeIds = build.activeSlotReplacements ?? [];
-  for (const opt of mastery.optionalSlotReplacements ?? []) {
-    if (activeIds.includes(opt.replacementId)) pushUnique(opt);
-  }
-  const pools = evaluateSkillPoolsV4(build);
-  if (pools.secondaryIdentityUnlocked && build.secondary.kind === 'dual_class' && build.secondaryPoints.inh >= 1) {
-    const inhId = build.secondary.inheritanceChoiceId;
-    const meta = inhId ? INHERITED_T_SLOT_METAS_V44[inhId] : undefined;
-    if (meta && meta.sourceMasteryId === build.secondary.secondaryMasteryId) {
-      pushUnique(INHERITED_T_REPLACEMENT_SPECS_V44[meta.choiceId]);
-    }
-  }
-  return merged;
-}
+import { evaluateSkillPoolsV4, skillLevelGrowthMultiplierV4 } from './skillPools.js';
 
 export interface SlotReplacementConflictV4 {
   readonly slot: PrimarySlotIdV4;
@@ -157,10 +28,6 @@ export interface ResolvedSlotActionV4 {
   readonly skill: SkillSlotSpecV4;
   readonly primaryNumericalMultiplier: number;
   readonly inheritanceMechanismTier: 0 | 1 | 5 | 10 | 15;
-  readonly effectiveSkillLevel?: number;
-  readonly tacticalHardMult?: number;
-  readonly tacticalCdr?: number;
-  readonly finalCooldownFrames?: number;
   readonly deactivatedLegacyNotes: readonly string[];
 }
 
@@ -174,8 +41,6 @@ export function resolveSlotReplacementsV4(
   mastery: MasteryDefinitionV4,
   requestedReplacements: readonly SlotReplacementSpecV4[],
   build: CharacterBuildSpecV4,
-  softSkills: SoftSkillBonusesV4 = {},
-  secondaryCdr = 0,
 ): SlotReplacementResolutionResultV4 {
   const bySlot = new Map<PrimarySlotIdV4, SlotReplacementSpecV4[]>();
   for (const rep of requestedReplacements) {
@@ -199,7 +64,7 @@ export function resolveSlotReplacementsV4(
     return { ok: false, conflicts };
   }
 
-  const pools = evaluateSkillPoolsV4(build, softSkills);
+  const pools = evaluateSkillPoolsV4(build);
   const resolvedSlots = {} as Record<PrimarySlotIdV4, ResolvedSlotActionV4>;
 
   for (const slot of ['P', 'Q', 'T', 'U'] as const) {
@@ -211,38 +76,10 @@ export function resolveSlotReplacementsV4(
         skill: mastery.slots[slot],
         primaryNumericalMultiplier: pools.slotGrowthMultipliers[slot],
         inheritanceMechanismTier: 0,
-        effectiveSkillLevel: pools.effectiveSlotLevels[slot],
         deactivatedLegacyNotes: [],
       };
-      continue;
-    }
-    const isInheritedT = slot === 'T' && Boolean(INHERITED_T_SLOT_METAS_V44[rep.replacementId]);
-    if (isInheritedT) {
-      const effLvl = pools.slotUnlocked.T ? pools.effectiveInheritanceLevel : 0;
-      const tacMult = computeTacticalReplacementHardMultV44(build.primaryPoints.T);
-      const tacCdr = computeTacticalReplacementHardCdrV44(build.primaryPoints.T);
-      const cdFrames = computeReplacementFinalCooldownFramesV44(
-        rep.replacedSkill.baseCooldownFrames,
-        secondaryCdr,
-        build.primaryPoints.T,
-      );
-      resolvedSlots[slot] = {
-        slot,
-        isReplaced: true,
-        replacementId: rep.replacementId,
-        skill: rep.replacedSkill,
-        primaryNumericalMultiplier: Number((skillLevelGrowthMultiplierV4(effLvl) * tacMult).toFixed(4)),
-        inheritanceMechanismTier: pools.inheritanceMilestoneTier,
-        effectiveSkillLevel: effLvl,
-        tacticalHardMult: tacMult,
-        tacticalCdr: tacCdr,
-        finalCooldownFrames: cdFrames,
-        deactivatedLegacyNotes: [
-          `原槽位 T 动作 [${mastery.slots.T.skillId}]、原分支修饰与原职业 5/10/15 里程碑已停用；等级读副系 inh（Lv.${effLvl}），主系 T 硬点提供 ×${tacMult.toFixed(2)} 倍率与 -${Math.round(tacCdr * 100)}% 冷却`,
-        ],
-      };
     } else {
-      const effLvl = pools.slotUnlocked[slot] ? pools.effectiveSlotLevels[slot] : 0;
+      const effLvl = pools.slotUnlocked[slot] ? 1 + Math.max(0, Math.floor(build.primaryPoints[slot])) : 0;
       resolvedSlots[slot] = {
         slot,
         isReplaced: true,
@@ -250,7 +87,6 @@ export function resolveSlotReplacementsV4(
         skill: rep.replacedSkill,
         primaryNumericalMultiplier: skillLevelGrowthMultiplierV4(effLvl),
         inheritanceMechanismTier: pools.inheritanceMilestoneTier,
-        effectiveSkillLevel: effLvl,
         deactivatedLegacyNotes: [
           `原槽位 ${slot} 动作 [${mastery.slots[slot].skillId}] 及其专属旧分支/不兼容觉醒修饰已停用，不与替换动作叠加`,
         ],

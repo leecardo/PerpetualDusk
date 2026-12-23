@@ -1,14 +1,12 @@
 import type { CombatEventV4 } from '../contracts/index.js';
 import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
-import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
-import { computeSlotCrossSynergyMultiplierV44, type evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import type { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
 import { type createFrameResourceLockTableV4, isResourceLockedInFrameV4 } from './contentionLock.js';
 import {
   type IndependentEffectsV4,
   applySecondaryDamageV4,
   computeHardControlFramesWithFhrV43,
-  resolveSubEntityDamageAgainstEnemyV4,
   stepEnemyAilmentsV4,
 } from './frameCombatResolution.js';
 import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
@@ -77,27 +75,4 @@ function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createF
   return w.corpses.find(c => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
-function stepActiveCompanionsPhase8V44(world: SimBattleWorldV4, shellEffects?: IndependentEffectsV4): void {
-  const qSyn = computeSlotCrossSynergyMultiplierV44(world.build, 'Q');
-  const markRes = evaluateWorldSecondaryPassivesV43(world).resonanceDetail.markedTargetInc;
-  for (const unit of world.companions) {
-    if (shellEffects && unit.category === 'Mercenary') continue;
-    if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
-    const tgt = world.enemies.find((e) => e.life > 0);
-    if (!tgt) continue;
-    unit.nextActionFrame = world.frame + unit.actionIntervalFrames;
-    const markBonus = (unit.category === 'Beast' && tgt.markedPrey) ? 1.18 * (1 + markRes) : (tgt.markedPrey ? (1 + markRes) : 1.0);
-    const isPriQUnit =
-      (world.build.primaryMasteryId === '2A' && unit.category === 'Undead' && !unit.uid.startsWith('sec_undead_')) ||
-      (world.build.primaryMasteryId === '8C' && unit.category === 'Beast' && unit.uid !== 'keystone_single_wolf_78');
-    const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus * (isPriQUnit ? qSyn : 1);
-    const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
-    const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
-      world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unitPen, unit.category !== 'Mercenary',
-    );
-    shellEffects?.hits.push({ targetId: tgt.id, source: 'companion', damage: Math.min(tgt.life, effUnitDmg) });
-    tgt.life = Math.max(0, tgt.life - effUnitDmg);
-  }
-}
-
-export { runPhase1And2ContinuousAndExpiry, needsCorpseV4, availableCorpseV4, stepActiveCompanionsPhase8V44 };
+export { runPhase1And2ContinuousAndExpiry, needsCorpseV4, availableCorpseV4 };

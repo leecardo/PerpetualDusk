@@ -1,16 +1,9 @@
 /**
- * PerpetualDusk V4.4 · Secondary Resonance (r: 0..15) & Single-Hop / Stage-3 Transmutation (t: 0..15)
- * Strictly reads manual hard points for r & t (zero soft-skill inflation) and binds all 78 resonances
- * to differentiated element/mechanism vectors (`resonanceProfiles78V44.ts`) with zero `r=0` free-riding.
+ * PerpetualDusk V4 · Secondary Resonance (r: 1..15) & Single-Hop / Stage-3 Transmutation (t: 1..15)
+ * Strictly reads hard points for r & t (zero soft-skill inflation) and calibrated X_perm for transmutations.
  */
 
-import {
-  ZERO_VEC6,
-  expandStage3ChannelEdgesV43,
-  type CharacterBuildSpecV4,
-  type ConversionEdgeSpecV4,
-  type Vec6,
-} from '../../contracts/index.js';
+import { expandStage3ChannelEdgesV43, type CharacterBuildSpecV4, ConversionEdgeSpecV4 } from '../../contracts/index.js';
 import { evaluateSingleHopTransmutationsV4 } from '../../compiler/transmutationDag.js';
 import {
   deriveAttributesAndPoolsV4,
@@ -20,19 +13,9 @@ import {
 import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
 import { applyDualCasterPermStatFallbacksV43 } from './casterSecondaryEnhancementsV43.js';
-import {
-  EMPTY_RESONANCE_DETAIL_V44,
-  evaluateResonanceProfileAtPointsV44,
-  type EvaluatedResonanceDetailV44,
-} from './resonanceProfiles78V44.js';
 
 export interface EvaluatedSecondaryPassiveBonusesV4 {
-  readonly selectedResonanceId: string | null;
   readonly activeResonanceId: string | null;
-  readonly resonanceDetail: EvaluatedResonanceDetailV44;
-  readonly resonanceElemInc: Vec6;
-  readonly resonanceElemPen: Vec6;
-  readonly resonanceCooldownRecovery: number;
   readonly resonanceIncDamage: number;
   readonly resonanceManaRegenFlat: number;
   readonly resonanceLifeRegenFlat: number;
@@ -60,6 +43,7 @@ export interface PermTransmuteContextV43 {
 export function resonanceContinuousScaleV4(hardResonancePoints: number): number {
   const pts = Math.max(0, Math.min(15, Math.floor(hardResonancePoints)));
   if (pts <= 0) return 0;
+  // Smooth continuous 1..15 growth: 4% at 1pt -> 32% at 15pt
   return 0.04 + ((pts - 1) / 14) * 0.28;
 }
 
@@ -101,12 +85,7 @@ export function buildPermStatSnapshotV43(
 }
 
 const EMPTY_SECONDARY_PASSIVES_V4: EvaluatedSecondaryPassiveBonusesV4 = Object.freeze({
-  selectedResonanceId: null,
   activeResonanceId: null,
-  resonanceDetail: EMPTY_RESONANCE_DETAIL_V44,
-  resonanceElemInc: ZERO_VEC6,
-  resonanceElemPen: ZERO_VEC6,
-  resonanceCooldownRecovery: 0,
   resonanceIncDamage: 0,
   resonanceManaRegenFlat: 0,
   resonanceLifeRegenFlat: 0,
@@ -137,11 +116,22 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
     : V4_STATIC_REGISTRY_BUNDLE.classExpertises.find((e) => e.classId === build.primaryClassId);
 
   const hR = pools.effectiveSecondaryColumns.r;
-  const explicitChoice = secContainer?.resonanceChoices.find((c) => c.choiceId === build.secondary.resonanceChoiceId);
-  const effectiveChoice = explicitChoice ?? (!build.secondary.resonanceChoiceId && hR > 0 ? secContainer?.resonanceChoices[0] : undefined);
-  const resDetail = evaluateResonanceProfileAtPointsV44(effectiveChoice?.choiceId, hR);
+  const rScale = resonanceContinuousScaleV4(hR);
+  const chosenRes = secContainer?.resonanceChoices.find((c) => c.choiceId === build.secondary.resonanceChoiceId)
+    ?? (hR > 0 ? secContainer?.resonanceChoices[0] : undefined);
+
+  const tags = chosenRes?.focusTags ?? [];
+  const isDefTag = tags.some((t) => t === 'defense' || t === 'shield' || t === 'mana_shield' || t === 'max_life' || t === 'armor' || t === 'dodge');
+  const isUnitTag = tags.some((t) => t === 'summon' || t === 'summon_life' || t === 'command');
+
+  const resonanceIncDamage = isDefTag ? rScale * 0.45 : rScale;
+  const resonanceManaRegenFlat = tags.includes('mana_shield') || tags.includes('spell') ? hR * 0.22 : 0;
+  const resonanceLifeRegenFlat = tags.includes('regen') || tags.includes('leech') || isDefTag ? hR * 0.45 : 0;
+  const resonanceShieldBonus = isDefTag ? hR * 8 : 0;
+  const resonanceUnitDamageMult = isUnitTag ? 1 + rScale * 0.9 : 1;
 
   const permMap = buildPermStatSnapshotV43(build, commandPerm, armorPerm, permSpeeds);
+
   const chMap = new Map((secContainer?.transmutationChannels ?? []).map((c) => [c.channelId, c]));
   const attrReqs = [];
   const stage3ConversionEdges: ConversionEdgeSpecV4[] = [];
@@ -170,17 +160,12 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
   }
 
   return {
-    selectedResonanceId: explicitChoice?.choiceId ?? null,
-    activeResonanceId: resDetail.activeChoiceId,
-    resonanceDetail: resDetail,
-    resonanceElemInc: resDetail.elemInc,
-    resonanceElemPen: resDetail.elemPen,
-    resonanceCooldownRecovery: resDetail.cooldownRecovery,
-    resonanceIncDamage: resDetail.headlineEffectiveScale,
-    resonanceManaRegenFlat: resDetail.manaRegenFlat,
-    resonanceLifeRegenFlat: resDetail.lifeRegenFlat,
-    resonanceShieldBonus: resDetail.shieldBonusFlat,
-    resonanceUnitDamageMult: resDetail.unitDamageMult,
+    activeResonanceId: chosenRes?.choiceId ?? null,
+    resonanceIncDamage,
+    resonanceManaRegenFlat,
+    resonanceLifeRegenFlat,
+    resonanceShieldBonus,
+    resonanceUnitDamageMult,
     transmutedFlatDamageScalar: flatSum,
     transmutedProcChanceBonus: (out.proc_chance_elem ?? 0) + (out.proc_chance_construct ?? 0),
     transmutedCooldownRecovery: Math.min(0.20, (out.cd_recovery ?? 0) / 100),

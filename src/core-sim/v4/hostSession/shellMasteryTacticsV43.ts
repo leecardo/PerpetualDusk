@@ -95,8 +95,7 @@ export function captureLiveMasteryTacticalSnapV43(
   const usedSummonCap = computeUsedSummonCapacityV4(w.companions);
   const targetSummonCap = mId === '2A' ? (branch === 'R' ? Math.min(h.summonCap, 4) : h.summonCap) : h.desiredSummonCapUsed;
   const healRatio = c?.gambitPreset === 'survival' ? 0.85 : 0.72;
-  const hasInheritedT = Boolean(resolveInheritedTSlotReplacementV43(w));
-  const hasSacrifice2A = mId === '2A' && !hasInheritedT &&
+  const hasSacrifice2A = mId === '2A' &&
     (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
     w.build.primaryPoints.T >= 12;
 
@@ -129,7 +128,7 @@ export function captureLiveMasteryTacticalSnapV43(
     qiCycleReady: (c?.qiCycleTicks || 0) > 0,
     huntersMarkReady: (hostTarget?.huntersMarkTicks || 0) > 0,
     elemBuildStacks: Number(c?.elemBuildStacks || 0),
-    hasInheritedT,
+    hasInheritedT: Boolean(resolveInheritedTSlotReplacementV43(w)),
     last1BElem: h.lastCastElement ?? null,
     shockStacks: target?.shockStacks ?? 0,
     targetMarkedPrey: Boolean(target?.markedPrey),

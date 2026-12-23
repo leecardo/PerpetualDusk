@@ -244,21 +244,19 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const mCode = syncedBuild.primaryMasteryId;
   const pools = evaluateSkillPoolsV4(syncedBuild, snap.softSkills);
   if (!pools.slotUnlocked[slot]) return 0;
-  const slotMult = pools.slotGrowthMultipliers[slot] * pools.slotCrossSynergyMultipliers[slot];
+  const slotMult = pools.slotGrowthMultipliers[slot];
 
   const permGear = extractPermGearFromFinalStatsV43(snap.heroWear.finalPermStats, syncedBuild.allocatedAttributes);
   const plan = compileBuildV4({ build: syncedBuild, loadout: snap.compilerLoadout, permGear, softSkills: snap.softSkills,
     stage1And2Conversions: snap.stage2Conversions, commandPerm: snap.commandPerm, hasCompanionOrMercenaryConfigured: true });
-  const resolvedSlot = plan.resolvedSlots?.[slot];
-  const effSlotMult = (resolvedSlot?.primaryNumericalMultiplier ?? pools.slotGrowthMultipliers[slot]) * pools.slotCrossSynergyMultipliers[slot];
-  const components = resolvedSlot?.skill.components;
+  const components = plan.resolvedSlots?.[slot].skill.components;
   if (!components?.length || components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) return 0;
   const convertedVec: MutableVec6V43 = [0, 0, 0, 0, 0, 0];
   for (const component of components) {
     const base = buildIsolatedCarrierVectorV41(snap, component, lvl);
     for (let i = 0; i < 6; i++) {
       const flat = component.baseKind === 'S' ? snap.spellAddedFlat[i] * component.effectiveness : 0;
-      base[i] = (base[i] * component.routeMultiplier * effSlotMult + flat) * component.segmentWeight;
+      base[i] = (base[i] * component.routeMultiplier * slotMult + flat) * component.segmentWeight;
     }
     const { bPrime } = resolveThreeStageConversionV4(base, plan.conversionEdges);
     for (let i = 0; i < 6; i++) convertedVec[i] += bPrime[i];
@@ -305,7 +303,7 @@ export function computeV41AwareHeroSkillHitV4(params: {
   const rngState = params.rngState ?? { rng: sess.runtime?.rng ?? createRngStreamsV4(4206) };
   const variance = 0.88 + ((drawCombatUint32V4(rngState) % 241) / 1000);
   const shapeFactor = isAoe ? 0.92 : 1.36;
-  const basePower = ((12 + lvl * 5.2) * effSlotMult + mitigatedTotal * 1.48) * domainMult * variance * shapeFactor;
+  const basePower = ((12 + lvl * 5.2) * slotMult + mitigatedTotal * 1.48) * domainMult * variance * shapeFactor;
   const isCrit = (drawCombatUint32V4(rngState) % 100) < Math.min(80, Math.max(5, Number(heroSt.crit_deadly_pct || 8)));
   const critMult = 1.55 + Math.max(0, snap.globalCritMultiBonus);
   const subMult = Math.max(1, Number(heroSt.sub_mastery_more_mult || 1));

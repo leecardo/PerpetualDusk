@@ -82,7 +82,7 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     events: CombatEventV4[],
   ): void {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
-    const prismScale = ((pools.awakeningUnlocked && target.isEliteOrBoss) ? 1.30 : 1.0) * pools.slotCrossSynergyMultipliers.Q;
+    const prismScale = (pools.awakeningUnlocked && target.isEliteOrBoss) ? 1.30 : 1.0;
     const fireSpellFlat = (world.hero.spellAddedFlat?.[1] ?? 0) * 0.45;
     const coldSpellFlat = (world.hero.spellAddedFlat?.[2] ?? 0) * 0.45;
     if (pools.activeBranch === 'R' && action.slot === 'Q') {

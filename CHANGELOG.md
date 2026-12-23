@@ -1,17 +1,3 @@
-## [v4.4.0.1] - 2026-12-22（V4.4 第一阶段 `V4.4-M01`：内核 `P ↔ Q` 硬点跨槽协同全载体闭环、78 项副专精共鸣真实差异化绑定与 7 项跨职 `T` 替换技双源公式版）
-
-- **`P ↔ Q` `5 / 10 / 15` 手动硬点跨槽协同全载体接通内核（`T03～T05`、`T10`）**：
-  - `skillPools.ts` 导出 `computeSlotCrossSynergyMultiplierV44` 与 `EvaluatedSkillPoolsV4.slotCrossSynergyMultipliers`（严格只认手动硬点，满 `5 / 10 / 15` 硬点赋予对侧 `+3% / +6% / +9%` 独立乘区，封顶 `15` 点，绝不读取装备 `+技能` 软点）。
-  - 全载体统一闭环接入：`frameCombatResolution.ts`（普通直击、多段打击与投射物）、`paladinHandlers5A5B.ts` / `assassinHandlers6A6B.ts` / `naturalCataclysm8A.ts` / `frameStepper.ts`（祝锤、哨卫/诡雷、龙卷/火山等持续场独立脉冲与有损引爆）、`thunderArcana1A.ts` / `iceFireEvocation1B.ts` / `plagueRemains2B.ts` / `twinAndBlood4A4B.ts` / `sunderingColossus4C.ts` / `feralShapeshift8B.ts`（感电引爆、热冲击/碎冰、施毒/毒爆/尸爆、流血撕裂与裂地余震）、以及 `frameStepperHelpers.ts` / `beastMastery8C.ts`（`2A` 亡灵军团与 `8C` 野兽统御普攻及奔袭号令），并与 `buildCompiler.ts`、`buildPreviewAndMarginal.ts`、`v41BridgeCombatProjectionV4.ts` 及 `skillPointBreakdownV43.ts` 达成 `1:1` 面板/内核对齐。
-- **`78` 项副专精与本职精研「共鸣」真实元素/机制差异化重构（`S01～S03`、`S10～S12`）**：
-  - 新增 `resonanceProfiles78V44.ts` 与 `resonanceWorldSyncV44.ts`，重构 `secondaryResonanceAndTransmute.ts` 及 `secondaryRuntimeBridge.ts`，彻底废除同组非防御共鸣返回同质通用 `resonanceIncDamage` 的粗分桶逻辑。
-  - 18 个异职副专精 × 3 + 8 个本职精研 × 3 共 `78` 项共鸣逐项绑定两两互异的细分元素增伤/穿透、持续场/星体/祝锤/灾变脉冲、机关伤害与部署速度、穿刺/裂变/折返弹道、异常持续与引爆、冷却节律、召唤攻防及护盾/护甲/格挡/闪避/法盾向量；`r = 0` 预选共鸣时严格零收益（`activeResonanceId = null` 并保留 `selectedResonanceId`），城镇切换共鸣、切换副系路线或洗点（不换装）时幂等清除旧共鸣、阶段 3 转伤、外借召唤物/光环与被动护盾缓存零残留。
-- **7 项跨职 `T` 槽传承替换技「双源分工 · 零软点双吃」与 `2A` 献祭严格互斥（`T09`、`S04`、`S08～S09`）**：
-  - `slotReplacement.ts`、`actionTimingRouterV43.ts` 与 `casterSecondaryEnhancementsV43.ts` 为全部 7 项 `replacesSlot: 'T'` 传承技（`1b_inh_bipolar`、`2b_inh_toxin_extract`、`3b_inh_gravity`、`5b_inh_shield_art`、`6b_inh_boot_art`、`7a_inh_skirmish_step`、`7b_inh_throw_skill`）锁定独立标准冷却帧、基础动作帧与专属载体（`S/B/K/W` 及对应 `FCR/IAS` 速度轨）。
-  - 有效技能等级与 `1/5/10/15` 机制阶梯仅读副系 `inh`（传承软点仅放大等级至 `40` 上限，不解锁硬点阶梯）；主系 `T` 槽仅读手动硬点 `primaryPoints.T` 提供 `1 + 0.02 × hard.T` 独立战术倍率与 `5/10/15` 硬点 `-8% / -15% / -20%` 冷却缩减（最终冷却保底 `>= 40F`），绝不重复吃主系软点；同时在编译器与运行时与 `2A` `rep_2a_active_sacrifice` 严格互斥。
-- **版本元数据与专项门禁同步**：
-  - `package.json`、`package-lock.json`、`src/releaseVersion.ts` 与 `src-tauri/tauri.conf.json` 四源版本号同步推进至 `4.4.0.1`；`check_v4_code_hygiene.mjs` 与 `run_gates_v43.mjs` 纳入 `scripts/v44/` 审计编排，新增门禁 `scripts/v44/test_v44_01_synergy_resonance_and_t_replace.mjs`。
-
 ## [v4.3.0.17] - 2026-12-22（V4.3 RC 深度机制重构分片 .17：全职业副专精多源合一与 1B/8A 双系合流转化、同向 Stage2+Stage3 相加 100% 满转、98 词缀族跨系闭环与物理法术双吸、词缀 T5→T1→★T0 阶级统一版）
 
 - **全 8 职业副专精「多源合一转化」与 `1B 冰火 / 8A 风火` 单通道双系合流（无历史包袱重构）**：

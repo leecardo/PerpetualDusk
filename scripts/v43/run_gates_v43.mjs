@@ -122,15 +122,6 @@ function discoverV43Suites() {
     .map((n) => `scripts/v43/${n}`);
 }
 
-function discoverV44Suites() {
-  const dir = path.join(ROOT, 'scripts/v44');
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir)
-    .filter((n) => /^test_v44_.*\.mjs$/.test(n))
-    .sort()
-    .map((n) => `scripts/v44/${n}`);
-}
-
 function parseCliOptions(argv) {
   const tierArg = argv.find((a) => a.startsWith('--tier='))?.split('=')[1] ?? 'fast';
   const shardRaw = argv.find((a) => a.startsWith('--shard='))?.split('=')[1] ?? null;
@@ -148,7 +139,6 @@ function resolveFastSuites(shard) {
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
     for (const s of discoverV43Suites()) if (s.includes(`test_v43_${shard}_`)) set.add(s);
-    for (const s of discoverV44Suites()) if (s.includes(`test_v44_${shard}_`)) set.add(s);
     return [...set];
   }
   let changed = [];
@@ -331,7 +321,7 @@ async function executeReleasePipeline(opts, workers) {
       'scripts/v41/test_v41_full_ui_integrity.mjs',
       'scripts/v41/test_v41_live_rescue_regression.mjs',
     ];
-    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites(), ...discoverV44Suites()];
+    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
     const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
   const stageB = await runPool(coreSuites, workers);
 
@@ -417,7 +407,7 @@ async function main() {
       'scripts/v41/test_v41_full_ui_integrity.mjs',
       'scripts/v41/test_v41_live_rescue_regression.mjs',
     ];
-    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites(), ...discoverV44Suites()];
+    const allCore = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverV43Suites()];
     const coreSuites = [...heavyFirst.filter((s) => allCore.includes(s)), ...allCore.filter((s) => !heavyFirst.includes(s))];
     console.log(`[V4.3 verify:core] Running tsc --noEmit + ${coreSuites.length} deterministic suites across ${workers} worker(s)...`);
     await runTscNoEmitAsync();
