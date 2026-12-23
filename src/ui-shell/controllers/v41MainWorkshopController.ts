@@ -141,7 +141,6 @@ let _lastRenderedAltarItemUid = '';
 let _wsRwFilter: RunewordFilterTabV44 = 'all';
 let _wsBatchGemColor: 'all' | GemColorV41 = 'all';
 let _activeAltarPreviewToken = '';
-let _interactiveCrimsonGateArmed = false;
 
 export function getActiveAltarPreviewTokenV44(): string {
   return _activeAltarPreviewToken;
@@ -160,7 +159,6 @@ export function resetAltarWorkbenchUiStateV44(): void {
   _wsBatchGemColor = 'all';
   _activeAltarPreviewToken = '';
   _lastRenderedAltarItemUid = '';
-  _interactiveCrimsonGateArmed = false;
   resetAllWorkshopRiskConfirmationsDom();
 }
 
@@ -467,7 +465,7 @@ export function renderV41QuotePreviewDom(v41Opt?: V41LiveSession | null): void {
     }
   }
 
-  const crimsonGateBlocked = _interactiveCrimsonGateArmed && showCrimson && !p.confirmCrimsonHazard;
+  const crimsonGateBlocked = showCrimson && !p.confirmCrimsonHazard;
   const html = renderStaticAltarQuoteBoxHtmlV44({
     quote,
     disableRiskSlotsZh,
@@ -691,8 +689,7 @@ export function bindV41MainWorkshopEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = '';
-        _interactiveCrimsonGateArmed = false;
-        resetAllWorkshopRiskConfirmationsDom();
+              resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -707,8 +704,7 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = uid;
         if (craftSel) craftSel.value = 'W05_RUNE';
-        _interactiveCrimsonGateArmed = false;
-        resetAllWorkshopRiskConfirmationsDom();
+              resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
         if (runeSel) runeSel.value = rid;
@@ -726,8 +722,7 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = uid;
         if (craftSel) craftSel.value = 'W04';
-        _interactiveCrimsonGateArmed = false;
-        resetAllWorkshopRiskConfirmationsDom();
+              resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -740,7 +735,6 @@ export function bindV41MainWorkshopEvents(): void {
         if (craftSel) craftSel.value = nextMode;
         const mappedTab = CRAFT_MODE_TO_NAV_TAB[nextMode];
         if (mappedTab) Game.workshopTab = mappedTab;
-        _interactiveCrimsonGateArmed = nextMode === 'W09' || nextMode === 'W06';
         resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
@@ -789,7 +783,6 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         const defMode = NAV_TAB_TO_DEFAULT_CRAFT[firstTab];
         if (craftSel && defMode) craftSel.value = defMode;
-        _interactiveCrimsonGateArmed = defMode === 'W09' || defMode === 'W06';
         resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
@@ -803,7 +796,6 @@ export function bindV41MainWorkshopEvents(): void {
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         const defMode = NAV_TAB_TO_DEFAULT_CRAFT[ws];
         if (craftSel && defMode) craftSel.value = defMode;
-        _interactiveCrimsonGateArmed = defMode === 'W09' || defMode === 'W06';
         resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
@@ -815,7 +807,6 @@ export function bindV41MainWorkshopEvents(): void {
         const nextMode = subModeBtn.getAttribute('data-ws-submode') || 'W05_RUNE';
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         if (craftSel) craftSel.value = nextMode;
-        _interactiveCrimsonGateArmed = nextMode === 'W06' || nextMode === 'W09';
         resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
@@ -829,8 +820,7 @@ export function bindV41MainWorkshopEvents(): void {
         const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
         if (craftSel) craftSel.value = 'W05_RUNE';
         if (runeSel) runeSel.value = rid;
-        _interactiveCrimsonGateArmed = false;
-        resetAllWorkshopRiskConfirmationsDom();
+              resetAllWorkshopRiskConfirmationsDom();
         renderV41QuotePreviewDom(v41);
         return;
       }
@@ -924,7 +914,7 @@ export function bindV41MainWorkshopEvents(): void {
         });
         const banner = document.getElementById('v41WsCommitResultBanner');
 
-        if (_interactiveCrimsonGateArmed && liveQuote.requiresCrimsonConfirm && liveParams.mode !== 'W10' && !liveParams.confirmCrimsonHazard) {
+        if (liveQuote.requiresCrimsonConfirm && liveParams.mode !== 'W10' && !liveParams.confirmCrimsonHazard) {
           renderV41QuotePreviewDom(v41);
           if (banner) {
             banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('CRIMSON_CONFIRM_REQUIRED'))}（原装备与材料未发生任何变动）。<span class="hidden">CRIMSON_CONFIRM_REQUIRED</span>`;
@@ -995,10 +985,6 @@ export function bindV41MainWorkshopEvents(): void {
           const nextMode = (t as HTMLSelectElement).value;
           const mappedTab = CRAFT_MODE_TO_NAV_TAB[nextMode];
           if (mappedTab) Game.workshopTab = mappedTab;
-          _interactiveCrimsonGateArmed = nextMode === 'W09' || nextMode === 'W06';
-        } else {
-          const curMode = (document.getElementById('selV41WsCraftId') as HTMLSelectElement | null)?.value || '';
-          if (curMode === 'W06' || curMode === 'W09') _interactiveCrimsonGateArmed = true;
         }
         resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);

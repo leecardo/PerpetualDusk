@@ -1,3 +1,10 @@
+## [v4.4.0.11] - 2026-12-23（祭坛不可逆高危确认无状态化修复：彻底移除 `_interactiveCrimsonGateArmed`，消除 W06/W09 清空目标后从行囊跨页重新载入绕过绯红确认风险）
+
+- **P0 赫拉迪姆祭坛不可逆风险确认无状态化（彻底移除 `_interactiveCrimsonGateArmed` 历史交互标志）**：
+  - `v41MainWorkshopController.ts` 完全删除 `_interactiveCrimsonGateArmed` 状态变量；预览按钮禁用条件（`crimsonGateBlocked = showCrimson && !p.confirmCrimsonHazard`）与 `#btnV41WsCommitCraft` 提交前硬拦截统一仅以实时内核报价 `evaluateStaticAltarQuoteV44().requiresCrimsonConfirm` 为唯一准绳。
+  - 修复在 `W06`（含 `R17` 半成品符语/单嵌符文清孔）或 `W09`（瓦尔腐化）下点击「清空目标」再从行囊通过 `[data-v41-focus-ws]` 重新送入装备时，未勾选绯红二次确认即可直接提交并销毁符文的跨页绕过漏洞。
+  - 同步更新历史 V4.1 UI 端到端断言 `scripts/v41/m4_ui_and_e2e_assertions.mjs` 显式遵循 V4.4 绯红二次确认，新增跨页重载回归套件 `scripts/v44/test_v44_11_crimson_cross_page_reload.mjs`（覆盖 `W06` 与 `W09` 清空目标 → 行囊重新送入全链路），并将 `docs/v4.5/README.md` 接收基线同步至 `v4.4.0.11`。
+
 ## [v4.4.0.10] - 2026-12-23（V4.4 代码审查资产安全与战斗正确性修复版：半成品符语清孔绯红保护、W10 拆解确认隔离、6A 集火与单雷独立穿透、施法前遥测采样、死亡复盘致死归因分离及 V4.5 基线文档更新）
 
 - **P0 赫拉迪姆祭坛 `W06` 半成品符语/单嵌符文清孔资产安全与共享风险策略**：

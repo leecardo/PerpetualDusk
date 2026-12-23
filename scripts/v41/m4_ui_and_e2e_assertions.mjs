@@ -168,6 +168,9 @@ async function exerciseMainAltarWorkshopTenCraftsUi(uiMod, doc, idbAdapter) {
 
   doc.getElementById('selV41WsCraftId').value = 'W06';
   await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).rarity, 'runeword');
+  doc.getElementById('chkV44WsConfirmIrreversibleRisk').checked = true;
+  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).rarity, 'normal');
 
   doc.getElementById('selV41WsCraftId').value = 'W05_GEM';
@@ -178,6 +181,9 @@ async function exerciseMainAltarWorkshopTenCraftsUi(uiMod, doc, idbAdapter) {
   doc.getElementById('selV41WsCraftId').value = 'W05_GEM';
   await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
   doc.getElementById('selV41WsCraftId').value = 'W09';
+  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).corrupted, false);
+  doc.getElementById('chkV44WsConfirmIrreversibleRisk').checked = true;
   await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).corrupted, true);
 
