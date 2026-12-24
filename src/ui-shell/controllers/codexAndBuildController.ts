@@ -16,6 +16,16 @@ import { renderActiveSessionCapBadgesCardHtmlV43 } from './v41EquipCompareAndSma
 import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
 import { renderCharacterOverviewAndSourceTreeV44 } from './v44CharacterDiagnosticsUi';
 import {
+  hasPendingCodexContextReturnV44,
+  pushCodexContextSnapshotV44,
+  syncCodexReturnButtonDomV44,
+} from './v44GrailAndCodexLoopUi';
+import {
+  openV41InventoryDefeatPrepV44,
+  openV41InventoryFilteredToV44,
+} from './v41MainInventoryController';
+import { openAltarDefeatGemPrepV44 } from './v41MainWorkshopController';
+import {
   closeSecSwitchDiffModalV44,
   openOrRefreshSecSwitchDiffModalV44,
   readPendingSecSwitchSelectionV44,
@@ -1709,7 +1719,9 @@ ${v3PriProf.twoLineStory[1]}`
     }
     const crossRetBtn = document.getElementById('btnCodexCrossPageReturn');
     if (crossRetBtn) {
-      if ((Game as any)._crossPageOriginStack?.length > 0 && Game.activeTab === 'codex') {
+      if (hasPendingCodexContextReturnV44() && Game.activeTab === 'codex') {
+        syncCodexReturnButtonDomV44();
+      } else if ((Game as any)._crossPageOriginStack?.length > 0 && Game.activeTab === 'codex') {
         crossRetBtn.classList.remove('hidden');
       } else {
         crossRetBtn.classList.add('hidden');
@@ -3913,6 +3925,34 @@ ${v3PriProf.twoLineStory[1]}`
         void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
+      const diagActBtn = target.closest('[data-v44-diag-act]');
+      if (diagActBtn) {
+        const act = diagActBtn.getAttribute('data-v44-diag-act') || '';
+        const el = (diagActBtn.getAttribute('data-v44-diag-el') || 'fire') as any;
+        if (act === 'res_prep') {
+          openV41InventoryDefeatPrepV44(el);
+        } else if (act === 'res_gem') {
+          openAltarDefeatGemPrepV44(el);
+        } else if (act === 'inv_wearable') {
+          openV41InventoryFilteredToV44({ rightPane: 'bag', decisionFilter: 'wearable', clearFilters: true });
+        } else if (act === 'inv_hunt_speed') {
+          openV41InventoryFilteredToV44({ rightPane: 'bag', huntStatFocus: 'speed', clearFilters: true });
+        } else if (act === 'inv_hunt_mana') {
+          openV41InventoryFilteredToV44({ rightPane: 'bag', huntStatFocus: 'resource', clearFilters: true });
+        } else if (act === 'altar_upgrade') {
+          Game.workshopTab = 'cube_socket';
+          const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+          if (craftSel) craftSel.value = 'W08';
+          switchMainTab('workshop');
+        } else if (act === 'skills_primary') {
+          switchCharFourSubTab('skills');
+          document.querySelector<HTMLElement>('[data-char-tree-toggle="primary"]')?.click();
+        } else if (act === 'skills_secondary') {
+          switchCharFourSubTab('skills');
+          document.querySelector<HTMLElement>('[data-char-tree-toggle="secondary"]')?.click();
+        }
+        return;
+      }
       const treeTog = target.closest('[data-char-tree-toggle]');
       if (treeTog) {
         const which = treeTog.getAttribute('data-char-tree-toggle') || 'primary';
@@ -4053,6 +4093,7 @@ ${v3PriProf.twoLineStory[1]}`
       const gotoBtn = (e.target as HTMLElement | null)?.closest?.('[data-goto-codex-tab]');
       if (gotoBtn) {
         const target = gotoBtn.getAttribute('data-goto-codex-tab') || 'masteries';
+        pushCodexContextSnapshotV44();
         this.codexTab = target;
         this.codexQuery = '';
         const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch');
@@ -4060,6 +4101,7 @@ ${v3PriProf.twoLineStory[1]}`
         switchMainTab('codex');
         this.syncCodexTabButtonsUI();
         this.renderCodexView(true);
+        syncCodexReturnButtonDomV44();
       }
     });
     document.getElementById('view-codex').addEventListener('click', e => {
@@ -4229,35 +4271,12 @@ ${v3PriProf.twoLineStory[1]}`
         }
 
         if ((e.target as HTMLElement).closest('[data-v3-goto-codex-gap]')) {
-          const gAny = Game as any;
-          if (!Array.isArray(gAny._crossPageOriginStack)) gAny._crossPageOriginStack = [];
-          gAny._crossPageOriginStack.push({
-            tab: 'character',
-            identitySig: `${sl.realm}:${sl.slotId}`,
-            codexTab: this.codexTab || 'walkthrough',
-            codexQuery: this.codexQuery || '',
-            scrollY: typeof window !== 'undefined' ? window.scrollY || 0 : 0,
-          });
-          if (gAny._crossPageOriginStack.length > 8) gAny._crossPageOriginStack.shift();
-          sess.locationStack.navigateTo({
-            domain,
-            slotId: sl.slotId,
-            contentRev: sess.getDomainSnapshot(domain).contentRev,
-            target: {
-              page: 'codex',
-              section: 'proprietary_systems',
-              entryKind: 'mastery',
-              entryId: sl.primaryMastery,
-              anchor: null,
-              filter: {},
-              scroll: 0,
-              focusKey: 'codex:proprietary_systems',
-            },
-          });
+          pushCodexContextSnapshotV44('角色专精面板');
           this.codexTab = 'proprietary_systems';
           this.codexSelectedPri = sl.primaryMastery;
           this.codexSelectedSec = sl.secondaryMastery;
           switchMainTab('codex');
+          syncCodexReturnButtonDomV44();
           this.syncCodexTabButtonsUI();
           this.renderCodexView(true);
           return;

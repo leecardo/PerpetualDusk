@@ -16,7 +16,12 @@ import {
   ALL_64_AFFIX_FAMILIES_V41,
   ALL_90_ITEM_BASES_V41,
   ChronicleRuntime,
+  ELEM_ZH_V44,
+  evaluateActiveRunewordProgressV44,
+  evaluateDefeatGemRemediationPlanV44,
+  evaluateRunewordReadinessV44,
   evaluateStaticAltarQuoteV44,
+  findCompatibleRunewordsForBaseV44,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   Game,
@@ -27,6 +32,7 @@ import {
   MERC_SLOT_LABELS_ZH_V41,
   projectV41LoadoutToHostGameV4,
   V41_RUNE_UPGRADE_RECIPES,
+  type ElementV4,
   type EquipmentInstanceV41,
   type GemBatchCombineModeV44,
   type GemColorV41,
@@ -38,6 +44,7 @@ import {
 } from '../../core-sim';
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { HoradricCeremonyUI } from './ceremonyAndStageUiController';
+import { switchMainTab } from './eventRouter';
 import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import { renderOwnedRelicOptionsV41, translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
@@ -57,6 +64,7 @@ import {
   tryApplyAltarQuoteWithTokenGuardV44,
   type RunewordFilterTabV44,
 } from './v44AltarWorkbenchUi';
+import { isGoalPinnedV44, togglePinGoalV44 } from './v44GoalTrackerUi';
 import {
   executeAtomicBatchCombineGemsUiV44,
   executeAtomicBatchCombineRunesUiV44,
@@ -141,6 +149,127 @@ let _lastRenderedAltarItemUid = '';
 let _wsRwFilter: RunewordFilterTabV44 = 'all';
 let _wsBatchGemColor: 'all' | GemColorV41 = 'all';
 let _activeAltarPreviewToken = '';
+let _wsActiveRunewordId = '';
+let _wsDefeatGemElement: ElementV4 | null = null;
+
+export interface AltarUiContextSnapshotV44 {
+  readonly workshopTab: string;
+  readonly craftMode: string;
+  readonly targetItemUid: string;
+  readonly affixOrGemParam: string;
+  readonly runeOrJewelParam: string;
+  readonly targetSockets: number;
+  readonly activeRunewordId: string;
+  readonly defeatGemElement: ElementV4 | null;
+}
+
+export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
+  const targetSel = typeof document !== 'undefined' ? (document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null) : null;
+  const craftSel = typeof document !== 'undefined' ? (document.getElementById('selV41WsCraftId') as HTMLSelectElement | null) : null;
+  const affSel = typeof document !== 'undefined' ? (document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null) : null;
+  const runeSel = typeof document !== 'undefined' ? (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null) : null;
+  return {
+    workshopTab: String(Game.workshopTab || 'runeword'),
+    craftMode: String(craftSel?.value || NAV_TAB_TO_DEFAULT_CRAFT[Game.workshopTab || 'runeword'] || 'W05_RUNE'),
+    targetItemUid: String(targetSel?.value || (globalThis as any).PerpetualDuskV41?.focusedWorkshopItemUid || ''),
+    affixOrGemParam: String(affSel?.value || ''),
+    runeOrJewelParam: String(runeSel?.value || ''),
+    targetSockets: _wsTargetSockets,
+    activeRunewordId: _wsActiveRunewordId,
+    defeatGemElement: _wsDefeatGemElement,
+  };
+}
+
+export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void {
+  const v41 = getActiveV41LiveSession();
+  Game.workshopTab = snap.workshopTab as any;
+  _wsTargetSockets = snap.targetSockets || 2;
+  _wsActiveRunewordId = snap.activeRunewordId || '';
+  _wsDefeatGemElement = snap.defeatGemElement ?? null;
+  const g = globalThis as Record<string, any>;
+  if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = snap.targetItemUid || '';
+  switchMainTab('workshop');
+  if (typeof document !== 'undefined') {
+    const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+    if (craftSel && snap.craftMode) craftSel.value = snap.craftMode;
+    const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+    if (targetSel) targetSel.value = snap.targetItemUid || '';
+  }
+  if (v41) {
+    renderV41MainWorkshopBench(v41);
+    if (typeof document !== 'undefined') {
+      const affSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
+      if (affSel && snap.affixOrGemParam) affSel.value = snap.affixOrGemParam;
+      const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+      if (runeSel && snap.runeOrJewelParam) runeSel.value = snap.runeOrJewelParam;
+      renderV41QuotePreviewDom(v41);
+    }
+  }
+}
+
+export function openAltarDefeatGemPrepV44(element: ElementV4): void {
+  const v41 = getActiveV41LiveSession();
+  _wsDefeatGemElement = element;
+  _wsActiveRunewordId = '';
+  Game.workshopTab = 'runeword';
+  switchMainTab('workshop');
+  if (!v41 || typeof document === 'undefined') return;
+  const plan = evaluateDefeatGemRemediationPlanV44({
+    session: v41.getSession(),
+    beforeSnap: v41.getCompiledLoadout(),
+    element,
+    catalog: FORMAL_CATALOG_V41,
+  });
+  const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+  if (craftSel) craftSel.value = 'W05_GEM';
+  const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+  const g = globalThis as Record<string, any>;
+  if (plan.bestOption) {
+    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = plan.bestOption.itemUid;
+    if (targetSel) targetSel.value = plan.bestOption.itemUid;
+  }
+  resetAllWorkshopRiskConfirmationsDom();
+  renderV41MainWorkshopBench(v41);
+  if (plan.bestOption) {
+    const gemSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
+    if (gemSel) gemSel.value = plan.bestOption.gemId;
+    renderV41QuotePreviewDom(v41);
+  }
+}
+
+export function openAltarRunewordRecipeModeV44(runewordId: string): void {
+  const v41 = getActiveV41LiveSession();
+  _wsDefeatGemElement = null;
+  _wsActiveRunewordId = runewordId;
+  Game.workshopTab = 'runeword';
+  switchMainTab('workshop');
+  if (!v41 || typeof document === 'undefined') return;
+  const rep = evaluateRunewordReadinessV44(v41.getSession(), FORMAL_CATALOG_V41);
+  const entry = rep.entries.find((e) => e.runeword.runewordId === runewordId);
+  const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+  const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+  const g = globalThis as Record<string, any>;
+  if (entry?.recommendedBase) {
+    if (craftSel) craftSel.value = 'W05_RUNE';
+    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = entry.recommendedBase.itemUid;
+    if (targetSel) targetSel.value = entry.recommendedBase.itemUid;
+    resetAllWorkshopRiskConfirmationsDom();
+    renderV41MainWorkshopBench(v41);
+    const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+    if (runeSel && entry.nextRuneToInsert) runeSel.value = entry.nextRuneToInsert;
+    renderV41QuotePreviewDom(v41);
+  } else {
+    if (targetSel) targetSel.value = '';
+    if (craftSel) craftSel.value = 'W05_RUNE';
+    _wsRwFilter = 'all';
+    resetAllWorkshopRiskConfirmationsDom();
+    renderV41MainWorkshopBench(v41);
+  }
+}
+
+export function getActiveAltarRunewordIdV44(): string {
+  return _wsActiveRunewordId;
+}
 
 export function getActiveAltarPreviewTokenV44(): string {
   return _activeAltarPreviewToken;
@@ -159,6 +288,8 @@ export function resetAltarWorkbenchUiStateV44(): void {
   _wsBatchGemColor = 'all';
   _activeAltarPreviewToken = '';
   _lastRenderedAltarItemUid = '';
+  _wsActiveRunewordId = '';
+  _wsDefeatGemElement = null;
   resetAllWorkshopRiskConfirmationsDom();
 }
 
@@ -374,20 +505,33 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
   }
 
   if (mode === 'W05_RUNE' || mode === 'W06') {
-    const rws = base
-      ? ALL_36_RUNEWORDS_V41.filter((rw) => rw.allowedCategories.includes(base.category) && base.maxSockets >= rw.sequence.length)
-      : ALL_36_RUNEWORDS_V41.slice(0, 12);
+    const rws = findCompatibleRunewordsForBaseV44(selectedItem, FORMAL_CATALOG_V41);
     const rwCards = rws
       .map((rw) => {
+        const isTargeted = _wsActiveRunewordId === rw.runewordId;
+        const filledLen = selectedItem ? selectedItem.sockets.filter((s) => s.kind === 'rune').length : 0;
+        const nextRid = rw.sequence[filledLen] ?? rw.sequence[0];
         const seqBadges = rw.sequence
-          .map((rid) => {
+          .map((rid, idx) => {
+            const done = idx < filledLen;
+            const isNext = idx === filledLen;
             const have = (w.runes[rid] ?? 0) > 0;
-            return `<button type="button" data-v41-pick-rune="${rid}" class="px-1.5 py-0.5 rounded text-[11px] border inline-flex items-center gap-1 ${have ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-bold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${renderV41InlineMiniIconHtml(getV41RuneIconUri(rid), 'w-3.5 h-3.5')}${rid}(×${w.runes[rid] ?? 0})</button>`;
+            const cls = done
+              ? 'bg-emerald-950/85 border-emerald-400 text-emerald-200 font-bold'
+              : isNext
+                ? 'bg-amber-900/85 border-amber-400 text-amber-100 font-bold'
+                : have
+                  ? 'bg-amber-950/70 border-amber-500/70 text-amber-200 font-semibold'
+                  : 'bg-stone-900 border-stone-700 text-stone-400';
+            return `<button type="button" data-v41-pick-rune="${rid}" class="px-1.5 py-0.5 rounded text-[11px] border inline-flex items-center gap-1 ${cls}">${renderV41InlineMiniIconHtml(getV41RuneIconUri(rid), 'w-3.5 h-3.5')}${done ? '✓' : isNext ? '▶' : ''}${rid}(×${w.runes[rid] ?? 0})</button>`;
           })
           .join('<span class="text-stone-500 mx-0.5">→</span>');
         const sampleLines = formatPayloadLinesZhV41(rw.buildPayload((rw.rollableRange.min + rw.rollableRange.max) / 2)).slice(0, 3).join(' · ');
-        return `<div class="p-2 rounded bg-[#14100d] border border-[#3a2f22] space-y-1 text-xs">
-          <div class="font-bold text-amber-300">符语【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})</div>
+        return `<div class="p-2 rounded bg-[#14100d] border ${isTargeted ? 'border-amber-400 bg-[#221910]' : 'border-[#3a2f22]'} space-y-1 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <span class="font-bold text-amber-300">符语【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})</span>
+            <button type="button" data-v44-select-rw-recipe="${escHtmlV41(rw.runewordId)}" data-v44-select-rw-next="${escHtmlV41(nextRid)}" class="px-2 py-0.5 ${isTargeted ? 'ruin-btn-ember' : 'ruin-btn'} text-[11px] pd-touch-chip">${isTargeted ? '● 正在制作' : '锁定此配方'}</button>
+          </div>
           <div class="flex flex-wrap items-center gap-0.5">${seqBadges}</div>
           <div class="text-[11px] text-[#cbb894]">${escHtmlV41(sampleLines)}</div>
         </div>`;
@@ -396,8 +540,8 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
     subBox.innerHTML = `<div class="space-y-3">
       ${matrixHtml}
       <div class="space-y-2">
-        <div class="text-xs font-bold text-amber-200">◆ 当前底材适配符文之语序列（点击符文徽标即可填入参数）</div>
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">${rwCards || '<div class="text-xs text-stone-400">当前部位暂无符文之语配方。</div>'}</div>
+        <div class="text-xs font-bold text-amber-200">◆ 当前底材精确匹配符文之语（已按实际孔数与已嵌前缀过滤）</div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">${rwCards || '<div class="text-xs text-stone-400">当前装备孔数、品质或已嵌序列暂无匹配的符文之语配方。</div>'}</div>
       </div>
     </div>`;
     return;
@@ -644,10 +788,102 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
     cardBox.innerHTML = selectedItem
       ? renderFullItemTooltipHtmlV41(selectedItem, v41.getCompiledLoadout().activeSetCounts, getItemWearDiagnosticV41(v41, selectedItem))
       : `<div class="py-4 px-2 text-left text-xs text-[#cbb894] space-y-1.5">
-          <div class="font-bold text-amber-200">◆ 双态工作台 · 当前处于未置入装备总览态</div>
-          <div>· 下方已展开 <strong>36 符文之语配方完成度</strong> 与 <strong>W07 六色宝石一键向上合并 / 符文就绪卡</strong>。</div>
-          <div>· 在右侧下拉框选定装备、从行囊点击「送往祭坛锻造」、或点击下方「现在可做」配方的「置入底材」按钮，即可切入单装备十工艺矩阵。</div>
+          <div class="font-bold text-amber-200">◆ 祭坛总览态 · 未置入单件装备</div>
+          <div>· 下方已展开 <strong>36 符文之语配方完成度</strong> 与 <strong>六色宝石一键合并 / 符文升阶就绪卡</strong>。</div>
+          <div>· 在右侧下拉框选定装备、从行囊点击「送往祭坛锻造」、或点击下方「现在可做」配方的「开始制作」按钮，即可切入单装备工艺矩阵。</div>
         </div>`;
+  }
+
+  // UI-02: Defeat Gem Remediation Guided Banner
+  const gemPrepBanner = document.getElementById('v44AltarDefeatGemBanner');
+  if (gemPrepBanner) {
+    if (_wsDefeatGemElement) {
+      const plan = evaluateDefeatGemRemediationPlanV44({
+        session: sess,
+        beforeSnap: v41.getCompiledLoadout(),
+        element: _wsDefeatGemElement,
+        catalog: FORMAL_CATALOG_V41,
+      });
+      const elZh = ELEM_ZH_V44[_wsDefeatGemElement];
+      const optsHtml = plan.openSocketOptions.length > 0
+        ? plan.openSocketOptions.slice(0, 4).map((o) => {
+            const isSel = selectedUid === o.itemUid && (document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null)?.value === o.gemId;
+            return `<button type="button" data-v44-altar-pick-gem-opt="${escHtmlV41(o.itemUid)}" data-v44-altar-pick-gem-id="${escHtmlV41(o.gemId)}" class="px-2.5 py-1.5 rounded border text-left text-[11px] pd-touch-chip ${isSel ? 'border-sky-400 bg-sky-950/60 text-sky-100 font-bold' : 'border-[#3a2f22] bg-[#14100d] text-[#d8c7a8]'}">
+              ${escHtmlV41(o.slotLabelZh)}【${escHtmlV41(o.itemLabelZh)}】(${o.openSocketCount}空孔) · 嵌 ${escHtmlV41(o.gemLabelZh)}(×${o.gemOwnedCount}) → ${o.beforeEffectiveResPct}%→${o.afterEffectiveResPct}% (+${o.projectedGainPct}%)
+            </button>`;
+          }).join('')
+        : plan.punchableEquippedItems.length > 0
+          ? `<div class="space-y-1.5">
+              <div class="text-amber-200">当前在身装备均无空孔，可先为以下穿戴装备开启镶孔后再镶嵌宝石：</div>
+              <div class="flex flex-wrap gap-1.5">${plan.punchableEquippedItems.slice(0, 4).map((p) => `<button type="button" data-v44-altar-punch-for-gem="${escHtmlV41(p.itemUid)}" class="px-2.5 py-1 ruin-btn-ember text-[11px] font-semibold pd-touch-chip">为 ${escHtmlV41(p.slotLabelZh)}【${escHtmlV41(p.itemLabelZh)}】开启镶孔 →</button>`).join('')}</div>
+            </div>`
+          : `<div class="text-amber-200">当前在身装备暂无可用空孔，也未检测到足够库存的对应宝石（建议先在「宝石符文合成」整理或去行囊筛选抗性装备）。</div>`;
+      gemPrepBanner.classList.remove('hidden');
+      gemPrepBanner.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sky-200">💎 战败整备 · 补充${escHtmlV41(elZh)}${plan.element === 'phys' ? '护甲防线' : '抗性'}（当前 ${plan.status.effectivePct}% / ${plan.status.capPct}%）</div>
+            <div class="text-[11px] text-[#cbb894]">推荐宝石：<strong>${escHtmlV41(plan.recommendedGemLabelZh)}</strong>（当前库存 ×${plan.recommendedGemOwnedCount}） · 选定下方装备与宝石后点击「执行祭坛锻造」即可完成镶嵌</div>
+          </div>
+          <button type="button" data-v44-close-altar-gem-prep="1" class="px-2.5 py-1 ruin-btn text-[11px] pd-touch-chip">退出宝石整备</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${optsHtml}</div>
+      `;
+    } else {
+      gemPrepBanner.classList.add('hidden');
+      gemPrepBanner.innerHTML = '';
+    }
+  }
+
+  // UI-07: Runeword Recipe Continuous Crafting Mode Banner
+  const rwModeBanner = document.getElementById('v44AltarRunewordModeBanner');
+  if (rwModeBanner) {
+    const rwProgress = mode === 'W05_RUNE' && selectedItem
+      ? evaluateActiveRunewordProgressV44({
+          session: sess,
+          item: selectedItem,
+          targetRunewordId: _wsActiveRunewordId || null,
+          catalog: FORMAL_CATALOG_V41,
+        })
+      : null;
+    if (rwProgress) {
+      _wsActiveRunewordId = rwProgress.runeword.runewordId;
+      const curRuneSel = (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null)?.value || '';
+      const wrongOrder = Boolean(rwProgress.nextRuneId && curRuneSel && curRuneSel !== rwProgress.nextRuneId);
+      const rwGoalId = `runeword:${rwProgress.runeword.runewordId}`;
+      const rwPinned = isGoalPinnedV44(rwGoalId);
+      const stepHtml = rwProgress.steps.map((st) => {
+        const cls = st.state === 'socketed'
+          ? 'bg-emerald-950/85 border-emerald-400 text-emerald-200 font-bold'
+          : st.state === 'next'
+            ? 'bg-amber-900/90 border-amber-400 text-amber-100 font-bold'
+            : 'bg-stone-900 border-stone-700 text-stone-400';
+        const icon = st.state === 'socketed' ? '✓' : st.state === 'next' ? '▶' : '○';
+        return `<span class="px-2 py-0.5 rounded border text-[11px] mono-num ${cls}">${icon} ${st.runeId}${st.state === 'socketed' ? '(已嵌)' : `(×${st.ownedCount})`}</span>`;
+      }).join('<span class="text-stone-500 mx-0.5">→</span>');
+      rwModeBanner.classList.remove('hidden');
+      rwModeBanner.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-amber-200">📜 正在制作：符文之语【${escHtmlV41(rwProgress.runeword.label)}】 · 进度 ${rwProgress.filledCount} / ${rwProgress.totalSockets}</div>
+            <div class="text-[11px] text-[#cbb894]">底材：${escHtmlV41(rwProgress.baseLabelZh)} · 下一枚：<strong>${escHtmlV41(rwProgress.nextRuneId ?? '已完成')}</strong>（库存 ×${rwProgress.nextRuneOwnedCount}）</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-v44-pin-rw-goal="${escHtmlV41(rwProgress.runeword.runewordId)}" data-v44-pin-rw-label="${escHtmlV41(rwProgress.runeword.label)}" class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200 pd-touch-chip">${rwPinned ? '📌 已追踪' : '📌 追踪符语'}</button>
+            <button type="button" data-v44-exit-rw-mode="1" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">退出配方模式</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1">${stepHtml}</div>
+        ${wrongOrder && rwProgress.nextRuneId ? `<div data-v44-rw-order-warn="1" class="px-2 py-1 rounded bg-rose-950/80 border border-rose-500/80 text-rose-200 font-semibold flex flex-wrap items-center justify-between gap-2">
+          <span>⚠ 符文顺序警告：下一枚应为 ${escHtmlV41(rwProgress.nextRuneId)}，当前选中的 ${escHtmlV41(curRuneSel)} 将破坏【${escHtmlV41(rwProgress.runeword.label)}】序列！</span>
+          <button type="button" data-v41-pick-rune="${escHtmlV41(rwProgress.nextRuneId)}" class="px-2 py-0.5 ruin-btn-ember text-[11px] font-bold">切回 ${escHtmlV41(rwProgress.nextRuneId)}</button>
+        </div>` : ''}
+        ${rwProgress.nextRuneId && rwProgress.nextRuneOwnedCount === 0 ? `<div class="text-[11px] text-amber-300">⚠ 当前缺少 ${escHtmlV41(rwProgress.nextRuneId)}，可在「宝石符文合成」页将低阶符文升阶获取，或点击上方「📌 追踪符语」持续关注掉落。</div>` : ''}
+      `;
+    } else {
+      rwModeBanner.classList.add('hidden');
+      rwModeBanner.innerHTML = '';
+    }
   }
 
   renderDynamicSubBench(v41, selectedItem, mode);
@@ -689,7 +925,77 @@ export function bindV41MainWorkshopEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = '';
-              resetAllWorkshopRiskConfirmationsDom();
+        _wsActiveRunewordId = '';
+        resetAllWorkshopRiskConfirmationsDom();
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      if (target.closest('[data-v44-close-altar-gem-prep]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsDefeatGemElement = null;
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const pickGemOpt = target.closest('[data-v44-altar-pick-gem-opt]') as HTMLElement | null;
+      if (pickGemOpt) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = pickGemOpt.getAttribute('data-v44-altar-pick-gem-opt') || '';
+        const gid = pickGemOpt.getAttribute('data-v44-altar-pick-gem-id') || '';
+        Game.workshopTab = 'runeword';
+        const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+        const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+        if (targetSel) targetSel.value = uid;
+        if (craftSel) craftSel.value = 'W05_GEM';
+        resetAllWorkshopRiskConfirmationsDom();
+        renderV41MainWorkshopBench(v41);
+        const gemSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
+        if (gemSel && gid) gemSel.value = gid;
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      const punchForGem = target.closest('[data-v44-altar-punch-for-gem]') as HTMLElement | null;
+      if (punchForGem) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = punchForGem.getAttribute('data-v44-altar-punch-for-gem') || '';
+        _wsTargetSockets = 1;
+        Game.workshopTab = 'cube_socket';
+        const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
+        const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+        if (targetSel) targetSel.value = uid;
+        if (craftSel) craftSel.value = 'W04';
+        resetAllWorkshopRiskConfirmationsDom();
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      if (target.closest('[data-v44-exit-rw-mode]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsActiveRunewordId = '';
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const selRwRecipe = target.closest('[data-v44-select-rw-recipe]') as HTMLElement | null;
+      if (selRwRecipe) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsActiveRunewordId = selRwRecipe.getAttribute('data-v44-select-rw-recipe') || '';
+        const nextR = selRwRecipe.getAttribute('data-v44-select-rw-next') || '';
+        renderV41MainWorkshopBench(v41);
+        const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+        if (runeSel && nextR) runeSel.value = nextR;
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      const pinRwBtn = target.closest('[data-v44-pin-rw-goal]') as HTMLElement | null;
+      if (pinRwBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const rwId = pinRwBtn.getAttribute('data-v44-pin-rw-goal') || '';
+        const rwLbl = pinRwBtn.getAttribute('data-v44-pin-rw-label') || rwId;
+        if (rwId) togglePinGoalV44({ id: `runeword:${rwId}`, kind: 'runeword', runewordId: rwId, labelZh: rwLbl });
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -699,16 +1005,19 @@ export function bindV41MainWorkshopEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = loadRwBtn.getAttribute('data-v44-load-rw-base') || '';
         const rid = loadRwBtn.getAttribute('data-v44-load-rw-rune') || 'R01';
+        const rwId = loadRwBtn.getAttribute('data-v44-load-rw-id') || '';
+        _wsActiveRunewordId = rwId;
+        _wsDefeatGemElement = null;
         Game.workshopTab = 'runeword';
         const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = uid;
         if (craftSel) craftSel.value = 'W05_RUNE';
-              resetAllWorkshopRiskConfirmationsDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
         if (runeSel) runeSel.value = rid;
-        renderV41QuotePreviewDom(v41);
+        renderV41MainWorkshopBench(v41);
         return;
       }
 
@@ -716,13 +1025,15 @@ export function bindV41MainWorkshopEvents(): void {
       if (punchRwBtn) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = punchRwBtn.getAttribute('data-v44-punch-rw-base') || '';
+        const rwId = punchRwBtn.getAttribute('data-v44-load-rw-id') || '';
+        _wsActiveRunewordId = rwId;
         _wsTargetSockets = Math.max(1, Math.min(4, Number(punchRwBtn.getAttribute('data-v44-punch-sockets')) || 2));
         Game.workshopTab = 'cube_socket';
         const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
         const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
         if (targetSel) targetSel.value = uid;
         if (craftSel) craftSel.value = 'W04';
-              resetAllWorkshopRiskConfirmationsDom();
+        resetAllWorkshopRiskConfirmationsDom();
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -940,6 +1251,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (res.ok && selectedUidBefore && intent.kind === 'workshop_craft_v41') {
           const afterItem = collectAllCraftableItems(v41).find((x) => x.uid === selectedUidBefore)?.it ?? null;
           if (afterItem && afterItem.activeRunewordId && afterItem.activeRunewordId !== prevItem?.activeRunewordId) {
+            _wsActiveRunewordId = '';
             const rw = ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === afterItem.activeRunewordId);
             HoradricCeremonyUI.triggerForgeCeremony?.({
               kind: 'runeword',
@@ -948,6 +1260,15 @@ export function bindV41MainWorkshopEvents(): void {
               runes: [...(rw?.sequence ?? [])],
               itemUid: afterItem.itemUid,
             });
+          } else if (afterItem && intent.craft.craftId === 'W05' && _wsActiveRunewordId) {
+            const nextProg = evaluateActiveRunewordProgressV44({
+              session: v41.getSession(),
+              item: afterItem,
+              targetRunewordId: _wsActiveRunewordId,
+              catalog: FORMAL_CATALOG_V41,
+            });
+            const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+            if (runeSel && nextProg?.nextRuneId) runeSel.value = nextProg.nextRuneId;
           } else if (afterItem && intent.craft.craftId === 'W03') {
             HoradricCeremonyUI.triggerForgeCeremony?.({
               kind: 'fused',
@@ -996,7 +1317,11 @@ export function bindV41MainWorkshopEvents(): void {
         t.id === 'chkV44WsConfirmIrreversibleRisk'
       ) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        renderV41QuotePreviewDom(v41);
+        if (t.id === 'selV41WsRuneOrJewelParam' && _wsActiveRunewordId) {
+          renderV41MainWorkshopBench(v41);
+        } else {
+          renderV41QuotePreviewDom(v41);
+        }
       } else if (t.id === 'selAltarBatchGemColor') {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         _wsBatchGemColor = ((t as HTMLSelectElement).value || 'all') as 'all' | GemColorV41;

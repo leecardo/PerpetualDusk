@@ -39,4 +39,5 @@ export * from './intentPlannerV41.js';
 export * from './sessionV41.js';
 export * from './equipmentEvaluationV41.js';
 export * from './inventoryTiersV44.js';
+export * from './defeatPrepEvaluationV44.js';
 export * from './overflowCapWarningsV43.js';

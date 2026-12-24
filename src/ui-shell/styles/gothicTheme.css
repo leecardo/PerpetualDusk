@@ -717,12 +717,56 @@ input:focus-visible {
   }
 }
 
+/* UI-08 跨页定位短暂高亮提示 & UI-17 不可逆操作分隔 */
+[data-v44-focus-pulse="1"] {
+  box-shadow: 0 0 0 2px rgba(234, 185, 73, 0.72);
+}
+
+.pd-danger-zone-sep {
+  padding-left: 0.5rem;
+  border-left: 1px solid rgba(207, 104, 96, 0.45);
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .pd-touch-target,
+  .ruin-btn {
+    min-height: 40px;
+  }
+
+  .ruin-btn-ember,
+  .pd-touch-primary {
+    min-height: 44px;
+    font-size: max(12px, 0.78rem);
+  }
+
+  .pd-touch-chip,
+  .inv-flt-btn,
+  [data-v41-decision],
+  [data-v44-rw-filter] {
+    min-height: 36px;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    font-size: max(12px, 0.75rem);
+  }
+
+  .pd-danger-zone-sep {
+    padding-left: 0;
+    padding-top: 0.35rem;
+    border-left: none;
+    border-top: 1px dashed rgba(207, 104, 96, 0.45);
+  }
+}
+
 @media (max-width: 767px) {
   .pd-inv-scroll-list {
     max-height: calc(100dvh - 332px);
   }
   .pd-touch-target {
     min-height: 42px;
+  }
+  .ruin-btn-ember,
+  .pd-touch-primary {
+    min-height: 46px;
   }
 }
 

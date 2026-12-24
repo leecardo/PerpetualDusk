@@ -173,11 +173,49 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
                 : d.severity === 'warn'
                   ? 'border-amber-600/70 bg-amber-950/30 text-amber-100'
                   : 'border-[#3E3325] bg-[#14110D] text-[#D8C7AB]';
-              const quickBtn = d.quickAllocAttr && params.unspentStatPoints > 0
-                ? `<button type="button" data-v44-fill-attr="${d.quickAllocAttr.attr}" data-v44-fill-need="${d.quickAllocAttr.missingPoints}" class="mt-1 px-2.5 py-1 ruin-btn-ember text-xs font-semibold">加至目标 +${Math.min(params.unspentStatPoints, d.quickAllocAttr.missingPoints)} ${d.quickAllocAttr.attr === 'str' ? '力量' : '敏捷'}</button>`
-                : d.id === 'live_resource_starvation'
-                  ? `<button type="button" data-char-nav-jump="tactics" class="mt-1 px-2.5 py-1 ruin-btn text-xs text-[#D6AC61] font-semibold">查看就绪决策点统计 →</button>`
-                  : '';
+              const actionBtns: string[] = [];
+              if (d.quickAllocAttr && params.unspentStatPoints > 0) {
+                actionBtns.push(
+                  `<button type="button" data-v44-fill-attr="${d.quickAllocAttr.attr}" data-v44-fill-need="${d.quickAllocAttr.missingPoints}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">加至目标 +${Math.min(params.unspentStatPoints, d.quickAllocAttr.missingPoints)} ${d.quickAllocAttr.attr === 'str' ? '力量' : '敏捷'}</button>`,
+                );
+              }
+              if (d.id === 'res_cap_deficit') {
+                const worstEl = d.worstResistElement ?? 'fire';
+                actionBtns.push(
+                  `<button type="button" data-v44-diag-act="res_prep" data-v44-diag-el="${esc(worstEl)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">🛡 去行囊补抗装备 →</button>`,
+                  `<button type="button" data-v44-diag-act="res_gem" data-v44-diag-el="${esc(worstEl)}" class="px-2.5 py-1 ruin-btn text-xs text-sky-200 pd-touch-chip">💎 去祭坛镶嵌抗性宝石 →</button>`,
+                );
+              } else if (d.id === 'equip_attr_deficit') {
+                actionBtns.push(
+                  `<button type="button" data-v44-diag-act="inv_wearable" class="px-2.5 py-1 ruin-btn text-xs text-[#D6AC61] pd-touch-chip">查看可穿戴替换装 →</button>`,
+                );
+              } else if (d.id === 'speed_track_breakpoint') {
+                actionBtns.push(
+                  `<button type="button" data-v44-diag-act="inv_hunt_speed" class="px-2.5 py-1 ruin-btn text-xs text-sky-200 pd-touch-chip">寻猎速度词缀装备 →</button>`,
+                );
+              } else if (d.id === 'special_carrier_lag') {
+                actionBtns.push(
+                  `<button type="button" data-v44-diag-act="altar_upgrade" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">去祭坛升级底材 →</button>`,
+                  `<button type="button" data-v44-diag-act="inv_wearable" class="px-2.5 py-1 ruin-btn text-xs pd-touch-chip">去行囊选载体装备 →</button>`,
+                );
+              } else if (d.id === 'skill_level_overflow') {
+                actionBtns.push(
+                  `<button type="button" data-v44-diag-act="skills_primary" class="px-2.5 py-1 ruin-btn text-xs text-[#D6AC61] pd-touch-chip">调整主专精配点 →</button>`,
+                );
+              } else if (d.id === 'secondary_idle_or_keystone_gap' || d.id === 'stage3_transmute_mismatch_or_overflow') {
+                actionBtns.push(
+                  `<button type="button" data-v44-diag-act="skills_secondary" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">前往副专精配置 →</button>`,
+                );
+              } else if (d.id === 'live_resource_starvation') {
+                actionBtns.push(
+                  `<button type="button" data-char-nav-jump="tactics" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">查看就绪决策点统计 →</button>`,
+                  `<button type="button" data-v44-diag-act="inv_hunt_mana" class="px-2.5 py-1 ruin-btn text-xs text-sky-200 pd-touch-chip">寻猎回蓝/续航装备 →</button>`,
+                  `<button type="button" data-v44-diag-act="skills_secondary" class="px-2.5 py-1 ruin-btn text-xs text-[#D6AC61] pd-touch-chip">查看副系续航联动 →</button>`,
+                );
+              }
+              const quickBtn = actionBtns.length > 0
+                ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${actionBtns.join('')}</div>`
+                : '';
               return `<div data-v44-diag-id="${esc(d.id)}" class="p-2.5 border ${tone} space-y-0.5">
                 <div class="font-bold text-xs">${esc(d.titleZh)}</div>
                 <div class="text-xs opacity-95 leading-snug">${esc(d.detailZh)}</div>

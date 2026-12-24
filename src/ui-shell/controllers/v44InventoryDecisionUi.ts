@@ -4,9 +4,13 @@
  */
 
 import {
+  createInventoryL1ContextV44,
   evaluateBatchCombineGemsV44,
   evaluateBatchCombineRunesV44,
+  evaluateInventoryItemL1V44,
+  evaluateInventoryItemL2V44,
   evaluateInventoryItemL3V44,
+  evaluatePostRunLootTriageV44,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
   GEM_COLOR_LABELS_ZH_V44,
@@ -17,6 +21,7 @@ import {
   type EquipmentInstanceV41,
   type GemBatchCombineModeV44,
   type GemColorV41,
+  type HeroEquipSlotV41,
   type HonestComparisonReportV44,
   type InventoryItemL1StaticV44,
   type InventoryItemL2TriageV44,
@@ -27,7 +32,10 @@ import {
 } from '../../core-sim';
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { showToast } from './hudAndViewsController';
-import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
+import { executeSmartHeroEquipV41, translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
+import { openV41BatchSalvagePreviewModal } from './v41InventoryP2Overlays';
+import { escHtmlV41, rarityTextClassV41, renderFullItemTooltipHtmlV41 } from './v41ItemFormatterZh';
+import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 
 export function renderRoleTagBadgesHtmlV44(
   l1: InventoryItemL1StaticV44,
@@ -70,11 +78,12 @@ export function renderPostRunLootTriageBarHtmlV44(
   if (triage.totalItems === 0) return '';
   const worthActive = activeDecisionFilter === 'worth_compare';
   const salvCnt = triage.safeSalvageCandidates.length;
+  const reviewCnt = triage.worthCompareUids.length;
   return `<div class="flex flex-wrap items-center justify-between gap-2">
     <div class="flex flex-wrap items-center gap-1.5 text-xs">
-      <span class="font-bold text-amber-200">${isStash ? '仓库分类筛查：' : '收获分类整理：'}</span>
-      <button type="button" data-v41-decision="${worthActive ? 'all' : 'worth_compare'}" class="px-2 py-0.5 rounded border text-xs font-semibold ${worthActive ? 'bg-emerald-900/80 border-emerald-400 text-emerald-100' : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-200 hover:border-emerald-400'}">
-        ✦ 值得比较 ${triage.worthCompareUids.length} 件
+      <span class="font-bold text-amber-200">${isStash ? '仓库分类筛查：' : '本次收获整理：'}</span>
+      <button type="button" data-v41-decision="${worthActive ? 'all' : 'worth_compare'}" class="px-2 py-0.5 rounded border text-xs font-semibold pd-touch-chip ${worthActive ? 'bg-emerald-900/80 border-emerald-400 text-emerald-100' : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-200 hover:border-emerald-400'}">
+        ✦ 值得比较 ${reviewCnt} 件
       </button>
       <span class="px-2 py-0.5 rounded bg-stone-900/90 border border-amber-700/45 text-amber-100 text-xs" title="自动保护：🔒锁定、含镶嵌物、★T0太古、+技能、符语底材、首次圣杯、暗金/套装/特绿/符语/手工橙装及高阶4词亮金">
         🛡 圣杯/底材/锁保保留 ${triage.keepProtectedUids.length} 件
@@ -83,14 +92,263 @@ export function renderPostRunLootTriageBarHtmlV44(
         ♻ 可安全分解过渡装 ${salvCnt} 件${salvCnt > 0 ? ` (+${triage.safeSalvageGold}G / +${triage.safeSalvageDust}尘)` : ''}
       </span>
     </div>
-    ${
-      salvCnt > 0
-        ? `<button id="${isStash ? 'btnV44StashTriageSalvage' : 'btnV44BagTriageSalvage'}" type="button" data-v44-triage-salvage="1" class="px-2.5 py-1 ruin-btn text-xs text-rose-200 font-semibold">
-             ♻ 预览清理过渡装 (${salvCnt})
-           </button>`
-        : ''
-    }
+    <div class="flex flex-wrap items-center gap-1.5">
+      ${
+        reviewCnt > 0 || salvCnt > 0
+          ? `<button id="${isStash ? 'btnV44StartStashTriageFlow' : 'btnV44StartBagTriageFlow'}" type="button" data-v44-start-harvest-triage="1" class="px-2.5 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">
+               ▶ 开始连续整理${reviewCnt > 0 ? ` (${reviewCnt})` : ''}
+             </button>`
+          : ''
+      }
+      ${
+        salvCnt > 0
+          ? `<button id="${isStash ? 'btnV44StashTriageSalvage' : 'btnV44BagTriageSalvage'}" type="button" data-v44-triage-salvage="1" class="px-2.5 py-1 ruin-btn text-xs text-rose-200 font-semibold pd-touch-chip">
+               ♻ 预览清理过渡装 (${salvCnt})
+             </button>`
+          : ''
+      }
+    </div>
   </div>`;
+}
+
+interface HarvestTriageSessionV44 {
+  readonly isStash: boolean;
+  readonly queueUids: string[];
+  cursor: number;
+  readonly markedSalvageUids: Set<string>;
+  readonly keptCount: { equipped: number; locked: number; stashed: number; skipped: number };
+  readonly onUpdated: () => void;
+}
+
+let _activeHarvestTriageV44: HarvestTriageSessionV44 | null = null;
+
+function closeHarvestTriageModalV44(): void {
+  _activeHarvestTriageV44 = null;
+  const root = document.getElementById('v44ActionModalRoot');
+  if (root && root.getAttribute('data-v44-modal-kind') === 'harvest_triage') {
+    root.classList.add('hidden');
+    root.innerHTML = '';
+    root.removeAttribute('data-v44-modal-kind');
+  }
+}
+
+function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {
+  const root = document.getElementById('v44ActionModalRoot');
+  const st = _activeHarvestTriageV44;
+  if (!root || !st) return;
+  const sess = v41.getSession();
+  const containerList = st.isStash ? (sess.stash ?? []) : sess.inventory;
+  const byUid = new Map(containerList.map((it) => [it.itemUid, it]));
+  const l1Ctx = createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
+  const triage = evaluatePostRunLootTriageV44(containerList, l1Ctx);
+
+  while (st.cursor < st.queueUids.length && !byUid.has(st.queueUids[st.cursor])) {
+    st.cursor += 1;
+  }
+
+  root.setAttribute('data-v44-modal-kind', 'harvest_triage');
+  root.classList.remove('hidden');
+
+  if (st.cursor >= st.queueUids.length) {
+    const markedItems = [...st.markedSalvageUids].map((u) => byUid.get(u)).filter((x): x is EquipmentInstanceV41 => Boolean(x));
+    const safeMap = new Map<string, EquipmentInstanceV41>();
+    for (const it of triage.safeSalvageCandidates) safeMap.set(it.itemUid, it);
+    for (const it of markedItems) safeMap.set(it.itemUid, it);
+    const totalSalvageList = Array.from(safeMap.values());
+    root.innerHTML = `
+      <div id="v44HarvestTriageDialog" role="dialog" aria-modal="true" aria-label="本次收获连续整理完成" class="w-full max-w-xl p-4 rounded-xl bg-[#16120E] border-2 border-amber-500/85 shadow-2xl space-y-3 text-xs text-[#E8D8BC]">
+        <div class="flex items-center justify-between gap-2 border-b border-[#3A2F22] pb-2">
+          <span class="gothic-title text-sm font-bold text-amber-200">✦ 本次收获整理完成</span>
+          <button type="button" data-v44-triage-act="close" class="px-2.5 py-1 ruin-btn text-xs pd-touch-chip">完成并关闭</button>
+        </div>
+        <div class="p-3 rounded bg-[#100D0A] border border-[#33291E] grid grid-cols-2 sm:grid-cols-4 gap-2 text-center mono-num">
+          <div><div class="text-emerald-300 font-bold text-sm">${st.keptCount.equipped}</div><div class="text-[11px] text-[#A89880]">已穿戴</div></div>
+          <div><div class="text-amber-200 font-bold text-sm">${st.keptCount.locked}</div><div class="text-[11px] text-[#A89880]">已锁定保留</div></div>
+          <div><div class="text-sky-200 font-bold text-sm">${st.keptCount.stashed}</div><div class="text-[11px] text-[#A89880]">已存仓</div></div>
+          <div><div class="text-rose-300 font-bold text-sm">${st.markedSalvageUids.size}</div><div class="text-[11px] text-[#A89880]">标记待拆</div></div>
+        </div>
+        <div class="text-[#cbb894]">
+          合计待清理装备 <strong>${totalSalvageList.length}</strong> 件（含主动标记 ${st.markedSalvageUids.size} 件 + 可安全分解过渡装 ${triage.safeSalvageCandidates.length} 件）。
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#332B21]">
+          <button type="button" data-v44-triage-act="close" class="px-3 py-1.5 ruin-btn text-xs pd-touch-target">保留全部并关闭</button>
+          ${totalSalvageList.length > 0 ? `<button id="btnV44TriageConfirmSalvage" type="button" data-v44-triage-act="open_salvage_preview" class="px-3.5 py-1.5 ruin-btn-ember text-xs font-bold pd-touch-target">♻ 预览并批量拆解 (${totalSalvageList.length} 件)</button>` : ''}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const item = byUid.get(st.queueUids[st.cursor])!;
+  const l1 = evaluateInventoryItemL1V44(item, l1Ctx);
+  const l2 = evaluateInventoryItemL2V44(item, l1, l1Ctx);
+  const base = FORMAL_CATALOG_V41.getBaseById(item.baseId);
+  const targetSlot = (l1.primaryHeroSlot ?? base?.allowedHeroSlots[0] ?? null) as HeroEquipSlotV41 | null;
+  const compareHtml = renderHonestL3ComparisonSectionHtmlV44({
+    v41,
+    item,
+    capBadgesHtml: '',
+    detailRowsHtml: `<div class="text-[11px] text-[#cbb894]">${escHtmlV41(l2.reasonsZh.join(' · ') || '基础属性对比')}</div>`,
+  });
+  const tooltipHtml = renderFullItemTooltipHtmlV41(item, v41.getCompiledLoadout().activeSetCounts, getItemWearDiagnosticV41(v41, item));
+  const categoryBadge = l1.isFirstGrail
+    ? '★ 新圣杯收集'
+    : l1.isRunewordBase
+      ? '⚒ 优质符语底材'
+      : '✦ 值得比较';
+
+  root.innerHTML = `
+    <div id="v44HarvestTriageDialog" role="dialog" aria-modal="true" aria-label="本次收获连续整理" class="w-full max-w-2xl max-h-[90dvh] flex flex-col p-4 rounded-xl bg-[#16120E] border-2 border-amber-500/85 shadow-2xl space-y-3 text-xs text-[#E8D8BC]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3A2F22] pb-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="gothic-title text-sm font-bold text-amber-200">${escHtmlV41(categoryBadge)} · ${st.cursor + 1} / ${st.queueUids.length}</span>
+          <span class="text-[11px] mono-num text-[#B8A78C]">已标记待拆 ${st.markedSalvageUids.size} 件</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-v44-triage-act="finish_now" class="px-2.5 py-1 ruin-btn text-[11px] text-amber-200 pd-touch-chip">进入拆解汇总 →</button>
+          <button type="button" data-v44-triage-act="close" class="px-2.5 py-1 ruin-btn text-[11px] pd-touch-chip">退出整理</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-y-auto pr-1 space-y-2">
+        <div class="p-3 rounded-lg bg-[#100D0A] border border-[#3A2F22]">${tooltipHtml}</div>
+        ${compareHtml}
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#3A2F22] shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${targetSlot && l1.staticWearable ? `<button id="btnV44TriageEquip" type="button" data-v44-triage-act="equip" data-v44-triage-slot="${escHtmlV41(targetSlot)}" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold pd-touch-target">⚔ 穿戴至${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[targetSlot])}</button>` : ''}
+          <button id="btnV44TriageLock" type="button" data-v44-triage-act="lock_keep" class="px-3 py-1.5 ruin-btn text-xs text-amber-200 font-semibold pd-touch-target">🔒 锁定保留</button>
+          ${!st.isStash ? `<button id="btnV44TriageStash" type="button" data-v44-triage-act="deposit" class="px-3 py-1.5 ruin-btn text-xs text-sky-200 font-semibold pd-touch-target">📦 存入仓库</button>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 pd-danger-zone-sep">
+          <button id="btnV44TriageMarkSalvage" type="button" data-v44-triage-act="mark_salvage" class="px-3 py-1.5 ruin-btn text-xs text-rose-200 border-rose-700/60 pd-touch-target">♻ 标记拆解</button>
+          <button id="btnV44TriageNext" type="button" data-v44-triage-act="next" class="px-3 py-1.5 ruin-btn text-xs pd-touch-target">下一件 →</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function openHarvestContinuousTriageModalV44(params: {
+  readonly v41: V41LiveSession;
+  readonly isStash: boolean;
+  readonly onUpdated: () => void;
+}): void {
+  const sess = params.v41.getSession();
+  const sourceList = params.isStash ? (sess.stash ?? []) : sess.inventory;
+  const l1Ctx = createInventoryL1ContextV44(sess, params.v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
+  const triage = evaluatePostRunLootTriageV44(sourceList, l1Ctx);
+  const queueSet = new Set<string>();
+  const ordered: string[] = [];
+  const push = (uid: string) => {
+    if (!queueSet.has(uid)) {
+      queueSet.add(uid);
+      ordered.push(uid);
+    }
+  };
+  for (const it of sourceList) {
+    const l1 = evaluateInventoryItemL1V44(it, l1Ctx);
+    if (l1.isFirstGrail) push(it.itemUid);
+  }
+  for (const uid of triage.worthCompareUids) push(uid);
+  for (const it of sourceList) {
+    const l1 = evaluateInventoryItemL1V44(it, l1Ctx);
+    if (l1.isRunewordBase) push(it.itemUid);
+  }
+
+  _activeHarvestTriageV44 = {
+    isStash: params.isStash,
+    queueUids: ordered,
+    cursor: 0,
+    markedSalvageUids: new Set<string>(),
+    keptCount: { equipped: 0, locked: 0, stashed: 0, skipped: 0 },
+    onUpdated: params.onUpdated,
+  };
+
+  const root = document.getElementById('v44ActionModalRoot');
+  if (root && !(root as any)._v44HarvestTriageBound) {
+    (root as any)._v44HarvestTriageBound = true;
+    root.addEventListener('click', async (ev) => {
+      if (root.getAttribute('data-v44-modal-kind') !== 'harvest_triage' || !_activeHarvestTriageV44) return;
+      const btn = (ev.target as HTMLElement | null)?.closest('[data-v44-triage-act]') as HTMLElement | null;
+      if (!btn) return;
+      const act = btn.getAttribute('data-v44-triage-act');
+      const liveV41 = (globalThis as any).PerpetualDuskV41?.session as V41LiveSession | undefined;
+      if (!liveV41) return;
+      const stNow = _activeHarvestTriageV44;
+      const curUid = stNow.queueUids[stNow.cursor] ?? '';
+
+      if (act === 'close') {
+        closeHarvestTriageModalV44();
+        stNow.onUpdated();
+        return;
+      }
+      if (act === 'finish_now') {
+        stNow.cursor = stNow.queueUids.length;
+        renderHarvestTriageModalDomV44(liveV41);
+        return;
+      }
+      if (act === 'open_salvage_preview') {
+        const curList = stNow.isStash ? (liveV41.getSession().stash ?? []) : liveV41.getSession().inventory;
+        const byU = new Map(curList.map((x) => [x.itemUid, x]));
+        const ctxNow = createInventoryL1ContextV44(liveV41.getSession(), liveV41.getCompiledLoadout(), FORMAL_CATALOG_V41);
+        const triNow = evaluatePostRunLootTriageV44(curList, ctxNow);
+        const map = new Map<string, EquipmentInstanceV41>();
+        for (const it of triNow.safeSalvageCandidates) map.set(it.itemUid, it);
+        for (const uid of stNow.markedSalvageUids) {
+          const found = byU.get(uid);
+          if (found && !found.locked) map.set(uid, found);
+        }
+        const onUp = stNow.onUpdated;
+        closeHarvestTriageModalV44();
+        openV41BatchSalvagePreviewModal({
+          v41: liveV41,
+          titleZh: `收获整理批量拆解确认 (${map.size} 件)`,
+          candidates: Array.from(map.values()),
+          onCommitted: onUp,
+        });
+        return;
+      }
+
+      if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+      if (act === 'equip' && curUid) {
+        const slot = (btn.getAttribute('data-v44-triage-slot') || 'mainHand') as HeroEquipSlotV41;
+        const ok = await executeSmartHeroEquipV41(liveV41, curUid, slot);
+        if (ok) {
+          stNow.keptCount.equipped += 1;
+          stNow.cursor += 1;
+          stNow.onUpdated();
+        }
+      } else if (act === 'lock_keep' && curUid) {
+        const curList = stNow.isStash ? (liveV41.getSession().stash ?? []) : liveV41.getSession().inventory;
+        const it = curList.find((x) => x.itemUid === curUid);
+        if (it && !it.locked) {
+          const r = await liveV41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: liveV41.getSession().rev, itemUid: curUid });
+          if (!r.ok) showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
+        }
+        stNow.keptCount.locked += 1;
+        stNow.cursor += 1;
+        stNow.onUpdated();
+      } else if (act === 'deposit' && curUid) {
+        const r = await liveV41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: liveV41.getSession().rev, itemUids: [curUid] });
+        if (r.ok) {
+          stNow.keptCount.stashed += 1;
+          stNow.cursor += 1;
+          stNow.onUpdated();
+        } else {
+          showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
+        }
+      } else if (act === 'mark_salvage' && curUid) {
+        stNow.markedSalvageUids.add(curUid);
+        stNow.cursor += 1;
+      } else if (act === 'next') {
+        stNow.keptCount.skipped += 1;
+        stNow.cursor += 1;
+      }
+      renderHarvestTriageModalDomV44(liveV41);
+    });
+  }
+
+  renderHarvestTriageModalDomV44(params.v41);
 }
 
 function formatSignedPctV44(val: number): string {
@@ -265,7 +523,7 @@ export function renderGemBatchCombineToolbarHtmlV44(
       </button>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-800/80">
-      <span class="text-[11px] text-[#a89880]">后期冲刺手工橙装(W03)或底材晋升(W08)急需完美宝石时：</span>
+      <span class="text-[11px] text-[#a89880]">后期制作手工橙装或升级装备底材急需完美宝石时：</span>
       <div class="flex flex-wrap items-center gap-1.5">
         <select
           id="${selColorId}"

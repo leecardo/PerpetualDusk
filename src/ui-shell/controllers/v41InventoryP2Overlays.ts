@@ -25,7 +25,7 @@ export interface V41HuntFilterState {
   actorFit: 'all' | 'hero' | 'merc';
   forgeState: 'all' | 'craftable_fp' | 'corrupted' | 'natural_t0';
   socketFilter: 'all' | '0' | '2' | '3' | '4';
-  statFocus: 'all' | 'pierce' | 'speed' | 'defense_life' | 'resist' | 'skills';
+  statFocus: 'all' | 'pierce' | 'speed' | 'defense_life' | 'resist' | 'skills' | 'resource';
 }
 
 let _huntModalAction: ((ev: Event) => void) | null = null;
@@ -89,6 +89,7 @@ function itemMatchesStatFocus(it: EquipmentInstanceV41, focus: V41HuntFilterStat
     if (focus === 'defense_life' && (id.includes('life') || id.includes('armor') || id.includes('phys_dr') || id.includes('dodge'))) return true;
     if (focus === 'resist' && id.includes('res')) return true;
     if (focus === 'skills' && id.includes('skill')) return true;
+    if (focus === 'resource' && (id.includes('mana') || id.includes('leech') || id.includes('regen') || id.includes('ene') || id.includes('reserv'))) return true;
     const fam = ALL_64_AFFIX_FAMILIES_V41.find((x) => x.affixId === id);
     const lbl = fam?.label ?? '';
     if (focus === 'pierce' && (lbl.includes('穿透') || lbl.includes('转'))) return true;
@@ -96,6 +97,7 @@ function itemMatchesStatFocus(it: EquipmentInstanceV41, focus: V41HuntFilterStat
     if (focus === 'defense_life' && (lbl.includes('生命') || lbl.includes('护甲') || lbl.includes('减伤'))) return true;
     if (focus === 'resist' && lbl.includes('抗性')) return true;
     if (focus === 'skills' && lbl.includes('技能')) return true;
+    if (focus === 'resource' && (lbl.includes('魔力') || lbl.includes('法力') || lbl.includes('回复') || lbl.includes('吸取') || lbl.includes('保留'))) return true;
   }
   return false;
 }
@@ -173,6 +175,11 @@ export function renderV41MultiSelectBar(params: {
   readonly active: boolean;
   readonly selectedUids: ReadonlySet<string>;
   readonly visibleCount: number;
+  readonly pageCount?: number;
+  readonly lockedSelectedCount?: number;
+  readonly unlockedSelectedCount?: number;
+  readonly hiddenSelectedCount?: number;
+  readonly onlySelectedFilter?: boolean;
 }): void {
   const btn = document.getElementById('btnToggleInvMultiSelect');
   if (btn) {
@@ -189,18 +196,37 @@ export function renderV41MultiSelectBar(params: {
     return;
   }
   const selCnt = params.selectedUids.size;
+  const lockedCnt = params.lockedSelectedCount ?? 0;
+  const unlockedCnt = params.unlockedSelectedCount ?? Math.max(0, selCnt - lockedCnt);
+  const hiddenCnt = params.hiddenSelectedCount ?? 0;
+  const pageCnt = params.pageCount ?? params.visibleCount;
   const disAttr = selCnt === 0 ? 'disabled' : '';
+  const hiddenWarnHtml = hiddenCnt > 0
+    ? `<span class="px-1.5 py-0.5 rounded bg-amber-950/85 border border-amber-500/75 text-amber-200 font-semibold">⚠ 其中 ${hiddenCnt} 件不在当前筛选结果中</span>`
+    : '';
   bar.classList.remove('hidden');
   bar.innerHTML = `
-    <div class="flex flex-wrap items-center gap-1.5">
-      <span class="font-bold text-amber-200">已勾选 ${selCnt} / ${params.visibleCount} 件</span>
-      <button id="btnV41MultiSelectAllVisible" type="button" class="px-2 py-0.5 ruin-btn text-[11px]">全选当前列表</button>
-      <button id="btnV41MultiClearSelection" type="button" class="px-2 py-0.5 ruin-btn text-[11px]">清空勾选</button>
+    <div class="w-full flex flex-wrap items-center justify-between gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-bold text-amber-200">已选择 ${selCnt} 件 · 已锁 ${lockedCnt} 件 · 未锁 ${unlockedCnt} 件</span>
+        ${hiddenWarnHtml}
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnV41MultiSelectPage" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">选择本页 ${pageCnt} 件</button>
+        <button id="btnV41MultiSelectAllVisible" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">选择全部结果 ${params.visibleCount} 件</button>
+        ${selCnt > 0 ? `<button id="btnV41MultiToggleOnlySelected" type="button" class="px-2 py-0.5 ${params.onlySelectedFilter ? 'ruin-btn-ember' : 'ruin-btn'} text-[11px] pd-touch-chip">${params.onlySelectedFilter ? '查看全部结果' : '查看已选'}</button>` : ''}
+        <button id="btnV41MultiClearSelection" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">清空选择</button>
+      </div>
     </div>
-    <div class="flex flex-wrap items-center gap-1.5">
-      <button id="btnV41MultiToggleLock" type="button" ${disAttr} class="px-2 py-0.5 ruin-btn text-[11px] disabled:opacity-35">🔒 锁定/解锁</button>
-      <button id="btnV41MultiMoveContainer" type="button" ${disAttr} class="px-2 py-0.5 ruin-btn-ember text-[11px] font-semibold disabled:opacity-35">${params.isStash ? '📤 批量取回背包' : '📦 批量存入仓库'}</button>
-      <button id="btnV41MultiSalvagePreview" type="button" ${disAttr} class="px-2 py-0.5 ruin-btn text-[11px] text-rose-200 disabled:opacity-35">♻ 批量拆解预览</button>
+    <div class="w-full flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-amber-700/30">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnV41MultiLockAll" type="button" ${disAttr} class="px-2.5 py-1 ruin-btn text-[11px] text-amber-200 font-semibold disabled:opacity-35 pd-touch-chip">🔒 全部锁定</button>
+        <button id="btnV41MultiUnlockAll" type="button" ${disAttr} class="px-2.5 py-1 ruin-btn text-[11px] text-stone-200 disabled:opacity-35 pd-touch-chip">🔓 全部解锁</button>
+        <button id="btnV41MultiMoveContainer" type="button" ${disAttr} class="px-2.5 py-1 ruin-btn-ember text-[11px] font-semibold disabled:opacity-35 pd-touch-chip">${params.isStash ? '📤 批量取回背包' : '📦 批量存入仓库'}</button>
+      </div>
+      <div class="pd-danger-zone-sep flex items-center">
+        <button id="btnV41MultiSalvagePreview" type="button" ${disAttr} class="px-2.5 py-1 ruin-btn text-[11px] text-rose-200 border-rose-700/60 disabled:opacity-35 pd-touch-chip">♻ 批量拆解预览</button>
+      </div>
     </div>
   `;
 }

@@ -54,7 +54,21 @@ function collectDiscoveredAndOwnedCatalogIdsV44(
   return set;
 }
 
-function resolveBestDropWaypointForEntryV44(
+const DIFF_RANK_V44: Readonly<Record<'normal' | 'nightmare' | 'hell', number>> = {
+  normal: 0,
+  nightmare: 1,
+  hell: 2,
+};
+
+function normalizeHostDifficultyV44(hostSlot?: unknown): 'normal' | 'nightmare' | 'hell' | null {
+  const raw = (hostSlot as { difficulty?: string } | null | undefined)?.difficulty;
+  if (raw === 'hell' || raw === 'torment') return 'hell';
+  if (raw === 'nightmare') return 'nightmare';
+  if (raw === 'normal') return 'normal';
+  return null;
+}
+
+export function resolveBestDropWaypointForEntryV44(
   entry: UnifiedEndgameCatalogEntryV41,
   hostSlot?: unknown,
 ): {
@@ -66,22 +80,27 @@ function resolveBestDropWaypointForEntryV44(
   readonly unlockedNow: boolean;
   readonly unlockHintZh: string;
 } {
-  const recDiff: 'normal' | 'nightmare' | 'hell' =
+  const minRecDiff: 'normal' | 'nightmare' | 'hell' =
     entry.minDifficulty === 'hell' || entry.minDifficulty === 'torment'
       ? 'hell'
       : entry.minDifficulty === 'nightmare'
         ? 'nightmare'
         : 'normal';
+  const curDiff = normalizeHostDifficultyV44(hostSlot);
+  const preferCurDiff = curDiff !== null && DIFF_RANK_V44[curDiff] >= DIFF_RANK_V44[minRecDiff];
 
   if (entry.rarity === 'monster_infrequent') {
     const miSources = findWaypointSourcesByMiCatalogIdV42(entry.catalogId);
     if (miSources.length > 0) {
       const src = miSources[0];
-      const diffPick: 'normal' | 'nightmare' | 'hell' = src.eligibleByDifficulty[recDiff]
-        ? recDiff
-        : src.eligibleByDifficulty.nightmare
-          ? 'nightmare'
-          : 'hell';
+      const diffPick: 'normal' | 'nightmare' | 'hell' =
+        preferCurDiff && curDiff && src.eligibleByDifficulty[curDiff]
+          ? curDiff
+          : src.eligibleByDifficulty[minRecDiff]
+            ? minRecDiff
+            : src.eligibleByDifficulty.nightmare
+              ? 'nightmare'
+              : 'hell';
       const unlock = isWaypointUnlockedForSlotV42(hostSlot, src.waypointId, diffPick);
       return {
         waypointId: src.waypointId,
@@ -94,6 +113,8 @@ function resolveBestDropWaypointForEntryV44(
       };
     }
   }
+
+  const recDiff: 'normal' | 'nightmare' | 'hell' = preferCurDiff && curDiff ? curDiff : minRecDiff;
 
   const actMatch = /第\s*([1-5])\s*[幕章]/.exec(entry.acquisitionSource);
   const preferredAct = actMatch ? (Math.min(5, Math.max(1, Number(actMatch[1]))) as 1 | 2 | 3 | 4 | 5) : null;

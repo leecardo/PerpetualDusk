@@ -308,6 +308,12 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               <div className="text-[11px] mono-num text-[#A4937D]">在线 25 FPS 真实帧统计（剔除暂停与离线快推）</div>
             </div>
 
+            {/* V4.4 Wave 2 UI-16: 跨系统可折叠 3 目标追踪组件 */}
+            <div
+              id="v44PinnedGoalsWidget"
+              className="hidden p-2.5 bg-[#110E0B] border border-[#3B3022] space-y-1.5"
+            ></div>
+
             {/* 快速模式切换条与本层单条推进进度 */}
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div id="battleTrackModeBar" className="inline-flex border border-[#80623B] bg-[#0B0908] text-xs">

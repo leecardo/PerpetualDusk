@@ -114,6 +114,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
 
               {/* 随从契约、复活、自动高亮提示与 3 穿戴槽面板 */}
               <div id="invMercEquipSection" className="hidden space-y-2">
+                <div id="v44InvMercImmunityBanner" className="hidden p-2.5 rounded-lg bg-[#101C1B] border border-teal-500/75 text-xs space-y-1.5"></div>
                 <div id="invMercQuickSwitchBar" className="p-2 rounded-lg bg-[#12100d] border border-stone-800 space-y-2 text-[11px] mono-num"></div>
                 <div id="invMercHighlightHintBar" className="px-2.5 py-1.5 rounded-lg bg-teal-950/35 border border-teal-700/50 flex flex-wrap items-center justify-between gap-1.5 text-[11px] mono-num"></div>
                 <div id="equippedMercSlotsGrid" className="grid grid-cols-1 gap-1.5"></div>
@@ -325,6 +326,12 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                   </button>
                   </div>
                 </details>
+
+                {/* V4.4 Wave 1 UI-01: 战败/抗性整备模式横幅 */}
+                <div
+                  id="v44InvDefeatPrepBanner"
+                  className="hidden p-2.5 rounded-lg bg-[#1E1410] border border-amber-500/80 text-xs space-y-2"
+                ></div>
 
                 {/* V4.4-M03 刷宝收获分类整理条（值得比较 / 圣杯底材锁保保留 / 安全分解过渡装） */}
                 <div

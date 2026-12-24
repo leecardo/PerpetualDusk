@@ -327,3 +327,90 @@ export function evaluateAltarMaterialReadinessV44(session: V41SessionState): Alt
 
   return { gemKeep2Preview, gemFullG4Preview, readyRuneUpgrades };
 }
+
+export interface RunewordCraftingStepV44 {
+  readonly index: number;
+  readonly runeId: RuneIdV41;
+  readonly state: 'socketed' | 'next' | 'pending';
+  readonly ownedCount: number;
+}
+
+export interface ActiveRunewordProgressV44 {
+  readonly runeword: RunewordDefinitionV41;
+  readonly itemUid: string;
+  readonly baseLabelZh: string;
+  readonly filledCount: number;
+  readonly totalSockets: number;
+  readonly nextRuneId: RuneIdV41 | null;
+  readonly nextRuneOwnedCount: number;
+  readonly steps: readonly RunewordCraftingStepV44[];
+  readonly missingRunes: readonly MissingRuneRequirementV44[];
+}
+
+export function findCompatibleRunewordsForBaseV44(
+  item: EquipmentInstanceV41 | null,
+  catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41,
+): readonly RunewordDefinitionV41[] {
+  if (!item || item.rarity !== 'normal' || item.corrupted || item.activeRunewordId !== null) return [];
+  const base = catalog.getBaseById(item.baseId);
+  if (!base || item.sockets.length === 0) return [];
+  const prefixRunes: RuneIdV41[] = [];
+  let seenEmpty = false;
+  for (const s of item.sockets) {
+    if (s.kind === 'empty') {
+      seenEmpty = true;
+      continue;
+    }
+    if (seenEmpty || s.kind !== 'rune') return [];
+    prefixRunes.push(s.runeId);
+  }
+  return ALL_36_RUNEWORDS_V41.filter((rw) => {
+    if (!rw.allowedCategories.includes(base.category)) return false;
+    if (rw.sequence.length !== item.sockets.length) return false;
+    for (let i = 0; i < prefixRunes.length; i++) {
+      if (rw.sequence[i] !== prefixRunes[i]) return false;
+    }
+    return true;
+  });
+}
+
+export function evaluateActiveRunewordProgressV44(params: {
+  readonly session: V41SessionState;
+  readonly item: EquipmentInstanceV41 | null;
+  readonly targetRunewordId?: string | null;
+  readonly catalog?: ItemCatalogLookupV41;
+}): ActiveRunewordProgressV44 | null {
+  const catalog = params.catalog ?? FORMAL_CATALOG_V41;
+  const { session, item } = params;
+  if (!item) return null;
+  const compatible = findCompatibleRunewordsForBaseV44(item, catalog);
+  if (compatible.length === 0) return null;
+  let picked = params.targetRunewordId
+    ? compatible.find((rw) => rw.runewordId === params.targetRunewordId) ?? null
+    : null;
+  const filledCount = item.sockets.filter((s) => s.kind === 'rune').length;
+  if (!picked && filledCount > 0) {
+    picked = compatible[0];
+  }
+  if (!picked) return null;
+  const base = catalog.getBaseById(item.baseId);
+  const remaining = picked.sequence.slice(filledCount);
+  const nextRuneId = remaining[0] ?? null;
+  const steps: RunewordCraftingStepV44[] = picked.sequence.map((rid, idx) => ({
+    index: idx,
+    runeId: rid,
+    state: idx < filledCount ? 'socketed' : idx === filledCount ? 'next' : 'pending',
+    ownedCount: session.wallet.runes[rid] ?? 0,
+  }));
+  return {
+    runeword: picked,
+    itemUid: item.itemUid,
+    baseLabelZh: base?.label ?? item.baseId,
+    filledCount,
+    totalSockets: picked.sequence.length,
+    nextRuneId,
+    nextRuneOwnedCount: nextRuneId ? (session.wallet.runes[nextRuneId] ?? 0) : 0,
+    steps,
+    missingRunes: computeMissingRunesV44(remaining, session.wallet.runes),
+  };
+}

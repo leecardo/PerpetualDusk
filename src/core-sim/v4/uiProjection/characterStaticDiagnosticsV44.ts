@@ -47,6 +47,7 @@ export interface StaticDiagnosticEntryV44 {
   readonly detailZh: string;
   readonly actionHintZh: string;
   readonly quickAllocAttr?: { readonly attr: 'str' | 'dex'; readonly missingPoints: number; readonly targetTotal: number };
+  readonly worstResistElement?: 'fire' | 'cold' | 'light' | 'poison';
 }
 
 export interface SpeedTrackDiagnosticSummaryV44 {
@@ -175,14 +176,14 @@ function checkSpecialCarrierLagV44(
       return { id: 'special_carrier_lag', severity: 'critical', titleZh: '非武器主载体缺失：未佩圣盾 (B)', detailZh: '圣盾裁决所有技能均以副手盾牌底伤结算，当前未装备合法盾牌。', actionHintZh: '前往行囊装备高重击底伤盾牌' };
     }
     if (shPhys < expectedFloor) {
-      return { id: 'special_carrier_lag', severity: 'warn', titleZh: '圣盾载体 (B) 落后于当前等级', detailZh: `当前盾击有效底伤 ${Math.round(shPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），武器物理底伤不会加成圣盾裁决。`, actionHintZh: '在祭坛使用 W08 晋升盾牌底材阶位或更换高阶圣盾' };
+      return { id: 'special_carrier_lag', severity: 'warn', titleZh: '圣盾载体 (B) 落后于当前等级', detailZh: `当前盾击有效底伤 ${Math.round(shPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），武器物理底伤不会加成圣盾裁决。`, actionHintZh: '在祭坛升级盾牌底材阶位或更换高阶圣盾' };
     }
   }
   if (mId === '6B') {
     const kickPhys = snap.bootCarrier?.effectiveKickPhys ?? 0;
     const expectedFloor = 14 + lv * 1.15;
     if (!snap.bootCarrier || kickPhys < expectedFloor) {
-      return { id: 'special_carrier_lag', severity: !snap.bootCarrier ? 'critical' : 'warn', titleZh: '战靴踢击载体 (K) 底伤偏低', detailZh: `当前战靴有效踢击底伤 ${Math.round(kickPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），凤凰武学 [7] 主攻完全读取战靴载体。`, actionHintZh: '更换或 W08 升阶高踢击底伤重靴' };
+      return { id: 'special_carrier_lag', severity: !snap.bootCarrier ? 'critical' : 'warn', titleZh: '战靴踢击载体 (K) 底伤偏低', detailZh: `当前战靴有效踢击底伤 ${Math.round(kickPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），凤凰武学 [7] 主攻完全读取战靴载体。`, actionHintZh: '更换或升级高踢击底伤重靴' };
     }
   }
   if (mId === '8B' && lv >= 18) {
@@ -207,14 +208,23 @@ function collectDiagnosticResAndAttrV44(
   if (!snap) return;
   const diffPen = difficulty === 'torment' ? -120 : difficulty === 'hell' ? -100 : difficulty === 'nightmare' ? -40 : 0;
   const deficits: string[] = [];
+  let worstEl: 'fire' | 'cold' | 'light' | 'poison' | undefined;
+  let worstGap = 0;
   for (const idx of [1, 2, 3, 4] as const) {
     const cap = Math.round(snap.maxResCaps[idx]);
     const net = Math.max(-100, Math.min(cap, Math.round(snap.uncappedResistances[idx] + diffPen)));
-    if (net < cap) deficits.push(`${ELEM_ZH_V44[V4_ELEMENTS[idx]]} ${net}%/${cap}% (缺 ${cap - net}%)`);
+    if (net < cap) {
+      const gap = cap - net;
+      if (gap > worstGap) {
+        worstGap = gap;
+        worstEl = V4_ELEMENTS[idx] as 'fire' | 'cold' | 'light' | 'poison';
+      }
+      deficits.push(`${ELEM_ZH_V44[V4_ELEMENTS[idx]]} ${net}%/${cap}% (缺 ${gap}%)`);
+    }
   }
   if (deficits.length > 0 && difficulty !== 'normal') {
     const hasNeg = [1, 2, 3, 4].some((i) => Math.round(snap.uncappedResistances[i] + diffPen) < 0);
-    out.push({ id: 'res_cap_deficit', severity: hasNeg ? 'critical' : 'warn', titleZh: '四系元素抗性上限缺口', detailZh: deficits.join(' · '), actionHintZh: '镶嵌对应抗性宝石或补充全抗装备' });
+    out.push({ id: 'res_cap_deficit', severity: hasNeg ? 'critical' : 'warn', titleZh: '四系元素抗性上限缺口', detailZh: deficits.join(' · '), actionHintZh: '镶嵌对应抗性宝石或补充全抗装备', worstResistElement: worstEl });
   }
   const perm = snap.heroWear.finalPermStats;
   let maxReqStr = 0;

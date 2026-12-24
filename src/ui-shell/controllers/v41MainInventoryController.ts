@@ -8,6 +8,7 @@ import {
   ALL_24_GEMS_V41,
   ALL_24_RUNES_V41,
   ALL_64_AFFIX_FAMILIES_V41,
+  ALL_6_SUNDER_RELICS_V41,
   BAG_CAPACITY_V41,
   STASH_CAPACITY_V41,
   ChronicleRuntime,
@@ -15,7 +16,9 @@ import {
   compareMercSlotCandidateV41,
   computeSalvageYieldV41,
   createInventoryL1ContextV44,
+  ELEM_ZH_V44,
   evaluateBatchCombineRunesV44,
+  evaluateDefeatResistanceCandidatesV44,
   evaluateInventoryItemL1V44,
   evaluateInventoryItemL2V44,
   evaluatePostRunLootTriageV44,
@@ -32,6 +35,8 @@ import {
   projectMercenaryStatsV41,
   projectV41LoadoutToHostGameV4,
   V41_RUNE_UPGRADE_RECIPES,
+  type DefeatResistCandidateV44,
+  type ElementV4,
   type EquipmentInstanceV41,
   type GemBatchCombineModeV44,
   type GemColorV41,
@@ -56,7 +61,9 @@ import {
   openV41ViewModeModal,
   renderV41ActiveConditionsBar,
   renderV41MultiSelectBar,
+  type V41HuntFilterState,
 } from './v41InventoryP2Overlays';
+import { isGoalPinnedV44, togglePinGoalV44 } from './v44GoalTrackerUi';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import {
   escHtmlV41,
@@ -99,6 +106,7 @@ import {
   executeAtomicBatchCombineRunesUiV44,
   formatRuneCombineBlockerSummaryZhV44,
   getLastRuneCombineGainV44,
+  openHarvestContinuousTriageModalV44,
   renderGemBatchCombineToolbarHtmlV44,
   renderPostRunLootTriageBarHtmlV44,
   renderRoleTagBadgesHtmlV44,
@@ -121,6 +129,7 @@ const uiState = {
   pageKey: '',
   multiSelectActive: false,
   multiSelectedUids: new Set<string>(),
+  onlySelectedFilter: false,
   matSubtab: 'runes' as MatSubtabV41,
   selectedItemUid: '',
   selectedVendorSpec: '',
@@ -128,6 +137,12 @@ const uiState = {
   mobileShowEquip: false,
   mobileInspectorOpen: false,
   invBatchGemColor: 'all' as 'all' | GemColorV41,
+  defeatPrepElement: null as ElementV4 | null,
+  defeatPrepScope: 'all' as 'all' | 'wearable' | 'bag' | 'stash',
+  immunityRelicElement: null as ElementV4 | null,
+  immunityRelicTargetZh: '',
+  immunityMercElement: null as ElementV4 | null,
+  immunityMercTargetZh: '',
 };
 
 export interface V41InventoryContextSnapshotV44 {
@@ -136,13 +151,49 @@ export interface V41InventoryContextSnapshotV44 {
   readonly partFilter: typeof uiState.partFilter;
   readonly qualityFilter: string;
   readonly searchKw: string;
+  readonly hunt: V41HuntFilterState;
+  readonly viewMode: typeof uiState.viewMode;
   readonly decisionFilter: typeof uiState.decisionFilter;
   readonly page: number;
+  readonly multiSelectActive: boolean;
+  readonly multiSelectedUids: readonly string[];
+  readonly onlySelectedFilter: boolean;
+  readonly matSubtab: MatSubtabV41;
   readonly selectedItemUid: string;
   readonly mobileShowEquip: boolean;
   readonly mobileInspectorOpen: boolean;
+  readonly defeatPrepElement: ElementV4 | null;
+  readonly defeatPrepScope: typeof uiState.defeatPrepScope;
   readonly bagGridScrollTop: number;
   readonly inspectorScrollTop: number;
+}
+
+function pulseCrossPageHighlightV44(el: HTMLElement | null): void {
+  if (!el) return;
+  try {
+    el.scrollIntoView?.({ block: 'nearest' });
+  } catch {
+    // ignore mini-DOM without scrollIntoView options
+  }
+  el.setAttribute('data-v44-focus-pulse', '1');
+}
+
+function syncInventoryMobileViewDomV44(): void {
+  if (typeof document === 'undefined') return;
+  const sec = document.getElementById('view-inventory');
+  if (sec) {
+    if (uiState.mobileShowEquip) sec.setAttribute('data-mob-equip-mode', '1');
+    else sec.removeAttribute('data-mob-equip-mode');
+  }
+  const insp = document.getElementById('itemInspectorBox');
+  const backdrop = document.getElementById('mobInvSheetBackdrop');
+  if (insp) {
+    if (uiState.mobileInspectorOpen) insp.setAttribute('data-mob-sheet-open', '1');
+    else insp.removeAttribute('data-mob-sheet-open');
+  }
+  if (backdrop) {
+    backdrop.classList.toggle('hidden', !uiState.mobileInspectorOpen);
+  }
 }
 
 export function exportV41InventoryUiSnapshotV44(): V41InventoryContextSnapshotV44 {
@@ -154,11 +205,19 @@ export function exportV41InventoryUiSnapshotV44(): V41InventoryContextSnapshotV4
     partFilter: uiState.partFilter,
     qualityFilter: uiState.qualityFilter,
     searchKw: uiState.searchKw,
+    hunt: { ...uiState.hunt },
+    viewMode: uiState.viewMode,
     decisionFilter: uiState.decisionFilter,
     page: uiState.page,
+    multiSelectActive: uiState.multiSelectActive,
+    multiSelectedUids: [...uiState.multiSelectedUids],
+    onlySelectedFilter: uiState.onlySelectedFilter,
+    matSubtab: uiState.matSubtab,
     selectedItemUid: uiState.selectedItemUid,
     mobileShowEquip: uiState.mobileShowEquip,
     mobileInspectorOpen: uiState.mobileInspectorOpen,
+    defeatPrepElement: uiState.defeatPrepElement,
+    defeatPrepScope: uiState.defeatPrepScope,
     bagGridScrollTop: Number(bagEl?.scrollTop || 0),
     inspectorScrollTop: Number(inspEl?.scrollTop || 0),
   };
@@ -171,15 +230,26 @@ export function restoreV41InventoryUiSnapshotV44(snap: V41InventoryContextSnapsh
   uiState.partFilter = snap.partFilter;
   uiState.qualityFilter = snap.qualityFilter;
   uiState.searchKw = snap.searchKw;
+  uiState.hunt = snap.hunt ? { ...snap.hunt } : createDefaultV41HuntState();
+  uiState.viewMode = snap.viewMode ?? 'gallery';
   uiState.decisionFilter = snap.decisionFilter;
   uiState.page = snap.page;
+  uiState.multiSelectActive = Boolean(snap.multiSelectActive);
+  uiState.multiSelectedUids = new Set(snap.multiSelectedUids ?? []);
+  uiState.onlySelectedFilter = Boolean(snap.onlySelectedFilter);
+  uiState.matSubtab = snap.matSubtab ?? 'runes';
   uiState.selectedItemUid = snap.selectedItemUid;
   uiState.mobileShowEquip = snap.mobileShowEquip;
   uiState.mobileInspectorOpen = snap.mobileInspectorOpen;
+  uiState.defeatPrepElement = snap.defeatPrepElement ?? null;
+  uiState.defeatPrepScope = snap.defeatPrepScope ?? 'all';
   if (typeof document !== 'undefined') {
-    const inp = document.getElementById('inpInvSearch') as HTMLInputElement | null;
+    const inp = document.getElementById('inpInventorySearch') as HTMLInputElement | null;
     if (inp) inp.value = snap.searchKw;
+    const qSel = document.getElementById('selInvQualityOrPurpose') as HTMLSelectElement | null;
+    if (qSel) qSel.value = snap.qualityFilter;
   }
+  syncInventoryMobileViewDomV44();
   if (v41) renderV41MainInventoryWorkspace(v41);
   if (typeof document !== 'undefined') {
     const bagEl = document.getElementById('inventoryItemsGrid');
@@ -193,18 +263,101 @@ export function openV41InventoryFilteredToV44(opts: {
   readonly rightPane?: RightPaneV41;
   readonly searchKw?: string;
   readonly decisionFilter?: typeof uiState.decisionFilter;
+  readonly partFilter?: typeof uiState.partFilter;
+  readonly huntStatFocus?: V41HuntFilterState['statFocus'];
+  readonly clearFilters?: boolean;
 }): void {
   const v41 = getActiveV41LiveSession();
+  if (opts.clearFilters) {
+    uiState.partFilter = 'all';
+    uiState.qualityFilter = 'all';
+    uiState.searchKw = '';
+    uiState.hunt = createDefaultV41HuntState();
+    uiState.decisionFilter = 'all';
+    uiState.onlySelectedFilter = false;
+  }
+  uiState.defeatPrepElement = null;
   if (opts.rightPane) uiState.rightPane = opts.rightPane;
   if (opts.searchKw !== undefined) uiState.searchKw = opts.searchKw;
   if (opts.decisionFilter) uiState.decisionFilter = opts.decisionFilter;
+  if (opts.partFilter) uiState.partFilter = opts.partFilter;
+  if (opts.huntStatFocus) uiState.hunt = { ...uiState.hunt, statFocus: opts.huntStatFocus };
   uiState.page = 0;
+  // UI-08: ensure mobile view switches to container pane (not stuck on hero/merc equipment view)
+  uiState.mobileShowEquip = false;
+  uiState.mobileInspectorOpen = false;
   switchMainTab('inventory');
-  if (typeof document !== 'undefined' && opts.searchKw !== undefined) {
-    const inp = document.getElementById('inpInvSearch') as HTMLInputElement | null;
-    if (inp) inp.value = opts.searchKw;
+  syncInventoryMobileViewDomV44();
+  if (typeof document !== 'undefined') {
+    const inp = document.getElementById('inpInventorySearch') as HTMLInputElement | null;
+    if (inp) inp.value = uiState.searchKw;
+    const qSel = document.getElementById('selInvQualityOrPurpose') as HTMLSelectElement | null;
+    if (qSel) qSel.value = uiState.qualityFilter;
   }
   if (v41) renderV41MainInventoryWorkspace(v41);
+  if (typeof document !== 'undefined') {
+    const focusEl = uiState.rightPane === 'charms'
+      ? document.getElementById('charmMatrixCard')
+      : uiState.rightPane === 'materials'
+        ? document.getElementById('invMaterialsPane')
+        : document.getElementById('invEquipmentContainerPane');
+    pulseCrossPageHighlightV44(focusEl);
+  }
+}
+
+export function openV41InventoryDefeatPrepV44(element: ElementV4): void {
+  const v41 = getActiveV41LiveSession();
+  uiState.rightPane = 'bag';
+  uiState.partFilter = 'all';
+  uiState.qualityFilter = 'all';
+  uiState.searchKw = '';
+  uiState.hunt = createDefaultV41HuntState();
+  uiState.decisionFilter = 'all';
+  uiState.onlySelectedFilter = false;
+  uiState.defeatPrepElement = element;
+  uiState.defeatPrepScope = 'all';
+  uiState.page = 0;
+  uiState.mobileShowEquip = false;
+  uiState.mobileInspectorOpen = false;
+  switchMainTab('inventory');
+  syncInventoryMobileViewDomV44();
+  if (typeof document !== 'undefined') {
+    const inp = document.getElementById('inpInventorySearch') as HTMLInputElement | null;
+    if (inp) inp.value = '';
+    const qSel = document.getElementById('selInvQualityOrPurpose') as HTMLSelectElement | null;
+    if (qSel) qSel.value = 'all';
+  }
+  if (v41) renderV41MainInventoryWorkspace(v41);
+  if (typeof document !== 'undefined') {
+    pulseCrossPageHighlightV44(document.getElementById('v44InvDefeatPrepBanner'));
+  }
+}
+
+export function openV41RelicSatchelForImmunityV44(element: ElementV4, targetNameZh = ''): void {
+  const v41 = getActiveV41LiveSession();
+  uiState.rightPane = 'charms';
+  uiState.defeatPrepElement = null;
+  uiState.immunityRelicElement = element;
+  uiState.immunityRelicTargetZh = targetNameZh;
+  uiState.mobileShowEquip = false;
+  uiState.mobileInspectorOpen = false;
+  if (v41) {
+    const relicDef = ALL_6_SUNDER_RELICS_V41.find((d) => d.payload.sunderElement === element);
+    const owned = relicDef
+      ? (v41.getSession().wallet.relics ?? []).find((r) => r.relicDefId === relicDef.relicDefId)
+      : undefined;
+    if (owned) uiState.selectedRelicUid = owned.relicUid;
+  }
+  switchMainTab('inventory');
+  syncInventoryMobileViewDomV44();
+  if (v41) renderV41MainInventoryWorkspace(v41);
+  if (typeof document !== 'undefined') {
+    pulseCrossPageHighlightV44(document.getElementById('charmMatrixCard'));
+  }
+}
+
+export function getActiveDefeatPrepElementV44(): ElementV4 | null {
+  return uiState.defeatPrepElement;
 }
 
 export function resetV41MainInventoryUiState(): void {
@@ -219,11 +372,18 @@ export function resetV41MainInventoryUiState(): void {
   uiState.decisionFilter = 'all';
   uiState.multiSelectActive = false;
   uiState.multiSelectedUids.clear();
+  uiState.onlySelectedFilter = false;
   uiState.matSubtab = 'runes';
   uiState.selectedItemUid = '';
   uiState.mobileShowEquip = false;
   uiState.mobileInspectorOpen = false;
   uiState.invBatchGemColor = 'all';
+  uiState.defeatPrepElement = null;
+  uiState.defeatPrepScope = 'all';
+  uiState.immunityRelicElement = null;
+  uiState.immunityRelicTargetZh = '';
+  uiState.immunityMercElement = null;
+  uiState.immunityMercTargetZh = '';
   if (typeof document !== 'undefined') {
     document.getElementById('view-inventory')?.removeAttribute('data-mob-equip-mode');
     document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
@@ -238,16 +398,30 @@ export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): v
   if (sel && itemUid) sel.value = itemUid;
 }
 
-export function focusV41MercenaryInventoryPane(itemUid?: string | null): boolean {
+export function focusV41MercenaryInventoryPane(
+  itemUid?: string | null,
+  immunityCtx?: { readonly immunityElement?: ElementV4; readonly targetNameZh?: string },
+): boolean {
   const v41 = getActiveV41LiveSession();
   if (!v41) return false;
   uiState.actor = 'merc';
+  // UI-08: ensure mobile view opens equipment pane so merc slots are actually visible!
+  uiState.mobileShowEquip = true;
+  uiState.mobileInspectorOpen = Boolean(itemUid);
+  if (immunityCtx?.immunityElement) {
+    uiState.immunityMercElement = immunityCtx.immunityElement;
+    uiState.immunityMercTargetZh = immunityCtx.targetNameZh || '';
+  }
   if (itemUid) {
     const found = findItemEverywhere(v41, itemUid);
     if (found) uiState.selectedItemUid = itemUid;
   }
   switchMainTab('inventory');
+  syncInventoryMobileViewDomV44();
   renderV41MainInventoryWorkspace(v41);
+  if (typeof document !== 'undefined') {
+    pulseCrossPageHighlightV44(document.getElementById('invMercEquipSection'));
+  }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
   return true;
 }
@@ -259,12 +433,25 @@ export function focusAndInspectV41ItemByUid(itemUid: string): boolean {
   if (!found) return false;
   uiState.selectedItemUid = itemUid;
   uiState.mobileInspectorOpen = true;
-  if (found.location === 'stash') uiState.rightPane = 'stash';
-  else if (found.location === 'bag') uiState.rightPane = 'bag';
-  else if (found.location === 'merc') uiState.actor = 'merc';
-  else uiState.actor = 'hero';
+  if (found.location === 'stash') {
+    uiState.rightPane = 'stash';
+    uiState.mobileShowEquip = false;
+  } else if (found.location === 'bag') {
+    uiState.rightPane = 'bag';
+    uiState.mobileShowEquip = false;
+  } else if (found.location === 'merc') {
+    uiState.actor = 'merc';
+    uiState.mobileShowEquip = true;
+  } else {
+    uiState.actor = 'hero';
+    uiState.mobileShowEquip = true;
+  }
   switchMainTab('inventory');
+  syncInventoryMobileViewDomV44();
   renderV41MainInventoryWorkspace(v41);
+  if (typeof document !== 'undefined') {
+    pulseCrossPageHighlightV44(document.getElementById('itemInspectorBox'));
+  }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
   return true;
 }
@@ -397,6 +584,30 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
   document.getElementById('invHeroEquipSection')?.classList.toggle('hidden', uiState.actor !== 'hero');
   document.getElementById('invHeroHeaderActions')?.classList.toggle('hidden', uiState.actor !== 'hero');
   document.getElementById('invMercEquipSection')?.classList.toggle('hidden', uiState.actor !== 'merc');
+
+  const mercImmBanner = document.getElementById('v44InvMercImmunityBanner');
+  if (mercImmBanner) {
+    if (uiState.actor === 'merc' && uiState.immunityMercElement) {
+      const elZh = ELEM_ZH_V44[uiState.immunityMercElement];
+      const mercWeapons = [...sess.inventory, ...(sess.stash ?? [])].filter((it) => {
+        const b = FORMAL_CATALOG_V41.getBaseById(it.baseId);
+        return Boolean(b && b.allowedMercSlots?.includes('mercWeapon'));
+      });
+      mercImmBanner.classList.remove('hidden');
+      mercImmBanner.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <span class="font-bold text-teal-200">🛡 免疫应对 · 随从破甲/异元素分担（应对 ${escHtmlV41(uiState.immunityMercTargetZh || '当前强敌')} · ${escHtmlV41(elZh)}免疫）</span>
+          <button type="button" data-v44-close-merc-imm="1" class="px-2 py-0.5 ruin-btn text-[11px]">关闭提示</button>
+        </div>
+        <div class="text-[11px] text-[#CBE6E2]">
+          建议为随从佩挂带降抗/光环或异元素伤害的武器以协助击杀免疫怪。当前背包与仓库共检出 <strong>${mercWeapons.length}</strong> 件随从可用武器。
+        </div>
+      `;
+    } else {
+      mercImmBanner.classList.add('hidden');
+      mercImmBanner.innerHTML = '';
+    }
+  }
 
   const swapBtn = document.getElementById('btnSwapWeaponSet');
   if (swapBtn) {
@@ -666,8 +877,110 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   const clearBtn = document.getElementById('btnClearInvSearch');
   if (clearBtn) clearBtn.classList.toggle('hidden', uiState.searchKw.trim().length === 0);
 
-  const filtered = filterContainerList(sourceList);
-  const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter]);
+  const defeatPrepBanner = document.getElementById('v44InvDefeatPrepBanner');
+  if (uiState.defeatPrepElement && defeatPrepBanner) {
+    const prepEl = uiState.defeatPrepElement;
+    const plan = evaluateDefeatResistanceCandidatesV44({
+      session: sess,
+      beforeSnap: v41.getCompiledLoadout(),
+      element: prepEl,
+      catalog: FORMAL_CATALOG_V41,
+    });
+    const elZh = ELEM_ZH_V44[prepEl];
+    const st = plan.status;
+    const resGoalId = `resist_prep:${prepEl}`;
+    const goalPinned = isGoalPinnedV44(resGoalId);
+    const scopeBtns: readonly [typeof uiState.defeatPrepScope, string][] = [
+      ['all', `可提升${elZh}抗 ${plan.candidates.length}`],
+      ['wearable', `可直接穿戴 ${plan.wearableCount}`],
+      ['bag', `随身背包 ${plan.bagCount}`],
+      ['stash', `共享仓库 ${plan.stashCount}`],
+    ];
+    defeatPrepBanner.classList.remove('hidden');
+    defeatPrepBanner.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="space-y-0.5">
+          <div class="font-bold text-amber-200">⚡ 战败整备 · ${escHtmlV41(elZh)}${prepEl === 'phys' ? '减伤' : '抗性'}补强（已计入难度抗性惩罚，跨背包与共享仓库按实换净收益排序）</div>
+          <div class="text-[11px] mono-num text-[#E4D1B1]">
+            当前有效：<strong>${st.effectivePct}% / ${st.capPct}%</strong>${st.deficitPct > 0 ? ` · <span class="text-rose-300 font-semibold">缺口 ${st.deficitPct}%</span>` : ' · <span class="text-emerald-300 font-semibold">已满上限</span>'}${st.difficultyPenaltyPct > 0 ? `（含难度惩罚 -${st.difficultyPenaltyPct}%）` : ''}
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-v44-pin-resist-goal="${escHtmlV41(prepEl)}" class="px-2.5 py-1 ruin-btn text-[11px] text-amber-200 pd-touch-chip">${goalPinned ? '📌 已追踪' : '📌 追踪达标'}</button>
+          <button type="button" data-v44-exit-defeat-prep="1" class="px-2.5 py-1 ruin-btn text-[11px] pd-touch-chip">退出整备模式</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${scopeBtns.map(([k, lbl]) => `<button type="button" data-v44-defeat-scope="${k}" class="px-2.5 py-1 rounded text-[11px] font-semibold pd-touch-chip ${uiState.defeatPrepScope === k ? 'ruin-btn-ember' : 'ruin-btn'}">${escHtmlV41(lbl)}</button>`).join('')}
+      </div>
+    `;
+
+    const scopedCands: readonly DefeatResistCandidateV44[] =
+      uiState.defeatPrepScope === 'wearable'
+        ? plan.candidates.filter((c) => c.wearable)
+        : uiState.defeatPrepScope === 'bag'
+          ? plan.candidates.filter((c) => c.container === 'bag')
+          : uiState.defeatPrepScope === 'stash'
+            ? plan.candidates.filter((c) => c.container === 'stash')
+            : plan.candidates;
+
+    const grid = document.getElementById('inventoryItemsGrid');
+    if (grid) {
+      grid.className = 'pd-inv-scroll-list grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1';
+      if (scopedCands.length === 0) {
+        replaceHtmlPreservingDetails(
+          grid,
+          `<div class="col-span-full p-5 text-center text-xs text-[#cbb894] space-y-2">
+            <div>背包与共享仓库中暂无可直接提升${escHtmlV41(elZh)}${prepEl === 'phys' ? '减伤' : '抗性'}的装备。</div>
+            <button type="button" data-v44-defeat-act="goto_altar_gem" data-v44-res-el="${escHtmlV41(prepEl)}" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold pd-touch-target">💎 去祭坛镶嵌抗性宝石 →</button>
+          </div>`,
+        );
+      } else {
+        const candHtml = scopedCands.map((c) => {
+          const it = c.item;
+          const selected = uiState.selectedItemUid === it.itemUid;
+          const dmgSign = c.damageGainPct >= 0 ? '+' : '';
+          const survSign = c.survivalGainPct >= 0 ? '+' : '';
+          const cardIcon = renderV41IconBoxHtml(getCachedEquipIconUriV43(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
+          return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" data-v44-defeat-cand="${escHtmlV41(it.itemUid)}" class="pd-inv-item-card p-2.5 rounded-lg border transition cursor-pointer space-y-1.5 ${selected ? 'border-amber-400 bg-[#221a12]' : 'border-emerald-700/60 bg-[#15120e] hover:border-amber-500/70'}">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
+              <span class="px-1.5 py-0.5 rounded bg-stone-900 border border-[#4A3B28] text-[10px] text-[#D6AC61] shrink-0">${escHtmlV41(c.containerLabelZh)} · ${escHtmlV41(c.targetSlotLabelZh)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] mono-num">
+              <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/70 text-emerald-200 font-bold">实换${escHtmlV41(elZh)}抗 +${c.effectiveResistGainPct}% (${c.beforeEffectiveResPct}%→${c.afterEffectiveResPct}%)</span>
+              <span class="text-[#cbb894]">词缀 +${c.rawAffixResistPct}%</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px] mono-num">
+              <span class="${c.damageGainPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}">伤害 ${dmgSign}${c.damageGainPct.toFixed(1)}%</span>
+              <span class="${c.survivalGainPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}">有效生命 ${survSign}${c.survivalGainPct.toFixed(1)}%</span>
+              <span class="${c.wearable ? 'text-emerald-300' : 'text-amber-300'}">${c.wearable ? '✓ 可直接穿戴' : '⚠ 属性/等级未达标'}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <button type="button" data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="px-2.5 py-1 ruin-btn text-[11px] pd-touch-chip">比较详情</button>
+              ${c.wearable && c.targetSlot ? `<button type="button" data-v41-equip-hero="${escHtmlV41(it.itemUid)}" data-v41-slot="${escHtmlV41(c.targetSlot)}" class="px-2.5 py-1 ruin-btn-ember text-[11px] font-bold pd-touch-chip">穿戴至${escHtmlV41(c.targetSlotLabelZh)}</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        replaceHtmlPreservingDetails(grid, candHtml);
+      }
+    }
+    const pager = document.getElementById('invEquipmentPager');
+    if (pager) pager.replaceChildren();
+    document.getElementById('invPostRunTriageBar')?.classList.add('hidden');
+    document.getElementById('invActiveConditionsBar')?.classList.add('hidden');
+    return;
+  }
+  if (defeatPrepBanner) {
+    defeatPrepBanner.classList.add('hidden');
+    defeatPrepBanner.innerHTML = '';
+  }
+
+  const baseFiltered = filterContainerList(sourceList);
+  const filtered = uiState.multiSelectActive && uiState.onlySelectedFilter
+    ? sourceList.filter((it) => uiState.multiSelectedUids.has(it.itemUid))
+    : baseFiltered;
+  const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter, uiState.onlySelectedFilter]);
   if (pageKey !== uiState.pageKey) { uiState.page = 0; uiState.pageKey = pageKey; }
   const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
   uiState.page = Math.min(uiState.page, pageCount - 1);
@@ -722,6 +1035,16 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   for (const uid of uiState.multiSelectedUids) {
     if (!sourceUids.has(uid)) uiState.multiSelectedUids.delete(uid);
   }
+  const filteredUidSet = new Set(baseFiltered.map((it) => it.itemUid));
+  let lockedSelectedCount = 0;
+  let unlockedSelectedCount = 0;
+  let hiddenSelectedCount = 0;
+  for (const it of sourceList) {
+    if (!uiState.multiSelectedUids.has(it.itemUid)) continue;
+    if (it.locked) lockedSelectedCount += 1;
+    else unlockedSelectedCount += 1;
+    if (!filteredUidSet.has(it.itemUid)) hiddenSelectedCount += 1;
+  }
 
   renderV41ActiveConditionsBar({
     hunt: uiState.hunt,
@@ -735,7 +1058,12 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
     isStash,
     active: uiState.multiSelectActive,
     selectedUids: uiState.multiSelectedUids,
-    visibleCount: filtered.length,
+    visibleCount: baseFiltered.length,
+    pageCount: pageItems.length,
+    lockedSelectedCount,
+    unlockedSelectedCount,
+    hiddenSelectedCount,
+    onlySelectedFilter: uiState.onlySelectedFilter,
   });
 
   const grid = document.getElementById('inventoryItemsGrid');
@@ -898,7 +1226,37 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
 
   const summaryText = `已占容量 ${used} / ${sat.unlockedCapacity} 格（物理上限 9 格：普通 3 → 首通噩梦 6 → 首通地狱 9）`;
   const canEquipAnyRelic = Boolean(sess.wallet.relics?.some((r) => r.reqLevel <= sess.build.level));
+
+  let immBannerHtml = '';
+  if (uiState.immunityRelicElement) {
+    const immEl = uiState.immunityRelicElement;
+    const elZh = ELEM_ZH_V44[immEl];
+    const relicDef = ALL_6_SUNDER_RELICS_V41.find((d) => d.payload.sunderElement === immEl);
+    const ownedInst = relicDef ? (sess.wallet.relics ?? []).find((r) => r.relicDefId === relicDef.relicDefId) : undefined;
+    const alreadyEquipped = relicDef ? sat.equippedRelics.some((r) => r.relicDefId === relicDef.relicDefId) : false;
+    const sunderEquippedCnt = sat.equippedRelics.filter((r) => r.isSunderRelic).length;
+    const lvlOk = sess.build.level >= (relicDef?.reqLevel ?? 60);
+    const spaceOk = used + (relicDef?.size ?? 1) <= sat.unlockedCapacity;
+    const slotLimitOk = sunderEquippedCnt < 2;
+    const canQuickEquip = Boolean(ownedInst && !alreadyEquipped && lvlOk && spaceOk && slotLimitOk);
+    immBannerHtml = `<div id="v44RelicImmunityBanner" class="p-2.5 rounded-lg bg-[#231412] border border-amber-500/80 text-xs space-y-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="font-bold text-amber-200">⚠ 当前遭遇：${escHtmlV41(uiState.immunityRelicTargetZh || '强敌')} · ${escHtmlV41(elZh)}免疫</span>
+        <button type="button" data-v44-close-relic-imm="1" class="px-2 py-0.5 ruin-btn text-[11px]">关闭提示</button>
+      </div>
+      <div class="text-[#F0DFC2]">推荐破免契石：<strong>${escHtmlV41(relicDef?.label ?? '对应破免契石')}</strong></div>
+      <div class="flex flex-wrap items-center gap-2 text-[11px] mono-num">
+        <span class="${alreadyEquipped ? 'text-sky-300 font-bold' : ownedInst ? 'text-emerald-300 font-bold' : 'text-rose-300'}">${alreadyEquipped ? '✓ 已佩挂生效中（建议补穿透/转化）' : ownedInst ? '✓ 已拥有该破免契石' : '× 尚未拥有（地狱路点/秘境掉落）'}</span>
+        <span class="${lvlOk ? 'text-emerald-300' : 'text-amber-300'}">${lvlOk ? `✓ 满足 Lv.${relicDef?.reqLevel ?? 60}` : `× 需角色 Lv.${relicDef?.reqLevel ?? 60}`}</span>
+        <span class="${spaceOk && slotLimitOk ? 'text-emerald-300' : 'text-rose-300'}">${spaceOk && slotLimitOk ? `✓ 圣物匣余量充足 (${used}/${sat.unlockedCapacity}格 · 破免${sunderEquippedCnt}/2)` : !slotLimitOk ? '× 破免契石槽位已满 (2/2)，请先取下一枚' : `× 圣物匣空间不足 (${used}/${sat.unlockedCapacity}格)，请先取下其他圣物`}</span>
+      </div>
+      ${canQuickEquip && ownedInst ? `<div><button type="button" data-v44-quick-equip-sunder="${escHtmlV41(ownedInst.relicUid)}" class="px-3 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">立即佩挂【${escHtmlV41(relicDef?.label ?? '')}】</button></div>` : ''}
+    </div>`;
+  }
+
   if (card.getAttribute('data-v41-satchel-mounted') === '1' && card.querySelector('#selV41RelicCatalog')) {
+    const immSlot = card.querySelector('[data-v44-relic-imm-slot]');
+    if (immSlot) immSlot.innerHTML = immBannerHtml;
     const sumEl = card.querySelector('#v41RelicSatchelSummary');
     if (sumEl) sumEl.textContent = summaryText;
     const gridEl = card.querySelector('[data-v41-satchel-cells]');
@@ -913,6 +1271,7 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
   }
   card.setAttribute('data-v41-satchel-mounted', '1');
   card.innerHTML = `<div class="space-y-3">
+    <div data-v44-relic-imm-slot="1">${immBannerHtml}</div>
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
       <div>
         <h3 class="gothic-title text-sm font-bold text-amber-200">3×3 赫拉迪姆圣物与破免契石匣</h3>
@@ -1401,11 +1760,70 @@ export function bindV41MainInventoryEvents(): void {
         return;
       }
 
+      // Wave 1 & 2: Defeat Prep, Harvest Triage & Immunity Banners
+      if (target.closest('[data-v44-start-harvest-triage]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        openHarvestContinuousTriageModalV44({
+          v41,
+          isStash: uiState.rightPane === 'stash',
+          onUpdated: finish,
+        });
+        return;
+      }
+      if (target.closest('[data-v44-exit-defeat-prep]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.defeatPrepElement = null;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const defScopeBtn = target.closest('[data-v44-defeat-scope]') as HTMLElement | null;
+      if (defScopeBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.defeatPrepScope = (defScopeBtn.getAttribute('data-v44-defeat-scope') || 'all') as typeof uiState.defeatPrepScope;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const pinResBtn = target.closest('[data-v44-pin-resist-goal]') as HTMLElement | null;
+      if (pinResBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const el = (pinResBtn.getAttribute('data-v44-pin-resist-goal') || 'fire') as ElementV4;
+        togglePinGoalV44({ id: `resist_prep:${el}`, kind: 'resist_prep', element: el });
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('[data-v44-close-relic-imm]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.immunityRelicElement = null;
+        uiState.immunityRelicTargetZh = '';
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('[data-v44-close-merc-imm]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.immunityMercElement = null;
+        uiState.immunityMercTargetZh = '';
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      const quickSunderBtn = target.closest('[data-v44-quick-equip-sunder]') as HTMLElement | null;
+      if (quickSunderBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        await drainWavesIfPending();
+        const relicUid = quickSunderBtn.getAttribute('data-v44-quick-equip-sunder') || '';
+        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: v41.getSession().rev, relicUid });
+        showToast(res.ok ? '✓ 已佩挂破免契石至圣物匣！' : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
+        finish();
+        return;
+      }
+
       // P2 Multi-Select Mode & Action Bar
       if (target.closest('#btnToggleInvMultiSelect')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         uiState.multiSelectActive = !uiState.multiSelectActive;
-        if (!uiState.multiSelectActive) uiState.multiSelectedUids.clear();
+        if (!uiState.multiSelectActive) {
+          uiState.multiSelectedUids.clear();
+          uiState.onlySelectedFilter = false;
+        }
         renderV41MainInventoryWorkspace(v41);
         return;
       }
@@ -1418,6 +1836,15 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         return;
       }
+      if (target.closest('#btnV41MultiSelectPage')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        const filteredNow = filterContainerList(src);
+        const pageItemsNow = filteredNow.slice(uiState.page * 48, (uiState.page + 1) * 48);
+        for (const it of pageItemsNow) uiState.multiSelectedUids.add(it.itemUid);
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
       if (target.closest('#btnV41MultiSelectAllVisible')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
@@ -1425,19 +1852,40 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         return;
       }
-      if (target.closest('#btnV41MultiClearSelection')) {
+      if (target.closest('#btnV41MultiToggleOnlySelected')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        uiState.multiSelectedUids.clear();
+        uiState.onlySelectedFilter = !uiState.onlySelectedFilter;
+        uiState.page = 0;
         renderV41MainInventoryWorkspace(v41);
         return;
       }
-      if (target.closest('#btnV41MultiToggleLock')) {
+      if (target.closest('#btnV41MultiClearSelection')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        uiState.multiSelectedUids.clear();
+        uiState.onlySelectedFilter = false;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
+      if (target.closest('#btnV41MultiLockAll') || target.closest('#btnV41MultiUnlockAll')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const wantLocked = Boolean(target.closest('#btnV41MultiLockAll'));
         await drainWavesIfPending();
+        const srcNow = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        const byUid = new Map(srcNow.map((it) => [it.itemUid, it]));
+        let changed = 0;
         for (const uid of [...uiState.multiSelectedUids]) {
+          const item = byUid.get(uid);
+          if (!item || Boolean(item.locked) === wantLocked) continue;
           const r = await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
-          if (!r.ok) showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
+          if (r.ok) changed += 1;
+          else showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
         }
+        showToast(
+          changed > 0
+            ? (wantLocked ? `🔒 已将 ${changed} 件未锁定装备设为锁定保护！` : `🔓 已解除 ${changed} 件装备的锁定状态！`)
+            : (wantLocked ? '所选装备均已处于锁定状态。' : '所选装备均未锁定。'),
+          changed > 0 ? 'gold' : 'info',
+        );
         finish();
         return;
       }
@@ -1448,21 +1896,56 @@ export function bindV41MainInventoryEvents(): void {
           await drainWavesIfPending();
           if (uiState.rightPane === 'stash') {
             let moved = 0;
+            const failedUids: string[] = [];
+            let lastErrCode = 'BAG_CAPACITY_FULL';
             for (const uid of uids) {
               const r = await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
-              if (r.ok) moved += 1;
+              if (r.ok) {
+                moved += 1;
+                uiState.multiSelectedUids.delete(uid);
+              } else {
+                failedUids.push(uid);
+                if (r.errorCode) lastErrCode = r.errorCode;
+              }
             }
-            showToast(moved > 0 ? `已从共享仓库取回 ${moved} 件装备！` : translateV41ErrorCodeZh('BAG_CAPACITY_FULL'), moved > 0 ? 'gold' : 'warn');
+            if (failedUids.length === 0) {
+              showToast(`已从共享仓库取回 ${moved} / ${uids.length} 件装备！`, 'gold');
+            } else if (moved > 0) {
+              showToast(
+                `已取回 ${moved} / ${uids.length} 件；${failedUids.length} 件未取回（${translateV41ErrorCodeZh(lastErrCode)}），剩余装备已保留勾选。`,
+                'warn',
+              );
+            } else {
+              showToast(`取回失败（0 / ${uids.length} 件）：${translateV41ErrorCodeZh(lastErrCode)}，已保留勾选。`, 'warn');
+            }
           } else {
             const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: uids });
             if (res.ok) {
               showToast(`已将 ${uids.length} 件勾选装备存入共享仓库！`, 'gold');
               uiState.multiSelectedUids.clear();
+              uiState.onlySelectedFilter = false;
             } else {
-              showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
+              let moved = 0;
+              const failedUids: string[] = [];
+              let lastErr = res.errorCode ?? 'STASH_CAPACITY_FULL';
+              for (const uid of uids) {
+                const one = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: [uid] });
+                if (one.ok) {
+                  moved += 1;
+                  uiState.multiSelectedUids.delete(uid);
+                } else {
+                  failedUids.push(uid);
+                  if (one.errorCode) lastErr = one.errorCode;
+                }
+              }
+              showToast(
+                moved > 0
+                  ? `已入库 ${moved} / ${uids.length} 件；${failedUids.length} 件未入库（${translateV41ErrorCodeZh(lastErr)}），已保留勾选。`
+                  : `入库失败（0 / ${uids.length} 件）：${translateV41ErrorCodeZh(lastErr)}，已保留勾选。`,
+                'warn',
+              );
             }
           }
-          if (uiState.rightPane === 'stash') uiState.multiSelectedUids.clear();
         }
         finish();
         return;
@@ -1470,13 +1953,18 @@ export function bindV41MainInventoryEvents(): void {
       if (target.closest('#btnV41MultiSalvagePreview')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        const visSet = new Set(filterContainerList(src).map((x) => x.itemUid));
         const picked = src.filter((x) => uiState.multiSelectedUids.has(x.itemUid));
+        const hiddenCnt = picked.filter((x) => !visSet.has(x.itemUid)).length;
         openV41BatchSalvagePreviewModal({
           v41,
-          titleZh: `多选装备批量拆解预览 (共选 ${picked.length} 件)`,
+          titleZh: hiddenCnt > 0
+            ? `多选装备批量拆解预览 (共选 ${picked.length} 件 · 含 ${hiddenCnt} 件当前筛选外装备)`
+            : `多选装备批量拆解预览 (共选 ${picked.length} 件)`,
           candidates: picked,
           onCommitted: () => {
             uiState.multiSelectedUids.clear();
+            uiState.onlySelectedFilter = false;
             finish();
           },
         });

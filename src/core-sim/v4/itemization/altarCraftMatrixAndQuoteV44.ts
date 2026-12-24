@@ -207,7 +207,7 @@ export function evaluateAltarItemCraftMatrixV44(
     ?? (item.sockets.length >= maxSoc ? `已达品质最大孔数 (${maxSoc}孔)` : null);
   const w05Reason = isCorruptedReason
     ?? (item.rarity === 'runeword' ? '符文之语孔位已满' : null)
-    ?? (!soc.hasEmptySocket ? '无空余镶孔（请先打孔 W04 或清孔 W06）' : null);
+    ?? (!soc.hasEmptySocket ? '无空余镶孔（请先装备打孔或清空镶孔）' : null);
   const w06Reason = isCorruptedReason ?? (!soc.hasAnySocketed ? '当前镶孔已为空' : null);
   const w08Reason = isCorruptedReason
     ?? (!UPGRADEABLE_RARITY_SET_V44.has(item.rarity) ? '仅亮金/手工/特绿/暗金/套装可升阶底材' : null)
@@ -222,17 +222,17 @@ export function evaluateAltarItemCraftMatrixV44(
   const { titleZh: w06TitleZh, costZh: w06CostZh } = formatW06MatrixSummaryV44(w06Pol);
 
   return [
-    mkRow('W06', 'W06 清孔', w06TitleZh, w06Reason, w06CostZh),
-    mkRow('W04', 'W04 打孔', '铁匠定向开启镶孔', w04Reason,
+    mkRow('W06', '清空镶孔', w06TitleZh, w06Reason, w06CostZh),
+    mkRow('W04', '装备打孔', '铁匠定向开启镶孔', w04Reason,
       item.rarity === 'unique' || item.rarity === 'set' ? '100 金币 + 2 碎块 + 1 余烬' : '100 金币 + 2 铁匠碎块'),
-    mkRow('W05_RUNE', 'W05 镶嵌', '符文 / 宝石 / 宝珠镶嵌', w05Reason, '消耗 1 枚所选符文/宝石/宝珠'),
-    mkRow('W01', 'W01 词缀', '定向附加或升阶词缀', w01Reason, '消耗潜能 + 金币 + 粉尘 + 1 碎块'),
-    mkRow('W08', 'W08 升阶', '底材阶梯晋升（普通→扩展→精华）', w08Reason,
+    mkRow('W05_RUNE', '镶嵌材料', '符文 / 宝石 / 宝珠镶嵌', w05Reason, '消耗 1 枚所选符文/宝石/宝珠'),
+    mkRow('W01', '强化词缀', '定向附加或升阶词缀', w01Reason, '消耗潜能 + 金币 + 粉尘 + 1 碎块'),
+    mkRow('W08', '升级底材', '底材阶梯晋升（普通→扩展→精华）', w08Reason,
       nextBase?.tier === 'elite' ? '600 金币 + R17 + 完美宝石' : '250 金币 + R09 + 完美宝石'),
-    mkRow('W02', 'W02 洗值', '重置词缀数值区间', w02Reason, '4 潜能 + 80 金币 + 6 奥术粉尘'),
-    mkRow('W03', 'W03 橙装', '赫拉迪姆手工橙装重铸', w03Reason, '120 金币 + 25 粉尘 + 完美宝石 + R09~R14'),
-    mkRow('W09', 'W09 腐化', '世界之石瓦尔腐化洗礼', w09Reason, '150 金币 + 1 世界石余烬'),
-    mkRow('W10', 'W10 拆解', soc.hasAnySocketed ? '带镶嵌物强制拆解' : '拆解回收金币与粉尘', w10Reason,
+    mkRow('W02', '重洗数值', '重置词缀数值区间', w02Reason, '4 潜能 + 80 金币 + 6 奥术粉尘'),
+    mkRow('W03', '手工橙装', '赫拉迪姆手工橙装重铸', w03Reason, '120 金币 + 25 粉尘 + 完美宝石 + R09~R14'),
+    mkRow('W09', '腐化装备', '世界之石瓦尔腐化洗礼', w09Reason, '150 金币 + 1 世界石余烬'),
+    mkRow('W10', '拆解回收', soc.hasAnySocketed ? '带镶嵌物强制拆解' : '拆解回收金币与粉尘', w10Reason,
       `回收 +${y.goldReturned} 金币 / +${y.dustReturned} 奥术粉尘`),
   ];
 }

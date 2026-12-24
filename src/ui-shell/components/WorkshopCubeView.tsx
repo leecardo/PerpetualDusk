@@ -115,6 +115,12 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
                   </span>
                 </div>
 
+                {/* V4.4 Wave 1 UI-02: 战败宝石补抗整备引导横幅 */}
+                <div id="v44AltarDefeatGemBanner" className="hidden p-2.5 rounded-lg bg-[#1D1510] border border-sky-500/75 text-xs space-y-2"></div>
+
+                {/* V4.4 Wave 1 UI-07: 符文之语配方连续制作模式横幅 */}
+                <div id="v44AltarRunewordModeBanner" className="hidden p-2.5 rounded-lg bg-[#18130E] border border-amber-500/80 text-xs space-y-2"></div>
+
                 {/* 页内子模式分段条（单一事实源：同工艺分组下按需显示 2~4 个按钮，取代重复的 13 项大下拉框） */}
                 <div id="v41WsSubModeBar" className="pd-ws-seg-bar hidden" role="tablist" aria-label="当前工艺子模式"></div>
 
