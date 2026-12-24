@@ -1,5 +1,17 @@
 ## [4.4.0.16] - 2026-12-24
 
+### Added & Fixed (V4.5 资产安全与定向重构验收封版：M01～M04)
+
+- **满仓秘境恢复**：共享仓库满时保留世界事件进度，暂缓开启秘境。已击败的秘境奖励优先放入随身背包；总空间不足时提示所需格数，腾出空间后随战斗循环自动续领。空背包入库不再误报结算失败。
+- **存档边界与空档保护（`SAVE-01` / `SAVE-02`，M01-02）**：收紧 `readRollingBankV4`、`tryRestoreRollingBuffersV4` 与双库加载评估，未知/损坏 IDB 记录与无活动指针的非空槽位/域仓一律转 `READONLY_RECOVERY` / 拒绝覆写，绝不静默当成新档初始化。
+- **在线结算与跨库原子事务（`WAVE-01` / `WAVE-02` / `WAVE-03A` / `EXPERT-02`，M02-01 & M03-01）**：
+  - 在线清波按槽冻结并排队提交本波进度，彻底移除无共同回执的降级分写，失败自动撤销未发布进度链；
+  - 将满仓检查延后至跨库回执查询之后，修复 499→500 临界波丢发布响应后同 `transactionId` 幂等重放被误拒为 `STASH_CAPACITY_FULL`；
+  - 新增 `expertPermadeathTxV45.ts`，将专家常规战斗阵亡升级为单回执 `commitCrossStoreV42` 原子提交（同步冻结宿主 `isFallenHardcore` 与 V4.1 `expertPermadeathFrozen` / `runtime.life = 0`，覆盖 `prepare`/`host`/`publish`/`ack` 四切点零裂脑）。
+- **身份切换、城镇重置与写入权/时钟收口（`SWITCH-01` / `EXPERT-01` / `RESPEC-01` / `CLOCK-01` / `CLOCK-02` / `OWNER-01`，M02-02～M03-02）**：
+  - 修复切至已有角色后 `buildPreparedTxV42` 回退活动槽、城镇重置忽略 `writeEnvelopeCas` 拒写提前改内存、`StageBridge.renderLoop` 隐藏态仍推进帧与切回泄漏 5 帧幽灵追帧、`bindStage8Events` 重复绑定 `visibilitychange`，以及换角未对齐窗口下跨槽满仓返营/入库/离线越权操作。
+- **V4.5 自动化与真实浏览器封版门禁**：新增 9 套确定性套件（`scripts/v45/test_v45_01..09`，共 97 套确定性 core 门禁）及真实 Chromium 封版专项 `scripts/v45/verify_v45_m04_browser_release.mjs`（纳入 `verify:release` Stage D，覆盖标准/单文件双产物冒烟、同源双标签接管与失效页拒写、360×800 与 390×844 窄屏战败补抗/镶嵌/返回重战/追猎取消/批量整理）。
+
 ### Changed & Fixed (V4.4 UI Review Wave 1 Bug Closure & Wave 2 Cross-Page Loop Upgrades)
 - **Wave 1 核心交互逻辑修复（UI-01 ~ UI-09 & UI-11）**：
   - **UI-01 战败抗性整备模式**：新增零 DOM 评估器 `defeatPrepEvaluationV44.ts`，同时扫描随身背包与共享仓库并严格计入难度抗性惩罚（`-40/-100/-120`）与上限，按实际换装净抗性收益排序并在行囊展示 `#v44InvDefeatPrepBanner`，彻底替代单字关键词搜索并修复 `#inpInventorySearch` DOM ID 不一致。

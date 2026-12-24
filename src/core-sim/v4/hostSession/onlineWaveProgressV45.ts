@@ -1,0 +1,51 @@
+// Only the clear's progress is speculative. Keep later navigation, UI edits and prior committed samples live.
+const fields = ['level', 'xp', 'battleTrackMode', 'activeWaypointId', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak',
+  'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties', 'currentNodeId'];
+
+export function captureWaveProgressV45(slot: any) {
+  const values = Object.fromEntries(fields.map(k => [k, slot[k]]));
+  const snapshot = JSON.parse(JSON.stringify(values));
+  const cleared = slot.dagNodes?.map((node: any) => node.cleared);
+  return (target: any) => {
+    for (const k of fields) {
+      if (snapshot[k] !== undefined) target[k] = snapshot[k];
+      else delete target[k];
+    }
+    if (cleared && target.dagNodes) target.dagNodes = target.dagNodes.map((node: any, i: number) => ({ ...node, cleared: cleared[i] }));
+  };
+}
+
+export type WaveProgressV45 = ReturnType<typeof captureWaveProgressV45>;
+const pending = new WeakMap<object, { count: number; before?: WaveProgressV45 }>();
+
+export function queueWaveProgressV45(slot: Record<string, unknown>, before?: WaveProgressV45) {
+  const chain = pending.get(slot) ?? { count: 0, before };
+  pending.set(slot, chain);
+  chain.count++;
+  const after = captureWaveProgressV45(slot);
+  const current = () => pending.get(slot) === chain;
+  return {
+    current, after,
+    commit() {
+      if (!current()) return;
+      chain.before = after;
+      if (--chain.count === 0) pending.delete(slot);
+    },
+    abort() {
+      if (!current()) return;
+      pending.delete(slot);
+      chain.before?.(slot);
+    },
+  };
+}
+
+export type QueuedWaveV45 = ReturnType<typeof queueWaveProgressV45>;
+
+// An independent autosave must not publish XP for a wave still waiting for its receipt.
+export function committedSlotV45(slot: Record<string, unknown>) {
+  const restore = pending.get(slot)?.before;
+  if (!restore) return slot;
+  const copy = { ...slot };
+  restore(copy);
+  return copy;
+}

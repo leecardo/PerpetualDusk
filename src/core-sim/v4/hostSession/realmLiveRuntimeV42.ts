@@ -1,6 +1,8 @@
 /** .15 live realm driver: one committed frame at a time, never respawn a saved wave. */
 import { Game } from '../../state.js';
-import { renderAll, showToast } from '../../ports.js';
+import { pushLog, renderAll, showToast } from '../../ports.js';
+import { isEquipmentStorageFullV41 } from '../itemization/stashAndCombatIntentsV41.js';
+import { realmRewardSpaceNeededV42, type FrozenRealmRewardV42 } from './realmEncounterRewardsV42.js';
 import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
 import { getRegisteredV41SessionForHostV4, getRegisteredV41StorageAdapterForHostV4,
   projectV41LoadoutToHostGameV4, readActiveLootFilterV41 } from './v41SingleSourceBridgeV4.js';
@@ -24,9 +26,22 @@ let blocked = false;
 let restoredScope = '';
 export function bindRealmLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
 export function realmRuntimeBusyV42(): boolean { return busy || blocked; }
+function rewardSpaceWarning(reward: FrozenRealmRewardV42): string {
+  const s = getRegisteredV41SessionForHostV4()!.getSession();
+  const needed = realmRewardSpaceNeededV42(s, reward);
+  if (!needed) return '';
+  const reason = isEquipmentStorageFullV41(s) ? '共享仓库已满（500件）' : '装备空间不足';
+  return `秘境本波已通关，奖励已保存。${reason}，请在随身背包或共享仓库再腾出 ${needed} 格，战斗运行时将自动续领。`;
+}
 export function realmNavigationBlockedV42(notifyToast = false): boolean {
-  const locked = hasLiveRealmV42() || realmRuntimeBusyV42() || Boolean(Stage7Runtime.activeSpecialEncounter);
-  if (locked && notifyToast) showToast('正在挑战终局特殊秘境，请先完成或撤离当前秘境。', 'warn');
+  const e = liveRealmStateV42().encounter;
+  const locked = Boolean(e || realmRuntimeBusyV42() || Stage7Runtime.activeSpecialEncounter);
+  if (locked && notifyToast) {
+    const message = e?.phase === 'settling' && e.frozenReward
+      ? rewardSpaceWarning(e.frozenReward) || '秘境奖励待结算，请恢复战斗或在工坊 → 终局圣坛中续领。'
+      : '正在挑战终局特殊秘境，请先完成或撤离当前秘境。';
+    showToast(message, 'warn');
+  }
   return locked;
 }
 export function realmScopeV42(): string {
@@ -57,6 +72,7 @@ export function liveRealmQuoteV42(realmKind: EndgameRealmKindV42, requestedPayme
   const slot = cr?.getActiveSlot?.();
   const pending = s?.offlinePlan && s.offlinePlan.done < s.offlinePlan.batches;
   return quoteRealmPaymentV42({ realmKind, requestedPaymentKind, forceSummon,
+    stashFull: s && isEquipmentStorageFullV41(s),
     difficulty: slot?.difficulty ?? 'normal', tormentTier: slot?.hellTormentTier ?? 0,
     clearedCurrentDifficulty: slot?.clearedDifficulties?.includes(slot.difficulty) ?? false,
     wallet: s?.wallet ?? { gold: 0, arcaneDust: 0, worldstoneEmbers: 0 },
@@ -119,14 +135,22 @@ export async function runLiveRealmOperationV42(work: (ctx: EconomyTxBaseContextV
   busy = true;
   let success = false;
   try {
-    await enqueueTrackedSettlementV4('realm_live', async () => {
-      const result = await work(ctx);
+    const completed = await enqueueTrackedSettlementV4('realm_live', async () => {
+      let result;
+      try { result = await work(ctx); }
+      catch (error) {
+        // Inventory can fill between the live preflight and the queued storage snapshot.
+        if (!(error instanceof Error && error.message === 'STASH_CAPACITY_FULL') || !ctx.valid()) throw error;
+        await publishRealmV42(liveRealmStateV42(), ctx.valid);
+        showToast('装备空间不足，请清理后再试。已冻结的奖励不会丢失。', 'warn');
+        return;
+      }
       if (!ctx.valid()) throw new Error('LEASE_REVOKED_BEFORE_PUBLISH');
       await publishRealmV42(result.state ?? liveRealmStateV42(), ctx.valid);
       blocked = false;
       success = true;
     });
-    if (!success) blocked = true;
+    if (!completed) blocked = true;
     return success;
   } finally { busy = false; }
 }
@@ -147,7 +171,12 @@ export function claimLiveSunderV42(selection: RealmClaimSelectionV42, operationI
 }
 export function settleLiveRealmV42(runId: string) {
   const e = liveRealmStateV42().encounter;
-  if (!e || e.runId !== runId) return Promise.resolve(false);
+  if (!e || e.runId !== runId || e.phase !== 'settling' || !e.frozenReward || busy) return Promise.resolve(false);
+  const warning = rewardSpaceWarning(e.frozenReward);
+  if (warning) {
+    showToast(warning, 'warn');
+    return Promise.resolve(false);
+  }
   return runLiveRealmOperationV42(ctx => commitRealmWaveClearV42(ctx), runId, e.checkpointNumber);
 }
 export function abandonLiveRealmV42(runId: string, outcome: 'abandon' | 'defeat' = 'abandon') {
@@ -165,8 +194,15 @@ export function prepareLiveRealmTickV42(): boolean {
     void openLiveRealmV42(quote, `world-event:${realmScopeV42()}:${getRegisteredV41SessionForHostV4()!.getSession().rev}`);
     return false;
   }
-  if (busy || blocked || e.phase === 'settling') return false;
+  if (busy || blocked) return false;
   if (restoredScope !== `${realmScopeV42()}:${e.runId}`) restoreLiveRealmV42();
+  if (e.phase === 'settling') {
+    const hooks = getShellLeaseHooksV4();
+    if (e.frozenReward && !rewardSpaceWarning(e.frozenReward) && (!hooks || hooks.isActiveForNewWork?.())) {
+      void settleLiveRealmV42(e.runId);
+    }
+    return false;
+  }
   if (e.realmKind === 'wt3_pinnacle') {
     const w = cr.v4Session.getLiveWorld();
     const frame = w.frame - e.checkpoint.world.frame + (Game.combat.realmElapsedFramesV42 ?? 0);
@@ -196,7 +232,12 @@ export function commitLiveRealmTickV42(): void {
       Math.round(50 + getRegisteredV41SessionForHostV4()!.getCompiledLoadout().magicFindPct));
     try { return await commitRealmWaveClearV42({ ...ctx, sequence: killed.state.encounter!.checkpointNumber }); }
     catch (error) {
-      if (error instanceof Error && error.message === 'STASH_CAPACITY_FULL') return killed;
+      if (error instanceof Error && error.message === 'STASH_CAPACITY_FULL') {
+        const warning = rewardSpaceWarning(killed.state.encounter!.frozenReward!) || '秘境奖励已保存，装备空间不足，请清理后续领。';
+        pushLog(warning, 'text-amber-200');
+        showToast(warning, 'warn');
+        return killed;
+      }
       throw error;
     }
   }, e.runId, e.checkpointNumber);

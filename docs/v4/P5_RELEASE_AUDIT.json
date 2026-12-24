@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 401,
+  "v4FilesAudited": 424,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 348,
+  "totalSrcFilesClean": 357,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -33,8 +33,8 @@
       "ablatedMechanismZh": "移除亡灵召唤编队容量 (summonCap -> 0，禁召前排卫士)",
       "metricName": "heroRemainingLifeUnderBossPressure",
       "baselineValue": 660,
-      "ablatedValue": 1,
-      "deltaRatio": 0.998,
+      "ablatedValue": 3.4,
+      "deltaRatio": 0.995,
       "expectedHypothesisZh": "移除前排亡灵卫士后，首领直击全部落于主角，生存窗口与剩余生命显著下降",
       "passed": true
     },
@@ -56,9 +56,9 @@
       "baselineLabel": "4B+5A (沸血自燃光环开启)",
       "ablatedMechanismZh": "关闭沸血双阈值自燃牺牲机制 (selfBurnEnabled -> false)",
       "metricName": "totalBossAndPackDamage750F",
-      "baselineValue": 47471.4,
-      "ablatedValue": 37820.9,
-      "deltaRatio": 0.203,
+      "baselineValue": 57426.4,
+      "ablatedValue": 38976.1,
+      "deltaRatio": 0.321,
       "expectedHypothesisZh": "关闭自燃牺牲后，范围燃血灼烧输出消失且主角自损停止（输出下降、剩余血量上升）",
       "passed": true
     },
@@ -80,9 +80,9 @@
       "baselineLabel": "6B+2B (铁靴 K 基础凤凰踢终结)",
       "ablatedMechanismZh": "卸除重铁靴底材基数 (equippedBootPhys: 145 -> 15，武器基数不变)",
       "metricName": "totalFinisherDamage750F",
-      "baselineValue": 28264.7,
-      "ablatedValue": 14052.2,
-      "deltaRatio": 0.503,
+      "baselineValue": 26608.2,
+      "ablatedValue": 12333.5,
+      "deltaRatio": 0.536,
       "expectedHypothesisZh": "五基础严格隔离下，削减铁靴 K 基数显著降低凤凰踢终结输出且不被主手武器基数掩盖",
       "passed": true
     },
@@ -104,17 +104,17 @@
       "baselineLabel": "8B+1A (狼人多段狂袭挂载付费电弧触发)",
       "ablatedMechanismZh": "移除挂载的付费命中电弧触发器",
       "metricName": "paidTriggerFiredAndDamage",
-      "baselineValue": 31643.9,
-      "ablatedValue": 29301.2,
-      "deltaRatio": 0.074,
+      "baselineValue": 40833.4,
+      "ablatedValue": 38383.2,
+      "deltaRatio": 0.06,
       "expectedHypothesisZh": "移除付费命中触发器后，触发器成功次数归零且总爆发伤害与蓝耗同步下降",
       "passed": true
     }
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 1.33,
-    "singleCoreFps": 541470
+    "elapsed8hSec": 3.539,
+    "singleCoreFps": 203470
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

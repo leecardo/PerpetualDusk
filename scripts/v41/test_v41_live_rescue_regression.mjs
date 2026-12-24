@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import vm from 'node:vm';
 import { measureRescue } from './live_rescue_endurance.mjs';
-import { registerWaveCases } from './live_wave_regression.mjs';
+import { pairCombat, registerWaveCases } from './live_wave_regression.mjs';
 
 const bundled = await build({
   stdin: { contents: `
     export * from './src/core-sim/index.ts';
+    export { registerActiveV41StorageAdapterForHostV4 } from './src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts';
+    export { waitForV41SettlementDrainV4 } from './src/core-sim/v4/hostSession/shellLeaseRuntimeHooksV4.ts';
     export { stepEnemyCounterAndPotionsV4 } from './src/core-sim/v4/hostSession/shellLiveDefenseAndPotionsV4.ts';
     export { bindShellLiveActionHostV4 } from './src/core-sim/v4/hostSession/shellLiveActionsV4.ts';
     export { stepLiveCombatTickV4, spawnZoneWaveV4 } from './src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts';
@@ -25,7 +27,7 @@ const bundled = await build({
 });
 function fresh() {
   const module = { exports: {} };
-  vm.runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports, console, performance });
+  vm.runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports, console, performance, TextEncoder, TextDecoder, queueMicrotask, setTimeout, clearTimeout });
   const mod = module.exports;
   const c = mod.Game.combat = {
     rng: { ...mod.createRngStreamsV4(0x20261215), combatHitAndCrit: 0x20261215 },
@@ -323,7 +325,7 @@ function tickFixture(mod, c, camp = false, overrides = {}) {
   world.enemies = [{ ...world.enemies[0], id: 'e0', life: 100, maxLife: 100, attackIntervalFrames: 999999 }];
   c.recentDmgWindow = []; c.hero.elapsed = 0; c.merc.elapsed = 0;
   enemies(c, 0, 1); c.enemies[0].totalF = 999999;
-  return () => mod.stepLiveCombatTickV4(chronicle, sess);
+  return Object.assign(() => mod.stepLiveCombatTickV4(chronicle, sess), { chronicle });
 }
 test('M01 live combat does not replenish depleted belt stock', () => {
   const { mod, c } = fresh();
@@ -406,17 +408,17 @@ test('M03 level-up during buyback retains progression and one wave reward', asyn
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   const drafts = [];
-  const live = liveFixture(mod, 20000, { adapterKind: 'test', commitEnvelopeCas: async draft => {
-    drafts.push(draft); await gate; return { status: 'COMMITTED' };
-  } });
-  const waveIntents = [];
-  const commit = live.commitIntent.bind(live);
-  live.commitIntent = intent => {
-    if (intent.kind === 'settle_wave_loot_v41') waveIntents.push(intent);
-    return commit(intent);
-  };
+  const source = liveFixture(mod, 20000);
   c.merc.hp = 0; c.merc.reviveTicks = 1;
   const tick = tickFixture(mod, c, false, { xp: 14000, battleTrackMode: 'waypoint' });
+  const { live, adapter } = await pairCombat(mod, tick.chronicle, source, async draft => { drafts.push(draft); await gate; });
+  const published = [];
+  const apply = adapter.applyIntent.bind(adapter);
+  adapter.applyIntent = async (intent, publish, valid) => {
+    const result = await apply(intent, publish, valid);
+    if (publish) published.push(intent.next.wallet.gold);
+    return result;
+  };
   c.enemies[0].hp = 1;
   const pending = mod.reviveMercenaryWithGold();
   for (let i = 0; i < 25 && c.enemies[0].id === 'e0'; i++) tick();
@@ -425,15 +427,15 @@ test('M03 level-up during buyback retains progression and one wave reward', asyn
   assert.equal(c.merc.reviveTicks, 1);
   assert.equal(c.belt.heal, 4, 'level-up replenished the belt');
   release(); assert.equal(await pending, true);
-  await new Promise(resolve => setImmediate(resolve));
+  await mod.waitForV41SettlementDrainV4();
   assert.equal(c.merc.hp, c.merc.maxHp);
   assert.equal(drafts[0].wallet.gold, 17840);
   assert.ok(!mod.HeadlessEventLog.logs.some(x => x.msg.includes('结算未完成')), mod.HeadlessEventLog.logs.map(x => x.msg).join('; '));
   assert.ok(live.getSession().build.level > 12, 'concurrent buyback must not discard the level-up');
   assert.equal(live.getSession().claimWatermark, 1);
-  assert.equal(waveIntents.length, 1, 'exactly one wave reward intent');
-  assert.ok(waveIntents[0].goldGain > 0);
-  assert.equal(live.getSession().wallet.gold, 17840 + waveIntents[0].goldGain, 'concurrent buyback retains the whole wave reward');
+  assert.equal(published.length, 1, 'exactly one wave publication');
+  assert.ok(published[0] > 17840);
+  assert.equal(live.getSession().wallet.gold, published[0], 'concurrent buyback retains the whole wave reward');
 });
 for (const mode of ['stocked', 'empty', 'disabled', 'oneShot', 'burst']) {
   test(`M03 endurance ${mode}`, () => {
@@ -450,7 +452,7 @@ for (const mode of ['stocked', 'empty', 'disabled', 'oneShot', 'burst']) {
 let failures = 0;
 for (const [name, fn] of cases) {
   try { await fn(); console.log(`PASS ${name}`); }
-  catch (err) { failures++; console.error(`FAIL ${name}: ${err.message}`); }
+  catch (err) { failures++; console.error(`FAIL ${name}: ${err.stack}`); }
 }
 console.log(`${cases.length - failures}/${cases.length} rescue regression cases passed`);
 if (failures) process.exitCode = 1;

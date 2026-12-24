@@ -168,8 +168,11 @@ export function evaluateDomainVaultLoadV43(
   readonly vault: DomainVaultEnvelopeV43 | null;
   readonly errorCode?: string;
 } {
-  if (!record || (!record.bankA && !record.bankB) || !record.activeBank) {
+  if (record == null || (record.activeBank === null && record.bankA === null && record.bankB === null)) {
     return { status: 'EMPTY', vault: null };
+  }
+  if (record.activeBank !== 'A' && record.activeBank !== 'B') {
+    return { status: 'READONLY_RECOVERY', vault: null, errorCode: 'INVALID_VAULT_POINTER' };
   }
   const activeRaw = record.activeBank === 'A' ? record.bankA : record.bankB;
   const activeCheck = parseAndVerifyDomainVaultJsonV43(activeRaw, coord);
@@ -357,7 +360,7 @@ export function evaluateVaultAwareCasCommitOnRecordsV43(
   const isFreshSlotCreate =
     !options.forceRepairCorruptedVaultOnImport &&
     options.expectedRev === 0 &&
-    (!slotRecord || (!slotRecord.bankA && !slotRecord.bankB)) &&
+    evaluateDualBankLoadV41(slotRecord, coord).status === 'EMPTY' &&
     (!nextDraft.stash || nextDraft.stash.length === 0) &&
     nextDraft.vaultSha256 === undefined;
   const existingForFresh = isFreshSlotCreate ? evaluateDomainVaultLoadV43(vaultRecord, coord) : null;
@@ -422,7 +425,7 @@ export function evaluateVaultAwareBackupRestoreV43(
   let repairedVaultRecord: DualBankSlotRecordV41 | null = null;
   const curVault = evaluateDomainVaultLoadV43(vaultRecord, coord);
   if (curVault.status === 'READONLY_RECOVERY') {
-    if (!vaultRecord || !vaultRecord.activeBank) {
+    if (!vaultRecord || (vaultRecord.activeBank !== 'A' && vaultRecord.activeBank !== 'B')) {
       return {
         loadResult: { status: 'READONLY_RECOVERY', mode: 'readonly_recovery', envelope: null, recoverableBackupRev: null, errorCode: 'NO_VALID_VAULT_BACKUP' },
         repairedSlotRecord: null,

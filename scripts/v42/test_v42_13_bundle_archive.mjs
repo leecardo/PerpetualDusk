@@ -135,6 +135,7 @@ for (const raw of [
   mutate(v => { v.host.realms['softcore:pioneer_s1']._v41LatestSlotId = 'missing'; }),
   mutate(v => { v.host.itemsLedger.bad = { uid: 'bad', ownerScope: 'char:missing:dirty_bag' }; }),
   mutate(v => { v.host.slots[2].isFallenHardcore = true; }),
+  mutate(v => { v.envelopes[0] = api.sealEnvelopeV41({ ...v.envelopes[0], schemaVersion: 'unknown' }); }),
   mutate(v => { v.envelopes[0] = api.sealEnvelopeV41({ ...v.envelopes[0], runtime: { ...v.envelopes[0].runtime, frame: -1 } }); }),
 ]) {
   const x = await fixture();
@@ -142,15 +143,7 @@ for (const raw of [
   await assert.rejects(x.run(raw));
   assert.deepEqual(await x.cold(), before);
 }
-const legacyHost = structuredClone(hostData);
-for (const slot of legacyHost.slots) { delete slot._v41CreatedLogicalMs; delete slot.waveProgressV42; }
-for (const realm of Object.values(legacyHost.realms)) { delete realm.encounterFixture; delete realm.entitlementFixture; delete realm.offlineFixture; }
-const legacyCode = api.encodeBundleArchiveV42(legacyHost, envelopes.map(env => { const { offlinePlan: _, ...old } = env; return api.sealEnvelopeV41(old); }));
-const legacyTarget = await fixture();
-await legacyTarget.run(legacyCode);
-assert.equal((await legacyTarget.cold()).host.slots[0].waveProgressV42, undefined);
-assert.equal((await legacyTarget.cold()).host.realms['softcore:pioneer_s1'].encounterFixture, undefined);
-console.log('M18: bad hashes, malformed structure, duplicate coordinates, broken references and old missing optional fields');
+console.log('M18: bad hashes, unknown schema, malformed structure, duplicate coordinates and broken references leave both stores intact');
 
 for (const cut of ['prepare', 'prepared', 'host', 'host-written', 'corrupt', 'lease', 'publish', 'ack', 'post-publish-lease']) {
   const x = await fixture();

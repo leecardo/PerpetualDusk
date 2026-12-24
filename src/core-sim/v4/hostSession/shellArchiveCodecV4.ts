@@ -242,6 +242,10 @@ export async function tryRestoreRollingBuffersV4(
   const rA = await loadOne('A');
   const rB = await loadOne('B');
   for (const bank of [rA, rB]) {
+    // Falling back would make the next flush overwrite a bank from another format.
+    if (bank.status === 'OK' && bank.bundle?.schemaVersion !== undefined && bank.bundle.schemaVersion !== 4) {
+      return { restored: false, status: 'CORRUPT', errorCode: 'UNSUPPORTED_ROLLING_SCHEMA' };
+    }
     if (bank.status === 'READ_ERROR' && bank.errorCode === 'CROSS_STORE_RECOVERY_FAILED') {
       return { restored: false, status: 'READ_ERROR', errorCode: bank.errorCode };
     }
@@ -249,7 +253,7 @@ export async function tryRestoreRollingBuffersV4(
   const verify = (res: Awaited<ReturnType<typeof loadOne>>): RollingBufferBundle | null => {
     if (res.status !== 'OK') return null;
     const b = res.bundle;
-    if (!b || !Array.isArray(b.slots) || !isPlainRecord(b.realms) || !isPlainRecord(b.itemsLedger)) return null;
+    if (!b || b.schemaVersion !== 4 || !Array.isArray(b.slots) || !isPlainRecord(b.realms) || !isPlainRecord(b.itemsLedger)) return null;
     const raw = JSON.stringify({
       slots: b.slots,
       realms: b.realms,

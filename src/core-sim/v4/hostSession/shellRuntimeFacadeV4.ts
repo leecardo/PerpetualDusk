@@ -19,6 +19,7 @@ import {
   depositAllUnlockedToV41StashFromHostV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
+import { dispatchExpertPermadeathCrossStoreV45 } from './expertPermadeathTxV45.js';
 import {
   isTerrorZoneUnlockedForSlotV42,
 } from './waypointAndRealmCatalogV42.js';
@@ -437,8 +438,17 @@ export const ChronicleRuntime: any = {
     const resolvedKillerName = String(killerEnemy?.name || killerName || '深渊精英重击');
     captureOnlineDefeatPostMortemHostV44(this, resolvedKillerName, killerEnemy);
     invalidateLiveOfflineV42('defeat');
-    if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${resolvedKillerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
-    else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
+    if (sl.realm === 'hardcore') {
+      sl.isFallenHardcore = true;
+      sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${resolvedKillerName}）`;
+      Game.paused = true;
+      Game.combat.hero.hp = 0;
+      if (!dispatchExpertPermadeathCrossStoreV45(this, sl)) {
+        this.syncLedgerScopesAndSave();
+      }
+      renderAll();
+      return;
+    } else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
     this.syncLedgerScopesAndSave(); renderAll();
   },
   openWipeAllChronicleModal() {},

@@ -1,6 +1,6 @@
 # 《永暮》V4.5 架构评估与整改方案
 
-**范围已确认，M01 部分完成；尚未完成故障验证或封版。** 起点 `main@9eee2b6`（`4.4.0.16`）。执行顺序、交付物、退出条件见 [详细开发路线图](./ROADMAP.md)。
+**范围已确认，M01-01 测试接入、M01-02 存档边界、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](./ROADMAP.md#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05](./ROADMAP.md#m02-05-交互与舞台验收)（八条流程 24/24 格）、[M03-01 事务与恢复](./ROADMAP.md#m03-01-事务与恢复闭环)及 [M03-02 写入权与时钟](./ROADMAP.md#m03-02-写入权与时钟复核)全部通过，实测 P0/P1 缺陷清零；[M04 Web 工作树验收](./ROADMAP.md#m04-web-候选验收)及满仓修复已纳入封版范围，以合并提交的完整门禁为准。** 起点 `main@9eee2b6`（`4.4.0.16`）。执行顺序、交付物、退出条件见 [详细开发路线图](./ROADMAP.md)。
 
 ## 1. 版本边界与项目结构
 
@@ -27,6 +27,7 @@
 ### 1.2 继承的回归项
 
 `.10～.15` 已修复项只做守护，参见 [代码审查回归](../../scripts/v44/test_v44_10_code_review_fixes.mjs)、[跨页确认回归](../../scripts/v44/test_v44_11_crimson_cross_page_reload.mjs) 和 [经济回归](../../scripts/v44/test_v44_12_loot_and_affix_economy.mjs)。
+
   1. **祭坛 `W06` 半成品符语/单嵌符文资产安全与共享风险规则**：在 [`altarCraftMatrixAndQuoteV44.ts`](../../src/core-sim/v4/itemization/altarCraftMatrixAndQuoteV44.ts) 抽取共享镶孔内容与 `W06` 符文销毁策略（`inspectItemSocketContentsV44` / `evaluateW06CleanSocketsPolicyV44`），只要孔内含任意符文（含未激活完整符语的普通灰白底材或混嵌底材）即统一判定为 `irreversible_hazard`（「不可逆高危」），在 [`altarStaticQuoteV44.ts`](../../src/core-sim/v4/itemization/altarStaticQuoteV44.ts) 强制 `requiresCrimsonConfirm = true` 并列明将被永久销毁的具体符文编号；同时在 `v4.4.0.11` 彻底移除祭坛 UI 的 `_interactiveCrimsonGateArmed` 历史状态变量，令 `W06` 与 `W09` 在清空目标后跨页重载等任意入口下均无状态强制要求绯红二次确认。
   2. **祭坛 `W10` 强制拆解确认隔离**：[`v41MainWorkshopController.ts`](../../src/ui-shell/controllers/v41MainWorkshopController.ts) 在切换目标装备（含下拉框切换、行囊跳转 `focusedWorkshopItemUid`、直购底材载入）、切换工艺及提交成功时统一清空 `#chkV44WsConfirmIrreversibleRisk`、`#chkV41WsConfirmDestroySocketed` 与 `#chkV41WsConfirmDisableRisk` 三项高危确认状态。
   3. **暮影刺客 `6A-R` 集火与诡雷引爆穿透边界**：[`assassinHandlers6A6B.ts`](../../src/core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B.ts) 令 `Q` 引爆与 `P` 布设严格遵循 `T` 10 点锁定的 `retargeted6ATargetId`（首领阵亡后自动回退常规选敌），且 `bonusDetonatePenetrationPct` 仅在引爆时按单枚已校准诡雷独立结算，不再污染常规周期脉冲穿透或后续新布未校准诡雷。
@@ -41,11 +42,11 @@
 
 | 编号 | 当前基线（`v4.4.0.16`）证据与风险 | V4.5 处理及关闭条件 |
 | --- | --- | --- |
-| A01 在线结算 | [战斗驱动](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L223) 更新进度并派发异步结算，条件允许时继续刷怪；[派发器](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L221) 还存在 `settleOnlineWaveFallbackV42` 降级路径。待确认中断后进度与奖励能否对齐。 | 执行第 4 节故障矩阵，分别验证正常、重试和降级路径。任何已确认的重复发奖、资产丢失或串档均须修复并补回归。 |
+| A01 在线结算 | [战斗驱动](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L223) 更新进度并派发异步结算，条件允许时继续刷怪；[派发器](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L221) 按波冻结进度，无法跨库时拒绝分写。[M02-01](./ROADMAP.md#在线结算修复与矩阵复验) 已在隔离存储复验 F1～F5。 | 执行第 4 节故障矩阵，分别验证正常、重试和降级路径。任何已确认的重复发奖、资产丢失或串档均须修复并补回归。 |
 | A02 状态所有权 | [启动入口](../../src/main.ts#L100) 将内核和 UI 导出到全局；`Game`、`ChronicleRuntime`、V4/V41 会话及舞台对象同时参与运行。尚未证明存在多写冲突。 | 对等级、地图、装备、金币、材料、随机数流和当前角色逐项标注权威来源、写入口、只读副本、刷新时机及失效条件。追踪换角和读档后旧任务，消除已证实的越权写入。 |
 | A03 模块边界 | [在线结算](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L3) 等 `hostSession` 模块直接引用 `storage-adapter` 实现。目录名不足以判断是否破坏纯模拟。 | 分开记录类型引用和运行时依赖，区分纯计算与会话编排。纯战斗、掉落规划和属性计算须能脱离 DOM、实际存储和系统时钟确定性运行。仅对越界路径调整依赖。 |
 | A04 时钟与渲染 | [定时器](../../src/ui-shell/controllers/eventRouter.ts#L193) 在舞台驱动与定时推进之间切换，同时受可见性、暂停和租约控制。 | 对照固定输入的模拟帧与离线时间区间；切舞台、切页、恢复前台和移交租约后不重复计时，旧时钟停止推进。 |
-| A05 大文件与门禁 | `stageBridge.ts` 4,890 行、`codexAndBuildController.ts` 4,328 行、`statsAndPierce.ts` 2,493 行、`v41MainInventoryController.ts` 2,318 行、`ceremonyAndStageUiController.ts` 2,131 行。[门禁动态发现](../../scripts/v43/run_gates_v43.mjs#L125) 仅含 V43/V44。 | 接入 V45 测试，核对实扫与豁免；仅拆分影响验证或导致重复写入的职责，不放宽阈值。 |
+| A05 大文件与门禁 | `stageBridge.ts` 4,890 行、`codexAndBuildController.ts` 4,328 行、`statsAndPierce.ts` 2,493 行、`v41MainInventoryController.ts` 2,318 行、`ceremonyAndStageUiController.ts` 2,131 行。[门禁动态发现](../../scripts/v43/run_gates_v43.mjs#L125) 接收时仅含 V43/V44，M01-01 已接入 V45。 | 接入 V45 测试，核对实扫与豁免；仅拆分影响验证或导致重复写入的职责，不放宽阈值。 |
 | A06 文档与版本 | [根 README](../../README.md) 的版本与启动说明需对照 [package.json](../../package.json) 核验。 | 封版时核对启动、验证命令与架构图；分开标注应用、引擎和存档 Schema 版本。 |
 
 ## 3. 八条核心流程的验收矩阵
@@ -65,7 +66,7 @@
 
 ## 4. 首轮专项：在线结算中断与恢复（A01）
 
-使用隔离测试存档，不操作玩家真实数据。以同一份初始快照和随机种子各跑一次正常提交与故障提交。重点追踪 `dispatchOnlineWaveSettlementV42` → `commitOnlineWaveCrossStoreV42` → [commitCrossStoreV42](../../src/storage-adapter/v41/crossStoreV42.ts#L132)；降级路径单独跟踪 `settleOnlineWaveFallbackV42`。
+使用隔离测试存档，不操作玩家真实数据。以同一份初始快照和随机种子各跑一次正常提交与故障提交。重点追踪 `dispatchOnlineWaveSettlementV42` → `commitOnlineWaveCrossStoreV42` → [commitCrossStoreV42](../../src/storage-adapter/v41/crossStoreV42.ts#L132)；降级时检查拒写、恢复及重试归属。
 
 | 注入点 | 操作 | 重载后核对 |
 | --- | --- | --- |

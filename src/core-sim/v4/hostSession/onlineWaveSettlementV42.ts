@@ -11,6 +11,7 @@ import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
 import { buildEconomyTransactionIdV42, type EconomyHostHandleV42 } from './materialCrossStoreTxV42.js';
+import type { QueuedWaveV45 } from './onlineWaveProgressV45.js';
 import { normalizePandemoniumLedgerV42, PANDEMONIUM_ESSENCE_LABELS_V42, PANDEMONIUM_KEY_LABELS_V42, resolveWaveHostMaterialsV42, type PandemoniumEssenceIdV42, type PandemoniumKeyIdV42, type PandemoniumLedgerV42, type WaveHostMaterialsResultV42 } from './materialLedgerAndDropsV42.js';
 import { resolveEmberSettlementV42, type EmberSettlementResultV42 } from './paymentQuotesAndEmbersV42.js';
 import { invalidateOfflineQualificationV42, offlineBuildFingerprintV42, recordCommittedWaypointWaveV42 } from './offlineQualificationV42.js';
@@ -251,6 +252,7 @@ export function applyHostMaterialsToStage7AndRealmV42(
 
 export interface CommitOnlineWaveCrossStoreParamsV42 {
   readonly cr: EconomyHostHandleV42;
+  readonly progress?: QueuedWaveV45;
   readonly v41: V41LiveSession;
   readonly adapter: IV41StorageAdapter;
   readonly plan: SingleWaveSettlementPlanV42;
@@ -314,6 +316,7 @@ async function loadVerifiedWaveTxStoresV42(
 
 function buildWaveHostBundleV42(params: {
   readonly cr: EconomyHostHandleV42;
+  readonly progress?: (slot: any) => void;
   readonly loaded: LoadedWaveTxStateV42;
   readonly nextLedger: PandemoniumLedgerV42;
   readonly sample?: { ticks: number; input: SingleWaveSettlementInputV42; env: ChronicleSaveEnvelopeV41; mercenary: unknown };
@@ -322,6 +325,7 @@ function buildWaveHostBundleV42(params: {
   const cloned = JSON.parse(JSON.stringify({
     slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId,
   }));
+  params.progress?.(cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId));
   if (params.sample) {
     const sample = params.sample;
     const slot = cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
@@ -377,6 +381,7 @@ async function executeOnlineWaveCrossStoreV42(
   if (prior) {
     if (prior.phase !== meta.phaseTag) return { ok: false, idempotentReplay: false, errorCode: 'TX_PAYLOAD_CONFLICT', prevWorldEventPct: prevPct };
     if (prior.status === 'committed') {
+      params.progress?.commit();
       await v41.reloadFromGateway();
       return { ok: true, idempotentReplay: true, receipt: prior, nextEnvelope: loaded.env, nextLedger: loaded.curLedger, prevWorldEventPct: prevPct };
     }
@@ -417,6 +422,7 @@ async function executeOnlineWaveCrossStoreV42(
     : slimEnv;
   const nextEnvelope = split.targetStash.length > 0 ? { ...slimEnv, stash: split.targetStash } : slimEnv;
   const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
+    progress: params.progress?.after,
     sample: params.sampleTicks ? { ticks: params.sampleTicks, input: activePlan.input, env: slimEnv, mercenary: params.mercenary } : undefined });
   const receipt = await commitCrossStoreV42(
     cr.getStorageAdapter(), adapter, hostBundle, commitNext, loaded.env.payloadSha256,
@@ -427,6 +433,7 @@ async function executeOnlineWaveCrossStoreV42(
     valid,
   );
   if (!valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REVOKED_AFTER_COMMIT', prevWorldEventPct: prevPct };
+  params.progress?.commit();
   nextLogicalClockMsV4(hostBundle.savedAt);
   publishWaveHostLedgerV43(cr, loaded, hostBundle, params.sampleTicks);
   await v41.reloadFromGateway();
@@ -441,9 +448,6 @@ export async function commitOnlineWaveCrossStoreV42(
 ): Promise<CommitOnlineWaveCrossStoreResultV42> {
   if (!params.valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REQUIRED', prevWorldEventPct: 0 };
   const beforeSess = params.v41.getSession();
-  if (isEquipmentStorageFullV41(beforeSess)) {
-    return { ok: false, idempotentReplay: false, errorCode: 'STASH_CAPACITY_FULL', prevWorldEventPct: 0 };
-  }
   const coord: V41SlotCoordinate = { accountId: beforeSess.accountId, domain: beforeSess.domain, slotId: beforeSess.slotId };
   const phase = 'online_wave_settle';
   const phaseTag = `${phase}:${params.plan.input.sourceKind}:${params.plan.input.waypointId ?? 'exp'}:w${params.plan.input.waveNumber}`;

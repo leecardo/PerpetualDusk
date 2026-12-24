@@ -130,7 +130,7 @@ export class EndgameUiV42 {
     }).join('');
     const encounter = view?.encounter;
     const recovery = encounter ? `<section class="pd-ws-secondary-panel space-y-2"><h3>已支付场次：${esc(encounter.title)} · ${encounter.waveNumber}/${encounter.totalWaves} 波</h3>
-      <p>恢复已保存的当前波，不回血、不重抽、不重扣票。</p>${encounter.phase === 'settling' ? `<p>结算待恢复：如仓满，请清理行囊后续领；关闭窗口不会放弃。</p><ul>${encounter.pendingRewards.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${button('settle', '恢复结算 / 仓满续领', locked)}` : `${button('resume', '继续当前波', locked)}${button('abandon', '放弃本场…', locked)}`}</section>` : '';
+      <p>恢复已保存的当前波，不回血、不重抽、不重扣票。</p>${encounter.phase === 'settling' ? `<p>奖励已保存。请腾出随身背包或共享仓库空间，战斗运行时会自动续领，也可手动恢复；关闭窗口不会放弃。</p><ul>${encounter.pendingRewards.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${button('settle', '恢复结算 / 仓满续领', locked)}` : `${button('resume', '继续当前波', locked)}${button('abandon', '放弃本场…', locked)}`}</section>` : '';
     const entitlement = view?.entitlement;
     const claim = entitlement ? `<section class="pd-ws-secondary-panel space-y-2"><h3>首通奖励待领取</h3><p>关闭后保留权益；按实时收集缺口选择，领取不再发余烬。</p>${entitlement.missingElements.length ? entitlement.missingElements.map(el => button(`sunder:${el}`, `选择${elemNames[el]}破免契石…`, locked)).join('') : button('sunder:skill', '六系已齐，领取职业技能圣板…', locked)}</section>` : '';
     const offline = view?.offline;

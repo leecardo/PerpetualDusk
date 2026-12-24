@@ -7,7 +7,7 @@
  *  4. Chapter 7.3.1 UI Property Safety (`batch_combine_gems_v44` 6-color equivalence conservation + `rev+1`,
  *     36-runeword `evaluateRunewordReadinessV44` 1:1 parity, `W02/W03/W09` zero-RNG static quotes & `previewToken`).
  *  5. Chapter 7.3.2 Dual Balance Matrix (`1,080` Matrix A + `648` Matrix B `V44_BALANCE_REPORT.md` + live Matrix B probe).
- *  6. Chapter 7.3.3 Eight Legacy-Save Profiles Zero-Shim Clean Regression (`OldSave A ~ H`: load, asset conservation,
+ *  6. Eight current-session snapshots (A ~ H: verified reload, asset conservation,
  *     first auto-combat battle / Expert fallen block, and town respec zero anomalies).
  */
 
@@ -203,24 +203,24 @@ function verifyDualBalanceMatrixReportAndProbe(m) {
   assert.ok(probe.summaryByArchetype.bastion.avgIncomingDmgPerSec < probe.summaryByArchetype.offense.avgIncomingDmgPerSec);
 }
 
-async function verifyEightOldSaveProfilesZeroShim(m) {
+async function verifyEightCurrentSaveProfilesZeroShim(m) {
   const profiles = [
-    { id: 'OldSave_A_T0', cls: 'c1_elementalist', mid: '1A', pts: { P: 18, Q: 20, T: 0, U: 8 }, domain: 'normal' },
-    { id: 'OldSave_B_T20', cls: 'c4_bloodsworn', mid: '4A', pts: { P: 15, Q: 18, T: 20, U: 8 }, domain: 'normal' },
-    { id: 'OldSave_C_2A_Sac_TLt10', cls: 'c2_necromancer', mid: '2A', pts: { P: 8, Q: 16, T: 6, U: 10 }, reps: ['rep_2a_active_sacrifice'], domain: 'normal' },
+    { id: 'CurrentSave_A_T0', cls: 'c1_elementalist', mid: '1A', pts: { P: 18, Q: 20, T: 0, U: 8 }, domain: 'normal' },
+    { id: 'CurrentSave_B_T20', cls: 'c4_bloodsworn', mid: '4A', pts: { P: 15, Q: 18, T: 20, U: 8 }, domain: 'normal' },
+    { id: 'CurrentSave_C_2A_Sac_TLt10', cls: 'c2_necromancer', mid: '2A', pts: { P: 8, Q: 16, T: 6, U: 10 }, reps: ['rep_2a_active_sacrifice'], domain: 'normal' },
     {
-      id: 'OldSave_D_ReplacedT', cls: 'c5_paladin', mid: '5A', pts: { P: 15, Q: 15, T: 10, U: 5 }, reps: ['6b_inh_boot_art'], domain: 'normal',
+      id: 'CurrentSave_D_ReplacedT', cls: 'c5_paladin', mid: '5A', pts: { P: 15, Q: 15, T: 10, U: 5 }, reps: ['6b_inh_boot_art'], domain: 'normal',
       sec: { kind: 'dual_class', secondaryClassId: 'c6_assassin', secondaryMasteryId: '6B', resonanceChoiceId: '6b_r_poise', inheritanceChoiceId: '6b_inh_boot_art', transmutationChannels: [] },
       secPts: { r: 6, t: 0, inh: 10, k: 4 },
     },
-    { id: 'OldSave_E_8C_MaxPack', cls: 'c8_druid', mid: '8C', lvl: 95, pts: { P: 25, Q: 25, T: 20, U: 15 }, domain: 'normal' },
-    { id: 'OldSave_F_SoftGt40', cls: 'c3_astromancer', mid: '3A', lvl: 92, pts: { P: 22, Q: 25, T: 20, U: 12 }, soft: 26, domain: 'normal' },
+    { id: 'CurrentSave_E_8C_MaxPack', cls: 'c8_druid', mid: '8C', lvl: 95, pts: { P: 25, Q: 25, T: 20, U: 15 }, domain: 'normal' },
+    { id: 'CurrentSave_F_SoftGt40', cls: 'c3_astromancer', mid: '3A', lvl: 92, pts: { P: 22, Q: 25, T: 20, U: 12 }, soft: 26, domain: 'normal' },
     {
-      id: 'OldSave_G_DualConv', cls: 'c7_ranger', mid: '7A', pts: { P: 15, Q: 18, T: 10, U: 6 }, domain: 'normal',
+      id: 'CurrentSave_G_DualConv', cls: 'c7_ranger', mid: '7A', pts: { P: 15, Q: 18, T: 10, U: 6 }, domain: 'normal',
       sec: { kind: 'dual_class', secondaryClassId: 'c1_elementalist', secondaryMasteryId: '1B', resonanceChoiceId: '1b_r_polar', inheritanceChoiceId: '1b_inh_enchant', transmutationChannels: [{ channelId: '1b_t_bipolar_weave', points: 10 }] },
       secPts: { r: 6, t: 10, inh: 6, k: 0 },
     },
-    { id: 'OldSave_H_ExpertAliveAndFallen', cls: 'c6_assassin', mid: '6A', pts: { P: 16, Q: 18, T: 12, U: 6 }, domain: 'expert', testFallenToo: true },
+    { id: 'CurrentSave_H_ExpertAliveAndFallen', cls: 'c6_assassin', mid: '6A', pts: { P: 16, Q: 18, T: 12, U: 6 }, domain: 'expert', testFallenToo: true },
   ];
 
   for (const pf of profiles) {
@@ -229,23 +229,29 @@ async function verifyEightOldSaveProfilesZeroShim(m) {
       ...(pf.sec ? { secondary: pf.sec, secondaryPoints: pf.secPts } : {}),
       ...(pf.reps ? { activeSlotReplacements: pf.reps } : {}),
     });
-    const init = m.createFreshPioneerSessionV41({ accountId: 'oldsave', domain: pf.domain, slotId: pf.id, heroName: pf.id, build });
+    const init = m.createFreshPioneerSessionV41({ accountId: 'current', domain: pf.domain, slotId: pf.id, heroName: pf.id, build });
     const seededState = {
       ...init,
       wallet: { ...init.wallet, gold: 88500, arcaneDust: 420, forgeShards: 95 },
     };
-    const live = new m.V41LiveSession({ initialSession: seededState, catalog: m.FORMAL_CATALOG_V41 });
+    const envelope = m.sealEnvelopeV41(m.toEnvelopeDraftV41(seededState, 1));
+    const parsed = m.parseAndVerifyBankJsonV41(JSON.stringify(envelope), init);
+    assert.ok(parsed.ok, `${pf.id}: ${parsed.errorCode}`);
+    const restored = m.sessionFromEnvelopeV41(parsed.envelope);
+    assert.deepEqual(restored.wallet, seededState.wallet);
+    assert.deepEqual(restored.build, build);
+    const live = new m.V41LiveSession({ initialSession: restored, catalog: m.FORMAL_CATALOG_V41 });
     assert.equal(live.getSession().wallet.gold, 88500, `${pf.id}: wallet gold conserved on load`);
     const snap = live.getCompiledLoadout();
     assert.ok(snap && Array.isArray(snap.heroWear.disabledSlots), `${pf.id}: loadout compiles cleanly with zero shims`);
 
     // First auto-combat battle check
-    const w = m.createInitialBattleWorldV4({ build, rng: m.createRngStreamsV4(44079), enemies: makeDummyEnemies(120000) });
+    const w = m.createInitialBattleWorldV4({ build: restored.build, rng: m.createRngStreamsV4(44079), enemies: makeDummyEnemies(120000) });
     if (pf.soft) w.hero.softSkills = { allSkills: pf.soft };
     for (let f = 0; f < 45; f++) m.stepFrameV4(w, { emitStageProjection: false });
     assert.ok(w.frame === 45 && Number.isFinite(w.hero.life) && Number.isFinite(w.enemies[0].life), `${pf.id}: 45F auto-combat zero NaN/error`);
 
-    // Town respec check (`S11~S12` + `OldSave` respec conservation)
+    // Town respec must conserve assets after reload.
     const cleanBuild = makeBuild(pf.cls, pf.mid, { P: 10, Q: 12, T: 5, U: 4 }, 'R');
     const respecOut = await live.commitIntent({ kind: 'town_update_build', expectedRev: live.getSession().rev, nextBuild: cleanBuild, confirmDisableRisk: true });
     assert.equal(respecOut.ok, true, `${pf.id}: town respec must succeed cleanly`);
@@ -254,12 +260,12 @@ async function verifyEightOldSaveProfilesZeroShim(m) {
 
     if (pf.testFallenToo) {
       const fallenLive = new m.V41LiveSession({
-        initialSession: { ...seededState, slotId: `${pf.id}_fallen`, expertPermadeathFrozen: true },
+        initialSession: { ...restored, slotId: `${pf.id}_fallen`, expertPermadeathFrozen: true },
         catalog: m.FORMAL_CATALOG_V41,
       });
       assert.equal(fallenLive.getSession().expertPermadeathFrozen, true);
       const blocked = await fallenLive.commitIntent({ kind: 'town_update_build', expectedRev: fallenLive.getSession().rev, nextBuild: cleanBuild });
-      assert.equal(blocked.ok, false, 'OldSave_H fallen Expert hero must remain permanently frozen with zero bypass');
+      assert.equal(blocked.ok, false, 'CurrentSave_H fallen Expert hero must remain permanently frozen with zero bypass');
     }
   }
 }
@@ -270,8 +276,8 @@ async function main() {
   verifyT01ToT12Contracts(m);
   await verifyS01ToS12AndPropertySafety(m);
   verifyDualBalanceMatrixReportAndProbe(m);
-  await verifyEightOldSaveProfilesZeroShim(m);
-  console.log('[V4.4-M07 Final Release Gate GREEN] v4.4.0 4-Source Sync + T01~T12 + S01~S12 + Gem/Altar Safety + 1080+648 Dual Balance Matrix + OldSave A~H Zero-Shim Regression ALL PASSED!');
+  await verifyEightCurrentSaveProfilesZeroShim(m);
+  console.log('[V4.4-M07 Final Release Gate GREEN] v4.4.0 4-Source Sync + T01~T12 + S01~S12 + Gem/Altar Safety + 1080+648 Dual Balance Matrix + Current A~H Snapshot Round-Trip ALL PASSED!');
 }
 
 main().catch((err) => {

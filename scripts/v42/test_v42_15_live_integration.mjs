@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pairedRealmFixture } from './realm_encounter_fixture.mjs';
+import { makeEquipment } from './equipmentFixFixtures.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'pd-v42-15-'));
 try {
@@ -12,6 +13,7 @@ try {
   buildSync({ platform: 'node', bundle: true, outfile: join(tmp, 'api.cjs'),
     alias: { 'virtual:perpetual-dusk-inline-sprites': join(tmp, 'sprites.js') },
     stdin: { resolveDir: process.cwd(), contents: `
+      export { Stage7Runtime } from './src/core-sim/v4/hostSession/shellStage7And8FacadeV4';
       export * from './src/core-sim/v4/hostSession/realmLiveRuntimeV42';
       export * from './src/core-sim/v4/hostSession/offlineLiveRuntimeV42';
       export * from './src/core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
@@ -22,6 +24,7 @@ try {
       export * from './src/core-sim/v4/hostSession/shellArchiveCodecV4';
       export * from './src/core-sim/v4/hostSession/v41SingleSourceBridgeV4';
       export * from './src/core-sim/v4/itemization/intentPlannerV41';
+      export * from './src/core-sim/v4/itemization/basesArmorJewelryV41';
       export * from './src/core-sim/v4/itemization/sessionV41';
       export * from './src/core-sim/v4/foundation/rng';
       export * from './src/core-sim/state';
@@ -52,6 +55,7 @@ try {
   api.Game.paused = false;
   api.Game.combat.hero.hp = cr.v4Session.getLiveWorld().hero.life;
   api.Game.combat.hero.mana = cr.v4Session.getLiveWorld().hero.mana;
+  api.Stage7Runtime.worldEventPct = cr.getActiveRealmObj().pandemonium.worldEventPct;
   assert.ok(await cr.flushToIdb(true));
   const scope = api.realmScopeV42();
   assert.ok(scope);
@@ -80,9 +84,62 @@ try {
   assert.equal(state.envelope.wallet.gold, loaded.envelope.wallet.gold - 15000);
   assert.equal(cr.getActiveSlot().currentNodeId, 'd0_camp');
   assert.equal((await api.endgameLivePortV42.execute({ kind: 'open', quote: q }, { scopeId: 'wrong', operationId: 'wrong' })).ok, false);
+  // Full camp must defer the world event. A later kill with both containers full must resume once.
+  async function setStorage(bag, stash) {
+    const env = (await f.cold()).envelope;
+    const items = (length, prefix) => Array.from({ length }, (_, i) => makeEquipment(api, 'light_boot', `${prefix}_${i}`));
+    const next = api.sealEnvelopeV41({ ...env, rev: env.rev + 1, inventory: items(bag, 'bag'), stash: items(stash, 'stash') });
+    assert.equal((await f.adapter.commitSlotCas(f.coord, next, { expectedRev: env.rev })).status, 'COMMITTED');
+    assert.ok((await live.reloadFromGateway()).ok);
+  }
+  await setStorage(0, 500);
+  assert.equal(await api.depositAllUnlockedToV41StashFromHostV4(), true);
+  assert.equal(api.liveRealmQuoteV42('world_dclone').errorCode, 'STASH_CAPACITY_FULL');
+  api.stepLiveCombatTickV4(cr, cr.v4Session);
+  await api.waitForV41SettlementDrainV4();
+  assert.equal(api.hasLiveRealmV42(), false);
+  assert.equal(cr.getActiveRealmObj().pandemonium.worldEventPct, 100);
+  await setStorage(0, 499);
+  api.stepLiveCombatTickV4(cr, cr.v4Session);
+  await api.waitForV41SettlementDrainV4();
+  assert.equal(api.liveRealmStateV42().encounter?.realmKind, 'world_dclone');
+  await setStorage(48, 500);
+  cr.v4Session.getLiveWorld().enemies.forEach(e => { e.life = 0; e.deathSettled = true; });
+  api.Game.combat.enemies.forEach(e => { e.hp = 0; });
+  api.commitLiveRealmTickV42();
+  await api.waitForV41SettlementDrainV4();
+  const pending = await f.cold();
+  const encounter = pending.state.encounter;
+  assert.equal(encounter?.phase, 'settling');
+  assert.equal(api.realmNavigationBlockedV42(true), true);
+  assert.equal(await api.settleLiveRealmV42(encounter.runId), false);
+  api.prepareLiveRealmTickV42();
+  await api.waitForV41SettlementDrainV4();
+  assert.equal((await f.cold()).envelope.rev, pending.envelope.rev);
+  const drops = [...encounter.frozenReward.inventory, ...encounter.frozenReward.stash];
+  await setStorage(48 - drops.length, 500);
+  // A queued inventory change may consume the last slot after preflight.
+  void api.enqueueTrackedSettlementV4('refill', () => setStorage(48, 500));
+  api.prepareLiveRealmTickV42();
+  await api.waitForV41SettlementDrainV4();
+  assert.equal(api.realmRuntimeBusyV42(), false);
+  assert.deepEqual((await f.cold()).state.encounter.frozenReward, encounter.frozenReward);
+  await setStorage(48 - drops.length, 500);
+  const rev = live.getSession().rev;
+  api.prepareLiveRealmTickV42();
+  api.prepareLiveRealmTickV42();
+  await api.waitForV41SettlementDrainV4();
+  const settled = await f.cold();
+  assert.equal(settled.state.encounter, null);
+  assert.equal(settled.envelope.rev, rev + 1);
+  assert.equal(settled.envelope.stash.length, 500);
+  assert.deepEqual(settled.envelope.inventory.slice(-drops.length), drops);
+  assert.equal(api.realmNavigationBlockedV42(), false);
+  console.log('PASS full camp defers DClone, frozen loot survives refill and resumes exactly once into bag');
+  await setStorage(0, 0);
   // Departure at the committed third-wave boundary must start from wave four, not replay wave three.
   const slot = cr.getActiveSlot();
-  Object.assign(slot, { battleTrackMode: 'waypoint', activeWaypointId: 'wp_a1_crypt', waypointWaveNumber: 4,
+  Object.assign(slot, { _manualCampHold: false, battleTrackMode: 'waypoint', activeWaypointId: 'wp_a1_crypt', waypointWaveNumber: 4,
     waypointCycleIndex: 4, level: 90, xp: 0 });
   const fp = api.offlineBuildFingerprintV42((await f.cold()).envelope, api.liveMercenaryIdentityV42());
   for (let i = 0; i < 15; i++) {

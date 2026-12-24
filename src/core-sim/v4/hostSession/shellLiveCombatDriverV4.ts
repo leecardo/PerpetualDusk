@@ -17,6 +17,7 @@ import {
 import { AutoCruiseCore, ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import {
   BAG_CAPACITY_V41,
+  getAlignedV41SessionV4,
   getRegisteredV41SessionForHostV4,
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
@@ -43,9 +44,9 @@ import {
 } from './onlineWaveSettlementV42.js';
 import {
   dispatchOnlineWaveSettlementV42,
-  hasPendingOnlineWaveSettlementsV42,
   recordActUnlockOnBossClearV42,
 } from './onlineWaveDispatchV42.js';
+import { captureWaveProgressV45 } from './onlineWaveProgressV45.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { V4_ELEMENTS } from '../contracts/elements.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../runtime/frameCombatResolution.js';
@@ -192,6 +193,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
 }
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
+  const before = captureWaveProgressV45(sl);
   recordOnlineWaveClearHostV44(chronicle, sl, curr);
   const { zoneLvl: mlvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
   const rollDraw = drawUint32V4(sess.getLiveWorld().rng, 'lootAndForge');
@@ -206,7 +208,6 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   const leveledUp = creditWaveXpV4(sl, plan.xpGain);
   if (leveledUp) {
     sess.advanceLiveLevel(sl.level);
-    void syncV41HeroProgressionFromHostSlotV4(sl);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     SoundFx.levelUpChime();
@@ -230,20 +231,17 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   }
 
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
+    const role = getRegisteredV41SessionForHostV4()?.getSession();
+    if (role && (role.build.level !== sl.level || curr?.depth === 15)) void syncV41HeroProgressionFromHostSlotV4(sl);
     if (Game.paused) return;
     const cNow = Game.combat;
-    if (cNow?._awaitingWaveClearSettle && !hasPendingOnlineWaveSettlementsV42()) {
-      stepLiveCombatTickV4(chronicle, sess);
-      StageBridge.paintBattleCanvasNow?.(0);
-      return;
-    }
     if (!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) {
       spawnZoneWaveV4(chronicle, sess);
       StageBridge.paintBattleCanvasNow?.(0);
     }
-  }, true);
+  }, true, before);
   const activeV41 = getRegisteredV41SessionForHostV4();
-  if (!activeV41 || !isEquipmentStorageFullV41(activeV41.getSession())) {
+  if (!Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
     spawnZoneWaveV4(chronicle, sess);
   }
   if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') {
@@ -269,7 +267,6 @@ function advanceExpeditionNodeIfCleared(chronicle: any, sl: any, curr: any, minW
     if (nextDiff && Array.isArray(sl.unlockedDifficulties) && !sl.unlockedDifficulties.includes(nextDiff)) {
       sl.unlockedDifficulties.push(nextDiff);
     }
-    void syncV41HeroProgressionFromHostSlotV4(sl);
     pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
   }
   const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
@@ -475,14 +472,15 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const inRealm = hasLiveRealmV42();
   const sl = chronicle.getActiveSlot();
   if (!sl || sl.isStandbyPreview || sl.isFallenHardcore) return;
-  const activeV41 = getRegisteredV41SessionForHostV4();
+  const activeV41 = getAlignedV41SessionV4();
+  if (!activeV41 && getRegisteredV41SessionForHostV4()) return;
   if (!inRealm && activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
     if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
       Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true });
       AutoCruiseCore.wavesClearedInCurrentNode = 0;
       chronicle.syncDagToLegacyMapNodes();
       chronicle.syncLedgerScopesAndSave?.();
-      pushLog('共享仓库已满（500件），已安全返营暂停挂机。装备已保留；清理仓库后可手动继续征战。', 'text-amber-200');
+      pushLog('共享仓库已满（500件），已安全返营暂停挂机；清理仓库后可继续征战。', 'text-amber-200');
       renderAll();
     }
     c.enemies = [];

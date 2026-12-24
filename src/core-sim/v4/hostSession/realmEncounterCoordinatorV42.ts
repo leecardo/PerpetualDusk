@@ -12,6 +12,7 @@ import {
   assertRealmCheckpointAdvanceV42, captureRealmCheckpointV42, cloneRealmDataV42,
   type RealmCharacterStateV42, type RealmClaimSelectionV42, type RealmCombatCheckpointV42, type RealmEncounterV42,
 } from './realmEncounterStateV42.js';
+import { isEquipmentStorageFullV41 } from '../itemization/stashAndCombatIntentsV41.js';
 import { deliverFrozenRealmRewardV42, freezeRealmRewardV42 } from './realmEncounterRewardsV42.js';
 import { commitRealmMutationV42 } from './realmEncounterTransactionV42.js';
 
@@ -49,6 +50,7 @@ export function openRealmEncounterV42(ctx: EconomyTxBaseContextV42, request: Ope
     const lock = snap.oldBundle.realms[snap.realmKey]?.activeEncounterTxV42;
     const quote = quoteRealmPaymentV42({ ...request, difficulty: snap.difficulty, tormentTier: snap.tormentTier,
       clearedCurrentDifficulty: snap.clearedCurrentDifficulty, wallet: snap.envelope.wallet, ledger: snap.ledger,
+      stashFull: isEquipmentStorageFullV41(snap.envelope),
       hasActiveSpecialEncounter: Boolean(state.encounter || lock), hasActiveLease: ctx.valid(), config: ctx.config });
     if (!quote.eligible) throw new Error(quote.errorCode ?? quote.reason);
     if (request.expectedQuoteFingerprint && quote.quoteFingerprint !== request.expectedQuoteFingerprint) throw new Error('QUOTE_STALE_REFRESH_REQUIRED');

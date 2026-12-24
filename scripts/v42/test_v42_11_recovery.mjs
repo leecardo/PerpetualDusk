@@ -78,6 +78,7 @@ for (const phase of ['entry', 'checkpoint', 'killed', 'delivery', 'claim']) {
   const item = frozen.inventory.find((it) => it.isNaturalT0);
   const latest = (await f.cold()).envelope;
   const full = api.sealEnvelopeV41({ ...latest, rev: latest.rev + 1,
+    inventory: Array.from({ length: 48 }, (_, i) => ({ ...item, itemUid: `bag_${i}` })),
     stash: Array.from({ length: 500 }, (_, i) => ({ ...item, itemUid: `full_${i}` })) });
   const cas = await f.adapter.commitSlotCas(f.coord, full, { expectedRev: latest.rev });
   assert.equal(cas.status, 'COMMITTED', cas.errorCode);
@@ -90,9 +91,10 @@ for (const phase of ['entry', 'checkpoint', 'killed', 'delivery', 'claim']) {
   }
   assert.notDeepEqual(frozen.nextRng, rewardSeed);
   const fullEnv = (await f.cold()).envelope;
-  const free = api.sealEnvelopeV41({ ...fullEnv, rev: fullEnv.rev + 1, stash: [] });
+  const free = api.sealEnvelopeV41({ ...fullEnv, rev: fullEnv.rev + 1, stash: fullEnv.stash.slice(frozen.inventory.length + frozen.stash.length) });
   assert.equal((await f.adapter.commitSlotCas(f.coord, free, { expectedRev: fullEnv.rev })).status, 'COMMITTED');
   const delivered = await api.commitRealmWaveClearV42(f.context('full', 4));
+  assert.equal(delivered.nextEnvelope.stash.length, 500);
   assert.ok([...delivered.nextEnvelope.inventory, ...(delivered.nextEnvelope.stash ?? [])].some((it) => it.itemUid === item.itemUid));
   assert.equal(delivered.nextEnvelope.wallet.worldstoneEmbers, 25);
   console.log('M17 full stash retains killed fact, exact rewards/RNG, frees once without duplicate award OK');

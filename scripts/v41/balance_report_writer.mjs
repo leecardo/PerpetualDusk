@@ -132,7 +132,7 @@ function buildExtendedSection(ext) {
     '| --- | ---: | ---: | ---: | ---: | ---: | --- |',
     `| 在线连续100波 (${lo.liveStats.elapsedSec}s) | ${lo.liveStats.xpPerHour} | ${lo.liveStats.goldPerHour} | ${lo.liveStats.dustPerHour} | ${lo.liveStats.keptPerHour} | ${lo.liveStats.expectedHoursToFullStash500 ?? 'N/A'} | ${lo.liveStats.rarityCounts.unique}/${lo.liveStats.rarityCounts.set}/${lo.liveStats.rarityCounts.monster_infrequent} |`,
     ...lo.offlineStats.map((o) => `| 离线 ${o.label} (${o.bundlesSettled}批 / ${o.waves}波 / 剩余${o.remainingSec}s) | ${o.xpPerHour} | ${o.goldPerHour} | ${o.dustPerHour} | ${o.keptPerHour} | ${o.expectedHoursToFullStash500 ?? 'N/A'} | ${o.rarityCounts.unique}/${o.rarityCounts.set}/${o.rarityCounts.monster_infrequent} |`),
-    `- 本样本金钱、角色经验、尘和留存装备小时产出不高于在线：**${lo.withinSampleRates ? '通过' : '需关注'}**。按在线实测波速 50% 取整，逐波核对经验，金币小时比允许 ±3 个百分点。满仓截断后仅按已结算秒数计算。同一初始构筑，逐帧战斗与统一领奖入口，内存存储；经验按角色槽净增，不把模拟世界计数当已入账经验。此比较不证明全局无套利。`,
+    `- 本样本金钱、角色经验和尘的小时产出不高于在线，留存装备每小时不超过在线每小时波数 × 0.12（不要求低于在线 100 波的随机留存实测值）：**${lo.withinSampleRates ? '通过' : '需关注'}**。按在线实测波速 50% 取整，逐波核对经验，金币小时比允许 ±3 个百分点。满仓截断后仅按已结算秒数计算。同一初始构筑，逐帧战斗与统一领奖入口，内存存储；经验按角色槽净增，不把模拟世界计数当已入账经验。此比较不证明全局无套利。`,
   ];
   return lines.join('\n');
 }

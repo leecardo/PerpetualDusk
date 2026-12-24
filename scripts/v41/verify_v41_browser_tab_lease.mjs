@@ -28,17 +28,25 @@ async function waitStandbyReady(tab, timeoutMs = 15000) {
   );
 }
 
+async function createBoundHero(tab, name) {
+  await tab.evalJs(`(() => {
+    document.getElementById('inpV41HeroName').value = ${JSON.stringify(name)};
+    document.getElementById('selV41MasteryId').value = '1A';
+    document.getElementById('btnV41CreateFreshHero').click();
+  })()`);
+  await tab.waitFor(`(() => {
+    const s = window.PerpetualDuskV41.session.getSession();
+    return s.heroMeta.heroName === ${JSON.stringify(name)} && window.ChronicleRuntime.getActiveSlot()?._v41SlotId === s.slotId;
+  })()`);
+  await tab.evalJs('window.ChronicleRuntime.waitForPendingHostSaves()');
+}
+
 async function testMultiTabAndTakeover(browser, url) {
   const tab1 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
   const snap1 = await waitLeasePhase(tab1, 'ACTIVE');
   assert.equal(snap1.capabilityMode, 'full', 'Web preview must run in full WebLocks+BroadcastChannel mode');
 
-  await tab1.evalJs(`(() => {
-    document.getElementById('inpV41HeroName').value = '真机单活先驱';
-    document.getElementById('selV41MasteryId').value = '1A';
-    document.getElementById('btnV41CreateFreshHero').click();
-  })()`);
-  await tab1.waitFor(`window.PerpetualDuskV41.session.getSession().heroMeta.heroName === '真机单活先驱'`);
+  await createBoundHero(tab1, '真机单活先驱');
   const created = await tab1.evalJs(`(async () => {
     const cr = window.ChronicleRuntime;
     window.Game.paused = true;
@@ -198,6 +206,76 @@ async function testRealBfcacheSoloAndCompeted(browser, url, awayUrl, tab3) {
   return { activeTab: tab4, solo, competed: { tab4InitPhase: tab4Init?.phase ?? null, tab3Back, evictedReasons } };
 }
 
+async function verifyCrashRecoverySettlement(recoveryTab, partial) {
+  const postCrash = await recoveryTab.evalJs(`(() => {
+    const sl = window.ChronicleRuntime.getActiveSlot();
+    const v41 = window.PerpetualDuskV41.session.getSession();
+    return {
+      heroName: sl?.heroName, rev: v41.rev, gold: v41.wallet.gold, claimWatermark: v41.claimWatermark,
+      waves: v41.offlinePlan?.waves, done: v41.offlinePlan?.done, inFlight: window.isOfflineClaimInFlightV4(),
+    };
+  })()`);
+  assert.equal(postCrash.heroName, '真机崩溃先驱');
+  assert.ok(postCrash.rev >= partial.rev && postCrash.rev <= partial.rev + 3, JSON.stringify(postCrash));
+  assert.ok(postCrash.gold >= partial.wallet.gold, JSON.stringify(postCrash));
+  assert.ok(postCrash.claimWatermark >= partial.claimWatermark && postCrash.claimWatermark <= partial.claimWatermark + 3, JSON.stringify(postCrash));
+  assert.ok(postCrash.waves >= 3 && postCrash.waves <= 6, JSON.stringify(postCrash));
+  assert.equal(postCrash.done, postCrash.waves === 6 ? 1 : 0, JSON.stringify(postCrash));
+
+  // Boot ACTIVE triggers restartLoopTimer() -> accrueOfflineSecondsFromClockGap() auto-resume.
+  // Verify single-settler exclusivity: manual claim either settles all 3 waves alone, is blocked as in_flight, or sees nothing_to_claim.
+  const retry = await recoveryTab.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
+  let settler;
+  if (retry.ok) {
+    settler = 'manual';
+    assert.equal(retry.skippedInFlight, false, JSON.stringify(retry));
+    assert.equal(retry.settledBatches, 3, JSON.stringify(retry));
+    assert.equal(retry.remainingSec, 0, JSON.stringify(retry));
+  } else if (retry.skippedInFlight) {
+    settler = 'auto_resume_in_flight';
+    assert.equal(retry.claimed, false, JSON.stringify(retry));
+    assert.equal(retry.stopReason, 'in_flight', JSON.stringify(retry));
+    assert.equal(retry.settledBatches, 0, JSON.stringify(retry));
+  } else {
+    settler = 'auto_resume_completed';
+    assert.equal(retry.claimed, false, JSON.stringify(retry));
+    assert.equal(retry.stopReason, 'nothing_to_claim', JSON.stringify(retry));
+    assert.equal(retry.settledBatches, 0, JSON.stringify(retry));
+    assert.equal(retry.remainingSec, 0, JSON.stringify(retry));
+  }
+  await recoveryTab.waitFor(`(() => {
+    const s = window.PerpetualDuskV41.session.getSession();
+    return !window.isOfflineClaimInFlightV4() && s.offlinePlan?.done === 1;
+  })()`, 15000);
+  await recoveryTab.evalJs(`(async () => {
+    await window.waitForV41SettlementDrainV4();
+    await window.ChronicleRuntime.waitForPendingHostSaves();
+  })()`);
+  const finalSnap = await recoveryTab.evalJs(`(() => {
+    const cr = window.ChronicleRuntime;
+    const s = window.PerpetualDuskV41.session.getSession();
+    return {
+      claimWatermark: s.claimWatermark, waves: s.offlinePlan?.waves, done: s.offlinePlan?.done,
+      remainingSec: cr.getUnclaimedOfflineSeconds(), rev: s.rev, gold: s.wallet.gold,
+      failure: window.getV41SettlementFailureV4(),
+    };
+  })()`);
+  assert.deepEqual(
+    { claimWatermark: finalSnap.claimWatermark, waves: finalSnap.waves, done: finalSnap.done, remainingSec: finalSnap.remainingSec, failure: finalSnap.failure },
+    { claimWatermark: partial.claimWatermark + 3, waves: 6, done: 1, remainingSec: 0, failure: null },
+  );
+  assert.ok(finalSnap.rev > partial.rev && finalSnap.rev <= partial.rev + 3, JSON.stringify(finalSnap));
+  assert.ok(finalSnap.gold > partial.wallet.gold, JSON.stringify(finalSnap));
+  const afterDrainRetry = await recoveryTab.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
+  assert.deepEqual(
+    { ok: afterDrainRetry.ok, claimed: afterDrainRetry.claimed, skippedInFlight: afterDrainRetry.skippedInFlight, stopReason: afterDrainRetry.stopReason, settledBatches: afterDrainRetry.settledBatches, remainingSec: afterDrainRetry.remainingSec },
+    { ok: false, claimed: false, skippedInFlight: false, stopReason: 'nothing_to_claim', settledBatches: 0, remainingSec: 0 },
+  );
+  assert.equal(await recoveryTab.evalJs(`window.PerpetualDuskV41.session.getSession().claimWatermark`), partial.claimWatermark + 3);
+  assert.equal(recoveryTab.pageErrors.length, 0, JSON.stringify(recoveryTab.pageErrors));
+  return { postCrash, settler, finalSnap };
+}
+
 async function testHardCrashRecovery(url) {
   // Run Page.crash on a dedicated isolated profile so prior background-offline plans never pollute the crash vector.
   const crashProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v41-crash-'));
@@ -205,9 +283,9 @@ async function testHardCrashRecovery(url) {
   try {
     const crashTab = await crashBrowser.openTab(url, { width: 1280, height: 800, mobile: false });
     await waitLeasePhase(crashTab, 'ACTIVE');
+    await createBoundHero(crashTab, '真机崩溃先驱');
     const preCrash = await crashTab.evalJs(`(async () => {
       const cr = window.ChronicleRuntime;
-      cr.createNewCharacterSlot('真机崩溃先驱', 'softcore', 'storm_sorcery', 'shadow_assassin', 'pure_zero_legacy_lv1');
       window.Game.paused = true;
       window.AutoCruiseCore.cruiseMode = 'manual';
       await window.waitForV41SettlementDrainV4();
@@ -258,24 +336,10 @@ async function testHardCrashRecovery(url) {
 
     const recoveryTab = await crashBrowser.openTab(url, { width: 1280, height: 800, mobile: false });
     assert.equal((await waitLeasePhase(recoveryTab, 'ACTIVE')).subState, 'active');
-    const postCrash = await recoveryTab.evalJs(`(() => {
-      const sl = window.ChronicleRuntime.getActiveSlot();
-      const v41 = window.PerpetualDuskV41.session.getSession();
-      return { heroName: sl?.heroName, rev: v41.rev, gold: v41.wallet.gold, waves: v41.offlinePlan?.waves, done: v41.offlinePlan?.done };
-    })()`);
-    assert.deepEqual(postCrash, { heroName: '真机崩溃先驱', rev: partial.rev, gold: partial.wallet.gold, waves: 3, done: 0 });
-    const retry = await recoveryTab.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
-    assert.equal(retry.ok, true);
-    assert.equal(retry.settledBatches, 3);
-    assert.equal(retry.remainingSec, 0);
-    const finalSnap = await recoveryTab.evalJs(`(() => {
-      const s = window.PerpetualDuskV41.session.getSession();
-      return { claimWatermark: s.claimWatermark, waves: s.offlinePlan?.waves, done: s.offlinePlan?.done };
-    })()`);
-    assert.deepEqual(finalSnap, { claimWatermark: partial.claimWatermark + 3, waves: 6, done: 1 });
+    const { postCrash, settler, finalSnap } = await verifyCrashRecoverySettlement(recoveryTab, partial);
     await crashTab.close();
     await recoveryTab.close();
-    return { preCrash, postCrash, finalSnap };
+    return { preCrash, postCrash, settler, finalSnap };
   } finally {
     await crashBrowser.close();
     try { fs.rmSync(crashProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 }); } catch { /* ignore */ }
@@ -344,7 +408,7 @@ try {
   const { tab2, created, tab2After } = await testMultiTabAndTakeover(browser, preview.url);
   const { tab3, before: offBefore, after: offAfter } = await testBackgroundOfflineResumeAndHandoff(browser, preview.url, tab2);
   const { activeTab, solo: bfSolo, competed: bfCompeted } = await testRealBfcacheSoloAndCompeted(browser, preview.url, away.url, tab3);
-  const { preCrash, postCrash, finalSnap: crashFinal } = await testHardCrashRecovery(preview.url);
+  const { preCrash, postCrash, settler: crashSettler, finalSnap: crashFinal } = await testHardCrashRecovery(preview.url);
   const { mobMetrics, singlefile } = await testMobileViewportAndSinglefile(browser, preview.url, activeTab);
 
   const summary = {
@@ -353,7 +417,7 @@ try {
     multiTab: { created, tab2After },
     offlineHandoff: { offBefore, offAfter },
     bfcache: { solo: bfSolo, competed: bfCompeted },
-    crashRecovery: { preCrash, postCrash, crashFinal },
+    crashRecovery: { preCrash, postCrash, settler: crashSettler, crashFinal },
     mobile390: mobMetrics,
     singlefile,
   };

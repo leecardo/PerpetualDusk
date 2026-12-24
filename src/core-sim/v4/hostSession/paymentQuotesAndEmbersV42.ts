@@ -85,6 +85,7 @@ export interface RealmPaymentQuoteInputV42 {
   readonly ledger: PandemoniumLedgerV42;
   readonly hasActiveSpecialEncounter?: boolean;
   readonly hasPendingSettlement?: boolean;
+  readonly stashFull?: boolean;
   readonly isHeroDead?: boolean;
   readonly isOffline?: boolean;
   readonly hasActiveLease?: boolean;
@@ -420,6 +421,7 @@ function checkRealmPreconditions(
   if (input.isHeroDead) return { errorCode: 'HERO_DEAD', reason: '角色已阵亡，禁止开启特殊遭遇' };
   if (input.hasActiveSpecialEncounter) return { errorCode: 'ACTIVE_ENCOUNTER_IN_PROGRESS', reason: '已有特殊遭遇进行中，禁止重复开门或覆盖战场' };
   if (input.hasPendingSettlement) return { errorCode: 'PENDING_SETTLEMENT_LOCKED', reason: '存在未决结算事务，请先恢复' };
+  if (input.stashFull) return { errorCode: 'STASH_CAPACITY_FULL', reason: '共享仓库已满，请先清理仓库再开启秘境' };
   if (spec.minDifficulty === 'hell' && diff !== 'hell') return { errorCode: 'DIFFICULTY_TOO_LOW', reason: `${spec.label}仅在地狱难度开放` };
   if (spec.minTormentTier > 0 && tormentTier < spec.minTormentTier) {
     return { errorCode: 'TORMENT_TIER_TOO_LOW', reason: `${spec.label}需地狱 WT${spec.minTormentTier} 誓约` };

@@ -12,6 +12,7 @@ import type {
   TransactionReceiptV42,
 } from '../contracts/index.js';
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
+import { isEquipmentStorageFullV41 } from '../itemization/stashAndCombatIntentsV41.js';
 import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
 import { commitCrossStoreV42 } from '../../../storage-adapter/v41/crossStoreV42.js';
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
@@ -209,11 +210,14 @@ export function buildPreparedTxV42(params: {
   readonly mutateRealm?: (realmObj: RollingBufferBundle['realms'][string]) => void;
 }): PreparedEconomyCrossStoreTxV42 {
   const { cr, snap, nextLedger, nextWallet } = params;
+  const activeSlotId = cr.activeSlotId && snap.oldBundle.slots.some((s: any) => s?.slotId === cr.activeSlotId)
+    ? cr.activeSlotId
+    : snap.oldBundle.activeSlotId;
   const cloned = JSON.parse(JSON.stringify({
     slots: snap.oldBundle.slots,
     realms: snap.oldBundle.realms,
     itemsLedger: snap.oldBundle.itemsLedger,
-    activeSlotId: snap.oldBundle.activeSlotId,
+    activeSlotId,
   }));
   cloned.realms[snap.realmKey] ??= {};
   cloned.realms[snap.realmKey].pandemonium = {
@@ -399,6 +403,7 @@ export async function commitRealmEntryPaymentV42(
   return runExclusiveHostSaveV42(async () => {
     const snap = await loadAndVerifyStoresV42(ctx, true);
     const quote = quoteRealmPaymentV42({
+      stashFull: isEquipmentStorageFullV41(snap.envelope),
       realmKind: ctx.realmKind,
       difficulty: snap.difficulty,
       tormentTier: snap.tormentTier,

@@ -355,9 +355,14 @@ export class V4LiveRuntimeSession {
     if (!committed.ok || !committed.committedSession || !committed.envelopeDraft) {
       return { ok: false, errorCode: committed.errorCode ?? 'COMMIT_REJECTED', newRev: sess.rev };
     }
+    if (this.port) {
+      const cas = await this.port.writeEnvelopeCas(committed.envelopeDraft, sess.rev);
+      if (!cas.ok) {
+        return { ok: false, errorCode: 'STORAGE_CAS_REJECTED', newRev: cas.currentRev };
+      }
+    }
     this.sessions[this.activeDomain] = committed.committedSession;
     this.liveWorld = createFreshWorldForBuild(committed.committedSession.build, 0x4e010001 + committed.committedSession.rev);
-    if (this.port) await this.port.writeEnvelopeCas(committed.envelopeDraft, sess.rev);
     return { ok: true, newRev: committed.committedSession.rev };
   }
 }

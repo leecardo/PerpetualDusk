@@ -157,7 +157,7 @@ export class MemoryV41StorageAdapter implements IV41StorageAdapter {
     const loaded = await this.loadSlot(coord);
     if (!loaded.envelope) return { status: 'INVALID_ENVELOPE', errorCode: 'SLOT_EMPTY' };
     const { payloadSha256: _h, ...rest } = loaded.envelope;
-    return this.commitSlotCas(coord, { ...rest, rev: loaded.envelope.rev + 1, expertPermadeathFrozen: true }, { expectedRev });
+    return this.commitSlotCas(coord, { ...rest, rev: loaded.envelope.rev + 1, expertPermadeathFrozen: true, runtime: { ...loaded.envelope.runtime, life: 0 } }, { expectedRev });
   }
 
   public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
@@ -492,7 +492,7 @@ export class IndexedDbV41StorageAdapter implements IV41StorageAdapter {
     const loaded = await this.loadSlot(coord);
     if (!loaded.envelope) return { status: 'INVALID_ENVELOPE', errorCode: 'SLOT_EMPTY' };
     const { payloadSha256: _h, ...rest } = loaded.envelope;
-    return this.commitSlotCas(coord, { ...rest, rev: loaded.envelope.rev + 1, expertPermadeathFrozen: true }, { expectedRev });
+    return this.commitSlotCas(coord, { ...rest, rev: loaded.envelope.rev + 1, expertPermadeathFrozen: true, runtime: { ...loaded.envelope.runtime, life: 0 } }, { expectedRev });
   }
 
   public async exportWholeSaveJson(coord: V41SlotCoordinate): Promise<string | null> {
