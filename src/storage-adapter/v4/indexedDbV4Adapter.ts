@@ -210,11 +210,13 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
 
   public async readRollingBankV4(accountId: string, tag: StorageBankIdV4): Promise<string | null> {
     const key = formatRollingRosterKeyV4(accountId);
-    return this.backend.runRead(V4_IDB_STORE_NAME, (map) => {
-      const rec = map.get(key);
-      if (!rec) return null;
-      return tag === 'A' ? rec.bankA : rec.bankB;
-    });
+    const rec = await this.backend.runRead(V4_IDB_STORE_NAME, map =>
+      map.has(key) ? map.get(key) : { activeBank: null, bankA: null, bankB: null });
+    if (rec && rec.activeBank === null && rec.bankA === null && rec.bankB === null) return null;
+    if (!rec || (rec.bankA == null && rec.bankB == null)) {
+      throw new Error('INVALID_ROLLING_RECORD');
+    }
+    return tag === 'A' ? rec.bankA : rec.bankB;
   }
 
   public async writeRollingBankV4(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean> {

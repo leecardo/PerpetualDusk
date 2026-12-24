@@ -106,9 +106,12 @@ export function createV4BackedPlatformStorageAdapter(
       } catch (err) {
         return { status: 'READ_ERROR', errorCode: err instanceof Error ? err.message : 'ROLLING_READ_ERROR' };
       }
-      if (!raw) return { status: 'EMPTY' };
+      if (raw == null) return { status: 'EMPTY' };
       try {
         const parsed = JSON.parse(raw) as StagedHostV42;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { status: 'CORRUPT', errorCode: 'ROLLING_JSON_CORRUPT' };
+        }
         try {
           const visible = await resolveHostV42(parsed, options.receipts);
           if (!visible) return { status: 'EMPTY', pendingHash: parsed.pendingV42?.receipt.payloadHash };

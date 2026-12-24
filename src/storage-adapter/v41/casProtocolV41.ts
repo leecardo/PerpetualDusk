@@ -127,8 +127,11 @@ export function evaluateDualBankLoadV41(
   record: DualBankSlotRecordV41 | null,
   coord: V41SlotCoordinate,
 ): V41LoadSlotResult {
-  if (!record || (!record.bankA && !record.bankB) || !record.activeBank) {
+  if (record == null || (record.activeBank === null && record.bankA === null && record.bankB === null)) {
     return { status: 'EMPTY', mode: 'healthy', envelope: null, recoverableBackupRev: null };
+  }
+  if (record.activeBank !== 'A' && record.activeBank !== 'B') {
+    return { status: 'READONLY_RECOVERY', mode: 'readonly_recovery', envelope: null, recoverableBackupRev: null, errorCode: 'INVALID_BANK_POINTER' };
   }
   const activeRaw = record.activeBank === 'A' ? record.bankA : record.bankB;
   const backupRaw = record.activeBank === 'A' ? record.bankB : record.bankA;
@@ -231,11 +234,8 @@ export function evaluateBackupRestoreV41(
   currentRecord: DualBankSlotRecordV41 | null,
   coord: V41SlotCoordinate,
 ): { readonly loadResult: V41LoadSlotResult; readonly repairedRecord: DualBankSlotRecordV41 | null } {
-  if (!currentRecord || !currentRecord.activeBank) {
-    return {
-      loadResult: { status: 'EMPTY', mode: 'healthy', envelope: null, recoverableBackupRev: null },
-      repairedRecord: null,
-    };
+  if (!currentRecord || (currentRecord.activeBank !== 'A' && currentRecord.activeBank !== 'B')) {
+    return { loadResult: evaluateDualBankLoadV41(currentRecord, coord), repairedRecord: null };
   }
   const backupBank: StorageBankIdV41 = currentRecord.activeBank === 'A' ? 'B' : 'A';
   const backupRaw = backupBank === 'A' ? currentRecord.bankA : currentRecord.bankB;

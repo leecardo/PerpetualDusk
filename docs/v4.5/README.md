@@ -1,6 +1,6 @@
 # 《永暮》V4.5 架构评估与整改方案
 
-**范围已确认，M01-01 测试接入已完成；尚未完成故障验证或封版。** 起点 `main@9eee2b6`（`4.4.0.16`）。执行顺序、交付物、退出条件见 [详细开发路线图](./ROADMAP.md)。
+**范围已确认，M01-01 测试接入、M01-02 存档边界已完成；尚未完成故障验证或封版。** 起点 `main@9eee2b6`（`4.4.0.16`）。执行顺序、交付物、退出条件见 [详细开发路线图](./ROADMAP.md)。
 
 ## 1. 版本边界与项目结构
 
@@ -27,6 +27,7 @@
 ### 1.2 继承的回归项
 
 `.10～.15` 已修复项只做守护，参见 [代码审查回归](../../scripts/v44/test_v44_10_code_review_fixes.mjs)、[跨页确认回归](../../scripts/v44/test_v44_11_crimson_cross_page_reload.mjs) 和 [经济回归](../../scripts/v44/test_v44_12_loot_and_affix_economy.mjs)。
+
   1. **祭坛 `W06` 半成品符语/单嵌符文资产安全与共享风险规则**：在 [`altarCraftMatrixAndQuoteV44.ts`](../../src/core-sim/v4/itemization/altarCraftMatrixAndQuoteV44.ts) 抽取共享镶孔内容与 `W06` 符文销毁策略（`inspectItemSocketContentsV44` / `evaluateW06CleanSocketsPolicyV44`），只要孔内含任意符文（含未激活完整符语的普通灰白底材或混嵌底材）即统一判定为 `irreversible_hazard`（「不可逆高危」），在 [`altarStaticQuoteV44.ts`](../../src/core-sim/v4/itemization/altarStaticQuoteV44.ts) 强制 `requiresCrimsonConfirm = true` 并列明将被永久销毁的具体符文编号；同时在 `v4.4.0.11` 彻底移除祭坛 UI 的 `_interactiveCrimsonGateArmed` 历史状态变量，令 `W06` 与 `W09` 在清空目标后跨页重载等任意入口下均无状态强制要求绯红二次确认。
   2. **祭坛 `W10` 强制拆解确认隔离**：[`v41MainWorkshopController.ts`](../../src/ui-shell/controllers/v41MainWorkshopController.ts) 在切换目标装备（含下拉框切换、行囊跳转 `focusedWorkshopItemUid`、直购底材载入）、切换工艺及提交成功时统一清空 `#chkV44WsConfirmIrreversibleRisk`、`#chkV41WsConfirmDestroySocketed` 与 `#chkV41WsConfirmDisableRisk` 三项高危确认状态。
   3. **暮影刺客 `6A-R` 集火与诡雷引爆穿透边界**：[`assassinHandlers6A6B.ts`](../../src/core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B.ts) 令 `Q` 引爆与 `P` 布设严格遵循 `T` 10 点锁定的 `retargeted6ATargetId`（首领阵亡后自动回退常规选敌），且 `bonusDetonatePenetrationPct` 仅在引爆时按单枚已校准诡雷独立结算，不再污染常规周期脉冲穿透或后续新布未校准诡雷。

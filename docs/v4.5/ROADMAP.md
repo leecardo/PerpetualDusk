@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照和 [M01-01 测试接入](#执行记录)；**下一步 M01-02 存档边界。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)；**下一步 M01-03 写入与依赖图。**
 
 ## M01 · 建立验证基线
 
@@ -86,6 +86,11 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M01-01 吞吐单跑 | 同上 | `PD_NO_TRACKED_REPORT_WRITE=1 node scripts/v41/test_v41_m4_release_gate.mjs` | 243,552 FPS，通过 | 原配置复验 |
 | M01-01 core 复跑 | 同上 | `npm run verify:core`（4 workers） | 88/89；仍仅 M4 失败，149,547 FPS | 隔离计时套件，不改阈值 |
 | M01-01 core 验收 | `8896764` + 调度调整 | `npm run verify:core`（Node v26.14.0） | 89/89，337.73 秒，类型检查通过，受跟踪文件零变更；`npm run check:v4-hygiene` 411 文件 0 违规 | M01-02 |
+| M01-02 误写复现 | `e27de9b` + 新用例 | `node scripts/v45/test_v45_02_save_boundary.mjs`；隔离双库探针 | 空串触发 1 次初始化写入；缺指针但有数据时 `expectedRev: 0` 返回 `COMMITTED` | 收紧空档判定 |
+| M01-02 恢复回归 | 同上 + 首次修复 | `node scripts/v42/test_v42_13_bundle_archive.mjs` | 暂存写成 `{}` 后误报 `UNSUPPORTED_ROLLING_SCHEMA`，阻断有效副本恢复 | 区分残缺副本与显式异版 |
+| M01-02 整档复验 | 同上 + 修正 | 单跑 V42-13、V43-08、V44-07、V45-02 | 全通过；发布前中断仍恢复上次提交 | 补测 IDB 外层记录 |
+| M01-02 IDB 复现 | 同上 + IDB 用例 | 模拟 IDB 写入未知结构，再读滚动缓冲 | 误报 `CONFIRMED_EMPTY` | 区分键缺失和记录损坏 |
+| M01-02 验收 | `e27de9b` + 工作区 | V45-02 单跑、`npm run verify:fast -- --shard=02`、`npm run verify:core` | 分片 5/5；core 90/90（原 89 套均保留），335.57 秒，类型检查通过，受跟踪文件零变更；卫生扫描 412 文件 0 违规 | M01-03；未跑真实浏览器或 release |
 
 ### M01-01 清单核对
 
@@ -94,3 +99,20 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 - 将 core 通过路径与 `9eee2b6` 静态清单及当时 V43/V44 文件逐项比较：V4/V41/V42/V43/V44 分别保留 11/19/17/25/16，无删除或替换；仅增加 V45-01。M4 按墙钟计时，现先单跑，余下 88 套并发，避免同池争用；外部负载仍可能影响读数。
 - release 仅核对清单：A 双构建及图集检查，B 与 core 共用 89 套及调度，C 统计 3 套，D Chromium 10 套，E 产物校验。浏览器脚本单独登记 `BROWSER_SUITES`；在内存中临时登记新用例，确认自动、分片 01 和 core 均排除它。未执行完整 release。
 - [工程扫描](../../scripts/check_v4_code_hygiene.mjs)报告逐路径确认新增 V45 脚本，无新豁免。范围是 `src/core-sim/v4`、`src/storage-adapter/{v4,v41}` 的 TS/TSX，`scripts/{v4,v41,v42,v43,v44,v45}` 的 JS/MJS 和扫描器自身，不覆盖整个 `src/`。
+
+### M01-02 存档边界与断言取舍
+
+按输入和断言分类，不按目录版本或 `legacy` 字样删测。应用仍为 `4.4.0.16`，宿主滚动缓冲 Schema `4`，角色 Schema `4.1.0`；不增迁移、双写或新格式。
+
+| 分类 | 用例及处置 | 断言与理由 |
+| --- | --- | --- |
+| 跨版本迁移 | [V42-13](../../scripts/v42/test_v42_13_bundle_archive.mjs) 移除旧形状导入成功要求 | 不再刻意剥掉角色创建时间、波次、领域及离线字段并要求波次和遭遇仍为 `undefined`。保留本版整档三次冷读全量相等、仅领域无角色、重复导入与中断恢复。 |
+| 同版恢复 | [V43-08](../../scripts/v43/test_v43_08_overflow_curves.mjs) 替换历史越界值；[V43-07](../../scripts/v43/test_v43_07_affix_catalog_94.mjs) 保留 | `0.48` 改为当前 T5 区间内的 `0.27`，核对读回比例、载荷哈希、离线指纹。V43-07 已用本版新档和当前词缀生成单码与整档，保留词缀、指纹和 RNG 抽取次数。 |
+| 同版恢复及业务规则 | [V44-07](../../scripts/v44/test_v44_07_dual_balance_matrix_and_saves.mjs) 替换 `OldSave A～H` 直接注入 | 本版新档封装、JSON 读回并校验哈希后核对构筑和钱包；保留 T 点数边界、献祭、替换、召唤、软技能、转化、45 帧战斗、洗点守恒及专家阵亡禁写，不证明历史兼容。 |
+| 损坏拒绝 | 保留 V4 P1A、V41 M4、V42-13；新增 [V45-02](../../scripts/v45/test_v45_02_save_boundary.mjs) | 拒绝旧前缀、篡改、错域和断链；V41 M4 宿主夹具补当前 Schema。V42-13 增加重算校验值的未知 Schema，导入失败后双库不变。V45-02 检查启动零写、真空档、坏副本回退、异版阻断、角色及仓库只读与 CAS 无写计划。 |
+| 业务规则 | 保留 [V41 容量](../../scripts/v41/test_equipment_quality_and_capacity.mjs)、[V43-04](../../scripts/v43/test_v43_04_transmute_42.mjs)、[V43-15](../../scripts/v43/test_v43_15_campfire_roster_and_codex_wiki.mjs)、V44-05 | 超容不截断、非法副手不生效且可卸下、重复槽位只高亮一个、T=0 仍可献祭，均是本版构造的边界状态，不要求加载旧格式。 |
+
+**缺陷登记**（隔离夹具，非玩家数据；证据见上表 V45-02 与 core）：
+
+- SAVE-01｜`e27de9b`｜已关闭｜P0｜`readRollingBankV4` → `loadRollingBufferDetailed` → `tryRestoreRollingBuffersV4` → `runChronicleInitWithLeaseV4`｜未知 IDB 记录、空串或假值被判空，触发新档写入；应拒绝｜V45-02｜M01-02 执行者｜复验零写；显式异版不被另一缓冲覆盖，同版损坏仍可回退。
+- SAVE-02｜`e27de9b`｜已关闭｜P0｜`evaluateDualBankLoadV4/V41`、`evaluateDomainVaultLoadV43` → CAS｜有数据无活动指针或活动库为空串，原可按新档提交；应只读｜V45-02｜M01-02 执行者｜复验 `READONLY_RECOVERY_BLOCKED`，角色与仓库均无下一条写入记录。

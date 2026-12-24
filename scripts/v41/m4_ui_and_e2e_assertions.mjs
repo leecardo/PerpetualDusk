@@ -268,7 +268,7 @@ async function exerciseConfirmedRestore(uiMod, doc, idbAdapter) {
   slot._v41CreatedLogicalMs = session.heroMeta.createdLogicalMs;
   const core = { slots: [slot], realms: { [realmKey]: uiMod.buildPureZeroLegacyRealmV4('softcore') }, itemsLedger: {}, activeSlotId: slot.slotId };
   const checksumCrc32 = uiMod.crc32HexV4(JSON.stringify(core));
-  const banks = { A: structuredClone({ ...core, checksumCrc32, bufferTag: 'A', savedAt: 10 }) };
+  const banks = { A: structuredClone({ ...core, checksumCrc32, bufferTag: 'A', savedAt: 10, schemaVersion: 4 }) };
   const host = uiMod.createV4BackedPlatformStorageAdapter({ adapterKind: 'indexeddb',
     readRollingBankV4: async (_, tag) => JSON.stringify(banks[tag]),
     writeRollingBankV4: async (_, tag, data) => { banks[tag] = JSON.parse(data); return true; },

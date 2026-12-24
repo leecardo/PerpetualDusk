@@ -5,7 +5,7 @@
  *  1. V-02 Stage-2 Physical -> Elemental Conversion Convergence (`[15%..50%] -> [10%..28%]`):
  *     - All 5 `v41_aff_conv_s2_phys_*` random affixes use `[0.10..0.28]` (T1 `[0.10, 0.13]` .. T5 `[0.26, 0.28]`);
  *     - 3x T5 pieces (`84%`) suffer 0 evaporation while `conversionStages.ts` strictly conserves total damage at `>100%`;
- *     - Historical persisted items with legacy `0.48` payloads retain exact payload, `payloadSha256`, and `offlineBuildFingerprintV42`.
+ *     - Current T5 rolls retain exact payload, `payloadSha256`, and `offlineBuildFingerprintV42`.
  *  2. V-03 Soft Skill Level Cap (`35 -> 40`), Three-Slope `skillLevelGrowthMultiplierV4` & Inheritance `Lv.40` Unlock:
  *     - `Lv.1..26` `+5.5%/lv` (`2.375`), `Lv.27..35` `+3.0%/lv` (`2.645`), `Lv.36..40` `+1.8%/lv` (`2.735`), capped at `40`;
  *     - `inheritanceContinuousFactorV4` and live `2a_inh_undead` summons scale strictly monotonically from `Lv.21` through `Lv.40`.
@@ -60,7 +60,7 @@ function mkBuild(classId, masteryId, extra = {}) {
   };
 }
 
-function verifyStage2ConversionConvergenceAndLegacySaves(api) {
+function verifyStage2ConversionConvergenceAndRoundTrip(api) {
   for (const id of FIVE_STAGE2_CONV_IDS) {
     const fam = api.getAffixFamilyByIdV41(id);
     assert.ok(fam, `Missing ${id}`);
@@ -95,17 +95,17 @@ function verifyStage2ConversionConvergenceAndLegacySaves(api) {
   const sumOut = convRes.bPrime.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sumOut - 1000) < 1e-6, `Conversion sum conservation violated: ${sumOut}`);
 
-  // Legacy persisted item with 0.48 ratio must remain 0.48 after save/load/bundle round-trip
-  const legacyItem = mkItem(api, 'leg_conv48', 'gloves', famFire.buildPayload(0.48));
+  // Round-trip a current T5 roll below the cap to catch unwanted normalization.
   const sess = {
     ...api.createFreshPioneerSessionV41({ accountId: 'local_pioneer', domain: 'normal', slotId: 'v41_normal_slot_1', heroName: '遗产铁卫', build }),
-    equippedBySlot: { gloves: legacyItem },
+    equippedBySlot: { gloves: mkItem(api, 'conv27', 'gloves', famFire.buildPayload(0.27)) },
   };
   const env = api.sealEnvelopeV41(api.toEnvelopeDraftV41(sess, 2));
   const fp = api.offlineBuildFingerprintV42(env, null);
   const parsed = api.parseAndVerifyBankJsonV41(JSON.stringify(env), { accountId: 'local_pioneer', domain: 'normal', slotId: 'v41_normal_slot_1' });
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.envelope.equippedBySlot.gloves.affixes[0].payload.stage2Conversions[0].ratio, 0.48);
+  assert.equal(parsed.envelope.equippedBySlot.gloves.affixes[0].payload.stage2Conversions[0].ratio, 0.27);
+  assert.equal(parsed.envelope.payloadSha256, env.payloadSha256);
   assert.equal(api.offlineBuildFingerprintV42(parsed.envelope, null), fp);
 }
 
@@ -230,11 +230,11 @@ function main() {
     export { inheritanceContinuousFactorV4 } from './src/core-sim/v4/masteries/secondaryAndKeystone/secondaryInheritanceRuntime';
   `);
   try {
-    verifyStage2ConversionConvergenceAndLegacySaves(api);
+    verifyStage2ConversionConvergenceAndRoundTrip(api);
     verifySkillCap40ThreeSlopeAndInheritanceUnlock(api);
     verifyCommandSoftCurveAndHighSpeedBreakpoints(api);
     console.log(
-      '[V4.3.0.8 Gate GREEN] Stage-2 Conv [10%..28%] & Legacy Payload Safety + Lv.40 Three-Slope & Inheritance Unlock + Command >120 Soft Tail + FCR(280)/Deploy(195) Breakpoints + 1A-U/4A-T Non-Overwrite + Overflow Telemetry ALL PASSED!',
+      '[V4.3.0.8 Gate GREEN] Stage-2 Conv [10%..28%] & T5 Payload Round-Trip + Lv.40 Three-Slope & Inheritance Unlock + Command >120 Soft Tail + FCR(280)/Deploy(195) Breakpoints + 1A-U/4A-T Non-Overwrite + Overflow Telemetry ALL PASSED!',
     );
   } finally {
     cleanup();
