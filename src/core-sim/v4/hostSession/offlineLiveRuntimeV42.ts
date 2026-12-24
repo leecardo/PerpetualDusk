@@ -95,7 +95,9 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
   const input = currentInputV42();
   preparing = (async () => {
     await enqueueTrackedSettlementV4('offline_departure', async () => {
-      const live = getRegisteredV41SessionForHostV4()!;
+      if (!ctx.valid()) return;
+      const live = getRegisteredV41SessionForHostV4();
+      if (!live) return;
       const old = live.getSession().offlinePlan;
       if (old && old.done < old.batches) return;
       try {

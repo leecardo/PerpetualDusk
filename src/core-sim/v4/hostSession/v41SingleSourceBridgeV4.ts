@@ -53,7 +53,7 @@ export function setExpectedHostV41CoordinateV4(coord: { readonly domain: string;
   _expectedHostV41Coord = coord;
 }
 
-function getAlignedV41SessionV4(): V41LiveSession | null {
+export function getAlignedV41SessionV4(): V41LiveSession | null {
   if (!_registeredV41Session) return null;
   if (!_expectedHostV41Coord) return _registeredV41Session;
   const s = _registeredV41Session.getSession();
@@ -289,6 +289,7 @@ export async function syncV41HeroProgressionFromHostSlotV4(sl: any): Promise<boo
 }
 
 async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
+  if (sl._v41SlotId && sl._v41SlotId !== v41.getSession().slotId) return;
   let sess = v41.getSession();
   const commit = async (intent: Parameters<V41LiveSession['commitIntent']>[0]) => {
     const result = await v41.commitIntent(intent);
@@ -328,9 +329,10 @@ async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
 }
 
 export function depositAllUnlockedToV41StashFromHostV4(): Promise<boolean> {
-  const v41 = _registeredV41Session;
+  const v41 = getAlignedV41SessionV4();
   if (!v41) return Promise.resolve(false);
   return enqueueSettlement(async () => {
+    if (v41 !== getAlignedV41SessionV4()) return;
     const beforeCnt = v41.getSession().inventory.length;
     const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
     if (!res.ok) throw new Error(res.errorCode ?? res.status);

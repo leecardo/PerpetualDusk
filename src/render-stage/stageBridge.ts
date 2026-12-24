@@ -1906,6 +1906,10 @@ export const RealStageBridge: any = {
           this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
         }
       }
+      if (typeof document !== 'undefined' && document.hidden) {
+        this._lastRafMs = 0;
+        return;
+      }
       if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
       const campModal = document.getElementById('campfireHallModal');
       if (campModal && !campModal.classList.contains('hidden')) return;

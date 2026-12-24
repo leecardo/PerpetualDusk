@@ -1622,6 +1622,8 @@ export function attachStageAndChronicleUiExtensions(): void {
   },
 
   bindStage8Events() {
+    if (typeof document !== 'undefined' && (document as any)._v45Stage8EventsBound) return;
+    if (typeof document !== 'undefined') (document as any)._v45Stage8EventsBound = true;
     const btnDisp = document.getElementById('btnOpenDispatchOnly');
     if (btnDisp) btnDisp.addEventListener('click', () => {
       closeTopHeaderDrawers();
@@ -1664,6 +1666,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     document.addEventListener('visibilitychange', () => {
       if (!isTabLeaseActiveForClocks()) return;
       if (document.hidden) {
+        this.stopAntiThrottleClock?.();
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           if (ChronicleRuntime.v3Session) {
             ChronicleRuntime.v3Session.recordHeartbeat(Date.now());
@@ -1677,6 +1680,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           SoundFx.ctx.resume().catch(() => {});
         }
         this.lastPulseMs = performance.now();
+        this.restartAntiThrottleClock?.();
         if (!Game.paused && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
           if (ChronicleRuntime.v3Session) {
             this.catchUpCount += 1;

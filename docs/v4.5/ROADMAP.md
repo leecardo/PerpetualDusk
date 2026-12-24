@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备）及 [M03-01 事务与恢复](#m03-01-事务与恢复闭环)（`WAVE-03` 与 `EXPERT-02` 已闭环，实测 P0/P1 清零）；**下一步按需复核 M03-02 写入权与时钟，或推进 M04 Web 封版。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备）、[M03-01 事务与恢复](#m03-01-事务与恢复闭环)及 [M03-02 写入权与时钟](#m03-02-写入权与时钟复核)（实测 P0/P1 清零，M03-03/04 无触发条件不强制拆分）；**下一步 M04 Web 封版。**
 
 ## M01 · 建立验证基线
 
@@ -110,7 +110,9 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M02-04 验收 | `1bd66f1` + 工作区 | V45-06、构筑/工坊/经济回归、fast、core | V45-06、`v41-m3-workshop`、`v43-06`、`v44-01/03/10/11/12` 全绿；fast 12.70 秒通过；core 94/94，347.50 秒，4 workers，类型检查通过，摘要零变化；卫生 418 文件 0 违规 | M02-05；未跑完整 release 或浏览器专项 |
 | M02-05 验收 | `090f4f1` + 工作区 | V45-07、`v44-09/16`、`v43-18`、fast、core | V45-07（3.20 秒）、`v44-09/16`、`v43-18` 全绿；fast 14.77 秒通过；core 95/95，346.13 秒，4 workers，类型检查通过，摘要零变化；卫生 419 文件 0 违规 | M03-01 事务与恢复收口 |
 | M03-01 专项复现 | `8fe70d1` + V45-08 | `node scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs` | 复现 P1 `WAVE-03A`（499→500 满仓波丢发布响应后同 ID 重放被预检误拒 `STASH_CAPACITY_FULL`）与 P0 `EXPERT-02`（专家常规阵亡两步分写在 `prepare`/`host`/`publish` 切点产生宿主与 V4.1 裂脑）；补验 `WAVE-03B` 发布与回执同时失联及孤立 `pending` 回执恢复 | 延后满仓校验至查回执后、升级专家阵亡为单事务原子提交 |
-| M03-01 验收 | `8fe70d1` + 工作区 | V45-08/03/04/05、探针、共享 `commitCrossStoreV42` 调用者（V42-08/11/12/13）、fast、core | 全部专项与共享调用者全绿（每个检查点两次独立冷读零差量）；fast 13.18 秒通过；core 96/96，344.05 秒，4 workers，类型检查通过，摘要零变化；卫生 421 文件 0 违规 | M03-02 写入权与时钟评估或 M04 Web 封版 |
+| M03-01 验收 | `8fe70d1` + 工作区 | V45-08/03/04/05、探针、共享 `commitCrossStoreV42` 调用者（V42-08/11/12/13）、fast、core | 全部专项与共享调用者全绿（每个检查点两次独立冷读零差量）；fast 13.18 秒通过；core 96/96，344.05 秒，4 workers，类型检查通过，摘要零变化；卫生 421 文件 0 违规 | M03-02 写入权与时钟复核 |
+| M03-02 专项复现 | `6f769d4` + V45-09 | `node scripts/v45/test_v45_09_m03_02_ownership_and_clock.mjs` | 复现 P1 `CLOCK-01`（`document.hidden=true` 时 `renderLoop` 仍推进 4 帧且后台返回泄漏 5 帧幽灵追帧、缺失 `Stage8Runtime.stopAntiThrottleClock`）、P1 `CLOCK-02`（`bindStage8Events` 重复绑定 `visibilitychange`）与 P1 `OWNER-01`（切角异步窗口期普通域满仓把专家角色逐回 `d0_camp` 且允许越槽入库/离线/离场异常） | 收口对齐会话与隐藏时钟边界 |
+| M03-02 验收 | `6f769d4` + 工作区 | V45-09/04/05/07、TL-01～14、V41 离线、V43-13、fast、双构建、`test:v41-browser-lease -- --json`、core | 8 组专项全绿；fast 41.69 秒通过；双构建（8.96s / 9.97s）及 `Chrome/148.0.7778.0` 租约/离线/BFCache/强杀/390px/单文件全绿；core 97/97，345.41 秒，4 workers，类型检查通过，摘要零变化；卫生 422 文件 0 违规 | M04 Web 封版（M03 全部实测根因清零） |
 
 ### M01-01 清单核对
 
@@ -260,3 +262,21 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 - EXPERT-02｜`8fe70d1`｜已关闭｜P0 跨库分写裂脑｜[settleDefeat](../../src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts#L435) → [dispatchExpertPermadeathCrossStoreV45](../../src/core-sim/v4/hostSession/expertPermadeathTxV45.ts#L19) → [commitCrossStoreV42](../../src/storage-adapter/v41/crossStoreV42.ts#L132)｜专家常规战斗阵亡在宿主落盘与 V4.1 `freezeExpertPermadeath` 之间进程中断或单边拒写｜预期双库共享单事务回执，任一切点不出现半提交裂脑；原 M02-03 两步分写在单边中断时导致宿主已标记死亡而 V4.1 未冻结，整档导出拒识｜V45-08、V45-05、V42-11/12/13、fast、core 96/96｜M03-01 执行者｜新增零 DOM 模块 `expertPermadeathTxV45.ts`，经 `enqueueTrackedSettlementV4('expert_permadeath_freeze')` + `runExclusiveHostSaveV42` 在同一 `commitCrossStoreV42` 回执下原子提交宿主 `isFallenHardcore=true`/`epitaph`/离线失效与 V4.1 `expertPermadeathFrozen=true`/`runtime.life=0`（仅无配对 V4.1 跨库适配器时降级宿主保存）；同步补齐 [V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 夹具宿主盘面身份字段。回退可撤销 `expertPermadeathTxV45.ts` 与 `shellRuntimeFacadeV4.ts` 对应调用并在隔离新档复验。
 
 边界：本步覆盖隔离模拟 IDB 四切点故障与全部共享 `commitCrossStoreV42` 调用者回归；生产 Web 双构建及真实 Chromium 验收留 M04 封版阶段统一执行。
+
+### M03-02 写入权与时钟复核
+
+在 `6f769d4` 基础上对照 [WRITE-MAP.md](./WRITE-MAP.md) 逐项审计时钟驱动、前后台切换、事件绑定与换角/移交写权边界，新增专项回归 [test_v45_09_m03_02_ownership_and_clock.mjs](../../scripts/v45/test_v45_09_m03_02_ownership_and_clock.mjs)，复现并闭环 3 项真实 P1 缺陷（`CLOCK-01`、`CLOCK-02`、`OWNER-01`），随后通过双 Web 构建、真实 `Chrome/148.0.7778.0` 租约/离线/BFCache/强杀专项与完整 `npm run verify:core`（97/97）。
+
+| 场景 | 操作与序列 | 核对结果（帧数、账本与两次冷读） |
+| --- | --- | --- |
+| `CLOCK-01` 后台 rAF 与切回追帧 | 前台 160ms（4 帧）→ `document.hidden=true` 并派发 `visibilitychange` → 隐藏态投递队列 rAF → 静止 60s 后恢复前台，分别在 `+16ms`、`+40ms` 投递 rAF；再触发 `stopAllGameClocksForLease()`。 | 隐藏态 rAF 推进 **0 帧**；60s 切回后 `+16ms` **0 幽灵追帧**，`+40ms` 精确推进 **1 帧**；`stopAllGameClocksForLease()` 实际清空 `Stage8Runtime._vsyncLastMs=0` 与 `_vsyncAccumMs=0`。 |
+| `CLOCK-02` 事件防重绑定 | 连续两次调用 `Stage8Runtime.bindStage8Events()` 后触发一轮 `hidden → visible`。 | `beginOfflineInterval`、`accrueOfflineSecondsFromClockGap` 与 `catchUpCount` 各精确递增 **1 次**。 |
+| `OWNER-01` 换角未对齐窗口与租约移交 | 英雄甲（普通域 500/500 满仓 + 1 件背包）经 `loadSlotIntoLiveGame` 切向专家乙（专家域空仓、位于 `d1_L0`），在 V4.1 异步绑定完成前分别触发 `stepSingleTick()`、`depositAllUnlockedToV41StashFromHostV4()`、`claimRealOfflineRewardsUnifiedV4()` 与 `beginLiveOfflineV42()` 后解绑会话；随后对齐专家乙落盘并撤销 Owner 1，由 Owner 2 连续两次冷读。 | 专家乙留守 `d1_L0` 且未触发 `_manualCampHold`、未推进错槽帧；英雄甲 `rev` 与背包零改动、专家乙经验零误记；失联离场不污染 `_lastSettlementError`；撤销后宿主 `flushToIdb` 与 V4.1 CAS 均拒写（`LEASE_CONTENTION`），Owner 2 两次独立冷读零差量。 |
+
+**缺陷登记与回退步骤**：
+
+- CLOCK-01｜`6f769d4`｜已关闭｜P1 后台推进与切回幽灵追帧｜[StageBridge.renderLoop](../../src/render-stage/stageBridge.ts#L1890)、[Stage8Runtime.stopAntiThrottleClock](../../src/core-sim/v4/hostSession/shellStage7And8FacadeV4.ts#L236) 与 [visibilitychange 监听](../../src/ui-shell/controllers/ceremonyAndStageUiController.ts#L1669)｜页面隐藏后仍有 rAF 回调触发，或隐藏 60s 返回前台首帧｜预期隐藏态 0 推进、切回前台不把隐藏时长折算为 200ms/5 帧在线追帧；实测隐藏态推进 4 帧、缺失 `stopAntiThrottleClock` 且切回泄漏 5 帧｜V45-09、V45-05/07、双构建、`Chrome/148.0.7778.0` 租约/BFCache/离线套、fast、core 97/97｜M03-02 执行者｜`renderLoop` 在 `document.hidden` 时清 `_lastRafMs` 并提前返回；`Stage8Runtime` 补齐 `stopAntiThrottleClock()`；`visibilitychange` 隐藏停表、切回重启单调基准。回退可逆序撤销三处改动。
+- CLOCK-02｜`6f769d4`｜已关闭｜P1 重复事件绑定｜[bindStage8Events](../../src/ui-shell/controllers/ceremonyAndStageUiController.ts#L1625)｜重复调用 `Stage8Runtime.bindStage8Events()` 后切前后台｜预期单次可见性变化仅触发 1 次离线记时/核销；实测重复挂载导致双倍触发与 `catchUpCount +2`｜V45-09、V41 离线安全（5/5）、fast、core 97/97｜M03-02 执行者｜增加按 `document` 维度的 `_v45Stage8EventsBound` 幂等守卫。回退可移除该 2 行守卫。
+- OWNER-01｜`6f769d4`｜已关闭｜P1 换角未对齐越权操作｜[getAlignedV41SessionV4](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L56) → [stepLiveCombatTickV4](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L475)、[depositAllUnlockedToV41StashFromHostV4](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L331)、[syncProgression](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L291)、[v41OfflineClaimCoordinatorV4.ts](../../src/core-sim/v4/hostSession/v41OfflineClaimCoordinatorV4.ts) 与 [offlineLiveRuntimeV42.ts](../../src/core-sim/v4/hostSession/offlineLiveRuntimeV42.ts)｜`loadSlotIntoLiveGame(B)` 已切宿主槽但 V4.1 异步尚未完成绑定 A→B 期间，执行战斗步进、一键入库、离线核销或队列化离场｜预期在 V4.1 对齐前冻结步进并拒绝跨槽写入；实测普通域满仓把专家乙驱回 `d0_camp`，入库/离线可操作旧角色，离场解绑抛空指针｜V45-09、V45-04/05、TL-01～14、V41 离线、V43-13、fast、core 97/97｜M03-02 执行者｜导出并统一收敛至 `getAlignedV41SessionV4()`，`syncProgression` 校验 `_v41SlotId`，`beginLiveOfflineV42` 在访问会话前先验 `ctx.valid()` 与非空。回退可逆序撤销四文件改动并在隔离新档复验。
+
+**M03-03 / M03-04 不改依据**：M02 与 M03-01/02 已通过 97/97 确定性套及 Chromium 148 复核，纯战斗/掉落/编译可脱离 DOM、存储与系统时钟确定性重放且面板与实战零误差，舞台/交互无重复绑定或 500 仓性能回退；按路线图无触发条件不作无证据的大文件拆分，下一阶段进入 **M04 Web 封版**。

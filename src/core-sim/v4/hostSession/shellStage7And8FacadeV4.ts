@@ -233,6 +233,10 @@ export const Stage8Runtime: any = {
     return { dryRun: isDryRun, claimed: !isDryRun, claimedSec: sec };
   },
   bindStage8Events() {},
+  stopAntiThrottleClock() {
+    this._vsyncLastMs = 0;
+    this._vsyncAccumMs = 0;
+  },
   restartAntiThrottleClock() {
     this._vsyncLastMs = nowMonotonicMs();
     this._vsyncAccumMs = 0;

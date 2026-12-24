@@ -17,7 +17,7 @@ import {
 } from './shellLeaseRuntimeHooksV4.js';
 import {
   syncV41HeroProgressionFromHostSlotV4,
-  getRegisteredV41SessionForHostV4,
+  getAlignedV41SessionV4,
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
   readActiveLootFilterV41,
@@ -157,7 +157,7 @@ async function runOfflineBatchesLoopV41(
   };
   alvl = plan.areaLevel;
   for (let w = plan.done; w < plan.batches; w++) {
-    if (v41 !== getRegisteredV41SessionForHostV4()) {
+    if (v41 !== getAlignedV41SessionV4()) {
       stopReason = 'no_session';
       errorCode = 'V41_SESSION_DETACHED';
       break;
@@ -207,7 +207,7 @@ async function runOfflineBatchesLoopV41(
       break;
     }
   }
-  if (v41 === getRegisteredV41SessionForHostV4() && settledBatches > 0) {
+  if (v41 === getAlignedV41SessionV4() && settledBatches > 0) {
     projectV41LoadoutToHostGameV4(v41);
     renderAll();
   }
@@ -224,7 +224,7 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
   sealOnStashFull = false,
 ): Promise<OfflineSettlementReceiptV41> {
   const requestedSec = clampOfflineSecondsV41(elapsedSeconds);
-  const v41 = getRegisteredV41SessionForHostV4();
+  const v41 = getAlignedV41SessionV4();
   const plan = v41?.getSession().offlinePlan;
   if (!v41 || requestedSec < (pendingSnapshotV42(plan) ? 1 : 5)) {
     return { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0, stopReason: 'no_session' };
@@ -239,7 +239,7 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
     await enqueueTrackedSettlementV4('offline_v42', async () => {
       const hooks = getShellLeaseHooksV4();
       const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
-      const valid = () => Boolean(captured?.()) && v41 === getRegisteredV41SessionForHostV4();
+      const valid = () => Boolean(captured?.()) && v41 === getAlignedV41SessionV4();
       receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid, { adaptiveFullDrain: true, sealOnStashFull });
     });
     return receipt ?? { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0,
@@ -373,7 +373,7 @@ async function applySettledReceiptToHostV41(
 ): Promise<{ readonly remainingSec: number; readonly hostSaved: boolean }> {
   let settledFrames: ReturnType<typeof reconcileOfflinePlan> = null;
   if (resuming && v41?.getSession().offlinePlan?.snapshotV42) {
-    if (v41 !== getRegisteredV41SessionForHostV4()) return { remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0, hostSaved: false };
+    if (v41 !== getAlignedV41SessionV4()) return { remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0, hostSaved: false };
     const pNow = v41.getSession().offlinePlan!;
     const remainingSec = pNow.done >= pNow.batches ? 0 : Math.max(cr?.getUnclaimedOfflineSeconds?.() ?? 0, Math.max(0, pNow.seconds - (pNow.elapsed ?? 0)));
     cr.v4Session?.advanceLiveLevel?.(cr.getActiveSlot?.()?.level);
@@ -399,7 +399,7 @@ async function applySettledReceiptToHostV41(
   }
   let hostSaved = false;
 
-  if (receipt.settledSec > 0 && cr && v41 && v41 === getRegisteredV41SessionForHostV4()) {
+  if (receipt.settledSec > 0 && cr && v41 && v41 === getAlignedV41SessionV4()) {
     settledFrames = reconcileOfflinePlan(cr, v41);
     projectV41LoadoutToHostGameV4(v41);
     if (receipt.stopReason !== 'lease_revoked') {
@@ -422,7 +422,7 @@ async function applySettledReceiptToHostV41(
 async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): Promise<UnifiedOfflineClaimResultV41> {
   const cr = opts?.chronicle ?? _offlineHostBridge.getChronicle();
   const stage8 = opts?.stage8 ?? _offlineHostBridge.getStage8();
-  const live = getRegisteredV41SessionForHostV4();
+  const live = getAlignedV41SessionV4();
   if (cr && live && checkLeaseAuthorityBeforeWorkV41().ok && reconcileOfflinePlan(cr, live)) {
     projectV41LoadoutToHostGameV4(live);
     cr.captureLiveGameIntoActiveSlot?.();
@@ -454,14 +454,14 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
       stopReason: 'lease_revoked', hostSaved: false, errorCode: leaseCheck.errorCode,
     };
   }
-  const v41 = getRegisteredV41SessionForHostV4();
+  const v41 = getAlignedV41SessionV4();
   const preSnap = captureOfflinePreClaimSnapshotV43(cr, v41);
   const capturedSlotId = cr?.getActiveSlot?.()?.slotId;
   const capturedGeneration = cr?._archiveGenerationV42;
   const capturedValidity = getShellLeaseHooksV4()?.captureWriteValidityCheck?.();
   const sealFull = opts?.source === 'visibility_resume' || opts?.source === 'button';
   const receipt = await settleOfflineSecondsIntoV41DetailedV4(requestedSec, cr, sealFull);
-  if (v41 !== getRegisteredV41SessionForHostV4() || capturedSlotId !== cr?.getActiveSlot?.()?.slotId ||
+  if (v41 !== getAlignedV41SessionV4() || capturedSlotId !== cr?.getActiveSlot?.()?.slotId ||
       capturedGeneration !== cr?._archiveGenerationV42 || (resuming && capturedValidity && !capturedValidity())) {
     return { ok: false, claimed: receipt.settledSec > 0, skippedInFlight: false,
       requestedSec, settledSec: receipt.settledSec, remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0,
