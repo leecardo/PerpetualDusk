@@ -9,6 +9,7 @@ import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { computeNextHostSlotSeqV43 } from './slotIdentityRepairV43.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
+import { committedSlotV45 } from './onlineWaveProgressV45.js';
 
 export interface ShellLeaseOpHandleV4 {
   readonly taskId: string;
@@ -190,7 +191,7 @@ async function executeSingleHostFlushV4(cr: any, silent: boolean): Promise<boole
   }
   cr.captureLiveGameIntoActiveSlot();
   for (const s of cr.slots) syncSlotCharBuildV2(s);
-  const payloadObj = { slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId };
+  const payloadObj = { slots: cr.slots.map(committedSlotV45), realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId };
   const checksumCrc32 = crc32HexV4(JSON.stringify(payloadObj));
   const tag: 'A' | 'B' = cr.activeBufferTag === 'B' ? 'B' : 'A';
   const bundle = {
@@ -208,7 +209,7 @@ async function executeSingleHostFlushV4(cr: any, silent: boolean): Promise<boole
   try {
     saved = Boolean(
       await adapter.saveRollingBuffer(tag, bundle, {
-        slots: cr.slots,
+        slots: payloadObj.slots,
         realms: Object.values(cr.realms),
         items: Object.values(cr.itemsLedger),
       }),

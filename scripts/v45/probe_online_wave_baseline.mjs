@@ -1,4 +1,4 @@
-// M01-04 diagnostic, not a green gate: report inconsistent cold reads without blessing them as expected behavior.
+// WAVE-01/02: compare each interrupted publication with a complete cold S0 or S1.
 import assert from 'node:assert/strict';
 import { api, createPairedFixture } from '../v42/material_economy_fixture.mjs';
 
@@ -52,6 +52,7 @@ async function run(mode) {
   }
   // Reproduce the driver's non-level-up waypoint branch at the dispatch boundary, without rendering or spawning.
   function clear() {
+    const before = api.captureWaveProgressV45(sl);
     const draw = api.drawUint32V4(world.rng, 'lootAndForge');
     world.rng = draw.streams;
     const plan = api.planSingleWaveSettlementV42({ sourceKind: 'waypoint', waypointId: sl.activeWaypointId,
@@ -63,7 +64,7 @@ async function run(mode) {
     sl.waypointWaveNumber = plan.nextWaypointWaveNumber;
     sl.waypointCycleIndex = plan.nextWaypointCycleIndex;
     sl.waveTicks = 120;
-    api.dispatchOnlineWaveSettlementV42(cr, { getLiveWorld: () => world }, sl, plan, undefined, true);
+    api.dispatchOnlineWaveSettlementV42(cr, { getLiveWorld: () => world }, sl, plan, undefined, true, before);
     return plan;
   }
   const initial = await reopenTwice();
@@ -71,8 +72,8 @@ async function run(mode) {
   const plan = clear();
   if (mode === 'burst') clear();
   await api.waitForV41SettlementDrainV4();
-  assert.equal(api.getV41SettlementFailureV4(), mode === 'fallback-no-role' ? 'PROBE_CAS_ABORT' : null);
-  if (fallback || mode === 'ambiguous') assert.equal(await flush, mode !== 'fallback-no-host', api.getLastHostFlushErrorV4() ?? 'flush');
+  assert.equal(api.getV41SettlementFailureV4(), mode === 'ambiguous' ? 'HOST_SLOT_MAPPING_AMBIGUOUS' : null);
+  assert.equal(flush, undefined, 'No independent host save');
   const end = await reopenTwice();
   if (mode === 'lost-ack') {
     const replay = await api.commitOnlineWaveCrossStoreV42({ cr, adapter, v41, plan, valid: () => true,
@@ -102,16 +103,8 @@ assert.equal(twice.claim, initial.claim + 2);
 assert.equal(twice.wave, initial.wave + 2);
 const role = ({ rev, claim, wallet, rng, inventory }) => ({ rev, claim, wallet, rng, inventory });
 assert.deepEqual(role(firstCut), role(once));
-const ok = await run('fallback');
-assert.equal(ok.end.claim, once.claim);
-assert.equal(ok.end.wave, once.wave);
-const ambiguous = await run('ambiguous');
-console.log('ambiguous mapping claim delta', ambiguous.end.claim - initial.claim);
-const noHost = await run('fallback-no-host');
-const noRole = await run('fallback-no-role');
-assert.deepEqual(role(noHost.end), role(ok.end));
-assert.deepEqual(role(noRole.end), role(initial));
-for (const [label, state] of [['burst cut', firstCut], ['host rejected', noHost.end], ['role rejected', noRole.end]]) {
-  const aligned = state.wave - initial.wave === state.claim - initial.claim && state.xp === once.xp * (state.claim - initial.claim);
-  console.log(label, aligned ? 'ALIGNED' : 'DIVERGED');
+assert.deepEqual(firstCut, once);
+for (const mode of ['fallback', 'ambiguous', 'fallback-no-host', 'fallback-no-role']) {
+  const result = await run(mode);
+  assert.deepEqual(result.end, result.initial);
 }

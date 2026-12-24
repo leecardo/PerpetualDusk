@@ -28,6 +28,7 @@ function compile() {
         export * from './src/core-sim/v4/hostSession/onlineWaveSettlementV42';
         export * from './src/core-sim/v4/hostSession/onlineWaveDispatchV42';
         export { creditWaveXpV4 } from './src/core-sim/v4/hostSession/waveProgressionV4';
+        export { captureWaveProgressV45 } from './src/core-sim/v4/hostSession/onlineWaveProgressV45';
         export * from './src/core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
         export * from './src/core-sim/v4/hostSession/v41SingleSourceBridgeV4';
         export * from './src/core-sim/v4/itemization/sessionV41';

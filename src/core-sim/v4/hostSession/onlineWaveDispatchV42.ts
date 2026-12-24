@@ -7,7 +7,7 @@ import { getUiHooks, pushLog, renderAll } from '../../ports.js';
 import { Game } from '../../state.js';
 import { tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
 import { holdSlotAtCampV4, nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
-import { normalizePandemoniumLedgerV42 } from './materialLedgerAndDropsV42.js';
+import { queueWaveProgressV45, type QueuedWaveV45, type WaveProgressV45 } from './onlineWaveProgressV45.js';
 import {
   flushCoalescedOnlineWavesNowV43,
   scheduleOrFlushOnlineWaveTaskV43,
@@ -16,7 +16,6 @@ import {
 import {
   applyHostMaterialsToStage7AndRealmV42,
   commitOnlineWaveCrossStoreV42,
-  resolvePlannedWaveHostMaterialsV42,
   type CommitOnlineWaveCrossStoreResultV42,
   type SingleWaveSettlementPlanV42,
 } from './onlineWaveSettlementV42.js';
@@ -28,10 +27,8 @@ import {
   getRegisteredV41StorageAdapterForHostV4,
   projectV41LoadoutToHostGameV4,
   readActiveLootFilterV41,
-  settleWaveLootIntoV41SessionV4,
 } from './v41SingleSourceBridgeV4.js';
 import { liveMercenaryIdentityV42 } from './offlineLiveRuntimeV42.js';
-import { recordClearedWaveV4 } from './waveProgressionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 
 export { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43 } from './onlineWaveCoalescerV43.js';
@@ -74,37 +71,8 @@ export function recordActUnlockOnBossClearV42(sl: any, curr: any, isBossWave: bo
   if (!sl.unlockedWaypointActs.includes(actNum)) sl.unlockedWaypointActs.push(actNum);
 }
 
-export function settleOnlineWaveFallbackV42(
-  chronicle: any,
-  sess: V4LiveRuntimeSession,
-  plan: SingleWaveSettlementPlanV42,
-): void {
-  const realmObj = chronicle.getActiveRealmObj?.();
-  const prevLedger = normalizePandemoniumLedgerV42(realmObj?.pandemonium ?? Stage7Runtime);
-  const hostMat = resolvePlannedWaveHostMaterialsV42(plan, prevLedger, sess.getLiveWorld().rng);
-  sess.getLiveWorld().rng = hostMat.nextStreams;
-  const anns = applyHostMaterialsToStage7AndRealmV42(hostMat, prevLedger.worldEventPct, Stage7Runtime, realmObj);
-  for (const a of anns) pushLog(a.message, a.style);
-  settleWaveLootIntoV41SessionV4({
-    areaLevel: plan.input.dropLevel,
-    isBoss: plan.input.isBossWave,
-    playersCount: plan.input.playersCount,
-    rollByte: plan.input.rollByte,
-    lootContextV42: plan.lootContextV42,
-    guaranteedFixedEmbers: plan.emberSettlement.guaranteedEmber,
-  });
-  chronicle.syncLedgerScopesAndSave?.();
-}
-
 function handleFailedOnlineWaveCommitV42(
-  errorCode: string | undefined,
-  chronicle: any,
-  sess: V4LiveRuntimeSession,
-  sl: any,
-  v41: any,
-  plan: SingleWaveSettlementPlanV42,
-  releasePending: () => void,
-  onWaveDrained?: () => void,
+  errorCode: string | undefined, chronicle: any, sl: any, v41: any, releasePending: () => void,
 ): void {
   if (errorCode === 'STASH_CAPACITY_FULL') {
     releasePending();
@@ -120,12 +88,6 @@ function handleFailedOnlineWaveCommitV42(
     }
     return;
   }
-  if (errorCode === 'HOST_NOT_RESTORED' || errorCode === 'HOST_SLOT_MAPPING_AMBIGUOUS') {
-    settleOnlineWaveFallbackV42(chronicle, sess, plan);
-    releasePending();
-    if (_pendingOnlineWaves === 0 && chronicle.getActiveSlot?.() === sl) onWaveDrained?.();
-    return;
-  }
   throw new Error(errorCode ?? 'ONLINE_WAVE_XSTORE_FAILED');
 }
 
@@ -139,6 +101,7 @@ function isRetryableConcurrentWaveErrorV43(msg: string): boolean {
 
 async function commitOnlineWaveWithSelfHealV43(params: {
   readonly chronicle: any;
+  readonly progress: QueuedWaveV45;
   readonly v41: any;
   readonly v41Adapter: any;
   readonly sl: any;
@@ -159,6 +122,7 @@ async function commitOnlineWaveWithSelfHealV43(params: {
         plan,
         rollFromEnvelopeRng,
         lootFilter: readActiveLootFilterV41(),
+        progress: params.progress,
         sampleTicks,
         mercenary,
         runOrBatchId: nextOnlineWaveBatchIdV43(String(sl.slotId || 'slot_1')),
@@ -205,23 +169,28 @@ export function dispatchOnlineWaveSettlementV42(
   plan: SingleWaveSettlementPlanV42,
   onWaveDrained?: () => void,
   rollFromEnvelopeRng = false,
+  beforeClear?: WaveProgressV45,
 ): void {
   const v41 = getRegisteredV41SessionForHostV4();
   const v41Adapter = getRegisteredV41StorageAdapterForHostV4();
   const hostAdapter = chronicle?.getStorageAdapter?.();
   const canCrossStore = Boolean(
-    v41 &&
-    v41Adapter?.applyIntent &&
-    hostAdapter?.loadRollingBufferDetailed &&
-    chronicle?.lastCrc32 &&
-    sl?._v41SlotId &&
-    sl._v41SlotId === v41.getSession().slotId,
+    v41 && v41Adapter?.applyIntent && hostAdapter?.loadRollingBufferDetailed && chronicle.lastCrc32 &&
+    sl?._v41SlotId && sl._v41SlotId === v41.getSession().slotId,
   );
-  if (!canCrossStore || !v41 || !v41Adapter) {
-    settleOnlineWaveFallbackV42(chronicle, sess, plan);
-    recordClearedWaveV4(sl, plan.input.zoneLevel, plan.input.dropLevel, plan.input.isBossWave, plan.input.playersCount);
+  const hooks = getShellLeaseHooksV4();
+  const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
+  if (!canCrossStore || !v41 || !v41Adapter || !captured) {
+    beforeClear?.(sl);
+    Game.paused = true;
+    pushLog('无法安全结算本波，已暂停。请恢复存储和角色绑定后重新读档。', 'text-red-300');
     return;
   }
+  const wave = queueWaveProgressV45(sl, beforeClear);
+  const leaseValid = () => wave.current() && captured() && v41 === getRegisteredV41SessionForHostV4()
+    && v41Adapter === getRegisteredV41StorageAdapterForHostV4() && (!chronicle.getActiveSlot || chronicle.getActiveSlot() === sl)
+    && sl._v41SlotId === v41.getSession().slotId;
+  let published = false;
   _pendingOnlineWaves += 1;
   let released = false;
   const releasePending = () => {
@@ -237,14 +206,16 @@ export function dispatchOnlineWaveSettlementV42(
 
   scheduleOrFlushOnlineWaveTaskV43(immediate, () => {
     void enqueueTrackedSettlementV4('online_wave_xstore', async () => {
-      const leaseValid = getShellLeaseHooksV4()?.captureWriteValidityCheck?.() ?? (() => true);
+      if (!leaseValid()) return;
       const { before, res } = await commitOnlineWaveWithSelfHealV43({
-        chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid,
+        chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid, progress: wave,
       });
       if (!res.ok) {
-        handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sess, sl, v41, plan, releasePending, onWaveDrained);
+        wave.abort();
+        handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sl, v41, releasePending);
         return;
       }
+      published = true;
       if (v41 !== getRegisteredV41SessionForHostV4() || res.idempotentReplay) {
         releasePending();
         return;
@@ -271,6 +242,10 @@ export function dispatchOnlineWaveSettlementV42(
       }
       getUiHooks().renderHud?.();
       getUiHooks().renderBattleDynamic?.();
-    }).finally(releasePending);
+    }).then(ok => {
+      if (!published) wave.abort();
+      if (!ok && chronicle.getActiveSlot?.() === sl && v41 === getRegisteredV41SessionForHostV4()) Game.paused = true;
+      releasePending();
+    });
   });
 }
