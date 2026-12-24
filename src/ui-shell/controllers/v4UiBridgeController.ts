@@ -1,4 +1,9 @@
-import { hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
+import {
+  hasPendingCodexContextReturnV44,
+  pushCodexContextSnapshotV44,
+  restoreCodexOriginContextV44,
+  syncCodexReturnButtonDomV44,
+} from './v44GrailAndCodexLoopUi';
 /**
  * PerpetualDusk V4 / V4.1 / V4.3 · Player-Friendly UI Controller Bridge for Advanced Combat Breakdown & Overflow Warnings
  */
@@ -203,12 +208,9 @@ export function bindV4TelemetryUiEvents(): void {
   document.getElementById('btnV4JumpToCodex')?.addEventListener('click', () => {
     const st = session.navigateGrailCodex('codex', 'details');
     const masZh = V41_MASTERY_LABELS_ZH[st.focusMasteryId] ?? st.focusMasteryId;
+    pushCodexContextSnapshotV44(`角色详情（${masZh}）`);
     switchMainTab('codex');
-    const retBtn = document.getElementById('btnCodexCrossPageReturn');
-    if (retBtn) {
-      retBtn.textContent = `← 返回角色详情（${masZh}）`;
-      retBtn.classList.remove('hidden');
-    }
+    syncCodexReturnButtonDomV44();
   });
 
   const handleReturnToV4Build = () => {
@@ -221,5 +223,5 @@ export function bindV4TelemetryUiEvents(): void {
     renderV4BuildTelemetryDom();
   };
   document.getElementById('btnGrailReturnOrigin')?.addEventListener('click', handleReturnToV4Build);
-  document.getElementById('btnCodexCrossPageReturn')?.addEventListener('click', handleReturnToV4Build);
+  // UI-05: #btnCodexCrossPageReturn is handled exclusively by v44GrailAndCodexLoopUi.
 }

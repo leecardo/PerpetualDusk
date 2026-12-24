@@ -26,6 +26,10 @@ export function AppShell({ snapshot }: AppShellProps) {
       <CampfireLobbyModal snapshot={snapshot} />
       <V41CampfireArchiveBar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 pb-20 space-y-3">
+        <div
+          id="v44CrossPageDefeatRetryBar"
+          className="hidden px-3 py-2 rounded-lg bg-[#221610] border border-amber-500/80 text-xs flex flex-wrap items-center justify-between gap-2"
+        ></div>
         <BattleExpeditionView snapshot={snapshot} />
         <InventoryVaultView snapshot={snapshot} />
         <WorkshopCubeView snapshot={snapshot} />
@@ -33,6 +37,7 @@ export function AppShell({ snapshot }: AppShellProps) {
         <CharacterMasteryView snapshot={snapshot} />
         <HoradricCodexView snapshot={snapshot} />
       </main>
+      <div id="v44ActionModalRoot" className="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3"></div>
       <MobileTacticalDock snapshot={snapshot} />
     </Fragment>
   );

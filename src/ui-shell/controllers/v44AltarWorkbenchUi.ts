@@ -22,6 +22,7 @@ import {
 import { getV41RuneIconUri, renderV41InlineMiniIconHtml } from './v41IconRenderer';
 import { translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
+import { isGoalPinnedV44 } from './v44GoalTrackerUi';
 import {
   formatRuneCombineBlockerSummaryZhV44,
   renderGemBatchCombineToolbarHtmlV44,
@@ -74,7 +75,7 @@ export function renderAltarStateAItemCraftMatrixHtmlV44(params: {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <div class="text-xs font-bold text-amber-200">⚒ 当前置入装备【${escHtmlV41(formatEquipmentDisplayNameV41(item, FORMAL_CATALOG_V41))}】可执行工艺矩阵</div>
-        <div class="text-[11px] text-[#a89880]">按四级风险分色展示可用工艺与不可用原因；点击任一可用条目立即切换参数并零 RNG 刷新报价</div>
+        <div class="text-[11px] text-[#a89880]">按四级风险分色展示可用工艺与不可用原因；点击任一可用条目立即切换参数并零消耗刷新报价</div>
       </div>
       <button type="button" data-v44-ws-clear-target="1" class="px-2.5 py-1 ruin-btn text-xs text-amber-200">
         ← 清空置入 · 查看 36 符语与合成总览
@@ -124,7 +125,7 @@ function renderSingleRunewordReadinessCardHtmlV44(
     const prefixNote = b.filledPrefixLength > 0 ? ` · 已嵌前缀 ${b.filledPrefixLength}/${rw.sequence.length} 孔` : ` · ${rw.sequence.length} 孔干净灰白底材`;
     detailLine = `<div class="text-[11px] text-emerald-200/90">匹配底材：[${escHtmlV41(b.containerTagZh)}] ${escHtmlV41(b.baseLabelZh)}${escHtmlV41(prefixNote)}</div>`;
   } else if (entry.hasPunchableUnsocketedBase) {
-    detailLine = `<div class="text-[11px] text-amber-200/90">差精确 ${rw.sequence.length} 孔灰白底材（已持有无孔合法底材，可先执行 W04 定向打孔）</div>`;
+    detailLine = `<div class="text-[11px] text-amber-200/90">差精确 ${rw.sequence.length} 孔灰白底材（已持有无孔合法底材，可先执行装备打孔）</div>`;
   } else {
     detailLine = `<div class="text-[11px] text-stone-400">差精确 ${rw.sequence.length} 孔灰白合法底材（可在铁匠铺直购或刷宝获取）</div>`;
   }
@@ -133,14 +134,16 @@ function renderSingleRunewordReadinessCardHtmlV44(
     ? `<div class="text-[11px] text-rose-300">差符文：${entry.missingRunes.map((m) => `${m.runeId} 缺 ${m.deficitCount} (需${m.neededCount}/持${m.ownedCount})`).join('、')}</div>`
     : '';
 
+  const rwGoalId = `runeword:${rw.runewordId}`;
+  const isPinned = isGoalPinnedV44(rwGoalId);
   const actionBtn =
     (status === 'ready_now' || status === 'partial_in_progress') && entry.recommendedBase && entry.nextRuneToInsert
-      ? `<button type="button" data-v44-load-rw-base="${escHtmlV41(entry.recommendedBase.itemUid)}" data-v44-load-rw-rune="${escHtmlV41(entry.nextRuneToInsert)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-bold">
-           置入底材并选 ${escHtmlV41(entry.nextRuneToInsert)} →
+      ? `<button type="button" data-v44-load-rw-base="${escHtmlV41(entry.recommendedBase.itemUid)}" data-v44-load-rw-rune="${escHtmlV41(entry.nextRuneToInsert)}" data-v44-load-rw-id="${escHtmlV41(rw.runewordId)}" class="px-2.5 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">
+           开始制作 · 选 ${escHtmlV41(entry.nextRuneToInsert)} →
          </button>`
       : entry.hasPunchableUnsocketedBase && entry.punchableBaseUid
-        ? `<button type="button" data-v44-punch-rw-base="${escHtmlV41(entry.punchableBaseUid)}" data-v44-punch-sockets="${rw.sequence.length}" class="px-2.5 py-1 ruin-btn text-xs text-amber-200">
-             置入底材去 W04 开 ${rw.sequence.length} 孔 →
+        ? `<button type="button" data-v44-punch-rw-base="${escHtmlV41(entry.punchableBaseUid)}" data-v44-punch-sockets="${rw.sequence.length}" data-v44-load-rw-id="${escHtmlV41(rw.runewordId)}" class="px-2.5 py-1 ruin-btn text-xs text-amber-200 pd-touch-chip">
+             置入底材去开 ${rw.sequence.length} 孔 →
            </button>`
         : '';
 
@@ -150,7 +153,8 @@ function renderSingleRunewordReadinessCardHtmlV44(
       <div class="flex flex-wrap items-center gap-1">
         ${contentionPill}
         <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${statusCls}">${statusLabelZh}</span>
-        <button type="button" data-v44-open-codex-term="${escHtmlV41(rw.label)}" data-v44-codex-origin="赫拉迪姆祭坛" class="px-1.5 py-0.5 ruin-btn text-[11px] text-amber-200">📖 圣典</button>
+        <button type="button" data-v44-pin-rw-goal="${escHtmlV41(rw.runewordId)}" data-v44-pin-rw-label="${escHtmlV41(rw.label)}" class="px-1.5 py-0.5 ruin-btn text-[11px] text-amber-200 pd-touch-chip">${isPinned ? '📌 已追踪' : '📌 追踪'}</button>
+        <button type="button" data-v44-open-codex-term="${escHtmlV41(rw.label)}" data-v44-codex-origin="赫拉迪姆祭坛" class="px-1.5 py-0.5 ruin-btn text-[11px] text-amber-200 pd-touch-chip">📖 圣典</button>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-0.5">${seqBadges}</div>
@@ -211,7 +215,7 @@ export function renderAltarStateBOverviewHtmlV44(params: {
   return `<div data-v44-altar-state="empty_overview" class="space-y-3">
     <div class="p-3 rounded-lg bg-[#130f0b] border border-amber-700/50 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs font-bold text-amber-200">✦ W07 宝石与符文可合成就绪工作卡（未置入装备亦可直接执行）</div>
+        <div class="text-xs font-bold text-amber-200">✦ 宝石与符文可合成就绪工作卡（未置入装备亦可直接执行）</div>
         <span class="text-[11px] text-emerald-300 mono-num">${sess.domain === 'expert' ? '[专家域独立材料库]' : '[普通域独立材料库]'}</span>
       </div>
       ${gemBarHtml}
@@ -233,8 +237,8 @@ export function renderAltarStateBOverviewHtmlV44(params: {
     <div class="p-3 rounded-lg bg-[#130f0b] border border-[#3a2f22] space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-xs font-bold text-amber-200">📜 36 符文之语配方完成度总览（与 W05_RUNE 镶嵌执行 1:1 同源校验）</div>
-          <div class="text-[11px] text-[#a89880]">自动核验同域符文重复数量、灰白合法底材精确孔数、非腐化状态与半成品严格前缀序列</div>
+          <div class="text-xs font-bold text-amber-200">📜 36 符文之语配方完成度总览</div>
+          <div class="text-[11px] text-[#a89880]">自动核验同域符文数量、灰白合法底材精确孔数、非腐化状态与半成品已嵌序列</div>
         </div>
         <div class="flex flex-wrap items-center gap-1">${filterBar}</div>
       </div>
@@ -254,14 +258,14 @@ export function renderStaticAltarQuoteBoxHtmlV44(params: {
 
   if (disableRiskSlotsZh && disableRiskCode) {
     return `<div class="space-y-1">
-      <div class="flex flex-wrap items-center justify-between gap-1">${riskBadge}<span class="text-[11px] text-stone-500 mono-num">令牌 ${escHtmlV41(quote.previewToken)}</span></div>
+      <div class="flex flex-wrap items-center justify-between gap-1">${riskBadge}</div>
       <div class="text-amber-200">⚠ 风险提示：升阶后槽位「${escHtmlV41(disableRiskSlotsZh)}」将因属性不足暂时失活，勾选「允许升阶后暂时超出当前角色属性需求」后即可继续。<span class="hidden">${escHtmlV41(disableRiskCode)}</span></div>
     </div>`;
   }
 
   if (!quote.ok) {
     return `<div class="space-y-1">
-      <div class="flex flex-wrap items-center justify-between gap-1">${riskBadge}<span class="text-[11px] text-stone-500 mono-num">令牌 ${escHtmlV41(quote.previewToken)}</span></div>
+      <div class="flex flex-wrap items-center justify-between gap-1">${riskBadge}</div>
       <div class="text-amber-300">⚠ 当前无法执行：${escHtmlV41(translateV41ErrorCodeZh(quote.errorCode))}（零消耗，未改动原装备）。<span class="hidden">${escHtmlV41(quote.errorCode ?? '')}</span></div>
     </div>`;
   }
@@ -277,9 +281,8 @@ export function renderStaticAltarQuoteBoxHtmlV44(params: {
     <div class="flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex flex-wrap items-center gap-1.5">
         ${riskBadge}
-        <span class="text-emerald-300 font-semibold">[零消耗静态预演 · ${escHtmlV41(quote.costSummaryZh)}]</span>
+        <span class="text-emerald-300 font-semibold">[零消耗报价 · ${escHtmlV41(quote.costSummaryZh)}]</span>
       </div>
-      <span class="text-[11px] text-stone-500 mono-num">令牌 ${escHtmlV41(quote.previewToken)}</span>
     </div>
     ${quote.rollBoundsZh ? `<div class="text-[#e6d5b8]">${escHtmlV41(quote.rollBoundsZh)}</div>` : ''}
     ${varianceLine}

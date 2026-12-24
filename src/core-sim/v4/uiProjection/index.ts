@@ -7,3 +7,4 @@ export * from './characterStatSourceTreeV44.js';
 export * from './battleSessionTelemetryV44.js';
 export * from './tacticsDecisionTelemetryV44.js';
 export * from './grailOneMissingTrackerV44.js';
+export * from './goalTrackerV44.js';

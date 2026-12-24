@@ -21,14 +21,21 @@ import {
   restoreV41InventoryUiSnapshotV44,
   type V41InventoryContextSnapshotV44,
 } from './v41MainInventoryController';
+import {
+  exportAltarUiSnapshotV44,
+  restoreAltarUiSnapshotV44,
+  type AltarUiContextSnapshotV44,
+} from './v41MainWorkshopController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+import { isGoalPinnedV44, togglePinGoalV44 } from './v44GoalTrackerUi';
 
 export interface CodexReturnContextSnapshotV44 {
   readonly identitySig: string;
-  readonly fromTab: 'inventory' | 'character' | 'workshop' | 'grail' | 'battle';
+  readonly fromTab: 'inventory' | 'character' | 'workshop' | 'grail' | 'battle' | 'codex';
   readonly originLabelZh: string;
   readonly windowScrollY: number;
   readonly inventorySnap: V41InventoryContextSnapshotV44 | null;
+  readonly altarSnap: AltarUiContextSnapshotV44 | null;
   readonly characterSubTab: string;
   readonly characterTreeMode: 'primary' | 'secondary';
   readonly workshopTab: string;
@@ -39,6 +46,8 @@ export interface CodexReturnContextSnapshotV44 {
   readonly grailSearchQuery: string;
   readonly grailPinnedTipKey: string;
   readonly grailGridScrollTop: number;
+  readonly codexTab: string;
+  readonly codexQuery: string;
 }
 
 const _codexContextStackV44: CodexReturnContextSnapshotV44[] = [];
@@ -59,52 +68,74 @@ function readActiveCharSubTabV44(): string {
   return 'overview';
 }
 
-export function openCodexWithContextSnapshotV44(termKeyword: string, originLabelZh?: string): void {
+export function syncCodexReturnButtonDomV44(): void {
+  if (typeof document === 'undefined') return;
+  const retBtn = document.getElementById('btnCodexCrossPageReturn');
+  if (!retBtn) return;
+  const latest = _codexContextStackV44[_codexContextStackV44.length - 1];
+  if (latest && Game.activeTab === 'codex') {
+    retBtn.textContent = `← 返回${latest.originLabelZh}`;
+    retBtn.classList.remove('hidden');
+  } else {
+    retBtn.classList.add('hidden');
+  }
+}
+
+export function pushCodexContextSnapshotV44(originLabelZh?: string): void {
   if (typeof document === 'undefined') return;
   const idSig = getIdentitySigV44();
   const curTabRaw = String(Game.activeTab || 'battle');
-  const fromTab = (['inventory', 'character', 'workshop', 'grail', 'battle'].includes(curTabRaw)
+  const fromTab = (['inventory', 'character', 'workshop', 'grail', 'battle', 'codex'].includes(curTabRaw)
     ? curTabRaw
     : 'battle') as CodexReturnContextSnapshotV44['fromTab'];
+  if (fromTab === 'codex') return;
+
   const g = globalThis as Record<string, any>;
-  const secPane = document.getElementById('charSecondaryMasteryPanel');
+  const secPane = document.getElementById('charSecondaryTreeContainer') ?? document.getElementById('charSecondaryMasteryPanel');
   const treeMode: 'primary' | 'secondary' =
     secPane && !secPane.classList.contains('hidden') ? 'secondary' : 'primary';
 
-  if (fromTab !== 'codex' as string) {
-    const snap: CodexReturnContextSnapshotV44 = {
-      identitySig: idSig,
-      fromTab,
-      originLabelZh:
-        originLabelZh ||
-        (fromTab === 'inventory'
-          ? '行囊装备检视'
-          : fromTab === 'workshop'
-            ? '赫拉迪姆祭坛'
-            : fromTab === 'grail'
-              ? '永恒圣杯图鉴'
-              : fromTab === 'character'
-                ? '角色专精面板'
-                : '征战主舞台'),
-      windowScrollY: typeof window !== 'undefined' ? Number(window.scrollY || 0) : 0,
-      inventorySnap: fromTab === 'inventory' ? exportV41InventoryUiSnapshotV44() : null,
-      characterSubTab: readActiveCharSubTabV44(),
-      characterTreeMode: treeMode,
-      workshopTab: String(Game.workshopTab || 'runeword'),
-      focusedWorkshopItemUid: String(g.PerpetualDuskV41?.focusedWorkshopItemUid || ''),
-      grailCategoryFilter: String((Game as any).grailCategoryFilter || 'all'),
-      grailStatusFilter: String((Game as any).grailStatusFilter || 'all'),
-      grailMasteryFilter: String((Game as any).grailMasteryFilter || ''),
-      grailSearchQuery: String((Game as any).grailSearchQuery || ''),
-      grailPinnedTipKey: String((Game as any)._grailPinnedTipKey || ''),
-      grailGridScrollTop: Number(document.getElementById('grailCollectionGrid')?.scrollTop || 0),
-    };
-    if (_codexContextStackV44.length > 0 && _codexContextStackV44[0].identitySig !== idSig) {
-      _codexContextStackV44.length = 0;
-    }
-    _codexContextStackV44.push(snap);
-    if (_codexContextStackV44.length > 8) _codexContextStackV44.shift();
+  const altarSnap = fromTab === 'workshop' ? exportAltarUiSnapshotV44() : null;
+  const snap: CodexReturnContextSnapshotV44 = {
+    identitySig: idSig,
+    fromTab,
+    originLabelZh:
+      originLabelZh ||
+      (fromTab === 'inventory'
+        ? '行囊装备检视'
+        : fromTab === 'workshop'
+          ? '赫拉迪姆祭坛'
+          : fromTab === 'grail'
+            ? '永恒圣杯图鉴'
+            : fromTab === 'character'
+              ? '角色专精面板'
+              : '征战主舞台'),
+    windowScrollY: typeof window !== 'undefined' ? Number(window.scrollY || 0) : 0,
+    inventorySnap: fromTab === 'inventory' ? exportV41InventoryUiSnapshotV44() : null,
+    altarSnap,
+    characterSubTab: readActiveCharSubTabV44(),
+    characterTreeMode: treeMode,
+    workshopTab: altarSnap?.workshopTab ?? String(Game.workshopTab || 'runeword'),
+    focusedWorkshopItemUid: altarSnap?.targetItemUid ?? String(g.PerpetualDuskV41?.focusedWorkshopItemUid || ''),
+    grailCategoryFilter: String((Game as any).grailCategoryFilter || 'all'),
+    grailStatusFilter: String((Game as any).grailStatusFilter || 'all'),
+    grailMasteryFilter: String((Game as any).grailMasteryFilter || ''),
+    grailSearchQuery: String((Game as any).grailSearchQuery || ''),
+    grailPinnedTipKey: String((Game as any)._grailPinnedTipKey || ''),
+    grailGridScrollTop: Number(document.getElementById('grailCollectionGrid')?.scrollTop || 0),
+    codexTab: String(SanctuaryBuildAndCodex.codexTab || 'walkthrough'),
+    codexQuery: String(SanctuaryBuildAndCodex.codexQuery || ''),
+  };
+  if (_codexContextStackV44.length > 0 && _codexContextStackV44[0].identitySig !== idSig) {
+    _codexContextStackV44.length = 0;
   }
+  _codexContextStackV44.push(snap);
+  if (_codexContextStackV44.length > 8) _codexContextStackV44.shift();
+}
+
+export function openCodexWithContextSnapshotV44(termKeyword: string, originLabelZh?: string): void {
+  if (typeof document === 'undefined') return;
+  pushCodexContextSnapshotV44(originLabelZh);
 
   const kw = termKeyword.trim();
   SanctuaryBuildAndCodex.codexQuery = kw;
@@ -115,13 +146,7 @@ export function openCodexWithContextSnapshotV44(termKeyword: string, originLabel
   if (catInp) catInp.value = kw;
   SanctuaryBuildAndCodex.renderCodexView?.(true);
   (document.getElementById('btnV41CodexSearch') as HTMLElement | null)?.click?.();
-
-  const retBtn = document.getElementById('btnCodexCrossPageReturn');
-  const latest = _codexContextStackV44[_codexContextStackV44.length - 1];
-  if (retBtn && latest) {
-    retBtn.textContent = `← 返回${latest.originLabelZh}`;
-    retBtn.classList.remove('hidden');
-  }
+  syncCodexReturnButtonDomV44();
 }
 
 export function hasPendingCodexContextReturnV44(): boolean {
@@ -133,12 +158,8 @@ export function restoreCodexOriginContextV44(): boolean {
   const snap = _codexContextStackV44.pop()!;
   if (snap.identitySig !== getIdentitySigV44()) {
     _codexContextStackV44.length = 0;
-    document.getElementById('btnCodexCrossPageReturn')?.classList.add('hidden');
+    syncCodexReturnButtonDomV44();
     return false;
-  }
-
-  if (_codexContextStackV44.length === 0) {
-    document.getElementById('btnCodexCrossPageReturn')?.classList.add('hidden');
   }
 
   if (snap.fromTab === 'inventory' && snap.inventorySnap) {
@@ -157,11 +178,15 @@ export function restoreCodexOriginContextV44(): boolean {
     const grid = document.getElementById('grailCollectionGrid');
     if (grid) grid.scrollTop = snap.grailGridScrollTop;
   } else if (snap.fromTab === 'workshop') {
-    const g = globalThis as Record<string, any>;
-    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = snap.focusedWorkshopItemUid;
-    Game.workshopTab = snap.workshopTab as any;
-    switchMainTab('workshop');
-    document.getElementById(`wsNavBtn_${snap.workshopTab}`)?.click();
+    if (snap.altarSnap) {
+      restoreAltarUiSnapshotV44(snap.altarSnap);
+    } else {
+      const g = globalThis as Record<string, any>;
+      if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = snap.focusedWorkshopItemUid;
+      Game.workshopTab = snap.workshopTab as any;
+      switchMainTab('workshop');
+      document.getElementById(`wsNavBtn_${snap.workshopTab}`)?.click();
+    }
   } else if (snap.fromTab === 'character') {
     switchMainTab('character');
     document.querySelector<HTMLElement>(`[data-char-subtab="${snap.characterSubTab}"]`)?.click();
@@ -172,9 +197,100 @@ export function restoreCodexOriginContextV44(): boolean {
     switchMainTab('battle');
   }
 
+  syncCodexReturnButtonDomV44();
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo(0, snap.windowScrollY);
   }
+  return true;
+}
+
+const DIFF_LABELS_ZH_V44: Readonly<Record<string, string>> = {
+  normal: '普通',
+  nightmare: '噩梦',
+  hell: '地狱',
+  torment: '折磨',
+};
+
+function closeGrailHuntConfirmModalV44(): void {
+  const root = document.getElementById('v44ActionModalRoot');
+  if (!root) return;
+  if (root.getAttribute('data-v44-modal-kind') === 'grail_diff_confirm') {
+    root.classList.add('hidden');
+    root.innerHTML = '';
+    root.removeAttribute('data-v44-modal-kind');
+  }
+}
+
+export function executeGrailWaypointHuntV44(params: {
+  readonly wpId: string;
+  readonly recDiff: string;
+  readonly wpLabelZh?: string;
+  readonly catalogId?: string;
+  readonly itemLabelZh?: string;
+  readonly confirmedDifficultySwitch?: boolean;
+}): boolean {
+  const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+  const curDiff = String(sl?.difficulty || 'normal');
+  const needsDiffSwitch = Boolean(sl && params.recDiff && curDiff !== params.recDiff);
+
+  if (needsDiffSwitch && !params.confirmedDifficultySwitch) {
+    const canSwitch = Boolean(Array.isArray(sl?.unlockedDifficulties) && sl.unlockedDifficulties.includes(params.recDiff));
+    if (!canSwitch) {
+      showToast(`目标追猎难度「${DIFF_LABELS_ZH_V44[params.recDiff] || params.recDiff}」尚未解锁，可先设为追猎目标！`, 'warn');
+      return false;
+    }
+    const root = document.getElementById('v44ActionModalRoot');
+    if (root) {
+      const currNode = ChronicleRuntime.getCurrentDagNode?.();
+      const curPosZh = `${DIFF_LABELS_ZH_V44[curDiff] || curDiff} · ${currNode ? `D${currNode.depth ?? 0} ${currNode.name || ''}` : '营地'}`;
+      const targetDiffZh = DIFF_LABELS_ZH_V44[params.recDiff] || params.recDiff;
+      root.setAttribute('data-v44-modal-kind', 'grail_diff_confirm');
+      root.classList.remove('hidden');
+      root.innerHTML = `
+        <div id="v44GrailDiffConfirmDialog" role="dialog" aria-modal="true" aria-label="确认切换难度追猎" class="w-full max-w-md p-4 rounded-xl bg-[#16120E] border-2 border-amber-500/85 shadow-2xl space-y-3 text-xs text-[#E8D8BC]">
+          <div class="gothic-title text-sm font-bold text-amber-200">⚠ 即将切换难度前往追猎</div>
+          <div class="p-2.5 rounded bg-[#100D0A] border border-[#3A2F22] space-y-1 mono-num">
+            <div>当前进度：<strong>${esc(curPosZh)}</strong></div>
+            <div>目标猎场：<strong class="text-amber-200">${esc(targetDiffZh)} · ${esc(params.wpLabelZh || params.wpId)}</strong></div>
+          </div>
+          <div class="space-y-1 text-[#D8C7AB]">
+            <div class="font-semibold text-rose-200">此次切换难度将会：</div>
+            <div>· 结束当前正在进行的远征进度</div>
+            <div>· 重置当前远征连胜计数</div>
+            <div>· 尝试将背包内未锁定装备存入共享仓库</div>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#332B21]">
+            ${params.catalogId ? `<button type="button" data-v44-grail-confirm-track="${esc(params.catalogId)}" data-v44-grail-confirm-label="${esc(params.itemLabelZh || '')}" class="px-3 py-1.5 ruin-btn text-xs text-amber-200 font-semibold pd-touch-target">📌 仅追踪目标</button>` : ''}
+            <button type="button" data-v44-grail-confirm-cancel="1" class="px-3 py-1.5 ruin-btn text-xs pd-touch-target">取消</button>
+            <button id="btnV44ConfirmGrailDiffSwitch" type="button" data-v44-grail-confirm-go="1" data-v44-hunt-wp="${esc(params.wpId)}" data-v44-hunt-diff="${esc(params.recDiff)}" data-v44-hunt-label="${esc(params.wpLabelZh || '')}" class="px-3.5 py-1.5 ruin-btn-ember text-xs font-bold pd-touch-target">确认切换并前往 →</button>
+          </div>
+        </div>
+      `;
+      return false;
+    }
+    return false;
+  }
+
+  closeGrailHuntConfirmModalV44();
+  if (needsDiffSwitch) {
+    const switched = ChronicleRuntime.switchSlotDifficulty?.(params.recDiff, true);
+    if (!switched) {
+      showToast('难度切换未成功，未更改当前远征进度。', 'warn');
+      return false;
+    }
+  }
+
+  const ok = Boolean(ChronicleRuntime.selectDirectWaypoint?.(params.wpId));
+  if (!ok) {
+    // UI-03: Never silently fall back to generic waypoint mode / wrong zone!
+    showToast(`暂无法直传【${params.wpLabelZh || params.wpId}】（该古路点尚未在当前难度解锁或仓库已满），未切换至其他无关猎场。`, 'warn');
+    renderAll();
+    return false;
+  }
+  switchMainTab('battle');
+  setBattleAdjustExpeditionDrawerOpenV44(true);
+  showToast(`已直传【${params.wpLabelZh || params.wpId}】开启追猎！`, 'gold');
+  renderAll();
   return true;
 }
 
@@ -189,6 +305,7 @@ export function renderGrailOneMissingTrackerDomV44(v41Opt?: V41LiveSession | nul
     return;
   }
   const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+  const curDiff = String(sl?.difficulty || 'normal');
   const targets = evaluateGrailOneMissingTrackerV44({
     session: v41.getSession(),
     hostSlot: sl,
@@ -203,12 +320,17 @@ export function renderGrailOneMissingTrackerDomV44(v41Opt?: V41LiveSession | nul
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4A3B28] pb-1.5">
       <span class="gothic-title text-xs sm:text-sm font-bold text-[#F3DFB9]">✦ 圣杯「差 1 件圆满」置顶追踪（${targets.length} 项即将集齐）</span>
-      <span class="text-[11px] mono-num text-[#B8A992]">绑定真实掉落古路点与定向特绿池</span>
+      <span class="text-[11px] mono-num text-[#B8A992]">优先匹配当前难度有效猎场 · 支持非侵入式目标追踪</span>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
       ${shown
-        .map(
-          (t) => `<div data-v44-one-missing-id="${esc(t.missingCatalogId)}" class="p-2.5 rounded bg-[#14100C] border ${t.isActiveMasteryMatch || t.isActiveClassMatch ? 'border-amber-500/80' : 'border-[#3B3022]'} text-xs space-y-1">
+        .map((t) => {
+          const goalId = `grail_item:${t.missingCatalogId}`;
+          const pinned = isGoalPinnedV44(goalId);
+          const diffWarn = curDiff !== t.recommendedDifficulty
+            ? `（需切${DIFF_LABELS_ZH_V44[t.recommendedDifficulty] || t.recommendedDifficulty}难度）`
+            : '';
+          return `<div data-v44-one-missing-id="${esc(t.missingCatalogId)}" class="p-2.5 rounded bg-[#14100C] border ${t.isActiveMasteryMatch || t.isActiveClassMatch ? 'border-amber-500/80' : 'border-[#3B3022]'} text-xs space-y-1">
             <div class="flex flex-wrap items-center justify-between gap-1">
               <span class="font-bold text-amber-200">${esc(t.groupTitleZh)}</span>
               <span class="px-1.5 py-0.5 rounded bg-black/60 text-[10px] mono-num text-[#D6AC61]">${t.ownedCount}/${t.totalCount}</span>
@@ -222,16 +344,17 @@ export function renderGrailOneMissingTrackerDomV44(v41Opt?: V41LiveSession | nul
               推荐追猎路点：<strong class="text-[#E9D8B7]">${esc(t.recommendedWaypointLabelZh)}</strong> · ${esc(t.targetMonsterOrSourceZh)}
             </div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
-              <span class="text-[10px] ${t.waypointUnlockedNow ? 'text-emerald-300' : 'text-amber-300/90'}">${t.waypointUnlockedNow ? '✓ 当前路点已解锁可直传' : esc(t.unlockHintZh)}</span>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-grail-card-open="${esc(t.missingCatalogId)}" class="px-2 py-0.5 ruin-btn text-[11px]">查看属性</button>
-                <button type="button" data-v44-grail-hunt-wp="${esc(t.recommendedWaypointId)}" data-v44-grail-hunt-diff="${esc(t.recommendedDifficulty)}" class="px-2.5 py-0.5 ruin-btn-ember text-[11px] font-semibold">
-                  前往路点追猎 →
+              <span class="text-[10px] ${t.waypointUnlockedNow ? 'text-emerald-300' : 'text-amber-300/90'}">${t.waypointUnlockedNow ? '✓ 路点已解锁' : esc(t.unlockHintZh)}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-grail-card-open="${esc(t.missingCatalogId)}" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">查看掉落</button>
+                <button type="button" data-v44-pin-grail-goal="${esc(t.missingCatalogId)}" data-v44-pin-grail-label="${esc(t.missingItemLabelZh)}" class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200 pd-touch-chip">${pinned ? '📌 已追踪' : '📌 设为追猎目标'}</button>
+                <button type="button" data-v44-grail-hunt-wp="${esc(t.recommendedWaypointId)}" data-v44-grail-hunt-diff="${esc(t.recommendedDifficulty)}" data-v44-grail-hunt-label="${esc(t.recommendedWaypointLabelZh)}" data-v44-grail-hunt-cat="${esc(t.missingCatalogId)}" data-v44-grail-hunt-item="${esc(t.missingItemLabelZh)}" class="px-2.5 py-0.5 ruin-btn-ember text-[11px] font-semibold pd-touch-chip">
+                  立即前往${esc(diffWarn)} →
                 </button>
               </div>
             </div>
-          </div>`,
-        )
+          </div>`;
+        })
         .join('')}
     </div>
   `;
@@ -258,24 +381,53 @@ export function bindV44GrailAndCodexLoopEvents(): void {
         return;
       }
 
+      const pinGrailBtn = target.closest('[data-v44-pin-grail-goal]') as HTMLElement | null;
+      if (pinGrailBtn) {
+        const catId = pinGrailBtn.getAttribute('data-v44-pin-grail-goal') || '';
+        const lbl = pinGrailBtn.getAttribute('data-v44-pin-grail-label') || catId;
+        if (catId) {
+          togglePinGoalV44({ id: `grail_item:${catId}`, kind: 'grail_item', catalogId: catId, labelZh: lbl });
+          renderGrailOneMissingTrackerDomV44();
+        }
+        return;
+      }
+
       const huntBtn = target.closest('[data-v44-grail-hunt-wp]') as HTMLElement | null;
       if (huntBtn) {
-        const wpId = huntBtn.getAttribute('data-v44-grail-hunt-wp') || '';
-        const recDiff = huntBtn.getAttribute('data-v44-grail-hunt-diff') || '';
-        switchMainTab('battle');
-        setBattleAdjustExpeditionDrawerOpenV44(true);
-        const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
-        if (sl && recDiff && Array.isArray(sl.unlockedDifficulties) && sl.unlockedDifficulties.includes(recDiff) && sl.difficulty !== recDiff) {
-          ChronicleRuntime.switchSlotDifficulty?.(recDiff, true);
-        }
-        const ok = ChronicleRuntime.selectDirectWaypoint?.(wpId);
-        if (!ok) {
-          ChronicleRuntime.setBattleTrackMode?.('waypoint');
-          showToast('已打开古路点直传面板，击败对应幕守关魔神后即可直传该猎场。', 'info');
-        } else {
-          showToast('已直传目标掉落古路点开启追猎！', 'gold');
-        }
-        renderAll();
+        executeGrailWaypointHuntV44({
+          wpId: huntBtn.getAttribute('data-v44-grail-hunt-wp') || '',
+          recDiff: huntBtn.getAttribute('data-v44-grail-hunt-diff') || '',
+          wpLabelZh: huntBtn.getAttribute('data-v44-grail-hunt-label') || '',
+          catalogId: huntBtn.getAttribute('data-v44-grail-hunt-cat') || '',
+          itemLabelZh: huntBtn.getAttribute('data-v44-grail-hunt-item') || '',
+          confirmedDifficultySwitch: false,
+        });
+        return;
+      }
+
+      if (target.closest('[data-v44-grail-confirm-cancel]')) {
+        closeGrailHuntConfirmModalV44();
+        return;
+      }
+
+      const trackOnlyBtn = target.closest('[data-v44-grail-confirm-track]') as HTMLElement | null;
+      if (trackOnlyBtn) {
+        const catId = trackOnlyBtn.getAttribute('data-v44-grail-confirm-track') || '';
+        const lbl = trackOnlyBtn.getAttribute('data-v44-grail-confirm-label') || catId;
+        if (catId) togglePinGoalV44({ id: `grail_item:${catId}`, kind: 'grail_item', catalogId: catId, labelZh: lbl });
+        closeGrailHuntConfirmModalV44();
+        renderGrailOneMissingTrackerDomV44();
+        return;
+      }
+
+      const confirmGoBtn = target.closest('[data-v44-grail-confirm-go]') as HTMLElement | null;
+      if (confirmGoBtn) {
+        executeGrailWaypointHuntV44({
+          wpId: confirmGoBtn.getAttribute('data-v44-hunt-wp') || '',
+          recDiff: confirmGoBtn.getAttribute('data-v44-hunt-diff') || '',
+          wpLabelZh: confirmGoBtn.getAttribute('data-v44-hunt-label') || '',
+          confirmedDifficultySwitch: true,
+        });
         return;
       }
 

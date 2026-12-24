@@ -7,6 +7,7 @@
 import {
   ChronicleRuntime,
   dismissNormalDefeatPostMortemHostV44,
+  ELEM_ZH_V44,
   Game,
   getLastDefeatPostMortemHostV44,
   getLiveBossImmunityDiagnosticHostV44,
@@ -14,28 +15,77 @@ import {
   getLiveTacticsTelemetrySnapshotHostV44,
   resetLiveTacticsTelemetryHostV44,
   TACTICS_NON_CAST_REASON_LABELS_ZH_V44,
+  V4_STATIC_REGISTRY_BUNDLE,
   type BossImmunityDiagnosticV44,
   type DefeatPostMortemReportV44,
+  type ElementV4,
 } from '../../core-sim';
 import { getActiveMasteryKit } from '../../core-sim/formulas/statsAndPierce';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { switchMainTab } from './eventRouter';
-import { renderAll, renderGambitAndAtlasView, showToast } from './hudAndViewsController';
+import { renderAll, renderGambitAndAtlasView, renderGrailView, showToast } from './hudAndViewsController';
 import { escHtmlV41 as esc } from './v41ItemFormatterZh';
 import {
   focusV41MercenaryInventoryPane,
-  openV41InventoryFilteredToV44,
+  openV41InventoryDefeatPrepV44,
+  openV41RelicSatchelForImmunityV44,
 } from './v41MainInventoryController';
+import {
+  openAltarDefeatGemPrepV44,
+  openAltarRunewordRecipeModeV44,
+} from './v41MainWorkshopController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+import {
+  removePinnedGoalV44,
+  renderPinnedGoalsWidgetV44,
+  togglePinnedGoalsCollapsedV44,
+} from './v44GoalTrackerUi';
 
-const ELEM_RESIST_SEARCH_KW_V44: Readonly<Record<string, string>> = {
-  fire: '火',
-  cold: '冰',
-  light: '电',
-  poison: '毒',
-  phys: '护甲',
-  magic: '生命',
-};
+let _collapsedDefeatKeyV44 = '';
+
+function makeDefeatCollapseKeyV44(rep: DefeatPostMortemReportV44): string {
+  return `${rep.deathFrame}:${rep.totalWindowDamage}:${rep.fatalKillerNameZh}`;
+}
+
+export function renderCrossPageDefeatRetryBarV44(): void {
+  if (typeof document === 'undefined' || typeof ChronicleRuntime === 'undefined') return;
+  const bar = document.getElementById('v44CrossPageDefeatRetryBar');
+  if (!bar) return;
+  const sl = ChronicleRuntime.getActiveSlot?.();
+  const v41 = getActiveV41LiveSession();
+  const isExpertFallen = Boolean(sl?.isFallenHardcore || v41?.getSession().expertPermadeathFrozen);
+  const rep = getLastDefeatPostMortemHostV44(ChronicleRuntime);
+  const showBar = Boolean(
+    rep &&
+    rep.domain === 'normal' &&
+    rep.allowRetrySameNode &&
+    rep.originRetryTarget &&
+    !isExpertFallen &&
+    Game.activeTab !== 'battle',
+  );
+  if (!showBar || !rep?.originRetryTarget) {
+    bar.classList.add('hidden');
+    if (bar.innerHTML !== '') bar.innerHTML = '';
+    bar.removeAttribute('data-v44-retry-sig');
+    return;
+  }
+  bar.classList.remove('hidden');
+  const sig = `${rep.deathFrame}:${rep.originRetryTarget.labelZh}:${rep.dominantElement}`;
+  if (bar.getAttribute('data-v44-retry-sig') === sig) return;
+  bar.setAttribute('data-v44-retry-sig', sig);
+  bar.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2 text-[#F0DFC2]">
+      <span class="font-bold text-amber-200">⚔ 战败整备中</span>
+      <span>上次致死：${esc(rep.fatalKillerNameZh)}（${esc(rep.dominantElementZh)}占比 ${rep.dominantSharePct.toFixed(0)}%）</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button type="button" data-v44-defeat-act="goto_battle_review" class="px-2.5 py-1 ruin-btn text-xs pd-touch-chip">返回复盘卡</button>
+      <button type="button" data-v44-defeat-act="retry_origin" class="px-3 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">
+        ⚔ 返回原节点重战（${esc(rep.originRetryTarget.labelZh)}）
+      </button>
+    </div>
+  `;
+}
 
 function renderBossImmunityHtmlV44(diag: BossImmunityDiagnosticV44): string {
   const toneCls =
@@ -57,15 +107,35 @@ function renderBossImmunityHtmlV44(diag: BossImmunityDiagnosticV44): string {
       <div class="leading-snug opacity-95">${esc(diag.reasonZh)}</div>
       <div class="text-[11px] text-[#DECBA8] leading-snug">${esc(diag.recommendationZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-        <button type="button" data-v44-immunity-act="relic_satchel" class="min-h-[32px] px-2.5 py-1 ruin-btn-ember text-[11px] font-semibold">
-          检查圣物匣破免契石 →
+        <button type="button" data-v44-immunity-act="relic_satchel" data-v44-imm-el="${esc(diag.suppressedElement)}" data-v44-imm-target="${esc(diag.targetNameZh)}" class="min-h-[36px] px-2.5 py-1 ruin-btn-ember text-[11px] font-semibold pd-touch-chip">
+          检查${esc(diag.suppressedElementZh)}破免契石 →
         </button>
-        <button type="button" data-v44-immunity-act="sec_transmute" class="min-h-[32px] px-2.5 py-1 ruin-btn text-[11px] text-sky-200">
+        <button type="button" data-v44-immunity-act="sec_transmute" data-v44-imm-el="${esc(diag.suppressedElement)}" data-v44-imm-target="${esc(diag.targetNameZh)}" class="min-h-[36px] px-2.5 py-1 ruin-btn text-[11px] text-sky-200 pd-touch-chip">
           副系跨元素转化 →
         </button>
-        <button type="button" data-v44-immunity-act="merc_equip" class="min-h-[32px] px-2.5 py-1 ruin-btn text-[11px] text-teal-200">
+        <button type="button" data-v44-immunity-act="merc_equip" data-v44-imm-el="${esc(diag.suppressedElement)}" data-v44-imm-target="${esc(diag.targetNameZh)}" class="min-h-[36px] px-2.5 py-1 ruin-btn text-[11px] text-teal-200 pd-touch-chip">
           随从破甲配置 →
         </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderNormalDefeatCollapsedBarHtmlV44(rep: DefeatPostMortemReportV44): string {
+  const retryBtn = rep.originRetryTarget
+    ? `<button id="btnV44NormalRetryOrigin" type="button" data-v44-defeat-act="retry_origin" class="min-h-[36px] px-3 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">
+         ⚔ 返回原节点重战（${esc(rep.originRetryTarget.labelZh)}）
+       </button>`
+    : '';
+  return `
+    <div id="v44NormalDefeatCollapsedBar" data-v44-defeat-collapsed="1" class="px-3 py-2 bg-[#1B130F] border border-amber-600/70 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div class="text-[#E9D8B7]">
+        <span class="font-bold text-amber-200">⚜ 最近一次战败：</span>
+        致命来源 <strong>${esc(rep.fatalKillerNameZh)}</strong>（${esc(rep.dominantElementZh)} ${rep.dominantSharePct.toFixed(0)}%）
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnV44ExpandNormalDefeat" type="button" data-v44-defeat-act="expand_normal" class="min-h-[36px] px-2.5 py-1 ruin-btn text-xs text-amber-200 pd-touch-chip">展开复盘 ▾</button>
+        ${retryBtn}
       </div>
     </div>
   `;
@@ -108,10 +178,10 @@ function renderNormalDefeatLoopCardHtmlV44(rep: DefeatPostMortemReportV44): stri
       <div class="text-[#E9D8B7]">致命来源：<strong>${esc(rep.fatalKillerNameZh)}</strong>${esc(affTxt)}${esc(winAffTxt)} · ${esc(rep.shortfallPostMortemZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
       <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-[#3B2C20]">
-        <button type="button" data-v44-defeat-act="filter_inv_res" data-v44-res-el="${esc(rep.dominantElement)}" class="min-h-[36px] px-2.5 py-1 ruin-btn text-xs font-semibold text-emerald-200">
+        <button type="button" data-v44-defeat-act="filter_inv_res" data-v44-res-el="${esc(rep.dominantElement)}" class="min-h-[38px] px-2.5 py-1 ruin-btn text-xs font-semibold text-emerald-200 pd-touch-target">
           🛡 去行囊筛${esc(rep.dominantElementZh)}抗装备
         </button>
-        <button type="button" data-v44-defeat-act="goto_altar_gem" class="min-h-[36px] px-2.5 py-1 ruin-btn text-xs font-semibold text-sky-200">
+        <button type="button" data-v44-defeat-act="goto_altar_gem" data-v44-res-el="${esc(rep.dominantElement)}" class="min-h-[38px] px-2.5 py-1 ruin-btn text-xs font-semibold text-sky-200 pd-touch-target">
           💎 去祭坛镶嵌${esc(rep.recommendedGemLabelZh)}
         </button>
         ${retryBtn}
@@ -209,10 +279,14 @@ export function renderBattleTelemetryAndDefeatUiV44(): void {
       }
     } else if (rep && rep.domain === 'normal' && !isExpertFallen) {
       defeatBox.classList.remove('hidden');
-      const sig = `norm:${rep.deathFrame}:${rep.totalWindowDamage}:${rep.originRetryTarget?.labelZh ?? ''}`;
+      const key = makeDefeatCollapseKeyV44(rep);
+      const collapsed = _collapsedDefeatKeyV44 === key;
+      const sig = `norm:${key}:${collapsed ? 'c' : 'o'}:${rep.originRetryTarget?.labelZh ?? ''}`;
       if (defeatBox.getAttribute('data-v44-defeat-sig') !== sig) {
         defeatBox.setAttribute('data-v44-defeat-sig', sig);
-        defeatBox.innerHTML = renderNormalDefeatLoopCardHtmlV44(rep);
+        defeatBox.innerHTML = collapsed
+          ? renderNormalDefeatCollapsedBarHtmlV44(rep)
+          : renderNormalDefeatLoopCardHtmlV44(rep);
       }
     } else {
       defeatBox.classList.add('hidden');
@@ -220,6 +294,9 @@ export function renderBattleTelemetryAndDefeatUiV44(): void {
       defeatBox.removeAttribute('data-v44-defeat-sig');
     }
   }
+
+  renderCrossPageDefeatRetryBarV44();
+  renderPinnedGoalsWidgetV44();
 }
 
 export function renderTacticsDecisionTelemetryPanelV44(): void {
@@ -291,6 +368,69 @@ export function setBattleAdjustExpeditionDrawerOpenV44(open: boolean): void {
   }
 }
 
+function openSecondaryTransmuteForImmunityV44(el: ElementV4, targetNameZh: string): void {
+  const v41 = getActiveV41LiveSession();
+  switchMainTab('character');
+  document.querySelector<HTMLElement>('[data-char-subtab="skills"]')?.click();
+  document.querySelector<HTMLElement>('[data-char-tree-toggle="secondary"]')?.click();
+
+  const banner = document.getElementById('v44CharImmunityGuidanceBanner');
+  if (!banner) return;
+  const elZh = ELEM_ZH_V44[el];
+  const build = v41?.getSession().build;
+  const secKind = build?.secondary.kind ?? 'none';
+  const secId = build?.secondary.secondaryMasteryId ?? null;
+  let matchingChannels: { label: string; toZh: string }[] = [];
+  const collectMatching = (channels: readonly { kind: string; label: string; fromElements?: readonly ElementV4[]; toElements?: readonly ElementV4[] }[] | undefined) =>
+    (channels ?? [])
+      .filter((ch) => ch.kind === 'stage3_conversion' && (ch.fromElements ?? []).includes(el) && (ch.toElements ?? []).some((to) => to !== el))
+      .map((ch) => ({
+        label: ch.label,
+        toZh: (ch.toElements ?? []).filter((to) => to !== el).map((to) => ELEM_ZH_V44[to] ?? String(to)).join('/'),
+      }));
+  if (build && secKind === 'dual_class' && secId) {
+    const secDef = V4_STATIC_REGISTRY_BUNDLE.secondaryMasteries.find((s) => s.masteryId === secId);
+    matchingChannels = collectMatching(secDef?.transmutationChannels);
+  } else if (build && secKind === 'class_expertise') {
+    const expDef = V4_STATIC_REGISTRY_BUNDLE.classExpertises.find((e) => e.classId === build.primaryClassId);
+    matchingChannels = collectMatching(expDef?.transmutationChannels);
+  }
+
+  banner.classList.remove('hidden');
+  if (matchingChannels.length > 0) {
+    const chList = matchingChannels.map((c) => `【${c.label}】(→${c.toZh})`).join('、');
+    banner.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="font-bold text-sky-200">⚡ 免疫应对 · 副系跨元素转化（${esc(targetNameZh || '当前强敌')} · ${esc(elZh)}免疫）</span>
+        <button type="button" data-v44-close-char-imm="1" class="px-2 py-0.5 ruin-btn text-[11px]">关闭提示</button>
+      </div>
+      <div class="text-[#E6D5B8]">当前副专精可用跨元素转伤通道：<strong>${esc(chList)}</strong>。请在下方「转化」能力卡投入点数并切换对应通道即可绕过${esc(elZh)}免疫。</div>
+    `;
+  } else {
+    const modeNote = secKind === 'class_expertise'
+      ? '当前选择的【本职精研】不含针对此元素的跨元素转伤通道'
+      : secKind === 'none'
+        ? '尚未选择副专精路线'
+        : '当前跨职副专精不含将此元素转出的跨元素转伤通道';
+    banner.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <span class="font-bold text-amber-200">⚠ 免疫应对提示：${esc(modeNote)}（${esc(elZh)}免疫）</span>
+        <button type="button" data-v44-close-char-imm="1" class="px-2 py-0.5 ruin-btn text-[11px]">关闭提示</button>
+      </div>
+      <div class="text-[#E6D5B8]">建议改用圣物匣「${esc(elZh)}破免契石」、随从异元素武器协助，或前往城镇洗点切换带跨元素转伤的异职副专精。</div>
+      <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <button type="button" data-v44-immunity-act="relic_satchel" data-v44-imm-el="${esc(el)}" data-v44-imm-target="${esc(targetNameZh)}" class="px-2.5 py-1 ruin-btn-ember text-[11px] font-semibold pd-touch-chip">检查圣物匣破免契石 →</button>
+        <button type="button" data-v44-immunity-act="merc_equip" data-v44-imm-el="${esc(el)}" data-v44-imm-target="${esc(targetNameZh)}" class="px-2.5 py-1 ruin-btn text-[11px] text-teal-200 pd-touch-chip">配置随从破甲 →</button>
+      </div>
+    `;
+  }
+  try {
+    banner.scrollIntoView?.({ block: 'nearest' });
+  } catch {
+    // ignore
+  }
+}
+
 export function bindV44BattleTelemetryAndDefeatEvents(): void {
   if (typeof document === 'undefined') return;
   const appRoot = document.getElementById('app') ?? document.body;
@@ -312,6 +452,43 @@ export function bindV44BattleTelemetryAndDefeatEvents(): void {
       setBattleAdjustExpeditionDrawerOpenV44(true);
     }
 
+    if (target.closest('[data-v44-toggle-goals-collapse]')) {
+      togglePinnedGoalsCollapsedV44();
+      return;
+    }
+
+    const unpinGoal = target.closest('[data-v44-unpin-goal]') as HTMLElement | null;
+    if (unpinGoal) {
+      const id = unpinGoal.getAttribute('data-v44-unpin-goal') || '';
+      if (id) removePinnedGoalV44(id);
+      return;
+    }
+
+    const goalActBtn = target.closest('[data-v44-goal-act]') as HTMLElement | null;
+    if (goalActBtn) {
+      const kind = goalActBtn.getAttribute('data-v44-goal-act');
+      const targetId = goalActBtn.getAttribute('data-v44-goal-target') || '';
+      if (kind === 'grail') {
+        (Game as any)._grailPinnedTipKey = targetId;
+        switchMainTab('grail');
+        renderGrailView(true);
+      } else if (kind === 'runeword') {
+        openAltarRunewordRecipeModeV44(targetId);
+      } else if (kind === 'resist') {
+        openV41InventoryDefeatPrepV44((targetId || 'fire') as ElementV4);
+      }
+      return;
+    }
+
+    if (target.closest('[data-v44-close-char-imm]')) {
+      const banner = document.getElementById('v44CharImmunityGuidanceBanner');
+      if (banner) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      }
+      return;
+    }
+
     const resetTac = target.closest('[data-v44-reset-tactics-stat]');
     if (resetTac) {
       resetLiveTacticsTelemetryHostV44(ChronicleRuntime);
@@ -323,14 +500,14 @@ export function bindV44BattleTelemetryAndDefeatEvents(): void {
     const immBtn = target.closest('[data-v44-immunity-act]') as HTMLElement | null;
     if (immBtn) {
       const act = immBtn.getAttribute('data-v44-immunity-act');
+      const el = (immBtn.getAttribute('data-v44-imm-el') || 'fire') as ElementV4;
+      const targetName = immBtn.getAttribute('data-v44-imm-target') || '';
       if (act === 'relic_satchel') {
-        openV41InventoryFilteredToV44({ rightPane: 'charms' });
+        openV41RelicSatchelForImmunityV44(el, targetName);
       } else if (act === 'sec_transmute') {
-        switchMainTab('character');
-        document.querySelector<HTMLElement>('[data-char-subtab="skills"]')?.click();
-        document.querySelector<HTMLElement>('[data-char-tree-toggle="secondary"]')?.click();
+        openSecondaryTransmuteForImmunityV44(el, targetName);
       } else if (act === 'merc_equip') {
-        focusV41MercenaryInventoryPane();
+        focusV41MercenaryInventoryPane(undefined, { immunityElement: el, targetNameZh: targetName });
       }
       return;
     }
@@ -339,27 +516,44 @@ export function bindV44BattleTelemetryAndDefeatEvents(): void {
     if (!defBtn) return;
     const act = defBtn.getAttribute('data-v44-defeat-act');
     if (act === 'dismiss_normal') {
-      dismissNormalDefeatPostMortemHostV44(ChronicleRuntime);
+      // UI-04: Collapse instead of deleting defeat post-mortem report!
+      const rep = getLastDefeatPostMortemHostV44(ChronicleRuntime);
+      if (rep) _collapsedDefeatKeyV44 = makeDefeatCollapseKeyV44(rep);
+      renderBattleTelemetryAndDefeatUiV44();
+    } else if (act === 'expand_normal') {
+      _collapsedDefeatKeyV44 = '';
+      renderBattleTelemetryAndDefeatUiV44();
+    } else if (act === 'goto_battle_review') {
+      _collapsedDefeatKeyV44 = '';
+      switchMainTab('battle');
       renderBattleTelemetryAndDefeatUiV44();
     } else if (act === 'filter_inv_res') {
-      const el = defBtn.getAttribute('data-v44-res-el') || 'fire';
-      openV41InventoryFilteredToV44({ rightPane: 'bag', searchKw: ELEM_RESIST_SEARCH_KW_V44[el] ?? '抗', decisionFilter: 'all' });
+      const el = (defBtn.getAttribute('data-v44-res-el') || 'fire') as ElementV4;
+      openV41InventoryDefeatPrepV44(el);
     } else if (act === 'goto_altar_gem') {
-      Game.workshopTab = 'cube_socket';
-      switchMainTab('workshop');
-      document.getElementById('wsNavBtn_cube_socket')?.click();
+      const el = (defBtn.getAttribute('data-v44-res-el') || getLastDefeatPostMortemHostV44(ChronicleRuntime)?.dominantElement || 'fire') as ElementV4;
+      openAltarDefeatGemPrepV44(el);
     } else if (act === 'retry_origin') {
       const rep = getLastDefeatPostMortemHostV44(ChronicleRuntime);
       if (!rep || rep.domain !== 'normal' || !rep.allowRetrySameNode || !rep.originRetryTarget) return;
       const origin = rep.originRetryTarget;
-      dismissNormalDefeatPostMortemHostV44(ChronicleRuntime);
-      Game.paused = false;
+      let navOk = false;
       if (origin.trackMode === 'waypoint' && origin.waypointId) {
-        ChronicleRuntime.selectDirectWaypoint(origin.waypointId);
+        navOk = Boolean(ChronicleRuntime.selectDirectWaypoint(origin.waypointId));
       } else {
         ChronicleRuntime.setBattleTrackMode?.('expedition');
-        ChronicleRuntime.advanceToDagNode(origin.nodeId, true);
+        navOk = Boolean(ChronicleRuntime.advanceToDagNode(origin.nodeId, true));
       }
+      if (!navOk) {
+        // UI-04: Preserve defeat report & explain failure instead of false success!
+        showToast(`未能返回【${origin.labelZh}】重战（请检查背包/仓库是否已满或当前路径状态），战败复盘已保留。`, 'warn');
+        renderBattleTelemetryAndDefeatUiV44();
+        return;
+      }
+      _collapsedDefeatKeyV44 = '';
+      dismissNormalDefeatPostMortemHostV44(ChronicleRuntime);
+      Game.paused = false;
+      switchMainTab('battle');
       renderAll();
       showToast(`已重返【${origin.labelZh}】继续征战！`, 'gold');
     } else if (act === 'confirm_expert_archive') {

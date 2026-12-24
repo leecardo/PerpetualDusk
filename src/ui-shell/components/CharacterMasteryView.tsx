@@ -335,6 +335,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
 
           {/* [副专精能力] 页签（四合一能力卡） */}
           <div id="charSecondaryTreeContainer" className="hidden space-y-3">
+            <div id="v44CharImmunityGuidanceBanner" className="hidden p-2.5 rounded-lg bg-[#221512] border border-amber-500/80 text-xs space-y-1.5"></div>
             <p id="secKeystoneAwakenHint" className="text-xs text-[#C8BBA5]"></p>
             <div id="secManifestStatusCard" className="p-2.5 bg-[#181511] border border-[#332C23] text-xs"></div>
             <div id="secondarySkillTreeGrid" className="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>

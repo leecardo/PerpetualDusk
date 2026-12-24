@@ -1,4 +1,10 @@
-import { hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
+import {
+  hasPendingCodexContextReturnV44,
+  pushCodexContextSnapshotV44,
+  restoreCodexOriginContextV44,
+  syncCodexReturnButtonDomV44,
+} from './v44GrailAndCodexLoopUi';
+import { renderCrossPageDefeatRetryBarV44 } from './v44BattleTelemetryAndDefeatUi';
 /**
  * UI Event Delegation & Main Loop Timer Router (`src/ui-shell/controllers/eventRouter.ts`)
  */
@@ -171,6 +177,8 @@ export function switchMainTab(tabId) {
       : `tab-btn pd-tb-btn ${padCls} font-semibold ruin-btn` + (t === 'codex' ? ' text-[#d6be8a]' : t === 'grail' ? ' text-amber-200' : '')) + (wasHidden && !active ? ' hidden' : '');
   });
   renderAll();
+  renderCrossPageDefeatRetryBarV44();
+  syncCodexReturnButtonDomV44();
 }
 
 export function restartLoopTimer() {
@@ -1184,7 +1192,7 @@ export function bindAllEvents() {
   };
 
   document.getElementById('btnGrailReturnOrigin')?.addEventListener('click', () => popCrossPageOrigin());
-  document.getElementById('btnCodexCrossPageReturn')?.addEventListener('click', () => popCrossPageOrigin());
+  // UI-05: #btnCodexCrossPageReturn is exclusively handled by v44GrailAndCodexLoopUi to prevent double-pop.
 
   const grailCatTabs = document.getElementById('grailCategoryTabs');
   if (grailCatTabs) {
@@ -1285,13 +1293,14 @@ export function bindAllEvents() {
     const gotoCodexBtn = target.closest('[data-grail-goto-codex]');
     if (gotoCodexBtn) {
       const targetTab = gotoCodexBtn.getAttribute('data-grail-goto-codex') || 'walkthrough';
-      pushCrossPageOrigin('grail');
+      pushCodexContextSnapshotV44('永恒圣杯图鉴');
       SanctuaryBuildAndCodex.codexTab = targetTab;
       SanctuaryBuildAndCodex.codexQuery = '';
       const cInp = document.getElementById('inpInGameCodexSearch') as HTMLInputElement | null;
       if (cInp) cInp.value = '';
       switchMainTab('codex');
       SanctuaryBuildAndCodex.renderCodexView(true);
+      syncCodexReturnButtonDomV44();
       return;
     }
     const cardEl = target.closest('[data-grail-card-open]');
