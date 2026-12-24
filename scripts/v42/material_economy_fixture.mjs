@@ -63,6 +63,7 @@ async function createPairedFixture(opts = {}) {
       arcaneDust: opts.arcaneDust ?? 400, worldstoneEmbers: opts.worldstoneEmbers ?? 10,
     },
   };
+  opts.prepareSession?.(session);
   const env = api.sealEnvelopeV41(api.toEnvelopeDraftV41(session, 1));
   const realmKey = `${domain === 'expert' ? 'hardcore' : 'softcore'}:standard`;
   const hostSlot = {
@@ -86,7 +87,8 @@ async function createPairedFixture(opts = {}) {
   const makeHost = (receipts) => api.createV4BackedPlatformStorageAdapter(io, { receipts });
   const host = makeHost(adapter);
   const coord = { accountId: 'local_pioneer', domain, slotId };
-  await adapter.commitSlotCas(coord, env, { expectedRev: 0 });
+  const seeded = await adapter.commitSlotCas(coord, env, { expectedRev: 0 });
+  assert.equal(seeded.status, 'COMMITTED', seeded.errorCode);
   const cr = {
     ...core, lastCrc32: checksumCrc32, activeBufferTag: 'B',
     offlineAck: {}, unclaimedOfflineSeconds: 0, getStorageAdapter: () => host,
@@ -102,6 +104,7 @@ async function createPairedFixture(opts = {}) {
       wallet: loaded.envelope.wallet, rng: loaded.envelope.runtime.rng,
       xp: restored.bundle.slots[0].xp, wave: restored.bundle.slots[0].waypointWaveNumber,
       claim: loaded.envelope.claimWatermark, inventory: loaded.envelope.inventory,
+      stash: loaded.envelope.stash ?? [], cycle: restored.bundle.slots[0].waypointCycleIndex,
       ledger: api.normalizePandemoniumLedgerV42(restored.bundle.realms[realmKey]?.pandemonium),
     };
   }

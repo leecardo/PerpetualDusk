@@ -230,7 +230,8 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   }
 
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
-    if (leveledUp || curr?.depth === 15) void syncV41HeroProgressionFromHostSlotV4(sl);
+    const role = getRegisteredV41SessionForHostV4()?.getSession();
+    if (role && (role.build.level !== sl.level || curr?.depth === 15)) void syncV41HeroProgressionFromHostSlotV4(sl);
     if (Game.paused) return;
     const cNow = Game.combat;
     if (!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) {
@@ -239,7 +240,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     }
   }, true, before);
   const activeV41 = getRegisteredV41SessionForHostV4();
-  if (!activeV41 || !isEquipmentStorageFullV41(activeV41.getSession())) {
+  if (!Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
     spawnZoneWaveV4(chronicle, sess);
   }
   if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') {

@@ -3,6 +3,28 @@ import assert from 'node:assert/strict';
 import { registerRoutes } from './live_route_matrix.mjs';
 
 import { registerLiveSlots } from './live_slot_matrix.mjs';
+import { createPairedFixture } from '../v42/material_economy_fixture.mjs';
+
+export async function pairCombat(mod, chronicle, source, beforeCas = async () => {}) {
+  const slot = chronicle.getActiveSlot();
+  const state = source.getSession();
+  const { cr, adapter, coord, session } = await createPairedFixture({ level: slot.level, difficulty: state.difficulty,
+    gold: state.wallet.gold, prepareSession(session) { session.build = { ...state.build, branchChoice: 'none' }; } });
+  Object.assign(slot, { realm: 'softcore', slotId: cr.activeSlotId, _v41SlotId: coord.slotId, _v41CreatedLogicalMs: 8800 });
+  Object.assign(chronicle, cr, { slots: [slot] });
+  const live = new mod.V41LiveSession({ initialSession: session, catalog: mod.FORMAL_CATALOG_V41, gateway: {
+    loadEnvelope: () => adapter.loadSlot(coord),
+    async commitEnvelopeCas(draft, expectedRev) {
+      await beforeCas(draft);
+      return adapter.commitSlotCas(coord, draft, { expectedRev });
+    },
+  } });
+  const loaded = await live.reloadFromGateway();
+  assert.ok(loaded.ok, loaded.errorCode);
+  mod.registerActiveV41SessionForHostV4(live);
+  mod.registerActiveV41StorageAdapterForHostV4(adapter);
+  return { live, adapter };
+}
 export function registerWaveCases(test, fresh, liveFixture) {
 function combatFixture(level = 1, primaryMasteryId = '6A', primaryClassId = 'c6_assassin', primaryMastery = 'shadow_assassin', branchChoice = 'none') {
   const { mod, c } = fresh();
@@ -37,7 +59,10 @@ function combatFixture(level = 1, primaryMasteryId = '6A', primaryClassId = 'c6_
 }
 registerRoutes(test, fresh().mod, combatFixture);
 test('C01 100 consecutive live waypoint waves have exactly 100 settled rewards', async () => {
-  const { c, w, chronicle, mod, tick, live, sess } = combatFixture(1);
+  const { c, w, chronicle, mod, tick, live: source, sess } = combatFixture(1);
+  const { live } = await pairCombat(mod, chronicle, source);
+  const compile = live.getCompiledLoadout.bind(live);
+  live.getCompiledLoadout = () => withActionTestLoadout(compile(), '6A');
   chronicle.getActiveSlot().battleTrackMode = 'waypoint';
   w.persistentObjects.length = 0;
   mod.spawnZoneWaveV4(chronicle, sess);
@@ -50,7 +75,7 @@ test('C01 100 consecutive live waypoint waves have exactly 100 settled rewards',
     assert.equal(w.hero.life, c.hero.hp, `life at ${w.frame}`); assert.equal(w.hero.mana, c.hero.mana, `mana at ${w.frame}`);
     if (wave !== c.enemies) {
       assert.ok(wave.every(e => e.hp === 0));
-      await new Promise(resolve => setImmediate(resolve));
+      await mod.waitForV41SettlementDrainV4();
       assert.equal(live.getSession().claimWatermark, ++waves, `watermark at ${w.frame}: ${mod.HeadlessEventLog.logs.slice(-3).map(x => x.msg)}`);
       const level = chronicle.getActiveSlot().level;
       assert.equal(live.getSession().build.level, level, `session level at ${w.frame}`);

@@ -1,10 +1,10 @@
 // Only the clear's progress is speculative. Keep later navigation, UI edits and prior committed samples live.
-const fields = ['level', 'xp', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak',
+const fields = ['level', 'xp', 'battleTrackMode', 'activeWaypointId', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak',
   'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties', 'currentNodeId'];
 
 export function captureWaveProgressV45(slot: any) {
   const values = Object.fromEntries(fields.map(k => [k, slot[k]]));
-  const snapshot = structuredClone(values);
+  const snapshot = JSON.parse(JSON.stringify(values));
   const cleared = slot.dagNodes?.map((node: any) => node.cleared);
   return (target: any) => {
     for (const k of fields) {
