@@ -1,6 +1,6 @@
 {
   "name": "perpetual-dusk",
-  "version": "4.4.0.15",
+  "version": "4.4.0.16",
   "private": true,
   "type": "module",
   "description": "永暮（PerpetualDusk V4 / V4.1）— 四层模块化 TypeScript + Vite 单文件/多端双目标哥特奇幻肉鸽挂机引擎",

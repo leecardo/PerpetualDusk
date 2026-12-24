@@ -1,3 +1,20 @@
+## [4.4.0.16] - 2026-12-24
+
+### Changed & Fixed (V4.4 UI Review Wave 1 Bug Closure & Wave 2 Cross-Page Loop Upgrades)
+- **Wave 1 核心交互逻辑修复（UI-01 ~ UI-09 & UI-11）**：
+  - **UI-01 战败抗性整备模式**：新增零 DOM 评估器 `defeatPrepEvaluationV44.ts`，同时扫描随身背包与共享仓库并严格计入难度抗性惩罚（`-40/-100/-120`）与上限，按实际换装净抗性收益排序并在行囊展示 `#v44InvDefeatPrepBanner`，彻底替代单字关键词搜索并修复 `#inpInventorySearch` DOM ID 不一致。
+  - **UI-02 战败宝石镶嵌精准引导**：点击「去祭坛镶嵌宝石」改为正确切入 `runeword` / `W05_GEM`，自动预选最优空孔在身装备与对应宝石并展示 `#v44AltarDefeatGemBanner` 预计抗性收益；仅在无空孔时才引导打孔。
+  - **UI-03 圣杯追猎防静默切难度与错路点**：优先推荐当前难度有效猎场，操作拆分为「查看掉落 / 设为追猎目标 / 立即前往」，涉及切换难度与远征重置必弹 `#v44GrailDiffConfirmDialog` 确认，直传失败绝不回退至通用路点刷错图。
+  - **UI-04 战败复盘折叠保留与重战校验**：「收起」改为折叠保留内存战败报告并支持展开复盘，跨页顶部常驻 `#v44CrossPageDefeatRetryBar`，点击重战先校验导航成功返回值再清除报告。
+  - **UI-05 统一圣典跨页返回栈**：将 `eventRouter`、`codexAndBuildController`、`v4UiBridgeController` 全部收口至 `v44GrailAndCodexLoopUi` 单一返回栈，保留完整行囊高级筛选/多选、祭坛目标工艺/符语配方与副专精页状态。
+  - **UI-06 & UI-09 行囊多选锁定分离与批量反馈**：拆分为 `[全部锁定]` / `[全部解锁]` 避免混合勾选反转；拆分 `[选择本页]` / `[选择全部结果]` 并提示筛选外隐藏勾选数；批量取回/入库部分失败时仅移除成功项，失败项保留勾选并提示原因。
+  - **UI-07 & UI-11 符文之语连续制作引导与文案去技术化**：新增 `#v44AltarRunewordModeBanner` 逐枚进度条、自动选下一枚符文、错序告警与半成品底材自动恢复进度；清理祭坛面向玩家的 `W01..W10`、`RNG`、`令牌` 等内部编号。
+  - **UI-08 移动端跨页定位状态统一**：跨页跳转圣物匣、随从破甲、战败整备与物品检视时统一同步 `mobileShowEquip`、`mobileInspectorOpen`、`data-mob-equip-mode` 并滚动高亮目标区。
+- **Wave 2 闭环体感升级（UI-10、UI-14 ~ UI-17）**：
+  - **UI-10 本次收获连续整理流**：升级收获整理条并新增 `#v44HarvestTriageDialog` 逐件连续对比弹窗，支持 `[穿戴] / [锁定保留] / [存入仓库] / [标记拆解] / [下一件]` 自动推进及末尾一键批量拆解确认。
+  - **UI-14 构筑诊断直达方案 & UI-15 免疫诊断精确定位**：角色短板诊断全项补齐直达操作按钮（含新增 `resource` 续航词缀寻猎）；首领免疫诊断携带精确免疫元素直达圣物匣破免引导、随从破甲提示及副系/本职精研跨元素转化盲区提示。
+  - **UI-16 跨系统 3 目标追踪组件 & UI-17 移动端触控优化**：新增 `goalTrackerV44.ts` / `v44GoalTrackerUi.ts` 与征战右侧可折叠 `#v44PinnedGoalsWidget`（上限 3 目标，串联圣杯/符语/补抗，达成即时通知）；移动端规范主操作 `44–46px`、次级 `>=40px`、高频标签 `>=36px` 并以 `.pd-danger-zone-sep` 分隔高危按钮；新增 `test_v44_16_wave1_wave2_ui_loops.mjs` 端到端门禁。
+
 ## [4.4.0.15] - 2026-12-23
 
 ### Changed & Fixed (Phase 3 Secondary Cross-Class Loops, Full Carrier Gear Derivations & Set/Unique Playstyle Deepening)
