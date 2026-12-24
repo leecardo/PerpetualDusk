@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)、[M02-02 身份与存储](#m02-02-身份与存储验收)、[M02-03 战斗与时钟](#m02-03-战斗与时钟验收)；**下一步 M02-04 构筑与经济。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)、[M02-02 身份与存储](#m02-02-身份与存储验收)、[M02-03 战斗与时钟](#m02-03-战斗与时钟验收)、[M02-04 构筑与经济](#m02-04-构筑与经济验收)；**下一步 M02-05 交互与舞台。**
 
 ## M01 · 建立验证基线
 
@@ -106,6 +106,8 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M02-02 验收 | `20a7346` + 工作区 | V45-04、双构建、`test:v41-browser-lease -- --json`、fast、core | V45-04、TL-01～14、V43-13/18/21 通过；双构建及 `Chrome/148.0.7778.0` 租约套全绿（含强杀、390px、单文件）；fast 47.80 秒通过；core 92/92，351.57 秒，4 workers，类型检查通过，摘要零变化；卫生 416 文件 0 违规 | M02-03；未跑完整 release、Firefox/WebKit 或 Tauri |
 | M02-03 专项复现 | `2ff921e` + V45-05 | `node scripts/v45/test_v45_05_combat_clock_and_endgame.mjs` | 确定性重放、时钟累积器、在线/离线无重叠及普通阵亡重战均通过；复现 P0 `EXPERT-01`（专家常规战斗阵亡后宿主 `isFallenHardcore=true`，但 V4.1 `expertPermadeathFrozen` 仍为 `false`、`runtime.life>0`） | 接入 `freezeExpertPermadeath` 并对齐 `life=0` |
 | M02-03 验收 | `2ff921e` + 工作区 | V45-05、离线/秘境/战报回归、fast、core | V45-05、`test_v41_offline_claim_safety`（5/5）、`test_v42_11`/`12` 及 recovery、`test_v43_16`、`test_v44_04` 全绿；fast 12.40 秒通过；core 93/93，354.17 秒，4 workers，类型检查通过，摘要零变化；卫生 417 文件 0 违规 | M02-04；未跑完整 release 或新增浏览器专项 |
+| M02-04 专项复现 | `1bd66f1` + V45-06 | `node scripts/v45/test_v45_06_build_and_economy.mjs` | 核实 `#btnV4OpenTownRespecModal` UI 可达，并复现 P1 `RESPEC-01`（`V4LiveRuntimeSession.commitTownBuildUpdate` 在 `writeEnvelopeCas` 返回 `{ ok: false }` 时仍提前改写内存会话/世界并返回 `ok: true`） | 先验 CAS 成功再更新内存状态 |
+| M02-04 验收 | `1bd66f1` + 工作区 | V45-06、构筑/工坊/经济回归、fast、core | V45-06、`v41-m3-workshop`、`v43-06`、`v44-01/03/10/11/12` 全绿；fast 12.70 秒通过；core 94/94，347.50 秒，4 workers，类型检查通过，摘要零变化；卫生 418 文件 0 违规 | M02-05；未跑完整 release 或浏览器专项 |
 
 ### M01-01 清单核对
 
@@ -211,3 +213,18 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 - EXPERT-01｜`2ff921e`｜已关闭｜P0 资产状态不一致/整档损坏｜[settleDefeat](../../src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts#L434) 与 4 套 V4.1 适配器 `freezeExpertPermadeath`（[memoryAndIdbV41Adapter.ts](../../src/storage-adapter/v41/memoryAndIdbV41Adapter.ts#L153)、[tauriAndMiniGameV41Adapter.ts](../../src/storage-adapter/v41/tauriAndMiniGameV41Adapter.ts#L166)）｜专家角色在常规/路点/远征在线战斗阵亡｜预期宿主 `isFallenHardcore=true` 与 V4.1 `expertPermadeathFrozen=true`、`runtime.life=0` 同步落盘且后续 CAS 返回 `EXPERT_PERMADEATH_FROZEN`；实测仅写宿主，V4.1 仍可写且整档导出报 `两库专家死亡记录不一致`｜V45-05、V42-11/12/13、fast、core 93/93｜M02-03 执行者｜`settleDefeat` 专家分支通过 `enqueueTrackedSettlementV4` 串行调用 `adapter.freezeExpertPermadeath` 并重载会话，4 套适配器同步置 `runtime.life=0`；回退可逆序撤销三文件改动。
 
 边界：本步覆盖零 DOM 确定性重放、时钟累积器与隔离模拟双库（及既有 Chromium 148 离线交接/强杀）；尚未覆盖 M02-05 真实浏览器三态舞台切屏计时与完整 `verify:release`。
+
+### M02-04 构筑与经济验收
+
+在 `1bd66f1` 基础上新增 [test_v45_06_build_and_economy.mjs](../../scripts/v45/test_v45_06_build_and_economy.mjs)，核实 `WRITE-MAP.md` 中城镇重置的 UI 可达性并修复复现的 P1 缺陷 `RESPEC-01`，联合既有编译/面板/协同/祭坛/工坊套补齐流程 05、06 三列证据。
+
+| 流程 | 正常 | 异常 | 恢复 |
+| --- | --- | --- | --- |
+| 05 装备与构筑 | [V45-06](../../scripts/v45/test_v45_06_build_and_economy.mjs) 验证背包主手 + 共享仓库 `smartSwap` 直装副手双持、头盔穿脱触发缓存自动失效与 `syncWorldHeroFromV41Snapshot` 精确同口径、同职专精切换（`4A→4B→4A`）技能刷新且零残留召唤物/护盾；[V43-06](../../scripts/v43/test_v43_06_kernel_panel_parity.mjs) 面板与实战零误差；[V44-01](../../scripts/v44/test_v44_01_synergy_resonance_and_t_replace.mjs)、[V44-10](../../scripts/v44/test_v44_10_code_review_fixes.mjs) 守护 `P↔Q` 协同、`T` 槽成长、`6A-R` 集火/单雷穿透与 `replacesSlot:'T'` 零双吃。 | [V45-06](../../scripts/v45/test_v45_06_build_and_economy.mjs) `V4LiveRuntimeSession.commitTownRespecToStarterClean` 在存储 CAS 返回 `{ ok: false }` 时返回 `ok: false`（`STORAGE_CAS_REJECTED`），内存会话构筑、`rev` 与 `liveWorld` 均不被改写；非法副专精传承组合被编译拒写（`BUILD_SPEC_ILLEGAL`）。 | [V45-06](../../scripts/v45/test_v45_06_build_and_economy.mjs) 存储恢复后重试城镇重置成功推进 `rev+1` 且点数归零；双持装备与切专精两次冷读与编译快照比特一致。 |
+| 06 工坊与经济 | [V45-06](../../scripts/v45/test_v45_06_build_and_economy.mjs) 覆盖祭坛静态报价（`evaluateStaticAltarQuoteV44`）零 RNG 消耗、确认后 `W06` 清孔、`batch_combine_gems_v44` 六色加权守恒（`G1+3G2+9G3+27G4` 且 `keep_2_for_runes` 留存 `G2/G3>=2`）与 `batch_combine_runes_v44`（`reserveEach=2`）单步 `rev+1` 落盘；[V41 M3](../../scripts/v41/test_v41_m3_runes_runewords_workshop.mjs)（含 1000 轮零套利审计）、[V44-03](../../scripts/v44/test_v44_03_inventory_tiers_and_altar_readiness.mjs)、[V44-12](../../scripts/v44/test_v44_12_loot_and_affix_economy.mjs) 通过。 | [V45-06](../../scripts/v45/test_v45_06_build_and_economy.mjs) 验证陈旧 `previewToken` 随 `rev` 失效、零钱包购底材拒写零扣款、`W06` 单嵌符文（半成品符语）强制 `irreversible_hazard` + `requiresCrimsonConfirm=true`、`W10` 未确认销毁镶嵌物拒写零扣款、直购即拆解严格亏本零套利、宝石/符文批量合成注入 `CRASH_ABORTED` 中断后两次冷读等于 S0 零部分扣款；[V44-10](../../scripts/v44/test_v44_10_code_review_fixes.mjs)、[V44-11](../../scripts/v44/test_v44_11_crimson_cross_page_reload.mjs) 覆盖 `W06`/`W09`/`W10` 跨目标与跨页无状态二次确认。 | [V45-06](../../scripts/v45/test_v45_06_build_and_economy.mjs) 解除故障后重跑 `batch_combine_gems_v44` 与 `batch_combine_runes_v44` 各自单步 `rev+1` 完整入账，两次独立冷重开核对宝石、符文与钱包严格一致。 |
+
+**缺陷登记**：
+
+- RESPEC-01｜`1bd66f1`｜已关闭｜P1 写失败状态不同步｜[commitTownBuildUpdate](../../src/core-sim/v4/hostSession/v4LiveSession.ts#L352)（由 [V4BuildTelemetryPanel.tsx](../../src/ui-shell/components/V4BuildTelemetryPanel.tsx#L28) `#btnV4OpenTownRespecModal` / `#btnConfirmV4TownRespec` → [v4UiBridgeController.ts](../../src/ui-shell/controllers/v4UiBridgeController.ts#L183) 可达）｜存储端口 `writeEnvelopeCas` 返回 `{ ok: false }` 时执行城镇构筑重置/更新｜预期返回 `{ ok: false }` 且保留原内存会话与 `liveWorld`；实测先替换内存会话与世界并忽略返回值返回 `{ ok: true }`｜V45-06、fast、core 94/94｜M02-04 执行者｜先等待并校验 `cas.ok` 再替换 `sessions[activeDomain]` 与 `liveWorld`，失败返回 `STORAGE_CAS_REJECTED`；回退可直接撤销该 5 行改动。
+
+边界：本步覆盖隔离模拟 IDB 与核心编译/工坊/经济链路及既有 Mini DOM 回归；真实浏览器窄屏下的战败补抗、镶嵌与批量整理交互留 M02-05 与 M04-03。
