@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)、[M02-02 身份与存储](#m02-02-身份与存储验收)、[M02-03 战斗与时钟](#m02-03-战斗与时钟验收)、[M02-04 构筑与经济](#m02-04-构筑与经济验收)；**下一步 M02-05 交互与舞台。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备，实测 P0/P1 清零）；**下一步 M04 Web 封版。**
 
 ## M01 · 建立验证基线
 
@@ -108,6 +108,7 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M02-03 验收 | `2ff921e` + 工作区 | V45-05、离线/秘境/战报回归、fast、core | V45-05、`test_v41_offline_claim_safety`（5/5）、`test_v42_11`/`12` 及 recovery、`test_v43_16`、`test_v44_04` 全绿；fast 12.40 秒通过；core 93/93，354.17 秒，4 workers，类型检查通过，摘要零变化；卫生 417 文件 0 违规 | M02-04；未跑完整 release 或新增浏览器专项 |
 | M02-04 专项复现 | `1bd66f1` + V45-06 | `node scripts/v45/test_v45_06_build_and_economy.mjs` | 核实 `#btnV4OpenTownRespecModal` UI 可达，并复现 P1 `RESPEC-01`（`V4LiveRuntimeSession.commitTownBuildUpdate` 在 `writeEnvelopeCas` 返回 `{ ok: false }` 时仍提前改写内存会话/世界并返回 `ok: true`） | 先验 CAS 成功再更新内存状态 |
 | M02-04 验收 | `1bd66f1` + 工作区 | V45-06、构筑/工坊/经济回归、fast、core | V45-06、`v41-m3-workshop`、`v43-06`、`v44-01/03/10/11/12` 全绿；fast 12.70 秒通过；core 94/94，347.50 秒，4 workers，类型检查通过，摘要零变化；卫生 418 文件 0 违规 | M02-05；未跑完整 release 或浏览器专项 |
+| M02-05 验收 | `090f4f1` + 工作区 | V45-07、`v44-09/16`、`v43-18`、fast、core | V45-07（3.20 秒）、`v44-09/16`、`v43-18` 全绿；fast 14.77 秒通过；core 95/95，346.13 秒，4 workers，类型检查通过，摘要零变化；卫生 419 文件 0 违规 | M04 Web 封版（M02 24/24 格齐备，P0/P1 清零） |
 
 ### M01-01 清单核对
 
@@ -228,3 +229,15 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 - RESPEC-01｜`1bd66f1`｜已关闭｜P1 写失败状态不同步｜[commitTownBuildUpdate](../../src/core-sim/v4/hostSession/v4LiveSession.ts#L352)（由 [V4BuildTelemetryPanel.tsx](../../src/ui-shell/components/V4BuildTelemetryPanel.tsx#L28) `#btnV4OpenTownRespecModal` / `#btnConfirmV4TownRespec` → [v4UiBridgeController.ts](../../src/ui-shell/controllers/v4UiBridgeController.ts#L183) 可达）｜存储端口 `writeEnvelopeCas` 返回 `{ ok: false }` 时执行城镇构筑重置/更新｜预期返回 `{ ok: false }` 且保留原内存会话与 `liveWorld`；实测先替换内存会话与世界并忽略返回值返回 `{ ok: true }`｜V45-06、fast、core 94/94｜M02-04 执行者｜先等待并校验 `cas.ok` 再替换 `sessions[activeDomain]` 与 `liveWorld`，失败返回 `STORAGE_CAS_REJECTED`；回退可直接撤销该 5 行改动。
 
 边界：本步覆盖隔离模拟 IDB 与核心编译/工坊/经济链路及既有 Mini DOM 回归；真实浏览器窄屏下的战败补抗、镶嵌与批量整理交互留 M02-05 与 M04-03。
+
+### M02-05 交互与舞台验收（M02 24/24 收口 & M03 收敛依据）
+
+在 `090f4f1` 基础上新增 [test_v45_07_interaction_and_stage.mjs](../../scripts/v45/test_v45_07_interaction_and_stage.mjs)，联合既有舞台与交互回归补齐流程 08 三列证据，未复现新增 P0/P1 缺陷。
+
+| 流程 | 正常 | 异常 | 恢复 |
+| --- | --- | --- | --- |
+| 08 交互与舞台 | [V45-07](../../scripts/v45/test_v45_07_interaction_and_stage.mjs) 连续 6 次切换 `hd2d_diorama` / `fc_8bit`（`DPR=1.5` 强制整数 `2`） / `text_gothic`（左栏停靠且关闭 VSync 步进），多次调用 `startLoopOnce` 与 `restartLoopTimer` 仅存单一 RAF/定时器句柄；反复切 5 个主分页后单击 `#btnTogglePause` 仅切换 1 次；500 件满仓渲染仅触发 `2` 次聚焦 L3 `dryRunIntent`（不逐件完整编译）；[V44-09](../../scripts/v44/test_v44_09_battle_stage_and_loot_rarity.mjs)、[V44-16](../../scripts/v44/test_v44_16_wave1_wave2_ui_loops.mjs)、[V43-18](../../scripts/v43/test_v43_18_performance_vault_and_preempt.mjs) 通过。 | [V45-07](../../scripts/v45/test_v45_07_interaction_and_stage.mjs) 覆盖暂停态 0 帧推进；战败重战 `advanceToDagNode` 失败时保留复盘卡；跨难度追猎确认弹窗单击取消后不修改难度、远征连胜与当前节点；筛选后批量入库（499/500 仓选 3 件）与出库（47/48 包选 3 件）部分失败时单次点击仅执行一次，满容后拒绝余项且零丢件、零重复 UID。 | [V45-07](../../scripts/v45/test_v45_07_interaction_and_stage.mjs) 暂停恢复与重战恢复后单击 `retry_origin` 精确执行 1 次返回原节点并清除复盘卡；两次独立冷读确认部分入库（500 仓 + 3 包 = 503 唯一 UID）与部分出库（48 包 + 499 仓 = 547 唯一 UID）成功子集完整落盘、失败子集保留在原容器。 |
+
+**M03 按证据收敛说明**：M02 全流程 24/24 格共复现并闭环 5 项 P0/P1 缺陷（`WAVE-01`、`WAVE-02`、`SWITCH-01`、`EXPERT-01`、`RESPEC-01`，另 `SAVE-01`/`SAVE-02` 已在 M01-02 关闭）。M03-03（纯计算脱离 DOM/存储/时钟确定性重放与面板同口径）及 M03-04（三态舞台、事件防重绑定、单次点击、500 件满仓按需编译）经 V45-05/06/07 与既有门禁复核均无触发缺陷，按路线图不作无证据的大文件拆分。
+
+边界：本步交互与舞台覆盖 Mini DOM + 隔离持久存储；真实 Chromium 360×800 / 390×844 窄屏交互、同源双标签及完整 `npm run verify:release` 留 M04 封版阶段执行。
