@@ -167,4 +167,31 @@ try {
   assert.equal(api.offlineRuntimeBlockedV42(), false);
   console.log('PASS .15 real departure → frozen 4→5→1→2→3 → atomic duration/claim → live RNG/cursor projection');
   console.log('PASS .15 production port → real payment → real frame checkpoint → restore → no-refund abandon; stale scope/navigation rejected');
+
+  // Reuse the host slot after a failed realm operation, as on delete → recreate.
+  const old = live.getSession();
+  assert.equal(await api.runLiveRealmOperationV42(async () => { throw new Error('事务 ID 载荷冲突'); }, 'old-conflict'), false);
+  assert.equal(api.getV41SettlementFailureV4(), '事务 ID 载荷冲突');
+  assert.equal(api.realmNavigationBlockedV42(), true);
+  const fresh = api.createFreshPioneerSessionV41({ ...f.coord, heroName: '新先驱',
+    createdLogicalMs: old.heroMeta.createdLogicalMs + 1, build: { ...old.build, level: 1 } });
+  const oldSlot = cr.getActiveSlot();
+  const newSlot = { ...oldSlot, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs, level: 1, xp: 0,
+    difficulty: 'normal', currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true };
+  cr.slots = [newSlot];
+  const recreated = new api.V41LiveSession({ initialSession: fresh, catalog: api.FORMAL_CATALOG_V41 });
+  api.registerActiveV41SessionForHostV4(recreated);
+  assert.ok(api.realmScopeV42() && api.realmScopeV42() !== scope);
+  assert.equal(api.hasLiveRealmV42(), false);
+  assert.equal(api.Stage7Runtime.activeSpecialEncounter, null);
+  assert.equal(api.realmNavigationBlockedV42(true), false, '新角色不应被旧角色的秘境结算失败锁住');
+  assert.equal(api.prepareLiveRealmTickV42(), true);
+  assert.equal(cr.selectDirectWaypoint('wp_a1_crypt'), true);
+  const frame = cr.v4Session.getLiveWorld().frame;
+  api.stepLiveCombatTickV4(cr, cr.v4Session);
+  assert.equal(cr.v4Session.getLiveWorld().frame, frame + 1);
+  cr.slots = [oldSlot];
+  api.registerActiveV41SessionForHostV4(live);
+  assert.equal(api.realmNavigationBlockedV42(), true);
+  console.log('PASS failed realm settlement stays with its owner; level-one replacement can fight');
 } finally { rmSync(tmp, { recursive: true, force: true }); }
