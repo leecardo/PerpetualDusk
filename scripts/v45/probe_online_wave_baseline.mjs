@@ -222,7 +222,7 @@ export async function run(mode, matrix = false) {
   const brief = s => [s.savedAt, s.xp, s.wave, s.rev, s.claim, s.wallet.gold];
   console.log(mode, JSON.stringify({ seed: 4208, slot: coord.slotId, epoch, initial: brief(initial), cut: firstCut && brief(firstCut), end: brief(end), retry: retry && brief(retry), receipts }));
   const expected = { 'stale-crc': ['absent', 'committed'], 'publish-conflict': ['pending', 'committed'],
-    capacity: ['committed', 'committed'], burst: ['committed', 'committed'], ambiguous: retry ? ['committed'] : [], prepared: ['pending'], staged: ['pending'], readback: ['pending'] };
+    capacity: ['committed', 'absent', 'committed'], burst: ['committed', 'committed'], ambiguous: retry ? ['committed'] : [], prepared: ['pending'], staged: ['pending'], readback: ['pending'] };
   assert.deepEqual(receipts.map(([, status]) => status), switching ? ['pending', 'committed'] : fallback ? [] : expected[mode] ?? ['committed']);
   api.bindShellLeaseHooksV4(null);
   return { initial, end, firstCut, retry };

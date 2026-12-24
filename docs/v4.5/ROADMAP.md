@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备，实测 P0/P1 清零）；**下一步 M04 Web 封版。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备）及 [M03-01 事务与恢复](#m03-01-事务与恢复闭环)（`WAVE-03` 与 `EXPERT-02` 已闭环，实测 P0/P1 清零）；**下一步按需复核 M03-02 写入权与时钟，或推进 M04 Web 封版。**
 
 ## M01 · 建立验证基线
 
@@ -108,7 +108,9 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M02-03 验收 | `2ff921e` + 工作区 | V45-05、离线/秘境/战报回归、fast、core | V45-05、`test_v41_offline_claim_safety`（5/5）、`test_v42_11`/`12` 及 recovery、`test_v43_16`、`test_v44_04` 全绿；fast 12.40 秒通过；core 93/93，354.17 秒，4 workers，类型检查通过，摘要零变化；卫生 417 文件 0 违规 | M02-04；未跑完整 release 或新增浏览器专项 |
 | M02-04 专项复现 | `1bd66f1` + V45-06 | `node scripts/v45/test_v45_06_build_and_economy.mjs` | 核实 `#btnV4OpenTownRespecModal` UI 可达，并复现 P1 `RESPEC-01`（`V4LiveRuntimeSession.commitTownBuildUpdate` 在 `writeEnvelopeCas` 返回 `{ ok: false }` 时仍提前改写内存会话/世界并返回 `ok: true`） | 先验 CAS 成功再更新内存状态 |
 | M02-04 验收 | `1bd66f1` + 工作区 | V45-06、构筑/工坊/经济回归、fast、core | V45-06、`v41-m3-workshop`、`v43-06`、`v44-01/03/10/11/12` 全绿；fast 12.70 秒通过；core 94/94，347.50 秒，4 workers，类型检查通过，摘要零变化；卫生 418 文件 0 违规 | M02-05；未跑完整 release 或浏览器专项 |
-| M02-05 验收 | `090f4f1` + 工作区 | V45-07、`v44-09/16`、`v43-18`、fast、core | V45-07（3.20 秒）、`v44-09/16`、`v43-18` 全绿；fast 14.77 秒通过；core 95/95，346.13 秒，4 workers，类型检查通过，摘要零变化；卫生 419 文件 0 违规 | M04 Web 封版（M02 24/24 格齐备，P0/P1 清零） |
+| M02-05 验收 | `090f4f1` + 工作区 | V45-07、`v44-09/16`、`v43-18`、fast、core | V45-07（3.20 秒）、`v44-09/16`、`v43-18` 全绿；fast 14.77 秒通过；core 95/95，346.13 秒，4 workers，类型检查通过，摘要零变化；卫生 419 文件 0 违规 | M03-01 事务与恢复收口 |
+| M03-01 专项复现 | `8fe70d1` + V45-08 | `node scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs` | 复现 P1 `WAVE-03A`（499→500 满仓波丢发布响应后同 ID 重放被预检误拒 `STASH_CAPACITY_FULL`）与 P0 `EXPERT-02`（专家常规阵亡两步分写在 `prepare`/`host`/`publish` 切点产生宿主与 V4.1 裂脑）；补验 `WAVE-03B` 发布与回执同时失联及孤立 `pending` 回执恢复 | 延后满仓校验至查回执后、升级专家阵亡为单事务原子提交 |
+| M03-01 验收 | `8fe70d1` + 工作区 | V45-08/03/04/05、探针、共享 `commitCrossStoreV42` 调用者（V42-08/11/12/13）、fast、core | 全部专项与共享调用者全绿（每个检查点两次独立冷读零差量）；fast 13.18 秒通过；core 96/96，344.05 秒，4 workers，类型检查通过，摘要零变化；卫生 421 文件 0 违规 | M03-02 写入权与时钟评估或 M04 Web 封版 |
 
 ### M01-01 清单核对
 
@@ -165,7 +167,7 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 
 - WAVE-01｜`0b85330`｜已确认｜P1 状态不同步｜[构建宿主快照](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L315)读取后续波次的实时槽位｜连清第一笔应为 S1，实为两波进度一波奖励｜探针 `burst`｜M01-04 执行者｜F1/F2 验证中断后是否永久少奖，若确认丢失升 P0。
 - WAVE-02｜`0b85330`｜已确认｜P0 资产半提交｜[降级派发](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L77) → [角色独立写入](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L507)与宿主保存｜单边拒写应同进同退，实测可只推进或只领奖｜探针 `fallback-no-*`｜M01-04 执行者｜F5 追踪恢复与归属，M03-01 修复。
-- WAVE-03｜`0b85330`｜待验证｜P2 恢复覆盖缺口｜[并发自愈](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L152) → [发布回查](../../src/storage-adapter/v41/crossStoreV42.ts#L132)｜应只入账一次，本次符合；换 ID 留 pending 不等于重复发奖｜探针 `publish-conflict`、`lost-ack`｜M01-04 执行者｜F2/F3 补旧 pending 恢复、回执读取失败和跨会话重试。
+- WAVE-03｜`0b85330`｜已关闭｜P2 恢复覆盖缺口｜[并发自愈](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L152) → [发布回查](../../src/storage-adapter/v41/crossStoreV42.ts#L132)｜应只入账一次，本次符合；换 ID 留 pending 不等于重复发奖｜探针 `publish-conflict`、`lost-ack` 及 M03-01 [V45-08](../../scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs)｜M01-04 / M03-01 执行者｜已由 M03-01 补齐 `WAVE-03A`（满仓重放缺陷修复）与 `WAVE-03B`（回执失联、跨会话同 ID 重试与孤立 `pending` 恢复），见下节。
 
 ### 在线结算修复与矩阵复验
 
@@ -241,3 +243,20 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 **M03 按证据收敛说明**：M02 全流程 24/24 格共复现并闭环 5 项 P0/P1 缺陷（`WAVE-01`、`WAVE-02`、`SWITCH-01`、`EXPERT-01`、`RESPEC-01`，另 `SAVE-01`/`SAVE-02` 已在 M01-02 关闭）。M03-03（纯计算脱离 DOM/存储/时钟确定性重放与面板同口径）及 M03-04（三态舞台、事件防重绑定、单次点击、500 件满仓按需编译）经 V45-05/06/07 与既有门禁复核均无触发缺陷，按路线图不作无证据的大文件拆分。
 
 边界：本步交互与舞台覆盖 Mini DOM + 隔离持久存储；真实 Chromium 360×800 / 390×844 窄屏交互、同源双标签及完整 `npm run verify:release` 留 M04 封版阶段执行。
+
+### M03-01 事务与恢复闭环
+
+在 `8fe70d1` 基础上新增 [test_v45_08_m03_01_tx_and_recovery.mjs](../../scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs)，定向清理 M02 留存的 `WAVE-03` 恢复缺口并消除专家常规阵亡两步分写隐患（`EXPERT-02`），同时回归所有共享 `commitCrossStoreV42` 的事务调用者（[V45-03](../../scripts/v45/test_v45_03_online_wave_matrix.mjs)、[V45-04](../../scripts/v45/test_v45_04_identity_and_storage.mjs)、[V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs)、[探针](../../scripts/v45/probe_online_wave_baseline.mjs)、[V42-08 材料与支付](../../scripts/v42/test_v42_08_material_economy_and_payment.mjs)、[V42-11 秘境恢复](../../scripts/v42/test_v42_11_recovery.mjs)、[V42-12 离线恢复](../../scripts/v42/test_v42_12_recovery.mjs)、[V42-13 整档导入恢复](../../scripts/v42/test_v42_13_bundle_archive.mjs)）。每个检查点均销毁内存会话后独立冷重开两次并核对零差量。
+
+| 场景 | 注入点与操作 | 两次独立冷读与恢复结果 |
+| --- | --- | --- |
+| `WAVE-03A` 满仓波丢响应重放 | 499→500 件满仓临界波发布成功，同时注入丢发布响应 + 瞬时回执读失联；销毁会话冷读见 500/500 满仓后，新会话以相同 `transactionId` 重放。 | 预查回执命中 `committed` 直接返回 `{ ok: true, idempotentReplay: true }`（不再被满仓预检误拒 `STASH_CAPACITY_FULL`）；两次冷读与 S1 完全一致，500 件唯一 UID 零丢件、零重复。 |
+| `WAVE-03B` 回执失联与孤立 `pending` | ① 发布前失败叠加回执读失联后，跨会话用原 `transactionId` 重试；② 中止事务遗留孤立 `pending` 回执，随后执行新合法波次。 | ① 失联时 fail-closed 停在 S0，跨会话原 ID 重试仅入账一次至 S1；② 孤立 `pending` 回执在冷恢复时不可见且不阻塞后续合法事务推进至 S2，两次冷读零差量。 |
+| `EXPERT-02` 专家阵亡四切点原子性 | 专家常规战斗调用 `settleDefeat('地狱督瑞尔')`，分别在 `prepare`（写回执前）、`host`（暂存宿主后）、`publish`（发布 V4.1 失败）、`ack`（已发布丢响应）四切点注入故障。 | `prepare`/`host`/`publish` 三切点均原子回退 S0（宿主未亡、V4.1 未冻结、可正常导出整档）；`ack` 切点双库同落为冻结态（`isFallenHardcore=true`、`expertPermadeathFrozen=true`、`runtime.life=0`）。四个切点两次冷读均满足 `Boolean(host.isFallenHardcore) === Boolean(v41.expertPermadeathFrozen)` 且通过 `encodeBundleArchiveV42`/`decodeBundleArchiveV42`。 |
+
+**缺陷登记与回退步骤**：
+
+- WAVE-03A｜`8fe70d1`｜已关闭｜P1 幂等重放误拒｜[commitOnlineWaveCrossStoreV42](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L446) → [executeOnlineWaveCrossStoreV42](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L368)｜499→500 满仓临界波发布成功但响应丢失，冷恢复后以原 `transactionId` 重放｜预期先查回执命中 `committed` 返回 `idempotentReplay: true`；实测在查回执前误调用 `isEquipmentStorageFullV41(beforeSess)` 提前失败为 `STASH_CAPACITY_FULL`｜V45-08、V45-03、探针、fast、core 96/96｜M03-01 执行者｜移除查回执前的提前满仓拦截，保留 `executeOnlineWaveCrossStoreV42` 查回执后的满仓校验（[L394](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L394)）；同步更新 [基线探针](../../scripts/v45/probe_online_wave_baseline.mjs) `capacity` 预期回执序为 `['committed', 'absent', 'committed']`。回退可恢复该 3 行预检与探针期望序列。
+- EXPERT-02｜`8fe70d1`｜已关闭｜P0 跨库分写裂脑｜[settleDefeat](../../src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts#L435) → [dispatchExpertPermadeathCrossStoreV45](../../src/core-sim/v4/hostSession/expertPermadeathTxV45.ts#L19) → [commitCrossStoreV42](../../src/storage-adapter/v41/crossStoreV42.ts#L132)｜专家常规战斗阵亡在宿主落盘与 V4.1 `freezeExpertPermadeath` 之间进程中断或单边拒写｜预期双库共享单事务回执，任一切点不出现半提交裂脑；原 M02-03 两步分写在单边中断时导致宿主已标记死亡而 V4.1 未冻结，整档导出拒识｜V45-08、V45-05、V42-11/12/13、fast、core 96/96｜M03-01 执行者｜新增零 DOM 模块 `expertPermadeathTxV45.ts`，经 `enqueueTrackedSettlementV4('expert_permadeath_freeze')` + `runExclusiveHostSaveV42` 在同一 `commitCrossStoreV42` 回执下原子提交宿主 `isFallenHardcore=true`/`epitaph`/离线失效与 V4.1 `expertPermadeathFrozen=true`/`runtime.life=0`（仅无配对 V4.1 跨库适配器时降级宿主保存）；同步补齐 [V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 夹具宿主盘面身份字段。回退可撤销 `expertPermadeathTxV45.ts` 与 `shellRuntimeFacadeV4.ts` 对应调用并在隔离新档复验。
+
+边界：本步覆盖隔离模拟 IDB 四切点故障与全部共享 `commitCrossStoreV42` 调用者回归；生产 Web 双构建及真实 Chromium 验收留 M04 封版阶段统一执行。

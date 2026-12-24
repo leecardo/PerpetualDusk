@@ -448,9 +448,6 @@ export async function commitOnlineWaveCrossStoreV42(
 ): Promise<CommitOnlineWaveCrossStoreResultV42> {
   if (!params.valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REQUIRED', prevWorldEventPct: 0 };
   const beforeSess = params.v41.getSession();
-  if (isEquipmentStorageFullV41(beforeSess)) {
-    return { ok: false, idempotentReplay: false, errorCode: 'STASH_CAPACITY_FULL', prevWorldEventPct: 0 };
-  }
   const coord: V41SlotCoordinate = { accountId: beforeSess.accountId, domain: beforeSess.domain, slotId: beforeSess.slotId };
   const phase = 'online_wave_settle';
   const phaseTag = `${phase}:${params.plan.input.sourceKind}:${params.plan.input.waypointId ?? 'exp'}:w${params.plan.input.waveNumber}`;

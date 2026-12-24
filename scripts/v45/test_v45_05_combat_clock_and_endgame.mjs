@@ -261,6 +261,11 @@ async function setupDefeatFixture(domain) {
     battleTrackMode: 'waypoint', activeWaypointId: 'wp_a1_pit', currentNodeId: 'd1_plains',
     dagNodes: [{ nodeId: 'd0_camp', depth: 0, name: '罗格营地', lvl: 1, type: 'camp' }, { nodeId: 'd1_plains', depth: 1, name: '血腥荒原', lvl: 68, type: 'combat' }],
   });
+  const coreSeed = { slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId };
+  const crcSeed = api.crc32HexV4(JSON.stringify(coreSeed));
+  f.banks.A = JSON.stringify({ ...coreSeed, bufferTag: 'A', savedAt: 100, checksumCrc32: crcSeed, schemaVersion: 4 });
+  cr.lastCrc32 = crcSeed;
+  cr.activeBufferTag = 'B';
   cr.v4Session.syncFromShellSlot(slot);
   api.registerActiveV41SessionForHostV4(live);
   api.registerActiveV41StorageAdapterForHostV4(f.adapter);
