@@ -69,12 +69,18 @@ function mergeCountDeltaV42(current: Readonly<Record<string, number>>, before: R
   return out;
 }
 
+export function realmRewardSpaceNeededV42(storage: Pick<ChronicleSaveEnvelopeV41, 'inventory' | 'stash'>, reward: FrozenRealmRewardV42): number {
+  const bagRoom = Math.max(0, BAG_CAPACITY_V41 - storage.inventory.length);
+  const overflow = Math.max(0, reward.inventory.length + reward.stash.length - bagRoom);
+  return Math.max(0, (storage.stash?.length ?? 0) + overflow - STASH_CAPACITY_V41);
+}
+
 export function deliverFrozenRealmRewardV42(env: ChronicleSaveEnvelopeV41, reward: FrozenRealmRewardV42): ChronicleSaveEnvelopeV41 {
-  if ((env.stash?.length ?? 0) >= STASH_CAPACITY_V41) throw new Error('STASH_CAPACITY_FULL');
+  if (realmRewardSpaceNeededV42(env, reward)) throw new Error('STASH_CAPACITY_FULL');
+  const items = [...reward.inventory, ...reward.stash];
   const bagRoom = Math.max(0, BAG_CAPACITY_V41 - env.inventory.length);
-  const inventory = [...env.inventory, ...reward.inventory.slice(0, bagRoom)];
-  const stash = [...(env.stash ?? []), ...reward.stash, ...reward.inventory.slice(bagRoom)];
-  if (stash.length > STASH_CAPACITY_V41) throw new Error('STASH_CAPACITY_FULL');
+  const inventory = [...env.inventory, ...items.slice(0, bagRoom)];
+  const stash = [...(env.stash ?? []), ...items.slice(bagRoom)];
   const wallet = { ...env.wallet };
   for (const key of ['gold', 'arcaneDust', 'forgeShards', 'worldstoneEmbers'] as const) {
     wallet[key] += reward.walletAfter[key] - reward.walletBefore[key];

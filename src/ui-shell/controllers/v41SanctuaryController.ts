@@ -532,10 +532,9 @@ export async function syncV41SessionFromHostHero(
         }
       : rawFresh;
 
-    // Immediately stamp coordinate & bind provisional V41 session synchronously so zero ms of old character leaks!
-    if (targetHostSlot) {
-      Object.assign(targetHostSlot, { _v41SlotId: slotId, _v41CreatedLogicalMs: fresh.heroMeta.createdLogicalMs });
-    }
+    // Bind provisional V41 session synchronously so zero ms of old character leaks,
+    // but defer stamping host `_v41SlotId` until `commitSlotCas` commits `rev >= 1` below
+    // so waiters on `_v41SlotId` cannot race `EXPECTED_REV_MISMATCH` against `provisionalLive` (rev 0).
     resetV41MainInventoryUiState();
     const provisionalLive = createBoundV41LiveSession({ initialSession: fresh, adapter });
     setGlobalV41Session(provisionalLive);

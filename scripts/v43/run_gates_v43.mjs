@@ -96,6 +96,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v41/test_v41_browser_e2e_journey.mjs', args: [] },
   { script: 'scripts/v41/verify_v41_browser_tab_lease.mjs', args: [] },
   { script: 'scripts/v41/test_v41_jewel_relic_lifecycle.mjs', args: [] },
+  { script: 'scripts/v45/verify_v45_m04_browser_release.mjs', args: [] },
 ];
 
 const SHARD_TEST_MAP = Object.freeze({

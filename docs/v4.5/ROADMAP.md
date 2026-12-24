@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备）、[M03-01 事务与恢复](#m03-01-事务与恢复闭环)及 [M03-02 写入权与时钟](#m03-02-写入权与时钟复核)（实测 P0/P1 清零，M03-03/04 无触发条件不强制拆分）；**下一步 M04 Web 封版。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01](./ROADMAP.md#在线结算修复与矩阵复验)～[M02-05 交互与舞台](#m02-05-交互与舞台验收)（八条流程 24/24 格齐备）、[M03-01 事务与恢复](#m03-01-事务与恢复闭环)及 [M03-02 写入权与时钟](#m03-02-写入权与时钟复核)（实测 P0/P1 清零，M03-03/04 无触发条件不强制拆分）；**[M04 Web 候选验收](#m04-web-候选验收)及满仓修复已纳入封版范围，以合并提交的完整门禁为准。**
 
 ## M01 · 建立验证基线
 
@@ -280,3 +280,32 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 - OWNER-01｜`6f769d4`｜已关闭｜P1 换角未对齐越权操作｜[getAlignedV41SessionV4](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L56) → [stepLiveCombatTickV4](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L475)、[depositAllUnlockedToV41StashFromHostV4](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L331)、[syncProgression](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L291)、[v41OfflineClaimCoordinatorV4.ts](../../src/core-sim/v4/hostSession/v41OfflineClaimCoordinatorV4.ts) 与 [offlineLiveRuntimeV42.ts](../../src/core-sim/v4/hostSession/offlineLiveRuntimeV42.ts)｜`loadSlotIntoLiveGame(B)` 已切宿主槽但 V4.1 异步尚未完成绑定 A→B 期间，执行战斗步进、一键入库、离线核销或队列化离场｜预期在 V4.1 对齐前冻结步进并拒绝跨槽写入；实测普通域满仓把专家乙驱回 `d0_camp`，入库/离线可操作旧角色，离场解绑抛空指针｜V45-09、V45-04/05、TL-01～14、V41 离线、V43-13、fast、core 97/97｜M03-02 执行者｜导出并统一收敛至 `getAlignedV41SessionV4()`，`syncProgression` 校验 `_v41SlotId`，`beginLiveOfflineV42` 在访问会话前先验 `ctx.valid()` 与非空。回退可逆序撤销四文件改动并在隔离新档复验。
 
 **M03-03 / M03-04 不改依据**：M02 与 M03-01/02 已通过 97/97 确定性套及 Chromium 148 复核，纯战斗/掉落/编译可脱离 DOM、存储与系统时钟确定性重放且面板与实战零误差，舞台/交互无重复绑定或 500 仓性能回退；按路线图无触发条件不作无证据的大文件拆分，下一阶段进入 **M04 Web 封版**。
+
+### M04 Web 候选验收
+
+**首轮验收后追加 A01 修复，仅在合并候选完整复验通过后更新 `main`。** 原 M17 仅断言满仓冻结，未覆盖背包有余量和清理后的自动续领。`scripts/v42/test_v42_11_recovery.mjs` 改为双满冷重试并恰好腾出所需仓位；`scripts/v42/test_v42_15_live_integration.mjs` 覆盖 500 件返营保留 100% 事件、499 件触发、双满冻结、过早手动续领、排队期间再满、背包恰好容纳时自动交付一次及导航解锁。下列哈希和门禁结果仅适用于修复前产物。
+
+**2026-12-24，`V4.5.1.1`，`0612e1a` + 未提交工作树**。本次产物通过 Web 技术验收；审计记录 `workingTreeDirty=true`，不是 `0612e1a` 本身的发布证明。正式放行暂缓，待固定候选提交后重跑完整门禁。未部署、未打标签。
+
+**M04-01**：`package.json`、`package-lock.json`（含根包）、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json` 均为 `4.4.0.16`。已核对根 README、CHANGELOG、[写入图](./WRITE-MAP.md)、Beta 同版本读写及不迁移旧格式的提示。未改应用版本、存档 Schema 或运行时平衡参数。
+
+**M04-02**：Linux arm64，Node `v26.15.1`，`CHROMIUM_BIN=$HOME/.cache/ms-playwright/chromium-1223/chrome-linux/chrome npm run verify:release`，1130.63 秒，退出码 0。审计输出 `reports/4.4.0.16_V44_RELEASE_AUDIT.json`。
+
+| 阶段 | 结果 |
+| --- | --- |
+| A | 卫生 424 文件、0 违规；`tsc --noEmit`、Web 构建冒烟、标准构建 8.51s、单文件构建 9.51s、图集检查通过。 |
+| B | 97/97，包括 V45-01～09。 |
+| C | 3/3：MF 经济、平衡双矩阵、M16/crash。 |
+| D | Chromium 11/11，`skipped=0`；桌面与移动视口旅程各 9/9。 |
+| E | `dist/` 前后 SHA-256 相同：`591e87731cec4de5a0741d3e46bfae53c15ac85d172a985af4603633d51d5848`，`l4ReleaseReady=true`。单文件另计验收后 SHA-256：`a9e960c6d5e0d53e99874a95cb1a7f12018b1ca52f448b76f510159fefa6180c`。 |
+
+**复验口径**：在线 100 波经配对存储和真实跨库回执结算，离线使用相同装备。经验逐波核对，金币小时比为 0.5±0.03；随机留存装备按在线波速 × 0.12 封顶。在线实测 23.29 件/小时，离线 2/8/24h 为 28/24.13/25.76，不能据此声称离线留存低于在线。MI 中位数窗口改为 65～115 分钟、六破免为 12～24 小时，保留独立种子、未获得率为零及钥匙守卫效率优势检查。
+
+**M04-03**：[浏览器专项](../../scripts/v45/verify_v45_m04_browser_release.mjs) 在 `Chrome/148.0.7778.0` 通过 5/5。单跑 `--json` 记录：
+
+- 标准 HTTP、单文件 `file://` 均启动、新建、保存并重开，角色名一致，均为 rev 2、金币 1077。
+- 同源 A 持有 rev 2 → B 接管提交 rev 3 → A 恢复后宿主拒写、角色写返回 `LEASE_CONTENTION` → 冷开 rev 3、金币 2034，仅保留 B 的增量。
+- 360×800 和 390×844：战败补抗 → 祭坛镶嵌（单击 rev +1）→ 原节点重战 → 跨难度追猎取消（弹层关闭，难度、连胜、节点不变）→ 批量入仓各 2 件，无重复 UID、横向溢出或页面错误。
+- 创建时先绑定临时会话，持久化路径待角色 CAS 成功再标记宿主槽；旧旅程补齐角色同步。离线资格用例在第 12 波战败会正确重置轮数，改为波间补血，仍核对第 14/15 波和两次独立核销。旅程由计时等待改为逐帧等结算水位，隔离首领战自动喂药冷却并断言同帧二次喂药拒绝。该脚本在本轮 B 阶段修正，单跑及随后 D 阶段均通过。
+
+**M04-04**：F1 排队隔离、F2 发布前恢复、F3 发布后幂等、F4 满仓重放、F5 降级拒写均通过，见[矩阵复验](#在线结算修复与矩阵复验)及 M03-01。八条流程正常/异常/恢复 24/24，已复现 P0/P1 未关闭数为 0。P2 留项：标准构建仍有 >500 kB 分块警告，本轮未证实性能回退，不改分包；Web 构建维护者在下一次资源或分包变更时复测。无新增 P3。手机真机、Tauri、Capacitor 和非 Chromium 浏览器未验证，不在本次放行范围。

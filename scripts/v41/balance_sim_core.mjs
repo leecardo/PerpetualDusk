@@ -50,6 +50,8 @@ export async function loadBalanceCoreModule() {
         export * from './src/core-sim/v4/validation/cardMatrixValidator.ts';
         export * from './src/core-sim/formulas/statsAndPierce.ts';
         export * from './src/storage-adapter/v41/index.ts';
+        export { createV4BackedPlatformStorageAdapter } from './src/storage-adapter/index.ts';
+        export { crc32HexV4, tryRestoreRollingBuffersV4 } from './src/core-sim/v4/hostSession/shellArchiveCodecV4.ts';
         export * from './src/core-sim/v4/masteries/tacticalSlotMilestonesV44.ts';
         export * from './src/core-sim/v4/progression/skillPools.ts';
         export * from './src/core-sim/v4/uiProjection/masteryGrowthAndStatusV44.ts';

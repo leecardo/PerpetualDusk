@@ -19,7 +19,7 @@ try {
   const { cdp } = await browser.openTab(server.origin);
   await cdp.waitFor('window.PerpetualDuskV41?.tabLeaseCoordinator?.hasVerifiedActiveLease() && window.ChronicleRuntime?.initialized');
   await cdp.evalAsync(`document.getElementById('btnV41CreateFreshHero').click();`);
-  await cdp.waitFor('Boolean(ChronicleRuntime.getActiveSlot()?._v41SlotId)');
+  await cdp.waitFor('Boolean(ChronicleRuntime.getActiveSlot()?._v41CreatedLogicalMs) && PerpetualDuskV41.session.getSession().rev >= 1');
   await cdp.evalAsync(`
     Game.paused = true;
     const cr = ChronicleRuntime, sl = cr.getActiveSlot();

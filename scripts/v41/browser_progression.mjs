@@ -8,7 +8,12 @@ export async function auditProgression() {
     browser = await launchChromiumBrowser();
     const { cdp } = await browser.openTab(server.origin);
     await cdp.waitFor('window.ChronicleRuntime?.initialized');
-    await cdp.evalAsync(`ChronicleRuntime.createNewCharacterSlot('先驱','softcore','storm_sorcery','shadow_assassin','pure_zero_legacy_lv1')`);
+    await cdp.evalAsync(`
+      const created = ChronicleRuntime.createNewCharacterSlot('先驱','softcore','storm_sorcery','shadow_assassin','pure_zero_legacy_lv1');
+      if (created && window.PerpetualDuskV41?.syncV41FromHostHero) {
+        await window.PerpetualDuskV41.syncV41FromHostHero(created.heroName, created.realm, created.primaryMastery, created.charBuild?.doctrine || 'A', created.slotId);
+      }
+    `);
     return await runProgression(cdp);
   } finally {
     await browser?.shutdown();

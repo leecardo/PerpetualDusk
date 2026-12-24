@@ -2,7 +2,9 @@
 
 **永暮（PerpetualDusk）** 是一款基于 **25fps 经典哥特 ARPG 动作帧率与破免穿透数学**、**65/35 非对称双专精构筑**、**有限 FP 零套利装备工坊** 及 **HD-2D / FC 8-Bit / 纯文字哥特三态舞台** 构建的四层解耦跨平台肉鸽挂机 ARPG（TypeScript + Preact + Vite）。
 
-> 当前仓库以 **V4 战斗/职业内核 + V4.1 装备/工坊/单活租约体系** 为运行时基线（包版本 `4.2.0-10`，引擎与存档 Schema `4.1.0`），并正在按 [`docs/v4.2/`](docs/v4.2/README.md) 持续推进 **V4.2 路点生态与终局刷宝** 演进。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
+> 当前仓库处于 **V4.5 资产安全与定向重构** Web 候选封版状态（应用版本 `4.4.0.16`，与 `package.json`、`package-lock.json`、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json` 四处保持一致；战斗快照 Schema `4.0.0`，宿主滚动缓冲 Schema `4`，角色与共享仓库存储库 `PerpetualDuskChronicleDB_v41` / Schema `4.1.0`）。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
+>
+> **Beta 存档边界**：本版全面保障**同版本**读写、跨库原子提交、中断恢复、幂等重试、单活标签页写保护与普通/专家域隔离；不提供旧历史格式（如 `OldSave A～H` 或旧版前缀）自动迁移或双写垫片，无法识别或损坏的数据按只读/拒绝处理，绝不静默当成新档覆盖。
 >
 > 本地试玩、静态站点部署与多端支持边界详见 **[部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)**；自托管字体与离线打包说明详见 **[本地字体与主题加载](docs/FONTS.md)**。仓库内 Tauri / Capacitor 配置仅作为跨端预留，尚不包含完整可发布的桌面/移动端安装包。
 
@@ -19,8 +21,8 @@
   - 24 宝石 × 5 宿主部位语义、18 独特刻面宝珠（全身唯一）、24 符文与 36 条孔顶对齐符文之语。
   - 3×3 圣物匣（3/6/9 格渐进解锁，含六系破免契石、三系职业技能板与小护符）与随从独立四槽装备。
   - 十项有限 FP 工艺（含零金币无死锁拆解与瓦尔腐化），全资产遵循耗散非套利守恒。
-- **V4.2 路点生态与定向刷宝（演进中）**
-  - 五幕三难度主线推进 + 20 张路点五波循环、定向特绿软保底与路点特产偏置、宿主材料账本与跨库原子事务（设计规格与阶段验收见 [`docs/v4.2/README.md`](docs/v4.2/README.md)）。
+- **V4.2–V4.5 路点终局、跨库资产安全与体验闭环**
+  - 五幕三难度主线推进 + 20 张路点五波循环、定向特绿软保底与路点特产偏置、宿主材料账本与单一回执跨库原子事务（含在线波次、材料工坊、终局秘境、离线核销与专家常规阵亡原子冻档；详见 [`docs/v4.5/ROADMAP.md`](docs/v4.5/ROADMAP.md) 与 [`docs/v4.5/WRITE-MAP.md`](docs/v4.5/WRITE-MAP.md)）。
 - **三态舞台与完全离线自托管资源**
   - 支持 **HD-2D WebGL 移轴剧场**、**FC 8-Bit 复古像素**、**纯文字哥特** 三态实时切换。
   - 668 枚双画风原生二进制 WebP 图集（8 大分类，共 3.30 MB）、Web Audio 程序化哥特音效，以及本地编译 CSS 与自托管 WOFF2 字体（零外部 CDN 依赖，单文件构建可离线打开）。
@@ -64,56 +66,29 @@ npm run check:v4-hygiene
 
 ## 三、测试与验收门禁
 
-所有核心内核与经济测试均在纯 Node.js（Zero-DOM）下运行：
+推荐使用三层统一门禁入口（`scripts/v43/run_gates_v43.mjs`，所有确定性核心测试在纯 Node.js 零 DOM 下并发运行，且严格校验受跟踪文件零写入）：
 
 ```bash
-# V4 战斗、职业、300 卡矩阵与发布审计
-npm run test:v4-p0
-npm run test:v4-p1a
-npm run test:v4-p1b
-npm run test:v4-p2a
-npm run test:v4-p2b
-npm run test:v4-p3a
-npm run test:v4-p3b
-npm run test:v4-p4a
-npm run test:v4-p4b
-npm run audit:v4-release
+# L1 快速开发门禁：代码卫生 + TypeScript 类型检查 + 自动选测（<= 5 套）
+npm run verify:fast
 
-# V4.1 装备、宝石、符语、工坊、单活锁、经济与全链路回归
-npm run test:v41-m0
-npm run test:v41-m1
-npm run test:v41-m2
-npm run test:v41-m3
-npm run test:v41-m4
-npm run test:v41-p0-bridge
-npm run test:v41-p2-affixes
-npm run test:v41-p3-uniques-relics-merc
-npm run test:v41-tab-lease
-npm run test:v41-offline-claim
-npm run test:v41-mf-economy
-npm run test:v41-jewel-relic-lifecycle
-npm run test:v41-regression
-npm run test:v41-ui-integrity
-npm run audit:v41-balance
-npm run audit:v41-release
+# L2 核心确定性门禁：代码卫生 + tsc --noEmit + 全部 V4/V4.1/V4.2/V4.3/V4.4/V4.5 确定性套件（97 套）
+npm run verify:core
 
-# V4.2 路点、图集、舞台与在线闭环验证
-node scripts/v42/test_v42_p0_baseline.mjs
-node scripts/v42/test_v42_p0_atlas_integrity.mjs
-node scripts/v42/test_v42_p0_storage.mjs
-node scripts/v42/test_v42_p1_stage.mjs
-node scripts/v42/test_v42_p2_waypoints_and_ecology.mjs
-node scripts/v42/test_v42_p3_targeted_loot.mjs
-npm run test:v42-p4 -- --with-browser
+# L3 完整 Web 发布门禁：双构建（dist/ + dist-singlefile/）+ L2 核心 + 统计经济审计 + 全部真实 Chromium 套件 + 防篡改校验
+npm run verify:release
 
-# 一键运行 V4.2 全套宿主机回归（含 5 分钟硬核自动挂机、27 项 V4.1 审计与 P0~P4，报告写入 reports/）
-npm run audit:v42-release
+# 单跑 V4.5 资产安全与时钟专项或真实浏览器封版专项
+node scripts/v45/test_v45_03_online_wave_matrix.mjs
+node scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs
+node scripts/v45/test_v45_09_m03_02_ownership_and_clock.mjs
+node scripts/v45/verify_v45_m04_browser_release.mjs
 
 # 字体与双目标主题加载校验（需本机 Playwright，用法见 docs/FONTS.md）
 npm run test:fonts
 ```
 
-> 提示：`npm run test:v41-m4` 在校验过程中会通过 esbuild 覆盖 `dist/`，发布静态站点前请重新执行 `npm run build && npm run build:singlefile`。
+> 提示：单跑历史脚本 `npm run test:v41-m4` 时需注意 `npm run verify:release` 已内置单次干净双构建与 `dist/` SHA-256 防篡改校验；手动发布静态站点前可执行 `npm run build && npm run build:singlefile`。
 
 ---
 
@@ -176,11 +151,17 @@ PerpetualDusk/
 │   ├── test_fonts.mjs                # 字体与离线主题校验脚本
 │   ├── v4/                           # V4 P0–P5 自动化测试与发布审计套件
 │   ├── v41/                          # V4.1 M0–M4、单活锁、经济、回归与 E2E 套件
-│   └── v42/                          # V4.2 路点生态、图集、舞台与定向掉落套件
+│   ├── v42/                          # V4.2 路点生态、图集、舞台与定向掉落套件
+│   ├── v43/                          # V4.3 门禁编排器（run_gates_v43.mjs）与词缀/域仓/UI 回归
+│   ├── v44/                          # V4.4 协同、经济精调与交互闭环回归
+│   └── v45/                          # V4.5 存档边界、在线故障矩阵、跨库恢复、写入权/时钟与封版浏览器验收
 └── docs/
     ├── v4/                           # V4 玩法设计、战斗数学与工程架构规格（01–17）
     ├── v4.1/                         # V4.1 装备、工坊、单活锁与发布收口路线图（00–08）
     ├── v4.2/                         # V4.2 路点生态、终局刷宝与在线闭环验收规格（00–07）
+    ├── v4.3/                         # V4.3 演进与发布审计记录
+    ├── v4.4/                         # V4.4 构筑优化、UI 审查与平衡报告
+    ├── v4.5/                         # V4.5 架构评估、写入所有权图与分阶段验收路线图
     ├── DEPLOYMENT_AND_RELEASE.md     # 启动、试玩分享与部署指南
     ├── FONTS.md                      # 本地自托管字体构建与验收说明
     └── FORMULAS_AND_ALGORITHMS.md    # 战斗公式与核心算法参考
@@ -198,6 +179,7 @@ PerpetualDusk/
   - [V4 设计与技术规格总览](docs/v4/README.md)
   - [V4.1 装备、工坊与单活锁规格总览](docs/v4.1/README.md)
   - [V4.2 路点生态与终局刷宝规格总览](docs/v4.2/README.md)
+  - [V4.5 资产安全评估与路线图](docs/v4.5/README.md) · [写入与依赖图](docs/v4.5/WRITE-MAP.md)
   - [部署与发布指南](docs/DEPLOYMENT_AND_RELEASE.md)
   - [本地字体与主题加载](docs/FONTS.md)
   - [版本演进变更日志](CHANGELOG.md)

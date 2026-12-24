@@ -53,6 +53,9 @@ async function runSetupStages(cdp, stages, label) {
     const res = await cdp.evalAsync(`
       const cr = window.ChronicleRuntime;
       const created = cr.createNewCharacterSlot('${label}先驱', 'softcore', 'storm_sorcery', 'shadow_assassin', 'pure_zero_legacy_lv1');
+      if (created && window.PerpetualDuskV41?.syncV41FromHostHero) {
+        await window.PerpetualDuskV41.syncV41FromHostHero(created.heroName, created.realm, created.primaryMastery, created.charBuild?.doctrine || 'A', created.slotId);
+      }
       if (window.renderAll) window.renderAll();
       await cr.flushToIdb(true);
       return {
@@ -159,13 +162,21 @@ async function runGearAndCombatStages(cdp, stages) {
       const sl = cr.getActiveSlot();
       sl.battleTrackMode = 'waypoint';
       sl._manualCampHold = false;
-      window.Game.paused = false;
+      // Drive ticks ourselves; wall-clock timers do not guarantee that a wave has committed.
+      window.Game.paused = true;
+      await window.waitForV41SettlementDrainV4();
+      const clearWave = async (label) => {
+        const start = v41.getSession().claimWatermark;
+        for (let i = 0; i < 3000; i++) {
+          window.stepSingleTick();
+          await window.waitForV41SettlementDrainV4();
+          if (v41.getSession().claimWatermark > start) return;
+        }
+        throw new Error(label + ' wave did not settle at watermark ' + start);
+      };
       const wmBefore = v41.getSession().claimWatermark;
       window.spawnWaveForCurrentNode();
-      for (let i = 0; i < 600 && v41.getSession().claimWatermark <= wmBefore; i++) {
-        window.stepSingleTick();
-        if (i % 15 === 0) await new Promise(r => setTimeout(r, 0));
-      }
+      await clearWave('normal');
       window.spawnWaveForCurrentNode();
       const boss = window.Game.combat.enemies[0];
       if (boss) { boss.isBoss = true; boss.hp = boss.maxHp = 400; }
@@ -173,11 +184,8 @@ async function runGearAndCombatStages(cdp, stages) {
       const w = cr.v4Session.getLiveWorld();
       w.enemies = w.enemies.slice(0, 1);
       if (w.enemies[0]) { w.enemies[0].isEliteOrBoss = true; w.enemies[0].life = w.enemies[0].maxLife = 400; }
-      const wmMid = v41.getSession().claimWatermark;
-      for (let i = 0; i < 400 && v41.getSession().claimWatermark <= wmMid; i++) {
-        window.stepSingleTick();
-        if (i % 15 === 0) await new Promise(r => setTimeout(r, 0));
-      }
+      if (!boss || !w.enemies[0]) throw new Error('Boss fixture missing');
+      await clearWave('boss');
       if (window.renderAll) window.renderAll();
       return { wmBefore, wmAfter: v41.getSession().claimWatermark, tick: window.Game.combat.tick };
     `);
@@ -192,6 +200,9 @@ async function runRescueAndPersistenceStages(cdp, stages) {
       const c = window.Game.combat;
       const v41 = window.getRegisteredV41SessionForHostV4() || window.PerpetualDuskV41.session;
       window.Game.paused = true;
+      await window.waitForV41SettlementDrainV4();
+      // Start a fresh belt fixture, independent of auto-healing on the final boss tick.
+      delete c.merc.healingPotionTick;
       c.hero.hp = Math.floor(c.hero.maxHp * 0.5);
       c.merc.hp = Math.floor(c.merc.maxHp * 0.25);
       c.merc.reviveTicks = 0;
@@ -199,6 +210,7 @@ async function runRescueAndPersistenceStages(cdp, stages) {
       const mercHpBefore = c.merc.hp;
       const drank = window.drinkBeltPotion('merc', 'heal');
       const mercHpAfter = c.merc.hp;
+      if (window.drinkBeltPotion('merc', 'heal') || c.belt.heal !== 1) throw new Error('Unexpected same-tick potion consumption');
       const cur = v41.getSession();
       await v41.commitIntent({ kind: 'settle_wave_loot_v41', claimId: cur.claimWatermark + 1, areaLevel: 30, goldGain: 15000, expectedRev: cur.rev });
       const goldBefore = v41.getSession().wallet.gold;

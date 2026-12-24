@@ -335,6 +335,10 @@ export function depositAllUnlockedToV41StashFromHostV4(): Promise<boolean> {
     if (v41 !== getAlignedV41SessionV4()) return;
     const beforeCnt = v41.getSession().inventory.length;
     const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, allUnlocked: true });
+    if (!res.ok && res.errorCode === 'NO_ITEMS_TO_DEPOSIT') {
+      pushLog('随身背包内没有可入库的未锁定装备。', 'text-slate-300');
+      return;
+    }
     if (!res.ok) throw new Error(res.errorCode ?? res.status);
     if ((Game as any)?.autoSortOnDeposit !== false) {
       const sortRes = await v41.commitIntent({ kind: 'sort_container_v41', expectedRev: v41.getSession().rev, container: 'stash' });

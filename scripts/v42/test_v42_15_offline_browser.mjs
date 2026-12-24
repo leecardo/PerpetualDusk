@@ -12,7 +12,7 @@ try {
     document.querySelector('#selV41MasteryId').value = '1A';
     document.querySelector('#btnV41CreateFreshHero').click();
   `);
-  await cdp.waitFor('Boolean(ChronicleRuntime.getActiveSlot()?._v41SlotId)');
+  await cdp.waitFor('Boolean(ChronicleRuntime.getActiveSlot()?._v41CreatedLogicalMs) && PerpetualDuskV41.session.getSession().rev >= 1');
   const samples = await cdp.evalAsync(`
     Game.paused = true;
     const cr = ChronicleRuntime, sl = cr.getActiveSlot(), live = PerpetualDuskV41.session;
@@ -34,6 +34,8 @@ try {
       await cr.waitForPendingHostSaves();
       const q = sl.waypointOfflineQualByKey[sl.offlineActiveKeyV42];
       results.push([wave, q.status, q.completedRounds, live.getSession().claimWatermark - first]);
+      // Keep this eligibility fixture on the uninterrupted path: defeat resets all pending rounds.
+      Game.combat.hero.hp = Game.combat.hero.maxHp;
     }
     return results;
   `);
@@ -63,7 +65,9 @@ try {
     return out;
   `);
   assert.notEqual(receipts[0].batch, receipts[1].batch);
-  for (const { batch, ...r } of receipts) assert.deepEqual(r, { done: 1, waves: 5, claims: 5, remaining: 0 });
+  for (const { done, waves, claims, remaining } of receipts) {
+    assert.deepEqual({ done, waves, claims, remaining }, { done: 1, waves: 5, claims: 5, remaining: 0 });
+  }
   assert.deepEqual(cdp.getPageErrors(), []);
   console.log('M10/M15: real 14/15 eligibility, two distinct five-wave intervals, duplicate resumes ignored');
 } finally {
