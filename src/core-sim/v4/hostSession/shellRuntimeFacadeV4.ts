@@ -17,6 +17,8 @@ import { GheedGambleRuntime, Stage6Runtime } from '../../items/craftingAndCube.j
 import { getUiHooks, renderAll, showToast } from '../../ports.js';
 import {
   depositAllUnlockedToV41StashFromHostV4,
+  getRegisteredV41SessionForHostV4,
+  getRegisteredV41StorageAdapterForHostV4,
   syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
 import {
@@ -28,6 +30,7 @@ import {
   encodeChronicleArchiveStringV4,
 } from './shellArchiveCodecV4.js';
 import {
+  enqueueTrackedSettlementV4,
   runChronicleInitWithLeaseV4,
   runSerializedHostFlushV4,
   waitForPendingHostFlushesV4,
@@ -437,8 +440,13 @@ export const ChronicleRuntime: any = {
     const resolvedKillerName = String(killerEnemy?.name || killerName || '深渊精英重击');
     captureOnlineDefeatPostMortemHostV44(this, resolvedKillerName, killerEnemy);
     invalidateLiveOfflineV42('defeat');
-    if (sl.realm === 'hardcore') { sl.isFallenHardcore = true; sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${resolvedKillerName}）`; Game.paused = true; Game.combat.hero.hp = 0; }
-    else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
+    if (sl.realm === 'hardcore') {
+      sl.isFallenHardcore = true;
+      sl.epitaph = `Lv.${sl.level} ${sl.heroName} · 陨落于【${this.getCurrentDagNode()?.name || '深渊'}】（${resolvedKillerName}）`;
+      Game.paused = true;
+      Game.combat.hero.hp = 0;
+      freezeExpertV41OnDefeatV45(sl);
+    } else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
     this.syncLedgerScopesAndSave(); renderAll();
   },
   openWipeAllChronicleModal() {},
@@ -448,6 +456,26 @@ export const ChronicleRuntime: any = {
   renderHeroXpStripHtml() { return ''; },
   drawStageOverlays() {},
 };
+
+function freezeExpertV41OnDefeatV45(sl: any): void {
+  const v41 = getRegisteredV41SessionForHostV4();
+  const adapter = getRegisteredV41StorageAdapterForHostV4();
+  if (!v41 || !adapter) return;
+  const init = v41.getSession();
+  if (init.domain !== 'expert' || init.expertPermadeathFrozen) return;
+  if (sl._v41SlotId && sl._v41SlotId !== init.slotId) return;
+  if (sl._v41CreatedLogicalMs !== undefined && sl._v41CreatedLogicalMs !== init.heroMeta.createdLogicalMs) return;
+  const coord = { accountId: init.accountId, domain: init.domain, slotId: init.slotId };
+  void enqueueTrackedSettlementV4('expert_permadeath_freeze', async () => {
+    await v41.waitForPendingWrites();
+    await v41.reloadFromGateway();
+    const cur = v41.getSession();
+    if (cur.domain !== 'expert' || cur.expertPermadeathFrozen) return;
+    if (cur.heroMeta.createdLogicalMs !== init.heroMeta.createdLogicalMs) return;
+    const res = await adapter.freezeExpertPermadeath(coord, cur.rev);
+    if (res.status === 'COMMITTED') await v41.reloadFromGateway();
+  });
+}
 
 bindRealmLiveRuntimeV42(ChronicleRuntime);
 bindOfflineLiveRuntimeV42(ChronicleRuntime);

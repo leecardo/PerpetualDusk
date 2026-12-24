@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)、[M02-02 身份与存储](#m02-02-身份与存储验收)；**下一步 M02-03 战斗与时钟。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)、[M02-02 身份与存储](#m02-02-身份与存储验收)、[M02-03 战斗与时钟](#m02-03-战斗与时钟验收)；**下一步 M02-04 构筑与经济。**
 
 ## M01 · 建立验证基线
 
@@ -104,6 +104,8 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M02-02 真机强杀排查 | `20a7346` + 工作区 | `test:v41-browser-lease -- --json`、独立诊断 | 确认重开获取 `ACTIVE` 后 `restartLoopTimer` 自动续领持有单飞锁，手动领取按 `in_flight` 拒绝属正常互斥；补 `verifyCrashRecoverySettlement` 校验唯一结算者与排干后幂等 | 补齐冲突写/共享仓/UID/回执测试 |
 | M02-02 专项首跑 | 同上 + V45-04 | `node scripts/v45/test_v45_04_identity_and_storage.mjs` | 复现 `SWITCH-01`（切至已有角色 B 未落盘活动槽，材料跨库提交将 `cr.activeSlotId` 回写为旧角色 A）；并确认回执篡改/缺失按 `CROSS_STORE_RECOVERY_FAILED` fail-closed | 修复 `SWITCH-01` 并复验 |
 | M02-02 验收 | `20a7346` + 工作区 | V45-04、双构建、`test:v41-browser-lease -- --json`、fast、core | V45-04、TL-01～14、V43-13/18/21 通过；双构建及 `Chrome/148.0.7778.0` 租约套全绿（含强杀、390px、单文件）；fast 47.80 秒通过；core 92/92，351.57 秒，4 workers，类型检查通过，摘要零变化；卫生 416 文件 0 违规 | M02-03；未跑完整 release、Firefox/WebKit 或 Tauri |
+| M02-03 专项复现 | `2ff921e` + V45-05 | `node scripts/v45/test_v45_05_combat_clock_and_endgame.mjs` | 确定性重放、时钟累积器、在线/离线无重叠及普通阵亡重战均通过；复现 P0 `EXPERT-01`（专家常规战斗阵亡后宿主 `isFallenHardcore=true`，但 V4.1 `expertPermadeathFrozen` 仍为 `false`、`runtime.life>0`） | 接入 `freezeExpertPermadeath` 并对齐 `life=0` |
+| M02-03 验收 | `2ff921e` + 工作区 | V45-05、离线/秘境/战报回归、fast、core | V45-05、`test_v41_offline_claim_safety`（5/5）、`test_v42_11`/`12` 及 recovery、`test_v43_16`、`test_v44_04` 全绿；fast 12.40 秒通过；core 93/93，354.17 秒，4 workers，类型检查通过，摘要零变化；卫生 417 文件 0 违规 | M02-04；未跑完整 release 或新增浏览器专项 |
 
 ### M01-01 清单核对
 
@@ -193,3 +195,19 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 - SWITCH-01｜`20a7346`｜已关闭｜P1 状态不同步｜[buildPreparedTxV42](../../src/core-sim/v4/hostSession/materialCrossStoreTxV42.ts#L207) 与 [switchOrSyncActiveHostSlotToV41](../../src/ui-shell/controllers/v41SanctuaryController.ts#L694)｜切到已有角色 B 时宿主盘面未更新 `activeSlotId`，随后 B 执行材料跨库事务复制旧盘面 `activeSlotId` 并在 `syncHostHandleFromBundleV42` 中将 `cr.activeSlotId` 回写为旧角色 A｜预期切角并提交后内存与盘面均保持角色 B，实测回退为 `slot_sc_1`｜V45-04、TL-01～14、fast、core 92/92、`Chrome/148.0.7778.0` 租约套｜M02-02 执行者｜`buildPreparedTxV42` 保留已在 `slots` 内的当前 `cr.activeSlotId`，`switchOrSyncActiveHostSlotToV41` 切角末落盘 `flushToIdb(true)`；回退可逆序撤销上述两处改动。
 
 边界：本步覆盖隔离模拟 IDB（原始存储键与合并视图双核对）及桌面/390×844/`file://` 单文件 `Chrome/148.0.7778.0` 真机；尚未执行完整 `verify:release`，Firefox/WebKit、手机真机与 Tauri 宿主未验证。
+
+### M02-03 战斗与时钟验收
+
+在 `2ff921e` 基础上新增 [test_v45_05_combat_clock_and_endgame.mjs](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs)，联合既有离线核销安全、秘境恢复、满仓封口及战报复盘套补齐流程 02、04、07 三列证据，并修复复现的 P0 缺陷 `EXPERT-01`。
+
+| 流程 | 正常 | 异常 | 恢复 |
+| --- | --- | --- | --- |
+| 02 战斗与掉落 | [V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 脱离 DOM、真实存储与系统时钟，同构筑同种子独立双跑 200 帧 `stepFrameV4` + `planSingleWaveSettlementV42` + `applyStashOrCombatIntentV41`，帧号、血蓝、敌群、四路 RNG、钱包与装备 UID 比特一致；[V45-03](../../scripts/v45/test_v45_03_online_wave_matrix.mjs) 正常清波与连清首笔等于 S1。 | [V45-03](../../scripts/v45/test_v45_03_online_wave_matrix.mjs) F1（连清中切角/移交租约）、F2（准备/暂存/回读三点中断）、F4（499→500 满仓停落返营）、F5（宿主未恢复/映射不唯一降级拒写）均零误写、零重复消耗随机数流。 | [V45-03](../../scripts/v45/test_v45_03_online_wave_matrix.mjs) F3 丢发布响应按同事务 ID 重放 `idempotentReplay` 仅入账一次；中断回退 S0 与清仓/恢复映射后合法重战两次冷读等于 S1；[V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 离线封口后下一在线波次衔接 `claimWatermark` 与 RNG 零重叠。 |
+| 04 离线收益 | [V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 校验 `Stage8Runtime.stepFromVsync` 1/2/5 倍速精确步数与 200ms/5 步封顶丢弃余量，及离开冻结 `durationPending` → `offlineRuntimeBlockedV42()=true` 阻断在线帧 → 恢复封 30s（`consumedTicks<=750`、`done=1`、`unclaimed=0`、RNG 对齐）全链；[V42-12](../../scripts/v42/test_v42_12_offline.mjs)、[Chromium 148](../../scripts/v41/verify_v41_browser_tab_lease.mjs) `offlineHandoff` 通过。 | [V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 暂停态清零累积余量且 `beginLiveOfflineV42` 不冻结离线区间、重复恢复与重复手动领取返回 `nothing_to_claim` 零入账；[V41 离线安全](../../scripts/v41/test_v41_offline_claim_safety.mjs) 覆盖首批失败保秒、并发单飞互斥、满仓停发；[V42-12 恢复](../../scripts/v42/test_v42_12_recovery.mjs) 覆盖失租/载荷冲突/RNG 漂移/未解锁拒写；[V43-16](../../scripts/v43/test_v43_16_loot_rebalance_and_offline_stash_stop.mjs) 满仓自动封口。 | [V41 离线安全](../../scripts/v41/test_v41_offline_claim_safety.mjs) 中途失败重试与跨页移交零重放；[V42-12 恢复](../../scripts/v42/test_v42_12_recovery.mjs) 五阶段×六故障切点冷重开与清仓续领前缀等价；[Chromium 148](../../scripts/v41/verify_v41_browser_tab_lease.mjs) 强杀重开单飞排干剩余 3 波（`claimWatermark +3`、`waves=6`、`done=1`、`remainingSec=0`）。 |
+| 07 地图与终局 | [V42-11](../../scripts/v42/test_v42_11_endgame_realms.mjs) 路点/秘境开场、波次推进、首领击杀与圣物/破免领奖；[V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 与 [V44-04](../../scripts/v44/test_v44_04_battle_telemetry_and_cross_page_loops.mjs) 验证致死强敌词缀（`fatalAffixLabelsZh`）与近 10s 其他参战词缀（`windowContributorAffixLabelsZh`）严格分离。 | [V42-11 恢复](../../scripts/v42/test_v42_11_recovery.mjs) 首领/秘境 5 阶段×6 切点断线及同 ID 异载荷拒写、满仓阻塞领奖保留击杀事实不重抽；[V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 专家常规战斗阵亡后双库永久冻结，V4.1 CAS 返回 `EXPERT_PERMADEATH_FROZEN`、跨库事务拒写、`stepLiveCombatTickV4` 零推进且 `allowRetrySameNode=false`。 | [V42-11 恢复](../../scripts/v42/test_v42_11_recovery.mjs) 断线冷重开重试不重复解锁或发奖、清仓后交付同一冻结奖励；[V45-05](../../scripts/v45/test_v45_05_combat_clock_and_endgame.mjs) 普通阵亡返营回满且保留 `originRetryTarget` 可重战，专家阵亡两次冷读宿主与 V4.1 死亡标记一致且通过 `encodeBundleArchiveV42`/`decodeBundleArchiveV42` 整档校验。 |
+
+**缺陷登记**：
+
+- EXPERT-01｜`2ff921e`｜已关闭｜P0 资产状态不一致/整档损坏｜[settleDefeat](../../src/core-sim/v4/hostSession/shellRuntimeFacadeV4.ts#L434) 与 4 套 V4.1 适配器 `freezeExpertPermadeath`（[memoryAndIdbV41Adapter.ts](../../src/storage-adapter/v41/memoryAndIdbV41Adapter.ts#L153)、[tauriAndMiniGameV41Adapter.ts](../../src/storage-adapter/v41/tauriAndMiniGameV41Adapter.ts#L166)）｜专家角色在常规/路点/远征在线战斗阵亡｜预期宿主 `isFallenHardcore=true` 与 V4.1 `expertPermadeathFrozen=true`、`runtime.life=0` 同步落盘且后续 CAS 返回 `EXPERT_PERMADEATH_FROZEN`；实测仅写宿主，V4.1 仍可写且整档导出报 `两库专家死亡记录不一致`｜V45-05、V42-11/12/13、fast、core 93/93｜M02-03 执行者｜`settleDefeat` 专家分支通过 `enqueueTrackedSettlementV4` 串行调用 `adapter.freezeExpertPermadeath` 并重载会话，4 套适配器同步置 `runtime.life=0`；回退可逆序撤销三文件改动。
+
+边界：本步覆盖零 DOM 确定性重放、时钟累积器与隔离模拟双库（及既有 Chromium 148 离线交接/强杀）；尚未覆盖 M02-05 真实浏览器三态舞台切屏计时与完整 `verify:release`。
