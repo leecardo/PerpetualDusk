@@ -28,17 +28,25 @@ async function waitStandbyReady(tab, timeoutMs = 15000) {
   );
 }
 
+async function createBoundHero(tab, name) {
+  await tab.evalJs(`(() => {
+    document.getElementById('inpV41HeroName').value = ${JSON.stringify(name)};
+    document.getElementById('selV41MasteryId').value = '1A';
+    document.getElementById('btnV41CreateFreshHero').click();
+  })()`);
+  await tab.waitFor(`(() => {
+    const s = window.PerpetualDuskV41.session.getSession();
+    return s.heroMeta.heroName === ${JSON.stringify(name)} && window.ChronicleRuntime.getActiveSlot()?._v41SlotId === s.slotId;
+  })()`);
+  await tab.evalJs('window.ChronicleRuntime.waitForPendingHostSaves()');
+}
+
 async function testMultiTabAndTakeover(browser, url) {
   const tab1 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
   const snap1 = await waitLeasePhase(tab1, 'ACTIVE');
   assert.equal(snap1.capabilityMode, 'full', 'Web preview must run in full WebLocks+BroadcastChannel mode');
 
-  await tab1.evalJs(`(() => {
-    document.getElementById('inpV41HeroName').value = '真机单活先驱';
-    document.getElementById('selV41MasteryId').value = '1A';
-    document.getElementById('btnV41CreateFreshHero').click();
-  })()`);
-  await tab1.waitFor(`window.PerpetualDuskV41.session.getSession().heroMeta.heroName === '真机单活先驱'`);
+  await createBoundHero(tab1, '真机单活先驱');
   const created = await tab1.evalJs(`(async () => {
     const cr = window.ChronicleRuntime;
     window.Game.paused = true;
@@ -205,9 +213,9 @@ async function testHardCrashRecovery(url) {
   try {
     const crashTab = await crashBrowser.openTab(url, { width: 1280, height: 800, mobile: false });
     await waitLeasePhase(crashTab, 'ACTIVE');
+    await createBoundHero(crashTab, '真机崩溃先驱');
     const preCrash = await crashTab.evalJs(`(async () => {
       const cr = window.ChronicleRuntime;
-      cr.createNewCharacterSlot('真机崩溃先驱', 'softcore', 'storm_sorcery', 'shadow_assassin', 'pure_zero_legacy_lv1');
       window.Game.paused = true;
       window.AutoCruiseCore.cruiseMode = 'manual';
       await window.waitForV41SettlementDrainV4();
@@ -265,7 +273,7 @@ async function testHardCrashRecovery(url) {
     })()`);
     assert.deepEqual(postCrash, { heroName: '真机崩溃先驱', rev: partial.rev, gold: partial.wallet.gold, waves: 3, done: 0 });
     const retry = await recoveryTab.evalJs(`window.claimRealOfflineRewardsUnifiedV4({ chronicle: window.ChronicleRuntime })`);
-    assert.equal(retry.ok, true);
+    assert.equal(retry.ok, true, JSON.stringify(retry));
     assert.equal(retry.settledBatches, 3);
     assert.equal(retry.remainingSec, 0);
     const finalSnap = await recoveryTab.evalJs(`(() => {
