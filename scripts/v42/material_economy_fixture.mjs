@@ -27,6 +27,7 @@ function compile() {
         export * from './src/storage-adapter/v41/casProtocolV41';
         export * from './src/core-sim/v4/hostSession/onlineWaveSettlementV42';
         export * from './src/core-sim/v4/hostSession/onlineWaveDispatchV42';
+        export { creditWaveXpV4 } from './src/core-sim/v4/hostSession/waveProgressionV4';
         export * from './src/core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
         export * from './src/core-sim/v4/hostSession/v41SingleSourceBridgeV4';
         export * from './src/core-sim/v4/itemization/sessionV41';
@@ -98,6 +99,8 @@ async function createPairedFixture(opts = {}) {
     return {
       savedAt: restored.bundle.savedAt, rev: loaded.envelope.rev,
       wallet: loaded.envelope.wallet, rng: loaded.envelope.runtime.rng,
+      xp: restored.bundle.slots[0].xp, wave: restored.bundle.slots[0].waypointWaveNumber,
+      claim: loaded.envelope.claimWatermark, inventory: loaded.envelope.inventory,
       ledger: api.normalizePandemoniumLedgerV42(restored.bundle.realms[realmKey]?.pandemonium),
     };
   }

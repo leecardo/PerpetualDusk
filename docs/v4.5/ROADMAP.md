@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)；**下一步 M01-04 基线复验。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)；**下一步 M02-01 在线结算故障矩阵。**
 
 ## M01 · 建立验证基线
 
@@ -92,6 +92,10 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M01-02 IDB 复现 | 同上 + IDB 用例 | 模拟 IDB 写入未知结构，再读滚动缓冲 | 误报 `CONFIRMED_EMPTY` | 区分键缺失和记录损坏 |
 | M01-02 验收 | `e27de9b` + 工作区 | V45-02 单跑、`npm run verify:fast -- --shard=02`、`npm run verify:core` | 分片 5/5；core 90/90（原 89 套均保留），335.57 秒，类型检查通过，受跟踪文件零变更；卫生扫描 412 文件 0 违规 | M01-03；未跑真实浏览器或 release |
 | M01-03 写入与依赖图 | `f31dc79` | 从时钟和 UI 追到宿主、角色、域仓及回执，核对恢复入口 | [模块图、8 类状态、事务时序与异步写点](./WRITE-MAP.md)；清波先推进、宿主延后取快照、降级分写列入 F1～F5，未判故障 | M01-04；并发与恢复实测留 M02 |
+| M01-04 探针首跑 | `0b85330` + 探针 | 连清路点第 4、5 波 | 探针误把循环后的第 1 波断言为第 6 波（`1 !== 6`） | 改测同周期第 2、3 波 |
+| M01-04 core 首跑 | `0b85330` | `npm run verify:core` | 90 套通过，末尾零写入断言失败；运行中新增了未跟踪的探针，[摘要](../../scripts/v43/run_gates_v43.mjs#L249)递归包含整个 scripts 目录 | 停止并行编辑，原门禁复跑 |
+| M01-04 专项复验 | `0b85330` + 工作区 | `node scripts/v45/probe_online_wave_baseline.mjs` | 9 组隔离实测；连清中间点、降级拒写两方向均 `DIVERGED`；换 ID 和原 ID 重放均未见重复入账，详见下节 | WAVE-01～03 转 M02-01 |
+| M01-04 基线验收 | 同上 | 双构建、`npm run verify:core` | 产物均为 `4.4.0.16`；90/90，355.70 秒，类型检查通过，摘要零变化；卫生扫描 413 文件 0 违规 | M02-01；不代表发布通过 |
 
 ### M01-01 清单核对
 
@@ -117,3 +121,35 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 
 - SAVE-01｜`e27de9b`｜已关闭｜P0｜`readRollingBankV4` → `loadRollingBufferDetailed` → `tryRestoreRollingBuffersV4` → `runChronicleInitWithLeaseV4`｜未知 IDB 记录、空串或假值被判空，触发新档写入；应拒绝｜V45-02｜M01-02 执行者｜复验零写；显式异版不被另一缓冲覆盖，同版损坏仍可回退。
 - SAVE-02｜`e27de9b`｜已关闭｜P0｜`evaluateDualBankLoadV4/V41`、`evaluateDomainVaultLoadV43` → CAS｜有数据无活动指针或活动库为空串，原可按新档提交；应只读｜V45-02｜M01-02 执行者｜复验 `READONLY_RECOVERY_BLOCKED`，角色与仓库均无下一条写入记录。
+
+### M01-04 基线复验
+
+`0b85330` + 测试工作区，Linux aarch64、Node v26.14.0、npm 11.21.3、4 workers。相对 `9eee2b6`，`src/` 仍 347 个 TS/TSX，103,853 行（+12，M01-02 的 core-sim +4、storage-adapter +8）；前五大文件未变。
+
+| 评估项 | 复核证据与边界 |
+| --- | --- |
+| A01 在线结算 | 下表为派发边界实测。M02-01 仍须补齐 F1～F5，包括销毁会话、换角、失租、满仓及恢复后再战。 |
+| A02 状态所有权 | [八类状态及异步写点](./WRITE-MAP.md)已定位。双写的不一致见 WAVE-02；[启动装配](../../src/main.ts#L100)的跨页与身份隔离留 M02-02。 |
+| A03 模块边界 | [在线事务](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L421)运行时调用适配器，不是类型引用；不能由此断定纯计算依赖存储。M02-03 固定输入重放。 |
+| A04 时钟 | [推进源切换](../../src/ui-shell/controllers/eventRouter.ts#L193)尚未做后台、恢复及离线区间对账，留 M02-03、M02-05。 |
+| A05 门禁 | core 各目录 V4/V41/V42/V43/V44/V45 为 11/19/17/25/16/2；88 套全保留，新增保存重开与存档边界。实扫 410 → 413，增加上述两套及手动探针，无新增豁免。探针不是 `test_v45_*`，不把已知故障算作通过。 |
+| A06 版本 | `package.json`、锁文件、[版本回退](../../src/releaseVersion.ts#L9)、Tauri 均 `4.4.0.16`。无环境覆盖；临时目录分别运行 `npm run build -- --outDir <web>`、`BUILD_TARGET=singlefile npm run build -- --outDir <single>`，两份产物的 `RAW_RELEASE_VERSION` 均为 `4.4.0.16`，Web 有大块警告。[战斗快照](../../src/core-sim/v4/runtime/battleWorld.ts#L349) `4.0.0`、[滚动宿主](../../src/core-sim/v4/hostSession/shellArchiveCodecV4.ts#L256) `4`、[角色库](../../src/storage-adapter/v41/typesV41.ts#L10) `PerpetualDuskChronicleDB_v41` / `4.1.0`；[根 README](../../README.md#L5) 仍写 `4.2.0-10`，M04-01 纠正。 |
+
+[release C](../../scripts/v43/run_gates_v43.mjs#L82) 的 MF 经济、[双矩阵 A 1080 / B 648](../../scripts/v41/benchmark_v41_balance_matrix.mjs#L238)、M16/crash 仅核对入口。core 的 [V44-07](../../scripts/v44/test_v44_07_dual_balance_matrix_and_saves.mjs#L191) 只查既有报告并跑 B 子集。未跑完整 release、三套统计、10 套 Chromium、手机或 Tauri，未重写统计报告。
+
+#### 三项风险复验（非放行测试）
+
+[探针](../../scripts/v45/probe_online_wave_baseline.mjs)用模拟 IDB、种子 4208、`normal/v41_normal_slot_1`（宿主 `slot_sc_1`，创建时间 8800），地狱苦痛 3、`wp_a1_pit`。按[驱动](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L206)的未升级分支调用经验函数、推进路点并真实派发，不跑刷怪、UI 或完整战斗帧。每个截面新建适配器连续冷读两次；事务 ID 下列前 8 位，完整值由脚本输出。初始 `savedAt=100`、经验 0、下一波 2、角色 rev 1、领取水位 0、金币 50,000。
+
+| 注入与对照 | 冷读：经验 / 下一波 / rev / 水位 / 金币 | 回执及判读 |
+| --- | --- | --- |
+| 正常一波 S1 | 706 / 3 / 2 / 1 / 51,053 | `9389517d` committed，宿主 101 |
+| 连清两波，第一笔发布后、返回前读取 | **1,412 / 4 / 2 / 1 / 51,053** | 仅 `8d85588d` 发布，宿主 101；钱包、背包和 RNG 等于 S1。放行第二笔 `4e5c6eaa` 后宿主 102，角色 rev 3、水位 2、金币 52,111。未模拟进程被杀。 |
+| 撤销跨库适配器注册，保留角色 CAS；另测两个宿主槽映射同一角色 | 两组均 706 / 3 / 2 / 1 / 51,053 | 均无共同回执；映射不唯一仍发奖，不据此认定已串档。 |
+| 同上撤销注册，分别拒绝宿主或角色 | 宿主拒写 **0 / 2 / 2 / 1 / 51,053**；角色拒写 **706 / 3 / 1 / 0 / 50,000** | 均无共同回执；角色侧钱包、背包、RNG 分别等于降级成功、初始对照。 |
+| CRC 漂移；另在暂存后、发布前注入版本冲突 | 均等于 S1 | `c7bb0318` 无记录 → `2fc36eb7` committed；`8806ba71` pending → 新 ID `b0ab1b01` committed。旧 pending 仍在。 |
+| 发布后丢响应，回读回执，再按原批次及序号重放 | 等于 S1，含材料、钱包、背包、RNG | 仅 `5bb20493` committed，返回 `idempotentReplay`；与换 ID 自愈不同。 |
+
+- WAVE-01｜`0b85330`｜已确认｜P1 状态不同步｜[构建宿主快照](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L315)读取后续波次的实时槽位｜连清第一笔应为 S1，实为两波进度一波奖励｜探针 `burst`｜M01-04 执行者｜F1/F2 验证中断后是否永久少奖，若确认丢失升 P0。
+- WAVE-02｜`0b85330`｜已确认｜P0 资产半提交｜[降级派发](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L77) → [角色独立写入](../../src/core-sim/v4/hostSession/v41SingleSourceBridgeV4.ts#L507)与宿主保存｜单边拒写应同进同退，实测可只推进或只领奖｜探针 `fallback-no-*`｜M01-04 执行者｜F5 追踪恢复与归属，M03-01 修复。
+- WAVE-03｜`0b85330`｜待验证｜P2 恢复覆盖缺口｜[并发自愈](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L152) → [发布回查](../../src/storage-adapter/v41/crossStoreV42.ts#L132)｜应只入账一次，本次符合；换 ID 留 pending 不等于重复发奖｜探针 `publish-conflict`、`lost-ack`｜M01-04 执行者｜F2/F3 补旧 pending 恢复、回执读取失败和跨会话重试。

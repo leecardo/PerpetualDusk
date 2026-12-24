@@ -1,6 +1,6 @@
 # 《永暮》V4.5 架构评估与整改方案
 
-**范围已确认，M01-01 测试接入、M01-02 存档边界、[M01-03 写入与依赖图](./WRITE-MAP.md)已完成；尚未完成故障验证或封版。** 起点 `main@9eee2b6`（`4.4.0.16`）。执行顺序、交付物、退出条件见 [详细开发路线图](./ROADMAP.md)。
+**范围已确认，M01-01 测试接入、M01-02 存档边界、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](./ROADMAP.md#m01-04-基线复验)已完成。在线结算已复现两类不一致，未修复、未封版。** 起点 `main@9eee2b6`（`4.4.0.16`）。执行顺序、交付物、退出条件见 [详细开发路线图](./ROADMAP.md)。
 
 ## 1. 版本边界与项目结构
 
@@ -42,11 +42,11 @@
 
 | 编号 | 当前基线（`v4.4.0.16`）证据与风险 | V4.5 处理及关闭条件 |
 | --- | --- | --- |
-| A01 在线结算 | [战斗驱动](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L223) 更新进度并派发异步结算，条件允许时继续刷怪；[派发器](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L221) 还存在 `settleOnlineWaveFallbackV42` 降级路径。待确认中断后进度与奖励能否对齐。 | 执行第 4 节故障矩阵，分别验证正常、重试和降级路径。任何已确认的重复发奖、资产丢失或串档均须修复并补回归。 |
+| A01 在线结算 | [战斗驱动](../../src/core-sim/v4/hostSession/shellLiveCombatDriverV4.ts#L223) 更新进度并派发异步结算，条件允许时继续刷怪；[派发器](../../src/core-sim/v4/hostSession/onlineWaveDispatchV42.ts#L221) 还存在 `settleOnlineWaveFallbackV42` 降级路径。[M01-04](./ROADMAP.md#m01-04-基线复验) 已在隔离存储复现连清和降级的进度与奖励错位，完整故障矩阵待 M02-01。 | 执行第 4 节故障矩阵，分别验证正常、重试和降级路径。任何已确认的重复发奖、资产丢失或串档均须修复并补回归。 |
 | A02 状态所有权 | [启动入口](../../src/main.ts#L100) 将内核和 UI 导出到全局；`Game`、`ChronicleRuntime`、V4/V41 会话及舞台对象同时参与运行。尚未证明存在多写冲突。 | 对等级、地图、装备、金币、材料、随机数流和当前角色逐项标注权威来源、写入口、只读副本、刷新时机及失效条件。追踪换角和读档后旧任务，消除已证实的越权写入。 |
 | A03 模块边界 | [在线结算](../../src/core-sim/v4/hostSession/onlineWaveSettlementV42.ts#L3) 等 `hostSession` 模块直接引用 `storage-adapter` 实现。目录名不足以判断是否破坏纯模拟。 | 分开记录类型引用和运行时依赖，区分纯计算与会话编排。纯战斗、掉落规划和属性计算须能脱离 DOM、实际存储和系统时钟确定性运行。仅对越界路径调整依赖。 |
 | A04 时钟与渲染 | [定时器](../../src/ui-shell/controllers/eventRouter.ts#L193) 在舞台驱动与定时推进之间切换，同时受可见性、暂停和租约控制。 | 对照固定输入的模拟帧与离线时间区间；切舞台、切页、恢复前台和移交租约后不重复计时，旧时钟停止推进。 |
-| A05 大文件与门禁 | `stageBridge.ts` 4,890 行、`codexAndBuildController.ts` 4,328 行、`statsAndPierce.ts` 2,493 行、`v41MainInventoryController.ts` 2,318 行、`ceremonyAndStageUiController.ts` 2,131 行。[门禁动态发现](../../scripts/v43/run_gates_v43.mjs#L125) 仅含 V43/V44。 | 接入 V45 测试，核对实扫与豁免；仅拆分影响验证或导致重复写入的职责，不放宽阈值。 |
+| A05 大文件与门禁 | `stageBridge.ts` 4,890 行、`codexAndBuildController.ts` 4,328 行、`statsAndPierce.ts` 2,493 行、`v41MainInventoryController.ts` 2,318 行、`ceremonyAndStageUiController.ts` 2,131 行。[门禁动态发现](../../scripts/v43/run_gates_v43.mjs#L125) 接收时仅含 V43/V44，M01-01 已接入 V45。 | 接入 V45 测试，核对实扫与豁免；仅拆分影响验证或导致重复写入的职责，不放宽阈值。 |
 | A06 文档与版本 | [根 README](../../README.md) 的版本与启动说明需对照 [package.json](../../package.json) 核验。 | 封版时核对启动、验证命令与架构图；分开标注应用、引擎和存档 Schema 版本。 |
 
 ## 3. 八条核心流程的验收矩阵
