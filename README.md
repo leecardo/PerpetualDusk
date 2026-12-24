@@ -2,7 +2,7 @@
 
 **永暮（PerpetualDusk）** 是一款基于 **25fps 经典哥特 ARPG 动作帧率与破免穿透数学**、**65/35 非对称双专精构筑**、**有限 FP 零套利装备工坊** 及 **HD-2D / FC 8-Bit / 纯文字哥特三态舞台** 构建的四层解耦跨平台肉鸽挂机 ARPG（TypeScript + Preact + Vite）。
 
-> 当前仓库处于 **V4.5 资产安全与定向重构** Web 候选封版状态（应用版本 `4.4.0.16`，与 `package.json`、`package-lock.json`、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json` 四处保持一致；战斗快照 Schema `4.0.0`，宿主滚动缓冲 Schema `4`，角色与共享仓库存储库 `PerpetualDuskChronicleDB_v41` / Schema `4.1.0`）。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
+> 当前仓库处于 **V4.5 资产安全与定向重构** Web 候选封版状态（应用版本 `4.5.0`，与 `package.json`、`package-lock.json`、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json` 四处保持一致；战斗快照 Schema `4.0.0`，宿主滚动缓冲 Schema `4`，角色与共享仓库存储库 `PerpetualDuskChronicleDB_v41` / Schema `4.1.0`）。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
 >
 > **Beta 存档边界**：本版全面保障**同版本**读写、跨库原子提交、中断恢复、幂等重试、单活标签页写保护与普通/专家域隔离；不提供旧历史格式（如 `OldSave A～H` 或旧版前缀）自动迁移或双写垫片，无法识别或损坏的数据按只读/拒绝处理，绝不静默当成新档覆盖。
 >

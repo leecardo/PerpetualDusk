@@ -78,7 +78,7 @@ async function verifyArtifactSmoke(url, label) {
     const tab1 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
     await tab1.waitFor(READY_EXPR, 20000);
     const versionText = await tab1.evalJs('String(window.APP_RELEASE_VERSION || document.body.textContent || "")');
-    assert.ok(versionText.includes('4.4.0.16'), `${label}: expected version 4.4.0.16 in runtime/DOM`);
+    assert.ok(versionText.includes('4.5.0'), `${label}: expected version 4.5.0 in runtime/DOM`);
     const heroName = `封版冒烟_${label}`;
     await createHeroViaUi(tab1, heroName, '4A');
     const before = await tab1.evalJs(`(async () => {

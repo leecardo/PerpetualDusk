@@ -1,4 +1,4 @@
-## [4.4.0.16] - 2026-12-24
+## [4.5.0] - 2026-12-24
 
 ### Added & Fixed (V4.5 资产安全与定向重构验收封版：M01～M04)
 
@@ -11,6 +11,8 @@
 - **身份切换、城镇重置与写入权/时钟收口（`SWITCH-01` / `EXPERT-01` / `RESPEC-01` / `CLOCK-01` / `CLOCK-02` / `OWNER-01`，M02-02～M03-02）**：
   - 修复切至已有角色后 `buildPreparedTxV42` 回退活动槽、城镇重置忽略 `writeEnvelopeCas` 拒写提前改内存、`StageBridge.renderLoop` 隐藏态仍推进帧与切回泄漏 5 帧幽灵追帧、`bindStage8Events` 重复绑定 `visibilitychange`，以及换角未对齐窗口下跨槽满仓返营/入库/离线越权操作。
 - **V4.5 自动化与真实浏览器封版门禁**：新增 9 套确定性套件（`scripts/v45/test_v45_01..09`，共 97 套确定性 core 门禁）及真实 Chromium 封版专项 `scripts/v45/verify_v45_m04_browser_release.mjs`（纳入 `verify:release` Stage D，覆盖标准/单文件双产物冒烟、同源双标签接管与失效页拒写、360×800 与 390×844 窄屏战败补抗/镶嵌/返回重战/追猎取消/批量整理）。
+
+## [4.4.0.16] - 2026-12-24
 
 ### Changed & Fixed (V4.4 UI Review Wave 1 Bug Closure & Wave 2 Cross-Page Loop Upgrades)
 - **Wave 1 核心交互逻辑修复（UI-01 ~ UI-09 & UI-11）**：
