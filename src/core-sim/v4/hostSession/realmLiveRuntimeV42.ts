@@ -22,10 +22,10 @@ import { reaperMechanicsV42 } from './realmEncounterWavesV42.js';
 
 let cr: any;
 let busy = false;
-let blocked = false;
+const blockedScopes = new Set<string>();
 let restoredScope = '';
 export function bindRealmLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
-export function realmRuntimeBusyV42(): boolean { return busy || blocked; }
+export function realmRuntimeBusyV42(): boolean { return busy || blockedScopes.has(realmScopeV42()); }
 function rewardSpaceWarning(reward: FrozenRealmRewardV42): string {
   const s = getRegisteredV41SessionForHostV4()!.getSession();
   const needed = realmRewardSpaceNeededV42(s, reward);
@@ -37,6 +37,10 @@ export function realmNavigationBlockedV42(notifyToast = false): boolean {
   const e = liveRealmStateV42().encounter;
   const locked = Boolean(e || realmRuntimeBusyV42() || Stage7Runtime.activeSpecialEncounter);
   if (locked && notifyToast) {
+    if (!e && blockedScopes.has(realmScopeV42())) {
+      showToast('当前角色结算未完成，请刷新页面恢复存档后再出发。', 'warn');
+      return true;
+    }
     const message = e?.phase === 'settling' && e.frozenReward
       ? rewardSpaceWarning(e.frozenReward) || '秘境奖励待结算，请恢复战斗或在工坊 → 终局圣坛中续领。'
       : '正在挑战终局特殊秘境，请先完成或撤离当前秘境。';
@@ -79,7 +83,7 @@ export function liveRealmQuoteV42(realmKind: EndgameRealmKindV42, requestedPayme
     ledger: normalizePandemoniumLedgerV42(cr?.getActiveRealmObj?.()?.pandemonium),
     hasActiveLease: Boolean(realmScopeV42()) && (!getShellLeaseHooksV4() || Boolean(getShellLeaseHooksV4()?.isActiveForNewWork?.())),
     isHeroDead: Boolean(slot?.isFallenHardcore || Game.combat?.hero?.hp <= 0),
-    hasActiveSpecialEncounter: hasLiveRealmV42(), hasPendingSettlement: busy || blocked || Boolean(pending) || hasPendingOnlineWaveSettlementsV42(),
+    hasActiveSpecialEncounter: hasLiveRealmV42(), hasPendingSettlement: realmRuntimeBusyV42() || Boolean(pending) || hasPendingOnlineWaveSettlementsV42(),
     atSafeWaveBoundary: (slot?.battleTrackMode !== 'waypoint' && cr?.getCurrentDagNode?.()?.depth === 0) ||
       Boolean(Game.combat?.enemies?.length && Game.combat.enemies.every((e: any) => e.hp <= 0)) });
 }
@@ -89,7 +93,7 @@ export function liveKeyQuotesV42() {
     difficulty: cr?.getActiveSlot?.()?.difficulty, wallet: s?.wallet ?? { arcaneDust: 0 },
     ledger: normalizePandemoniumLedgerV42(cr?.getActiveRealmObj?.()?.pandemonium),
     hasActiveLease: Boolean(realmScopeV42()) && (!getShellLeaseHooksV4() || Boolean(getShellLeaseHooksV4()?.isActiveForNewWork?.())),
-    hasPendingTransaction: busy || blocked || hasLiveRealmV42() || Boolean(s?.offlinePlan && s.offlinePlan.done < s.offlinePlan.batches), isHeroDead: Boolean(cr?.getActiveSlot?.()?.isFallenHardcore) }));
+    hasPendingTransaction: realmRuntimeBusyV42() || hasLiveRealmV42() || Boolean(s?.offlinePlan && s.offlinePlan.done < s.offlinePlan.batches), isHeroDead: Boolean(cr?.getActiveSlot?.()?.isFallenHardcore) }));
 }
 export function liveSunderChoicesV42() {
   const s = getRegisteredV41SessionForHostV4()?.getSession();
@@ -132,6 +136,7 @@ export async function runLiveRealmOperationV42(work: (ctx: EconomyTxBaseContextV
   runId: string, sequence = 0): Promise<boolean> {
   if (busy) return false;
   const ctx = liveEconomyContextV42(runId, sequence);
+  const scope = realmScopeV42();
   busy = true;
   let success = false;
   try {
@@ -147,10 +152,10 @@ export async function runLiveRealmOperationV42(work: (ctx: EconomyTxBaseContextV
       }
       if (!ctx.valid()) throw new Error('LEASE_REVOKED_BEFORE_PUBLISH');
       await publishRealmV42(result.state ?? liveRealmStateV42(), ctx.valid);
-      blocked = false;
+      blockedScopes.delete(scope);
       success = true;
     });
-    if (!completed) blocked = true;
+    if (!completed) blockedScopes.add(scope);
     return success;
   } finally { busy = false; }
 }
@@ -188,13 +193,13 @@ export function abandonLiveRealmV42(runId: string, outcome: 'abandon' | 'defeat'
 export function prepareLiveRealmTickV42(): boolean {
   const e = liveRealmStateV42().encounter;
   if (!e) {
-    if (busy || blocked) return false;
+    if (realmRuntimeBusyV42()) return false;
     const quote = liveRealmQuoteV42('world_dclone');
     if (!quote.eligible) return true;
     void openLiveRealmV42(quote, `world-event:${realmScopeV42()}:${getRegisteredV41SessionForHostV4()!.getSession().rev}`);
     return false;
   }
-  if (busy || blocked) return false;
+  if (realmRuntimeBusyV42()) return false;
   if (restoredScope !== `${realmScopeV42()}:${e.runId}`) restoreLiveRealmV42();
   if (e.phase === 'settling') {
     const hooks = getShellLeaseHooksV4();
