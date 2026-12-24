@@ -209,11 +209,14 @@ export function buildPreparedTxV42(params: {
   readonly mutateRealm?: (realmObj: RollingBufferBundle['realms'][string]) => void;
 }): PreparedEconomyCrossStoreTxV42 {
   const { cr, snap, nextLedger, nextWallet } = params;
+  const activeSlotId = cr.activeSlotId && snap.oldBundle.slots.some((s: any) => s?.slotId === cr.activeSlotId)
+    ? cr.activeSlotId
+    : snap.oldBundle.activeSlotId;
   const cloned = JSON.parse(JSON.stringify({
     slots: snap.oldBundle.slots,
     realms: snap.oldBundle.realms,
     itemsLedger: snap.oldBundle.itemsLedger,
-    activeSlotId: snap.oldBundle.activeSlotId,
+    activeSlotId,
   }));
   cloned.realms[snap.realmKey] ??= {};
   cloned.realms[snap.realmKey].pandemonium = {

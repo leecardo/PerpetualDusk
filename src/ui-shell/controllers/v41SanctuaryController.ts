@@ -703,6 +703,8 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
     projectV41LoadoutToHostGameV4(nextLive);
     await syncV41HeroProgressionFromHostSlotV4(sl);
     if (isStaleSwitch()) return;
+    await ChronicleRuntime.flushToIdb?.(true);
+    if (isStaleSwitch()) return;
     SanctuaryBuildAndCodex?.resetSlotBreakpointBaseline?.(sl);
     refreshAllV41Dom();
   } finally {

@@ -1,6 +1,6 @@
 # V4.5 开发路线图：资产安全与定向重构
 
-基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)；**下一步 M02-02 身份与存储。**
+基线 `9eee2b6`（`4.4.0.16`）。范围、A01～A06、八条流程及缺陷定级见 [README](./README.md)。以下编号是可单独验收的工作包，不是已发布的版本号。已完成接收快照、[M01-01 测试接入和 M01-02 存档边界](#执行记录)、[M01-03 写入与依赖图](./WRITE-MAP.md)、[M01-04 基线复验](#m01-04-基线复验)、[M02-01 在线结算故障矩阵](#在线结算修复与矩阵复验)、[M02-02 身份与存储](#m02-02-身份与存储验收)；**下一步 M02-03 战斗与时钟。**
 
 ## M01 · 建立验证基线
 
@@ -101,6 +101,9 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | M02-01 专项复验 | 同上 | F1～F5、fast | 通过，新增 1 套；卫生 415 文件 0 违规 | core |
 | M02-01 core 首跑 | 同上 | 核心门禁、救护单跑 | 救护 VM 缺 structuredClone，232/235；换存档复制后 233/235，百波与回购依赖旧分写；双库初次建档因 branchChoice=null 被拒 | 测试建档用合法 none，保留扣费、升级、逐波水位和唯一发布断言 |
 | M02-01 验收 | `5788b84` + 矩阵 | fast、core | fast 5 套及类型检查通过；core 91/91，339.26 秒，4 workers，摘要零变化；含百波和回购 | M02-02，未跑 release 或真实 Chromium |
+| M02-02 真机强杀排查 | `20a7346` + 工作区 | `test:v41-browser-lease -- --json`、独立诊断 | 确认重开获取 `ACTIVE` 后 `restartLoopTimer` 自动续领持有单飞锁，手动领取按 `in_flight` 拒绝属正常互斥；补 `verifyCrashRecoverySettlement` 校验唯一结算者与排干后幂等 | 补齐冲突写/共享仓/UID/回执测试 |
+| M02-02 专项首跑 | 同上 + V45-04 | `node scripts/v45/test_v45_04_identity_and_storage.mjs` | 复现 `SWITCH-01`（切至已有角色 B 未落盘活动槽，材料跨库提交将 `cr.activeSlotId` 回写为旧角色 A）；并确认回执篡改/缺失按 `CROSS_STORE_RECOVERY_FAILED` fail-closed | 修复 `SWITCH-01` 并复验 |
+| M02-02 验收 | `20a7346` + 工作区 | V45-04、双构建、`test:v41-browser-lease -- --json`、fast、core | V45-04、TL-01～14、V43-13/18/21 通过；双构建及 `Chrome/148.0.7778.0` 租约套全绿（含强杀、390px、单文件）；fast 47.80 秒通过；core 92/92，351.57 秒，4 workers，类型检查通过，摘要零变化；卫生 416 文件 0 违规 | M02-03；未跑完整 release、Firefox/WebKit 或 Tauri |
 
 ### M01-01 清单核对
 
@@ -175,3 +178,18 @@ F1～F5 后按下表补齐 [流程矩阵](./README.md)；每条流程分别登�
 | F5 | 宿主未恢复、映射不唯一均无回执、不发奖，恢复 S0；恢复读取或还原唯一映射后重新清波 `962eb23f`、`581d43fe` committed，各等于 S1。 |
 
 边界：派发级模拟 IDB 与租约，不等于真实强杀、多页或 UI 清仓。WAVE-03 的换 ID 自愈仍可留 pending；F3 验证的是发布响应丢失后回执可读，未覆盖发布与回执读取同时失联。
+
+### M02-02 身份与存储验收
+
+在 `20a7346` 基础上补齐真机强杀恢复单飞校验（[verify_v41_browser_tab_lease.mjs](../../scripts/v41/verify_v41_browser_tab_lease.mjs#L209)）与隔离确定性套（[test_v45_04_identity_and_storage.mjs](../../scripts/v45/test_v45_04_identity_and_storage.mjs)），并修复实测复现的 `SWITCH-01` 切角活动槽回退缺陷。每次故障后均销毁旧适配器连续冷读两次，且同时核对底层原始 IDB 键值与合并视图。
+
+| 流程 | 正常 | 异常 | 恢复 |
+| --- | --- | --- | --- |
+| 01 启动与换角 | [TL-01/07](../../scripts/v41/test_v41_tab_lease_preemption.mjs)、[Chromium 148](../../scripts/v41/verify_v41_browser_tab_lease.mjs)（`multiTab`、`mobile390` 390×844 无横滚、`file://` 单文件 `full` 租约建角读写导入）、[V45-04](../../scripts/v45/test_v45_04_identity_and_storage.mjs) 启动建角切角两次冷读一致。 | TL-03 失租/待命拒写、TL-08 竞态去重；Chromium 次页 `STANDBY` 未初始化、BFCache 竞争驱逐回 `STANDBY` 且零时钟；V45-04 CAS `STALE_REV`、失租 `LEASE_CONTENTION` 与宿主拒写、跨库 `hostRevision`/`expectedHash` 冲突、换角旧请求延迟返回不覆盖新角、删建同槽 `createdLogicalMs` 不匹配拒写；[V43-13](../../scripts/v43/test_v43_13_playtest_toast_campfire_8a.mjs) 陈旧切角丢弃。 | Chromium 接管后原页 `SUSPENDED` 新页 `ACTIVE` 账本一致；BFCache 单人 `persisted=true` 恢复；`Page.crash` 强杀重开自动释锁，`restartLoopTimer` 自动续领单飞排干剩余 3 波（并发手动领按 `in_flight` 拒绝，最终 `claimWatermark` +3、`waves=6`、`done=1`、`remainingSec=0`、`failure=null`，二次手动领返回 `nothing_to_claim`）；V45-04 换主与切角后两次冷读仅有效持有者落盘且 `activeSlotId` 保持新角。 |
+| 03 存档与仓库 | [V45-04](../../scripts/v45/test_v45_04_identity_and_storage.mjs) 普通域两角共享 `vault43:local_pioneer:normal:shared`，专家域隔离于 `vault43:local_pioneer:expert:shared`，槽位原记录仅存 `vaultSha256` 指针不内联 `stash`；甲存乙取、冷重开各自掉落并回存，原始记录与合并视图核对 6 件装备全局 UID 唯一、零重叠、`itemSequence` 单调不降；[V43-18](../../scripts/v43/test_v43_18_performance_vault_and_preempt.mjs)、[V43-21](../../scripts/v43/test_v43_21_item_conservation_regression.mjs) 通过。 | V45-04 槽位主 Bank 篡改与共享域仓主 Bank 篡改（`VAULT_ITEMS_HASH_TAMPERED`）均转 `READONLY_RECOVERY` 且 CAS `READONLY_RECOVERY_BLOCKED` 不清仓；跨库发布失败后回执篡改或缺失时 `resolveHostV42` 拒识且 `tryRestoreRollingBuffersV4` 按 `CROSS_STORE_RECOVERY_FAILED` fail-closed；同 `transactionId` 异载荷报 `事务 ID 载荷冲突`；[V45-02](../../scripts/v45/test_v45_02_save_boundary.mjs)、[V42-13](../../scripts/v42/test_v42_13_bundle_archive.mjs) 通过。 | V45-04 槽位损坏与域仓损坏经 `restoreVerifiedBackup` 分别从有效备份 Bank 恢复，两次冷读装备与 UID 一致；跨库 `pending` 暂存忽略并回退 S0，回执可读后合法提交推进至 S1 且两次冷读一致；[V42-13](../../scripts/v42/test_v42_13_bundle_archive.mjs) 整档导入中断仅 `committed` 回执可见。 |
+
+**缺陷登记**：
+
+- SWITCH-01｜`20a7346`｜已关闭｜P1 状态不同步｜[buildPreparedTxV42](../../src/core-sim/v4/hostSession/materialCrossStoreTxV42.ts#L207) 与 [switchOrSyncActiveHostSlotToV41](../../src/ui-shell/controllers/v41SanctuaryController.ts#L694)｜切到已有角色 B 时宿主盘面未更新 `activeSlotId`，随后 B 执行材料跨库事务复制旧盘面 `activeSlotId` 并在 `syncHostHandleFromBundleV42` 中将 `cr.activeSlotId` 回写为旧角色 A｜预期切角并提交后内存与盘面均保持角色 B，实测回退为 `slot_sc_1`｜V45-04、TL-01～14、fast、core 92/92、`Chrome/148.0.7778.0` 租约套｜M02-02 执行者｜`buildPreparedTxV42` 保留已在 `slots` 内的当前 `cr.activeSlotId`，`switchOrSyncActiveHostSlotToV41` 切角末落盘 `flushToIdb(true)`；回退可逆序撤销上述两处改动。
+
+边界：本步覆盖隔离模拟 IDB（原始存储键与合并视图双核对）及桌面/390×844/`file://` 单文件 `Chrome/148.0.7778.0` 真机；尚未执行完整 `verify:release`，Firefox/WebKit、手机真机与 Tauri 宿主未验证。
