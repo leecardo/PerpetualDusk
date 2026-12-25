@@ -9,9 +9,9 @@
   ],
   "releaseAuditorIsolatedFromProdBundle": true,
   "blockersCount": 0,
-  "v4FilesAudited": 424,
+  "v4FilesAudited": 457,
   "hygieneViolations": 0,
-  "totalSrcFilesClean": 357,
+  "totalSrcFilesClean": 378,
   "mappedStageCues": 15,
   "ablationCases": [
     {
@@ -80,9 +80,9 @@
       "baselineLabel": "6B+2B (铁靴 K 基础凤凰踢终结)",
       "ablatedMechanismZh": "卸除重铁靴底材基数 (equippedBootPhys: 145 -> 15，武器基数不变)",
       "metricName": "totalFinisherDamage750F",
-      "baselineValue": 26608.2,
-      "ablatedValue": 12333.5,
-      "deltaRatio": 0.536,
+      "baselineValue": 26407.3,
+      "ablatedValue": 12418.6,
+      "deltaRatio": 0.53,
       "expectedHypothesisZh": "五基础严格隔离下，削减铁靴 K 基数显著降低凤凰踢终结输出且不被主手武器基数掩盖",
       "passed": true
     },
@@ -113,8 +113,8 @@
   ],
   "performance": {
     "frames8h": 720000,
-    "elapsed8hSec": 3.539,
-    "singleCoreFps": 203470
+    "elapsed8hSec": 1.582,
+    "singleCoreFps": 455058
   },
   "extremeConcurrencySoak": {
     "framesSimulated": 2500,

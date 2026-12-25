@@ -57,6 +57,13 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
     speedZh: '施法速度',
     noteZh: '直伤、每秒剧毒与尸爆均吃精力法术增伤与凋零乘区；副修碎星投枪可走毒转物理弹片。',
   },
+  '2C': {
+    masteryId: '2C',
+    attrZh: '精力（法术增伤 + 法力池）',
+    carrierZh: '法术底伤 + 独立厄咒/剧毒底值',
+    speedZh: '施法速度（咒域加快异常跳伤流速）',
+    noteZh: '无尸无召纯咒术，破抗/衰弱/苦痛三烙印独立充能泄放，主堆精力、施法速度、诅咒效力与异常幅度。',
+  },
   '3A': {
     masteryId: '3A',
     attrZh: '精力（法术增伤）',
@@ -106,6 +113,13 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
     speedZh: '攻击速度（盾牌本地 + 全局）',
     noteZh: '完全读取盾牌重击底伤（主手武器仅作属性挂件）；护甲在934/819内放大裁决与盾反并提高觉醒护盾。',
   },
+  '5C': {
+    masteryId: '5C',
+    attrZh: '精力（法术增伤）+ 体力/抗性溢出',
+    carrierZh: '固定法术底伤 + 光环火电脉冲',
+    speedZh: '施法速度（惩戒光环每20帧/左系15帧脉冲）',
+    noteZh: '全部技能固定为法术载体；魔力保留按18%战术余量保底永不卡手，觉醒可将四抗溢出值转为最高+24%神圣总伤。',
+  },
   '6A': {
     masteryId: '6A',
     attrZh: '精力（法术增伤）',
@@ -119,6 +133,13 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
     carrierZh: '起手爪武器 / 主攻独立战靴底伤',
     speedZh: '攻击速度（踢击读战靴本地 + 全局）',
     noteZh: '主攻凤凰踢击读取战靴底材踢击伤害而非主手武器，优先升级高阶战靴底材并主加敏捷。',
+  },
+  '6C': {
+    masteryId: '6C',
+    attrZh: '敏捷（双爪/匕首增伤）+ 闪避/招架',
+    carrierZh: '主副手兵刃底伤 + 毒血双异常催化',
+    speedZh: '攻击速度（双爪/双匕起手额外 -1帧）',
+    noteZh: '暗影分身复刻英雄直伤（不吃召唤物增伤，不重复挂DoT），暗影消解将闪避+招架折算为DoT减免、物免与四抗。',
   },
   '7A': {
     masteryId: '7A',
@@ -200,12 +221,12 @@ function renderPanelAttributesAnd18RefHtmlV43(): string {
   });
 
   return `<div class="p-3 rounded-lg bg-[#15110d] border border-amber-700/60 space-y-2">
-    <div class="font-bold text-amber-200 text-sm">一、人物四维属性如何影响伤害与生存？（含 18 专精速查）</div>
+    <div class="font-bold text-amber-200 text-sm">一、人物四维属性如何影响伤害与生存？（含 21 专精速查）</div>
     <p><strong>永久四维 = 底值 10 + 手动投入 + 已生效装备/圣物固定属性。</strong>装备穿戴门槛只认「除该件自身以外」的永久属性（不能靠装备自带力量满足自身穿戴要求，旧版 156 力阈值觉醒已取消）。当动作命中对应标签时，属性经过分段软曲线折算后按 <strong>每有效点 +0.4%</strong> 进入通用加法增伤池；若同一动作同时带多个标签，<strong>只按单一有效属性计入一次，绝不双倍叠加</strong>。</p>
     ${renderSimpleTableV43(['属性名称', '增伤生效的技能标签', '生存 / 穿戴与常见误区说明'], attrMapRows)}
     ${renderSimpleTableV43(['对应属性区间', '边际折算效率', '每点实际加法增伤', '阶段累计总增伤'], softRows)}
     <details data-detail-key="bp:18-mastery-ref" class="pt-1">
-      <summary class="cursor-pointer font-bold text-sky-200">展开查看：全 18 专精「主加属性 · 伤害载体 · 动作速度」完整速查表</summary>
+      <summary class="cursor-pointer font-bold text-sky-200">展开查看：全 21 专精「主加属性 · 伤害载体 · 动作速度」完整速查表</summary>
       <div class="mt-1.5">${renderSimpleTableV43(['专精路线', '主加属性', '动作伤害载体', '动作速度来源', '配装与加点核心提示'], masteryRows)}</div>
     </details>
   </div>`;
@@ -407,8 +428,16 @@ export function buildCodexCombatAndMasterySearchEntriesV43(sunderCostZh: string)
       summaryText: `敌人抗性达到100%时免疫对应伤害。可通过副专精阶段3转伤切换伤害类型，或在圣物匣放入破免契石（占2格，最多2枚异系）将敌人抗性锁至95%，破免后抗性穿透按五分之一（20%）生效。${sunderCostZh}`,
     },
     {
-      title: '装备词缀阶级 T5 到 T1 与 ★T0 太古是如何划分的？（98词缀族）',
-      summaryText: '全游戏98个随机词缀族统一按暗黑直觉分级：T5（最低入门阶）→ T4 → T3 → T2 → T1（常规锻造最高阶）→ ★T0太古（仅苦痛难度或WT3死神圣坛自然掉落，数值锁定为T1满值的1.20倍）。开启黄装自动分解时，系统仅自动保护高阶4词极品（≥3条T1，或≥2条T1且全词T2+）、+技能与★T0装备。',
+      title: '装备词缀阶级 T5 到 T1 与 ★T0 太古是如何划分的？（109词缀族与咒印直铸）',
+      summaryText: '全游戏109个随机词缀族统一按暗黑直觉分级：T5（最低入门阶）→ T4 → T3 → T2 → T1（常规锻造最高阶）→ ★T0太古（仅折磨难度或死神圣坛自然掉落，数值锁定为T1满值的1.20倍）。祭坛咒印直铸支持消耗渊瘴凝粹或冥河咒印在空词位按55/35/10权重直接抽取合法的T3至T5词缀。',
+    },
+    {
+      title: '跨波四类叠层异常（剧毒/流血/灼烧/霜蚀）与熔火余烬如何应对？',
+      summaryText: '噩梦与地狱难度下，剧毒、流血、灼烧、霜蚀支持跨波半衰保留与多层叠加；火焰强化精英阵亡后会产生25帧（1.0秒）倒计时熔火余烬预警环并延迟引爆。可通过提高对应元素抗性上限、持续异常减免、异常持续缩短、佩挂辟邪小护符、制作净疫符文之语或在祭坛使用防御池咒印直铸定向反制。',
+    },
+    {
+      title: '厄咒巫仪、圣歌光环与暗影诡道三大新流派核心机制是什么？',
+      summaryText: '死灵法师厄咒巫仪为无尸无召纯咒术，依靠破抗、衰弱、苦痛三枚厄咒烙印充能引爆并压制首领伤害；圣辉骑士圣歌光环全部技能固定为法术载体，魔力保留始终留出18%战术余量且觉醒将溢出抗性转为神圣总伤；暮影刺客暗影诡道召唤复刻英雄直伤的暗影分身（不吃召唤物词缀，不重复挂异常），并通过暗影消解将闪避与招架折算为异常减免、物免与四抗。',
     },
   ];
 }

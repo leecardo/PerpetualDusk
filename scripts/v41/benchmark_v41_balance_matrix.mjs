@@ -149,8 +149,8 @@ function evaluateBounds(scenarios, tierSummaries, extended) {
     violations.push('双职/精研验收卡缺失');
   }
   const m300 = extended.dualAndExpertise.full300Matrix;
-  if (!m300 || m300.passedCount !== 300 || m300.zeroTriggerCount > 0 || m300.zeroGainCount > 0 || m300.dpsInvertedCount > 0) {
-    violations.push(`无作弊 300 卡全矩阵未全绿: passed=${m300?.passedCount ?? 0}/300`);
+  if (!m300 || m300.totalCards !== 405 || m300.passedCount !== 405 || m300.zeroTriggerCount > 0 || m300.zeroGainCount > 0 || m300.dpsInvertedCount > 0) {
+    violations.push(`无作弊 405 卡全矩阵未全绿: passed=${m300?.passedCount ?? 0}/${m300?.totalCards ?? 405}`);
   }
   if (!extended.liveVsOffline.withinSampleRates) {
     violations.push('离线产出效率高于在线，存在套利风险');

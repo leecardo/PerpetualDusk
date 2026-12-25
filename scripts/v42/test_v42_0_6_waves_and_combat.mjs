@@ -136,11 +136,11 @@ function verifyM14KeywardensThroneAndAndariel(api, streams) {
   assert.equal(priest.isBoss, true);
   assert.equal(priest.namedMiCatalogId, 'v41_mi_5A_cantor_scepter');
 
-  // Throne of Destruction: no fabricated MI targets, xpMult = 1.55
+  // Throne of Destruction: hosts V4.6 6C MI target v46_mi_6C_succubus_talon, xpMult = 1.55
   const throneFinal = api.spawnWaypointWaveV42({ waypointId: 'wp_a5_worldstone', difficulty: 'hell', tormentTier: 3, heroLevel: 90, waveNumber: 5, streams });
   assert.equal(throneFinal.waypointXpMult, 1.55);
-  assert.equal(throneFinal.waveMeta.lootContextV42.namedMiCatalogIds, undefined);
-  assert.ok(throneFinal.uiEnemies.every((u) => !u.isNamedMiElite));
+  assert.deepEqual(throneFinal.waveMeta.lootContextV42.namedMiCatalogIds, ['v46_mi_6C_succubus_talon']);
+  assert.ok(throneFinal.uiEnemies.some((u) => u.isNamedMiElite && u.namedMiCatalogId === 'v46_mi_6C_succubus_talon'));
 
   // Andariel fire weakness -50%
   const andyFinal = api.spawnWaypointWaveV42({ waypointId: 'wp_a1_andariel', difficulty: 'hell', tormentTier: 0, heroLevel: 85, waveNumber: 5, streams });
@@ -312,11 +312,13 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   assert.ok(c2.enemyStatusV42.curses.lower_resist > 0, 'lower_resist curse applied');
   assert.ok(c2.enemyStatusV42.dots.poison.remainingFrames > 0, 'poison DoT applied');
 
-  // Poison heal efficiency (-35%) on belt potion
+  // Poison heal efficiency (-7% per stack in V4.6 Nightmare/Hell stacked mode, -35% at 5 stacks) on belt potion
   c2.hero.hp = 400;
   c2.tick = 2;
   assert.equal(api.useBeltPotionV4(c2, 'hero', 'heal', false).ok, true);
-  assert.equal(c2.hero.hp, 400 + Math.round(1000 * 0.45 * 0.65), 'poison must cut potion healing by 35%');
+  const pStacksC2 = (c2.enemyStatusV42.dotStacksV46 ?? []).filter(s => s.kind === 'poison' && s.remainingFrames > 0).length;
+  assert.equal(pStacksC2, 1);
+  assert.equal(c2.hero.hp, 400 + Math.round(1000 * 0.45 * (1 - 0.07 * pStacksC2)), '1-stack V4.6 poison must cut potion healing by 7%');
 
   // Monster WT3 regen (2.8%/s) halved ONCE under poison or poison+bleed
   soulPoisoner.hp = 500;

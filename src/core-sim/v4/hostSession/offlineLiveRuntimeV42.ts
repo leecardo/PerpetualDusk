@@ -13,6 +13,7 @@ import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from './v4
 
 let cr: any;
 let preparing: Promise<void> | null = null;
+let wakePreparingNow: (() => void) | null = null;
 let resuming: Promise<void> | null = null;
 let away = false;
 let lastAutoKickMs = 0;
@@ -29,11 +30,11 @@ export function offlineRuntimeBlockedV42(): boolean {
   return true;
 }
 export function kickPendingOfflineIfIdleV43(nowMs: number): void {
-  if (away || preparing || resuming || isOfflineClaimInFlightV4() || Game.paused) return;
+  if (preparing || resuming || isOfflineClaimInFlightV4() || Game.paused) return;
   if (!Number.isSafeInteger(nowMs) || nowMs - lastAutoKickMs < 900) return;
   const sess = getRegisteredV41SessionForHostV4()?.getSession();
   const p = sess?.offlinePlan;
-  if (!p?.snapshotV42 || p.done >= p.batches) return;
+  if (!away && (!p?.snapshotV42 || p.done >= p.batches)) return;
   lastAutoKickMs = nowMs;
   void resumeLiveOfflineV42(nowMs);
 }
@@ -93,7 +94,24 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
   const batchId = `departure:${scope}:${nowMs}`;
   const ctx = liveEconomyContextV42(batchId);
   const input = currentInputV42();
+  const mercenary = liveMercenaryIdentityV42();
+  const lootFilter = readActiveLootFilterV41();
   preparing = (async () => {
+    // Yield a cancellable macrotask so same-tick Chrome page-lifecycle freeze suspends before
+    // opening an IDB cross-store transaction, while foreground resume wakes immediately without
+    // waiting on Chrome's aligned background DOMTimer throttling bucket.
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (wakePreparingNow === finish) wakePreparingNow = null;
+        clearTimeout(tid);
+        resolve();
+      };
+      wakePreparingNow = finish;
+      const tid = setTimeout(finish, 40);
+    });
     await enqueueTrackedSettlementV4('offline_departure', async () => {
       if (!ctx.valid()) return;
       const live = getRegisteredV41SessionForHostV4();
@@ -101,7 +119,7 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
       const old = live.getSession().offlinePlan;
       if (old && old.done < old.batches) return;
       try {
-        await commitOfflinePlanV42(ctx, input, { seconds: 0, departureAtMs: nowMs, mercenary: liveMercenaryIdentityV42(), lootFilter: readActiveLootFilterV41() });
+        await commitOfflinePlanV42(ctx, input, { seconds: 0, departureAtMs: nowMs, mercenary, lootFilter });
         if (!ctx.valid()) return;
         await live.reloadFromGateway();
       } catch (error) {
@@ -109,10 +127,11 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
         throw error;
       }
     });
-  })().finally(() => { preparing = null; });
+  })().finally(() => { preparing = null; wakePreparingNow = null; });
   return preparing;
 }
 export function resumeLiveOfflineV42(nowMs: number): Promise<void> {
+  wakePreparingNow?.();
   if (resuming) return resuming;
   const p = getRegisteredV41SessionForHostV4()?.getSession().offlinePlan;
   if (!preparing && !away && (!p?.snapshotV42 || p.done >= p.batches)) return Promise.resolve();
@@ -120,6 +139,7 @@ export function resumeLiveOfflineV42(nowMs: number): Promise<void> {
   return resuming;
 }
 async function resumeOfflineV42(nowMs: number): Promise<void> {
+  wakePreparingNow?.();
   await preparing;
   away = false;
   if (!realmScopeV42() || !Number.isSafeInteger(nowMs)) return;

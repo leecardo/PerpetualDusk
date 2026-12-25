@@ -20,6 +20,7 @@ import {
   type WaveLootContextV42,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
+import { resolveV46SpecialMaterialsV46 } from './affixesThreatAndTriMasteryV46.js';
 import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import {
   ALL_144_ENDGAME_CATALOG_ITEMS_V41,
@@ -242,7 +243,7 @@ export function computeNormalizedMaterialWeightsV42(params: {
   const rawRune = 0.22 * posMult(bias?.runeMult);
   const rawRelic = hasRelic ? 0.05 * posMult(bias?.relicWeightMult) : 0;
   const rawRareJewel = alvl >= 24 ? 0.05 * posMult(bias?.jewelWeightMult) : 0;
-  const rawFacet = endgame && alvl >= 55 ? 0.02 * posMult(bias?.facetWeightMult) : 0;
+  const rawFacet = endgame && alvl >= 54 ? 0.02 * posMult(bias?.facetWeightMult) : 0;
   const rawGem = 0.66 * posMult(bias?.gemMult);
   const rawTotal = rawRune + rawRelic + rawRareJewel + rawFacet + rawGem;
   return {
@@ -375,7 +376,8 @@ export function resolveMaterialDropV42(params: {
     nextJewels = [...nextJewels, rolled.jewel];
   } else if (kindDraw.value < w.rune + w.relic + w.rareJewel + w.uniqueFacet) {
     primaryKind = 'uniqueFacet';
-    const def = ALL_18_UNIQUE_FACET_JEWELS_V41[Math.min(17, Math.floor(valDraw.value * 18))];
+    const fLen = ALL_18_UNIQUE_FACET_JEWELS_V41.length;
+    const def = ALL_18_UNIQUE_FACET_JEWELS_V41[Math.min(fLen - 1, Math.floor(valDraw.value * fLen))];
     nextJewels = [...nextJewels, instantiateUniqueFacetJewelV41(def.facetDefId, params.uid)];
   } else {
     const color = GEM_COLORS_V41[Math.floor(valDraw.value * GEM_COLORS_V41.length) % GEM_COLORS_V41.length];
@@ -421,6 +423,8 @@ export function resolveWaveCurrenciesV42(params: {
   readonly dustGain: number;
   readonly shardGain: number;
   readonly emberGain: number;
+  readonly miasmaGain: number;
+  readonly sigilGain: number;
   readonly nextRng: RngFourStreamsStateV4;
 } {
   const ctx = params.lootContextV42;
@@ -435,7 +439,8 @@ export function resolveWaveCurrenciesV42(params: {
       ctx.realmKind === 'wt3_pinnacle' && ctx.paymentKind === 'embers'
         ? 0
         : clampNonNegInt(ctx.guaranteedRealmReward?.bonusEmbers);
-    return { goldGain, dustGain, shardGain, emberGain: guaranteed, nextRng: rng };
+    const sp = resolveV46SpecialMaterialsV46({ difficulty: params.difficulty, lootContextV42: ctx, rngStreams: rng });
+    return { goldGain, dustGain, shardGain, emberGain: guaranteed, miasmaGain: sp.miasmaGain, sigilGain: sp.sigilGain, nextRng: sp.nextRng };
   }
   const fixedEmber = Math.max(clampNonNegInt(params.emberGain), clampNonNegInt(ctx.guaranteedRealmReward?.bonusEmbers));
   let randomEmber = 0;
@@ -446,7 +451,8 @@ export function resolveWaveCurrenciesV42(params: {
     rng = draw.streams;
     if (draw.value < chance) randomEmber = 1;
   }
-  return { goldGain, dustGain, shardGain, emberGain: fixedEmber + randomEmber, nextRng: rng };
+  const sp = resolveV46SpecialMaterialsV46({ difficulty: params.difficulty, lootContextV42: ctx, rngStreams: rng });
+  return { goldGain, dustGain, shardGain, emberGain: fixedEmber + randomEmber, miasmaGain: sp.miasmaGain, sigilGain: sp.sigilGain, nextRng: sp.nextRng };
 }
 
 export function applySettleWaveLootV42Tail(params: {
@@ -477,6 +483,8 @@ export function applySettleWaveLootV42Tail(params: {
   readonly dustGain: number;
   readonly shardGain: number;
   readonly emberGain: number;
+  readonly miasmaGain: number;
+  readonly sigilGain: number;
   readonly nextRng: RngFourStreamsStateV4;
   readonly nextItemSequence: number;
   readonly nextLootProgress: LootPityProgressV41;
@@ -538,7 +546,7 @@ export function applySettleWaveLootV42Tail(params: {
     lootContextV42: ctx, rngStreams: rng,
   });
   return {
-    extraItems, goldGain: cur.goldGain, dustGain: cur.dustGain, shardGain: cur.shardGain, emberGain: cur.emberGain,
+    extraItems, goldGain: cur.goldGain, dustGain: cur.dustGain, shardGain: cur.shardGain, emberGain: cur.emberGain, miasmaGain: cur.miasmaGain, sigilGain: cur.sigilGain,
     nextRng: cur.nextRng, nextItemSequence: seq, nextLootProgress: lootProgress, nextGrail: grail,
     nextRunes, nextGems, nextJewels, nextRelics,
   };

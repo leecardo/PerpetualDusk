@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 / V4.4 · Transactional Socket, Lossless Unsocket, 3->1 Gem Synthesis,
+ * PerpetualDusk V4.1 / V4.6 · Transactional Socket, Lossless Unsocket, 3->1 Gem Synthesis,
  * Starter Provision, Base Tier Upgrade & Relic Satchel Intents
  */
 
@@ -239,16 +239,23 @@ export function applyStarterProvisionIntentV41(
   if (cur.heroMeta.starterProvisionClaimed) return { errorCode: 'STARTER_ALREADY_CLAIMED' };
   const hasFormal = Boolean(catalog.getBaseById('v41_base_01_broadsword_norm'));
   const mastery = cur.build.primaryMasteryId;
-  const isCaster = ['1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A', '8C'].includes(mastery);
+  const isCaster = ['1A', '1B', '2A', '2B', '2C', '3A', '3B', '5A', '6A', '8A', '8C'].includes(mastery);
+  const shadowClawId = catalog.getBaseById('v41_base_33_shadow_claw_norm') ? 'v41_base_33_shadow_claw_norm' : 'v41_base_04_claw_norm';
   const formalWeapon = mastery === '7A' ? 'v41_base_09_bow_norm'
     : mastery === '7B' ? 'v41_base_13_javelin_norm'
+    : mastery === '6C' ? shadowClawId
     : mastery === '6B' ? 'v41_base_04_claw_norm'
-    : mastery === '5B' ? 'v41_base_03_scepter_norm'
+    : (mastery === '5B' || mastery === '5C') ? 'v41_base_03_scepter_norm'
     : mastery === '4C' ? 'v41_base_06_greatsword_norm'
     : isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm';
+  const extraOff =
+    mastery === '5B' || mastery === '5C' ? ['v41_base_19_shield_light_norm']
+    : mastery === '4A' ? ['v41_base_02_waraxe_norm']
+    : mastery === '6C' ? ['v41_base_04_claw_norm']
+    : mastery === '2C' && catalog.getBaseById('v41_base_31_hex_skull_norm') ? ['v41_base_31_hex_skull_norm']
+    : [];
   const baseIds = hasFormal
-    ? [formalWeapon, 'v41_base_26_body_armor_norm', 'v41_base_22_boot_light_norm',
-      ...(mastery === '5B' ? ['v41_base_19_shield_light_norm'] : mastery === '4A' ? ['v41_base_02_waraxe_norm'] : [])]
+    ? [formalWeapon, 'v41_base_26_body_armor_norm', 'v41_base_22_boot_light_norm', ...extraOff]
     : [isCaster ? 'm0_fix_wand_norm' : 'm0_fix_sword_norm', 'm0_fix_armor_starter', 'm0_fix_boots_iron'];
   if (cur.inventory.length + baseIds.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
   const baseSeq = safeItemSeqV43(cur);

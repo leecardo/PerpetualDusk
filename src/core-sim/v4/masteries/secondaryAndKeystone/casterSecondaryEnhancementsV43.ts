@@ -1,12 +1,11 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Caster Cross-Class Secondary Enhancements & Caster-to-Physical Synergies
- * Pure zero-DOM runtime module keeping all V4 core-sim files strictly below the 24 KB hygiene limit.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Caster Cross-Class Secondary Enhancements & Caster-to-Physical Synergies
+ * Pure zero-DOM runtime module keeping all V4 core-sim files strictly below the 400-line / 24 KB hygiene limit.
  */
 
 import {
   ELEMENT_INDEX_V4,
   V4_ELEMENTS,
-  type CharacterBuildSpecV4,
   type CombatEventV4,
   type ElementV4,
   type Vec6,
@@ -28,43 +27,26 @@ import {
 } from '../../runtime/persistentObjects.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
-import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
+import {
+  applyDualCasterPermStatFallbacksV43,
+  CASTER_PRIMARY_MASTERIES_V43,
+  evaluateSecondaryResonanceAndTransmuteV4,
+} from './secondaryResonanceAndTransmute.js';
+import { commitTriMasteryInheritedTacticV46 } from './triMasterySecondaryV46.js';
 
-export const CASTER_PRIMARY_MASTERIES_V43: ReadonlySet<string> = new Set([
-  '1A', '1B', '2A', '2B', '3A', '3B', '5A', '6A', '8A', '8C',
-]);
+export { applyDualCasterPermStatFallbacksV43, CASTER_PRIMARY_MASTERIES_V43 };
 
 export const CASTER_DIRECT_KEYSTONE_MASTERIES_V43: ReadonlySet<string> = new Set([
-  '1A', '1B', '2B', '3A', '3B', '5A', '8A',
+  '1A', '1B', '2B', '2C', '3A', '3B', '5A', '5C', '8A',
 ]);
 
 export const CASTER_T_SLOT_INHERITANCE_IDS_V43: ReadonlySet<string> = new Set([
   '1b_inh_bipolar',
   '2b_inh_toxin_extract',
+  '2c_inh_hex_transfer',
   '3b_inh_gravity',
+  '5c_inh_sanctuary_vow',
 ]);
-
-export function applyDualCasterPermStatFallbacksV43(
-  build: CharacterBuildSpecV4,
-  baseSnap: Record<string, number>,
-): Record<string, number> {
-  if (build.secondary.kind !== 'dual_class' || !CASTER_PRIMARY_MASTERIES_V43.has(build.primaryMasteryId)) {
-    return baseSnap;
-  }
-  const eneFallback = Math.round((baseSnap.perm_ene ?? 10) * 0.78);
-  const fcr = baseSnap.perm_fcr ?? 0;
-  const fcrIasFallback = Math.round(fcr * 0.75);
-  const casterMassFallback = Math.round(45 + build.level * 1.35 + fcr * 0.65);
-  const qPierceFallback = Math.min(6, Math.max(1, Math.floor(build.primaryPoints.Q / 6)));
-  return {
-    ...baseSnap,
-    perm_str: Math.max(baseSnap.perm_str ?? 10, eneFallback),
-    perm_dex: Math.max(baseSnap.perm_dex ?? 10, eneFallback),
-    perm_ias: Math.max(baseSnap.perm_ias ?? 0, fcrIasFallback),
-    perm_weapon_mass: Math.max(baseSnap.perm_weapon_mass ?? 20, casterMassFallback),
-    perm_pierce_count: Math.max(baseSnap.perm_pierce_count ?? 1, qPierceFallback),
-  };
-}
 
 export function resolveAdaptiveCasterEnchantSpellDeltaV43(
   world: SimBattleWorldV4,
@@ -127,6 +109,8 @@ export function commitCasterInheritedTacticV43(params: {
 }): boolean {
   const { w, id, baseDraft, events, hostMultiplier, slotBaseFrames, decorate } = params;
   if (!CASTER_T_SLOT_INHERITANCE_IDS_V43.has(id)) return false;
+  if (commitTriMasteryInheritedTacticV46(params)) return true;
+
   const { level, factor } = resolveCasterInheritanceFactor(w);
   const tMult = params.tacticalHardMult ?? computeReplacedTacticalSlotModifiersV44(w.build.primaryPoints.T).tacticalHardMult;
   const totalFrames = computeCastFramesV4(slotBaseFrames, w.hero.globalFcrPct ?? 0);

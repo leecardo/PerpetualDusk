@@ -1,3 +1,4 @@
+import { renderDefeatDotDiagnosticsHtmlV46 } from './v46ThreatAndAltarUi';
 /**
  * PerpetualDusk V4.4 (`v4.4.0.4` · V4.4-M04) · Battle Posture Efficiency Card,
  * Boss Immunity -> Satchel Sunder Diagnostic Bar, Normal vs Expert Defeat Loop UI,
@@ -32,6 +33,7 @@ import {
 } from './v41MainInventoryController';
 import {
   openAltarDefeatGemPrepV44,
+  openAltarW11DefensePrepV46,
   openAltarRunewordRecipeModeV44,
 } from './v41MainWorkshopController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
@@ -131,7 +133,7 @@ function renderNormalDefeatCollapsedBarHtmlV44(rep: DefeatPostMortemReportV44): 
     <div id="v44NormalDefeatCollapsedBar" data-v44-defeat-collapsed="1" class="px-3 py-2 bg-[#1B130F] border border-amber-600/70 text-xs flex flex-wrap items-center justify-between gap-2">
       <div class="text-[#E9D8B7]">
         <span class="font-bold text-amber-200">⚜ 最近一次战败：</span>
-        致命来源 <strong>${esc(rep.fatalKillerNameZh)}</strong>（${esc(rep.dominantElementZh)} ${rep.dominantSharePct.toFixed(0)}%）
+        致命来源 <strong>${esc(rep.fatalKillerNameZh)}</strong>（${esc(rep.dominantElementZh)} ${rep.dominantSharePct.toFixed(0)}%${rep.dotDiagnosticsV46.dotSharePct > 0 ? ` · 持续异常 ${rep.dotDiagnosticsV46.dotSharePct.toFixed(0)}%` : ''}）
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
         <button id="btnV44ExpandNormalDefeat" type="button" data-v44-defeat-act="expand_normal" class="min-h-[36px] px-2.5 py-1 ruin-btn text-xs text-amber-200 pd-touch-chip">展开复盘 ▾</button>
@@ -177,12 +179,16 @@ function renderNormalDefeatLoopCardHtmlV44(rep: DefeatPostMortemReportV44): stri
       </div>
       <div class="text-[#E9D8B7]">致命来源：<strong>${esc(rep.fatalKillerNameZh)}</strong>${esc(affTxt)}${esc(winAffTxt)} · ${esc(rep.shortfallPostMortemZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
+      ${renderDefeatDotDiagnosticsHtmlV46(rep)}
       <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-[#3B2C20]">
         <button type="button" data-v44-defeat-act="filter_inv_res" data-v44-res-el="${esc(rep.dominantElement)}" class="min-h-[38px] px-2.5 py-1 ruin-btn text-xs font-semibold text-emerald-200 pd-touch-target">
           🛡 去行囊筛${esc(rep.dominantElementZh)}抗装备
         </button>
         <button type="button" data-v44-defeat-act="goto_altar_gem" data-v44-res-el="${esc(rep.dominantElement)}" class="min-h-[38px] px-2.5 py-1 ruin-btn text-xs font-semibold text-sky-200 pd-touch-target">
           💎 去祭坛镶嵌${esc(rep.recommendedGemLabelZh)}
+        </button>
+        <button type="button" data-v44-defeat-act="goto_altar_w11_def" class="min-h-[38px] px-2.5 py-1 ruin-btn text-xs font-semibold text-amber-200 pd-touch-target">
+          🔮 去祭坛 W11 直铸辟邪防御
         </button>
         ${retryBtn}
       </div>
@@ -205,6 +211,7 @@ function renderExpertFallenRecapCardHtmlV44(rep: DefeatPostMortemReportV44): str
       <div class="text-[#F5D8D4]">致命强敌：<strong>${esc(rep.fatalKillerNameZh)}</strong>（致命词缀：${esc(affTxt)}）</div>${winAffHtml}
       <div class="text-amber-200 font-semibold">${esc(rep.shortfallPostMortemZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
+      ${renderDefeatDotDiagnosticsHtmlV46(rep)}
       <div class="pt-1.5 border-t border-[#5A2623] flex flex-wrap items-center justify-between gap-2">
         <span class="text-[11px] text-[#D8B4AE]">专家域同域公共仓库（Shared Stash）、符文宝石与圣杯进度已完整保留供新先驱继承。</span>
         <button id="btnV44ConfirmExpertArchiveToCampfire" type="button" data-v44-defeat-act="confirm_expert_archive" class="min-h-[38px] px-3.5 py-1.5 ruin-btn-ember text-xs font-bold">
@@ -533,6 +540,8 @@ export function bindV44BattleTelemetryAndDefeatEvents(): void {
     } else if (act === 'goto_altar_gem') {
       const el = (defBtn.getAttribute('data-v44-res-el') || getLastDefeatPostMortemHostV44(ChronicleRuntime)?.dominantElement || 'fire') as ElementV4;
       openAltarDefeatGemPrepV44(el);
+    } else if (act === 'goto_altar_w11_def') {
+      openAltarW11DefensePrepV46();
     } else if (act === 'retry_origin') {
       const rep = getLastDefeatPostMortemHostV44(ChronicleRuntime);
       if (!rep || rep.domain !== 'normal' || !rep.allowRetrySameNode || !rep.originRetryTarget) return;

@@ -49,7 +49,7 @@ try {
   }
   for (const section of ['gem', 'rune', 'facet']) {
     const rows = api.playerCatalog({ section });
-    assert.equal(rows.length, section === 'facet' ? 18 : 24);
+    assert.equal(rows.length, section === 'facet' ? 21 : 24);
     for (const { summaryText } of rows) {
       assert.match(summaryText, /\d/);
       if (section !== 'facet') assert.match(summaryText, /武器：.+法器：.+盾：.+靴：.+护甲\/首饰：.+/);

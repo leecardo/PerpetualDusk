@@ -67,6 +67,10 @@ export interface FixedPointWearResultV41<TSlot extends string> {
 }
 
 const SHIELD_CATS = new Set<ItemBaseCategoryV41>(['light_shield', 'round_shield', 'tower_shield']);
+const _catalogEntryPermStatsV46 = new Map<string, Partial<FourAttrMapV41>>();
+export function registerCatalogEntryPermStatsV46(catalogId: string, permStats?: Partial<FourAttrMapV41>): void {
+  if (catalogId && permStats) _catalogEntryPermStatsV46.set(catalogId, permStats);
+}
 
 function addAttrs(a: FourAttrMapV41, b?: Partial<FourAttrMapV41>): FourAttrMapV41 {
   if (!b) return a;
@@ -97,6 +101,7 @@ export function computeItemEffectiveReqsAndPermV41(
   let reqLvl = Math.max(base.reqLevel, item.runewordReqLevel ?? 0);
   let reqRedSum = base.implicitPayload?.hostReqReductionPct ?? 0;
   let perm = addAttrs({ str: 0, dex: 0, vit: 0, ene: 0 }, base.implicitPayload?.permStats);
+  if (item.catalogRefId) perm = addAttrs(perm, _catalogEntryPermStatsV46.get(item.catalogRefId));
   perm = addAttrs(perm, item.runewordPayload?.permStats);
   perm = addAttrs(perm, item.corruptionPayload?.permStats);
 

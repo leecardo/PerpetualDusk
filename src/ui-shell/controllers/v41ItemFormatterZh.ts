@@ -1,3 +1,4 @@
+import { formatV46PayloadLinesZh } from '../../core-sim/v4/itemization/loadoutV46StatsHelper';
 /**
  * PerpetualDusk V4.1 · Player-Facing Chinese Stat, Affix, Socket & Item Card Formatter
  * Shared across Main Inventory Inspector, Main Holy Grail 144 Sanctuary, and Main W01..W10 Altar Workshop.
@@ -139,7 +140,7 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
       });
     }
   }
-  lines.push(...combatEffectLinesV41(p));
+  lines.push(...combatEffectLinesV41(p), ...formatV46PayloadLinesZh(p));
   if (p.globalIasPct) lines.push(`全局攻击速度 +${Math.round(p.globalIasPct)}%`);
   if (p.globalFcrPct) lines.push(`施法速度 +${Math.round(p.globalFcrPct)}%`);
   if (p.globalFhrPct) lines.push(`受击后恢复速度 +${Math.round(p.globalFhrPct)}%`);

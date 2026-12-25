@@ -242,6 +242,30 @@ const WEAPON_PROTOTYPE_SEEDS_01_18: readonly ThreeTierPrototypeSeedV41[] = [
     normArmor: 20, blockChance: 0, socketsByTier: [1, 2, 2], normFp: [20, 30], normGold: 110,
     implicits: [{ manaRegenPerSec: 2.0 }, { manaRegenPerSec: 3.2 }, { manaRegenPerSec: 4.6 }],
   },
+  {
+    protoNum: '31', key: 'hex_skull', names: ['骨雕咒颅', '冥契魂颅', '深渊古巫颅'],
+    heroSlots: ['offHand'], mercSlots: ['mercOffHand'], category: 'caster_focus',
+    actionBaseKind: 'S', socketHostContext: 'S_caster', twoHanded: false,
+    reqLevels: [1, 31, 59], normReqStats: { ene: 11 }, normPhys: 0, baseFrames: 0,
+    normArmor: 18, blockChance: 0, socketsByTier: [1, 2, 2], normFp: [20, 30], normGold: 115,
+    implicits: [
+      { ailmentMagnitudePct: 10, resistances: [0, 0, 0, 0, 12, 0] },
+      { ailmentMagnitudePct: 16, resistances: [0, 0, 0, 0, 18, 0] },
+      { ailmentMagnitudePct: 22, resistances: [0, 0, 0, 0, 25, 0] },
+    ],
+  },
+  {
+    protoNum: '33', key: 'shadow_claw', names: ['影牙腕刃', '裂脉双刺', '永暮噬影爪'],
+    heroSlots: ['mainHand', 'offHand'], category: 'claw',
+    actionBaseKind: 'W', socketHostContext: 'W_weapon', twoHanded: false,
+    reqLevels: [1, 32, 60], normReqStats: { dex: 10 }, normPhys: 78, baseFrames: 9,
+    normArmor: 0, blockChance: 0, socketsByTier: [2, 2, 3], normFp: [22, 32], normGold: 130,
+    implicits: [
+      { weaponParryChance: 0.06, dualAilmentReactionPct: 8 },
+      { weaponParryChance: 0.09, dualAilmentReactionPct: 12 },
+      { weaponParryChance: 0.12, dualAilmentReactionPct: 16 },
+    ],
+  },
 ];
 
 export const V41_WEAPON_AND_OFFHAND_BASES_54: readonly ItemBaseDefinitionV41[] =

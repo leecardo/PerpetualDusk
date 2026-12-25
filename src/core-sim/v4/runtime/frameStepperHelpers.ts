@@ -1,8 +1,13 @@
 import type { CombatEventV4 } from '../contracts/index.js';
+import { step5CTrinityAurasFrameV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { resolveEffectiveHeroResistancesV44 } from '../masteries/tacticalSlotMilestonesV44.js';
+import {
+  resolveEnemyHexBrandCapV46,
+  trimEnemyHexBrandsToCapV46,
+} from '../masteries/triMasteryStatusHelpersV46.js';
 import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
 import { computeHunterMarkFocusMultV44, evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { enqueueHeroPulseTriggerOnceV43 } from './actionTimingRouterV43.js';
@@ -20,13 +25,38 @@ import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 import { stepDownedRevivalsAndCorpsesV4 } from './unitsAndCorpses.js';
 
+function stepFiveFrameHeatAndSelfBurnV46(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
+  if (w.frame % 5 !== 0) return;
+  if (w.build.primaryMasteryId === '3A' || w.build.primaryMasteryId === '3B') {
+    w.hero.secondaryResource = Math.max(0, w.hero.secondaryResource - (w.hero.combatEffects?.heatDissipationPct ?? 0) / 100);
+  }
+  if (!w.hero.selfBurnEnabled) return;
+  const effHeroRes = resolveEffectiveHeroResistancesV44(w);
+  const sb = stepSelfBurnFiveFramesV4({
+    frame: w.frame, eventSeq: w.nextEventSeq++, authorizedAndInCombat: w.enemies.some((e) => e.life > 0),
+    prevState: w.hero.selfBurnState, currentLife: w.hero.life, maxLife: w.hero.maxLife,
+    rawSelfDrainStep: w.hero.maxLife * 0.012 * Math.max(0, 1 - (w.hero.combatEffects?.selfBurnDrainReductionPct ?? 0) / 100),
+    playerFireResPct: w.hero.effectiveResistances ? effHeroRes[1] : 50,
+    baseEnemyFireDotStep: (18 + Math.max(0, w.build.level - 1) * 1.15) * (1 + Math.max(0, w.hero.globalIncByElement?.[1] ?? 0)) * (1 + (w.hero.combatEffects?.ailmentMagnitudePct ?? 0) / 100),
+  });
+  w.hero.life = sb.nextLife;
+  w.hero.selfBurnState = sb.nextState;
+  if (sb.ledgerRecord) w.resourceLedger.push(sb.ledgerRecord);
+  if (sb.enemyAreaFireDamage > 0) {
+    for (const e of w.enemies) {
+      if (e.life <= 0) continue;
+      const damage = applySecondaryDamageV4(w, e, sb.enemyAreaFireDamage, 'fire');
+      effects?.hits.push({ targetId: e.id, source: 'dot', damage });
+    }
+  }
+}
+
 function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[], effects?: IndependentEffectsV4): void {
   if (w.hero.isHardControlled && w.hero.hardControlEndFrame > 0) {
     const fhr = w.hero.globalFhrPct ?? 0;
     if (fhr > 0 && w.hero.lastFhrScaledControlEndFrame !== w.hero.hardControlEndFrame && w.hero.hardControlEndFrame > w.frame - 1) {
       const baseFrame = w.frame - 1;
-      const rawRem = w.hero.hardControlEndFrame - baseFrame;
-      const scaledEnd = baseFrame + computeHardControlFramesWithFhrV43(rawRem, fhr);
+      const scaledEnd = baseFrame + computeHardControlFramesWithFhrV43(w.hero.hardControlEndFrame - baseFrame, fhr);
       w.hero.hardControlEndFrame = scaledEnd;
       w.hero.lastFhrScaledControlEndFrame = scaledEnd;
     }
@@ -46,62 +76,45 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     w.hero.tacticalShieldBonus = 0;
     w.hero.tacticalShieldExpireFrame = 0;
   }
-  for (const e of w.enemies) {
-    if (e.shockExpireFrame !== undefined && w.frame >= e.shockExpireFrame) {
-      e.shockStacks = 0;
-      e.shockExpireFrame = undefined;
-    }
-    if (e.preyMarkEndFrame !== undefined && w.frame >= e.preyMarkEndFrame) {
-      e.markedPrey = false;
-      e.preyMarkEndFrame = undefined;
-      e.preyMarkResDebuffPct = undefined;
-      e.preyMarkTransferOnDeath = false;
-    }
-    if (e.inhResistStripEndFrame !== undefined && w.frame >= e.inhResistStripEndFrame) {
-      e.inhResistStripPct = 0;
-      e.inhResistStripEndFrame = undefined;
-    }
-    if (e.wildHunterVulnEndFrame !== undefined && w.frame >= e.wildHunterVulnEndFrame) {
-      e.wildHunterVulnPct = 0;
-      e.wildHunterVulnEndFrame = undefined;
-    }
+  if (w.hero.shadowClonesV46 && w.frame >= w.hero.shadowClonesV46.endFrame) {
+    w.hero.shadowClonesV46 = null;
+    const hasInhClone = w.build.secondary.kind === 'dual_class' && w.build.secondary.inheritanceChoiceId === '6c_inh_shadow_clone' && w.build.secondaryPoints.inh >= 1;
+    w.hero.shadowCloneSplashTakenMultV46 = hasInhClone ? 0.85 : 1.0;
   }
-  const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
-  const manaGain = effects ? 0 : w.hero.manaRegenPerSec / 25;
-  w.hero.mana = Math.min(usableMaxMana, w.hero.mana + manaGain);
-  w.totalManaSupplied += manaGain;
-  if (!effects) w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.lifeRegenPerSec / 25);
-
-  stepEnemyAilmentsV4(w, effects);
-  if (w.frame % 5 === 0) {
-    if (w.build.primaryMasteryId === '3A' || w.build.primaryMasteryId === '3B') {
-      w.hero.secondaryResource = Math.max(0, w.hero.secondaryResource - (w.hero.combatEffects?.heatDissipationPct ?? 0) / 100);
-    }
-    if (w.hero.selfBurnEnabled) {
-      const effHeroRes = resolveEffectiveHeroResistancesV44(w);
-      const sb = stepSelfBurnFiveFramesV4({
-        frame: w.frame, eventSeq: w.nextEventSeq++, authorizedAndInCombat: w.enemies.some((e) => e.life > 0),
-        prevState: w.hero.selfBurnState, currentLife: w.hero.life, maxLife: w.hero.maxLife,
-        rawSelfDrainStep: w.hero.maxLife * 0.012 * Math.max(0, 1 - (w.hero.combatEffects?.selfBurnDrainReductionPct ?? 0) / 100),
-        playerFireResPct: w.hero.effectiveResistances ? effHeroRes[1] : 50,
-        baseEnemyFireDotStep: (18 + Math.max(0, w.build.level - 1) * 1.15) * (1 + Math.max(0, w.hero.globalIncByElement?.[1] ?? 0)) * (1 + (w.hero.combatEffects?.ailmentMagnitudePct ?? 0) / 100),
-      });
-      w.hero.life = sb.nextLife;
-      w.hero.selfBurnState = sb.nextState;
-      if (sb.ledgerRecord) w.resourceLedger.push(sb.ledgerRecord);
-      if (sb.enemyAreaFireDamage > 0) {
-        for (const e of w.enemies) {
-          if (e.life <= 0) continue;
-          const damage = applySecondaryDamageV4(w, e, sb.enemyAreaFireDamage, 'fire');
-          effects?.hits.push({ targetId: e.id, source: 'dot', damage });
-        }
-      }
-    }
-  }
+  w.hero.bleedActionAmpImmune = w.hero.shield > 0;
 
   if (w.persistentObjects.length > 0) {
     w.persistentObjects = cleanupExpiredPersistentObjectsV4(w.persistentObjects, w.frame, w.terminationsLog);
   }
+  const pools2C = w.build.primaryMasteryId === '2C' ? evaluateSkillPoolsV4(w.build, w.hero.softSkills) : null;
+  for (const e of w.enemies) {
+    if (e.shockExpireFrame !== undefined && w.frame >= e.shockExpireFrame) {
+      e.shockStacks = 0; e.shockExpireFrame = undefined;
+    }
+    if (e.preyMarkEndFrame !== undefined && w.frame >= e.preyMarkEndFrame) {
+      e.markedPrey = false; e.preyMarkEndFrame = undefined; e.preyMarkResDebuffPct = undefined; e.preyMarkTransferOnDeath = false;
+    }
+    if (e.inhResistStripEndFrame !== undefined && w.frame >= e.inhResistStripEndFrame) {
+      e.inhResistStripPct = 0; e.inhResistStripEndFrame = undefined;
+    }
+    if (e.wildHunterVulnEndFrame !== undefined && w.frame >= e.wildHunterVulnEndFrame) {
+      e.wildHunterVulnPct = 0; e.wildHunterVulnEndFrame = undefined;
+    }
+    if (e.hexBrandsV46 && e.hexBrandsV46.length > 0) {
+      trimEnemyHexBrandsToCapV46(w, e, pools2C ? resolveEnemyHexBrandCapV46(w, pools2C, e) : 1);
+    }
+  }
+
+  const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
+  const manaGain = effects ? 0 : (w.hero.manaRegenPerSec * (w.hero.statusManaRegenMult ?? 1)) / 25;
+  w.hero.mana = Math.min(usableMaxMana, w.hero.mana + manaGain);
+  w.totalManaSupplied += manaGain;
+  if (!effects) w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.lifeRegenPerSec / 25);
+
+  step5CTrinityAurasFrameV46(w, effects);
+  stepEnemyAilmentsV4(w, effects);
+  stepFiveFrameHeatAndSelfBurnV46(w, effects);
+
   if (w.companions.length > 0 || w.corpses.length > 0) {
     const rev = stepDownedRevivalsAndCorpsesV4(w.companions, w.corpses, w.frame);
     w.corpses = rev.activeCorpses;
@@ -123,7 +136,7 @@ function stepPersistentObjectPulsesV43(
   let active8AFire: typeof w.persistentObjects | null = null;
   const singleEnemy = w.enemies.filter((e) => e.life > 0).length === 1;
   for (const obj of w.persistentObjects) {
-    if (obj.terminationReason !== null || w.frame < obj.nextTickFrame) continue;
+    if (obj.terminationReason !== null || w.frame < obj.nextTickFrame || obj.basePulseScalar <= 0) continue;
     if (obj.remainingCharges !== null && obj.remainingCharges <= 0) continue;
     const useFast = (obj.fastPeriodPulsesRemaining ?? 0) > 0 && (obj.fastPeriodFrames ?? 0) > 0;
     obj.nextTickFrame += useFast ? obj.fastPeriodFrames! : obj.periodFrames;
@@ -179,6 +192,11 @@ function pickPreferredTargetEnemyIdV44(w: SimBattleWorldV4): string | null {
 function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
   if (world.companions.length === 0) return;
   let cached8CPools: ReturnType<typeof evaluateSkillPoolsV4> | null = null;
+  const is2C8CActive =
+    world.build.primaryMasteryId === '2C' &&
+    world.build.secondary.kind === 'dual_class' &&
+    world.build.secondary.secondaryMasteryId === '8C' &&
+    world.keystoneConfig !== null;
   for (const unit of world.companions) {
     if (effects && unit.category === 'Mercenary') continue;
     if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
@@ -205,6 +223,10 @@ function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: Indepe
         markBonus = 1.18;
       }
     }
+    if (is2C8CActive && unit.attackElement === 'poison' && tgt.hexBrandsV46) {
+      const nHex = tgt.hexBrandsV46.filter((b) => b.endFrame > world.frame).length;
+      if (nHex > 0) markBonus *= 1 + 0.14 * nHex;
+    }
     const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus;
     const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
     const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
@@ -220,7 +242,7 @@ function needsCorpseV4(w: SimBattleWorldV4, tags: readonly string[], pools: Retu
 }
 
 function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createFrameResourceLockTableV4>) {
-  return w.corpses.find(c => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
+  return w.corpses.find((c) => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
 export {

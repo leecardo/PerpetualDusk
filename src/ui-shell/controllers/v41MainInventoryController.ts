@@ -1452,6 +1452,8 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
       setCurVal('arcaneDust', w.arcaneDust);
       setCurVal('forgeShards', w.forgeShards);
       setCurVal('worldstoneEmbers', w.worldstoneEmbers);
+      setCurVal('miasmaEssence', w.miasmaEssence ?? 0);
+      setCurVal('stygianSigil', w.stygianSigil ?? 0);
       syncSelectOptionsPreservingOpenV43(existingSel, vendorOpts, uiState.selectedVendorSpec);
       return;
     }
@@ -1462,8 +1464,10 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong><span data-v41-cur-val="arcaneDust">${w.arcaneDust}</span>（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div></div>
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong><span data-v41-cur-val="forgeShards">${w.forgeShards}</span>（W01 词缀升阶与 W04 定向打孔）</div></div>
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('worldstoneEmbers'), 'w-8 h-8', 'w-6 h-6', 'border-rose-600/75')}<div><strong>世界石余烬：</strong><span data-v41-cur-val="worldstoneEmbers">${w.worldstoneEmbers}</span>（W09 终局瓦尔腐化洗礼）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('miasmaEssence'), 'w-8 h-8', 'w-6 h-6', 'border-emerald-600/75')}<div><strong>渊瘴凝粹：</strong><span data-v41-cur-val="miasmaEssence">${w.miasmaEssence ?? 0}</span>（W11 咒印直铸·防御池，噩梦巴尔/地狱安姐督瑞尔及在线高危精英产出）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('stygianSigil'), 'w-8 h-8', 'w-6 h-6', 'border-purple-600/75')}<div><strong>冥河咒印：</strong><span data-v41-cur-val="stygianSigil">${w.stygianSigil ?? 0}</span>（W11 咒印直铸·专精池，地狱后三幕尾王/在线TZ轮换/三魔神秘境产出）</div></div>
       <div class="col-span-full p-3 rounded-lg bg-[#17120d] border border-amber-700/50 space-y-2">
-        <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 90 种三阶灰白底材直购（完美衔接 36 符语开荒与 W01..W09 锻造）</div>
+        <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 99 种三阶灰白底材直购（完美衔接 42 符语开荒与 W01..W11 锻造）</div>
         <div class="flex flex-wrap items-center gap-2">
           <select id="selV41VendorBase" aria-label="选择铁匠铺灰白底材" class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-xs text-amber-100">${vendorOpts}</select>
           <button id="btnV41BuyVendorBase" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">购买灰白底材</button>

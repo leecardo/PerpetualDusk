@@ -93,9 +93,9 @@ function verifyM12IsolatedBuildTargets() {
 function verifyNoCheatBaselineSnapshot(api) {
   const sampleCards = api.V4_STATIC_REGISTRY_BUNDLE.validationCards.filter((_, idx) => idx % 10 === 0);
   const cardAudit = auditNoCheat300CardsV43(api, { cards: sampleCards, frames: 180 });
-  assert.equal(cardAudit.totalCards, 30);
+  assert.equal(cardAudit.totalCards, 41);
   const masteryBaseline = audit18MasteryBaselineDpsV43(api, 160);
-  assert.equal(masteryBaseline.length, 18);
+  assert.equal(masteryBaseline.length, 21);
   for (const row of masteryBaseline) {
     assert.equal(row.disabledSlots, 0, `${row.masteryId} graduation loadout must have 0 disabled slots`);
     assert.ok(row.dealt > 0, `${row.masteryId} baseline damage must be > 0`);

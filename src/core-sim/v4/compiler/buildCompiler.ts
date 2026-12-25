@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Read-Only Tri-State Build Compiler (illegal | incomplete | runnable)
- * Zero RNG draws, zero storage writes; auto-merges `activeSlotReplacements` (`2A` sacrifice) + active `replacesSlot: 'T'`
- * inheritance specs so simultaneous activation strictly emits `SLOT_REPLACEMENT_CONFLICT` (`illegal`, `S09`).
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Read-Only Tri-State Build Compiler (illegal | incomplete | runnable)
+ * Zero RNG draws, zero storage writes; supports solo-hero `Unit` fallback for `2C` & `5C` (`2C->8C`, `5C->2A`, `5C->8C`),
+ * 9 `replacesSlot: 'T'` inheritance specs, and `perm_reserve_invest` / `perm_evasion_invest` DAG evaluation.
  */
 
 import type {
@@ -62,6 +62,9 @@ export interface CompileBuildInputV4 {
   readonly fcr?: number;
   readonly ias?: number;
   readonly deploySpeed?: number;
+  readonly permGearManaReservationEfficiency?: number;
+  readonly permGearDodgeChance?: number;
+  readonly permGearWeaponParryChance?: number;
   readonly softSkills?: SoftSkillBonusesV4;
   readonly requestedReplacements?: readonly SlotReplacementSpecV4[];
   readonly requestedEnchantments?: readonly PrimaryEnchantmentRequestV4[];
@@ -198,7 +201,8 @@ function collectSecondaryTransmuteAndInh(
     }
   }
   if (!input.hasCompanionOrMercenaryConfigured && build.secondaryPoints.k >= 5 &&
-      build.primaryMasteryId !== '2A' && build.primaryMasteryId !== '8C' &&
+      build.primaryMasteryId !== '2A' && build.primaryMasteryId !== '2C' &&
+      build.primaryMasteryId !== '5C' && build.primaryMasteryId !== '8C' &&
       !(build.secondaryPoints.inh > 0 && build.secondary.inheritanceChoiceId === '2a_inh_undead')) {
     const isUnitKs = build.secondary.kind === 'dual_class'
       ? V4_STATIC_REGISTRY_BUNDLE.dualPairs
@@ -315,7 +319,14 @@ export function compileBuildV4(input: CompileBuildInputV4): CompiledBuildPlanV4 
   const commandModel = deriveCommandModelV4({ commandPerm: input.commandPerm ?? 0 });
   const permArmor = Math.max(input.liveArmor ?? 0, 360 + Math.max(0, build.level - 1) * 14);
   const permRecord = buildPermStatSnapshotV43(build, commandModel.commandPerm, permArmor, {
-    permGear, fcr: input.fcr, ias: input.ias, deploySpeed: input.deploySpeed, weaponMass: loadout.mainHand?.basePhys,
+    permGear,
+    fcr: input.fcr,
+    ias: input.ias,
+    deploySpeed: input.deploySpeed,
+    weaponMass: loadout.mainHand?.basePhys,
+    permGearManaReservationEfficiency: input.permGearManaReservationEfficiency,
+    permGearDodgeChance: input.permGearDodgeChance,
+    permGearWeaponParryChance: input.permGearWeaponParryChance,
   });
   const { transmutationSummary, stage3Edges } = collectSecondaryTransmuteAndInh(input, registry, permRecord, diagnostics);
 

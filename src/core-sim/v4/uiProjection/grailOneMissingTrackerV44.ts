@@ -233,7 +233,7 @@ export function evaluateGrailOneMissingTrackerV44(params: {
       buildTargetRecordV44({
         kind: 'mi_grand_completion',
         groupId: 'all_18_mi',
-        groupTitleZh: `18 专属特绿差 1 件大圆满（${allMis.length - 1}/${allMis.length}）`,
+        groupTitleZh: `${allMis.length} 专属特绿差 1 件大圆满（${allMis.length - 1}/${allMis.length}）`,
         ownedCount: allMis.length - 1,
         totalCount: allMis.length,
         entry: missingMis[0],

@@ -1,11 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.14` · Phase 2)
- *  1. Differentiates all 24 Class Expertise Inheritances (`exp*_inh_*`) & 18 Expertise Keystones (`exp_1_1A..exp_8_8C`)
- *     strictly within existing `1A..8C` identities (reserving `6C/2C/5C` for future dedicated primary masteries
- *     and keeping `class_expertise` on its single numerical transmutation channel).
- *  2. Implements the 6 Priority Directed Cross-Class Loops:
- *     - `4A -> 1A` (雷霆剑圣), `2B -> 6A` (尸爆工程师), `7A -> 8C` (荒野猎人),
- *     - `5B -> 1A` & Caster `-> 5B` (雷盾圣卫 & 自适应元素圣盾反击), `3A -> 6A` (星械主宰), `8C -> 1A` (雷狼领主).
+ * PerpetualDusk V4.6 (`v4.6.0` · M03)
+ *  1. Differentiates all 24 Class Expertise Inheritances (`exp*_inh_*`) & 21 Expertise Keystones (`exp_1_1A..exp_8_8C`),
+ *     routing `exp_2_2C`, `exp_5_5C`, and `exp_6_6C` cleanly to their dedicated Spec §5.4 mastery hooks without extra raw hits.
  */
 
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
@@ -225,6 +221,88 @@ export function stepClassExpertiseInheritanceCadenceV44(
   }
 }
 
+function resolveLegacyExpertiseKeystoneHitV44(
+  w: SimBattleWorldV4,
+  id: string,
+  defaultElem: ElementV4,
+  kScale: number,
+  target: SimEnemyEntityV4,
+): { readonly elem: ElementV4; readonly coeff: number } {
+  const h = w.hero;
+  const bumpSec = () => { h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1); };
+  const addShield = (cap: number, base: number, perLv: number) => {
+    h.shield = Math.min(h.maxLife * cap, h.shield + Math.round((base + w.build.level * perLv) * kScale));
+  };
+  if (id === 'exp_1_1A') {
+    target.shockStacks = Math.min(5, (target.shockStacks ?? 0) + 1);
+    target.shockExpireFrame = w.frame + 125;
+    addShield(0.45, 18, 0.65);
+    return { elem: 'light', coeff: 1.04 };
+  }
+  if (id === 'exp_1_1B') {
+    accumulateChill(w, target, 36 * kScale);
+    return { elem: h.lastCastElement === 'fire' ? 'cold' : 'fire', coeff: 1.08 };
+  }
+  if (id === 'exp_2_2A') {
+    const undeadCount = w.companions.filter((u) => u.category === 'Undead' && u.state === 'ACTIVE').length;
+    addShield(0.45, 20, 0.7);
+    return { elem: 'phys', coeff: 0.92 + Math.min(0.45, undeadCount * 0.09) };
+  }
+  if (id === 'exp_2_2B') {
+    spawnBattlefieldCorpseV4(w.corpses, `exp_2b_f${w.frame}`, 'artificial', w.frame, { x: target.x, y: target.y });
+    return { elem: 'poison', coeff: 1.05 };
+  }
+  if (id === 'exp_3_3A') {
+    if (h.secondaryResource > 76) h.secondaryResource = Math.max(48, h.secondaryResource - 8);
+    return { elem: 'magic', coeff: 1.02 };
+  }
+  if (id === 'exp_3_3B') {
+    target.arcaneVulnPct = Math.max(target.arcaneVulnPct ?? 0, target.isEliteOrBoss ? 0.05 : 0.08);
+    target.arcaneVulnEndFrame = w.frame + 65;
+    addShield(0.50, 22, 0.75);
+    return { elem: 'magic', coeff: 1.04 };
+  }
+  if (id === 'exp_4_4A') { bumpSec(); return { elem: 'phys', coeff: 1.06 }; }
+  if (id === 'exp_4_4B') {
+    h.life = Math.min(h.maxLife, h.life + Math.round((18 + w.build.level * 0.55) * kScale * Math.max(0, h.healEfficiencyMult ?? 1)));
+    return { elem: 'phys', coeff: 1.12 };
+  }
+  if (id === 'exp_4_4C') { target.sunderedArmor = true; return { elem: 'phys', coeff: 1.14 }; }
+  if (id === 'exp_5_5A') {
+    for (const hm of w.persistentObjects) if (hm.kind === 'hammer' && hm.terminationReason === null) hm.endFrame += 12;
+    addShield(0.45, 18, 0.65);
+    return { elem: 'magic', coeff: 1.05 };
+  }
+  if (id === 'exp_6_6A') {
+    for (const o of w.persistentObjects) {
+      if (o.terminationReason === null && (o.kind === 'sentry' || o.kind === 'mine') && o.remainingCharges !== null) {
+        o.remainingCharges = Math.min(18, o.remainingCharges + 2);
+      }
+    }
+    return { elem: 'light', coeff: 1.06 };
+  }
+  if (id === 'exp_6_6B') { bumpSec(); return { elem: 'fire', coeff: 1.10 }; }
+  if (id === 'exp_7_7A') { bumpSec(); return { elem: 'phys', coeff: 1.06 }; }
+  if (id === 'exp_7_7B') { bumpSec(); return { elem: 'phys', coeff: 1.08 }; }
+  if (id === 'exp_8_8A') {
+    for (const f of w.persistentObjects) {
+      if (f.terminationReason === null && f.maxCountGroup === '8a_cataclysm_fields') f.boostedPulsesRemaining = (f.boostedPulsesRemaining ?? 0) + 2;
+    }
+    addShield(0.45, 16, 0.6);
+    return { elem: 'cold', coeff: 1.04 };
+  }
+  if (id === 'exp_8_8B') {
+    bumpSec();
+    h.life = Math.min(h.maxLife, h.life + Math.round((12 + w.build.level * 0.35) * kScale));
+    return { elem: 'phys', coeff: 1.08 };
+  }
+  if (id === 'exp_8_8C') {
+    for (const u of w.companions) if (u.category === 'Beast' && u.state === 'ACTIVE') u.life = Math.min(u.maxLife, u.life + Math.round(22 * kScale));
+    return { elem: 'phys', coeff: 1.02 };
+  }
+  return { elem: defaultElem, coeff: 0.96 };
+}
+
 export function tryExecuteClassExpertiseKeystoneV44(
   w: SimBattleWorldV4,
   cfg: KeystoneRuntimeConfigV4,
@@ -235,80 +313,9 @@ export function tryExecuteClassExpertiseKeystoneV44(
 ): CreateActionParamsV4 | null {
   if (w.build.secondary.kind !== 'class_expertise') return null;
   const id = cfg.adaptationId;
-  const h = w.hero;
-  const lv = draft.effectiveSkillLevel;
-  let elem: ElementV4 = draft.nativeElement;
-  let coeff = 0.96;
-
-  if (id === 'exp_1_1A') {
-    elem = 'light'; coeff = 1.04;
-    target.shockStacks = Math.min(5, (target.shockStacks ?? 0) + 1);
-    target.shockExpireFrame = w.frame + 125;
-    h.shield = Math.min(h.maxLife * 0.45, h.shield + Math.round((18 + w.build.level * 0.65) * kScale));
-  } else if (id === 'exp_1_1B') {
-    elem = h.lastCastElement === 'fire' ? 'cold' : 'fire'; coeff = 1.08;
-    accumulateChill(w, target, 36 * kScale);
-  } else if (id === 'exp_2_2A') {
-    elem = 'phys'; coeff = 0.92;
-    const undeadCount = w.companions.filter((u) => u.category === 'Undead' && u.state === 'ACTIVE').length;
-    coeff += Math.min(0.45, undeadCount * 0.09);
-    h.shield = Math.min(h.maxLife * 0.45, h.shield + Math.round((20 + w.build.level * 0.7) * kScale));
-  } else if (id === 'exp_2_2B') {
-    elem = 'poison'; coeff = 1.05;
-    spawnBattlefieldCorpseV4(w.corpses, `exp_2b_f${w.frame}`, 'artificial', w.frame, { x: target.x, y: target.y });
-  } else if (id === 'exp_3_3A') {
-    elem = 'magic'; coeff = 1.02;
-    if (h.secondaryResource > 76) h.secondaryResource = Math.max(48, h.secondaryResource - 8);
-  } else if (id === 'exp_3_3B') {
-    elem = 'magic'; coeff = 1.04;
-    target.arcaneVulnPct = Math.max(target.arcaneVulnPct ?? 0, target.isEliteOrBoss ? 0.05 : 0.08);
-    target.arcaneVulnEndFrame = w.frame + 65;
-    h.shield = Math.min(h.maxLife * 0.50, h.shield + Math.round((22 + w.build.level * 0.75) * kScale));
-  } else if (id === 'exp_4_4A') {
-    elem = 'phys'; coeff = 1.06;
-    h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1);
-  } else if (id === 'exp_4_4B') {
-    elem = 'phys'; coeff = 1.12;
-    h.life = Math.min(h.maxLife, h.life + Math.round((18 + w.build.level * 0.55) * kScale * Math.max(0, h.healEfficiencyMult ?? 1)));
-  } else if (id === 'exp_4_4C') {
-    elem = 'phys'; coeff = 1.14;
-    target.sunderedArmor = true;
-  } else if (id === 'exp_5_5A') {
-    elem = 'magic'; coeff = 1.05;
-    for (const hm of w.persistentObjects) if (hm.kind === 'hammer' && hm.terminationReason === null) hm.endFrame += 12;
-    h.shield = Math.min(h.maxLife * 0.45, h.shield + Math.round((18 + w.build.level * 0.65) * kScale));
-  } else if (id === 'exp_6_6A') {
-    elem = 'light'; coeff = 1.06;
-    for (const o of w.persistentObjects) {
-      if (o.terminationReason === null && (o.kind === 'sentry' || o.kind === 'mine') && o.remainingCharges !== null) {
-        o.remainingCharges = Math.min(18, o.remainingCharges + 2);
-      }
-    }
-  } else if (id === 'exp_6_6B') {
-    elem = 'fire'; coeff = 1.10;
-    h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1);
-  } else if (id === 'exp_7_7A') {
-    elem = 'phys'; coeff = 1.06;
-    h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1);
-  } else if (id === 'exp_7_7B') {
-    elem = 'phys'; coeff = 1.08;
-    h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1);
-  } else if (id === 'exp_8_8A') {
-    elem = 'cold'; coeff = 1.04;
-    for (const f of w.persistentObjects) {
-      if (f.terminationReason === null && f.maxCountGroup === '8a_cataclysm_fields') f.boostedPulsesRemaining = (f.boostedPulsesRemaining ?? 0) + 2;
-    }
-    h.shield = Math.min(h.maxLife * 0.45, h.shield + Math.round((16 + w.build.level * 0.6) * kScale));
-  } else if (id === 'exp_8_8B') {
-    elem = 'phys'; coeff = 1.08;
-    h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1);
-    h.life = Math.min(h.maxLife, h.life + Math.round((12 + w.build.level * 0.35) * kScale));
-  } else if (id === 'exp_8_8C') {
-    elem = 'phys'; coeff = 1.02;
-    for (const u of w.companions) if (u.category === 'Beast' && u.state === 'ACTIVE') u.life = Math.min(u.maxLife, u.life + Math.round(22 * kScale));
-  }
-
-  applySecondaryDamageV4(w, target, scaledKeystoneRaw(w, lv, elem, kScale, coeff), elem, h.sourcePenetration);
+  if (id === 'exp_2_2C' || id === 'exp_5_5C' || id === 'exp_6_6C') return draft;
+  const { elem, coeff } = resolveLegacyExpertiseKeystoneHitV44(w, id, draft.nativeElement, kScale, target);
+  applySecondaryDamageV4(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, elem, kScale, coeff), elem, w.hero.sourcePenetration);
   events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: `keystone_${id}` });
   return draft;
 }

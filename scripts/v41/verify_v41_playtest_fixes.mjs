@@ -75,7 +75,7 @@ async function verifyMasteryNamesRouteCodeRemovalAndWikiJump(mod, doc, width) {
   assert.ok(wikiJumpBtn, 'Expected 1-click Wiki jump button [data-goto-codex-tab="masteries"] on Secondary Mastery card');
   await wikiJumpBtn.click();
   const codexHtml = doc.getElementById('codexContentContainer')?.textContent || '';
-  assert.equal(codexHtml.split('副专精百科').length - 1, 18);
+  assert.equal(codexHtml.split('副专精百科').length - 1, 21);
   assert.ok(codexHtml.includes('职业搭配与基石触发条件'));
   assert.ok(codexHtml.includes('基石逐点收益') && codexHtml.includes('本职精研（8职业）'));
   assert.ok(!codexHtml.includes('尚未接入战斗') && codexHtml.includes('逐点系数'));
@@ -98,7 +98,7 @@ async function verifyPrimaryNumbersWikiJump(mod, doc) {
   assert.equal(ui.codexTab, 'build_master_guide');
   ui.codexTab = 'build_master_guide';
   ui.renderCodexView(true);
-  assert.equal(Array.from(content.querySelectorAll('details')).filter(el => el.getAttribute('data-detail-key')?.startsWith('mastery:')).length, 18);
+  assert.equal(Array.from(content.querySelectorAll('details')).filter(el => el.getAttribute('data-detail-key')?.startsWith('mastery:')).length, 21);
   assert.ok(content.textContent.includes('逐级伤害倍率') && content.textContent.includes('5.5%'));
   assert.doesNotMatch(content.textContent, /undefined|NaN/);
   for (const query of ['破军斩', '单手剑']) {

@@ -11,7 +11,7 @@ import {
   type GrailDomainLedgerV41,
   type ItemBaseDefinitionV41,
 } from '../contracts/index.js';
-import { ALL_64_AFFIX_FAMILIES_V41 } from './affixesMasteryAndConvV41.js';
+import { ALL_AFFIX_FAMILIES_V43 } from './affixesMasteryAndConvV41.js';
 import { ALL_90_ITEM_BASES_V41, FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import {
   runEndgameCatalogParityAuditV41,
@@ -20,12 +20,14 @@ import {
 import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41 } from './gemsAndJewelsV41.js';
 import { ALL_18_MONSTER_INFREQUENTS_V41, type MonsterInfrequentDefinitionV41 } from './monsterInfrequents18V41.js';
 import { ALL_RELIC_DEFINITIONS_V41 } from './relicSatchelAndSunderV41.js';
+import { V46_UNIQUES_15 } from './endgameCatalogV46.js';
 import { ALL_24_RUNES_V41 } from './runesV41.js';
-import { ALL_36_RUNEWORDS_V41 } from './runewordsV41.js';
+import { ALL_36_RUNEWORDS_V41, resolveRunewordActionBaseKindsV46 } from './runewordsV41.js';
 import { ALL_18_THREE_PIECE_SETS_V41, type ThreePieceSetDefinitionV41 } from './sets18ThreePieceV41.js';
 import { V41_UNIQUES_C1_TO_C4_36, type EndgameUniqueDefinitionV41 } from './uniquesC1ToC4V41.js';
 import { V41_UNIQUES_C5_TO_C8_36 } from './uniquesC5ToC8V41.js';
 import { V41_UNIQUES_WEAPON_LADDER_16 } from './uniquesWeaponLadder16V41.js';
+import { registerCatalogEntryPermStatsV46 } from './wearFixedPointV41.js';
 
 export interface UnifiedEndgameCatalogEntryV41 {
   readonly catalogId: string;
@@ -74,8 +76,10 @@ export const ALL_88_UNIQUES_V41: readonly EndgameUniqueDefinitionV41[] = Object.
   ...V41_UNIQUES_C1_TO_C4_36,
   ...V41_UNIQUES_C5_TO_C8_36,
   ...V41_UNIQUES_WEAPON_LADDER_16,
+  ...V46_UNIQUES_15,
 ]);
 export const ALL_72_UNIQUES_V41 = ALL_88_UNIQUES_V41;
+export const ALL_103_UNIQUES_V46 = ALL_88_UNIQUES_V41;
 
 export const ALL_54_SET_PIECES_V41: readonly UnifiedEndgameCatalogEntryV41[] = Object.freeze(
   ALL_18_THREE_PIECE_SETS_V41.flatMap((s) =>
@@ -123,7 +127,14 @@ export const ALL_160_ENDGAME_CATALOG_ITEMS_V41: readonly UnifiedEndgameCatalogEn
   ),
 ]);
 
+export const ALL_63_SET_PIECES_V46 = ALL_54_SET_PIECES_V41;
 export const ALL_144_ENDGAME_CATALOG_ITEMS_V41 = ALL_160_ENDGAME_CATALOG_ITEMS_V41;
+export const ALL_187_ENDGAME_CATALOG_ITEMS_V46 = ALL_160_ENDGAME_CATALOG_ITEMS_V41;
+for (const entry of ALL_160_ENDGAME_CATALOG_ITEMS_V41) {
+  if (entry.rarity !== 'set' && entry.mechanismPayload.permStats) {
+    registerCatalogEntryPermStatsV46(entry.catalogId, entry.mechanismPayload.permStats);
+  }
+}
 
 const CATALOG_BY_ID_V41 = new Map<string, UnifiedEndgameCatalogEntryV41>(
   ALL_160_ENDGAME_CATALOG_ITEMS_V41.map((c) => [c.catalogId, c]),
@@ -170,7 +181,7 @@ const slotNames: Record<string, string> = {
 const categoriesZh = (ids: readonly string[]) => ids.map(id => categoryNames[id] ?? id).join('、');
 const ALL_KINDS: readonly (BaseKindV4 | 'armor')[] = ['W', 'S', 'B', 'K', 'C', 'armor'];
 const NO_CLAW_KINDS: readonly (BaseKindV4 | 'armor')[] = ['W', 'S', 'B', 'K', 'armor'];
-const DIFF_ZH: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱' };
+const DIFF_ZH: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱', torment: '苦痛' };
 const TIER_ZH: Record<string, string> = { normal: '普通', exceptional: '扩展', elite: '精英' };
 const RUNE_BAND_ZH: Record<string, string> = { low: '低阶', mid: '中阶', high: '高阶' };
 
@@ -199,9 +210,7 @@ function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
     });
   }
   for (const rw of ALL_36_RUNEWORDS_V41) {
-    const ab: (BaseKindV4 | 'armor')[] =
-      rw.group.endsWith('_S') ? ['S'] : rw.group.endsWith('_B') ? ['B'] : rw.group.endsWith('_K') ? ['K']
-      : rw.group.endsWith('_C') ? ['C', 'armor'] : ['W'];
+    const ab = resolveRunewordActionBaseKindsV46(rw, ALL_90_ITEM_BASES_V41);
     rows.push({
       entryId: rw.runewordId, section: 'runeword', title: rw.label,
       subtitle: `${rw.sequence.join('+')} · Lv.${rw.reqLevel}`, masteryIds: [], actionBaseKinds: ab,
@@ -216,7 +225,7 @@ function buildFullCodexIndexV41(): readonly CodexIndexRowV41[] {
       actionBaseKinds: [b.actionBaseKind], summaryText: `${handTag || categoryNames[b.category]} · 可装备在：${b.allowedHeroSlots.map(s => slotNames[s]).join('、')}`,
     });
   }
-  for (const af of ALL_64_AFFIX_FAMILIES_V41) {
+  for (const af of ALL_AFFIX_FAMILIES_V43) {
     rows.push({
       entryId: af.affixId, section: 'affix', title: af.label,
       subtitle: af.slotType === 'prefix' ? '前缀' : '后缀', masteryIds: [], actionBaseKinds: ALL_KINDS,
@@ -278,7 +287,7 @@ export function queryCodexEntriesV41(filter: {
 
 export function computeGrailProgressSummaryV41(grail: GrailDomainLedgerV41): {
   readonly domain: string;
-  readonly totalCatalogCount: 160;
+  readonly totalCatalogCount: number;
   readonly discoveredCount: number;
   readonly uniqueDiscovered: number;
   readonly setPieceDiscovered: number;
@@ -294,12 +303,12 @@ export function computeGrailProgressSummaryV41(grail: GrailDomainLedgerV41): {
   }
   return {
     domain: grail.domain,
-    totalCatalogCount: 160,
+    totalCatalogCount: ALL_160_ENDGAME_CATALOG_ITEMS_V41.length,
     discoveredCount: owned.size,
     uniqueDiscovered: u,
     setPieceDiscovered: s,
     miDiscovered: m,
-    completionPct: Math.round((owned.size / 160) * 1000) / 10,
+    completionPct: Math.round((owned.size / ALL_160_ENDGAME_CATALOG_ITEMS_V41.length) * 1000) / 10,
     discoveredNaturalT0Count: grail.discoveredNaturalT0Count,
   };
 }

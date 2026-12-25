@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Directed Dual-Class Adaptations for Primary Class 1 (元素法师)
+ * PerpetualDusk V4 / V4.6 · Directed Dual-Class Adaptations for Primary Class 1 (元素法师)
  */
 
 import type { DualPairAdaptationV4 } from '../../contracts/index.js';
@@ -21,6 +21,12 @@ export const C1_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "secondaryMasteryId": "2B",
         "template": "Cooldown",
         "driverSummary": "元素法师主导驱动，融合副专精 2B(瘟疫遗骸) 有向契印 [冥契术师]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 元素法师 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "2C",
+        "template": "Cooldown",
+        "driverSummary": "元素法师主导驱动，融合副专精 2C(厄咒巫仪) 有向契印 [冥契术师]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 元素法师 基础建势循环，零死锁等待"
       }
     ]
@@ -88,6 +94,12 @@ export const C1_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "template": "DefenseReaction",
         "driverSummary": "元素法师主导驱动，融合副专精 5B(圣盾裁决) 有向契印 [圣辉贤者]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 元素法师 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "5C",
+        "template": "Upkeep",
+        "driverSummary": "元素法师主导驱动，融合副专精 5C(圣歌光环) 有向契印 [圣咏魔导师]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 元素法师 基础建势循环，零死锁等待"
       }
     ]
   },
@@ -107,6 +119,12 @@ export const C1_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "secondaryMasteryId": "6B",
         "template": "Count",
         "driverSummary": "元素法师主导驱动，融合副专精 6B(凤凰武学) 有向契印 [秘械术师]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 元素法师 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "6C",
+        "template": "Count",
+        "driverSummary": "元素法师主导驱动，融合副专精 6C(暗影诡道) 有向契印 [秘械术师]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 元素法师 基础建势循环，零死锁等待"
       }
     ]

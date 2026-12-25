@@ -396,11 +396,11 @@ async function verifySatchelGrailAndCodexUi(mod, doc, width) {
 
   // 7) 160 Grail & 88/94/24 Bidirectional Codex UI checks
   await nav.querySelector(`[${attr}="grail"]`).click();
-  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160') && doc.getElementById('grailNextTargetHint').textContent.includes('/88'));
+  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 187') && doc.getElementById('grailNextTargetHint').textContent.includes('/103'));
   await nav.querySelector(`[${attr}="codex"]`).click();
-  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'unique' }).length, 88);
-  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 98);
-  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'relic' }).length, 24);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'unique' }).length, 103);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'affix' }).length, 109);
+  assert.equal(CoreSim.queryCodexEntriesV41({ section: 'relic' }).length, 28);
   assertCleanDom(doc.body, `${width}:final-sweep`);
 }
 

@@ -117,11 +117,12 @@ function mkBuild(classId, masteryId, level = 76) {
 function verifyWeaponUniqueLadder88(mod) {
   const rep = mod.auditEndgameCatalogAndSameBudgetParityV41();
   assert.equal(rep.ok, true, rep.errors.join('; '));
-  assert.equal(mod.ALL_88_UNIQUES_V41.length, 88);
-  assert.equal(mod.ALL_160_ENDGAME_CATALOG_ITEMS_V41.length, 160);
+  assert.equal(mod.ALL_88_UNIQUES_V41.length, 103);
+  assert.equal(mod.ALL_160_ENDGAME_CATALOG_ITEMS_V41.length, 187);
 
+  const expClasses = new Set(['c2_necromancer', 'c5_paladin', 'c6_assassin']);
   for (const cid of mod.V4_CLASS_IDS) {
-    assert.equal(mod.ALL_88_UNIQUES_V41.filter((u) => u.classId === cid).length, 11);
+    assert.equal(mod.ALL_88_UNIQUES_V41.filter((u) => u.classId === cid).length, expClasses.has(cid) ? 16 : 11);
   }
 
   for (const cat of WEAPON_LADDER_CATEGORIES) {
@@ -169,8 +170,8 @@ function verifyWeaponUniqueLadder88(mod) {
 async function verifyRelicSatchel24AndSkillers(mod) {
   const rAudit = mod.auditRelicsAndSunderCatalogV41();
   assert.equal(rAudit.ok, true, rAudit.errors.join('; '));
-  assert.equal(mod.ALL_RELIC_DEFINITIONS_V41.length, 24);
-  assert.equal(mod.V41_STANDARD_RELIC_CATALOG.length, 18);
+  assert.equal(mod.ALL_RELIC_DEFINITIONS_V41.length, 28);
+  assert.equal(mod.V41_STANDARD_RELIC_CATALOG.length, 22);
 
   for (const rel of mod.ALL_RELIC_DEFINITIONS_V41) {
     const lines = mod.formatPayloadLinesZhV41(rel.payload);

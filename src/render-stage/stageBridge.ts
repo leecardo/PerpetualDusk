@@ -20,6 +20,8 @@ import {
   getActiveSlotBranchProfileV4, resolveEffectiveBranchChoiceV4
 } from '../core-sim';
 import { ChronicleRuntime, MonsterEcologyRuntime, Stage7Runtime, Stage8Runtime } from '../core-sim/v4/hostSession/shellRuntimeFacadeV4';
+import { offlineRuntimeBlockedV42 } from '../core-sim/v4/hostSession/offlineLiveRuntimeV42';
+import { hasPendingV41SettlementsV4 } from '../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { activeStageUnits, renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
 import { skillVisual, inheritedTactics } from './skillVisuals';
 import { HOTBAR_TO_V4_SLOT } from '../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
@@ -207,9 +209,73 @@ export const PandemoniumStageOverlayRenderer: any = {
       }
       this.boltSparkFrames -= 1;
     }
+    drawMoltenEmberWarningRingsV46(ctx, w, h, mode);
   },
 
 };
+
+export function drawMoltenEmberWarningRingsV46(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  mode = 'hd2d_diorama',
+): { readonly drawnCount: number; readonly minRemainingFrames: number; readonly progress01: number } {
+  const stNow: any = (Game as any)?.combat?.enemyStatusV42;
+  const curFrame = Number((Game as any)?.combat?.tick ?? stNow?.frame ?? 0);
+  const pending: readonly any[] = stNow?.pendingDeathEventsV46 ?? [];
+  const active = pending
+    .map((ev) => {
+      if (!ev) return null;
+      const rem = typeof ev.remainingFrames === 'number' ? ev.remainingFrames : Math.max(0, Number(ev.dueFrame ?? 0) - curFrame);
+      return rem > 0 ? { ...ev, _remFrames: rem } : null;
+    })
+    .filter(Boolean);
+  if (active.length === 0) {
+    RealStageBridge._lastEmberRingTelemetryV46 = { drawnCount: 0, minRemainingFrames: 0, progress01: 0 };
+    return RealStageBridge._lastEmberRingTelemetryV46;
+  }
+  const is8Bit = mode === 'fc_8bit';
+  let minRem = 999;
+  let maxProg = 0;
+  for (let i = 0; i < active.length; i++) {
+    const ev = active[i];
+    const rem = Math.max(0, Number(ev._remFrames) || 0);
+    const total = ev.kind === 'fire_enchanted_burst' ? 25 : Math.max(1, rem);
+    const prog = Math.max(0, Math.min(1, (total - rem) / total));
+    if (rem < minRem) minRem = rem;
+    if (prog > maxProg) maxProg = prog;
+    const cx = Math.round(w * Math.min(0.86, 0.62 + (i % 3) * 0.08));
+    const cy = Math.round(h * (0.58 + ((i % 2) * 0.12)));
+    const outerR = is8Bit ? 24 : 34;
+    const innerR = Math.max(3, outerR * prog);
+    const isFire = ev.kind === 'fire_enchanted_burst';
+    ctx.save();
+    ctx.strokeStyle = isFire ? 'rgba(249, 115, 22, 0.88)' : 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = is8Bit ? 2 : 2.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = isFire
+      ? `rgba(239, 68, 68, ${(0.18 + 0.34 * prog).toFixed(2)})`
+      : `rgba(14, 165, 233, ${(0.16 + 0.30 * prog).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isFire ? '#fde047' : '#bae6fd';
+    ctx.lineWidth = is8Bit ? 1.5 : 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const snap = {
+    drawnCount: active.length,
+    minRemainingFrames: minRem === 999 ? 0 : minRem,
+    progress01: Math.round(maxProg * 1000) / 1000,
+  };
+  RealStageBridge._lastEmberRingTelemetryV46 = snap;
+  return snap;
+}
 
 export function drawUberAndAffixOverlays(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string) {
   return PandemoniumStageOverlayRenderer.drawUberAndAffixOverlays.call(Stage7Runtime, ctx, w, h, mode);
@@ -1030,7 +1096,16 @@ export const RealStageBridge: any = {
       v41_base_29_amulet_eli: 'eq_pentagram_amulet',
       v41_base_30_ring_norm: 'eq_ring',
       v41_base_30_ring_exc: 'eq_obsidian_ring',
-      v41_base_30_ring_eli: 'eq_unique_band'
+      v41_base_30_ring_eli: 'eq_unique_band',
+      v41_base_31_hex_skull_norm: 'eq_bone_shield',
+      v41_base_31_hex_skull_exc: 'eq_bone_grim_shield',
+      v41_base_31_hex_skull_eli: 'eq_horadric_prism',
+      v41_base_32_herald_shield_norm: 'eq_round_shield',
+      v41_base_32_herald_shield_exc: 'eq_royal_shield',
+      v41_base_32_herald_shield_eli: 'eq_zakarum_shield',
+      v41_base_33_shadow_claw_norm: 'eq_wrist_blade',
+      v41_base_33_shadow_claw_exc: 'eq_greater_talons',
+      v41_base_33_shadow_claw_eli: 'eq_phoenix_talon'
   } as Record<string, string>,
 
   resolveRelicIconKey(item: any = null, slotHint = '') {
@@ -1913,6 +1988,7 @@ export const RealStageBridge: any = {
       if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
       const campModal = document.getElementById('campfireHallModal');
       if (campModal && !campModal.classList.contains('hidden')) return;
+      if (offlineRuntimeBlockedV42() || hasPendingV41SettlementsV4()) return;
 
       const rawDt = this._lastRafMs && nowMs >= this._lastRafMs ? (nowMs - this._lastRafMs) : 16.67;
       this._lastRafMs = nowMs;

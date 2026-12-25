@@ -241,7 +241,7 @@ function mkPrismaticFacet(
   });
 }
 
-export const ALL_18_UNIQUE_FACET_JEWELS_V41: readonly UniqueFacetCatalogDefV41[] = Object.freeze([
+const BASE_18_UNIQUE_FACET_JEWELS_V41: readonly UniqueFacetCatalogDefV41[] = Object.freeze([
   mkPrismaticFacet(0, 'phys', '裂钢', 'on_effective_hit'),
   mkPrismaticFacet(1, 'fire', '焚星', 'on_crit'),
   mkPrismaticFacet(2, 'cold', '凛冬', 'on_crit'),
@@ -309,6 +309,29 @@ export const ALL_18_UNIQUE_FACET_JEWELS_V41: readonly UniqueFacetCatalogDefV41[]
     payload: { globalIasPct: 9, sourcePenetration: [4, 0, 0, 0, 0, 0] },
   },
 ]);
+
+export const V46_UNIQUE_FACETS_3: readonly UniqueFacetCatalogDefV41[] = Object.freeze([
+  Object.freeze({
+    facetDefId: 'v46_facet_abyss_hex', uniqueJewelFamilyId: 'facet_v46_abyss_hex',
+    label: '深渊咒刻宝珠', reqLevel: 54, series: 'chrono_loop',
+    payload: Object.freeze({ sourcePenetration: [0, 0, 0, 0, 4, 4] as const, cursePotencyPct: 0.10 }),
+  }),
+  Object.freeze({
+    facetDefId: 'v46_facet_seraph_hymn', uniqueJewelFamilyId: 'facet_v46_seraph_hymn',
+    label: '圣咏辉刻宝珠', reqLevel: 54, series: 'chrono_loop',
+    payload: Object.freeze({ globalIncByElement: [0, 0.12, 0, 0.12, 0, 0] as const, manaReservationEfficiency: 0.05 }),
+  }),
+  Object.freeze({
+    facetDefId: 'v46_facet_umbral_rend', uniqueJewelFamilyId: 'facet_v46_umbral_rend',
+    label: '影蚀裂刻宝珠', reqLevel: 54, series: 'chrono_loop',
+    payload: Object.freeze({ ailmentMagnitudePct: 12, dotMitigationPct: 6 }),
+  }),
+]);
+export const ALL_18_UNIQUE_FACET_JEWELS_V41: readonly UniqueFacetCatalogDefV41[] = Object.freeze([
+  ...BASE_18_UNIQUE_FACET_JEWELS_V41,
+  ...V46_UNIQUE_FACETS_3,
+]);
+export const ALL_21_UNIQUE_FACET_JEWELS_V46 = ALL_18_UNIQUE_FACET_JEWELS_V41;
 
 export function instantiateUniqueFacetJewelV41(
   facetDefId: string,
@@ -400,11 +423,11 @@ export function auditGemsAndJewelsCatalogV41(): {
     }
   }
   if (hostCellCount !== 120) errors.push(`Expected 120 gem-host cells, got ${hostCellCount}`);
-  if (ALL_18_UNIQUE_FACET_JEWELS_V41.length !== 18) {
-    errors.push(`Expected 18 unique facets, got ${ALL_18_UNIQUE_FACET_JEWELS_V41.length}`);
+  if (ALL_18_UNIQUE_FACET_JEWELS_V41.length !== 21) {
+    errors.push(`Expected 21 unique facets, got ${ALL_18_UNIQUE_FACET_JEWELS_V41.length}`);
   }
   const famIds = new Set(ALL_18_UNIQUE_FACET_JEWELS_V41.map((f) => f.uniqueJewelFamilyId));
-  if (famIds.size !== 18) errors.push(`Duplicate uniqueJewelFamilyId (${famIds.size}/18)`);
+  if (famIds.size !== 21) errors.push(`Duplicate uniqueJewelFamilyId (${famIds.size}/21)`);
   return {
     ok: errors.length === 0,
     gemCount: ALL_24_GEMS_V41.length,

@@ -20,7 +20,9 @@ import type { V41SessionState } from '../itemization/intentPlannerV41.js';
 import type { CompiledLoadoutSnapshotV41 } from '../itemization/loadoutAggregatorV41.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { ENEMY_AFFIX_DEFS_V42, type EnemyAffixIdV42 } from '../hostSession/enemyAffixAndCurseRuntimeV42.js';
+import type { DotKindV42 } from '../hostSession/monsterEcologyAndResistV42.js';
 import { ELEM_ZH_V44 } from './masteryGrowthAndStatusV44.js';
+import { evaluateDefeatDotDiagnosticsV46, type DefeatDotDiagnosticsV46 } from './threatAndDefeatTelemetryV46.js';
 
 export const LIVE_FPS_V44 = 25 as const;
 export const PRE_DEATH_WINDOW_FRAMES_V44 = 250 as const;
@@ -341,6 +343,8 @@ export interface PreDeathDamageSampleV44 {
   readonly mitigatedDamage: number;
   readonly sourceName: string;
   readonly affixIds?: readonly string[];
+  readonly damageSourceKind?: 'direct' | 'dot' | 'death_burst';
+  readonly dotKind?: DotKindV42;
 }
 
 export interface DefeatElementShareRowV44 {
@@ -382,6 +386,7 @@ export interface DefeatPostMortemReportV44 {
   readonly finalBuildSnapshotZh: string;
   readonly shortfallPostMortemZh: string;
   readonly elementRows: readonly DefeatElementShareRowV44[];
+  readonly dotDiagnosticsV46: DefeatDotDiagnosticsV46;
 }
 
 const ELEM_GEM_REMEDIATION_V44: Readonly<Record<ElementV4, { readonly color: GemColorV41; readonly labelZh: string }>> =
@@ -426,6 +431,8 @@ export class PreDeathDamageRingBufferV44 {
     readonly heroEffectiveRes: Vec6;
     readonly heroResCaps?: Vec6;
     readonly physDrPct?: number;
+    readonly heroDotMitigationPct?: number;
+    readonly heroDotDurationRedPct?: number;
     readonly finalBuildSnapshotZh: string;
     readonly originTarget: NormalOriginRetryTargetV44 | null;
   }): DefeatPostMortemReportV44 {
@@ -490,6 +497,15 @@ export class PreDeathDamageRingBufferV44 {
       dominant.element === 'phys'
         ? `致死前 10s 内物理承伤占比 ${dominant.sharePct}%（当前物免 ${dominant.effectiveResPct}%，距 50% 上限差 ${dominant.resDeficitPct}%）。`
         : `致死前 10s 内${dominant.elementZh}系承伤占比 ${dominant.sharePct}%（当前${dominant.elementZh}抗 ${dominant.effectiveResPct}% / 上限 ${dominant.resCapPct}%，缺口 ${dominant.resDeficitPct}%）。`;
+    const dotDiagnosticsV46 = evaluateDefeatDotDiagnosticsV46({
+      windowHits,
+      totalWindowDamage: total,
+      heroEffectiveRes: params.heroEffectiveRes,
+      heroResCaps: caps,
+      physDrPct: Math.round(params.physDrPct ?? params.heroEffectiveRes[0] ?? 0),
+      heroDotMitigationPct: params.heroDotMitigationPct,
+      heroDotDurationRedPct: params.heroDotDurationRedPct,
+    });
     const isExpert = params.domain === 'expert';
     return {
       domain: params.domain,
@@ -511,6 +527,7 @@ export class PreDeathDamageRingBufferV44 {
       finalBuildSnapshotZh: params.finalBuildSnapshotZh,
       shortfallPostMortemZh,
       elementRows: rows,
+      dotDiagnosticsV46,
     };
   }
 }

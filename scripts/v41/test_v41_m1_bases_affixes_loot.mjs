@@ -74,14 +74,14 @@ function testCatalogSchemaAndTierScaling(mod) {
 
   const audit = auditM1CatalogSchemaV41();
   assert.equal(audit.ok, true, `Catalog schema audit failed: ${audit.errors.join('; ')}`);
-  assert.equal(V41_WEAPON_AND_OFFHAND_BASES_54.length, 54);
-  assert.equal(V41_ARMOR_AND_JEWELRY_BASES_36.length, 36);
-  assert.equal(ALL_90_ITEM_BASES_V41.length, 90);
+  assert.equal(V41_WEAPON_AND_OFFHAND_BASES_54.length, 60);
+  assert.equal(V41_ARMOR_AND_JEWELRY_BASES_36.length, 39);
+  assert.equal(ALL_90_ITEM_BASES_V41.length, 99);
   assert.equal(ALL_64_AFFIX_FAMILIES_V41.length, mod.EXPECTED_AFFIX_FAMILY_COUNT);
-  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 98);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 109);
 
   const normBases = ALL_90_ITEM_BASES_V41.filter((b) => b.tier === 'normal');
-  assert.equal(normBases.length, 30);
+  assert.equal(normBases.length, 33);
   for (const nb of normBases) {
     assert.ok(!nb.isTestFixture);
     const exc = FORMAL_CATALOG_V41.getNextTierBase(nb.baseId);
@@ -264,8 +264,8 @@ function test36NormalRoutesFormalGearCampaign(mod) {
       totalRoutesCleared++;
     }
   }
-  assert.equal(totalRoutesCleared, 36);
-  assert.equal(totalBossKills, 180);
+  assert.equal(totalRoutesCleared, 42);
+  assert.equal(totalBossKills, 210);
 }
 
 function assertSingleLootInvariants(mod, item, difficulty) {

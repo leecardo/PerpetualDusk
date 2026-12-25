@@ -39,6 +39,7 @@ const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBas
   '1B': ['wand', 'staff', 'caster_focus'],
   '2A': ['wand', 'staff', 'caster_focus'],
   '2B': ['wand', 'dagger', 'caster_focus'],
+  '2C': ['wand', 'staff', 'caster_focus'],
   '3A': ['staff', 'caster_focus'],
   '3B': ['staff', 'caster_focus'],
   '4A': ['one_hand_sword', 'one_hand_axe'],
@@ -46,8 +47,10 @@ const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBas
   '4C': ['two_hand_sword', 'two_hand_mace', 'polearm'],
   '5A': ['scepter', 'light_shield', 'tower_shield'],
   '5B': ['scepter', 'one_hand_sword', 'round_shield', 'tower_shield'],
+  '5C': ['scepter', 'wand', 'round_shield', 'light_shield'],
   '6A': ['claw', 'dagger', 'caster_focus'],
   '6B': ['claw', 'iron_boot', 'light_boot'],
+  '6C': ['claw', 'dagger'],
   '7A': ['bow', 'heavy_crossbow', 'hand_crossbow', 'quiver'],
   '7B': ['javelin', 'throwing_knife', 'throwing_axe'],
   '8A': ['staff', 'wand', 'spirit_crown'],
@@ -95,6 +98,11 @@ const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
   NO_COMBINABLE_RUNES: '当前各阶符文扣除 2 枚保底余量后暂无可继续合阶项（中高阶符文需对应无瑕/完美宝石与粉尘）',
   STALE_PREVIEW_TOKEN: '祭坛报价已更新，请核对最新报价后再执行',
   CRIMSON_CONFIRM_REQUIRED: '不可逆高危工艺需先勾选红色二次确认框',
+  RARITY_NOT_ELIGIBLE_FOR_W11: '仅魔法/亮金/手工橙装/特绿装备支持 W11 咒印直铸',
+  AFFIX_NOT_IN_W11_POOL: '所选词缀不在当前 W11 直铸池白名单内',
+  AFFIX_INCOMPATIBLE_WITH_BASE: '所选词缀不适配当前装备载体类型',
+  AFFIX_ALREADY_PRESENT_USE_W01: '装备已拥有该词缀，W11 只填空位不升旧词，请改用 W01 升阶',
+  ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01: '装备物品等级不足该词缀 T3 准入门槛，请改用 W01 从 T1 起铸',
 };
 
 export function renderCapOverflowBadgesHtmlV43(warnings: readonly CapOverflowWarningV43[]): string {

@@ -1,3 +1,4 @@
+import { syncBattleThreatHudStripDomV46 } from './v46ThreatAndAltarUi';
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41MainGrailSanctuary } from './v41MainGrailController';
@@ -383,6 +384,7 @@ export function renderBattleDynamic() {
   if (chpTxt) chpTxt.textContent = `${Math.max(0, Math.round(c.hero.hp))}`;
   if (cmpBar) cmpBar.style.width = `${hMpPct}%`;
   if (cmpTxt) cmpTxt.textContent = `${Math.max(0, Math.round(c.hero.mana))}`;
+  syncBattleThreatHudStripDomV46();
   const xpSnapBat = getHeroXpProgressSnapshot();
   const cLvlEl = document.getElementById('compactHeroLvlLabel');
   const cXpBarEl = document.getElementById('compactHeroXpBar');

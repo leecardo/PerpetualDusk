@@ -20,6 +20,7 @@ import {
   getUsedSocketCount,
   isItemIndestructible,
 } from '../../items/itemFactory.js';
+import { ENEMY_AFFIX_DEFS_V42 } from './monsterEcologyAndResistV42.js';
 import {
   getLiveEnemyConvictionStripV42,
 } from './shellLiveDefenseAndPotionsV4.js';
@@ -48,20 +49,7 @@ export function getStageFacadeHostBridgeV4(): StageFacadeHostBridgeV4 {
 }
 
 export const Stage7Runtime: any = {
-  AFFIX_DEFS: {
-    extra_fast:          { id: 'extra_fast', name: '特别快速', tag: '极速×1.42', cls: 'bg-sky-950 border-sky-500/70 text-sky-200', speed: 1.42, physMult: 1.0, res: {} },
-    fanaticism_aura:     { id: 'fanaticism_aura', name: '狂热灵气', tag: '狂热光环(+85%伤)', cls: 'bg-orange-950 border-orange-500 text-orange-200 font-bold', auraHex: '#f97316', speed: 1.31, physMult: 1.85, res: {} },
-    conviction_aura:     { id: 'conviction_aura', name: '信念灵气', tag: '信念光环(-80%抗)', cls: 'bg-emerald-950 border-emerald-400 text-emerald-200 font-bold', auraHex: '#22c55e', speed: 1.0, physMult: 1.0, strip: 80, res: {} },
-    lightning_enchanted: { id: 'lightning_enchanted', name: '闪电强化', tag: '充能弹LE(+75%电)', cls: 'bg-yellow-950 border-yellow-500/80 text-yellow-200', speed: 1.0, physMult: 1.0, bolt: 58, res: { light: 75 } },
-    fire_enchanted:      { id: 'fire_enchanted', name: '火焰强化', tag: '火焰强化(+75%火)', cls: 'bg-rose-950 border-rose-500/70 text-rose-200', speed: 1.0, physMult: 1.15, res: { fire: 75 } },
-    cursed:              { id: 'cursed', name: '特别诅咒', tag: '伤害加深(-100%物免)', cls: 'bg-fuchsia-950 border-fuchsia-500 text-fuchsia-200 font-bold', speed: 1.0, physMult: 1.1, ampChance: 0.5, res: {} },
-    stone_skin:          { id: 'stone_skin', name: '皮肤硬化', tag: '皮肤硬化(+50%物抗)', cls: 'bg-stone-800 border-stone-500 text-stone-200', speed: 1.0, physMult: 1.0, res: { phys: 50 } },
-    mana_burn:           { id: 'mana_burn', name: '法力燃烧', tag: '法力燃烧(燃蓝26%)', cls: 'bg-blue-950 border-blue-500/80 text-blue-200', speed: 1.0, physMult: 1.0, manaBurn: 0.26, res: { light: 20 } },
-    magic_resistant:     { id: 'magic_resistant', name: '魔法抵抗', tag: '魔法抵抗(+40%三抗)', cls: 'bg-purple-950 border-purple-500/70 text-purple-200', speed: 1.0, physMult: 1.0, res: { light: 40, fire: 40, cold: 40 } },
-    cold_enchanted:      { id: 'cold_enchanted', name: '冰冷强化', tag: '冰冷强化(+75%冰)', cls: 'bg-cyan-950 border-cyan-500/80 text-cyan-200', speed: 1.0, physMult: 1.08, res: { cold: 75 } },
-    poison_enchanted:    { id: 'poison_enchanted', name: '剧毒强化', tag: '剧毒强化(毒瘴DoT)', cls: 'bg-lime-950 border-lime-500/80 text-lime-200', speed: 1.0, physMult: 1.05, res: { magic: 35 } },
-    teleportation:       { id: 'teleportation', name: '传送闪烁', tag: '残血闪烁回血', cls: 'bg-indigo-950 border-indigo-500/70 text-indigo-200', speed: 1.0, physMult: 1.0, blink: true, res: {} },
-  },
+  get AFFIX_DEFS() { return ENEMY_AFFIX_DEFS_V42; },
   absolutionTokens: 0,
   despairSigils: 0,
   worldEventPct: 0,

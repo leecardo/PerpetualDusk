@@ -226,7 +226,7 @@ function verify3BZeroDeadConstructAndDpsGain(api) {
 function verify160ItemCatalogAuditAndSaveInvariance(api) {
   const audit = api.auditEndgameCatalogAndSameBudgetParityV41();
   assert.equal(audit.ok, true, `160-item parity & carrier audit failed: ${audit.errors.join('; ')}`);
-  assert.equal(audit.totalCatalogCount, 160);
+  assert.equal(audit.totalCatalogCount, 187);
   assert.equal(audit.setStrictlyDominatesScatter, false);
 
   const mutatedItems = api.ALL_160_ENDGAME_CATALOG_ITEMS_V41.map((e) =>

@@ -60,7 +60,7 @@ export function buildRealmLootContextV42(input: RealmWaveInputV42, firstUberVict
     sourceKind: 'realm', realmKind: input.realmKind, paymentKind,
     specialtyBias: spec.specialtyBias,
     ...(final ? { guaranteedRealmReward: {
-      ...(input.realmKind === 'uber_tristram' ? { sunderMode: firstUberVictory ? 'choose_missing' as const : 'random_missing' as const } : {}),
+      ...(input.realmKind === 'uber_tristram' ? { sunderMode: firstUberVictory ? 'choose_missing' as const : 'random_missing' as const, bonusStygianSigils: 1 } : {}),
       guaranteedNaturalT0: spec.guaranteedNaturalT0,
       guaranteedUniqueFacet: spec.guaranteedUniqueFacet,
       bonusEmbers: input.realmKind === 'wt3_pinnacle' ? (input.paymentKind === 'sigils' ? 5 : 0) : spec.guaranteedEmbersOnClear ?? 0,

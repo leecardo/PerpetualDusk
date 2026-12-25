@@ -1,3 +1,4 @@
+import { renderWaypointCardThreatBadgesHtmlV46, renderWaypointDetailThreatRowHtmlV46 } from './v46ThreatAndAltarUi';
 /**
  * PerpetualDusk V4.2.0.9 · Waypoint Browser, Codex Reverse Lookup & Combat Status UI Controller
  * Pure UI projection over single-source `waypointAndRealmCatalogV42` (zero yield/level duplication).
@@ -378,6 +379,7 @@ export function renderWaypointDirectPanelHtmlV42(params: {
         ${miTags}
         ${isFarmingHere ? '<span class="px-1 py-0.5 rounded bg-sky-900/80 text-sky-100 font-bold">挂机中</span>' : ''}
       </div>
+      ${renderWaypointCardThreatBadgesHtmlV46(w, diff, wt)}
       <div class="text-[10px] text-[#cbb894] truncate">${escHtmlV41(w.specialtySummary)}</div>
       <div class="flex items-center justify-between gap-1 text-[10px] mono-num text-stone-400">
         <span>${escHtmlV41(qual.shortBadge)}</span>
@@ -509,6 +511,7 @@ function renderWaypointDetailCardHtml(params: {
       <div><strong class="text-[#e5d4b7]">全图掉落偏置：</strong>${escHtmlV41(wp.specialtySummary)}${wp.xpMult > 1 ? `（基础经验 ×${wp.xpMult}）` : ''}</div>
       <div><strong class="text-[#e5d4b7]">离线资格（${escHtmlV41(diffWtZh)}）：</strong><span class="${qual.canSettleOffline ? 'text-emerald-300 font-semibold' : 'text-amber-200'}">${escHtmlV41(qual.detailText)}</span></div>
     </div>
+    ${renderWaypointDetailThreatRowHtmlV46(wp, diff, params.wt)}
     ${miRowsHtml}
     ${bossMatHtml}
     ${clearDropsHtml}

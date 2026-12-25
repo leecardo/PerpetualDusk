@@ -262,11 +262,11 @@ try {
 
   // 7. All 18 MI bindings, 12 bound maps, reverse source lookup & reward breakdown
   const boundMaps = api.WAYPOINT_HUNT_ZONES_V42.filter((w) => w.namedMiCatalogIds.length > 0);
-  assert.equal(boundMaps.length, 12, 'Exactly 12 maps bind MIs');
+  assert.equal(boundMaps.length, 15, 'Exactly 15 maps bind MIs (incl. V4.6 2C/5C/6C)');
   const perActMaps = [1, 2, 3, 4, 5].map((a) => boundMaps.filter((w) => w.act === a).length);
   const perActMis = [1, 2, 3, 4, 5].map((a) => boundMaps.filter((w) => w.act === a).reduce((s, w) => s + w.namedMiCatalogIds.length, 0));
-  assert.deepEqual(perActMaps, [2, 3, 3, 3, 1]);
-  assert.deepEqual(perActMis, [3, 4, 4, 5, 2]);
+  assert.deepEqual(perActMaps, [2, 3, 4, 4, 2]);
+  assert.deepEqual(perActMis, [3, 4, 5, 6, 3]);
 
   for (const mi of api.ALL_18_MONSTER_INFREQUENTS_V41) {
     const sources = api.findWaypointSourcesByMiCatalogIdV42(mi.catalogId);

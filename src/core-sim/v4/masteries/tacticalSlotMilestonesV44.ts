@@ -1,19 +1,26 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Native T-Slot (`[5]`) Milestone & Scaling Pure Helpers
- * Centralizes dynamic native-T mana costs (incl. `1B` ◆5 zero-mana & `5A` ◆10 free `P`),
- * base cooldown adjustments across all 18 masteries, `3A` 15-pt overheat lockout emergency break,
- * timed tactical shield grants, and temporary resistance (`1B` ◆15 & `5B` ◆15) / vulnerability helpers.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Native T-Slot (`[5]`) Milestone & Scaling Pure Helpers
+ * Centralizes dynamic native-T mana costs, base cooldown adjustments across all 21 masteries
+ * (incl. `2C` ◆10 -25F & `5C` ◆5 -15F), `3A` 15-pt overheat lockout emergency break,
+ * timed tactical shield grants, and temporary/stance resistance & maxRes helpers (`5C` Fortitude/◆10 & `6C` Fade).
  */
 
 import type { PrimarySlotIdV4, SkillSlotSpecV4, Vec6 } from '../contracts/index.js';
 import { createNonPaymentResourceRecordV4 } from '../math/resourceLedger.js';
-import { isNativeTSlotReplacedByInheritanceV44, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
+import {
+  evaluateSkillPoolsV4,
+  isNativeTSlotReplacedByInheritanceV44,
+  type EvaluatedSkillPoolsV4,
+} from '../progression/skillPools.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/battleWorld.js';
-import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from './c2_necromancer/undeadCommand2A.js';
+export const ACTIVE_SACRIFICE_REPLACEMENT_ID_2A = 'rep_2a_active_sacrifice';
+import { resolveEffectiveHeroDodgeChanceV44 } from './tacticalSlotMartialRangedV44.js';
+import { evaluate6CFadeStateV46 } from './triMasteryStatusHelpersV46.js';
 
 export * from './tacticalSlotMartialRangedV44.js';
 
 const ZERO_HERO_RES_V44: Vec6 = [0, 0, 0, 0, 0, 0];
+const DEFAULT_MAX_RES_CAPS_V46: Vec6 = [50, 75, 75, 75, 75, 75];
 const ZERO_TAC_VULN_V44 = Object.freeze({ plagueVuln: 0, arcaneVuln: 0 });
 
 export function compute1AShockDurationFramesV44(effectiveLevelT: number): number {
@@ -68,6 +75,10 @@ export function resolveNativeSlotManaCostV44(
   if (slot === 'P' && w.build.primaryMasteryId === '5A' && (w.hero.pending5AFreeForgeCount ?? 0) > 0) {
     return 0;
   }
+  if (slot === 'Q' && w.build.primaryMasteryId === '2C') {
+    const qRed = Math.min(0.50, Math.max(0, w.hero.v46Stats?.hexQCostRedPct ?? 0));
+    return qRed > 0 ? Math.max(1, Math.round(sk.manaCost * (1 - qRed))) : sk.manaCost;
+  }
   if (slot !== 'T') return sk.manaCost;
   return resolveNativeTSlotManaCostV44(w, sk, pools);
 }
@@ -87,7 +98,7 @@ export function resolveNativeTSlotManaCostV44(
 }
 
 export function resolveNativeTSlotBaseCooldownFramesV44(
-  w: Pick<SimBattleWorldV4, 'build'>,
+  w: Pick<SimBattleWorldV4, 'build'> & Partial<Pick<SimBattleWorldV4, 'hero'>>,
   sk: Pick<SkillSlotSpecV4, 'baseCooldownFrames'>,
   pools: Pick<EvaluatedSkillPoolsV4, 'tacticalMilestoneTier' | 'activeBranch'>,
   broke3AOverheat = false,
@@ -99,10 +110,16 @@ export function resolveNativeTSlotBaseCooldownFramesV44(
   if (mId === '1A' && tier >= 10) baseCd -= 25;
   else if (mId === '1B' && tier >= 15) baseCd -= 25;
   else if (mId === '2B' && tier >= 10) baseCd -= 25;
+  else if (mId === '2C') {
+    if (tier >= 10) baseCd -= 25;
+    const cdRed = Math.min(0.40, Math.max(0, w.hero?.v46Stats?.hexTransferenceCdRedPct ?? 0));
+    if (cdRed > 0) baseCd = Math.round(baseCd * (1 - cdRed));
+  }
   else if (mId === '3A' && broke3AOverheat && tier >= 15) baseCd += 35;
   else if (mId === '3B' && tier >= 10) baseCd -= 25;
   else if (mId === '5A' && tier >= 10) baseCd -= 25;
   else if (mId === '5B' && pools.activeBranch === 'R' && tier >= 10) baseCd -= 25;
+  else if (mId === '5C' && tier >= 5) baseCd -= 15;
   else if (mId === '6A' && tier >= 10) baseCd -= 20;
   else if (mId === '7B' && tier >= 15) baseCd -= 20;
   else if (mId === '8A' && tier >= 10) baseCd -= 20;
@@ -164,21 +181,65 @@ export function grantTimedTacticalShieldV44(
   return added;
 }
 
-export function resolveEffectiveHeroResistancesV44(w: Pick<SimBattleWorldV4, 'frame' | 'hero'>): Vec6 {
+export function resolveEffectiveHeroMaxResCapsV46(
+  w: Pick<SimBattleWorldV4, 'build' | 'frame' | 'hero'>,
+): Vec6 {
+  const base = w.hero.maxResCaps ?? DEFAULT_MAX_RES_CAPS_V46;
+  const add5CT = (w.hero.temp5CMaxResEndFrameV46 ?? 0) > w.frame ? 4 : 0;
+  const add5CInh = (w.hero.temp5CInhMaxResEndFrameV46 ?? 0) > w.frame ? 3 : 0;
+  let addFortR = 0;
+  if (w.build?.primaryMasteryId === '5C' && w.hero.hymnTrinityActiveV46) {
+    const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+    if (pools.slotUnlocked.U && pools.activeBranch === 'R') {
+      addFortR = Math.min(5, 2 + Math.floor(Math.max(1, pools.effectiveSlotLevels.U) / 8));
+    }
+  }
+  const add4 = add5CT + add5CInh + addFortR;
+  if (add4 === 0 && addFortR === 0) return base;
+  return [
+    base[0],
+    Math.min(95, base[1] + add4),
+    Math.min(95, base[2] + add4),
+    Math.min(95, base[3] + add4),
+    Math.min(95, base[4] + add4),
+    Math.min(95, base[5] + addFortR),
+  ];
+}
+
+export function resolveEffectiveHeroResistancesV44(
+  w: Pick<SimBattleWorldV4, 'build' | 'frame' | 'hero'>,
+): Vec6 {
   const base = w.hero.effectiveResistances ?? ZERO_HERO_RES_V44;
   const has1B = (w.hero.temp1BFireColdResEndFrame ?? 0) > w.frame;
   const has5B = (w.hero.temp5BAllElemResEndFrame ?? 0) > w.frame;
-  if (!has1B && !has5B) return base;
-  const cap = (idx: number) => Math.max(-100, Math.min(95, w.hero.maxResCaps?.[idx] ?? 75));
-  const addFc = (has1B ? 8 : 0) + (has5B ? 8 : 0);
-  const addOther = has5B ? 8 : 0;
+  const add4B6C = (w.hero.temp4B6CDefenseEndFrameV46 ?? 0) > w.frame ? 15 : 0;
+  let fortAdd4 = 0;
+  let fadeAdd4 = 0;
+  if (w.build?.primaryMasteryId === '5C' && w.hero.hymnTrinityActiveV46) {
+    const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+    if (pools.slotUnlocked.U) {
+      const uLv = Math.max(1, pools.effectiveSlotLevels.U);
+      const mAura = (1 + (w.hero.v46Stats?.auraEffectPct ?? 0)) * (1 + 0.018 * uLv);
+      fortAdd4 = Math.min(48, Math.round((16 + 0.7 * uLv) * mAura));
+    }
+  } else if (w.build?.primaryMasteryId === '6C') {
+    const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+    fadeAdd4 = evaluate6CFadeStateV46(w, pools, resolveEffectiveHeroDodgeChanceV44(w)).fadeElemRes;
+  }
+  const addFour = fortAdd4 + fadeAdd4 + add4B6C;
+  if (!has1B && !has5B && addFour === 0) return base;
+  const caps = resolveEffectiveHeroMaxResCapsV46(w);
+  const cap = (idx: number) => Math.max(-100, Math.min(95, caps[idx] ?? 75));
+  const addFc = (has1B ? 8 : 0) + (has5B ? 8 : 0) + addFour;
+  const addLtPo = (has5B ? 8 : 0) + addFour;
+  const addMg = has5B ? 8 : 0;
   return [
     base[0],
     Math.min(cap(1), base[1] + addFc),
     Math.min(cap(2), base[2] + addFc),
-    Math.min(cap(3), base[3] + addOther),
-    Math.min(cap(4), base[4] + addOther),
-    Math.min(cap(5), base[5] + addOther),
+    Math.min(cap(3), base[3] + addLtPo),
+    Math.min(cap(4), base[4] + addLtPo),
+    Math.min(cap(5), base[5] + addMg),
   ];
 }
 

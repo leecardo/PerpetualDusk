@@ -5,7 +5,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { removeBrowserProfile, startChromiumProcess } from './cdp_browser_harness.mjs';
+import { isManagedLoopbackBlocked, registerSecureLoopbackOrigin, removeBrowserProfile, resolveLoopbackPageHost, startChromiumProcess, startStaticDistServer } from './cdp_browser_harness.mjs';
 import { MinimalLoopbackWebSocket } from './cdp_minimal_ws.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -66,7 +66,13 @@ export async function startVitePreviewServer(cwd, port) {
   const sharedOrigin = process.env.STATIC_DIST_ORIGIN;
   const mainRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
   if (sharedOrigin && path.resolve(cwd) === mainRoot) {
-    return { url: `${sharedOrigin.replace(/\/+$/, '')}/`, close: () => {} };
+    const clean = `${sharedOrigin.replace(/\/+$/, '')}/`;
+    registerSecureLoopbackOrigin(clean);
+    return { url: clean, close: () => {} };
+  }
+  if (isManagedLoopbackBlocked()) {
+    const s = await startStaticDistServer(path.join(cwd, 'dist'));
+    return { url: `${s.origin}/`, close: () => { s.close(); } };
   }
   const viteBin = path.join(cwd, 'node_modules', '.bin', 'vite');
   const child = spawn(viteBin, ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
@@ -94,7 +100,9 @@ export async function startAwayOriginServer() {
     res.end('<!doctype html><html><body><h1>Cross-Origin Away Page</h1></body></html>');
   });
   await new Promise((resolve) => srv.listen(port, '127.0.0.1', resolve));
-  return { url: `http://127.0.0.1:${port}/away`, close: () => srv.close() };
+  const url = `http://${resolveLoopbackPageHost('away')}:${port}/away`;
+  registerSecureLoopbackOrigin(url);
+  return { url, close: () => srv.close() };
 }
 
 class CdpClient {

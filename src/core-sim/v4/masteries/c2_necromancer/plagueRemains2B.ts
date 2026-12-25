@@ -119,6 +119,7 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       return {
         ...draft,
+        aoeRadiusOverride: 5.5,
         routeMultiplier: draft.routeMultiplier * uMult * (1 + catBonus),
         tags: pools.activeBranch === 'L' ? draft.tags.filter((t) => t !== 'corpse_consume') : draft.tags,
         ...(catBonus > 0 ? { blightCatalystBonus: catBonus } : {}),
@@ -158,7 +159,19 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         remainingFrames: 125,
         dotMultiplier: pools.activeBranch === 'L' ? 1.55 : 1.15,
       });
-      if (pools.activeBranch !== 'L') {
+      if (pools.activeBranch === 'L') {
+        const nb = world.enemies.find((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5);
+        if (nb && nb.ailments.filter((a) => a.element === 'poison').length < 3) {
+          nb.ailments.push({
+            instanceId: `plague_nb_${world.frame}_${world.nextEventSeq++}`,
+            element: 'poison',
+            unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat)
+              * uMult * pools.pqCrossSynergyMult.P * 0.85,
+            remainingFrames: 125,
+            dotMultiplier: 1.55,
+          });
+        }
+      } else {
         spawnBattlefieldCorpseV4(world.corpses, `art_corpse_P_${world.frame}`, 'artificial', world.frame, { x: target.x, y: target.y });
       }
       return;
@@ -185,6 +198,11 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const scaledDetonate = totalDetonated * pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult * catMult;
         const effDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, scaledDetonate, 'poison', world.hero.sourcePenetration, true);
         target.life = Math.max(0, target.life - effDmg);
+        const nbs = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5).slice(0, 2);
+        for (const nb of nbs) {
+          const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, (scaledDetonate * 0.55) / nbs.length, 'poison', world.hero.sourcePenetration, true);
+          nb.life = Math.max(0, nb.life - nbDmg);
+        }
         events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId, parentEventId: null, kind: 'ailment_consumed', actorId: 'hero', targetId: target.id, detail: '2b_lossy_toxin_burst' });
       }
     } else if (action.slot === 'Q' && pools.activeBranch !== 'L') {

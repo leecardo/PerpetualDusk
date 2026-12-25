@@ -1,7 +1,6 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · 5-Carrier & Time-Domain Action Frame Router,
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · 5-Carrier & Time-Domain Action Frame Router,
  * Dual-Source Zero-Double-Soft Inherited T-Slot Committer, Post-Customization Keystone Finalizer & Readiness Helpers.
- * Strictly isolates W(main/off), B(shield), K(boot), C(clawBody), S(cast_fcr), and construct_deploy speeds.
  */
 
 import type {
@@ -60,13 +59,15 @@ export interface HeroActionTimingSpeedsV43 {
   readonly shieldLocalIasPct?: number;
   readonly bootLocalIasPct?: number;
   readonly clawLocalIasPct?: number;
+  readonly actionFrameMult?: number;
 }
 
 export function resolveHeroEffectiveSpeedsV44(
   w: Pick<SimBattleWorldV4, 'frame' | 'hero'>,
 ): HeroActionTimingSpeedsV43 {
   const h = w.hero;
-  const chillPenalty = ((h.chilledUntil ?? 0) > w.frame || (h.slowedUntilFrame ?? 0) > w.frame) ? 15 : 0;
+  const chillImmuneNow = Boolean(h.chillImmune || (h.tempChillImmuneEndFrame ?? 0) > w.frame);
+  const chillPenalty = !chillImmuneNow && ((h.chilledUntil ?? 0) > w.frame || (h.slowedUntilFrame ?? 0) > w.frame) ? 15 : 0;
   const deployBuff = (h.temp6ADeploySpeedEndFrame ?? 0) > w.frame ? (h.temp6ADeploySpeedBonusPct ?? 18) : 0;
   const clawBuff = (h.temp8BWolfClawIasEndFrame ?? 0) > w.frame ? (h.temp8BWolfClawIasBonusPct ?? 14) : 0;
   return {
@@ -78,6 +79,7 @@ export function resolveHeroEffectiveSpeedsV44(
     shieldLocalIasPct: h.shieldLocalIasPct,
     bootLocalIasPct: h.bootLocalIasPct,
     clawLocalIasPct: clawBuff,
+    actionFrameMult: chillImmuneNow ? 1 : h.statusActionFrameMult,
   };
 }
 
@@ -105,16 +107,18 @@ export function resolveActionFramesByDomainV43(
   baseKind: BaseKindV4 = 'W',
   activeHand: 'main' | 'off' = 'main',
 ): number {
+  const slowMult = Math.max(1, heroSpeeds.actionFrameMult ?? 1);
+  let frames = sk.baseFrames;
   if (sk.timeDomain === 'attack_ias') {
-    return computeAttackFramesV4(sk.baseFrames, resolveCarrierAttackIasPctV43(heroSpeeds, baseKind, activeHand));
+    frames = computeAttackFramesV4(sk.baseFrames, resolveCarrierAttackIasPctV43(heroSpeeds, baseKind, activeHand));
+  } else if (sk.timeDomain === 'cast_fcr') {
+    frames = computeCastFramesV4(sk.baseFrames, heroSpeeds.globalFcrPct ?? 0);
+  } else if (sk.timeDomain === 'construct_deploy') {
+    frames = computeDeployFramesV4(sk.baseFrames, heroSpeeds.deploySpeedPct ?? 0);
+  } else {
+    return sk.baseFrames;
   }
-  if (sk.timeDomain === 'cast_fcr') {
-    return computeCastFramesV4(sk.baseFrames, heroSpeeds.globalFcrPct ?? 0);
-  }
-  if (sk.timeDomain === 'construct_deploy') {
-    return computeDeployFramesV4(sk.baseFrames, heroSpeeds.deploySpeedPct ?? 0);
-  }
-  return sk.baseFrames;
+  return slowMult > 1 ? Math.max(1, Math.round(frames * slowMult)) : frames;
 }
 
 export function resolveSkillCooldownFramesV43(w: SimBattleWorldV4, baseCooldownFrames: number): number {
@@ -129,10 +133,13 @@ export function resolveSkillCooldownFramesV43(w: SimBattleWorldV4, baseCooldownF
 export function resolveReplacedTSlotCooldownFramesV44(
   w: SimBattleWorldV4,
   replacementBaseCooldownFrames: number,
+  choiceId?: string,
 ): number {
   const passives = evaluateWorldSecondaryPassivesV43(w);
   const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
-  return computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames, passiveCdr, w.build.primaryPoints.T);
+  const effId = choiceId ?? w.build.secondary.inheritanceChoiceId;
+  const useCeil = effId === '2c_inh_hex_transfer' || effId === '5c_inh_sanctuary_vow';
+  return computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames, passiveCdr, w.build.primaryPoints.T, useCeil);
 }
 
 export function settleDefaultSecondaryResourceSpendV43(w: SimBattleWorldV4, heldBefore: number): void {
@@ -391,6 +398,9 @@ export function isHeroSlotActionReadyV43(params: {
   const isManualSlot = Boolean(params.isManualPreemptCheck || _manualFloorBypassSlotV43 === slot);
   const min4ARage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
   if (slot === 'Q' && pm.masteryId === '4A' && hasHostChooser && !isManualSlot && w.hero.secondaryResource < min4ARage) {
+    return false;
+  }
+  if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) {
     return false;
   }
   if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) {

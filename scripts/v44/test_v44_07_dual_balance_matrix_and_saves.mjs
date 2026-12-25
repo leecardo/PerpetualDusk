@@ -56,7 +56,7 @@ function verifyFormalVersionAndHygiene(m) {
   const lock = JSON.parse(readText('package-lock.json'));
   const tauri = JSON.parse(readText('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(ROOT);
-  assert.match(pkg.version, /^4\.4\.0(\.\d+)?$/, 'package.json#version must stay on formal 4.4.0(.x) release track');
+  assert.match(pkg.version, /^4\.(4|5|6)\.0(\.\d+)?$/, 'package.json#version must stay on formal 4.4.0(.x) release track');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages?.['']?.version, pkg.version);
   assert.equal(tauri.version, pkg.version);
@@ -183,7 +183,7 @@ function verifyS01ToS12AndPropertySafety(m) {
     assert.ok((live.getSession().wallet.gems.gem_ruby_g2 ?? 0) >= 2 && (live.getSession().wallet.gems.gem_ruby_g3 ?? 0) >= 2);
     assert.equal(JSON.stringify(live.getSession().runtime.rng), rngBefore, 'Gem combine & static previews must never mutate RNG streams');
     const rwReport = m.evaluateRunewordReadinessV44(live.getSession(), m.FORMAL_CATALOG_V41);
-    assert.equal(rwReport.entries.length, 36, 'Must evaluate all 36 runewords from single source');
+    assert.equal(rwReport.entries.length, 42, 'Must evaluate all 42 runewords from single source');
   });
 }
 

@@ -1,7 +1,6 @@
 /**
- * PerpetualDusk V4 / V4.1 · Pure V4-Derived Mastery Compatibility Exports
- * Replaces legacy `legacy-item-data` (physically retired & deleted) by deriving all 8 classes,
- * 18 primary routes (incl. 4C & 8C), 18 secondary doctrines, 56 dual-class titles, and stage FX
+ * PerpetualDusk V4 / V4.6 · Pure V4-Derived Mastery Compatibility Exports
+ * Derives all 8 classes, 21 primary routes, 21 secondary doctrines, 56 dual-class titles, and stage FX
  * strictly from `V4_STATIC_REGISTRY_BUNDLE` (`shellMasteryProjectionV4` & `campfireProfilesV4`).
  */
 
@@ -50,7 +49,7 @@ const CLASS_UI_THEME: Readonly<
   necrotic_artifice: {
     color: 'text-lime-300', gender: '男', genderSign: '♂',
     elem: 'poison', shortRes: '毒', fullRes: '毒素', sunderTag: '破毒免契石', selfResKey: 'poison_resist',
-    fxA: ['bonespear', '#bef264', '#ecfccb'], fxB: ['bonespear', '#84cc16', '#fca5a5'],
+    fxA: ['bonespear', '#bef264', '#ecfccb'], fxB: ['bonespear', '#84cc16', '#fca5a5'], fxC: ['arcane_singularity_furnace', '#c084fc', '#bef264'],
   },
   horadric_arcanist: {
     color: 'text-fuchsia-300', gender: '女', genderSign: '♀',
@@ -65,12 +64,12 @@ const CLASS_UI_THEME: Readonly<
   holy_crusader: {
     color: 'text-yellow-300', gender: '女', genderSign: '♀',
     elem: 'magic', shortRes: '魔', fullRes: '秘法', sunderTag: '破魔免契石', selfResKey: 'magic_resist',
-    fxA: ['holy_hammer', '#fde047', '#ffffff'], fxB: ['holy_zeal', '#f59e0b', '#fffbeb'],
+    fxA: ['holy_hammer', '#fde047', '#ffffff'], fxB: ['holy_zeal', '#f59e0b', '#fffbeb'], fxC: ['holy_hammer', '#fbbf24', '#fef08a'],
   },
   shadow_assassin: {
     color: 'text-teal-300', gender: '女', genderSign: '♀',
     elem: 'fire', shortRes: '火', fullRes: '火焰', sunderTag: '破火免契石', selfResKey: 'fire_resist',
-    fxA: ['trap_sentry', '#2dd4bf', '#ccfbf1'], fxB: ['shadow_claw', '#f97316', '#5eead4'],
+    fxA: ['trap_sentry', '#2dd4bf', '#ccfbf1'], fxB: ['shadow_claw', '#f97316', '#5eead4'], fxC: ['shadow_claw', '#a855f7', '#86efac'],
   },
   valkyrie_ranger: {
     color: 'text-amber-300', gender: '女', genderSign: '♀',

@@ -1,4 +1,6 @@
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
+import { offlineRuntimeBlockedV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
+import { hasPendingV41SettlementsV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { V4_POINT_BUDGET as limits } from '../../core-sim/v4/contracts/ids';
@@ -1457,6 +1459,7 @@ ${v3PriProf.twoLineStory[1]}`
       const modal = document.getElementById('campfireHallModal');
       if (!modal || modal.classList.contains('hidden')) return;
       this.campfireRaf = requestAnimationFrame(tickDraw);
+      if ((typeof document !== 'undefined' && document.hidden) || offlineRuntimeBlockedV42() || hasPendingV41SettlementsV4()) return;
       const cvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
       if (!cvs) return;
       const cDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));

@@ -41,8 +41,8 @@ async function testRelicsAndJewelsLootFlow() {
   let state = { ...fresh, difficulty: 'hell' };
   for (let i = 1; i <= 10000; i++) state = m.applyStashOrCombatIntentV41(state, wave(i), 50).next;
   const { jewels, relics } = state.wallet;
-  assert.equal(new Set(jewels.filter((j) => j.rarity === 'unique').map((j) => j.label)).size, 18);
-  assert.equal(new Set(relics.map((r) => r.relicDefId)).size, 24);
+  assert.equal(new Set(jewels.filter((j) => j.rarity === 'unique').map((j) => j.label)).size, 21);
+  assert.equal(new Set(relics.map((r) => r.relicDefId)).size, 28);
   assert.ok(jewels.some((j) => j.rarity === 'rare'));
   assert.equal(new Set([...jewels.map((j) => j.jewelUid), ...relics.map((r) => r.relicUid)]).size, jewels.length + relics.length);
   const owned = makeV41(JSON.parse(JSON.stringify(state)));

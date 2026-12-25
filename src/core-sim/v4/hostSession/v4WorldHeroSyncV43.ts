@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Pure Zero-DOM World Hero <- V4.1 Compiled Loadout Synchronizer
- * Preserves active skill parry (`4A`), bastion shield block (`5B`), and skill mana shield (`1A`)
- * across mid-combat gear changes while cleanly resetting Stage-3 conversions & differentiated resonances on respec.
+ * PerpetualDusk V4.4 / V4.6 · Pure Zero-DOM World Hero <- V4.1 Compiled Loadout Synchronizer
+ * Preserves active skill parry (`4A`), bastion shield block (`5B`), skill mana shield (`1A`),
+ * and V4.6 unified multi-source mana reservation (`5C` Trinity Auras / `5c_inh_wrath_aura`).
  */
 
 import type { CharacterBuildSpecV4 } from '../contracts/index.js';
@@ -21,6 +21,7 @@ import {
   applyResonancePassivesToWorldHeroV44,
   evaluateWorldSecondaryPassivesV43,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { recomputeHeroManaReservationV46 } from '../masteries/triMasteryStatusHelpersV46.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
@@ -74,6 +75,7 @@ const _worldSyncMemoV43 = new WeakMap<SimBattleWorldV4, {
   buildRef: CharacterBuildSpecV4;
   buildSig: string;
   activeAuraId: string | null;
+  trinityActive: boolean;
   difficulty: string;
   companionsLen: number;
 }>();
@@ -118,11 +120,12 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   const compKey = typeof v41.getCompilationKeyV43 === 'function' ? v41.getCompilationKeyV43() : '';
   const h = world.hero;
   const curAura = h.activeAuraId ?? null;
+  const trinityActive = Boolean(h.hymnTrinityActiveV46);
   const curDiff = sess?.difficulty ?? 'normal';
   const prev = _worldSyncMemoV43.get(world);
   const sameBuild = prev && (prev.buildRef === world.build || prev.buildSig === computeBuildSyncSigV43(world.build));
   if (!force && prev && sameBuild && prev.snap === snap && prev.compKey === compKey && prev.activeAuraId === curAura
-    && prev.difficulty === curDiff && prev.companionsLen === world.companions.length) {
+    && prev.trinityActive === trinityActive && prev.difficulty === curDiff && prev.companionsLen === world.companions.length) {
     if (h.reservedMana > 0) h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
     return;
   }
@@ -134,8 +137,12 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.liveArmor = Math.max(0, Math.round(snap.liveArmor));
   h.physDrPct = snap.physDrPct;
   h.physVuln = snap.physVuln;
+  h.v46Stats = snap.v46Stats;
+  h.chillImmune = Boolean(snap.v46Stats?.chillImmune);
+  h.permGearManaReservationEfficiency = snap.manaReservationEfficiency;
+  h.permGearDodgeChance = snap.dodgeChance;
+  h.permGearWeaponParryChance = snap.weaponParryChance;
   syncNonDestructiveAvoidanceV43(world, snap);
-  syncEquipmentEffectsV41(world, snap);
   const speeds = extractCarrierLocalSpeedsV43(snap.mainHandCarrier, snap.offHandCarrier, snap.bootCarrier);
   h.globalIasPct = snap.globalIasPct;
   h.mainHandLocalIasPct = speeds.mainHandLocalIasPct;
@@ -146,11 +153,6 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.globalFcrPct = snap.globalFcrPct;
   h.globalFhrPct = snap.globalFhrPct;
   h.manaReservationEfficiency = Math.max(0, Math.min(0.60, snap.manaReservationEfficiency ?? 0));
-  if (h.activeAuraId) {
-    const baseRatio = h.activeAuraId === 'sec_5a_blessing' ? 0.15 : 0.20;
-    h.reservedMana = Math.floor(h.maxMana * baseRatio * (1 - h.manaReservationEfficiency));
-    h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
-  }
   h.commandPerm = snap.commandPerm;
   h.summonCap = Math.max(4, snap.summonCap);
   h.summonDamageInc = snap.summonDamageInc;
@@ -174,13 +176,16 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.v41DefenseWired = true;
   syncWorldHeroCarriersFromV41Snapshot(world, snap);
   applyResonancePassivesToWorldHeroV44(world, true);
+  (h as any).baseSyncedLeechPctV46 = Math.max(0, ((h.attackLeechRate ?? 0) / (0.35 * Math.max(0.05, leechMult))) * 100);
   if (world.build.secondary.kind !== 'none') {
     refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   }
+  recomputeHeroManaReservationV46(world);
   syncEquipmentEffectsV41(world, snap);
   syncActiveCompanionStatsOnLoadoutChangeV43(world);
   _worldSyncMemoV43.set(world, {
-    snap, compKey, buildRef: world.build, buildSig, activeAuraId: h.activeAuraId ?? null, difficulty: curDiff, companionsLen: world.companions.length,
+    snap, compKey, buildRef: world.build, buildSig, activeAuraId: h.activeAuraId ?? null,
+    trinityActive: Boolean(h.hymnTrinityActiveV46), difficulty: curDiff, companionsLen: world.companions.length,
   });
 }
 
@@ -232,6 +237,6 @@ export function projectAuthoritativeWorldHeroToHostV44(
   heroSt.v41Res = h.effectiveResistances;
   heroSt.v41_life_on_hit = h.lifeOnHitFlat;
   const baseDiffLeech = Math.max(0.05, resolveBaseDifficultyLeechMultV43(difficulty as any));
-  heroSt.life_leech_pct = Math.max(0, (h.attackLeechRate / (0.35 * baseDiffLeech)) * 100);
+  heroSt.life_leech_pct = (h as any).baseSyncedLeechPctV46 ?? Math.max(0, (h.attackLeechRate / (0.35 * baseDiffLeech)) * 100);
   heroSt.mana_leech_pct = Math.max(0, (h.manaLeechRate / 0.22) * 100);
 }

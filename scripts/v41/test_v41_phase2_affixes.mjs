@@ -153,10 +153,10 @@ function eligibleAffixIdsAtAlvl(mod, category, alvl) {
 }
 
 function verifySchemaAndFormatting(mod) {
-  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 98);
-  assert.equal(mod.ALL_AFFIX_FAMILIES_V43.length, 98);
-  assert.equal(mod.ALL_86_AFFIX_FAMILIES_V41.length, 98);
-  assert.equal(mod.ALL_64_AFFIX_FAMILIES_V41.length, 98);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 109);
+  assert.equal(mod.ALL_AFFIX_FAMILIES_V43.length, 109);
+  assert.equal(mod.ALL_86_AFFIX_FAMILIES_V41.length, 109);
+  assert.equal(mod.ALL_64_AFFIX_FAMILIES_V41.length, 109);
   const schema = mod.auditM1CatalogSchemaV41();
   assert.equal(schema.ok, true, schema.errors.join('; '));
 
@@ -214,7 +214,7 @@ function verifyStratifiedAlvlGating(mod) {
   assert.ok(EARLY_FEEL_IDS.some((id) => seenEarly.has(id)), 'Expected early feel affixes in alvl=12 drops');
 
   const seenNm = new Set();
-  for (let i = 0; i < 950; i++) {
+  for (let i = 0; i < 2500; i++) {
     const out = mod.rollExpeditionLootV41({
       rngStreams: rng,
       difficulty: 'nightmare',

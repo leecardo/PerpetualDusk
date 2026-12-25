@@ -1,7 +1,5 @@
 /**
- * PerpetualDusk V4 · Normal Difficulty Deterministic Acquisition Matrix (Acts 1..5)
- * Guarantees every build-enabling base, off-hand, shield B, boot K, 4 beast species,
- * construct kit, corpse/poison starter, FP proc recipe, and mercenary without random rare drops.
+ * PerpetualDusk V4 / V4.6 · Normal Difficulty Deterministic Acquisition Matrix (Acts 1..5)
  */
 
 import type { NormalAcquisitionNodeV4 } from '../contracts/index.js';
@@ -60,12 +58,12 @@ export function provisionDeterministicNormalKitV4(
   if (masteryId === '4B' || masteryId === '4C') {
     return { mainHandBaseId: 'base_2h_maul', offHandBaseId: null, bootBaseId: 'base_boot_iron', weaponMainPhys: scale(130), weaponOffPhys: 0, equippedShieldPhys: 0, equippedBootPhys: scale(110), hasMercenary: actNumber >= 2 };
   }
-  if (masteryId === '5B') {
+  if (masteryId === '5B' || masteryId === '5C') {
     const shId = actNumber >= 3 ? 'base_shield_tower' : 'base_shield_light';
-    return { mainHandBaseId: 'base_1h_scepter', offHandBaseId: shId, bootBaseId: 'base_boot_iron', weaponMainPhys: scale(82), weaponOffPhys: 0, equippedShieldPhys: scale(120), equippedBootPhys: scale(110), hasMercenary: actNumber >= 2 };
+    return { mainHandBaseId: 'base_1h_scepter', offHandBaseId: shId, bootBaseId: 'base_boot_iron', weaponMainPhys: scale(masteryId === '5C' ? 52 : 82), weaponOffPhys: 0, equippedShieldPhys: scale(120), equippedBootPhys: scale(110), hasMercenary: actNumber >= 2 };
   }
-  if (masteryId === '6B') {
-    return { mainHandBaseId: 'base_1h_katar_claw', offHandBaseId: 'base_1h_katar_claw', bootBaseId: 'base_boot_iron', weaponMainPhys: scale(80), weaponOffPhys: scale(80), equippedShieldPhys: 0, equippedBootPhys: scale(122), hasMercenary: actNumber >= 2 };
+  if (masteryId === '6B' || masteryId === '6C') {
+    return { mainHandBaseId: 'base_1h_katar_claw', offHandBaseId: 'base_1h_katar_claw', bootBaseId: 'base_boot_iron', weaponMainPhys: scale(84), weaponOffPhys: scale(84), equippedShieldPhys: 0, equippedBootPhys: scale(122), hasMercenary: actNumber >= 2 };
   }
   if (masteryId === '7A') {
     return { mainHandBaseId: 'base_2h_hunting_bow', offHandBaseId: 'base_off_quiver', bootBaseId: 'base_boot_light', weaponMainPhys: scale(94), weaponOffPhys: 0, equippedShieldPhys: 0, equippedBootPhys: scale(92), hasMercenary: actNumber >= 2 };
@@ -73,6 +71,6 @@ export function provisionDeterministicNormalKitV4(
   if (masteryId === '7B') {
     return { mainHandBaseId: 'base_1h_throw_axe', offHandBaseId: 'base_1h_throw_axe', bootBaseId: 'base_boot_light', weaponMainPhys: scale(88), weaponOffPhys: scale(88), equippedShieldPhys: 0, equippedBootPhys: scale(92), hasMercenary: actNumber >= 2 };
   }
-  // Casters / Summoners / Traps / Morph (1A, 1B, 2A, 2B, 3A, 3B, 5A, 6A, 8A, 8B, 8C)
+  // Casters / Summoners / Traps / Morph (1A, 1B, 2A, 2B, 2C, 3A, 3B, 5A, 6A, 8A, 8B, 8C)
   return { mainHandBaseId: 'base_1h_wand', offHandBaseId: 'base_off_orb_focus', bootBaseId: 'base_boot_light', weaponMainPhys: scale(45), weaponOffPhys: 0, equippedShieldPhys: 0, equippedBootPhys: scale(92), hasMercenary: actNumber >= 2 };
 }

@@ -50,10 +50,10 @@ for (const rep of shardReports) {
   }
 }
 
-assert.equal(totalDual, 282, 'Must cover all 282 cross-class dual mastery cards');
-assert.equal(totalExp, 18, 'Must cover all 18 class expertise cards');
-assert.equal(totalPassed, 300, 'All 300 validation cards must achieve live-simulated passed state');
-assert.equal(allCardIds.size, 300, 'All 300 card IDs must be unique');
+assert.equal(totalDual, 384, 'Must cover all 384 cross-class dual mastery cards');
+assert.equal(totalExp, 21, 'Must cover all 21 class expertise cards');
+assert.equal(totalPassed, 405, 'All 405 validation cards must achieve live-simulated passed state');
+assert.equal(allCardIds.size, 405, 'All 405 card IDs must be unique');
 
 // Write runtime summary to gitignored reports/ by default; only touch tracked docs/v4/ with --write-reports
 const writeTracked = process.argv.includes('--write-reports');
@@ -62,7 +62,7 @@ fs.mkdirSync(summaryDir, { recursive: true });
 const summaryJsonPath = path.join(summaryDir, 'P4_MATRIX_SUMMARY.json');
 fs.writeFileSync(summaryJsonPath, JSON.stringify({
   engineVersion: '4.0.0',
-  totalCards: 300,
+  totalCards: 405,
   dualClassCards: totalDual,
   classExpertiseCards: totalExp,
   passedCards: totalPassed,

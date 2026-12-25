@@ -224,6 +224,12 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                 </div>
 
                 <div
+                  id="v46BattleThreatHudStrip"
+                  className="hidden flex flex-wrap items-center gap-1.5 pt-1 text-[11px] mono-num"
+                  aria-live="polite"
+                ></div>
+
+                <div
                   id="tacticalActiveSkillStrip"
                   className="pt-1.5 border-t border-[#403427]/50 flex flex-wrap items-center justify-between gap-1.5 text-xs mono-num"
                 ></div>

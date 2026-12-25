@@ -27,6 +27,7 @@ function run(fixture, pm, cls, primary, branch, awake, count) {
   const sequence = ['P','P','P','T','Q','U'];
   if (id === '3A') { w.hero.secondaryResource = 30; sequence.splice(3, 2, 'Q', 'T'); }
   if (id === '6B') sequence.unshift('P','P','P');
+  if (id === '6C') sequence.splice(1, 5, 'U', 'P', 'P', 'T', 'Q');
   const keys = {P:'static_field',Q:'chain_light',T:'curse_lr',U:'light_bolt'};
   for (const slot of sequence) {
     const key = keys[slot];
@@ -44,6 +45,7 @@ function run(fixture, pm, cls, primary, branch, awake, count) {
     for (let i=0; i<60 && (w.activeAction || w.frame<w.hero.overheatLockoutEndFrame); i++) tick();
     actions.push({slot, hand:a.activeHand, kind:a.baseKind, element:a.nativeElement, segments:a.totalSegments, windup,
       resource:w.hero.secondaryResource, shield:w.hero.shield, life:w.hero.life, shock:w.enemies[0].shockStacks,
+      clones:w.hero.shadowClonesV46?.count ?? 0, hexCharge:Math.round((w.enemies[0].hexBrandsV46?.[0]?.charge??0)*100),
       objects:w.persistentObjects.map(o=>o.kind), units:w.companions.map(o=>o.role), root:a.rootId});
   }
   for(let i=0;i<30;i++) tick();
@@ -58,12 +60,16 @@ function run(fixture, pm, cls, primary, branch, awake, count) {
   const returns = events.filter(e=>e.detail==='projectile_return').length;
   assert.equal(events.filter(e=>e.kind==='action_committed').length,sequence.length);
   assert.equal(events.filter(e=>e.kind==='hit_resolved' && e.damageByElement).length,sources.filter(s=>s==='action').length);
-  checkRoute(id, branch, awake, count, {p,q,t,actions,targets,returns,sources,w,chronicle});
+  checkRoute(id, branch, awake, count, {p,q,t,actions,targets,returns,sources,events,w,chronicle});
   return {p,q,t,targets,returns,sources};
 }
 
-function checkRoute(id, branch, awake, count, {p,q,t,actions,targets,returns,sources,w,chronicle}) {
+function checkRoute(id, branch, awake, count, {p,q,t,actions,targets,returns,sources,events,w,chronicle}) {
   const right = branch === 'R';
+  if (id === '2C' || id === '5C' || id === '6C') {
+    checkTriMasteryRouteV46(id, right, count, {q,targets,sources,events,w});
+    return;
+  }
   switch(id) {
     case '1A':
       assert.equal(q.shock,right ? Number(awake) : 5);
@@ -110,6 +116,25 @@ function checkRoute(id, branch, awake, count, {p,q,t,actions,targets,returns,sou
     default: assert.fail(id);
   }
 }
+
+function checkTriMasteryRouteV46(id, right, count, {q,targets,sources,events,w}) {
+  if (id === '2C') {
+    assert.ok(sources.includes('dot'));
+    assert.equal(events.some(e => e.detail === '2c_soul_shatter_poison_burst'), right);
+    assert.equal(q.hexCharge, right ? 25 : 55);
+    return;
+  }
+  if (id === '5C') {
+    assert.equal(targets, count);
+    assert.ok(q.shield > 0 && sources.includes('pulse'));
+    assert.equal(Boolean(w.hero.allyFortitudeAuraV46), right);
+    return;
+  }
+  assert.equal(q.clones, right ? 1 : 2);
+  assert.ok(sources.includes('dot') && sources.includes('secondary'));
+  assert.ok(events.some(e => e.detail === `shadow_clone_mimic:${right ? 1 : 2}`));
+}
+
 export function registerRoutes(test, mod, fixture) {
   test('B03 real incoming attacks alone trigger shield counters and recovery',()=>{
     const {c,w,chronicle}=fixture(70,'5B','c5_paladin','holy_crusader','L');

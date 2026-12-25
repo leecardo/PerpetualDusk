@@ -87,7 +87,14 @@ async function runUnitChecks() {
   assert.ok(tz99Html.includes('Lv.99'));
   assert.ok(tz99Html.includes('⚡TZ 生效（基础 Lv.85）'));
   assert.ok(tz99Html.includes('基础经验 ×1.55'));
-  assert.doesNotMatch(tz99Html, /冠名目标专属特绿/, 'Worldstone must not show fake MI targets');
+  assert.match(tz99Html, /冠名目标专属特绿/, 'Worldstone hosts V4.6 6C MI target');
+  ui.selectWaypointPreviewCardV42('wp_a5_nihlathak');
+  const nihlHtml = ui.renderWaypointDirectPanelHtmlV42({
+    sl: unlockedSlot, difficulty: 'hell', tormentTier: 3, heroLevel: 99,
+    tzUnlocked: true, activeTerrorAct: 5,
+    discoveredCatalogIds: new Set(), activeSpecialEncounter: null, cowReady: true,
+  });
+  assert.doesNotMatch(nihlHtml, /冠名目标专属特绿/, 'Nihlathak must not show fake MI targets');
 
   ui.selectWaypointPreviewCardV42('wp_a1_pit');
   const nonTzPitHtml = ui.renderWaypointDirectPanelHtmlV42({

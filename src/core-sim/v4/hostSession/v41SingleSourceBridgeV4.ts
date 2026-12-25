@@ -1,8 +1,4 @@
-/**
- * PerpetualDusk V4.1 · Single-Source Host Paper Doll, Combat Stats, Progression, Loot Filter & Offline Bridge
- * Pure Zero-DOM module connecting `V41LiveSession` directly to `Game.equipped`, `Game.bag`, `Game.stash`,
- * `getHeroAggregatedStats`, `getMercAggregatedStats`, `shellLiveCombatDriverV4`, and `simulateOfflineTwoHours`.
- */
+/** V4.1/V4.6 · Single-Source Host Paper Doll, Stats, Progression & Offline Bridge (Zero-DOM) */
 
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
@@ -244,6 +240,7 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>)
   st.poison_resist = Math.round(mercProj.resistances[4]);
   st.magic_resist = mercProj.resistances[5];
   st.v41Res = mercProj.resistances;
+  [st.max_fire_resist_cap, st.max_cold_resist_cap, st.max_lightning_resist_cap, st.max_poison_resist_cap, st.max_magic_resist_cap] = mercProj.maxResCaps.slice(1);
   st.v41PhysDr = mercProj.physDrPct;
   st.v41PhysVuln = mercProj.physVuln;
   st.v41BlockHeal = mercProj.onBlockHealFlat;
@@ -253,7 +250,15 @@ export function overlayV41StatsOntoMercAggregatedV4(st: Record<string, unknown>)
   st.v41HitDamage = mercProj.weaponEffectivePhys;
   st.v41AttackFrames = mercProj.attackFrames;
   st.v41BlockPct = Math.round(mercProj.blockChance * 100);
-  st.v41AllyAuraCount = mercProj.allyAuraCount;
+  const heroDefAura = Boolean(v41.getCompiledLoadout().v46Stats?.allyDefenseAuraAuthorized);
+  if (heroDefAura) {
+    st.defense = Number(st.defense || 0) + 220;
+    st.fire_resist = Math.min(95, Number(st.fire_resist || 0) + 15);
+    st.cold_resist = Math.min(95, Number(st.cold_resist || 0) + 15);
+    st.lightning_resist = Math.min(95, Number(st.lightning_resist || 0) + 15);
+    st.poison_resist = Math.min(95, Number(st.poison_resist || 0) + 15);
+  }
+  st.v41AllyAuraCount = mercProj.allyAuraCount + (heroDefAura ? 1 : 0);
 }
 
 function enqueueSettlement(work: () => Promise<void>, label = 'v41_settlement'): Promise<boolean> {

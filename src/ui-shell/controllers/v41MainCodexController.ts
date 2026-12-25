@@ -149,7 +149,7 @@ function renderRunewordsChapterHtml(v41: V41LiveSession): string {
     const stats = formatPayloadLinesZhV41(rw.buildPayload(midVal)).join(' · ');
     return `<div class="p-2.5 rounded-lg border ${ready ? 'border-amber-500/80 bg-[#1e1710]' : 'border-[#382e22] bg-[#14100d]'} space-y-1 text-xs">
       <div class="flex items-center justify-between gap-2">
-        <span class="font-bold text-amber-300">【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})</span>
+        <span class="font-bold text-amber-300">【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})${(rw.allowedCategories.some((c) => c === 'wand' || c === 'staff' || c === 'caster_focus') && rw.allowedCategories.some((c) => c === 'claw' || c === 'one_hand_sword' || c === 'scepter' || c === 'dagger')) ? ' <span data-v46-codex-rw-cross-host="1" class="px-1 py-0.5 rounded bg-teal-950/80 border border-teal-500/70 text-teal-200 text-[10px]">法器/兵刃双宿主</span>' : ''}</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded ${ready ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-600/60' : 'bg-stone-900 text-stone-400'}">${ready ? '✓ 符文齐备' : '待收集'}</span>
       </div>
       <div class="flex flex-wrap items-center gap-1">${seqHtml}</div>
@@ -209,6 +209,7 @@ function renderMechanicsAndWorkshopHtml(): string {
     ['提升底材等级', '普通升扩展需要 250 金币和 R09，扩展升精华需要 600 金币和 R17。每次还需一颗完美宝石，先确认升级后仍能穿戴。'],
     ['瓦尔腐化', corruptionWarning],
     ['拆解', '装备会消失，换回金币和奥术粉尘。先检查镶孔，取回需要保留的宝石和宝珠。'],
+    ['咒印直铸（防御池 / 专精池）', '消耗 10 点锻造潜能、双倍金币粉尘、2 枚碎块及渊瘴凝粹或冥河咒印，在蓝/黄/橙/特绿空词位直接按 55/35/10 权重抽取合法的 T3～T5 词缀（允许锁定保护中直接施工）。'],
   ];
   const sunderList = ALL_RELIC_DEFINITIONS_V41.filter((r) => r.isSunderRelic)
     .map((r) => `<div class="p-2 rounded bg-[#181110] border border-rose-800/60 text-[11px] text-rose-200 flex items-center gap-2">${renderV41IconBoxHtml(getV41RelicIconUri(r.relicDefId, true, r.size), 'w-8 h-8', 'w-6 h-6', 'border-rose-500/75')}<div><strong>${escHtmlV41(r.label)}</strong> (占${r.size}格 · Lv.${r.reqLevel})：${escHtmlV41(formatPayloadLinesZhV41(r.payload).join(' · '))}</div></div>`)
@@ -221,7 +222,7 @@ function renderMechanicsAndWorkshopHtml(): string {
     </div>
     <div class="pt-2 border-t border-stone-800 font-bold text-rose-200">3×3 圣物匣（3 → 6 → 9 格）与六系破免契石（最多同时佩挂 2 枚异系破免）</div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${sunderList}</div>
-    <div class="text-[11px] text-[#b8a78c]">${ALL_24_GEMS_V41.length} 种宝石的效果随镶嵌部位而变。${ALL_18_UNIQUE_FACET_JEWELS_V41.length} 种彩虹刻面宝珠中，同一元素每人只能使用一颗。英雄与随从分开计算。</div>
+    <div class="text-[11px] text-[#b8a78c]">${ALL_24_GEMS_V41.length} 种宝石的效果随镶嵌部位而变。${ALL_18_UNIQUE_FACET_JEWELS_V41.length} 种彩虹刻面宝珠中，同一系列每人只能使用一颗；另有 4 种辟邪小护符（解毒/止血/镇火/抗寒，每类最多佩挂 2 枚）用于针对跨波叠层异常。英雄与随从分开计算。</div>
   </div>`;
 }
 

@@ -1,6 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Normal Difficulty Deterministic Acquisition Matrix & Formal Route Loadout Builder
- * Uses 100% real ALL_90_ITEM_BASES_V41 ('normal' tier) and T1/T2 Normal FP affixes (zero test fixtures / graduation gear).
+ * PerpetualDusk V4.1 / V4.6 · Normal Difficulty Deterministic Acquisition Matrix & Formal Route Loadout Builder
  */
 
 import type {
@@ -127,19 +126,21 @@ function selectRouteCarrierIds(masteryId: MasteryIdV4, act: 1 | 2 | 3 | 4 | 5): 
       mhAffixes: wepAff, ohAffixes: [], bootAffixes: bootK, helmAffixes: ['v41_aff_core_max_life'],
     };
   }
-  if (masteryId === '5A' || masteryId === '5B') {
+  if (masteryId === '5A' || masteryId === '5B' || masteryId === '5C') {
     const shBase = act >= 3 ? 'v41_base_21_shield_tower_norm' : 'v41_base_20_shield_round_norm';
     const shAff = act >= 2 ? ['v41_aff_local_shield_ed', 'v41_aff_local_shield_flat_phys', 'v41_aff_local_shield_block'] : ['v41_aff_local_shield_ed'];
+    const mhAff = masteryId === '5C' ? ['v41_aff_loop_global_fcr', 'v41_aff_core_mana_regen'] : wepAff;
     return {
       mhBase: 'v41_base_03_scepter_norm', ohBase: shBase,
       bootBase: 'v41_base_23_boot_iron_norm', helmBase: 'v41_base_24_helm_heavy_norm',
-      mhAffixes: wepAff, ohAffixes: shAff, bootAffixes: bootK, helmAffixes: ['v41_aff_core_max_life'],
+      mhAffixes: mhAff, ohAffixes: shAff, bootAffixes: bootK, helmAffixes: ['v41_aff_core_max_life'],
     };
   }
-  if (masteryId === '6B') {
+  if (masteryId === '6B' || masteryId === '6C') {
     return {
       mhBase: 'v41_base_04_claw_norm', ohBase: 'v41_base_04_claw_norm',
-      bootBase: 'v41_base_23_boot_iron_norm', helmBase: 'v41_base_24_helm_heavy_norm',
+      bootBase: masteryId === '6C' ? 'v41_base_22_boot_light_norm' : 'v41_base_23_boot_iron_norm',
+      helmBase: 'v41_base_24_helm_heavy_norm',
       mhAffixes: wepAff, ohAffixes: wepAff, bootAffixes: bootK, helmAffixes: ['v41_aff_core_max_life'],
     };
   }

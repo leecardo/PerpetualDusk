@@ -6,16 +6,22 @@
  */
 
 import type { ItemBaseCategoryV41 } from '../v4/contracts/index';
-import {
-  ALL_18_MONSTER_INFREQUENTS_V41,
-  ALL_18_THREE_PIECE_SETS_V41,
-  ALL_18_UNIQUE_FACET_JEWELS_V41,
-  ALL_24_RUNES_V41,
-  ALL_36_RUNEWORDS_V41,
-  ALL_54_SET_PIECES_V41,
-  ALL_72_UNIQUES_V41,
-  FORMAL_CATALOG_V41,
-} from '../v4/itemization/index';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41 } from '../v4/itemization/gemsAndJewelsV41';
+import { ALL_24_RUNES_V41 } from '../v4/itemization/runesV41';
+import { ALL_36_RUNEWORDS_V41 } from '../v4/itemization/runewordsV41';
+import { FORMAL_CATALOG_V41 } from '../v4/itemization/basesArmorJewelryV41';
+import { ALL_18_THREE_PIECE_SETS_V41 } from '../v4/itemization/sets18ThreePieceV41';
+import { ALL_18_MONSTER_INFREQUENTS_V41 } from '../v4/itemization/monsterInfrequents18V41';
+import { V46_UNIQUES_15 } from '../v4/itemization/endgameCatalogV46';
+import { V41_UNIQUES_C1_TO_C4_36 } from '../v4/itemization/uniquesC1ToC4V41';
+import { V41_UNIQUES_C5_TO_C8_36 } from '../v4/itemization/uniquesC5ToC8V41';
+import { V41_UNIQUES_WEAPON_LADDER_16 } from '../v4/itemization/uniquesWeaponLadder16V41';
+const ALL_72_UNIQUES_V41 = [...V41_UNIQUES_C1_TO_C4_36, ...V41_UNIQUES_C5_TO_C8_36, ...V41_UNIQUES_WEAPON_LADDER_16, ...V46_UNIQUES_15];
+const ALL_54_SET_PIECES_V41 = ALL_18_THREE_PIECE_SETS_V41.flatMap((s) => s.pieces.map((p) => ({
+  catalogId: p.catalogId, label: p.label, setId: s.setId, setPieceId: p.setPieceId, baseId: p.baseId,
+  minDifficulty: s.minDifficulty, minAreaLevel: FORMAL_CATALOG_V41.getBaseById(p.baseId)?.reqLevel ?? 38,
+  initialSockets: p.initialSockets, mechanismLabel: `${s.setLabel}部件 · ${s.twoPieceBonusLabel}`,
+})));
 
 const CATEGORY_TO_COMPAT_BASE_ID: Readonly<Record<ItemBaseCategoryV41, string>> = {
   one_hand_sword: 'phase_blade',

@@ -176,7 +176,7 @@ function assertMartialAndDruidMechanics(id, branch, run) {
 
 async function verifyAll36MasteryCombatLoopsAndPreviews(m) {
   const allMasteries = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.map((x) => x.masteryId);
-  assert.equal(allMasteries.length, 18, 'Must audit all 18 primary masteries across 8 classes');
+  assert.equal(allMasteries.length, 21, 'Must audit all 21 primary masteries across 8 classes');
   for (const id of allMasteries) {
     for (const branch of ['L', 'R']) {
       const run = createLiveRun(m, id, branch, { tier: 'rare', level: 75 });

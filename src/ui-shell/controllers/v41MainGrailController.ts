@@ -90,7 +90,7 @@ function syncGrailStatusBarPreservingSelectV43(
     { id: 'missing', label: '◇ 未寻获' },
   ];
   const masOpts =
-    `<option value="">全部 18 专精流派</option>` +
+    `<option value="">全部 ${Object.keys(V41_MASTERY_LABELS_ZH).length} 专精流派</option>` +
     Object.entries(V41_MASTERY_LABELS_ZH)
       .map(([k, v]) => `<option value="${escHtmlV41(k)}">${escHtmlV41(v)}</option>`)
       .join('');
@@ -157,13 +157,18 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   const barEl = document.getElementById('grailProgressBarFill') as HTMLElement | null;
   if (barEl) barEl.style.width = `${displayPct}%`;
 
+  const totalUniques = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'unique').length;
+  const totalSetPieces = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'set').length;
+  const totalSets = Math.round(totalSetPieces / 3);
+  const totalMis = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'monster_infrequent').length;
+
   const msEl = document.getElementById('grailMilestoneSteps');
   if (msEl) {
     msEl.innerHTML = [
-      { pct: 25, lbl: '25% 启蒙 (40件)' },
-      { pct: 50, lbl: '50% 贤者 (80件)' },
-      { pct: 75, lbl: '75% 宗师 (120件)' },
-      { pct: 100, lbl: '100% 大圆满 (160件)' },
+      { pct: 25, lbl: `25% 启蒙 (${Math.ceil(totalAll * 0.25)}件)` },
+      { pct: 50, lbl: `50% 贤者 (${Math.ceil(totalAll * 0.50)}件)` },
+      { pct: 75, lbl: `75% 宗师 (${Math.ceil(totalAll * 0.75)}件)` },
+      { pct: 100, lbl: `100% 大圆满 (${totalAll}件)` },
     ]
       .map((m) => `<span class="mr-3 ${displayPct >= m.pct ? 'text-amber-300 font-semibold' : 'text-[#8c7b65]'}">${m.lbl}</span>`)
       .join('');
@@ -172,16 +177,16 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   const nextHint = document.getElementById('grailNextTargetHint');
   if (nextHint) {
     nextHint.textContent =
-      `暗金传奇 ${sum.uniqueDiscovered}/88` +
-      ` · 职业三件套 ${sum.setPieceDiscovered}/54 (18套)` +
-      ` · 首领特绿 ${sum.miDiscovered}/18`;
+      `暗金传奇 ${sum.uniqueDiscovered}/${totalUniques}` +
+      ` · 职业三件套 ${sum.setPieceDiscovered}/${totalSetPieces} (${totalSets}套)` +
+      ` · 首领特绿 ${sum.miDiscovered}/${totalMis}`;
   }
 
   const bonusBox = document.getElementById('grailBonusesSummary');
   if (bonusBox) {
     bonusBox.innerHTML = `
       <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>圣杯域隔离：</strong>${escHtmlV41(domainText)}（普通域与专家域严格物理隔离）</div>
-      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>目录构成：</strong>88 件机制暗金 + 18 套职业三件套（54 件）+ 18 件章节首领特绿</div>
+      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>目录构成：</strong>${totalUniques} 件机制暗金 + ${totalSets} 套职业三件套（${totalSetPieces} 件）+ ${totalMis} 件章节首领特绿</div>
       <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>太古 ★T0 见证：</strong>折磨难度单件最多晋升 1 条天然 ★T0 词缀（累计 ${sum.discoveredNaturalT0Count} 件）</div>
     `;
   }
@@ -193,9 +198,9 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
 
   const catDefs = [
     { id: 'all', label: '全部终局藏品', got: gotAll, tot: totalAll },
-    { id: 'unique', label: '暗金传奇', got: sum.uniqueDiscovered, tot: 88 },
-    { id: 'set', label: '职业三件套 (18套)', got: sum.setPieceDiscovered, tot: 54 },
-    { id: 'monster_infrequent', label: '首领与精英特绿', got: sum.miDiscovered, tot: 18 },
+    { id: 'unique', label: '暗金传奇', got: sum.uniqueDiscovered, tot: totalUniques },
+    { id: 'set', label: `职业三件套 (${totalSets}套)`, got: sum.setPieceDiscovered, tot: totalSetPieces },
+    { id: 'monster_infrequent', label: '首领与精英特绿', got: sum.miDiscovered, tot: totalMis },
   ];
 
   const catNav = document.getElementById('grailCategoryTabs');

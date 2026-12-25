@@ -117,12 +117,18 @@ export const V4_CONTENT_REV = '4.0.0-p5-release';
 export const V3_CONTENT_REV_S7 = V4_CONTENT_REV;
 
 let _storageAdapterRef: IStorageAdapter | null = null;
-let _liveV4Session = new V4LiveRuntimeSession({ accountId: 'local_pioneer', port: null });
+let _liveV4Session: V4LiveRuntimeSession | null = null;
+function ensureLiveV4Session(): V4LiveRuntimeSession {
+  if (!_liveV4Session) {
+    _liveV4Session = new V4LiveRuntimeSession({ accountId: 'local_pioneer', port: null });
+  }
+  return _liveV4Session;
+}
 
 export const ChronicleRuntime: any = {
   LOCKBOX_CAPACITY: 4,
   OVERLEVEL_ADVANCE_GAP_THRESHOLD: 7,
-  HELL_TORMENT_OATHS: HELL_TORMENT_OATHS_V4,
+  get HELL_TORMENT_OATHS() { return HELL_TORMENT_OATHS_V4; },
   initialized: false,
   backendKind: 'memory',
   activeSlotId: '',
@@ -147,7 +153,7 @@ export const ChronicleRuntime: any = {
   itemsLedger: {} as Record<string, unknown>,
   slots: [] as any[],
 
-  get v4Session(): V4LiveRuntimeSession { return _liveV4Session; },
+  get v4Session(): V4LiveRuntimeSession { return ensureLiveV4Session(); },
   get v3Session(): any { return null; },
 
   setStorageAdapter(adapter: IStorageAdapter) {
@@ -265,14 +271,14 @@ export const ChronicleRuntime: any = {
     this.activeSlotId = sl.slotId;
     loadActiveSlotIntoLiveStateV4(sl, this.getActiveRealmObj(), this.itemsLedger, () => {
       this.syncDagToLegacyMapNodes();
-      _liveV4Session.syncFromShellSlot(sl);
+      ensureLiveV4Session().syncFromShellSlot(sl);
     }, this.slots);
     spawnWaveForCurrentNode();
     renderAll();
   },
   syncLedgerScopesAndSave() {
     this.captureLiveGameIntoActiveSlot();
-    if (this.hasActiveCharacter()) _liveV4Session.refreshShellBuild(this.getActiveSlot());
+    if (this.hasActiveCharacter()) ensureLiveV4Session().refreshShellBuild(this.getActiveSlot());
     void this.flushToIdb(true);
   },
   async flushToIdb(silent = true, opts?: { readonly isFinalSave?: boolean }): Promise<boolean> {
@@ -403,7 +409,7 @@ export const ChronicleRuntime: any = {
   beginOfflineInterval(nowMs: number) { return beginLiveOfflineV42(nowMs); },
   accrueOfflineSecondsFromClockGap(nowMs: number) { return resumeLiveOfflineV42(nowMs); },
   getUnclaimedOfflineSeconds() { return Math.max(0, Math.floor(this.unclaimedOfflineSeconds || 0)); },
-  async settleV3OfflineOnResume() { return _liveV4Session.settleOfflineFrames(250); },
+  async settleV3OfflineOnResume() { return ensureLiveV4Session().settleOfflineFrames(250); },
   canSacrificeForIronGolem() { return this.getActiveSlot()?.primaryMastery === 'necrotic_artifice'; },
   sacrificeItemToIronGolem() {},
   ensureRouteDefaultWeaponEquipped() { return { changed: false, weaponName: '' }; },
@@ -461,7 +467,7 @@ export const ChronicleRuntime: any = {
 
 bindRealmLiveRuntimeV42(ChronicleRuntime);
 bindOfflineLiveRuntimeV42(ChronicleRuntime);
-bindShellLiveActionHostV4(ChronicleRuntime, () => _liveV4Session);
+bindShellLiveActionHostV4(ChronicleRuntime, () => ensureLiveV4Session());
 bindStageFacadeHostBridgeV4({
   getChronicle: () => ChronicleRuntime,
   stepTick: () => stepSingleTick(),

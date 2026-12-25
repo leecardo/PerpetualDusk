@@ -1,10 +1,6 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Class 5 Paladin Handlers: 5A 神圣祝锤 & 5B 圣盾裁决
- * - Mutual-exclusion single active aura reservation (<= 1 active aura; re-activating same aura does not double-deduct)
- * - 5A: T ('5a_sanctum_shift') locked on 0 hammers in auto-tactics; emits single combined Holy Ring pulse,
- *   ◆5 +30F hammer lifetime (1x, capped), ◆10 -25F CD & free next P, ◆15 next 3 hammer pulses 12F -> 10F.
- * - 5B: Strictly uses isolated Shield base 'B'; T ('5b_bastion_guard') L +18%+1%/lv armor vs R Active Thorns splash,
- *   ◆5 +1 Verdict, ◆10 L next Q +16% / R -25F CD, ◆15 2.5s 12% maxLife Holy Shield & +8% all elem res.
+ * PerpetualDusk V4.6 (`v4.6.0`) · Class 5 Paladin Handlers: 5A 神圣祝锤 & 5B 圣盾裁决
+ * Uses unified `recomputeHeroManaReservationV46` so multi-source reservations (e.g. `5c_inh_wrath_aura`) never overwrite.
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
@@ -28,19 +24,12 @@ import {
   grantTimedTacticalShieldV44,
   resolveEffectiveHeroLiveArmorV44,
 } from '../tacticalSlotMilestonesV44.js';
+import { recomputeHeroManaReservationV46 } from '../triMasteryStatusHelpersV46.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): void {
-  const eff = Math.max(0, Math.min(0.60, world.hero.manaReservationEfficiency ?? 0));
-  const reserve = Math.floor(world.hero.maxMana * 0.20 * (1 - eff));
-  if (world.hero.activeAuraId === auraId) {
-    world.hero.reservedMana = reserve;
-    world.hero.mana = Math.min(world.hero.mana, Math.max(0, world.hero.maxMana - reserve));
-    return;
-  }
   world.hero.activeAuraId = auraId;
-  world.hero.reservedMana = reserve;
-  world.hero.mana = Math.min(world.hero.mana, Math.max(0, world.hero.maxMana - reserve));
+  recomputeHeroManaReservationV46(world, 0);
 }
 
 export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {

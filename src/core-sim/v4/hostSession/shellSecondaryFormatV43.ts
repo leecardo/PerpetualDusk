@@ -1,7 +1,6 @@
 /**
- * PerpetualDusk V4.3 · Secondary Mastery Formatting, Keystone Tag Resolution,
+ * PerpetualDusk V4.3 / V4.6 · Secondary Mastery Formatting, Keystone Tag Resolution,
  * Node Evaluation, and Legacy Oskill Stubs (Pure Zero-DOM).
- * Extracted in Phase 0 (v4.3.0.1) to keep shellMasteryProjectionV4 <= 21.5 KB.
  */
 
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
@@ -9,11 +8,11 @@ import { UI_KEY_TO_V4_CLASS_ID, type LegacyUiMasteryKey } from './campfireProfil
 
 export const ROUTE_CODE_NAME_ONLY_ZH: Readonly<Record<string, string>> = {
   '1A': '雷霆秘术', '1B': '冰火塑能',
-  '2A': '亡灵统御', '2B': '瘟疫遗骸',
+  '2A': '亡灵统御', '2B': '瘟疫遗骸', '2C': '厄咒巫仪',
   '3A': '星轨运转', '3B': '引力坍缩',
   '4A': '双刃狂舞', '4B': '沸血狂战', '4C': '破军巨武',
-  '5A': '神圣祝锤', '5B': '圣盾裁决',
-  '6A': '机关诡术', '6B': '凤凰武学',
+  '5A': '神圣祝锤', '5B': '圣盾裁决', '5C': '圣歌光环',
+  '6A': '机关诡术', '6B': '凤凰武学', '6C': '暗影诡道',
   '7A': '穿云箭术', '7B': '裂变投掷',
   '8A': '自然灾变', '8B': '野性变形', '8C': '野兽统御',
 };

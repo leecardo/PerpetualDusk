@@ -1,8 +1,6 @@
 /**
- * PerpetualDusk V4.3 · Shared 5-Carrier Vector, Local Speed/ED, Soft-Curve Claw Body,
+ * PerpetualDusk V4.3 / V4.6 · Shared 5-Carrier Vector, Local Speed/ED, Soft-Curve Claw Body,
  * and Attribute/Resistance Projection Helpers (Pure Zero-DOM).
- * Extracted in Phase 0 (v4.3.0.1) to keep v41BridgeCombatProjectionV4 <= 21.5 KB
- * and provide a single shared soft-curve authority for UI panel & SimBattleWorldV4.
  */
 
 import { ELEMENT_INDEX_V4, type ActionComponentSpecV4 } from '../contracts/index.js';
@@ -45,9 +43,9 @@ export function computeKernelEffectiveCritChanceV43(
   const isNonWeaponPrimary =
     masteryId === '5B' || masteryId === '8B' ||
     masteryId === '1A' || masteryId === '1B' ||
-    masteryId === '2A' || masteryId === '2B' ||
+    masteryId === '2A' || masteryId === '2B' || masteryId === '2C' ||
     masteryId === '3A' || masteryId === '3B' ||
-    masteryId === '5A' || masteryId === '6A' ||
+    masteryId === '5A' || masteryId === '5C' || masteryId === '6A' ||
     masteryId === '8A' || masteryId === '8C';
   let localCrit = 0;
   if (!isNonWeaponPrimary) {

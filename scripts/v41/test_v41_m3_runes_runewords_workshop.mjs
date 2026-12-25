@@ -111,7 +111,7 @@ function testRunewords36SocketCapAlignment(mod) {
   const { auditRunewordsMatrixV41, ALL_36_RUNEWORDS_V41, ALL_90_ITEM_BASES_V41 } = mod;
   const audit = auditRunewordsMatrixV41();
   assert.equal(audit.ok, true, audit.errors.join('; '));
-  assert.equal(audit.runewordCount, 36);
+  assert.equal(audit.runewordCount, 42);
   assert.ok(audit.normalStarterRunewordCount >= 7);
 
   // Spot check offhand caster_focus: 1 socket in normal, 2 sockets in exceptional/elite -> 2-soc focus runewords only match exc/eli

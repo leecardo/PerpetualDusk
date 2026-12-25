@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4 · Campfire 8-Pioneer Profiles, Hero Name Validator & 56-Pair Previewer
- * Pure Zero-DOM module backed strictly by V4_STATIC_REGISTRY_BUNDLE (V4 finalized names & routes).
+ * PerpetualDusk V4 / V4.6 · Campfire 8-Pioneer Profiles, Hero Name Validator & 56-Pair Previewer
+ * Pure Zero-DOM module backed strictly by V4_STATIC_REGISTRY_BUNDLE (V4.6 finalized names & routes).
  * Campfire Hall Arc Order (V4.3.0.2): 死灵 -> 游侠 -> 战士 -> 星界 -> 德鲁伊 -> 骑士 -> 元素 -> 刺客.
  */
 
@@ -64,12 +64,13 @@ const CAMPFIRE_PROFILE_SEEDS: ReadonlyArray<CampfirePioneerProfileV4> = [
   {
     masteryId: 'necrotic_artifice', classIdV4: 'c2_necromancer', arcIndex: 0,
     displayName: '死灵法师', shortName: '死灵', orderTitle: '拉斯玛祭司', defaultHeroName: '祖尔',
-    gameplayTags: ['亡灵统御', '瘟疫遗骸', '零骨重启'],
+    gameplayTags: ['亡灵统御', '瘟疫遗骸', '厄咒巫仪'],
     twoLineStory: ['墓园比活人的城邦更守秩序。', '他捡起碎裂的指骨，替死者排好队列。'],
-    silhouettePropLabel: '骨杖与魂匣剪影', accessibleName: '死灵法师（亡灵统御 / 瘟疫遗骸）',
+    silhouettePropLabel: '骨杖与魂匣剪影', accessibleName: '死灵法师（亡灵统御 / 瘟疫遗骸 / 厄咒巫仪）',
     arcAnchor: { xFrac: 0.11, yFrac: 0.76 }, breathPhaseOffsetRad: 0.0, idleGesturePeriodSec: 23, confirmSoundCue: 'robe_rustle',
     routeASummary: '亡灵统御：制骨重启、补员号令与白骨重铸',
     routeBSummary: '瘟疫遗骸：施毒造尸、毒雾扩散与遗骸爆破',
+    routeCSummary: '厄咒巫仪：厄咒编织、宿命崩解与灾厄转嫁',
   },
   {
     masteryId: 'valkyrie_ranger', classIdV4: 'c7_ranger', arcIndex: 1,
@@ -116,12 +117,13 @@ const CAMPFIRE_PROFILE_SEEDS: ReadonlyArray<CampfirePioneerProfileV4> = [
   {
     masteryId: 'holy_crusader', classIdV4: 'c5_paladin', arcIndex: 5,
     displayName: '圣辉骑士', shortName: '圣骑', orderTitle: '撒卡兰姆圣骑士', defaultHeroName: '卡兰图',
-    gameplayTags: ['神圣祝锤', '圣盾裁决', '光环祝福'],
+    gameplayTags: ['神圣祝锤', '圣盾裁决', '圣歌光环'],
     twoLineStory: ['钟楼坍塌后，誓言再没有回声。', '她把裂盾立在火边，像立起最后一块界碑。'],
-    silhouettePropLabel: '鸢盾与战锤剪影', accessibleName: '圣辉骑士（神圣祝锤 / 圣盾裁决）',
+    silhouettePropLabel: '鸢盾与战锤剪影', accessibleName: '圣辉骑士（神圣祝锤 / 圣盾裁决 / 圣歌光环）',
     arcAnchor: { xFrac: 0.69, yFrac: 0.62 }, breathPhaseOffsetRad: 4.18, idleGesturePeriodSec: 20, confirmSoundCue: 'armor_clink',
     routeASummary: '神圣祝锤：神圣铸锤、祝锤回收阵列与圣辉祝福',
     routeBSummary: '圣盾裁决：圣盾猛击、圣盾裁决与荆棘圣印',
+    routeCSummary: '圣歌光环：三重圣环、圣歌齐奏与净世誓言',
   },
   {
     masteryId: 'storm_sorcery', classIdV4: 'c1_elementalist', arcIndex: 6,
@@ -136,12 +138,13 @@ const CAMPFIRE_PROFILE_SEEDS: ReadonlyArray<CampfirePioneerProfileV4> = [
   {
     masteryId: 'shadow_assassin', classIdV4: 'c6_assassin', arcIndex: 7,
     displayName: '暮影刺客', shortName: '刺客', orderTitle: '维兹贾克塔刺客', defaultHeroName: '娜塔亚',
-    gameplayTags: ['机关诡术', '凤凰武学', '聚气踢击'],
+    gameplayTags: ['机关诡术', '凤凰武学', '暗影诡道'],
     twoLineStory: ['她习惯站在火光刚好照不到的石缝里。', '等木柴爆裂声落下，刃口已经归鞘。'],
-    silhouettePropLabel: '双爪与铁靴机关剪影', accessibleName: '暮影刺客（机关诡术 / 凤凰武学）',
+    silhouettePropLabel: '双爪与铁靴机关剪影', accessibleName: '暮影刺客（机关诡术 / 凤凰武学 / 暗影诡道）',
     arcAnchor: { xFrac: 0.89, yFrac: 0.76 }, breathPhaseOffsetRad: 5.79, idleGesturePeriodSec: 16, confirmSoundCue: 'footstep_leather',
     routeASummary: '机关诡术：机关布设、超载齐爆与引线网络',
     routeBSummary: '凤凰武学：聚势爪击攒球、凤凰踢击释放与回环留球',
+    routeCSummary: '暗影诡道：影毒裂刃、幽影绝杀与暮影分身',
   },
 ];
 

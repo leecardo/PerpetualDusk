@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Pure Zero-DOM Host Slot -> CharacterBuildSpecV4 Synchronizer
+ * PerpetualDusk V4.1 / V4.6 · Pure Zero-DOM Host Slot -> CharacterBuildSpecV4 Synchronizer
  * Plus Single-Class Expertise (`class_expertise`) Projection for Secondary Tree UI.
  */
 
@@ -26,9 +26,9 @@ const HOST_PRI_MAP: Readonly<Record<string, { readonly classId: ClassIdV4; reado
   primal_druid: { classId: 'c8_druid', num: '8' },
 };
 
+const ROUTE_C_CLASS_NUMS_V46 = ['2', '4', '5', '6', '8'];
 
 export function hostBudgetV4(sl: any) {
-  // Only normal clears count. Never inherit another hero's domain-session progress.
   const acts = sl?.unlockedActsByDiff?.normal ?? sl?.unlockedWaypointActs;
   const count = new Set(Array.isArray(acts) ? acts.filter(a => Number.isInteger(a) && a >= 1 && a <= 5) : []).size;
   const bosses = sl?.difficulty === 'normal' && Array.isArray(sl.dagNodes)
@@ -64,7 +64,7 @@ export function inspectHostAllocationV4(sl: any) {
   const errors: string[] = [];
   const pri = HOST_PRI_MAP[sl.primaryMastery];
   const doc = b.doctrine ?? 'A';
-  const c = ['4','8'].includes(pri?.num) ? getPrimaryDoctrineV2(sl.primaryMastery,'C').slots : null;
+  const c = ROUTE_C_CLASS_NUMS_V46.includes(pri?.num) ? getPrimaryDoctrineV2(sl.primaryMastery,'C').slots : null;
   const ranks = sl.charBuildV2?.priRanks;
   const a = Array.isArray(b.priSkills) ? b.priSkills : [];
   const s = Array.isArray(b.secSkills) ? b.secSkills : [];
@@ -127,7 +127,7 @@ export function prepareHostAllocationV4(sl: any) {
   if (errors.length) {
     const original = sl.charBuild;
     const blank = emptyHostAllocationV4(sl);
-    if (!['A','B','C'].includes(blank.doctrine) || (blank.doctrine === 'C' && !['4','8'].includes(HOST_PRI_MAP[sl.primaryMastery]?.num))) blank.doctrine = 'A';
+    if (!['A','B','C'].includes(blank.doctrine) || (blank.doctrine === 'C' && !ROUTE_C_CLASS_NUMS_V46.includes(HOST_PRI_MAP[sl.primaryMastery]?.num))) blank.doctrine = 'A';
     blank.secDoctrine = 'A';
     blank.secMode = sl.secondaryMastery === sl.primaryMastery ? 'class_expertise' : 'dual_class';
     sl.allocationReview ??= {original, ranks:sl.charBuildV2?.priRanks ?? {}, reason:errors.join('；'),spentPrimary,spentSecondary,spentStat};
@@ -163,7 +163,7 @@ export function getClassExpertiseViewV4(
   const classId = UI_KEY_TO_V4_CLASS_ID[primaryUiKey as LegacyUiMasteryKey] ?? 'c1_elementalist';
   const ce = V4_STATIC_REGISTRY_BUNDLE.classExpertises.find((x) => x.classId === classId) ?? V4_STATIC_REGISTRY_BUNDLE.classExpertises[0];
   const num = HOST_PRI_MAP[primaryUiKey]?.num ?? '1';
-  const supportsC = num === '4' || num === '8';
+  const supportsC = ROUTE_C_CLASS_NUMS_V46.includes(num);
   const doc = priDocCode === 'C' && supportsC ? 'C' : priDocCode === 'B' ? 'B' : 'A';
   const mCode = `${num}${doc}`;
   const ksAdapt = ce.keystoneAdaptations[mCode] ?? Object.values(ce.keystoneAdaptations)[0];

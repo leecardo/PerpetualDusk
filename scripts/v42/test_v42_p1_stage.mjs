@@ -304,5 +304,5 @@ try {
 } finally {
   await browser?.close();
   server.close();
-  rmSync(profile, { recursive: true, force: true });
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 }); } catch { /* ignore delayed handle release */ }
 }

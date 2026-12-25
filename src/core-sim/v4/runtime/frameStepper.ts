@@ -1,8 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
- * Wires P <-> Q 5/10/15 hard-point cross-synergy, native T-slot 5/10/15 milestone mana/cooldowns across all 18 masteries,
- * 3A 15-pt overheat lockout emergency break (`T12`), 7A 10-pt death mark transfer, 7B tether projectile speed & retention,
- * 8C 15-pt Pack Frenzy (+12% beast IAS), live persistent-field resonance pulse multipliers, and replaced-T cooldowns.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
+ * Supports all 21 primary masteries, `holdForMana` low-mana Q conservation (`2C` / `5C`), `exp_2_2C` corpse-consume T shorten,
+ * and 9 `replacesSlot: 'T'` dual-source cooldowns.
  */
 
 import {
@@ -14,6 +13,7 @@ import {
   type TelemetryProjectionV4,
 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
+import { tryTriggerExp22CTShortenV46 } from '../masteries/c2_necromancer/curseHex2C.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import {
   evaluateWorldSecondaryPassivesV43,
@@ -229,7 +229,7 @@ function commitHeroChosenSlotAction(
     ? resolveNativeTSlotBaseCooldownFramesV44(w, sk, pools, broke3AOverheat)
     : sk.baseCooldownFrames;
   if (replacement) {
-    w.cooldownEndFrames[sk.skillId] = w.frame + resolveReplacedTSlotCooldownFramesV44(w, replacement.baseCooldownFrames);
+    w.cooldownEndFrames[sk.skillId] = w.frame + resolveReplacedTSlotCooldownFramesV44(w, replacement.baseCooldownFrames, replacement.choiceId);
   } else if (nativeBaseCd > 0) {
     w.cooldownEndFrames[sk.skillId] = w.frame + resolveSkillCooldownFramesV43(w, nativeBaseCd);
   }
@@ -239,6 +239,7 @@ function commitHeroChosenSlotAction(
   const scaledFrames = resolveActionFramesByDomainV43(sk, heroSpeeds, sk.components[0].baseKind, previewHand);
   const crossMult = resolveSlotCrossSynergyMultV44(w.build, chosenSlot);
   const rootId = `root_${w.nextRootSeq++}`;
+  if (resolvedCorpseUid) tryTriggerExp22CTShortenV46(w, rootId);
   const baseDraft: CreateActionParamsV4 = {
     rootId, actorId: 'hero', skillId: sk.skillId, slot: chosenSlot, baseKind: sk.components[0].baseKind,
     nativeElement: sk.components[0].nativeElement, tags, targetId: targetEnemyId, frame: w.frame,
@@ -286,6 +287,10 @@ function decideAndCommitPhase7Hero(
   const override = handler?.decideTacticsOverride?.(w, pools, isSlotReady) ?? null;
   if (!overheated && resolveInheritedTSlotReplacementV43(w) && isSlotReady('T') && override?.forcedSlot !== 'U') {
     commitHeroChosenSlotAction(w, 'T', pickPreferredTargetEnemyIdV44(w), null, lockTable, events);
+    return;
+  }
+  if (override?.holdForMana) {
+    if (w.firstLowManaFrame === null) w.firstLowManaFrame = w.frame;
     return;
   }
   if (override?.forcedSlot) {

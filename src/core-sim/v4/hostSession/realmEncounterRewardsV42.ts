@@ -56,6 +56,8 @@ export function freezeRealmRewardV42(env: ChronicleSaveEnvelopeV41, encounter: R
     inventory: [...next.inventory, ...reward.bonusItems], stash: next.stash ?? [],
     walletBefore: cur.wallet, walletAfter: { ...next.wallet,
       worldstoneEmbers: next.wallet.worldstoneEmbers + (ctx.guaranteedRealmReward?.bonusEmbers ?? 0),
+      ...(ctx.guaranteedRealmReward?.bonusStygianSigils || next.wallet.stygianSigil !== undefined
+        ? { stygianSigil: (next.wallet.stygianSigil ?? 0) + (ctx.guaranteedRealmReward?.bonusStygianSigils ?? 0) } : {}),
       relics: [...(next.wallet.relics ?? []), ...reward.bonusRelics], jewels: [...next.wallet.jewels, ...reward.bonusJewels] },
     lootProgress: reward.nextLootProgress, grail: reward.nextGrail, itemSequence: reward.nextItemSequence,
     nextRng: reward.nextRng, createsSunderEntitlement: reward.pendingSunderChoiceElements.length > 0,
@@ -85,6 +87,10 @@ export function deliverFrozenRealmRewardV42(env: ChronicleSaveEnvelopeV41, rewar
   for (const key of ['gold', 'arcaneDust', 'forgeShards', 'worldstoneEmbers'] as const) {
     wallet[key] += reward.walletAfter[key] - reward.walletBefore[key];
   }
+  const mDelta = (reward.walletAfter.miasmaEssence ?? 0) - (reward.walletBefore.miasmaEssence ?? 0);
+  if (mDelta !== 0 || wallet.miasmaEssence !== undefined) wallet.miasmaEssence = (wallet.miasmaEssence ?? 0) + mDelta;
+  const sDelta = (reward.walletAfter.stygianSigil ?? 0) - (reward.walletBefore.stygianSigil ?? 0);
+  if (sDelta !== 0 || wallet.stygianSigil !== undefined) wallet.stygianSigil = (wallet.stygianSigil ?? 0) + sDelta;
   wallet.runes = mergeCountDeltaV42(wallet.runes, reward.walletBefore.runes, reward.walletAfter.runes);
   wallet.gems = mergeCountDeltaV42(wallet.gems, reward.walletBefore.gems, reward.walletAfter.gems);
   wallet.jewels = [...wallet.jewels, ...reward.walletAfter.jewels.slice(reward.walletBefore.jewels.length)];

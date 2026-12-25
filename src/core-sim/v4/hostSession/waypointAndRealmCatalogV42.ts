@@ -3,7 +3,7 @@
  * Pure Zero-DOM single entry point consumed by virtual nodes, combat, loot, economy & UI.
  */
 
-import type { DifficultyTierV4, WaveLootContextV42, WaypointV42 } from '../contracts/index.js';
+import type { DifficultyTierV4, V46MaterialDropContext, WaveLootContextV42, WaypointV42 } from '../contracts/index.js';
 import { getEndgameCatalogEntryByIdV41 } from '../itemization/catalogUniquesAndSetsV41.js';
 import {
   ACT_META_V42,
@@ -419,6 +419,44 @@ export function buildWaypointLootContextBaseV42(params: {
     ...(params.miDropMult !== undefined ? { miDropMult: params.miDropMult } : {}),
     ...(params.wsBonusMult !== undefined ? { wsBonusMult: params.wsBonusMult } : {}),
     ...(Object.keys(specialtyBias).length > 0 ? { specialtyBias } : {}),
+  };
+}
+
+export function hasDotOrElemEnchantedEliteInWaveV46(enemies: readonly any[]): boolean {
+  const elemAffs = new Set(['fire_enchanted', 'cold_enchanted', 'lightning_enchanted', 'poison_enchanted']);
+  return enemies.some((e) => {
+    if (!e || !e.isElite || e.isBoss) return false;
+    if (e.dotKind || e.altDotKind) return true;
+    const affs: readonly string[] = Array.isArray(e.affixIds) ? e.affixIds : Array.isArray(e.affixes) ? e.affixes : [];
+    return affs.some((a) => elemAffs.has(a));
+  });
+}
+
+export function buildWaveV46MaterialDropCtxV46(params: {
+  readonly sourceKind: 'expedition' | 'waypoint';
+  readonly waypointId?: string;
+  readonly isFinalWave: boolean;
+  readonly isOnline?: boolean;
+  readonly isTz?: boolean;
+  readonly killedBossId?: string | null;
+  readonly hasDotOrElemEnchantedElitePack?: boolean;
+}): V46MaterialDropContext | undefined {
+  const isOnline = Boolean(params.isOnline);
+  let actBossId: string | null = null;
+  if (params.sourceKind === 'waypoint' && params.isFinalWave && params.waypointId) {
+    const wp = WAYPOINT_BY_ID_V42.get(params.waypointId);
+    if (wp?.boss?.kind === 'act_boss') actBossId = wp.boss.bossId;
+  } else if (params.sourceKind === 'expedition' && isOnline && params.killedBossId) {
+    actBossId = params.killedBossId;
+  }
+  const hasPack = Boolean(isOnline && params.hasDotOrElemEnchantedElitePack);
+  const isTzOnline = Boolean(isOnline && params.sourceKind === 'waypoint' && params.isTz);
+  if (!actBossId && !hasPack && !isTzOnline) return undefined;
+  return {
+    isOnline,
+    ...(actBossId ? { actBossId } : {}),
+    ...(hasPack ? { hasDotOrElemEnchantedElitePack: true } : {}),
+    ...(isTzOnline ? { isTzOnline: true } : {}),
   };
 }
 

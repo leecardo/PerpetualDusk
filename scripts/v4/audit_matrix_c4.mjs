@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { executeAndAssertClassShard } from './_matrixShardHelper.mjs';
 
 export function runShardC4() {
-  return executeAndAssertClassShard('c4_bloodsworn', 45, 3);
+  return executeAndAssertClassShard('c4_bloodsworn', 54, 3);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

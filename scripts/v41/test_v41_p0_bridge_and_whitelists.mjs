@@ -289,7 +289,7 @@ async function verifyElementMatrix(url) {
       }
     }
   }
-  assert.deepEqual([slots, spells], [72, 40]);
+  assert.deepEqual([slots, spells], [84, 48]);
   assert.deepEqual(wrong, []);
   // The production slots are single-component. Exercise a split skill in the isolated test modules.
   const build = mkTestBuild('c3_astromancer', '3B', 70);

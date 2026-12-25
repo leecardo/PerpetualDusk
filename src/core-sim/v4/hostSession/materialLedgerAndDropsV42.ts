@@ -10,10 +10,9 @@ import {
   getWaypointByIdV42,
   normalizeTormentTierV42,
   normalizeWaypointDifficultyV42,
-  WAYPOINT_HUNT_ZONES_V42,
   type MiniUberOrganBossV42,
-  type WaypointBossMaterialDropV42,
 } from './waypointAndRealmCatalogV42.js';
+import { WAYPOINT_HUNT_ZONES_V42, type WaypointBossMaterialDropV42 } from './waypointCatalogDataV42.js';
 import { getActiveHellTormentOathV42 } from './zoneEcologyTypesV42.js';
 
 export type PandemoniumKeyIdV42 = 'terror' | 'hate' | 'destruction';
@@ -535,4 +534,54 @@ export function resolveWorldEventOutcomeV42(
     embersAwarded: 0,
     alreadySettled: false,
   };
+}
+
+export interface HostMaterialAnnouncementV42 {
+  readonly kind: 'key' | 'essence' | 'sigil' | 'world_event_ready';
+  readonly message: string;
+  readonly style: string;
+}
+
+export function applyHostMaterialsToStage7AndRealmV42(
+  hostMaterials: WaveHostMaterialsResultV42,
+  prevWorldEventPct: number,
+  stage7: any,
+  realmObj?: any,
+): readonly HostMaterialAnnouncementV42[] {
+  const next = hostMaterials.nextLedger;
+  if (stage7) {
+    stage7.keys = { ...next.keys };
+    stage7.organs = { ...next.organs };
+    stage7.essences = { ...next.essences };
+    stage7.absolutionTokens = next.absolutionTokens;
+    stage7.despairSigils = next.despairSigils;
+    stage7.worldEventPct = next.worldEventPct;
+  }
+  if (realmObj) {
+    realmObj.pandemonium = {
+      ...(realmObj.pandemonium || {}),
+      keys: { ...next.keys }, organs: { ...next.organs }, essences: { ...next.essences },
+      absolutionTokens: next.absolutionTokens, despairSigils: next.despairSigils, worldEventPct: next.worldEventPct,
+    };
+  }
+  const out: HostMaterialAnnouncementV42[] = [];
+  for (const [kid, cnt] of Object.entries(hostMaterials.keyDrops)) {
+    if ((cnt ?? 0) > 0) {
+      const label = PANDEMONIUM_KEY_LABELS_V42[kid as PandemoniumKeyIdV42] ?? kid;
+      out.push({ kind: 'key', message: `🗝 红门钥匙掉落：获得【${label}】×${cnt}！`, style: 'q-unique font-bold' });
+    }
+  }
+  for (const [eid, cnt] of Object.entries(hostMaterials.essenceDrops)) {
+    if ((cnt ?? 0) > 0) {
+      const label = PANDEMONIUM_ESSENCE_LABELS_V42[eid as PandemoniumEssenceIdV42] ?? eid;
+      out.push({ kind: 'essence', message: `🧪 魔神精华掉落：获得【${label}】×${cnt}！`, style: 'text-fuchsia-300 font-bold' });
+    }
+  }
+  if (hostMaterials.despairSigilsGained > 0) {
+    out.push({ kind: 'sigil', message: `☠ 绝望圣印掉落：获得【绝望圣印】×${hostMaterials.despairSigilsGained}（当前 ${next.despairSigils} 枚）！`, style: 'text-rose-300 font-bold' });
+  }
+  if (prevWorldEventPct < 100 && next.worldEventPct >= 100) {
+    out.push({ kind: 'world_event_ready', message: '🌋 世界事件进度已达 100%！地表裂隙魔君蓄势待发（待安全边界触发）。', style: 'text-amber-300 font-bold' });
+  }
+  return out;
 }

@@ -23,6 +23,8 @@ import {
   validateFormalItemAndAffixCatalogV43,
 } from './affixesPhysicalAndAilmentV43.js';
 
+import { V46_AFFIXES_THREAT_AND_TRIMASTERY_11 } from './affixesThreatAndTriMasteryV46.js';
+export * from './affixesThreatAndTriMasteryV46.js';
 export { EXPECTED_AFFIX_FAMILY_COUNT, EXPECTED_AFFIX_FAMILY_COUNT_V43, V43_AFFIXES_PHYSICAL_AND_AILMENT };
 
 export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[] = Object.freeze([
@@ -334,7 +336,9 @@ export const ALL_AFFIX_FAMILIES_V43: readonly AffixFamilyDefinitionV41[] = Objec
   ...V41_AFFIXES_MASTERY_AND_CONV_32,
   ...V41_AFFIXES_PROGRESSION_AND_CHASE_22,
   ...V43_AFFIXES_PHYSICAL_AND_AILMENT,
+  ...V46_AFFIXES_THREAT_AND_TRIMASTERY_11,
 ]);
+export const ALL_109_AFFIX_FAMILIES_V46 = ALL_AFFIX_FAMILIES_V43;
 
 export const ALL_86_AFFIX_FAMILIES_V41 = ALL_AFFIX_FAMILIES_V43;
 export const ALL_AFFIX_FAMILIES_V41 = ALL_AFFIX_FAMILIES_V43;

@@ -30,7 +30,7 @@ export function planOfflineWaveV42(env: ChronicleSaveEnvelopeV41, ledger: Pandem
   if (sha256CanonicalV4(env.runtime.rng) !== sha256CanonicalV4(s.nextRng)) throw new Error('OFFLINE_RNG_PREFIX_CONFLICT');
   if (isEquipmentStorageFullV41(sessionFromEnvelopeV41(env))) throw new Error('STASH_CAPACITY_FULL');
   const draw = drawUint32V4(env.runtime.rng, 'lootAndForge');
-  const wave = planSingleWaveSettlementV42({ ...t, heroLevel: s.heroLevel, rollByte: draw.value % 100 });
+  const wave = planSingleWaveSettlementV42({ ...t, isOnline: false, hasDotOrElemEnchantedElitePack: false, heroLevel: s.heroLevel, rollByte: draw.value % 100 });
   const current = sessionFromEnvelopeV41(env);
   // Only the reward-affecting loadout is historical; delivery always uses today's bag and wallet.
   const frozen = { ...current, difficulty: t.difficulty, build: { ...s.build, level: s.heroLevel },

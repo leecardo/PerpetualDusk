@@ -22,6 +22,7 @@ export interface AffixFamilyDefinitionV41 {
   readonly label: string;
   readonly slotType: 'prefix' | 'suffix';
   readonly mutexGroup: string;
+  readonly incompatibleMutexGroups?: readonly string[];
   readonly scope: AffixScopeV41;
   readonly allowedCategories: readonly ItemBaseCategoryV41[];
   readonly tierReqLevels: readonly [number, number, number, number, number];

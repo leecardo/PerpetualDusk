@@ -22,6 +22,7 @@ import {
   type FiveTierScalarRangesV41,
 } from './affixesLocalAndCoreV41.js';
 import { ALL_90_ITEM_BASES_V41 } from './basesArmorJewelryV41.js';
+import { V46_AFFIXES_THREAT_AND_TRIMASTERY_11 } from './affixesThreatAndTriMasteryV46.js';
 import { assertNoTestFixturesInFormalListV41 } from './m0FixturesV41.js';
 
 export const MID_REQ_LVLS_V43 = [8, 24, 40, 56, 72] as const;
@@ -242,7 +243,8 @@ export const V43_AFFIXES_PHYSICAL_AND_AILMENT: readonly AffixFamilyDefinitionV41
   }),
 ]);
 
-export const EXPECTED_AFFIX_FAMILY_COUNT_V43 = 86 + V43_AFFIXES_PHYSICAL_AND_AILMENT.length;
+export const EXPECTED_AFFIX_FAMILY_COUNT_V43 = 86 + V43_AFFIXES_PHYSICAL_AND_AILMENT.length + V46_AFFIXES_THREAT_AND_TRIMASTERY_11.length;
+export const EXPECTED_AFFIX_FAMILY_COUNT_V46 = EXPECTED_AFFIX_FAMILY_COUNT_V43;
 export const EXPECTED_AFFIX_FAMILY_COUNT = EXPECTED_AFFIX_FAMILY_COUNT_V43;
 
 const REQUIRED_AFFIX_SCOPES_V41: readonly AffixScopeV41[] = [
@@ -264,11 +266,11 @@ export function validateFormalItemAndAffixCatalogV43(
 } {
   const errors: string[] = [];
   assertNoTestFixturesInFormalListV41(ALL_90_ITEM_BASES_V41);
-  if (ALL_90_ITEM_BASES_V41.length !== 90) errors.push(`Expected 90 bases, got ${ALL_90_ITEM_BASES_V41.length}`);
+  if (ALL_90_ITEM_BASES_V41.length !== 99) errors.push(`Expected 99 bases, got ${ALL_90_ITEM_BASES_V41.length}`);
   const baseIds = new Set(ALL_90_ITEM_BASES_V41.map((b) => b.baseId));
-  if (baseIds.size !== 90) errors.push(`Duplicate baseId detected (${baseIds.size}/90)`);
+  if (baseIds.size !== 99) errors.push(`Duplicate baseId detected (${baseIds.size}/99)`);
   const protoIds = new Set(ALL_90_ITEM_BASES_V41.map((b) => b.prototypeId));
-  if (protoIds.size !== 30) errors.push(`Expected 30 prototypes, got ${protoIds.size}`);
+  if (protoIds.size !== 33) errors.push(`Expected 33 prototypes, got ${protoIds.size}`);
 
   const expectedCount = EXPECTED_AFFIX_FAMILY_COUNT_V43;
   if (allAffixes.length !== expectedCount) {
@@ -294,8 +296,8 @@ export function validateFormalItemAndAffixCatalogV43(
   return {
     ok: errors.length === 0,
     baseCount: ALL_90_ITEM_BASES_V41.length,
-    weaponAndOffhandCount: 54,
-    armorAndJewelryCount: 36,
+    weaponAndOffhandCount: 60,
+    armorAndJewelryCount: 39,
     prototypeCount: protoIds.size,
     affixFamilyCount: allAffixes.length,
     errors,

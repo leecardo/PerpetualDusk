@@ -4,6 +4,7 @@ import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.j
 import { decideNextHeroSkillV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
 import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
 import { captureLiveMasteryTacticalSnapV43 } from './shellMasteryTacticsV43.js';
+import { syncHostStatusAndHexAfterStepV46, syncHostStatusBeforeStepV46 } from './shellTriMasteryTacticsV46.js';
 import { HOTBAR_TO_V4_SLOT } from './v41BridgeCombatProjectionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { Game } from '../../state.js';
@@ -30,13 +31,9 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     const inhStrip = (enemy.inhResistStripEndFrame ?? 0) > w.frame ? (enemy.inhResistStripPct ?? 0) : 0;
     enemy.hostResistStrip = Math.max(host?.lowerResistTicks > 0 ? 32 : 0, inhStrip);
   }
-  if (!w.hero.v41DefenseWired) {
-    w.hero.maxLife = c.hero.maxHp;
-    w.hero.maxMana = c.hero.maxMana;
-  } else {
-    c.hero.maxHp = w.hero.maxLife;
-    c.hero.maxMana = c.hero.maxMp = w.hero.maxMana;
-  }
+  syncHostStatusBeforeStepV46(w, c);
+  if (!w.hero.v41DefenseWired) { w.hero.maxLife = c.hero.maxHp; w.hero.maxMana = c.hero.maxMana; }
+  else { c.hero.maxHp = w.hero.maxLife; c.hero.maxMana = c.hero.maxMp = w.hero.maxMana; }
   const cap = Math.max(0, w.hero.maxMana - (w.hero.reservedMana ?? 0));
   const prevShield = c.hero.absorbShield ?? 0;
   w.hero.life = Math.min(w.hero.maxLife, c.hero.hp);
@@ -50,6 +47,8 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     w.hero.lifeOnHitFlat = Math.max(0, Number(heroSt.v41_life_on_hit || 0));
   }
   w.hero.healEfficiencyMult = c.heroStatusModifiersV42?.healEfficiencyMult ?? 1;
+  w.hero.statusActionFrameMult = c.heroStatusModifiersV42?.actionFrameMult ?? 1;
+  w.hero.statusManaRegenMult = c.heroStatusModifiersV42?.manaRegenMult ?? 1;
 
   const previous = w.activeAction;
   const wasIdleDecisionPoint = !previous && !w.hero.isHardControlled && w.frame >= w.hero.overheatLockoutEndFrame &&
@@ -72,6 +71,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
         multiplier: selected.decision.damageMult * posture * (brFeel?.damageMult ?? 1) };
     }),
   );
+  syncHostStatusAndHexAfterStepV46(w, c, chronicle);
   const act = w.activeAction;
   if (wasIdleDecisionPoint && preDecisionWorldSnap) {
     const chosenSlot = act && act !== previous

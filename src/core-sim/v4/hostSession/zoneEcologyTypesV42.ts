@@ -25,6 +25,7 @@ import type {
   EnemyIdentityKindV42,
   MonsterRoleKeyV42,
   MonsterTemplateV42,
+  ThreatPressureConfigV46,
 } from './enemyAffixAndCurseRuntimeV42.js';
 
 export type WaypointWaveRoleV42 =
@@ -138,6 +139,7 @@ export interface SpawnWaypointWaveInputV42 {
   readonly activeTerrorAct?: number | null;
   readonly streams: RngFourStreamsStateV4;
   readonly waveSeq?: number;
+  readonly threatPressureV46?: Partial<ThreatPressureConfigV46>;
 }
 
 export interface SpawnExpeditionWaveInputV42 {
@@ -152,6 +154,7 @@ export interface SpawnExpeditionWaveInputV42 {
   readonly isTz?: boolean;
   readonly streams: RngFourStreamsStateV4;
   readonly waveSeq?: number;
+  readonly threatPressureV46?: Partial<ThreatPressureConfigV46>;
 }
 
 export interface UnitBlueprintV42 {

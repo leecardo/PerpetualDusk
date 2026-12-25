@@ -123,7 +123,7 @@ export function classifyCraftModeRiskV44(
   if (craftMode === 'W06') {
     return evaluateW06CleanSocketsPolicyV44(item).destroysRunes ? 'irreversible_hazard' : 'safe_reversible';
   }
-  if (craftMode === 'W02' || craftMode === 'W03') return 'random_variance';
+  if (craftMode === 'W02' || craftMode === 'W03' || craftMode === 'W11' || craftMode === 'W11_DEFENSE' || craftMode === 'W11_MASTERY') return 'random_variance';
   if (craftMode === 'W09') return 'irreversible_hazard';
   if (craftMode === 'W10') {
     return inspectItemSocketContentsV44(item).hasAnySocketed ? 'irreversible_hazard' : 'deterministic_cost';
@@ -227,6 +227,12 @@ export function evaluateAltarItemCraftMatrixV44(
       item.rarity === 'unique' || item.rarity === 'set' ? '100 金币 + 2 碎块 + 1 余烬' : '100 金币 + 2 铁匠碎块'),
     mkRow('W05_RUNE', '镶嵌材料', '符文 / 宝石 / 宝珠镶嵌', w05Reason, '消耗 1 枚所选符文/宝石/宝珠'),
     mkRow('W01', '强化词缀', '定向附加或升阶词缀', w01Reason, '消耗潜能 + 金币 + 粉尘 + 1 碎块'),
+    mkRow('W11', '咒印直铸', '空位直铸 T3~T5 防御/专精词缀',
+      isCorruptedReason
+        ?? (!['magic', 'rare', 'crafted', 'monster_infrequent'].includes(item.rarity) ? '仅蓝/黄/橙/特绿空词位可咒印直铸' : null)
+        ?? (item.affixes.length >= 4 ? '词缀槽已满 4 条，不可直铸' : null)
+        ?? (item.remainingFp < 10 ? `需 10 点锻造潜能 (当前 ${item.remainingFp})` : null),
+      '固定 10 潜能 + 2×金币/粉尘/碎块 + 专项材料'),
     mkRow('W08', '升级底材', '底材阶梯晋升（普通→扩展→精华）', w08Reason,
       nextBase?.tier === 'elite' ? '600 金币 + R17 + 完美宝石' : '250 金币 + R09 + 完美宝石'),
     mkRow('W02', '重洗数值', '重置词缀数值区间', w02Reason, '4 潜能 + 80 金币 + 6 奥术粉尘'),

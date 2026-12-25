@@ -103,8 +103,8 @@ function testDefaultZeroRegressionAndLv99Caps() {
 function testM05TargetedMiDropsAndSoftPity() {
   const miWaypoints = m.WAYPOINT_HUNT_ZONES_V42.filter((w) => w.namedTargets.length > 0);
   const allTargets = miWaypoints.flatMap((w) => w.namedTargets.map((t) => ({ wp: w, target: t })));
-  assert.equal(miWaypoints.length, 12, '12 MI-bound waypoints');
-  assert.equal(allTargets.length, 18, '18 MI bindings');
+  assert.equal(miWaypoints.length, 15, '15 MI-bound waypoints');
+  assert.equal(allTargets.length, 21, '21 MI bindings');
 
   assert.equal(m.computeMiSoftPityMultV42(0), 1);
   assert.ok(m.computeMiSoftPityMultV42(1) > 1 && m.computeMiSoftPityMultV42(15) > m.computeMiSoftPityMultV42(8));
@@ -113,7 +113,7 @@ function testM05TargetedMiDropsAndSoftPity() {
   assert.ok(m.computeMiPoolEntryChanceV42(500, 1) < 1, 'no fixed hard-pity turn count');
 
   const all18Entries = m.ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((c) => c.rarity === 'monster_infrequent');
-  assert.equal(all18Entries.length, 18);
+  assert.equal(all18Entries.length, 21);
   const targetA = all18Entries[0];
   const selT = m.selectTargetedMiCatalogEntryV42(targetA, all18Entries, 0.8499, 0.99);
   assert.equal(selT.branch, 'targeted');
@@ -388,17 +388,18 @@ function testSpecialRealmRewardsAndEmbers() {
     lootContextV42: { sourceKind: 'waypoint', waypointId: 'wp_a5_baal', wsBonusMult: 2, guaranteedRealmReward: { bonusEmbers: 1 } },
   }).wallet.worldstoneEmbers, 1, 'Baal fixed +1 merged without duplication or wsBonusMult');
 
-  // Unowned-preferred facet (16 wallet + 1 socketed => must drop 18th)
-  const owned16 = m.ALL_18_UNIQUE_FACET_JEWELS_V41.slice(0, 16).map((f, i) => m.instantiateUniqueFacetJewelV41(f.facetDefId, `own_${i}`));
-  const sock17 = m.instantiateUniqueFacetJewelV41(m.ALL_18_UNIQUE_FACET_JEWELS_V41[16].facetDefId, 'own_16');
-  const sFacet17 = {
-    ...s0, wallet: { ...s0.wallet, jewels: owned16 },
-    inventory: [{ itemUid: 'sock_host', baseId: 'v41_base_26_body_armor_eli', tier: 'elite', rarity: 'rare', itemLevel: 85, maxSockets: 4, sockets: [{ kind: 'jewel', jewel: sock17 }], activeRunewordId: null, remainingFp: 20, maxInitialFp: 20, corrupted: false, isNaturalT0: false, naturalT0AffixId: null, locked: false, affixes: [], totalGoldInvested: 0, totalDustInvested: 0, dropSalvageGold: 10, dropSalvageDust: 1 }],
+  // Unowned-preferred facet ((N-2) wallet + 1 socketed => must drop Nth)
+  const fTotal = m.ALL_18_UNIQUE_FACET_JEWELS_V41.length;
+  const ownedPrev = m.ALL_18_UNIQUE_FACET_JEWELS_V41.slice(0, fTotal - 2).map((f, i) => m.instantiateUniqueFacetJewelV41(f.facetDefId, `own_${i}`));
+  const sockPrev = m.instantiateUniqueFacetJewelV41(m.ALL_18_UNIQUE_FACET_JEWELS_V41[fTotal - 2].facetDefId, 'own_sock');
+  const sFacetPrev = {
+    ...s0, wallet: { ...s0.wallet, jewels: ownedPrev },
+    inventory: [{ itemUid: 'sock_host', baseId: 'v41_base_26_body_armor_eli', tier: 'elite', rarity: 'rare', itemLevel: 85, maxSockets: 4, sockets: [{ kind: 'jewel', jewel: sockPrev }], activeRunewordId: null, remainingFp: 20, maxInitialFp: 20, corrupted: false, isNaturalT0: false, naturalT0AffixId: null, locked: false, affixes: [], totalGoldInvested: 0, totalDustInvested: 0, dropSalvageGold: 10, dropSalvageDust: 1 }],
   };
-  const sFacet18 = settleWave(sFacet17, {
+  const sFacetLast = settleWave(sFacetPrev, {
     areaLevel: 92, lootContextV42: { sourceKind: 'realm', realmKind: 'wt3_pinnacle', paymentKind: 'sigils', guaranteedRealmReward: { guaranteedUniqueFacet: true, bonusEmbers: 5 } },
   });
-  assert.equal(sFacet18.wallet.jewels.at(-1).uniqueJewelFamilyId, m.ALL_18_UNIQUE_FACET_JEWELS_V41[17].uniqueJewelFamilyId);
+  assert.equal(sFacetLast.wallet.jewels.at(-1).uniqueJewelFamilyId, m.ALL_18_UNIQUE_FACET_JEWELS_V41[fTotal - 1].uniqueJewelFamilyId);
 
   verifyUberDcloneAndDeterministicReplay();
 }

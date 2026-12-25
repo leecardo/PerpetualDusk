@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.3 · Cap & Overflow Warning Evaluator for Character Telemetry,
+ * PerpetualDusk V4.3 / V4.6 · Cap & Overflow Warning Evaluator for Character Telemetry,
  * Hover Equipment Comparison Cards, and Frame-Floor Marginal Benefit Scoring (Pure Zero-DOM).
  */
 
@@ -109,7 +109,7 @@ export function resolveCarrierIasForBaseKindV43(
   if (kind === 'W') {
     const dual = snap.mainHandCarrier?.actionBaseKind === 'W'
       && snap.offHandCarrier?.actionBaseKind === 'W'
-      && (build.primaryMasteryId === '4A' || build.primaryMasteryId === '6B' || build.primaryMasteryId === '7A' || build.primaryMasteryId === '7B');
+      && (build.primaryMasteryId === '4A' || build.primaryMasteryId === '6B' || build.primaryMasteryId === '6C' || build.primaryMasteryId === '7A' || build.primaryMasteryId === '7B');
     if (dual) {
       const pairLocal = handPolicy === 'min'
         ? Math.min(sp.mainHandLocalIasPct, sp.offHandLocalIasPct)

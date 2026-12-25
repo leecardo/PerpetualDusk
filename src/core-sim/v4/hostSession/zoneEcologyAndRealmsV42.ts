@@ -27,7 +27,7 @@ import {
   type WaypointNamedTargetV42,
 } from './waypointAndRealmCatalogV42.js';
 import {
-  clearStatusStateOnWaveChangeV42,
+  computeStressReferenceMonsterBaseAtkV46,
   ENEMY_AFFIX_DEFS_V42,
   getActMonsterTemplatesV42,
   getMonsterTemplateByIdV42,
@@ -37,7 +37,9 @@ import {
   type EnemyAffixIdV42,
   type EnemyIdentityKindV42,
   type MonsterTemplateV42,
+  type ThreatPressureConfigV46,
 } from './enemyAffixAndCurseRuntimeV42.js';
+import { applyWaveSpawnStatusTransitionV46 } from './enemyThreatLiveRuntimeV46.js';
 import {
   ACT_BOSS_SPEC_V42,
   advanceWaypointWaveCycleV42,
@@ -126,8 +128,12 @@ function buildWaypointFinalWaveBlueprintsV42(
     const bossNamed = wp.namedTargets.find((t) => t.isBossTarget);
     const bossTpl = (bossNamed ? getMonsterTemplateByIdV42(bossNamed.monsterId) : null) ?? pool[0];
     out.push(makeBossBlueprintV42(wp.boss, bossTpl, bossNamed));
+    const escortNamed = wp.namedTargets.filter((t) => !t.isBossTarget);
+    for (const target of escortNamed) {
+      out.push(makeEliteBlueprintV42(getMonsterTemplateByIdV42(target.monsterId) ?? pool[0], target));
+    }
     const escortCount = Math.max(2, (wp.wavePackSize ?? 3) - 1);
-    for (let i = 0; i < escortCount; i++) out.push(makeNormalBlueprintV42(pool[i % pool.length]));
+    for (let i = escortNamed.length; i < escortCount; i++) out.push(makeNormalBlueprintV42(pool[i % pool.length]));
     return out;
   }
   if (wp.namedTargets.length > 0) {
@@ -176,6 +182,7 @@ function buildSingleWaveUnitV42(params: {
   readonly noImmuneElements: readonly ElementV4[];
   readonly waveSeq: number;
   readonly streams: RngFourStreamsStateV4;
+  readonly enableReworkedAffixesV46?: boolean;
 }): {
   readonly uiEnemy: SpawnedUiEnemyV42;
   readonly v4Enemy: SpawnedSimEnemyV42;
@@ -186,7 +193,10 @@ function buildSingleWaveUnitV42(params: {
   let nextStreams = params.streams;
   let affixIds: readonly EnemyAffixIdV42[] = Object.freeze([]);
   if (bp.isElite) {
-    const rolled = rollEliteAffixesV42(nextStreams, params.difficulty, params.oath.tier);
+    const rolled = rollEliteAffixesV42(nextStreams, params.difficulty, params.oath.tier, [], {
+      identity: bp.identity,
+      enableReworkedAffixesV46: params.enableReworkedAffixesV46,
+    });
     affixIds = rolled.affixIds;
     nextStreams = rolled.streams;
   }
@@ -256,6 +266,7 @@ export function materializeWaveUnitsV42(params: {
   readonly noImmuneElements: readonly ElementV4[];
   readonly waveSeq: number;
   readonly streams: RngFourStreamsStateV4;
+  readonly threatPressureV46?: Partial<ThreatPressureConfigV46>;
 }): {
   readonly uiEnemies: readonly SpawnedUiEnemyV42[];
   readonly v4Enemies: readonly SpawnedSimEnemyV42[];
@@ -264,7 +275,9 @@ export function materializeWaveUnitsV42(params: {
   const pp = Math.max(1, Math.floor(Number(params.playersCount) || 1));
   const mlvl = Math.max(1, Math.floor(params.areaLevel));
   const baseHp = (38 + mlvl * 22 + Math.pow(mlvl, 1.52) * 3.6) * (1 + (pp - 1) * 0.45) * params.oath.hpMult;
-  const baseAtk = Math.max(2, (2 + mlvl * 1.25 + Math.pow(mlvl, 1.18) * 0.35) * params.oath.dmgMult);
+  const baseAtk = params.threatPressureV46?.useStressReferenceAtkCurve
+    ? computeStressReferenceMonsterBaseAtkV46(mlvl, params.difficulty, params.oath.tier, pp)
+    : Math.max(2, (2 + mlvl * 1.25 + Math.pow(mlvl, 1.18) * 0.35) * params.oath.dmgMult);
 
   const uiEnemies: SpawnedUiEnemyV42[] = [];
   const v4Enemies: SpawnedSimEnemyV42[] = [];
@@ -274,6 +287,7 @@ export function materializeWaveUnitsV42(params: {
       bp: params.blueprints[i], index: i, sourceKind: params.sourceKind,
       difficulty: params.difficulty, oath: params.oath, mlvl, baseHp, baseAtk,
       noImmuneElements: params.noImmuneElements, waveSeq: params.waveSeq, streams: nextStreams,
+      enableReworkedAffixesV46: params.threatPressureV46?.enableReworkedAffixes,
     });
     uiEnemies.push(unit.uiEnemy);
     v4Enemies.push(unit.v4Enemy);
@@ -312,6 +326,7 @@ export function spawnWaypointWaveV42(input: SpawnWaypointWaveInputV42): SpawnedW
   const materialized = materializeWaveUnitsV42({
     blueprints, sourceKind: 'waypoint', difficulty, oath, areaLevel: levels.effectiveLevel,
     playersCount: input.playersCount ?? 1, noImmuneElements: wp.noImmuneElements, waveSeq, streams: bpStreams,
+    threatPressureV46: input.threatPressureV46,
   });
 
   const isFinalWave = waveNumber === WAYPOINT_WAVE_COUNT_V42;
@@ -364,6 +379,7 @@ export function spawnExpeditionWaveV42(input: SpawnExpeditionWaveInputV42): Spaw
   const materialized = materializeWaveUnitsV42({
     blueprints, sourceKind: 'expedition', difficulty, oath, areaLevel,
     playersCount: input.playersCount ?? 1, noImmuneElements: Object.freeze([]), waveSeq, streams: nextStreams,
+    threatPressureV46: input.threatPressureV46,
   });
 
   const nodeId = input.nodeId || `d${Math.max(1, Math.floor(Number(input.depth) || 1))}`;
@@ -390,14 +406,11 @@ export function applySpawnedWaveToCombatHostV42(
   spawned: SpawnedWaveResultV42,
 ): void {
   if (combat) {
+    const prevWave = combat.activeWaveV42;
     combat.enemies = spawned.uiEnemies.map((u) => ({ ...u }));
     combat.activeWaveV42 = spawned.waveMeta;
     combat.activeDisplayV42 = spawned.combatDisplay;
-    if (combat.enemyStatusV42) {
-      combat.enemyStatusV42 = clearStatusStateOnWaveChangeV42(combat.enemyStatusV42);
-      combat.arcaneWardTicks = 0;
-      combat.heroAmplifyTicks = 0;
-    }
+    applyWaveSpawnStatusTransitionV46(combat, prevWave, spawned.waveMeta);
   }
   if (world) {
     world.enemies = spawned.v4Enemies.map((e) => ({ ...e, ailments: [...e.ailments] }));

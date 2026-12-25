@@ -331,7 +331,7 @@ function verifyM05Orbit3AAndAilmentDots(m) {
 
 async function verifyUnifiedFocusGuardAndHandednessUi(doc, ui) {
   const baseRows = ui.CoreSim.queryCodexEntriesV41({ section: 'base' });
-  assert.equal(baseRows.length, 90);
+  assert.equal(baseRows.length, 99);
   const findCatSub = (cat) => {
     const b = ui.CoreSim.ALL_90_ITEM_BASES_V41.find((x) => x.category === cat);
     return baseRows.find((r) => r.entryId === b.baseId).subtitle;

@@ -25,6 +25,7 @@ import { quantizeAffixScalarV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { upgradeRuneDeterministicV41 } from './runesV41.js';
 import { getRunewordByIdV41 } from './runewordsV41.js';
+import { applyCraftW11DirectForgeV46, type W11ForgePoolKindV46 } from './workshopDirectForgeW11V46.js';
 import {
   applyCraftW01FpAffixV41,
   applyCraftW02RerollValuesV41,
@@ -57,7 +58,8 @@ export type WorkshopCraftSpecV41 =
     }
   | { readonly craftId: 'W08'; readonly itemUid: string; readonly gemColor?: GemColorV41 }
   | { readonly craftId: 'W09'; readonly itemUid: string }
-  | { readonly craftId: 'W10'; readonly itemUids: readonly string[]; readonly confirmDestroySocketed?: boolean };
+  | { readonly craftId: 'W10'; readonly itemUids: readonly string[]; readonly confirmDestroySocketed?: boolean }
+  | { readonly craftId: 'W11'; readonly itemUid: string; readonly pool: W11ForgePoolKindV46; readonly affixId: string; readonly previewToken?: string };
 
 export function applyCraftW06CleanOrWipeV41(
   cur: V41SessionState,
@@ -303,5 +305,6 @@ export function applyWorkshopCraftV41(
   if (craft.craftId === 'W07') return applyCraftW07MaterialUpgradeV41(cur, craft.material);
   if (craft.craftId === 'W08') return applyCraftW08UpgradeBaseTierV41(cur, craft.itemUid, craft.gemColor, catalog);
   if (craft.craftId === 'W09') return applyCraftW09CorruptVaalV41(cur, craft.itemUid, catalog);
+  if (craft.craftId === 'W11') return applyCraftW11DirectForgeV46(cur, craft, catalog);
   return applyCraftW10SalvageV41(cur, craft.itemUids, craft.confirmDestroySocketed);
 }

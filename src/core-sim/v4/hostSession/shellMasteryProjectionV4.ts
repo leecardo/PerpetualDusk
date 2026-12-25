@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4 · Pure Zero-DOM UI Shell Mastery & Stat Projection Bridge
- * Projects V4_STATIC_REGISTRY_BUNDLE (8 classes, 18 primaries incl. 4C/8C, 18 secondaries, 56 directed pairs)
- * into the UI shell's read-model contracts so all views display finalized V4 names, routes, and skills.
+ * PerpetualDusk V4 / V4.6 · Pure Zero-DOM UI Shell Mastery & Stat Projection Bridge
+ * Projects V4_STATIC_REGISTRY_BUNDLE (8 classes, 21 primaries, 21 secondaries, 56 directed pairs)
+ * into the UI shell's read-model contracts so all views display finalized V4.6 names, routes, and skills.
  */
 
 import type { MasteryDefinitionV4, SecondaryMasteryDefinitionV4, SkillSlotSpecV4 } from '../contracts/index.js';
@@ -127,6 +127,7 @@ const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: string[];
   '1B': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 法球' },
   '2A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '骨杖 / 魂匣' },
   '2B': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '骨杖 / 毒匕' },
+  '2C': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '厄咒骨杖 / 魂匣' },
   '3A': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
   '3B': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
   '4A': { tags: ['one_hand_sword', 'one_hand_axe'], labelCn: '主副双持单手兵刃' },
@@ -134,8 +135,10 @@ const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: string[];
   '4C': { tags: ['two_hand_sword', 'two_hand_mace', 'polearm'], labelCn: '双手巨剑 / 重锤 / 长柄' },
   '5A': { tags: ['scepter', 'light_shield', 'tower_shield'], labelCn: '权杖 + 圣盾' },
   '5B': { tags: ['scepter', 'round_shield', 'tower_shield'], labelCn: '单手兵刃 + 圣盾' },
+  '5C': { tags: ['scepter', 'wand', 'light_shield', 'tower_shield'], labelCn: '圣律权杖 + 圣盾' },
   '6A': { tags: ['claw', 'dagger', 'caster_focus'], labelCn: '腕刃 / 短刃 / 秘器' },
   '6B': { tags: ['claw', 'iron_boot', 'light_boot'], labelCn: '聚气腕爪 + 武道战靴' },
+  '6C': { tags: ['claw', 'dagger'], labelCn: '双持腕刃 / 影毒短刃' },
   '7A': { tags: ['bow', 'heavy_crossbow', 'hand_crossbow'], labelCn: '长弓 / 重弩 / 双持手弩' },
   '7B': { tags: ['javelin', 'throwing_knife', 'throwing_axe'], labelCn: '投枪 / 飞刀 / 飞斧' },
   '8A': { tags: ['staff', 'wand', 'spirit_crown'], labelCn: '自然长杖 / 灵冠' },
@@ -177,7 +180,7 @@ function buildSlotSkillView(slot: SkillSlotSpecV4, uiRole: string, pmLabel: stri
     manaCost: slot.manaCost,
     procCoeff: slot.slot === 'Q' ? 0.8 : 0.65,
     aoeTargetCap: uiRole === 'aoe' ? 5 : uiRole === 'core' ? 3 : 2,
-    strikesPerAction: (comp?.tags ?? []).includes('dual_wield') || (comp?.tags ?? []).includes('charge_spend') ? 2 : 1,
+    strikesPerAction: (comp?.tags ?? []).includes('dual_wield') || (comp?.tags ?? []).includes('charge_spend') || (comp?.tags ?? []).includes('shadow_exec') ? 2 : 1,
     acceptsExtraFinisherStrikes: (comp?.tags ?? []).includes('charge_spend'),
     isOrbitOrConstructThroughput: (comp?.tags ?? []).includes('construct') || (comp?.tags ?? []).includes('orbit'),
     baseDamageWeights: { [elem]: 1 },
@@ -192,11 +195,15 @@ function buildPrimaryDoctrineView(code: string, pm: MasteryDefinitionV4): Projec
   const classId = pm.classId;
   const wRule = WEAPON_RULE_BY_MASTERY[pm.masteryId] ?? { tags: ['all'], labelCn: 'V4 五基础合法底材' };
   const branchText = pm.branches.map((b) => `【${b.label}】${b.summary}`).join(' ｜ ');
+  const priAttr: 'str' | 'dex' | 'ene' =
+    pm.masteryId === '5A' || pm.masteryId === '5C' ? 'ene'
+      : classId === 'c4_bloodsworn' || classId === 'c5_paladin' ? 'str'
+        : classId === 'c6_assassin' || classId === 'c7_ranger' ? 'dex' : 'ene';
   return {
     code,
     masteryCodeV4: pm.masteryId,
     name: pm.label,
-    primaryAttribute: classId === 'c4_bloodsworn' || classId === 'c5_paladin' ? 'str' : classId === 'c6_assassin' || classId === 'c7_ranger' ? 'dex' : 'ene',
+    primaryAttribute: priAttr,
     weaponRule: { enforced: false, allowedWeaponTags: [...wRule.tags], labelCn: wRule.labelCn },
     branchesSummary: branchText,
     awakeningLabel: pm.awakening.label,
@@ -227,8 +234,8 @@ function inferSecondaryElement(sm: SecondaryMasteryDefinitionV4): string {
     }
   }
   if (sm.classId === 'c4_bloodsworn' || sm.classId === 'c7_ranger') return 'phys';
-  if (sm.classId === 'c1_elementalist' || sm.masteryId === '6A') return 'light';
-  if (sm.masteryId === '2B') return 'poison';
+  if (sm.classId === 'c1_elementalist' || sm.masteryId === '6A' || sm.masteryId === '5C') return 'light';
+  if (sm.masteryId === '2B' || sm.masteryId === '2C' || sm.masteryId === '6C') return 'poison';
   if (sm.masteryId === '6B' || sm.masteryId === '5B') return 'fire';
   return 'magic';
 }

@@ -1,11 +1,11 @@
-/** PerpetualDusk V4.4 · Pure Zero-DOM Live Combat, Wave, Loot & Telemetry Driver */
+/** PerpetualDusk V4.4 / V4.6 · Pure Zero-DOM Live Combat, Wave, Loot & Telemetry Driver */
 
 import {
   getActiveMasteryKit,
   getHeroAggregatedStats,
   getMercAggregatedStats,
 } from '../../formulas/statsAndPierce.js';
-import { Stage6Runtime } from '../../items/craftingAndCube.js';
+
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { drawUint32V4 } from '../foundation/rng.js';
@@ -16,7 +16,7 @@ import {
 } from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import {
-  BAG_CAPACITY_V41,
+
   getAlignedV41SessionV4,
   getRegisteredV41SessionForHostV4,
   isEquipmentStorageFullV41,
@@ -30,6 +30,15 @@ import {
   stepEnemyCounterAndPotionsV4,
   updateLiveDpsWindowV4,
 } from './shellLiveDefenseAndPotionsV4.js';
+import {
+  applyHeroHitLightningEnchantedBoltsV46,
+  ensureCombatStatusRuntimeModeV46,
+  freezeWaveClearStatusTransitionV46,
+  hasPendingWaveDeathEventsV46,
+  syncEnemyDamageAffixesAndDeathsV46,
+} from './enemyThreatLiveRuntimeV46.js';
+import { createEnemyStatusRuntimeStateV42 } from './enemyAffixAndCurseRuntimeV42.js';
+import { advanceExpeditionNodeIfClearedV46, stepSafeCampTickHelperV46 } from './liveDefenseTacticalHelpersV46.js';
 import {
   applySpawnedWaveToCombatHostV42,
   calcHeroEffectiveLeechHealV42,
@@ -122,19 +131,15 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
   if (isSafeCampNode(sl, curr)) {
     syncVitalsCapsFromGear(c, heroSt, mercSt, true);
     syncHeroVitals(c, sess.getLiveWorld());
-    c.belt = { rejuv: 4, heal: 4, mana: 4 };
-    c.enemies = [];
-    c.waypointWaveNumber = 1;
-    c.activeWaveV42 = null;
-    c.activeDisplayV42 = null;
-    c.activeSpawnedWaveV42 = null;
-    c.hero.state = 'idle';
-    c.hero.skillName = '营地整备';
-    c.hero.elapsed = 0;
-    c.recentDmgWindow = [];
-    c.liveTotalDps = 0;
-    c.liveHeroDps = 0;
-    c.liveMercDps = 0;
+    Object.assign(c, {
+      belt: { rejuv: 4, heal: 4, mana: 4 }, enemies: [], waypointWaveNumber: 1,
+      activeWaveV42: null, activeDisplayV42: null, activeSpawnedWaveV42: null,
+      enemyStatusV42: createEnemyStatusRuntimeStateV42(c.tick ?? 0),
+      _v46StatusSourceKey: null, _v46LastHalvedWaveId: null,
+      recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0,
+    });
+    if (sl) sl.waveStatusV46 = null;
+    Object.assign(c.hero, { state: 'idle', skillName: '营地整备', elapsed: 0 });
     _campMusterTicks = 0;
     return;
   }
@@ -150,17 +155,10 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     const waveNumber = normalizeWaypointWaveNumberV42(sl?.waypointWaveNumber ?? 1);
     const cycleIndex = Math.max(1, Math.floor(Number(sl?.waypointCycleIndex || 1)));
     const spawned = spawnWaypointWaveV42({
-      waypointId: wpId,
-      difficulty: sl?.difficulty || 'normal',
-      tormentTier: sl?.hellTormentTier ?? 0,
-      heroLevel: sl?.level ?? 1,
-      waveNumber,
-      cycleIndex,
-      playersCount: Game.playersCount || 1,
-      tzUnlocked: Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl)),
-      activeTerrorAct: chronicle?.activeTerrorAct,
-      streams: w.rng,
-      waveSeq: _waveSeq,
+      waypointId: wpId, difficulty: sl?.difficulty || 'normal', tormentTier: sl?.hellTormentTier ?? 0,
+      heroLevel: sl?.level ?? 1, waveNumber, cycleIndex, playersCount: Game.playersCount || 1,
+      tzUnlocked: Boolean(chronicle?.isTerrorZoneUnlockedForSlot?.(sl)), activeTerrorAct: chronicle?.activeTerrorAct,
+      streams: w.rng, waveSeq: _waveSeq, threatPressureV46: c._threatPressureOverrideV46,
     });
     applySpawnedWaveToCombatHostV42(c, w, spawned);
     c.waypointWaveNumber = spawned.waveMeta.waveNumber;
@@ -171,29 +169,24 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
     const { zoneLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
     const act = Math.max(1, Math.min(5, Number(curr?.act || Math.ceil((curr?.depth || 1) / 3) || 1)));
     const spawned = spawnExpeditionWaveV42({
-      act,
-      depth: Number(curr?.depth || 1),
-      areaLevel: zoneLvl,
-      nodeId: curr?.nodeId,
-      isBossNode: curr?.type === 'boss',
-      difficulty: sl?.difficulty || 'normal',
-      tormentTier: sl?.hellTormentTier ?? 0,
-      playersCount: Game.playersCount || 1,
-      isTz,
-      streams: w.rng,
-      waveSeq: _waveSeq,
+      act, depth: Number(curr?.depth || 1), areaLevel: zoneLvl, nodeId: curr?.nodeId,
+      isBossNode: curr?.type === 'boss', difficulty: sl?.difficulty || 'normal',
+      tormentTier: sl?.hellTormentTier ?? 0, playersCount: Game.playersCount || 1,
+      isTz, streams: w.rng, waveSeq: _waveSeq, threatPressureV46: c._threatPressureOverrideV46,
     });
     applySpawnedWaveToCombatHostV42(c, w, spawned);
     c.waypointWaveNumber = 1;
     c.activeSpawnedWaveV42 = spawned;
   }
+  c.enemyStatusV42 = ensureCombatStatusRuntimeModeV46(c, sl, c.tick ?? 0);
   sl.waveTicks = 0;
-  Stage7Runtime.heroAmplifyTicks = 0;
-  Stage7Runtime.arcaneWardTicks = 0;
+  Stage7Runtime.heroAmplifyTicks = c.enemyStatusV42?.curses.amplify ?? 0;
+  Stage7Runtime.arcaneWardTicks = c.enemyStatusV42?.arcaneWardTicks ?? 0;
 }
 
 function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
   const before = captureWaveProgressV45(sl);
+  freezeWaveClearStatusTransitionV46(Game.combat, sl);
   recordOnlineWaveClearHostV44(chronicle, sl, curr);
   const { zoneLvl: mlvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr);
   const rollDraw = drawUint32V4(sess.getLiveWorld().rng, 'lootAndForge');
@@ -227,7 +220,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
     const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
     pushLog(`⚔ 清剿【${curr?.name || '荒野'}】第 ${AutoCruiseCore.wavesClearedInCurrentNode}/${minWaves} 波敌群，经验 +${plan.xpGain}。`, 'text-emerald-300');
-    advanceExpeditionNodeIfCleared(chronicle, sl, curr, minWaves);
+    advanceExpeditionNodeIfClearedV46(chronicle, sl, curr, minWaves);
   }
 
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
@@ -235,7 +228,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     if (role && (role.build.level !== sl.level || curr?.depth === 15)) void syncV41HeroProgressionFromHostSlotV4(sl);
     if (Game.paused) return;
     const cNow = Game.combat;
-    if (!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) {
+    if ((!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) && !hasPendingWaveDeathEventsV46(cNow)) {
       spawnZoneWaveV4(chronicle, sess);
       StageBridge.paintBattleCanvasNow?.(0);
     }
@@ -244,48 +237,15 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   if (!Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
     spawnZoneWaveV4(chronicle, sess);
   }
-  if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') {
-    renderAll();
-  } else {
-    getUiHooks().renderHud();
-    getUiHooks().renderExpeditionAndSlotsUI();
-    getUiHooks().renderBattleDynamic();
-    getUiHooks().renderCombatLogs();
+  if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') renderAll();
+  else {
+    const ui = getUiHooks();
+    ui.renderHud(); ui.renderExpeditionAndSlotsUI(); ui.renderBattleDynamic(); ui.renderCombatLogs();
     if (!StageBridge.isVsyncActivelyDriving?.()) StageBridge.paintBattleCanvasNow?.(0);
   }
 }
 
-function advanceExpeditionNodeIfCleared(chronicle: any, sl: any, curr: any, minWaves: number): void {
-  if (AutoCruiseCore.wavesClearedInCurrentNode < minWaves) return;
-  curr.cleared = true;
-  sl.expeditionStreak = (sl.expeditionStreak || 0) + 1;
-  if (curr.depth === 15) {
-    const curDiff = sl.difficulty || 'normal';
-    if (!Array.isArray(sl.clearedDifficulties)) sl.clearedDifficulties = [];
-    if (!sl.clearedDifficulties.includes(curDiff)) sl.clearedDifficulties.push(curDiff);
-    const nextDiff = curDiff === 'normal' ? 'nightmare' : curDiff === 'nightmare' ? 'hell' : null;
-    if (nextDiff && Array.isArray(sl.unlockedDifficulties) && !sl.unlockedDifficulties.includes(nextDiff)) {
-      sl.unlockedDifficulties.push(nextDiff);
-    }
-    pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
-  }
-  const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
-  const activeV41 = getRegisteredV41SessionForHostV4();
-  const curBagLen = activeV41 ? activeV41.getSession().inventory.length : Game.bag.length;
-  const bagCap = activeV41 ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48);
-  const canAutoStep =
-    AutoCruiseCore.cruiseMode !== 'manual' &&
-    curBagLen < bagCap &&
-    nextIds.length > 0 &&
-    (nextIds.length === 1 || AutoCruiseCore.cruiseMode === 'full_auto' || AutoCruiseCore.cruiseMode === 'elite_snipe');
-  if (canAutoStep) {
-    sl.currentNodeId = nextIds[0];
-    AutoCruiseCore.wavesClearedInCurrentNode = 0;
-    chronicle.syncDagToLegacyMapNodes();
-    const nextNode = chronicle.getCurrentDagNode();
-    pushLog(`🧭 自动推进至 D${nextNode?.depth}【${nextNode?.name}】(Lv.${nextNode?.lvl})`, 'text-amber-200 font-semibold');
-  }
-}
+
 
 export function applyHeroHitSustainV4(
   c: any,
@@ -338,10 +298,9 @@ function projectHeroHits(c: any, sl: any, heroSt: any, brFeel: any, world: Retur
 }
 
 function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], independentDamage: number, cast: ReturnType<typeof stepCommittedActionV4>): void {
-  const { decision, targetId, cap, doctrine } = cast;
-  const { brFeel } = cast;
-
-  const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25);
+  const { decision, targetId, cap, doctrine, brFeel } = cast;
+  const manaRegenMult = c.heroStatusModifiersV42?.manaRegenMult ?? 1;
+  const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25) * manaRegenMult;
   const lifePerTick = Math.max(0, Number(heroSt.v41_life_regen_per_sec || 0) / 25);
   c.hero.mana = Math.min(cap, c.hero.mana + manaPerTick);
   if (lifePerTick > 0 && c.hero.hp > 0) c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
@@ -352,7 +311,6 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   }
 
   let mercDmgSum = 0;
-  // A lethal kernel hit still consumes the cast's one-time class transition.
   const primary = c.enemies.find((e: any) => e.id === targetId);
   if (decision && primary) {
     const { skKey } = decision;
@@ -360,14 +318,19 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     const hitTargets = [primary, ...alive.filter(e => e !== primary)].slice(0, effTargetCap);
     const hits = cast.stepped.effects?.hits.filter(h => h.source === 'action' && h.rootId === cast.rootId) ?? [];
     const damage = hits.reduce((sum, hit) => sum + hit.damage, 0);
-
     const isMeleeCast = MELEE_ACTION_BASES_V42.has(String(cast.world.activeAction?.baseKind ?? ''));
-    if (isMeleeCast && damage > 0) {
+
+    const hitIds = damage > 0 ? new Set<string>(hits.filter(h => h.damage > 0).map(h => String(h.targetId))) : null;
+    if (hitIds && isMeleeCast) {
       for (const tgt of hitTargets) {
-        if (tgt.electricThorns && hits.some(h => h.targetId === tgt.id && h.damage > 0)) {
-          applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0);
-        }
+        if (tgt.electricThorns && hitIds.has(String(tgt.id))) applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0);
       }
+    }
+    if (hitIds) {
+      applyHeroHitLightningEnchantedBoltsV46({
+        c, sl, heroSt, hitTargets, hitTargetIdsWithDamage: hitIds,
+        isMeleeCast, brDr: brFeel?.drBonusPct ?? 0, w: cast.world,
+      });
     }
     const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, damage);
     const v4Cue =
@@ -402,8 +365,8 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
       }
     }
   }
+  syncEnemyDamageAffixesAndDeathsV46(c, sl, cast.world);
   stepMercRevivalV4(c);
-
   updateLiveDpsWindowV4(c, independentDamage, mercDmgSum);
 }
 
@@ -424,6 +387,7 @@ function projectClassResources(c: any, chronicle: any, w: ReturnType<V4LiveRunti
     case '7A': case '7B': c.rangerPoiseStacks = value; break;
   }
 }
+
 function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
   w.hero.life = c.hero.hp;
   w.hero.maxLife = c.hero.maxHp;
@@ -433,30 +397,11 @@ function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld
 }
 
 function stepSafeCampTickV4(c: any, chronicle: any, sess: V4LiveRuntimeSession, sl: any, curr: any): void {
-  c.tick = (c.tick || 0) + 1;
-  const heroStCamp = syncLiveHeroStatsV44(sess, sl);
-  syncVitalsCapsFromGear(c, heroStCamp, getMercAggregatedStats(), true);
-  syncHeroVitals(c, sess.getLiveWorld());
-  c.enemies = [];
-  c.recentDmgWindow = [];
-  c.liveTotalDps = 0;
-  c.liveHeroDps = 0;
-  c.liveMercDps = 0;
-  if (!sl._manualCampHold && AutoCruiseCore.cruiseMode !== 'manual') {
-    _campMusterTicks += 1;
-    const musterReq = Math.max(4, 8 - Math.floor(Number(heroStCamp.faster_run_walk || 0) / 20));
-    const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];
-    if (_campMusterTicks >= musterReq && nextIds.length > 0) {
-      _campMusterTicks = 0;
-      sl.currentNodeId = nextIds[0];
-      AutoCruiseCore.wavesClearedInCurrentNode = 0;
-      chronicle.syncDagToLegacyMapNodes();
-      const dest = chronicle.getCurrentDagNode();
-      pushLog(`⚔ 先驱「${sl.heroName}」拔营出征，踏入 D${dest?.depth}【${dest?.name}】(Lv.${dest?.lvl})！`, 'text-amber-200 font-semibold');
-      spawnZoneWaveV4(chronicle, sess);
-      renderAll();
-    }
-  }
+  _campMusterTicks = stepSafeCampTickHelperV46({
+    c, chronicle, sess, sl, curr, campMusterTicks: _campMusterTicks,
+    syncLiveHeroStats: syncLiveHeroStatsV44, syncVitalsCaps: syncVitalsCapsFromGear,
+    syncHeroVitals, spawnZoneWave: spawnZoneWaveV4,
+  });
 }
 
 export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession): void {
@@ -476,7 +421,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   if (!activeV41 && getRegisteredV41SessionForHostV4()) return;
   if (!inRealm && activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
     if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
-      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true });
+      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true, waveStatusV46: null });
       AutoCruiseCore.wavesClearedInCurrentNode = 0;
       chronicle.syncDagToLegacyMapNodes();
       chronicle.syncLedgerScopesAndSave?.();
@@ -492,7 +437,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     return;
   }
 
-  if (!Array.isArray(c.enemies) || !c.enemies.some((e: any) => e && e.hp > 0)) {
+  if ((!Array.isArray(c.enemies) || !c.enemies.some((e: any) => e && e.hp > 0)) && !hasPendingWaveDeathEventsV46(c)) {
     spawnZoneWaveV4(chronicle, sess);
   }
   sl.waveTicks = (sl.waveTicks || 0) + 1;
@@ -515,7 +460,8 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const independentDamage = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
-  const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, alive, w);
+  const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, c.enemies.filter((e: any) => e && e.hp > 0), w);
+  syncEnemyDamageAffixesAndDeathsV46(c, sl, w);
   Stage7Runtime.heroAmplifyTicks = c.heroAmplifyTicks ?? 0;
   Stage7Runtime.arcaneWardTicks = c.arcaneWardTicks ?? 0;
   ItemProcRuntime.totalProcTriggers = exportTriggerTelemetryV4(w.triggerBook).reduce((s, x) => s + x.actualExecuted, 0);
@@ -527,7 +473,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   if (stopped) return;
 
   StageBridge.notifyTick();
-  if (!c.enemies.some((e: any) => e.hp > 0)) {
+  if (!c.enemies.some((e: any) => e.hp > 0) && !hasPendingWaveDeathEventsV46(c) && c.hero.hp > 0) {
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
     getUiHooks().renderBattleDynamic();
     return;

@@ -114,9 +114,9 @@ function testDropPoolsByDifficulty() {
   st = stepWaves(st, 12000, 85);
   const facets = st.wallet.jewels.filter((j) => j.rarity === 'unique');
   const sunders = (st.wallet.relics ?? []).filter((r) => r.isSunderRelic);
-  assert.equal(new Set(facets.map((f) => f.label)).size, 18, 'hell alvl >= 55 reaches all 18 unique facets');
+  assert.equal(new Set(facets.map((f) => f.label)).size, 21, 'hell alvl >= 55 reaches all 21 unique facets');
   assert.equal(new Set(sunders.map((r) => r.payload?.sunderElement)).size, 6, 'hell reaches all 6 sunder relics');
-  assert.equal(new Set((st.wallet.relics ?? []).map((r) => r.relicDefId)).size, 24, 'hell reaches all 24 relic defs');
+  assert.equal(new Set((st.wallet.relics ?? []).map((r) => r.relicDefId)).size, 28, 'hell reaches all 28 relic defs');
   const allUids = [...st.wallet.jewels.map((j) => j.jewelUid), ...(st.wallet.relics ?? []).map((r) => r.relicUid)];
   assert.equal(new Set(allUids).size, allUids.length, 'all dropped jewel/relic UIDs unique');
   return st;
@@ -327,5 +327,5 @@ const { adapter, sess: faultSess, flags } = await testFailureInjectionConservati
 await testMultiSlotIsolationAndOfflineRetryDedup(adapter, faultSess, flags);
 const e01Summary = await runE01E02CrossProcessPersistenceTest(m);
 console.log(
-  `[V4.1 Jewel/Relic/E01 Lifecycle GREEN] Chromium progression + isolated drop pools (18 facets, 6 sunders, 24 relics), cold-reload socket/relic combat proofs, fault/CAS/lease conservation, multi-slot/domain isolation, offline retry dedup & E01/E02 cross-process persistence (${e01Summary.verifiedSignatureUniques} sig uniques + set ${e01Summary.verifiedSetId}, poison ${e01Summary.poisonBaselineFrames}f/${e01Summary.poisonBaselineDmg} -> ${e01Summary.poisonEquippedFrames}f/${e01Summary.poisonEquippedDmg}) ALL PASSED.`,
+  `[V4.1 Jewel/Relic/E01 Lifecycle GREEN] Chromium progression + isolated drop pools (21 facets, 6 sunders, 28 relics), cold-reload socket/relic combat proofs, fault/CAS/lease conservation, multi-slot/domain isolation, offline retry dedup & E01/E02 cross-process persistence (${e01Summary.verifiedSignatureUniques} sig uniques + set ${e01Summary.verifiedSetId}, poison ${e01Summary.poisonBaselineFrames}f/${e01Summary.poisonBaselineDmg} -> ${e01Summary.poisonEquippedFrames}f/${e01Summary.poisonEquippedDmg}) ALL PASSED.`,
 );

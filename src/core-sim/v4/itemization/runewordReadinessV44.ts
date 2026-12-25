@@ -13,8 +13,10 @@
 import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
+  type BaseKindV4,
   type EquipmentInstanceV41,
   type RuneIdV41,
+  type SocketHostContextV41,
 } from '../contracts/index.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import { evaluateBatchCombineGemsV44, type BatchCombineGemsOutcomeV44 } from './gemBatchCombineV44.js';
@@ -22,7 +24,13 @@ import type { V41SessionState } from './intentPlannerV41.js';
 import { computeAllowedMaxSocketsV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { V41_RUNE_UPGRADE_RECIPES } from './runesV41.js';
-import { ALL_36_RUNEWORDS_V41, type RunewordDefinitionV41 } from './runewordsV41.js';
+import {
+  ALL_36_RUNEWORDS_V41,
+  resolveRunewordActionBaseKindsV46,
+  resolveRunewordHostContextsV46,
+  type RunewordDefinitionV41,
+} from './runewordsV41.js';
+export { resolveRunewordActionBaseKindsV46, resolveRunewordHostContextsV46 };
 
 export type RunewordReadinessStatusV44 =
   | 'ready_now'
@@ -48,6 +56,8 @@ export interface MissingRuneRequirementV44 {
 
 export interface RunewordReadinessEntryV44 {
   readonly runeword: RunewordDefinitionV41;
+  readonly actionBaseKinds: readonly (BaseKindV4 | 'armor')[];
+  readonly hostContexts: readonly SocketHostContextV41[];
   readonly status: RunewordReadinessStatusV44;
   readonly statusLabelZh: '现在可做' | '半成品可继续' | '差底材' | '差符文';
   readonly isPartialResume: boolean;
@@ -186,6 +196,8 @@ function evaluateSingleRunewordV44(
   walletRunes: Readonly<Record<string, number>>,
   catalog: ItemCatalogLookupV41,
 ): Omit<RunewordReadinessEntryV44, 'sharedStockContention' | 'sharedContentionNoteZh'> {
+  const actionBaseKinds = resolveRunewordActionBaseKindsV46(rw);
+  const hostContexts = resolveRunewordHostContextsV46(rw);
   const partials: RunewordCandidateBaseEntryV44[] = [];
   const cleanBases: RunewordCandidateBaseEntryV44[] = [];
   let punchableBaseUid: string | null = null;
@@ -204,7 +216,7 @@ function evaluateSingleRunewordV44(
     const miss = computeMissingRunesV44(p.remainingSequence, walletRunes);
     if (miss.length === 0) {
       return {
-        runeword: rw, status: 'ready_now', statusLabelZh: '现在可做', isPartialResume: true,
+        runeword: rw, actionBaseKinds, hostContexts, status: 'ready_now', statusLabelZh: '现在可做', isPartialResume: true,
         recommendedBase: p, nextRuneToInsert: p.remainingSequence[0] ?? null,
         candidateBaseUids: [p.itemUid, ...cleanBases.map((c) => c.itemUid)],
         hasPunchableUnsocketedBase: Boolean(punchableBaseUid), punchableBaseUid,
@@ -217,7 +229,7 @@ function evaluateSingleRunewordV44(
   if (cleanBases.length > 0 && fullMiss.length === 0) {
     const first = cleanBases[0];
     return {
-      runeword: rw, status: 'ready_now', statusLabelZh: '现在可做', isPartialResume: false,
+      runeword: rw, actionBaseKinds, hostContexts, status: 'ready_now', statusLabelZh: '现在可做', isPartialResume: false,
       recommendedBase: first, nextRuneToInsert: rw.sequence[0] ?? null,
       candidateBaseUids: cleanBases.map((c) => c.itemUid),
       hasPunchableUnsocketedBase: Boolean(punchableBaseUid), punchableBaseUid,
@@ -229,7 +241,7 @@ function evaluateSingleRunewordV44(
     const bestP = partials[0];
     const pMiss = computeMissingRunesV44(bestP.remainingSequence, walletRunes);
     return {
-      runeword: rw, status: 'partial_in_progress', statusLabelZh: '半成品可继续', isPartialResume: true,
+      runeword: rw, actionBaseKinds, hostContexts, status: 'partial_in_progress', statusLabelZh: '半成品可继续', isPartialResume: true,
       recommendedBase: bestP, nextRuneToInsert: bestP.remainingSequence[0] ?? null,
       candidateBaseUids: partials.map((p) => p.itemUid),
       hasPunchableUnsocketedBase: Boolean(punchableBaseUid), punchableBaseUid,
@@ -239,7 +251,7 @@ function evaluateSingleRunewordV44(
 
   if (fullMiss.length === 0) {
     return {
-      runeword: rw, status: 'missing_base', statusLabelZh: '差底材', isPartialResume: false,
+      runeword: rw, actionBaseKinds, hostContexts, status: 'missing_base', statusLabelZh: '差底材', isPartialResume: false,
       recommendedBase: null, nextRuneToInsert: rw.sequence[0] ?? null, candidateBaseUids: [],
       hasPunchableUnsocketedBase: Boolean(punchableBaseUid), punchableBaseUid,
       missingRunes: [], walletNeededRunes: countRuneMultiplicityV44(rw.sequence),
@@ -247,7 +259,7 @@ function evaluateSingleRunewordV44(
   }
 
   return {
-    runeword: rw, status: 'missing_runes', statusLabelZh: '差符文', isPartialResume: false,
+    runeword: rw, actionBaseKinds, hostContexts, status: 'missing_runes', statusLabelZh: '差符文', isPartialResume: false,
     recommendedBase: cleanBases[0] ?? null, nextRuneToInsert: rw.sequence[0] ?? null,
     candidateBaseUids: cleanBases.map((c) => c.itemUid),
     hasPunchableUnsocketedBase: Boolean(punchableBaseUid), punchableBaseUid,

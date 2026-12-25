@@ -11,6 +11,7 @@ import {
 } from '../contracts/index.js';
 import {
   getThreePieceSetByIdV41,
+  projectV46StatsOntoHeroStats,
   type CompiledLoadoutSnapshotV41,
   type V41SessionState,
 } from '../itemization/index.js';
@@ -220,6 +221,7 @@ export function applyV41FullOverlayToHeroStatsV4(
     }
   }
   st.activeSetSummary = setTags.join(' + ');
+  if (snap.v46Stats) projectV46StatsOntoHeroStats(st, snap.v46Stats);
 }
 
 export function computeV41AwareHeroSkillHitV4(params: {
@@ -313,6 +315,11 @@ export function applyV41HeroIncomingHitDefenseV4(
   rngState: { rng: RngFourStreamsStateV4 } = c,
 ): { readonly avoided: boolean; readonly event?: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken'; readonly hpLost: number; readonly manaAbsorbed: number } {
   rngState.rng ??= createRngStreamsV4(4206);
+  const rawDodge = Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12);
+  const dodgePct = rawDodge <= 0 && Number(heroSt.est_evade_pct ?? 12) <= 0 ? 0 : Math.min(75, Math.max(5, rawDodge));
+  if (canDodge && dodgePct > 0 && (drawCombatUint32V4(rngState) % 100) < dodgePct) {
+    return { avoided: true, event: 'on_dodge', hpLost: 0, manaAbsorbed: 0 };
+  }
   const blockPct = heroSt.v41_has_block_shield ? Math.min(75, Math.max(0, Number(heroSt.shield_block_pct || 0))) : 0;
   if (blockPct > 0 && (drawCombatUint32V4(rngState) % 100) < blockPct) {
     return { avoided: true, event: 'on_block', hpLost: 0, manaAbsorbed: 0 };
@@ -320,10 +327,6 @@ export function applyV41HeroIncomingHitDefenseV4(
   const parryPct = Math.min(50, Math.max(0, Number(heroSt.v41_weapon_parry_pct || 0)));
   if (parryPct > 0 && (drawCombatUint32V4(rngState) % 100) < parryPct) {
     return { avoided: true, event: 'on_parry', hpLost: 0, manaAbsorbed: 0 };
-  }
-  const dodgePct = Math.min(60, Math.max(5, Number(heroSt.v41_dodge_pct ?? heroSt.est_evade_pct ?? 12)));
-  if (canDodge && (drawCombatUint32V4(rngState) % 100) < dodgePct) {
-    return { avoided: true, event: 'on_dodge', hpLost: 0, manaAbsorbed: 0 };
   }
 
   let remDmg = Math.max(1, Math.round(rawHitAfterDr));

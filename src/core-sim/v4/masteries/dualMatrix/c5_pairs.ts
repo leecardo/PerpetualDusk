@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Directed Dual-Class Adaptations for Primary Class 5 (圣辉骑士)
+ * PerpetualDusk V4 / V4.6 · Directed Dual-Class Adaptations for Primary Class 5 (圣辉骑士)
  */
 
 import type { DualPairAdaptationV4 } from '../../contracts/index.js';
@@ -34,13 +34,19 @@ export const C5_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
       {
         "secondaryMasteryId": "2A",
         "template": "Upkeep",
-        "driverSummary": "圣辉骑士主导驱动，融合副专精 2A(亡灵统御) 有向契印 [镇魂骑士]",
+        "driverSummary": "圣辉骑士主导驱动，融合副专精 2A(亡灵统御) 有向契印 [圣歌统帅]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
       },
       {
         "secondaryMasteryId": "2B",
         "template": "Cooldown",
         "driverSummary": "圣辉骑士主导驱动，融合副专精 2B(瘟疫遗骸) 有向契印 [镇魂骑士]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "2C",
+        "template": "Cooldown",
+        "driverSummary": "圣辉骑士主导驱动，融合副专精 2C(厄咒巫仪) 有向契印 [镇魂骑士]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
       }
     ]
@@ -108,6 +114,12 @@ export const C5_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "template": "Count",
         "driverSummary": "圣辉骑士主导驱动，融合副专精 6B(凤凰武学) 有向契印 [机巧圣卫]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "6C",
+        "template": "DefenseReaction",
+        "driverSummary": "圣辉骑士主导驱动，融合副专精 6C(暗影诡道) 有向契印 [影卫圣盾]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
       }
     ]
   },
@@ -152,7 +164,7 @@ export const C5_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
       {
         "secondaryMasteryId": "8C",
         "template": "Unit",
-        "driverSummary": "圣辉骑士主导驱动，融合副专精 8C(野兽统御) 有向契印 [荒野圣卫]",
+        "driverSummary": "圣辉骑士主导驱动，融合副专精 8C(野兽统御) 有向契印 [圣歌统帅]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 圣辉骑士 基础建势循环，零死锁等待"
       }
     ]

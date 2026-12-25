@@ -106,7 +106,9 @@ function validateWalletV41(wallet: EconomyWalletV41, seenUids: Set<string>): str
     !isNonNegSafeInt(wallet.gold) ||
     !isNonNegSafeInt(wallet.arcaneDust) ||
     !isNonNegSafeInt(wallet.forgeShards) ||
-    !isNonNegSafeInt(wallet.worldstoneEmbers)
+    !isNonNegSafeInt(wallet.worldstoneEmbers) ||
+    (wallet.miasmaEssence !== undefined && !isNonNegSafeInt(wallet.miasmaEssence)) ||
+    (wallet.stygianSigil !== undefined && !isNonNegSafeInt(wallet.stygianSigil))
   ) {
     return 'INVALID_WALLET_CURRENCY';
   }

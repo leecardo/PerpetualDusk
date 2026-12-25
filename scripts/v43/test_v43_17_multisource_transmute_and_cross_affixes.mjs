@@ -138,7 +138,7 @@ function verify1BThermalShockAnd8APulseFullConversion(api) {
 }
 
 function verify98AffixesOverflowRunesAndPhysSpellSustain(api) {
-  assert.equal(api.ALL_AFFIX_FAMILIES_V43.length, 98);
+  assert.equal(api.ALL_AFFIX_FAMILIES_V43.length, 109);
   for (const id of [
     'v43_aff_conv_s2_elem_phys',
     'v43_aff_caster_spell_flat_phys',

@@ -75,6 +75,12 @@
       "icon": "🔥",
       "color": "#f97316",
       "cls": "bg-orange-950 border-orange-500 text-orange-200"
+    },
+    "frostbite": {
+      "name": "极寒霜蚀",
+      "icon": "❄",
+      "color": "#38bdf8",
+      "cls": "bg-cyan-950 border-cyan-400 text-cyan-200"
     }
   },
   "BESTIARY": {

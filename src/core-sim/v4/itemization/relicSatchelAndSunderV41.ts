@@ -14,6 +14,13 @@ import {
 } from '../contracts/index.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 
+export const V46_SMALL_RELICS_4: readonly RelicCatalogDefinitionV41[] = Object.freeze([
+  Object.freeze({ relicDefId: 'v46_relic_small_antivenom', relicFamilyId: 'v46_relic_antivenom', maxEquippedPerFamily: 2, label: '辟毒小护符', size: 1, reqLevel: 26, payload: Object.freeze({ resistances: [0, 0, 0, 0, 15, 0] as const, poisonDurationRedPct: 20 }) }),
+  Object.freeze({ relicDefId: 'v46_relic_small_fireward', relicFamilyId: 'v46_relic_fireward', maxEquippedPerFamily: 2, label: '避火小护符', size: 1, reqLevel: 26, payload: Object.freeze({ resistances: [0, 15, 0, 0, 0, 0] as const, burnDurationRedPct: 20 }) }),
+  Object.freeze({ relicDefId: 'v46_relic_small_frostward', relicFamilyId: 'v46_relic_frostward', maxEquippedPerFamily: 2, label: '破霜小护符', size: 1, reqLevel: 26, payload: Object.freeze({ resistances: [0, 0, 15, 0, 0, 0] as const, frostbiteDurationRedPct: 20 }) }),
+  Object.freeze({ relicDefId: 'v46_relic_small_staunch', relicFamilyId: 'v46_relic_staunch', maxEquippedPerFamily: 2, label: '止血小护符', size: 1, reqLevel: 26, payload: Object.freeze({ physDrPct: 0.02, lifeRegenPerSec: 8, bleedDurationRedPct: 20 }) }),
+]);
+
 export type SunderAuthorizedMaskV41 = readonly [boolean, boolean, boolean, boolean, boolean, boolean];
 
 export interface RelicCatalogDefinitionV41 {
@@ -209,12 +216,14 @@ export const V41_STANDARD_RELIC_CATALOG: readonly RelicCatalogDefinitionV41[] = 
       moveSpeedPct: 5,
     },
   },
+  ...V46_SMALL_RELICS_4,
 ]);
 
 export const ALL_RELIC_DEFINITIONS_V41: readonly RelicCatalogDefinitionV41[] = Object.freeze([
   ...ALL_6_SUNDER_RELICS_V41,
   ...V41_STANDARD_RELIC_CATALOG,
 ]);
+export const ALL_28_RELIC_DEFINITIONS_V46 = ALL_RELIC_DEFINITIONS_V41;
 
 export function instantiateSunderRelicV41(element: ElementV4, relicUid: string): RelicInstanceV41 {
   const def = ALL_6_SUNDER_RELICS_V41.find((r) => r.payload.sunderElement === element);

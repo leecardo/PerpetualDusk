@@ -143,7 +143,7 @@ try {
   const bm = await loadBalanceCoreModule();
   async function measureReal5WaveCycleSec(mid, tier, level, wpId, diff, wt, seed) {
     const pm = bm.V4_PRIMARY_MASTERIES.find((x) => x.masteryId === mid);
-    const fx = createScenarioFixture(bm, { pm, branch: 'L', tier, level, monsterLevel: level, difficulty: diff, seed });
+    const fx = createScenarioFixture(bm, { pm, branch: 'L', tier, level, monsterLevel: level, difficulty: diff, seed, legacyM16ShellSlot: true });
     const { c, chronicle, runtime, slot } = fx;
     Object.assign(slot, { battleTrackMode: 'waypoint', activeWaypointId: wpId, waypointWaveNumber: 1, waypointCycleIndex: 1, hellTormentTier: wt });
     chronicle.getCurrentDagNode = () => ({ isDirectWaypoint: true, waypointId: wpId, type: 'waypoint' });
@@ -178,7 +178,7 @@ try {
         const p = api.computeMiPoolEntryChanceV42(miss, 1);
         if (pull() < p) {
           const br = pull();
-          if (br < api.MI_TARGET_LOCK_BRANCH_THRESHOLD_V42 || Math.floor(pull() * 18) === 0) break;
+          if (br < api.MI_TARGET_LOCK_BRANCH_THRESHOLD_V42 || Math.floor(pull() * (bm.FORMAL_CATALOG_V41.monsterInfrequents?.length ?? 21)) === 0) break;
         }
         miss++;
       }

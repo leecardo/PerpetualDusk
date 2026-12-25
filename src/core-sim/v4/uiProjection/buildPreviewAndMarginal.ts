@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
- * 4-Counter Trigger Telemetry, +1 Point Marginal Gain (All 18 Masteries `P/Q/T/U`) & Grail/Codex Jump Model
+ * PerpetualDusk V4.4 / V4.6 · Pure Zero-DOM UI Build Preview, 3-Stage Conversion Ledger,
+ * 4-Counter Trigger Telemetry, +1 Point Marginal Gain (All 21 Masteries `P/Q/T/U`) & Grail/Codex Jump Model
  */
 
 import type {
@@ -186,6 +186,7 @@ function computeSpecializedNativeTMarginalV44(
   if (mId === '1B') return evalPair('调相异色元素穿透(%)', compute1BPhasePenetrationPctV44);
   if (mId === '2A') return evalPair('白骨重铸治疗量', (lv) => compute2ABoneRecastHealV44(lv, build.level));
   if (mId === '2B') return evalPair('疫源催化增幅(%)', (lv) => compute2BBlightCatalystBonusV44(lv) * 100);
+  if (mId === '2C') return evalPair('灾厄转嫁逆咒每秒毒底伤', (lv) => 26 + 2.4 * build.level + 3.4 * lv);
   if (mId === '3A') return evalPair('基础校温散热量', compute3AThermalTrimBaseV44);
   if (mId === '3B') return evalPair('引力聚拢半径(m)', compute3BPullRadiusV44);
   if (mId === '4A') {
@@ -199,12 +200,14 @@ function computeSpecializedNativeTMarginalV44(
       ? evalPair('荆棘盾反基础点伤', (lv) => 45 + 6 * lv)
       : evalPair('举盾姿态护甲加成(%)', (lv) => compute5BLeftArmorBonusPctV44(lv) * 100);
   }
+  if (mId === '5C') return evalPair('圣洁誓言神圣护盾底值', (lv) => 55 + 2.2 * build.level + 7.5 * lv);
   if (mId === '6A') {
     return activeBranch === 'R'
       ? evalPair('诡雷引爆火穿(%)', compute6AMinePenetrationPctV44)
       : evalPair('重装哨卫齐射增幅(%)', (lv) => compute6ASentryVolleyBonusV44(lv) * 100);
   }
   if (mId === '6B') return evalPair('凝神步法闪避增益(%)', (lv) => compute6BDodgeBonusV44(lv) * 100);
+  if (mId === '6C') return evalPair('心智迷雾震爆秘法底伤', (lv) => 32 + 3.0 * build.level + 4.2 * lv);
   if (mId === '7A') return evalPair('猎物印记降抗幅度(%)', (lv) => compute7APreyMarkResDebuffPctV44(lv, false));
   if (mId === '7B') return evalPair('引索分裂/回程保持率增幅(%)', (lv) => compute7BTetherRetentionBonusV44(lv) * 100);
   if (mId === '8A') return evalPair('风眼迁移脉冲增幅(%)', (lv) => compute8AStormPulseBonusV44(lv) * 100);
@@ -287,7 +290,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
 
 function measureResonanceHeadlinePctV44(build: CharacterBuildSpecV4): number {
   const p = evaluateSecondaryResonanceAndTransmuteV4(build);
-  const maxElem = Math.max(...p.resonanceIncByElement);
+  const maxElem = Math.max(...p.resonanceIncByElement, p.resonanceMeleeThrowInc);
   const maxMult = Math.max(
     p.resonanceFieldPulseMult - 1,
     p.resonanceAilmentMult - 1,
@@ -295,8 +298,13 @@ function measureResonanceHeadlinePctV44(build: CharacterBuildSpecV4): number {
     p.resonanceCorpseBlastMult - 1,
     p.resonanceThornsMult - 1,
     p.resonanceUnitDamageMult - 1,
+    p.resonanceHexPenMult - 1,
   );
-  const defSum = p.resonanceMaxLifePct + p.resonanceArmorPct + p.resonanceBlockBonus + p.resonanceDodgeBonus + p.resonancePhysDrBonus + p.resonanceManaShieldBonus;
+  const defSum =
+    p.resonanceMaxLifePct + p.resonanceArmorPct + p.resonanceBlockBonus +
+    p.resonanceDodgeBonus + p.resonanceParryBonus + p.resonancePhysDrBonus +
+    p.resonanceManaShieldBonus + p.resonanceDotMitBonus + p.resonanceAuraReserveBonus +
+    p.resonanceFourElemRes / 100;
   return (p.resonanceIncDamage + Math.max(maxElem, maxMult, defSum)) * 100;
 }
 

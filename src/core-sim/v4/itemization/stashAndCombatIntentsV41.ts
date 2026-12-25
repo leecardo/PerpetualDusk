@@ -332,6 +332,7 @@ function applySettleWaveLoot(
   let dustGain = clampAdd(intent.dustGain);
   let shardGain = clampAdd(intent.shardGain);
   let emberGain = clampAdd(intent.emberGain);
+  let miasmaGain = 0, sigilGain = 0;
   const uid = ordinal ? `v41_drop_${cur.slotId}_${intent.offlinePlan!.firstClaimId}_${ordinal}` : `v41_drop_${cur.slotId}_${intent.claimId}`;
 
   if (ctxV42) {
@@ -356,7 +357,7 @@ function applySettleWaveLoot(
     goldGain = tail.goldGain;
     dustGain = tail.dustGain;
     shardGain = tail.shardGain;
-    emberGain = tail.emberGain;
+    emberGain = tail.emberGain; miasmaGain = tail.miasmaGain; sigilGain = tail.sigilGain;
     for (const extraItem of tail.extraItems) routeDrop(extraItem);
   } else if (intent.rollMaterialDrop) {
     const mat = resolveDefaultV41MaterialDrop({
@@ -383,6 +384,8 @@ function applySettleWaveLoot(
         arcaneDust: cur.wallet.arcaneDust + dustGain + bonusSalvageDust,
         forgeShards: cur.wallet.forgeShards + shardGain + bonusSalvageShard,
         worldstoneEmbers: cur.wallet.worldstoneEmbers + emberGain,
+        ...(miasmaGain > 0 || cur.wallet.miasmaEssence !== undefined ? { miasmaEssence: (cur.wallet.miasmaEssence ?? 0) + miasmaGain } : {}),
+        ...(sigilGain > 0 || cur.wallet.stygianSigil !== undefined ? { stygianSigil: (cur.wallet.stygianSigil ?? 0) + sigilGain } : {}),
         runes: nextRunes, gems: nextGems, jewels: nextJewels,
         ...(nextRelics ? { relics: nextRelics } : {}),
       },

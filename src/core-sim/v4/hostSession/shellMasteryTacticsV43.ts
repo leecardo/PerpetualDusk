@@ -1,8 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Pure Zero-DOM 18-Mastery Live Tactical Snapshot & Rotation Selector
- * Bridges SimBattleWorldV4 live state 1-to-1 into `decideNextHeroSkillV4` across all 18 masteries,
- * including V4.4-M05/M06 3A 15-pt overheat break, 4A 15-pt -1 Rage Q, 5A/6A/8A empty-field locks,
- * 6A-R 5-pt empty-field free mine, and 8C 4-tier revive/heal/frenzy/lock AI (`T12`).
+ * PerpetualDusk V4.6 (`v4.6.0`) · Pure Zero-DOM 21-Mastery Live Tactical Snapshot & Rotation Selector
  */
 
 import type { ElementV4, MasteryIdV4 } from '../contracts/index.js';
@@ -17,6 +14,11 @@ import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRout
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
 import type { ClassSkillDecisionV4, HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
+import {
+  captureLiveTriMasterySnapV46,
+  decideTriMasteryHeroSkillV46,
+  type LiveTriMasterySnapV46,
+} from './shellTriMasteryTacticsV46.js';
 
 export type TacticalPostureV43 = 'speed' | 'balanced' | 'survival';
 
@@ -76,6 +78,7 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly cataclysmHasFire: boolean;
   readonly cataclysmDrifted: boolean;
   readonly calderaReadyDetonate: boolean;
+  readonly triSnapV46?: LiveTriMasterySnapV46 | null;
 }
 
 function mirrorSecondaryResourceToShellHudV43(mId: MasteryIdV4, h: SimBattleWorldV4['hero'], c: any, chronicle: any): void {
@@ -131,7 +134,7 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
     tacTier: pools.tacticalMilestoneTier,
     hpRatio: h.life / Math.max(1, h.maxLife), manaRatio: h.mana / usableMana,
     secRes: h.secondaryResource, secResMax: Math.max(1, h.secondaryResourceMax || 1),
-    activeAuraId: h.activeAuraId ?? null,
+    activeAuraId: h.hymnTrinityActiveV46 ? '5c_trinity_auras' : (h.activeAuraId ?? null),
     manaShieldReady: mId === '1A' ? (h.manaShieldRatio + 1e-6 >= targetMs1A) : true,
     absorbShieldReady: (c?.hero?.absorbShield || h.shield || 0) > 10,
     stormShieldReady: (c?.stormShieldTicks || 0) > 0,
@@ -170,21 +173,13 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
     weaponParryReady: mId === '4A' ? (h.weaponParryChance + 1e-6 >= targetParry4A && (h.life >= h.maxLife * 0.65 || (h.parry4AWindowEndFrame ?? 0) > w.frame)) : true,
     cataclysmCount: catFields.length, cataclysmHasWind: catFields.some((f) => f.element === 'phys'),
     cataclysmHasFire: catFields.some((f) => f.element === 'fire'), cataclysmDrifted, calderaReadyDetonate: calderaRem > 0 && calderaRem <= 45,
+    triSnapV46: captureLiveTriMasterySnapV46(w),
   };
 }
 
-const pick = (skKey: HotbarSkillSlotKey, targetCount: number, damageMult: number): ClassSkillDecisionV4 => ({
-  skKey,
-  targetCount,
-  damageMult,
-});
+const pick = (skKey: HotbarSkillSlotKey, targetCount: number, damageMult: number): ClassSkillDecisionV4 => ({ skKey, targetCount, damageMult });
 
-function decideCasterMasteryV43(
-  s: LiveMasteryTacticalSnapV43,
-  fast: boolean,
-  safe: boolean,
-  legal: (key: HotbarSkillSlotKey) => boolean,
-): ClassSkillDecisionV4 | null {
+function decideCasterMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, safe: boolean, legal: (key: HotbarSkillSlotKey) => boolean): ClassSkillDecisionV4 | null {
   switch (s.masteryId) {
     case '1A': {
       if (!s.manaShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
@@ -193,8 +188,7 @@ function decideCasterMasteryV43(
       const wantLoneRefract = s.tacTier >= 15 && s.isSingleEnemy && !s.hasPending1ARefract;
       if ((s.shockStacks < wantShock || wantLoneRefract) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (s.shockStacks < 3 && legal('static_field')) return pick('static_field', 2, 1.08);
-      const manaGate = fast ? 0.24 : safe ? 0.42 : 0.32;
-      if (s.manaRatio > manaGate && legal('chain_light')) return pick('chain_light', 4, 1.38);
+      if (s.manaRatio > (fast ? 0.24 : safe ? 0.42 : 0.32) && legal('chain_light')) return pick('chain_light', 4, 1.38);
       return legal('static_field') ? pick('static_field', 2, 1.08) : null;
     }
     case '1B': {
@@ -206,24 +200,17 @@ function decideCasterMasteryV43(
         if (!s.stormShieldReady && s.elemBuildStacks === 0 && legal('static_field')) return pick('static_field', 2, 1.1);
         return legal('chain_light') ? pick('chain_light', 4, 1.42) : (legal('static_field') ? pick('static_field', 2, 1.1) : null);
       }
-      if ((s.last1BElem === 'fire' || (s.stormShieldReady && !s.consecrationReady)) && legal('curse_lr')) {
-        return pick('curse_lr', 3, 1.08);
-      }
+      if ((s.last1BElem === 'fire' || (s.stormShieldReady && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (s.last1BElem === 'cold' && legal('chain_light')) return pick('chain_light', 4, 1.38);
-      if (legal('static_field')) return pick('static_field', 2, 1.1);
-      return legal('chain_light') ? pick('chain_light', 4, 1.38) : null;
+      return legal('static_field') ? pick('static_field', 2, 1.1) : (legal('chain_light') ? pick('chain_light', 4, 1.38) : null);
     }
     case '2A': {
       if (s.activeUndeadCount >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.02);
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
       if (s.hasSacrifice2A && s.activeUndeadCount >= (s.branch === 'R' ? 1 : 2) && legal('curse_lr')) return pick('curse_lr', 4, 1.35);
-      if ((s.summonNeedsHeal || (s.activeUndeadCount >= 1 && !s.consecrationReady)) && !s.hasSacrifice2A && legal('curse_lr')) {
-        return pick('curse_lr', 2, 1.04);
-      }
+      if ((s.summonNeedsHeal || (s.activeUndeadCount >= 1 && !s.consecrationReady)) && !s.hasSacrifice2A && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
       if (!s.summonRosterFull) {
-        return ((s.secRes >= 1 || s.hasFreeRecruit2A) && legal('chain_light'))
-          ? pick('chain_light', 3, 1.3)
-          : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
+        return ((s.secRes >= 1 || s.hasFreeRecruit2A) && legal('chain_light')) ? pick('chain_light', 3, 1.3) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
       }
       return legal('chain_light') ? pick('chain_light', 4, 1.42) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
     }
@@ -233,14 +220,11 @@ function decideCasterMasteryV43(
       if (s.branch === 'L') {
         const detThreshold = fast ? 2 : 3;
         if (s.poisonStacks >= detThreshold && !s.hasBlightCatalyst2B && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
-        return (s.poisonStacks >= detThreshold && legal('chain_light'))
-          ? pick('chain_light', 4, 1.44)
-          : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
+        return (s.poisonStacks >= detThreshold && legal('chain_light')) ? pick('chain_light', 4, 1.44) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
       }
       if (s.corpsesAvailable > 0 && (s.hasBlightCatalyst2B || !legal('curse_lr')) && legal('chain_light')) return pick('chain_light', 4, 1.46);
       if (s.poisonStacks >= 1 && (s.corpsesAvailable === 0 || !s.hasBlightCatalyst2B) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
-      if (s.corpsesAvailable > 0 && legal('chain_light')) return pick('chain_light', 4, 1.46);
-      return legal('static_field') ? pick('static_field', 3, 1.08) : null;
+      return (s.corpsesAvailable > 0 && legal('chain_light')) ? pick('chain_light', 4, 1.46) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
     }
     case '3A': {
       if (s.canBreakOverheat3A && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
@@ -256,21 +240,14 @@ function decideCasterMasteryV43(
       const qHeat = s.branch === 'R' ? (fast ? 68 : 75) : (fast ? 44 : 50);
       return (s.secRes >= qHeat && legal('chain_light')) ? pick('chain_light', 4, 1.62) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
     }
-    default:
-      return null;
+    default: return null;
   }
 }
 
-function decideMartialMasteryV43(
-  s: LiveMasteryTacticalSnapV43,
-  fast: boolean,
-  safe: boolean,
-  legal: (key: HotbarSkillSlotKey) => boolean,
-): ClassSkillDecisionV4 | null {
+function decideMartialMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, safe: boolean, legal: (key: HotbarSkillSlotKey) => boolean): ClassSkillDecisionV4 | null {
   switch (s.masteryId) {
     case '4A': {
-      if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
-      if (!s.weaponParryReady && legal('curse_lr')) return pick('curse_lr', 2, 1.05);
+      if ((s.hasInheritedT || !s.weaponParryReady) && legal('curse_lr')) return pick('curse_lr', 2, 1.06);
       if (s.secRes >= 2 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       return (s.secRes >= s.qRageNeed4A && legal('chain_light')) ? pick('chain_light', 4, 1.45) : (legal('static_field') ? pick('static_field', 2, 1.1) : null);
     }
@@ -278,46 +255,34 @@ function decideMartialMasteryV43(
       if (s.targetHasBleed && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       if ((s.hasInheritedT || s.hpRatio < 0.78 || (s.targetHasBleed && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       const safeFloor = s.branch === 'R' ? (fast ? 0.24 : 0.28) : (fast ? 0.36 : safe ? 0.50 : 0.42);
-      return (s.targetHasBleed && s.hpRatio > safeFloor && legal('chain_light'))
-        ? pick('chain_light', 4, 1.48)
-        : (legal('static_field') ? pick('static_field', 2, 1.12) : null);
+      return (s.targetHasBleed && s.hpRatio > safeFloor && legal('chain_light')) ? pick('chain_light', 4, 1.48) : (legal('static_field') ? pick('static_field', 2, 1.12) : null);
     }
     case '4C': {
       if (s.secRes >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      const needRage = s.branch === 'R' ? 3 : 2;
-      if (s.secRes >= needRage && legal('chain_light')) return pick('chain_light', 4, s.branch === 'R' ? 1.65 : 1.42);
+      if (s.secRes >= (s.branch === 'R' ? 3 : 2) && legal('chain_light')) return pick('chain_light', 4, s.branch === 'R' ? 1.65 : 1.42);
       return legal('curse_lr') ? pick('curse_lr', 3, 1.16) : (legal('static_field') ? pick('static_field', 3, 1.14) : null);
     }
     case '5A': {
       if (!s.activeAuraId && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
-      if ((s.hasInheritedT || (s.hammerCount > 0 && (s.hammersDrifted || (s.hammerCount >= 2 && !s.consecrationReady)))) && legal('curse_lr')) {
-        return pick('curse_lr', 3, 1.08);
-      }
-      const hammerGoal = s.branch === 'R' ? 5 : (fast ? 2 : 3);
-      if (s.hammerCount < hammerGoal && legal('static_field')) return pick('static_field', 3, 1.14);
+      if ((s.hasInheritedT || (s.hammerCount > 0 && (s.hammersDrifted || (s.hammerCount >= 2 && !s.consecrationReady)))) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
+      if (s.hammerCount < (s.branch === 'R' ? 5 : (fast ? 2 : 3)) && legal('static_field')) return pick('static_field', 3, 1.14);
       return legal('chain_light') ? pick('chain_light', 4, 1.42) : (legal('static_field') ? pick('static_field', 3, 1.14) : null);
     }
     case '5B': {
       if (!s.activeAuraId && legal('light_bolt')) return pick('light_bolt', 2, 1.0);
       if ((s.branch === 'R' || s.hasInheritedT || !s.consecrationReady) && legal('curse_lr')) return pick('curse_lr', 3, 1.16);
-      const needStacks = fast ? 1 : safe ? 3 : 2;
-      return (s.secRes >= needStacks && legal('chain_light')) ? pick('chain_light', 3, 1.52) : (legal('static_field') ? pick('static_field', 1, 1.22) : null);
+      return (s.secRes >= (fast ? 1 : safe ? 3 : 2) && legal('chain_light')) ? pick('chain_light', 3, 1.52) : (legal('static_field') ? pick('static_field', 1, 1.22) : null);
     }
     case '6A': {
       if (s.branch === 'R') {
-        const mineGoal = fast ? 2 : s.mineBlastThreshold;
-        if (s.constructCount >= mineGoal && legal('chain_light')) return pick('chain_light', 4, 1.48);
+        if (s.constructCount >= (fast ? 2 : s.mineBlastThreshold) && legal('chain_light')) return pick('chain_light', 4, 1.48);
         const canEmptyFreeMine = s.tacTier >= 5 && s.realConstructCount === 0;
-        if ((s.hasInheritedT || canEmptyFreeMine || (s.realConstructCount >= 1 && !s.shadowFadeReady)) && legal('curse_lr')) {
-          return pick('curse_lr', 3, 1.04);
-        }
+        if ((s.hasInheritedT || canEmptyFreeMine || (s.realConstructCount >= 1 && !s.shadowFadeReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
         if (s.realConstructCount >= 1 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
         return legal('static_field') ? pick('static_field', 3, 1.08) : null;
       }
       if (s.realConstructCount >= 2 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
-      if ((s.hasInheritedT || (s.realConstructCount >= 1 && (s.sentryNeedsReload || !s.shadowFadeReady))) && legal('curse_lr')) {
-        return pick('curse_lr', 3, 1.04);
-      }
+      if ((s.hasInheritedT || (s.realConstructCount >= 1 && (s.sentryNeedsReload || !s.shadowFadeReady))) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
       if (s.constructCount < s.constructCapLimit && legal('static_field')) return pick('static_field', 3, 1.08);
       return legal('chain_light') ? pick('chain_light', 4, 1.44) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
     }
@@ -325,46 +290,32 @@ function decideMartialMasteryV43(
       if ((s.hasInheritedT || !s.shadowFadeReady) && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
       if (s.secRes >= 2 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
       const needOrbs = s.branch === 'R' ? 6 : (fast ? 2 : safe ? 4 : 3);
-      return (s.secRes >= needOrbs && legal('chain_light'))
-        ? pick('chain_light', 4, 1.35 + s.secRes * 0.22)
-        : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
+      return (s.secRes >= needOrbs && legal('chain_light')) ? pick('chain_light', 4, 1.35 + s.secRes * 0.22) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
     }
-    default:
-      return null;
+    default: return null;
   }
 }
 
-function decideRangerDruidMasteryV43(
-  s: LiveMasteryTacticalSnapV43,
-  fast: boolean,
-  safe: boolean,
-  legal: (key: HotbarSkillSlotKey) => boolean,
-): ClassSkillDecisionV4 | null {
+function decideRangerDruidMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, safe: boolean, legal: (key: HotbarSkillSlotKey) => boolean): ClassSkillDecisionV4 | null {
   switch (s.masteryId) {
     case '7A': {
       if ((!s.targetMarkedPrey || s.hasInheritedT) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
       if (!s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      const aimNeed = s.branch === 'R' ? 3 : (fast ? 1 : 2);
-      if (s.secRes >= aimNeed && legal('chain_light')) return pick('chain_light', 4, 1.44);
+      if (s.secRes >= (s.branch === 'R' ? 3 : (fast ? 1 : 2)) && legal('chain_light')) return pick('chain_light', 4, 1.44);
       return legal('static_field') ? pick('static_field', 2, 1.12) : (legal('light_bolt') ? pick('light_bolt', 2, 1.04) : null);
     }
     case '7B': {
       if ((s.hasInheritedT || !s.huntersMarkReady) && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
       if (!s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      const momNeed = fast ? 2 : 3;
-      if (s.secRes >= momNeed && legal('chain_light')) return pick('chain_light', 4, 1.44);
+      if (s.secRes >= (fast ? 2 : 3) && legal('chain_light')) return pick('chain_light', 4, 1.44);
       return legal('static_field') ? pick('static_field', 2, 1.12) : (legal('light_bolt') ? pick('light_bolt', 2, 1.04) : null);
     }
     case '8A': {
       if (s.cataclysmCount >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       const wantOverlap = s.branch !== 'R' && s.tacTier >= 10 && s.cataclysmCount > 0 && s.cataclysmHasWind !== s.cataclysmHasFire;
-      if ((s.hasInheritedT || (s.cataclysmCount >= 1 && (s.cataclysmDrifted || wantOverlap || !s.consecrationReady))) && legal('curse_lr')) {
-        return pick('curse_lr', 3, 1.06);
-      }
+      if ((s.hasInheritedT || (s.cataclysmCount >= 1 && (s.cataclysmDrifted || wantOverlap || !s.consecrationReady))) && legal('curse_lr')) return pick('curse_lr', 3, 1.06);
       if (s.branch === 'R') {
-        return ((s.cataclysmCount === 0 || s.calderaReadyDetonate) && legal('chain_light'))
-          ? pick('chain_light', 4, 1.48)
-          : (legal('static_field') ? pick('static_field', 3, 1.12) : null);
+        return ((s.cataclysmCount === 0 || s.calderaReadyDetonate) && legal('chain_light')) ? pick('chain_light', 4, 1.48) : (legal('static_field') ? pick('static_field', 3, 1.12) : null);
       }
       if (!s.cataclysmHasWind && legal('static_field')) return pick('static_field', 3, 1.12);
       if ((!s.cataclysmHasFire || s.cataclysmCount < 3) && legal('chain_light')) return pick('chain_light', 4, 1.44);
@@ -372,30 +323,20 @@ function decideRangerDruidMasteryV43(
     }
     case '8B': {
       if (s.secRes >= 2 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
-      if ((s.hasInheritedT || s.hpRatio < (safe ? 0.85 : 0.72) || (s.secRes >= 1 && !s.consecrationReady)) && legal('curse_lr')) {
-        return pick('curse_lr', 2, 1.08);
-      }
-      const ferocityNeed = fast ? Math.max(2, s.secResMax - 1) : s.secResMax;
-      return (s.secRes >= ferocityNeed && legal('chain_light'))
-        ? pick('chain_light', 4, 1.48)
-        : (legal('static_field') ? pick('static_field', 2, 1.14) : null);
+      if ((s.hasInheritedT || s.hpRatio < (safe ? 0.85 : 0.72) || (s.secRes >= 1 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 2, 1.08);
+      return (s.secRes >= (fast ? Math.max(2, s.secResMax - 1) : s.secResMax) && legal('chain_light')) ? pick('chain_light', 4, 1.48) : (legal('static_field') ? pick('static_field', 2, 1.14) : null);
     }
     case '8C': {
       if (s.targetMarkedPrey && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       const want8CT = s.hasInheritedT || (s.beastCount > 0 && (
-        s.beastDownedCount ||
-        s.beastInjured60 ||
-        (s.tacTier >= 15 && s.hasEliteOrBoss) ||
+        s.beastDownedCount || s.beastInjured60 || (s.tacTier >= 15 && s.hasEliteOrBoss) ||
         (s.targetMarkedPrey && !s.consecrationReady && (s.hpRatio < 0.75 || s.absorbShieldReady))
       ));
-      if (want8CT && legal('curse_lr')) {
-        return pick('curse_lr', 2, 1.04);
-      }
+      if (want8CT && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
       if (!s.targetMarkedPrey && legal('static_field')) return pick('static_field', 2, 1.05);
       return legal('chain_light') ? pick('chain_light', 4, 1.46) : (legal('static_field') ? pick('static_field', 2, 1.05) : null);
     }
-    default:
-      return null;
+    default: return null;
   }
 }
 
@@ -404,6 +345,7 @@ export function decideMasteryAccurateHeroSkillV43(
   posture: TacticalPostureV43,
   legal: (key: HotbarSkillSlotKey) => boolean,
 ): ClassSkillDecisionV4 | null {
+  if (snap.triSnapV46) return decideTriMasteryHeroSkillV46(snap.triSnapV46, posture, legal);
   const fast = posture === 'speed';
   const safe = posture === 'survival';
   return decideCasterMasteryV43(snap, fast, safe, legal)

@@ -12,61 +12,32 @@ import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
 import { buildEconomyTransactionIdV42, type EconomyHostHandleV42 } from './materialCrossStoreTxV42.js';
 import type { QueuedWaveV45 } from './onlineWaveProgressV45.js';
-import { normalizePandemoniumLedgerV42, PANDEMONIUM_ESSENCE_LABELS_V42, PANDEMONIUM_KEY_LABELS_V42, resolveWaveHostMaterialsV42, type PandemoniumEssenceIdV42, type PandemoniumKeyIdV42, type PandemoniumLedgerV42, type WaveHostMaterialsResultV42 } from './materialLedgerAndDropsV42.js';
+import { applyHostMaterialsToStage7AndRealmV42, normalizePandemoniumLedgerV42, resolveWaveHostMaterialsV42, type HostMaterialAnnouncementV42, type PandemoniumLedgerV42, type WaveHostMaterialsResultV42 } from './materialLedgerAndDropsV42.js';
+export { applyHostMaterialsToStage7AndRealmV42, type HostMaterialAnnouncementV42 };
 import { resolveEmberSettlementV42, type EmberSettlementResultV42 } from './paymentQuotesAndEmbersV42.js';
 import { invalidateOfflineQualificationV42, offlineBuildFingerprintV42, recordCommittedWaypointWaveV42 } from './offlineQualificationV42.js';
 import { calcEffectiveWaveXpV4, recordClearedWaveV4 } from './waveProgressionV4.js';
-import { buildWaypointLootContextBaseV42, getEligibleNamedMiIdsForWaypointV42, getWaypointByIdV42, normalizeTormentTierV42, normalizeWaypointDifficultyV42, WAYPOINT_WAVE_COUNT_V42 } from './waypointAndRealmCatalogV42.js';
+import { buildWaveV46MaterialDropCtxV46, buildWaypointLootContextBaseV42, getEligibleNamedMiIdsForWaypointV42, getWaypointByIdV42, hasDotOrElemEnchantedEliteInWaveV46, normalizeTormentTierV42, normalizeWaypointDifficultyV42, WAYPOINT_WAVE_COUNT_V42 } from './waypointAndRealmCatalogV42.js';
 import { advanceWaypointWaveCycleV42, getActiveHellTormentOathV42, normalizeWaypointWaveNumberV42 } from './zoneEcologyTypesV42.js';
 
 export interface SingleWaveSettlementInputV42 {
-  readonly sourceKind: 'expedition' | 'waypoint';
-  readonly waypointId?: string;
-  readonly difficulty: string;
-  readonly tormentTier?: number;
-  readonly heroLevel: number;
-  readonly zoneLevel: number;
-  readonly dropLevel: number;
-  readonly isTz: boolean;
-  readonly waveNumber: number;
-  readonly cycleIndex?: number;
-  readonly isFinalWave: boolean;
-  readonly isBossWave: boolean;
-  readonly playersCount: number;
-  readonly killedEliteCount: number;
-  readonly killedBossCount: number;
-  readonly killedBossId: string | null;
-  readonly killedNamedMiCatalogIds?: readonly string[];
-  readonly waypointXpMult?: number;
-  readonly tormentXpMult?: number;
-  readonly miDropMult?: number;
-  readonly wsBonusMult?: number;
+  readonly sourceKind: 'expedition' | 'waypoint'; readonly waypointId?: string; readonly difficulty: string;
+  readonly tormentTier?: number; readonly heroLevel: number; readonly zoneLevel: number; readonly dropLevel: number;
+  readonly isTz: boolean; readonly waveNumber: number; readonly cycleIndex?: number; readonly isFinalWave: boolean;
+  readonly isBossWave: boolean; readonly playersCount: number; readonly killedEliteCount: number;
+  readonly killedBossCount: number; readonly killedBossId: string | null; readonly killedNamedMiCatalogIds?: readonly string[];
+  readonly waypointXpMult?: number; readonly tormentXpMult?: number; readonly miDropMult?: number;
+  readonly wsBonusMult?: number; readonly isOnline?: boolean; readonly hasDotOrElemEnchantedElitePack?: boolean;
   readonly rollByte: number;
 }
 
 export interface SingleWaveSettlementPlanV42 {
-  readonly input: SingleWaveSettlementInputV42;
-  readonly difficulty: 'normal' | 'nightmare' | 'hell';
-  readonly tormentTier: 0 | 1 | 2 | 3;
-  readonly xpGain: number;
-  readonly lootContextV42: WaveLootContextV42;
-  readonly emberSettlement: EmberSettlementResultV42;
-  readonly v41Rewards: WaveRewardsResultV41;
-  readonly nextWaypointWaveNumber: 1 | 2 | 3 | 4 | 5;
-  readonly nextWaypointCycleIndex: number;
-  readonly completedWaypointCycle: boolean;
+  readonly input: SingleWaveSettlementInputV42; readonly difficulty: 'normal' | 'nightmare' | 'hell';
+  readonly tormentTier: 0 | 1 | 2 | 3; readonly xpGain: number; readonly lootContextV42: WaveLootContextV42;
+  readonly emberSettlement: EmberSettlementResultV42; readonly v41Rewards: WaveRewardsResultV41;
+  readonly nextWaypointWaveNumber: 1 | 2 | 3 | 4 | 5; readonly nextWaypointCycleIndex: number; readonly completedWaypointCycle: boolean;
 }
-
-export interface SingleWaveMaterialsPreviewV42 {
-  readonly plan: SingleWaveSettlementPlanV42;
-  readonly hostMaterials: WaveHostMaterialsResultV42;
-}
-
-export interface HostMaterialAnnouncementV42 {
-  readonly kind: 'key' | 'essence' | 'sigil' | 'world_event_ready';
-  readonly message: string;
-  readonly style: string;
-}
+export interface SingleWaveMaterialsPreviewV42 { readonly plan: SingleWaveSettlementPlanV42; readonly hostMaterials: WaveHostMaterialsResultV42; }
 
 export function buildVerifiedWaveLootContextV42(input: SingleWaveSettlementInputV42): WaveLootContextV42 {
   const diff = normalizeWaypointDifficultyV42(input.difficulty);
@@ -79,14 +50,15 @@ export function buildVerifiedWaveLootContextV42(input: SingleWaveSettlementInput
       isFinalWave: input.isFinalWave, tormentTier: oath.tier, miDropMult, wsBonusMult,
     });
     const { namedMiCatalogIds: _drop, ...rest } = base;
-    if (!input.isFinalWave) return rest;
+    const mCtx = buildWaveV46MaterialDropCtxV46(input);
+    const withM = mCtx ? { ...rest, v46MaterialDropCtx: mCtx } : rest;
+    if (!input.isFinalWave) return withM;
     const eligible = getEligibleNamedMiIdsForWaypointV42(input.waypointId, diff, input.dropLevel);
-    const verified = input.killedNamedMiCatalogIds
-      ? eligible.filter((id) => input.killedNamedMiCatalogIds!.includes(id))
-      : eligible;
-    return verified.length > 0 ? { ...rest, namedMiCatalogIds: verified } : rest;
+    const verified = input.killedNamedMiCatalogIds ? eligible.filter((id) => input.killedNamedMiCatalogIds!.includes(id)) : eligible;
+    return verified.length > 0 ? { ...withM, namedMiCatalogIds: verified } : withM;
   }
-  return { sourceKind: 'expedition', ...(oath.tier > 0 ? { tormentTier: oath.tier } : {}), miDropMult, wsBonusMult };
+  const mExp = buildWaveV46MaterialDropCtxV46(input);
+  return { sourceKind: 'expedition', ...(oath.tier > 0 ? { tormentTier: oath.tier } : {}), miDropMult, wsBonusMult, ...(mExp ? { v46MaterialDropCtx: mExp } : {}) };
 }
 
 export function planSingleWaveSettlementV42(input: SingleWaveSettlementInputV42): SingleWaveSettlementPlanV42 {
@@ -173,108 +145,29 @@ export function buildOnlineWaveInputFromCombatV42(params: {
     : undefined;
   const oath = spawned?.oath ?? getActiveHellTormentOathV42(sl?.difficulty || 'normal', sl?.hellTormentTier ?? 0);
   return {
-    sourceKind: isWaypoint ? 'waypoint' : 'expedition',
-    ...(waypointId ? { waypointId } : {}),
-    difficulty: sl?.difficulty || 'normal',
-    tormentTier: oath.tier,
-    heroLevel: Math.max(1, Math.floor(Number(sl?.level || 1))),
-    zoneLevel: Math.max(1, Math.floor(params.zoneLevel)),
-    dropLevel: Math.max(1, Math.floor(params.dropLevel)),
-    isTz: params.isTz,
-    waveNumber,
-    cycleIndex,
-    isFinalWave,
-    isBossWave,
-    playersCount: Math.max(1, Math.floor(params.playersCount || 1)),
-    killedEliteCount,
-    killedBossCount,
-    killedBossId: bossUnit?.bossId ?? null,
-    ...(killedNamedMiCatalogIds && killedNamedMiCatalogIds.length > 0 ? { killedNamedMiCatalogIds } : {}),
-    waypointXpMult: spawned?.waypointXpMult ?? curr?.xpMult,
-    tormentXpMult: spawned?.tormentXpMult ?? oath.xpBonusMult,
-    miDropMult: oath.miBonusMult,
-    wsBonusMult: oath.wsBonusMult,
-    rollByte: params.rollByte,
+    sourceKind: isWaypoint ? 'waypoint' : 'expedition', ...(waypointId ? { waypointId } : {}),
+    difficulty: sl?.difficulty || 'normal', tormentTier: oath.tier, heroLevel: Math.max(1, Math.floor(Number(sl?.level || 1))),
+    zoneLevel: Math.max(1, Math.floor(params.zoneLevel)), dropLevel: Math.max(1, Math.floor(params.dropLevel)),
+    isTz: params.isTz, waveNumber, cycleIndex, isFinalWave, isBossWave,
+    playersCount: Math.max(1, Math.floor(params.playersCount || 1)), killedEliteCount, killedBossCount,
+    killedBossId: bossUnit?.bossId ?? null, ...(killedNamedMiCatalogIds?.length ? { killedNamedMiCatalogIds } : {}),
+    waypointXpMult: spawned?.waypointXpMult ?? curr?.xpMult, tormentXpMult: spawned?.tormentXpMult ?? oath.xpBonusMult,
+    miDropMult: oath.miBonusMult, wsBonusMult: oath.wsBonusMult, isOnline: true,
+    hasDotOrElemEnchantedElitePack: hasDotOrElemEnchantedEliteInWaveV46(enemies), rollByte: params.rollByte,
   };
 }
 
-export function applyHostMaterialsToStage7AndRealmV42(
-  hostMaterials: WaveHostMaterialsResultV42,
-  prevWorldEventPct: number,
-  stage7: any,
-  realmObj?: any,
-): readonly HostMaterialAnnouncementV42[] {
-  const next = hostMaterials.nextLedger;
-  if (stage7) {
-    stage7.keys = { ...next.keys };
-    stage7.organs = { ...next.organs };
-    stage7.essences = { ...next.essences };
-    stage7.absolutionTokens = next.absolutionTokens;
-    stage7.despairSigils = next.despairSigils;
-    stage7.worldEventPct = next.worldEventPct;
-  }
-  if (realmObj) {
-    realmObj.pandemonium = {
-      ...(realmObj.pandemonium || {}),
-      keys: { ...next.keys }, organs: { ...next.organs }, essences: { ...next.essences },
-      absolutionTokens: next.absolutionTokens, despairSigils: next.despairSigils, worldEventPct: next.worldEventPct,
-    };
-  }
-  const out: HostMaterialAnnouncementV42[] = [];
-  for (const [kid, cnt] of Object.entries(hostMaterials.keyDrops)) {
-    if ((cnt ?? 0) > 0) {
-      const label = PANDEMONIUM_KEY_LABELS_V42[kid as PandemoniumKeyIdV42] ?? kid;
-      out.push({ kind: 'key', message: `🗝 红门钥匙掉落：获得【${label}】×${cnt}！`, style: 'q-unique font-bold' });
-    }
-  }
-  for (const [eid, cnt] of Object.entries(hostMaterials.essenceDrops)) {
-    if ((cnt ?? 0) > 0) {
-      const label = PANDEMONIUM_ESSENCE_LABELS_V42[eid as PandemoniumEssenceIdV42] ?? eid;
-      out.push({ kind: 'essence', message: `🧪 魔神精华掉落：获得【${label}】×${cnt}！`, style: 'text-fuchsia-300 font-bold' });
-    }
-  }
-  if (hostMaterials.despairSigilsGained > 0) {
-    out.push({
-      kind: 'sigil',
-      message: `☠ 绝望圣印掉落：获得【绝望圣印】×${hostMaterials.despairSigilsGained}（当前 ${next.despairSigils} 枚）！`,
-      style: 'text-rose-300 font-bold',
-    });
-  }
-  if (prevWorldEventPct < 100 && next.worldEventPct >= 100) {
-    out.push({
-      kind: 'world_event_ready',
-      message: '🌋 世界事件进度已达 100%！地表裂隙魔君蓄势待发（待安全边界触发）。',
-      style: 'text-amber-300 font-bold',
-    });
-  }
-  return out;
-}
 
 export interface CommitOnlineWaveCrossStoreParamsV42 {
-  readonly cr: EconomyHostHandleV42;
-  readonly progress?: QueuedWaveV45;
-  readonly v41: V41LiveSession;
-  readonly adapter: IV41StorageAdapter;
-  readonly plan: SingleWaveSettlementPlanV42;
-  readonly rollFromEnvelopeRng?: boolean;
-  readonly sampleTicks?: number;
-  readonly mercenary?: unknown;
-  readonly lootFilter?: WaveLootFilterSpecV41;
-  readonly runOrBatchId: string;
-  readonly sequence: number;
-  readonly valid: () => boolean;
+  readonly cr: EconomyHostHandleV42; readonly progress?: QueuedWaveV45; readonly v41: V41LiveSession;
+  readonly adapter: IV41StorageAdapter; readonly plan: SingleWaveSettlementPlanV42; readonly rollFromEnvelopeRng?: boolean;
+  readonly sampleTicks?: number; readonly mercenary?: unknown; readonly lootFilter?: WaveLootFilterSpecV41;
+  readonly runOrBatchId: string; readonly sequence: number; readonly valid: () => boolean;
 }
-
 export interface CommitOnlineWaveCrossStoreResultV42 {
-  readonly ok: boolean;
-  readonly idempotentReplay: boolean;
-  readonly errorCode?: string;
-  readonly receipt?: TransactionReceiptV42;
-  readonly effectivePlan?: SingleWaveSettlementPlanV42;
-  readonly hostMaterials?: WaveHostMaterialsResultV42;
-  readonly nextEnvelope?: ChronicleSaveEnvelopeV41;
-  readonly nextLedger?: PandemoniumLedgerV42;
-  readonly prevWorldEventPct: number;
+  readonly ok: boolean; readonly idempotentReplay: boolean; readonly errorCode?: string; readonly receipt?: TransactionReceiptV42;
+  readonly effectivePlan?: SingleWaveSettlementPlanV42; readonly hostMaterials?: WaveHostMaterialsResultV42;
+  readonly nextEnvelope?: ChronicleSaveEnvelopeV41; readonly nextLedger?: PandemoniumLedgerV42; readonly prevWorldEventPct: number;
 }
 
 interface LoadedWaveTxStateV42 {
@@ -360,7 +253,7 @@ function publishWaveHostLedgerV43(cr: EconomyHostHandleV42, loaded: LoadedWaveTx
   if (!cs || !ls || !sampleTicks) return;
   const sameLoc = ls.battleTrackMode === cs.battleTrackMode && ls.currentNodeId === cs.currentNodeId
     && ls.activeWaypointId === cs.activeWaypointId && ls.difficulty === cs.difficulty && (ls.hellTormentTier ?? 0) === (cs.hellTormentTier ?? 0);
-  for (const k of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42']) ls[k] = cs[k];
+  for (const k of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42', 'waveStatusV46']) ls[k] = cs[k];
   if (sameLoc) ls.waveTicks = 0;
   else invalidateOfflineQualificationV42(ls, 'navigation');
 }
@@ -395,9 +288,10 @@ async function executeOnlineWaveCrossStoreV42(
     return { ok: false, idempotentReplay: false, errorCode: 'STASH_CAPACITY_FULL', prevWorldEventPct: prevPct };
   }
   const rollDraw = drawUint32V4(liveSess.runtime.rng, 'lootAndForge');
-  const activePlan = params.rollFromEnvelopeRng
-    ? planSingleWaveSettlementV42({ ...plan.input, rollByte: rollDraw.value % 100 })
-    : plan;
+  const activePlan = planSingleWaveSettlementV42({
+    ...plan.input, isOnline: plan.input.isOnline ?? true,
+    rollByte: params.rollFromEnvelopeRng ? rollDraw.value % 100 : plan.input.rollByte,
+  });
   const intent = buildSingleWaveLootIntentV42({
     areaLevel: activePlan.input.dropLevel, isBoss: activePlan.input.isBossWave,
     playersCount: activePlan.input.playersCount, rollByte: activePlan.input.rollByte,

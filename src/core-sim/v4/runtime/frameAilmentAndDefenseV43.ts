@@ -1,8 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
- * Hero Avoidance / Defense Reactions (`4A` parry counter + overflow & +20F extend, `5B` block thorns),
- * Tactical DR / Armor / Resist / Dodge (`4B` ◆10, `4C` ◆15, `5B` L & ◆15, `6B`, `8A` ◆15),
- * `7A` non-sunder 50%-Boss res mark, `8B` enemy roar attack debuff, FHR Hard-Control Immunity & Trigger Drain.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Sub-Entity Mitigation, Chill & DoT Ailment Stepping,
+ * Hero Avoidance / Defense Reactions (`on_dodge -> on_block -> on_parry`), `2C` Weaken / Agony / FasterTick_U / ArchHexer,
+ * `5C` Fortitude / MaxRes, `6C` Fade / MindVeil `+20%` attack frame delay, and Trigger Drain.
  */
 
 import {
@@ -15,7 +14,6 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { applyConvertedSecondaryDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
-import { onExecutedInheritanceTriggerSideEffectV44 } from '../masteries/secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
   compute4AParryOverflowCounterBonusV44,
@@ -23,10 +21,16 @@ import {
   resolveEffectiveHeroDodgeChanceV44,
   resolveEffectiveHeroGenericDrV44,
   resolveEffectiveHeroLiveArmorV44,
+  resolveEffectiveHeroMaxResCapsV46,
+  resolveEffectiveHeroPhysDrV46,
   resolveEffectiveHeroResistancesV44,
   resolveEnemyTacticalVulnV44,
   resolveEnemyTargetResDebuffVecV44,
 } from '../masteries/tacticalSlotMilestonesV44.js';
+import {
+  resolveAbyssalDominionFasterTickRatioV46,
+  resolveEnemyHexSummaryV46,
+} from '../masteries/triMasteryStatusHelpersV46.js';
 import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import {
@@ -180,10 +184,11 @@ export function resolveGearDefenseEventV41(
 }
 
 function rollHeroAvoidanceEventV4(w: SimBattleWorldV4): 'none' | 'on_block' | 'on_parry' | 'on_dodge' {
+  const tempParry = (w.hero.tempParryBonusEndFrameV46 ?? 0) > w.frame ? (w.hero.tempParryBonusPctV46 ?? 0) / 100 : 0;
   const checks: Array<['on_block' | 'on_parry' | 'on_dodge', number]> = [
-    ['on_block', Math.min(0.75, Math.max(0, w.hero.shieldBlockChance || 0))],
-    ['on_parry', Math.min(0.50, Math.max(0, w.hero.weaponParryChance || 0))],
     ['on_dodge', resolveEffectiveHeroDodgeChanceV44(w)],
+    ['on_block', Math.min(0.75, Math.max(0, w.hero.shieldBlockChance || 0))],
+    ['on_parry', Math.min(0.50, Math.max(0, (w.hero.weaponParryChance || 0) + tempParry))],
   ];
   for (const [ev, chance] of checks) {
     if (ev === 'on_dodge' && w.frame < (w.hero.dodgeReadyFrame ?? 0)) continue;
@@ -262,6 +267,13 @@ function tryRollProxyDefenseKeystoneV43(
   }
 }
 
+function isEnemyDebuffedForEnfeebleV46(frame: number, e: SimEnemyEntityV4, hexCount: number): boolean {
+  if (hexCount > 0 || (e.autoHexInhEndFrame ?? 0) > frame) return true;
+  if (e.ailments.some((a) => a.remainingFrames > 0)) return true;
+  if ((e.shockStacks ?? 0) > 0 || (e.chilledUntil ?? 0) > frame || (e.roarAttackDebuffEndFrame ?? 0) > frame) return true;
+  return Boolean(e.sunderedArmor || (e.deathMarkEndFrame ?? 0) > frame || (e.mindVeilConfuseEndFrame ?? 0) > frame);
+}
+
 export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEventV4[]): void {
   for (const enemy of w.enemies) {
     if (enemy.life <= 0 || !enemy.attackDamage || !enemy.attackIntervalFrames) continue;
@@ -269,10 +281,15 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     if (w.frame < due) continue;
     const chillSlow = (enemy.chilledUntil ?? 0) > w.frame ? 0.25 : 0;
     const leapSlow = (enemy.leapSlowEndFrame ?? 0) > w.frame ? (enemy.leapSlowPct ?? 0) : 0;
-    enemy.nextAttackFrame = w.frame + Math.ceil(enemy.attackIntervalFrames * (1 + chillSlow + leapSlow));
+    const confuseSlow = (enemy.mindVeilConfuseEndFrame ?? 0) > w.frame ? 0.20 : 0;
+    enemy.nextAttackFrame = w.frame + Math.ceil(enemy.attackIntervalFrames * (1 + chillSlow + leapSlow + confuseSlow));
 
     const roarDebuff = (enemy.roarAttackDebuffEndFrame ?? 0) > w.frame ? (enemy.roarAttackDebuffRatio ?? 0) : 0;
-    const effEnemyAtk = Math.max(1, enemy.attackDamage * (1 - roarDebuff));
+    const hex = resolveEnemyHexSummaryV46(w.frame, enemy);
+    const enfeebleRed = (w.hero.debuffedEnemyDmgRedRatioV46 ?? 0) > 0 && isEnemyDebuffedForEnfeebleV46(w.frame, enemy, hex.count)
+      ? Math.min(0.35, w.hero.debuffedEnemyDmgRedRatioV46!)
+      : 0;
+    const effEnemyAtk = Math.max(1, enemy.attackDamage * (1 - roarDebuff) * (1 - hex.atkRed) * (1 - enfeebleRed));
 
     const frontGuard = w.companions.find((u) => u.state === 'ACTIVE' && (u.role === 'skeleton_guard' || u.role === 'golem' || u.role === 'bear'));
     if (frontGuard) {
@@ -290,15 +307,16 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
 
     const prevShield = w.hero.shield;
     const tacGenericDr = resolveEffectiveHeroGenericDrV44(w);
+    const effPhysDr = resolveEffectiveHeroPhysDrV46(w);
     const hasTempArmorBuff = (w.hero.leap4CArmorAndImmuneEndFrame ?? 0) > w.frame || (w.hero.bastion5BArmorEndFrame ?? 0) > w.frame;
-    const useDefenseMit = Boolean(w.hero.v41DefenseWired || hasTempArmorBuff || tacGenericDr > 0);
+    const useDefenseMit = Boolean(w.hero.v41DefenseWired || hasTempArmorBuff || tacGenericDr > 0 || effPhysDr > 0);
     const effArmor = (w.hero.v41DefenseWired || hasTempArmorBuff) ? resolveEffectiveHeroLiveArmorV44(w) : 0;
     const heroTarget = {
       isMonster: false,
       resistances: resolveEffectiveHeroResistancesV44(w),
-      playerMaxResCaps: w.hero.maxResCaps,
+      playerMaxResCaps: resolveEffectiveHeroMaxResCapsV46(w),
       armor: effArmor,
-      physDr: w.hero.physDrPct ?? 0,
+      physDr: effPhysDr,
       genericDr: tacGenericDr,
       vulnerabilityByElement: [w.hero.physVuln ?? 0, 0, 0, 0, 0, 0] as Vec6,
       currentShield: w.hero.shield,
@@ -326,7 +344,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     w.hero.life = Math.max(1, w.hero.life - Math.min(w.hero.life - 1, absorb.actualLifeLost));
     if (prevShield > 0 && w.hero.shield <= 0) {
       resolveDefenseReactionV4(w, enemy, 'on_shield_broken', events);
-    } else if (w.hero.shield > 0 || effArmor > 0 || (w.hero.physDrPct ?? 0) > 0 || w.hero.manaShieldRatio > 0) {
+    } else if ((w.hero.shieldBlockChance || 0) < 0.25 && (w.hero.shield > 0 || effArmor > 0 || effPhysDr > 0 || w.hero.manaShieldRatio > 0)) {
       tryRollProxyDefenseKeystoneV43(w, enemy, 0.40, events);
     }
   }
@@ -334,22 +352,34 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
 
 export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
   const gear = w.hero.combatEffects;
+  const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+  const is2CAwk = w.build.primaryMasteryId === '2C' && pools.awakeningUnlocked;
   for (const enemy of w.enemies) {
     if (enemy.life <= 0 || !enemy.ailments.length) continue;
     const next: AilmentInstanceV4[] = [];
     const before = enemy.life;
+    const hex = resolveEnemyHexSummaryV46(w.frame, enemy);
+    const fasterU = resolveAbyssalDominionFasterTickRatioV46(w, pools, enemy);
+    const agonyAndAwkMult = (1 + hex.dotVuln) * (is2CAwk && hex.count > 0 ? 1 + 0.08 * hex.count : 1);
     for (const ail of enemy.ailments) {
       const faster = ail.element === 'poison' ? gear?.poisonFasterTickPct ?? 0 : 0;
-      let progress = (ail.tickProgress ?? (w.frame - 1) % 5) + 1 + faster / 100;
+      let progress = (ail.tickProgress ?? (w.frame - 1) % 5) + 1 + faster / 100 + fasterU;
       let current: AilmentInstanceV4 | null = ail;
       while (current && progress >= 5) {
         const step = stepAilmentFiveFramesV4(current);
         const elemIdx = ELEMENT_INDEX_V4[current.element];
         const elemDotMult = 1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.60;
-        const magMult = 1 + (gear?.ailmentMagnitudePct ?? 0) / 100;
+        const perCurseMag = hex.count * Math.max(0, w.hero.v46Stats?.hexPerCurseAilmentIncPct ?? 0);
+        const magMult = 1 + (gear?.ailmentMagnitudePct ?? 0) / 100 + perCurseMag;
         const septicMult = (enemy.septicDualAilmentEndFrame ?? 0) > w.frame ? 1.22 : 1;
         const gearDualMult = (enemy.gearDualDotAmpEndFrame ?? 0) > w.frame ? 1.18 : 1;
-        applySecondaryDamageV4(w, enemy, step.tickDamage * magMult * elemDotMult * septicMult * gearDualMult, current.element, w.hero.sourcePenetration);
+        applySecondaryDamageV4(
+          w,
+          enemy,
+          step.tickDamage * magMult * elemDotMult * septicMult * gearDualMult * agonyAndAwkMult,
+          current.element,
+          w.hero.sourcePenetration,
+        );
         current = step.nextInstance;
         progress -= 5;
       }

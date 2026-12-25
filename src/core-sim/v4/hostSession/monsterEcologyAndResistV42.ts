@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.2 (v4.2.0.5) · 22-Monster Ecology Catalog, 12 Elite Affixes
+ * PerpetualDusk V4.2 / V4.6 · 22-Monster Ecology Catalog, 12 Elite Affixes
  * & Six-Element Resistance/Immunity Solver (Pure Zero-DOM).
  */
 
@@ -22,7 +22,7 @@ export type MonsterRoleKeyV42 =
   | 'dot_inflictor';
 
 export type CurseKindV42 = 'amplify' | 'decrepify' | 'lower_resist' | 'blood_mana';
-export type DotKindV42 = 'poison' | 'bleed' | 'burn';
+export type DotKindV42 = 'poison' | 'bleed' | 'burn' | 'frostbite';
 
 export type EnemyAffixIdV42 =
   | 'extra_fast'
@@ -39,6 +39,13 @@ export type EnemyAffixIdV42 =
   | 'teleportation';
 
 export type EnemyIdentityKindV42 = 'normal' | 'elite' | 'guard' | 'boss' | 'key_boss';
+
+export const REWORKED_NM_PLUS_AFFIX_IDS_V46: readonly EnemyAffixIdV42[] = Object.freeze([
+  'lightning_enchanted',
+  'fire_enchanted',
+  'cold_enchanted',
+  'teleportation',
+]);
 
 export interface MonsterRoleMetaV42 {
   readonly tag: string;
@@ -131,14 +138,14 @@ export const ENEMY_AFFIX_DEFS_V42: Readonly<Record<EnemyAffixIdV42, EnemyAffixDe
   fanaticism_aura: { id: 'fanaticism_aura', name: '狂热灵气', tag: '狂热光环(+85%伤)', cls: 'bg-orange-950 border-orange-500 text-orange-200 font-bold', auraHex: '#f97316', speed: 1.31, physMult: 1.85, res: {} },
   conviction_aura: { id: 'conviction_aura', name: '信念灵气', tag: '信念光环(-50%抗)', cls: 'bg-emerald-950 border-emerald-400 text-emerald-200 font-bold', auraHex: '#22c55e', speed: 1.0, physMult: 1.0, strip: 50, uberStrip: 80, res: {} },
   lightning_enchanted: { id: 'lightning_enchanted', name: '闪电强化', tag: '充能弹LE(+75%电)', cls: 'bg-yellow-950 border-yellow-500/80 text-yellow-200', speed: 1.0, physMult: 1.0, bolt: 58, res: { light: 75 } },
-  fire_enchanted: { id: 'fire_enchanted', name: '火焰强化', tag: '火焰强化(+75%火)', cls: 'bg-rose-950 border-rose-500/70 text-rose-200', speed: 1.0, physMult: 1.15, res: { fire: 75 } },
+  fire_enchanted: { id: 'fire_enchanted', name: '火焰强化', tag: '火焰强化(+75%火/熔火余烬)', cls: 'bg-rose-950 border-rose-500/70 text-rose-200', speed: 1.0, physMult: 1.15, dotKind: 'burn', dotChance: 1.0, res: { fire: 75 } },
   cursed: { id: 'cursed', name: '特别诅咒', tag: '伤害加深(+35%物理易伤)', cls: 'bg-fuchsia-950 border-fuchsia-500 text-fuchsia-200 font-bold', speed: 1.0, physMult: 1.1, ampChance: 0.5, res: {} },
   stone_skin: { id: 'stone_skin', name: '皮肤硬化', tag: '皮肤硬化(+50%物抗)', cls: 'bg-stone-800 border-stone-500 text-stone-200', speed: 1.0, physMult: 1.0, res: { phys: 50 } },
   mana_burn: { id: 'mana_burn', name: '法力燃烧', tag: '法力燃烧(燃蓝22%)', cls: 'bg-blue-950 border-blue-500/80 text-blue-200', speed: 1.0, physMult: 1.0, manaBurn: 0.22, res: { light: 20 } },
   magic_resistant: { id: 'magic_resistant', name: '魔法抵抗', tag: '魔法抵抗(+40%三抗)', cls: 'bg-purple-950 border-purple-500/70 text-purple-200', speed: 1.0, physMult: 1.0, res: { light: 40, fire: 40, cold: 40 } },
-  cold_enchanted: { id: 'cold_enchanted', name: '冰冷强化', tag: '冰冷强化(+75%冰)', cls: 'bg-cyan-950 border-cyan-500/80 text-cyan-200', speed: 1.0, physMult: 1.08, res: { cold: 75 } },
+  cold_enchanted: { id: 'cold_enchanted', name: '冰冷强化', tag: '冰冷强化(+75%冰/霜蚀新星)', cls: 'bg-cyan-950 border-cyan-500/80 text-cyan-200', speed: 1.0, physMult: 1.08, dotKind: 'frostbite', dotChance: 1.0, res: { cold: 75 } },
   poison_enchanted: { id: 'poison_enchanted', name: '剧毒强化', tag: '剧毒强化(+75%毒/毒瘴DoT)', cls: 'bg-lime-950 border-lime-500/80 text-lime-200', speed: 1.0, physMult: 1.05, dotKind: 'poison', dotChance: 0.55, res: { poison: 75 } },
-  teleportation: { id: 'teleportation', name: '传送闪烁', tag: '残血闪烁回血', cls: 'bg-indigo-950 border-indigo-500/70 text-indigo-200', speed: 1.0, physMult: 1.0, blink: true, res: {} },
+  teleportation: { id: 'teleportation', name: '传送闪烁', tag: '残血闪烁奇袭', cls: 'bg-indigo-950 border-indigo-500/70 text-indigo-200', speed: 1.0, physMult: 1.0, blink: true, res: {} },
 });
 
 export const ENEMY_AFFIX_IDS_V42: readonly EnemyAffixIdV42[] = Object.freeze(
@@ -182,15 +189,41 @@ export function getEliteAffixCountV42(
   return HELL_TORMENT_OATHS_V4[tormentTier]?.affixCount ?? 3;
 }
 
+export interface RollEliteAffixesOptionsV46 {
+  readonly identity?: EnemyIdentityKindV42;
+  readonly enableReworkedAffixesV46?: boolean;
+}
+
+export function getEligibleEnemyAffixPoolV46(
+  difficulty: Exclude<DifficultyTierV4, 'torment'>,
+  excludeIds: readonly EnemyAffixIdV42[] = [],
+  options?: RollEliteAffixesOptionsV46,
+): EnemyAffixIdV42[] {
+  const excluded = new Set<EnemyAffixIdV42>(excludeIds);
+  const identity = options?.identity ?? 'elite';
+  const blockReworked =
+    difficulty === 'normal' ||
+    identity === 'normal' ||
+    options?.enableReworkedAffixesV46 === false;
+  if (blockReworked) {
+    for (const id of REWORKED_NM_PLUS_AFFIX_IDS_V46) excluded.add(id);
+  }
+  return ENEMY_AFFIX_IDS_V42.filter((id) => !excluded.has(id));
+}
+
 export function rollEliteAffixesV42(
   streams: RngFourStreamsStateV4,
   difficulty: Exclude<DifficultyTierV4, 'torment'>,
   tormentTier: 0 | 1 | 2 | 3 = 0,
   excludeIds: readonly EnemyAffixIdV42[] = [],
+  options?: RollEliteAffixesOptionsV46,
 ): { readonly affixIds: readonly EnemyAffixIdV42[]; readonly streams: RngFourStreamsStateV4 } {
+  const identity = options?.identity ?? 'elite';
+  if (identity === 'normal') {
+    return { affixIds: Object.freeze([]), streams };
+  }
   const count = getEliteAffixCountV42(difficulty, tormentTier);
-  const excluded = new Set(excludeIds);
-  const pool = ENEMY_AFFIX_IDS_V42.filter((id) => !excluded.has(id));
+  const pool = getEligibleEnemyAffixPoolV46(difficulty, excludeIds, options);
   const picked: EnemyAffixIdV42[] = [];
   let nextStreams = streams;
   while (picked.length < count && pool.length > 0) {
@@ -306,7 +339,6 @@ export function resolveMonsterResistancesV42(input: ResolveMonsterResistancesInp
     const eliteBonus = input.identity === 'normal' ? 0 : 10;
     const vals = V4_ELEMENTS.map((el) => {
       const override = input.bossBaseOverrides?.[el];
-      // Campaign bosses reserve their full positive resistance profile for Hell.
       const bossResistance = override !== undefined && override > 0 && input.sourceKind === 'expedition' ? Math.round(override * 0.5) : override;
       const baseVal = bossResistance ?? (base + (input.resDelta[el] ?? 0) + eliteBonus);
       return clampNumV42(baseVal + affixRes[el] + (dynRes[el] ?? 0), -50, cap);
@@ -364,6 +396,36 @@ export interface ActiveDotStateV42 {
   readonly sourceEnemyId: string;
 }
 
+export interface StackedDotEntryV46 {
+  readonly kind: DotKindV42;
+  readonly sourceEnemyId: string;
+  readonly sourceName: string;
+  readonly attackerLevel: number;
+  readonly mountSeq: number;
+  readonly rawTickDamage: number;
+  readonly remainingFrames: number;
+  readonly nextTickInFrames: number;
+}
+
+export interface PendingEnemyDeathEventV46 {
+  readonly eventSeq: number;
+  readonly kind: 'fire_enchanted_burst' | 'cold_enchanted_nova';
+  readonly sourceEnemyId: string;
+  readonly sourceName: string;
+  readonly attackerLevel: number;
+  readonly atkDmg: number;
+  readonly dueFrame: number;
+  readonly affixIds: readonly EnemyAffixIdV42[];
+}
+
+export interface TeleportBlinkEnemyStateV46 {
+  readonly triggersUsed: number;
+  readonly usedBelow50: boolean;
+  readonly usedBelow25: boolean;
+  readonly icdRemainingFrames: number;
+  readonly ambushPending: boolean;
+}
+
 export interface EnemyStatusRuntimeStateV42 {
   readonly frame: number;
   readonly curses: Readonly<Record<CurseKindV42, number>>;
@@ -371,13 +433,26 @@ export interface EnemyStatusRuntimeStateV42 {
   readonly arcaneWardTicks: number;
   readonly wardCooldownTicks: number;
   readonly electricThornsIcdByEnemyId: Readonly<Record<string, number>>;
+  readonly stackedModeV46?: boolean;
+  readonly nextMountSeqV46?: number;
+  readonly nextDeathEventSeqV46?: number;
+  readonly dotStacksV46?: readonly StackedDotEntryV46[];
+  readonly mercDotStacksV46?: readonly StackedDotEntryV46[];
+  readonly pendingDeathEventsV46?: readonly PendingEnemyDeathEventV46[];
+  readonly leBoltIcdByEnemyIdV46?: Readonly<Record<string, number>>;
+  readonly leBoltsFrameV46?: number;
+  readonly leBoltsCountInFrameV46?: number;
+  readonly teleportStateByEnemyIdV46?: Readonly<Record<string, TeleportBlinkEnemyStateV46>>;
 }
 
 export interface LiveEnemyStatusUnitV42 {
   readonly id: string;
+  readonly name?: string;
   readonly hp: number;
+  readonly maxHp?: number;
   readonly lvl?: number;
   readonly atkDmg: number;
+  readonly combatRole?: MonsterRoleKeyV42;
   readonly isUber?: boolean;
   readonly isUberMephisto?: boolean;
   readonly convictionStrip?: number;
@@ -398,6 +473,23 @@ export interface HeroStatusDefenseInputV42 {
   readonly physDr?: number;
   readonly genericDr?: number;
   readonly basePhysVuln?: number;
+  readonly dotMitigationPct?: number;
+  readonly gearDotMitigationPct?: number;
+  readonly masteryDotMitigationPct?: number;
+  readonly buffDotMitigationPct?: number;
+  readonly dotDurationRedPct?: number;
+  readonly dotDurationRedByKind?: Partial<Readonly<Record<DotKindV42, number>>>;
+  readonly curseResistPct?: number;
+  readonly chillImmune?: boolean;
+  readonly frostbiteSlowRedPct?: number;
+  readonly frostbiteManaRedPct?: number;
+  readonly burnArmorMeltMult?: number;
+  readonly burnShieldDrainMult?: number;
+  readonly maxBleedStacksDelta?: number;
+  readonly bleedActionAmpImmune?: boolean;
+  readonly potionPoisonPenaltyMult?: number;
+  readonly manaShieldRatio?: number;
+  readonly manaTacticalFloor?: number;
 }
 
 export interface HeroStatusModifiersV42 {
@@ -410,6 +502,11 @@ export interface HeroStatusModifiersV42 {
   readonly convictionStrip: number;
   readonly lowerResistStrip: number;
   readonly arcaneWardActive: boolean;
+  readonly effectiveArmor?: number;
+  readonly manaRegenMult?: number;
+  readonly effectiveDotMitigation?: number;
+  readonly potionHealEfficiencyMult?: number;
+  readonly activeDotCounts?: Readonly<Record<DotKindV42, number>>;
 }
 
 export interface ActiveEnemyAurasV42 {
@@ -431,14 +528,36 @@ export interface DotTickEventV42 {
   readonly element: ElementV4;
   readonly rawDamage: number;
   readonly mitigatedDamage: number;
+  readonly mountSeq?: number;
+  readonly sourceEnemyId?: string;
+  readonly sourceName?: string;
+  readonly stackScale?: number;
+  readonly shieldAbsorbed?: number;
+  readonly manaAbsorbed?: number;
+  readonly lifeLost?: number;
+}
+
+export interface LethalStatusAttributionV46 {
+  readonly frame: number;
+  readonly causeKind: 'dot_tick' | 'fire_enchanted_burst' | 'cold_enchanted_nova' | 'lightning_enchanted_bolt';
+  readonly dotKind?: DotKindV42;
+  readonly element: ElementV4;
+  readonly sourceEnemyId: string;
+  readonly sourceName: string;
+  readonly lifeLost: number;
 }
 
 export interface StepEnemyStatusFrameResultV42 {
   readonly state: EnemyStatusRuntimeStateV42;
   readonly heroHp: number;
+  readonly heroShield?: number;
+  readonly heroMana?: number;
+  readonly mercHp?: number;
   readonly cleansedCurses: readonly CurseKindV42[];
+  readonly cleansedDotStack?: StackedDotEntryV46 | null;
   readonly wardActivated: boolean;
   readonly dotTicks: readonly DotTickEventV42[];
+  readonly lethalAttributionV46?: LethalStatusAttributionV46 | null;
   readonly modifiersUsedForDots: HeroStatusModifiersV42;
 }
 
@@ -450,4 +569,14 @@ export interface EnemyStatusCheckpointV42 {
   readonly arcaneWardTicks: number;
   readonly wardCooldownTicks: number;
   readonly electricThornsIcdByEnemyId: Record<string, number>;
+  readonly stackedModeV46?: boolean;
+  readonly nextMountSeqV46?: number;
+  readonly nextDeathEventSeqV46?: number;
+  readonly dotStacksV46?: readonly StackedDotEntryV46[];
+  readonly mercDotStacksV46?: readonly StackedDotEntryV46[];
+  readonly pendingDeathEventsV46?: readonly PendingEnemyDeathEventV46[];
+  readonly leBoltIcdByEnemyIdV46?: Record<string, number>;
+  readonly leBoltsFrameV46?: number;
+  readonly leBoltsCountInFrameV46?: number;
+  readonly teleportStateByEnemyIdV46?: Record<string, TeleportBlinkEnemyStateV46>;
 }

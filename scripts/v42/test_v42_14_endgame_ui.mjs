@@ -215,10 +215,10 @@ try {
   writeFileSync(join(temp, 'index.html'), '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><main class="p-3"><div id="v42EndgameWorkbench"></div></main><script type="module" src="/fixture.js"></script></body></html>');
   assert.ok(readFileSync(join(temp, 'fixture.js')).length);
   const server = await startStaticDistServer(temp);
+  const production = await startStaticDistServer(join(root, 'dist'));
   const browser = await launchChromiumBrowser();
   try {
     for (const viewport of [{ width: 1280, height: 800, mobile: false }, { width: 390, height: 844, mobile: true }]) await browserChecks(browser, server.origin, viewport);
-    const production = await startStaticDistServer(join(root, 'dist'));
     try {
       for (const viewport of [{ width: 1280, height: 800, mobile: false }, { width: 390, height: 844, mobile: true }]) await productionChecks(browser, production.origin, viewport);
     } finally { await production.close(); }

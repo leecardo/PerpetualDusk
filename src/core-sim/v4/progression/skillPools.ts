@@ -1,8 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · Hard vs Soft Skill Points, Effective Cap 40, Three-Slope Growth G(slvl_eff),
+ * PerpetualDusk V4.6 · Hard vs Soft Skill Points, Effective Cap 40, Three-Slope Growth G(slvl_eff),
  * P <-> Q 5/10/15 Cross-Slot Hard-Point Synergy, Native T-Slot 5/10/15 Hard-Point Milestones (`T01~T07`, `T09`),
- * 8C-P Hunter Mark Continuous Scaling (`18%..30%`), and Replaced T-Slot Dual-Source Modifiers.
- * 100% hard-point gating for unlocks, branches, awakenings, cross-slot synergy, T milestones, inheritance tiers, and keystone gates.
+ * 8C-P Hunter Mark Continuous Scaling (`18%..30%`), and 9 Replaced T-Slot Dual-Source Modifiers.
  */
 
 import type { CharacterBuildSpecV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -21,9 +20,7 @@ export interface EvaluatedSkillPoolsV4 {
   readonly slotUnlocked: Readonly<Record<PrimarySlotIdV4, boolean>>;
   readonly effectiveSlotLevels: Readonly<Record<PrimarySlotIdV4, number>>;
   readonly slotGrowthMultipliers: Readonly<Record<PrimarySlotIdV4, number>>;
-  /** V4.4-M01: P <-> Q 5/10/15 hard-point cross-synergy multiplier (+3%/+6%/+9%, strictly hard points) */
   readonly pqCrossSynergyMult: Readonly<{ P: number; Q: number }>;
-  /** V4.4-M05: Native T-slot 5/10/15 hard-point milestone tier (0 when locked or replaced by cross-class inheritance `T09`) */
   readonly tacticalMilestoneTier: 0 | 5 | 10 | 15;
   readonly branchUnlocked: boolean;
   readonly activeBranch: 'none' | 'L' | 'R';
@@ -32,7 +29,6 @@ export interface EvaluatedSkillPoolsV4 {
   readonly dualTransmuteUnlocked: boolean;
   readonly inheritanceMilestoneTier: 0 | 1 | 5 | 10 | 15;
   readonly effectiveInheritanceLevel: number;
-  /** r, t, k strictly equal hard points (zero soft-point amplification) */
   readonly effectiveSecondaryColumns: Readonly<{ r: number; t: number; k: number }>;
   readonly keystoneActive: boolean;
   readonly singleWolfEntityActive: boolean;
@@ -41,8 +37,10 @@ export interface EvaluatedSkillPoolsV4 {
 const INHERITED_T_REPLACEMENT_SOURCE_BY_ID_V44: Readonly<Record<string, string>> = Object.freeze({
   '1b_inh_bipolar': '1B',
   '2b_inh_toxin_extract': '2B',
+  '2c_inh_hex_transfer': '2C',
   '3b_inh_gravity': '3B',
   '5b_inh_shield_art': '5B',
+  '5c_inh_sanctuary_vow': '5C',
   '6b_inh_boot_art': '6B',
   '7a_inh_skirmish_step': '7A',
   '7b_inh_throw_skill': '7B',

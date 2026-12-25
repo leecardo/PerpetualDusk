@@ -1,6 +1,6 @@
 // Only the clear's progress is speculative. Keep later navigation, UI edits and prior committed samples live.
 const fields = ['level', 'xp', 'battleTrackMode', 'activeWaypointId', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak',
-  'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties', 'currentNodeId'];
+  'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties', 'currentNodeId', 'waveStatusV46'];
 
 export function captureWaveProgressV45(slot: any) {
   const values = Object.fromEntries(fields.map(k => [k, slot[k]]));

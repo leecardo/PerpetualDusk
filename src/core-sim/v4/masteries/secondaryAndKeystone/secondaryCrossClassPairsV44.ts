@@ -1,12 +1,13 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.15` · Phase 3) · Second Batch of 6 Directed Cross-Class Loops
- * (`4B->2B`, `2A->4C`, `5A->8A`, `6B->1B`, `8B->4B`, `1B->3B`) & Gear-Gated Dual-Ailment Reactions.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Second Batch of 6 Directed Cross-Class Loops
+ * (`4B->2B`, `2A->4C`, `5A->8A`, `6B->1B`, `8B->4B`, `1B->3B`), `6C-R` (`+35%` & `16F` bleed-poison ICD)
+ * Dual-Ailment Reactions, and V4.6 Secondary Inheritance Effective-Hit Hooks.
  */
 
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4, type PrimarySlotIdV4, type Vec6 } from '../../contracts/index.js';
 import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
 import { commitActiveResourceSpendV4 } from '../../math/resourceLedger.js';
-import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
+import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
 import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
@@ -14,6 +15,8 @@ import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from 
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
 import { grantTimedTacticalShieldV44 } from '../tacticalSlotMilestonesV44.js';
+import { onTriMasteryCrossClassEffectiveHitV46 } from './triMasteryCrossClassV46.js';
+import { onTriMasteryInheritanceEffectiveHitV46 } from './triMasterySecondaryV46.js';
 
 function scaledRawV44(w: SimBattleWorldV4, effLv: number, elem: ElementV4, kScale: number, coeff: number): number {
   const inc = Math.max(0, w.hero.globalIncByElement?.[ELEMENT_INDEX_V4[elem]] ?? 0);
@@ -26,7 +29,8 @@ export function tryTriggerGearDualAilmentReactionV44(
   postResByElement: Vec6 | undefined,
   events: CombatEventV4[],
 ): void {
-  const pct = w.hero.combatEffects?.dualAilmentReactionPct ?? 0;
+  const is6CR = w.build.primaryMasteryId === '6C' && evaluateSkillPoolsV4(w.build, w.hero.softSkills).activeBranch === 'R';
+  const pct = (w.hero.combatEffects?.dualAilmentReactionPct ?? 0) + (is6CR ? 35 : 0);
   if (pct <= 0 || target.life <= 0 || w.frame < (target.dualReactionIcdEndFrame ?? 0)) return;
   const hasBleed = target.ailments.some((a) => a.element === 'phys');
   const hasPoison = target.ailments.some((a) => a.element === 'poison');
@@ -47,7 +51,7 @@ export function tryTriggerGearDualAilmentReactionV44(
     elem = 'light';
   }
   if (!detail) return;
-  target.dualReactionIcdEndFrame = w.frame + 25;
+  target.dualReactionIcdEndFrame = w.frame + (detail === 'gear_dual_ailment_bleed_poison' && is6CR ? 16 : 25);
   const raw = scaledRawV44(w, Math.max(1, Math.floor(w.build.level * 0.35)), elem, 1, 1.35 * (pct / 100));
   applySecondaryDamageV4(w, target, raw, elem, w.hero.sourcePenetration);
   events.push({
@@ -146,11 +150,14 @@ function handleFrostfireMonkHit6B1BV44(
 export function onSecondaryCrossClassEffectiveHitV44(
   w: SimBattleWorldV4,
   pools: EvaluatedSkillPoolsV4,
-  act: Pick<ActiveActionInstanceV4, 'slot' | 'baseKind' | 'tags' | 'currentSegment' | 'rootId'>,
+  act: ActiveActionInstanceV4,
   target: SimEnemyEntityV4,
   postResByElement: Vec6 | undefined,
   events: CombatEventV4[],
+  hadDualBeforeHit = false,
 ): void {
+  onTriMasteryInheritanceEffectiveHitV46(w, pools, act, target, events);
+  onTriMasteryCrossClassEffectiveHitV46(w, pools, act, target, hadDualBeforeHit, events);
   tryTriggerGearDualAilmentReactionV44(w, target, postResByElement, events);
   if (w.build.secondary.kind !== 'dual_class' || !pools.keystoneActive || target.life <= 0) return;
   const pri = w.build.primaryMasteryId;

@@ -1,6 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Town Conservation & SimBattleWorldV4 Loadout Application Helper
- * Extracted from `loadoutAggregatorV41.ts` to keep module size comfortably under V4 hygiene caps.
+ * PerpetualDusk V4.1 / V4.6 · Town Conservation & SimBattleWorldV4 Loadout Application Helper
  */
 
 import { evaluateEffectiveClawBodyPhysV43 } from '../foundation/softCurves.js';
@@ -9,6 +8,7 @@ import {
   applyResonancePassivesToWorldHeroV44,
   evaluateWorldSecondaryPassivesV43,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
+import { recomputeHeroManaReservationV46 } from '../masteries/triMasteryStatusHelpersV46.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
@@ -104,11 +104,11 @@ export function applyCompiledLoadoutWithConservationV41(
   h.life = Math.min(h.life, snapshot.maxLife);
   h.maxMana = snapshot.maxMana;
   h.manaReservationEfficiency = Math.max(0, Math.min(0.60, snapshot.manaReservationEfficiency ?? 0));
-  if (h.activeAuraId) {
-    const baseRatio = h.activeAuraId === 'sec_5a_blessing' ? 0.15 : 0.20;
-    h.reservedMana = Math.floor(h.maxMana * baseRatio * (1 - h.manaReservationEfficiency));
-  }
-  h.mana = Math.min(h.mana, Math.max(0, snapshot.maxMana - h.reservedMana));
+  h.v46Stats = snapshot.v46Stats;
+  h.chillImmune = Boolean(snapshot.v46Stats?.chillImmune);
+  h.permGearManaReservationEfficiency = snapshot.manaReservationEfficiency;
+  h.permGearDodgeChance = snapshot.dodgeChance;
+  h.permGearWeaponParryChance = snapshot.weaponParryChance;
   h.manaRegenPerSec = snapshot.manaRegenPerSec;
   h.lifeRegenPerSec = snapshot.lifeRegenPerSec;
   h.liveArmor = snapshot.liveArmor;
@@ -147,6 +147,10 @@ export function applyCompiledLoadoutWithConservationV41(
   if (world.build.secondary.kind !== 'none') {
     refreshInheritanceGearBonusesV4(world, pools);
   }
+  const managedResv = world.build.primaryMasteryId === '5C' || Boolean(h.activeAuraId) ||
+    (world.build.secondary.kind === 'dual_class' && (world.build.secondary.inheritanceChoiceId === '5c_inh_wrath_aura' || world.build.secondary.inheritanceChoiceId === '5a_inh_blessing'));
+  if (managedResv) recomputeHeroManaReservationV46(world);
+  else h.reservedMana = Math.max(0, Math.min(h.maxMana, h.reservedMana ?? 0));
   syncEquipmentEffectsV41(world, snapshot);
   evictOverflowSummonsLifo(world, snapshot.summonCap);
   syncActiveCompanionStatsOnLoadoutChangeV43(world);

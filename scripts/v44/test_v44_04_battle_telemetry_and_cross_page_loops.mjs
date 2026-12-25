@@ -188,7 +188,7 @@ function testPureDecisionPointAndPreDeathProjections(core) {
 function testPureGrailOneMissingTracker(core) {
   const firstSet = core.ALL_18_THREE_PIECE_SETS_V41[0];
   const allMis = core.ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter((e) => e.rarity === 'monster_infrequent');
-  const discovered = [firstSet.pieces[0].catalogId, firstSet.pieces[1].catalogId, ...allMis.slice(0, 17).map((m) => m.catalogId)];
+  const discovered = [firstSet.pieces[0].catalogId, firstSet.pieces[1].catalogId, ...allMis.slice(0, allMis.length - 1).map((m) => m.catalogId)];
   const sess = mkMockSession(core, {
     build: mkBaseBuild(firstSet.classId, firstSet.primaryMasteryId),
     grail: { domain: 'normal', discoveredCatalogIds: discovered, discoveredNaturalT0Count: 0 },
@@ -197,7 +197,7 @@ function testPureGrailOneMissingTracker(core) {
   const setTarget = targets.find((t) => t.kind === 'three_piece_set' && t.groupId === firstSet.setId);
   assert.ok(setTarget && setTarget.missingCatalogId === firstSet.pieces[2].catalogId);
   assert.ok(setTarget.recommendedWaypointId.startsWith('wp_'));
-  assert.ok(targets.some((t) => t.kind === 'mi_grand_completion' && t.missingCatalogId === allMis[17].catalogId));
+  assert.ok(targets.some((t) => t.kind === 'mi_grand_completion' && t.missingCatalogId === allMis[allMis.length - 1].catalogId));
 }
 
 function installDomPatches() {

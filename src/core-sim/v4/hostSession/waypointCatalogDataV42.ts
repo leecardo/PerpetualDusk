@@ -191,8 +191,9 @@ export const WAYPOINT_HUNT_ZONES_V42: readonly WaypointCatalogEntryV42[] = Objec
     boss: { bossId: 'boss_mini_high_priest', spriteKey: 'boss_council_high_priest', name: '高阶大主教', kind: 'council_boss', miCatalogId: 'v41_mi_5A_cantor_scepter' },
   }),
   mkWp('wp_a3_mephisto', 3, 9, 'boss', '憎恨囚牢·墨菲斯托', [22, 49, 84], 'stage_a3_durance_temple', ['fire', 'phys'], ['a3_council_zealot', 'a3_stygian_mauler'], {
-    tag: '日用暗金与18套绿装×2.1', mod: '憎恨三层冥河宝库 · 日用暗金与18套职业绿装核心产地',
-    specialtySummary: '日用暗金与 18 套职业绿装 ×2.1', specialtyBias: { uniqueSetMult: 2.1 },
+    tag: '5C 圣律权杖 / 日用暗金与21套绿装×2.1', mod: '憎恨三层冥河宝库 · 议会狂热祭司5C特绿 · 日用暗金与21套职业绿装核心产地',
+    specialtySummary: '日用暗金与 21 套职业绿装 ×2.1', specialtyBias: { uniqueSetMult: 2.1 },
+    namedTargets: [{ name: '议会狂热祭司', monsterId: 'a3_council_zealot', miCatalogId: 'v46_mi_5C_council_censer', masteryId: '5C' }],
     boss: { bossId: 'boss_act3_mephisto', spriteKey: 'boss_act3_mephisto', name: '憎恨之王·墨菲斯托', kind: 'act_boss', actBossNum: 3 },
   }),
 
@@ -219,8 +220,9 @@ export const WAYPOINT_HUNT_ZONES_V42: readonly WaypointCatalogEntryV42[] = Objec
     ],
   }),
   mkWp('wp_a4_diablo', 4, 12, 'boss', '混沌圣殿·恐惧魔君', [28, 54, 85], 'stage_a4_hellforge_sanctum', ['cold', 'magic'], ['a4_oblivion_knight', 'a4_venom_pitlord'], {
-    tag: 'TC87武甲暗金×2.0 / 燃烧精华', mod: '五封印混沌圣殿 · 地狱85级区 · TC87武器/胸甲暗金 · 地狱产燃烧精华',
+    tag: '2C 厄咒骨颅 / TC87武甲暗金×2.0 / 燃烧精华', mod: '五封印混沌圣殿 · 遗忘骑士督军2C特绿 · TC87武器/胸甲暗金 · 地狱产燃烧精华',
     specialtySummary: 'TC87 武器/胸甲暗金 ×2.0', specialtyBias: { uniqueSetMult: 2, preferCategories: ['weapon', 'armor'] },
+    namedTargets: [{ name: '遗忘骑士督军', monsterId: 'a4_oblivion_knight', miCatalogId: 'v46_mi_2C_oblivion_fetish', masteryId: '2C' }],
     boss: { bossId: 'boss_act4_diablo', spriteKey: 'boss_act4_diablo', name: '深渊之主·恐惧魔君', kind: 'act_boss', actBossNum: 4 },
     bossMaterialDrop: { kind: 'essence', materialId: 'burning', minDifficulty: 'hell', baseChance: 0.25, label: '燃烧精华' },
   }),
@@ -241,8 +243,9 @@ export const WAYPOINT_HUNT_ZONES_V42: readonly WaypointCatalogEntryV42[] = Objec
     bossMaterialDrop: { kind: 'key', materialId: 'destruction', minDifficulty: 'hell', baseChance: 0.14, maxPlayersChance: 0.22, label: '毁灭之钥' },
   }),
   mkWp('wp_a5_worldstone', 5, 14, 'tz', '世界之石·毁灭王座', [33, 58, 85], '5', ['magic'], ['a5_frenzy_minotaur', 'a5_succubus_siren', 'a5_hellfire_imp'], {
-    tag: '经验×1.55 / 全90底材冲99圣地', mod: '毁灭王座前厅 · 基础经验×1.55 · 全90底材与高符无偏置全开',
-    specialtySummary: '基础经验 ×1.55；全 90 底材与高符无偏置全开', xpMult: 1.55,
+    tag: '6C 噬影腕刃 / 经验×1.55 / 全99底材冲99圣地', mod: '毁灭王座前厅 · 猩红魅魔女王6C特绿 · 基础经验×1.55 · 全99底材与高符无偏置全开',
+    specialtySummary: '基础经验 ×1.55；全 99 底材与高符无偏置全开', xpMult: 1.55,
+    namedTargets: [{ name: '猩红魅魔女王', monsterId: 'a5_succubus_siren', miCatalogId: 'v46_mi_6C_succubus_talon', masteryId: '6C' }],
   }),
   mkWp('wp_a5_baal', 5, 15, 'boss', '世界之石大殿·巴尔', [34, 59, 85], 'stage_a5_glacial_worldstone', ['phys', 'light'], ['a5_hellfire_imp', 'a5_frenzy_minotaur'], {
     tag: '高阶暗金×1.6 / 必掉余烬+1 / 腐败精华', mod: '世界之石核心 · 高阶圣杯暗金与必掉世界石余烬+1 · 地狱产腐败精华',

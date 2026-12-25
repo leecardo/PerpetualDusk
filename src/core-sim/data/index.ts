@@ -24,7 +24,7 @@ import {
 import { randInt, uid, shuffleArrayUniform } from '../formulas/animBreakpoints';
 import { getDualClassTitleV4, getMasteryPluginV2, getPrimaryDoctrineV2 } from '../v4/hostSession/shellMasteryProjectionV4';
 import { getClassExpertiseViewV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
-import { WAYPOINT_HUNT_ZONES_V42 } from '../v4/hostSession/waypointAndRealmCatalogV42';
+import { WAYPOINT_HUNT_ZONES_V42 } from '../v4/hostSession/waypointCatalogDataV42';
 import { DUAL_CLASS_TITLES, KEYSTONE_MAP, MASTERY_DEFS } from './v4MasteryCompatExports';
 
 export const BASES: Record<string, any> = basesJson.BASES;

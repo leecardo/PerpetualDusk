@@ -225,7 +225,7 @@ async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdap
   // Main 144 Holy Grail Sanctuary (#view-grail)
   Game.activeTab = 'grail';
   await doc.getElementById('btnV41ReloadFromIdb').triggerAsync('click');
-  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 160'));
+  assert.ok(doc.getElementById('grailProgressBadge').textContent.includes('/ 187'));
   assert.ok(doc.getElementById('grailCollectionGrid').children.length > 0);
 
   // Horadric Codex search (#v41CodexSearchPanel)

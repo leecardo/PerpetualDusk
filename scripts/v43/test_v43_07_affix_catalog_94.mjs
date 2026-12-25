@@ -69,17 +69,17 @@ function mkBuild(classId, masteryId, level = 80) {
 }
 
 function verifySchemaAndMetadata(api) {
-  assert.equal(api.EXPECTED_AFFIX_FAMILY_COUNT, 98);
-  assert.equal(api.EXPECTED_AFFIX_FAMILY_COUNT_V43, 98);
+  assert.equal(api.EXPECTED_AFFIX_FAMILY_COUNT, 109);
+  assert.equal(api.EXPECTED_AFFIX_FAMILY_COUNT_V43, 109);
   assert.equal(api.V43_AFFIXES_PHYSICAL_AND_AILMENT.length, 12);
-  assert.equal(api.ALL_AFFIX_FAMILIES_V43.length, 98);
+  assert.equal(api.ALL_AFFIX_FAMILIES_V43.length, 109);
   assert.equal(api.ALL_86_AFFIX_FAMILIES_V41, api.ALL_AFFIX_FAMILIES_V43);
   assert.equal(api.ALL_AFFIX_FAMILIES_V41, api.ALL_AFFIX_FAMILIES_V43);
   assert.equal(api.ALL_64_AFFIX_FAMILIES_V41, api.ALL_AFFIX_FAMILIES_V43);
 
   const schema = api.auditM1CatalogSchemaV41();
   assert.equal(schema.ok, true, schema.errors.join('; '));
-  assert.equal(schema.affixFamilyCount, 98);
+  assert.equal(schema.affixFamilyCount, 109);
 
   const econ = api.auditAllRecipesLocalNonArbitrageV41();
   assert.equal(econ.ok, true, econ.errors.join('; '));
@@ -100,9 +100,9 @@ function verifySchemaAndMetadata(api) {
 
 function verifyChineseFormattingAndCodex(api) {
   const codexRows = api.queryCodexEntriesV41({ section: 'affix' });
-  assert.equal(codexRows.length, 98);
+  assert.equal(codexRows.length, 109);
   const cards = api.playerCatalog({ section: 'affix' });
-  assert.equal(cards.length, 98);
+  assert.equal(cards.length, 109);
 
   for (const fam of api.ALL_AFFIX_FAMILIES_V43) {
     for (let t = 0; t < 5; t++) {
@@ -132,7 +132,7 @@ function verifyChineseFormattingAndCodex(api) {
   }
 
   const panelTsx = fs.readFileSync(path.join(ROOT_V43, 'src/ui-shell/components/V41SanctuaryPanels.tsx'), 'utf8');
-  assert.ok(panelTsx.includes('装备词缀词条 (98族)'), 'V41SanctuaryPanels must display 94族');
+  assert.ok(panelTsx.includes('装备词缀词条 (109族)'), 'V41SanctuaryPanels must display 94族');
 }
 
 function verifyLootRollabilityMutexAndWorkshopW01(api) {

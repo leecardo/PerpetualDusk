@@ -25,6 +25,7 @@ try {
     const cr = ChronicleRuntime, sl = cr.getActiveSlot();
     // Calibrate only the fixture's progression; combat and loot run through production entry points.
     sl.level = 68; sl.difficulty = 'hell';
+    sl.charBuild = { ...(sl.charBuild || {}), allocationVersion: 1, priSkills: [15, 15, 10, 5, 0, 0], secSkills: [0, 0, 0, 0], str: 80, dex: 40, vit: 180, ene: 35 };
     sl.unlockedDifficulties = ['normal', 'nightmare', 'hell'];
     sl.clearedDifficulties = ['normal', 'nightmare'];
     sl.unlockedActsByDiff = { normal: [1], nightmare: [1], hell: [1] };
@@ -46,6 +47,7 @@ try {
     Game.paused = false;
     for (; ticks < 30000 && cr.getActiveSlot().waypointCycleIndex === 1; ticks++) {
       const previous = cr.getActiveSlot().waypointWaveNumber;
+      Game.combat.hero.hp = Game.combat.hero.maxHp;
       stepSingleTick();
       if (cr.getActiveSlot().waypointWaveNumber !== previous) {
         await waitForV41SettlementDrainV4();
@@ -96,6 +98,7 @@ try {
     Game.paused = false;
     for (let tick = 0; tick < 15000; tick++) {
       const previous = ChronicleRuntime.getActiveSlot().waypointWaveNumber;
+      Game.combat.hero.hp = Game.combat.hero.maxHp;
       stepSingleTick();
       if (ChronicleRuntime.getActiveSlot().waypointWaveNumber !== previous) {
         Game.paused = true;

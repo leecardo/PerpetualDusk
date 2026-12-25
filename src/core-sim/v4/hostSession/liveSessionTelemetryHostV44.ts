@@ -5,6 +5,7 @@
  */
 
 import type { ElementV4, PrimarySlotIdV4, Vec6 } from '../contracts/index.js';
+import type { DotKindV42 } from './monsterEcologyAndResistV42.js';
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { getHeroAggregatedStats } from '../../formulas/statsAndPierce.js';
 import { Game } from '../../state.js';
@@ -201,15 +202,20 @@ export function recordCombatHeroHitAndLethalHostV44(
   sourceName: string,
   killerRef?: any,
   affixIds?: readonly string[],
+  damageSourceKind?: 'direct' | 'dot' | 'death_burst',
+  dotKind?: DotKindV42,
 ): void {
   const lost = hpBefore - hpAfter;
   if (!(lost > 0)) return;
+  c?._v46HitObserver?.({ frame: c?.tick ?? 0, lost, hpBefore, hpAfter, element, damageSourceKind: damageSourceKind ?? 'direct', dotKind });
   recordOnlineHeroIncomingHitHostV44({
     frame: c?.tick ?? 0,
     element,
     mitigatedDamage: lost,
     sourceName,
     affixIds,
+    damageSourceKind,
+    dotKind,
   });
   if (hpBefore > 0 && hpAfter <= 0 && c) {
     c._v44Killer = killerRef ?? { name: sourceName, attackElement: element, affixIds: affixIds ?? [] };
@@ -224,6 +230,8 @@ export function recordOnlineHeroIncomingHitHostV44(params: {
   readonly mitigatedDamage: number;
   readonly sourceName: string;
   readonly affixIds?: readonly string[];
+  readonly damageSourceKind?: 'direct' | 'dot' | 'death_burst';
+  readonly dotKind?: DotKindV42;
 }): void {
   const slotKey = resolveActiveSlotKeyV44(params.chronicle, params.sl);
   getPreDeathRingForSlotV44(slotKey).recordIncomingHit({
@@ -232,6 +240,8 @@ export function recordOnlineHeroIncomingHitHostV44(params: {
     mitigatedDamage: params.mitigatedDamage,
     sourceName: params.sourceName,
     affixIds: params.affixIds,
+    damageSourceKind: params.damageSourceKind,
+    dotKind: params.dotKind,
   });
 }
 
@@ -301,6 +311,10 @@ export function captureOnlineDefeatPostMortemHostV44(
     ? (Array.isArray(resolvedKiller.affixIds) ? resolvedKiller.affixIds : Array.isArray(resolvedKiller.affixes) ? resolvedKiller.affixes : undefined)
     : undefined;
   const effectiveKillerNameZh = String(resolvedKiller?.name || killerNameZh || '');
+  const heroDotMitigationPct = Number(
+    Game.combat?.heroStatusModifiersV42?.effectiveDotMitigation ?? heroSt?.v46_dot_mitigation ?? 0,
+  );
+  const heroDotDurationRedPct = Number(heroSt?.v46_dot_duration_red ?? 0);
   const report = ring.buildPostMortem({
     domain,
     deathFrame,
@@ -310,6 +324,8 @@ export function captureOnlineDefeatPostMortemHostV44(
     heroEffectiveRes: effRes,
     heroResCaps: resCaps,
     physDrPct,
+    heroDotMitigationPct,
+    heroDotDurationRedPct,
     finalBuildSnapshotZh,
     originTarget: domain === 'normal' ? resolveOriginRetryTargetFromSlotV44(sl, curr) : null,
   });

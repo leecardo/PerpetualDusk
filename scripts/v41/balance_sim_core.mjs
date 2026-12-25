@@ -142,7 +142,7 @@ export function createScenarioFixture(m, cfg) {
     level = 75, monsterLevel = 55, difficulty = 'nightmare',
     gambitPreset = 'balanced', realm = 'normal',
     includeSunder = false, sunderElem = null, extraBuild = {}, overrideRelics = null,
-    overrideEquipped = null, customResistances = null,
+    overrideEquipped = null, customResistances = null, legacyM16ShellSlot = false,
   } = cfg;
   const meta = getMasteryUiMeta(pm.masteryId);
   const buildSpec = buildCanonicalHeroBuild(m, pm, branch, level, extraBuild);
@@ -166,7 +166,7 @@ export function createScenarioFixture(m, cfg) {
   m.registerActiveV41SessionForHostV4(v41);
   m.bindV41SessionAccessorForLiveWorldV4(() => v41);
 
-  const slot = buildShellSlotForMastery(m, pm, branch, level, difficulty, gambitPreset, realm);
+  const slot = buildShellSlotForMastery(m, pm, branch, level, difficulty, gambitPreset, realm, legacyM16ShellSlot);
   // Synthetic benchmark nodes have no waypoint ID; do not silently benchmark the default Crypt.
   slot.battleTrackMode = 'expedition';
   const gambits = m.buildDefaultGambitsForMastery(meta.primaryMastery);

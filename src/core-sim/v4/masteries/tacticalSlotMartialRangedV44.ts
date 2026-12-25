@@ -1,10 +1,13 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0`) · Martial/Shield (`4A..5B`) & Assassin/Ranger/Druid (`6A..8C`)
- * Native T-Slot (`[5]`) Continuous (`effLv = 1..40`) & `◆5 / ◆10 / ◆15` Milestone Pure Helpers.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Martial/Shield (`4A..5C`) & Assassin/Ranger/Druid (`6A..8C`)
+ * Native T-Slot (`[5]`) Helpers, Enemy Resist Strip Vector (incl. `2C` Breach/AutoHex & `5C` Wrath LF Strip),
+ * and Hero Effective Dodge / PhysDR / DoT-Mitigation / Live Host Defense Overlay.
  */
 
 import type { Vec6 } from '../contracts/index.js';
+import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/battleWorld.js';
+import { evaluate6CFadeStateV46, resolveEnemyHexSummaryV46 } from './triMasteryStatusHelpersV46.js';
 
 function clampEffLv(rawLv: number): number {
   return Math.max(1, Math.min(40, Math.floor(rawLv || 1)));
@@ -98,12 +101,21 @@ export function resolveEnemyTargetResDebuffVecV44(frame: number, enemy: SimEnemy
   const rawHost = enemy.inhResistStripEndFrame !== undefined && enemy.hostResistStrip === enemy.inhResistStripPct
     ? 0
     : (enemy.hostResistStrip ?? 0);
-  const strip = Math.max(rawHost, inhActive);
+  const hexStrip = resolveEnemyHexSummaryV46(frame, enemy).stripRes;
+  const strip = Math.max(rawHost, inhActive) + hexStrip;
   const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > frame);
   const preyDebuff = markActive ? (enemy.preyMarkResDebuffPct ?? 0) : 0;
-  if (strip <= 0 && preyDebuff <= 0) return undefined;
+  const hymnLfStrip = (enemy.hymnLightFireStripEndFrameV46 ?? 0) > frame ? (enemy.hymnLightFireStripPctV46 ?? 0) : 0;
+  if (strip <= 0 && preyDebuff <= 0 && hymnLfStrip <= 0) return undefined;
   const physElem = strip + preyDebuff;
-  return [physElem, physElem, physElem, physElem, physElem, strip];
+  return [
+    physElem,
+    physElem + hymnLfStrip,
+    physElem,
+    physElem + hymnLfStrip,
+    physElem,
+    strip,
+  ];
 }
 
 export function apply7APreyMarkToEnemyV44(
@@ -185,8 +197,40 @@ export function resolveEffectiveHeroGenericDrV44(
 
 export function resolveEffectiveHeroDodgeChanceV44(w: Pick<SimBattleWorldV4, 'frame' | 'hero'>): number {
   const base = w.hero.dodgeChance ?? 0;
-  const bonus = (w.hero.poise6BDodgeEndFrame ?? 0) > w.frame ? (w.hero.poise6BDodgeBonus ?? 0) : 0;
-  return Math.min(0.60, Math.max(0, base + bonus));
+  const b6B = (w.hero.poise6BDodgeEndFrame ?? 0) > w.frame ? (w.hero.poise6BDodgeBonus ?? 0) : 0;
+  const b6C = (w.hero.temp6CDodgeEndFrameV46 ?? 0) > w.frame ? 0.12 : 0;
+  return Math.min(0.60, Math.max(0, base + b6B + b6C));
+}
+
+export function resolveEffectiveHeroPhysDrV46(
+  w: Pick<SimBattleWorldV4, 'build' | 'frame' | 'hero'>,
+): number {
+  let physDr = w.hero.physDrPct ?? 0;
+  if (w.build?.primaryMasteryId === '6C') {
+    const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+    physDr += evaluate6CFadeStateV46(w, pools, resolveEffectiveHeroDodgeChanceV44(w)).fadePhysDr;
+  }
+  return Math.min(0.50, Math.max(0, physDr));
+}
+
+export function resolveEffectiveHeroDotMitigationPctV46(
+  w: Pick<SimBattleWorldV4, 'build' | 'frame' | 'hero'>,
+): number {
+  let pct =
+    (w.hero.v46Stats?.gearDotMitigationRatio ?? 0) * 100 +
+    (w.hero.masteryDotMitigationPct ?? 0) +
+    (w.hero.buffDotMitigationPct ?? 0) +
+    ((w.hero.temp4B6CDefenseEndFrameV46 ?? 0) > w.frame ? 18 : 0);
+  if (w.build?.primaryMasteryId === '5C' && w.hero.hymnTrinityActiveV46) {
+    const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+    if (pools.slotUnlocked.U && pools.activeBranch === 'R') {
+      pct += Math.min(0.20, 0.10 + 0.003 * Math.max(1, pools.effectiveSlotLevels.U)) * 100;
+    }
+  } else if (w.build?.primaryMasteryId === '6C') {
+    const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
+    pct += evaluate6CFadeStateV46(w, pools, resolveEffectiveHeroDodgeChanceV44(w)).fadeDotMit * 100;
+  }
+  return Math.min(65, Math.max(0, pct));
 }
 
 export function overlayLiveHostTacticalDefenseV44(
@@ -199,9 +243,30 @@ export function overlayLiveHostTacticalDefenseV44(
   let armorMult = 1;
   if ((w.hero.leap4CArmorAndImmuneEndFrame ?? 0) > w.frame) armorMult += 0.25;
   if ((w.hero.bastion5BArmorEndFrame ?? 0) > w.frame) armorMult += w.hero.bastion5BArmorBonusPct ?? 0;
+
   const has1BRes = (w.hero.temp1BFireColdResEndFrame ?? 0) > w.frame;
   const has5BRes = (w.hero.temp5BAllElemResEndFrame ?? 0) > w.frame;
-  if (armorMult === 1 && !has1BRes && !has5BRes) {
+  const add4B6C = (w.hero.temp4B6CDefenseEndFrameV46 ?? 0) > w.frame ? 15 : 0;
+  const add5CTMax = (w.hero.temp5CMaxResEndFrameV46 ?? 0) > w.frame ? 4 : 0;
+  const add5CInhMax = (w.hero.temp5CInhMaxResEndFrameV46 ?? 0) > w.frame ? 3 : 0;
+  const pools = w.build ? evaluateSkillPoolsV4(w.build, w.hero.softSkills) : null;
+  let fortAdd4 = 0;
+  let fortMax = 0;
+  if (w.build?.primaryMasteryId === '5C' && w.hero.hymnTrinityActiveV46 && pools?.slotUnlocked.U) {
+    const uLv = Math.max(1, pools.effectiveSlotLevels.U);
+    const mAura = (1 + (w.hero.v46Stats?.auraEffectPct ?? 0)) * (1 + 0.018 * uLv);
+    fortAdd4 = Math.min(48, Math.round((16 + 0.7 * uLv) * mAura));
+    if (pools.activeBranch === 'R') fortMax = Math.min(5, 2 + Math.floor(uLv / 8));
+  }
+  const fade = w.build?.primaryMasteryId === '6C' && pools
+    ? evaluate6CFadeStateV46(w, pools, resolveEffectiveHeroDodgeChanceV44(w))
+    : { active: false, fadeDotMit: 0, fadePhysDr: 0, fadeElemRes: 0 };
+  const addFour = fortAdd4 + fade.fadeElemRes + add4B6C;
+  const maxAdd4 = add5CTMax + add5CInhMax + fortMax;
+  const dotMitPct = resolveEffectiveHeroDotMitigationPctV46(w);
+  const add6CDodge = (w.hero.temp6CDodgeEndFrameV46 ?? 0) > w.frame ? 12 : 0;
+
+  if (armorMult === 1 && !has1BRes && !has5BRes && addFour === 0 && maxAdd4 === 0 && fade.fadePhysDr === 0 && dotMitPct === 0 && add6CDodge === 0) {
     return { heroStEff: heroSt, brDrEffPct: Math.min(50, brDrPct + tacDrPct) };
   }
   const nextSt = { ...heroSt };
@@ -210,18 +275,30 @@ export function overlayLiveHostTacticalDefenseV44(
     nextSt.totalDefense = Math.round(rawDef * armorMult);
     nextSt.defense = nextSt.totalDefense;
   }
-  if (has1BRes || has5BRes) {
+  if (maxAdd4 > 0) {
+    nextSt.max_fire_resist_cap = Math.min(95, Number(heroSt?.max_fire_resist_cap ?? 75) + maxAdd4);
+    nextSt.max_cold_resist_cap = Math.min(95, Number(heroSt?.max_cold_resist_cap ?? 75) + maxAdd4);
+    nextSt.max_lightning_resist_cap = Math.min(95, Number(heroSt?.max_lightning_resist_cap ?? 75) + maxAdd4);
+    nextSt.max_poison_resist_cap = Math.min(95, Number(heroSt?.max_poison_resist_cap ?? 75) + maxAdd4);
+    if (fortMax > 0) nextSt.max_magic_resist_cap = Math.min(95, Number(heroSt?.max_magic_resist_cap ?? 75) + fortMax);
+  }
+  if (has1BRes || has5BRes || addFour > 0 || maxAdd4 > 0) {
     const baseRes: number[] = Array.isArray(heroSt?.v41Res) ? [...heroSt.v41Res] : [0, 0, 0, 0, 0, 0];
-    const addFc = (has1BRes ? 8 : 0) + (has5BRes ? 8 : 0);
-    const addOther = has5BRes ? 8 : 0;
+    const addFc = (has1BRes ? 8 : 0) + (has5BRes ? 8 : 0) + addFour;
+    const addOther = (has5BRes ? 8 : 0) + addFour;
     nextSt.v41Res = [
       baseRes[0] ?? 0,
-      Math.min(Number(heroSt?.max_fire_resist_cap ?? 75), (baseRes[1] ?? 0) + addFc),
-      Math.min(Number(heroSt?.max_cold_resist_cap ?? 75), (baseRes[2] ?? 0) + addFc),
-      Math.min(Number(heroSt?.max_lightning_resist_cap ?? 75), (baseRes[3] ?? 0) + addOther),
-      Math.min(Number(heroSt?.max_poison_resist_cap ?? 75), (baseRes[4] ?? 0) + addOther),
-      Math.min(Number(heroSt?.max_magic_resist_cap ?? 75), (baseRes[5] ?? 0) + addOther),
+      Math.min(Number(nextSt.max_fire_resist_cap ?? 75), (baseRes[1] ?? 0) + addFc),
+      Math.min(Number(nextSt.max_cold_resist_cap ?? 75), (baseRes[2] ?? 0) + addFc),
+      Math.min(Number(nextSt.max_lightning_resist_cap ?? 75), (baseRes[3] ?? 0) + addOther),
+      Math.min(Number(nextSt.max_poison_resist_cap ?? 75), (baseRes[4] ?? 0) + addOther),
+      Math.min(Number(nextSt.max_magic_resist_cap ?? 75), (baseRes[5] ?? 0) + (has5BRes ? 8 : 0)),
     ];
   }
-  return { heroStEff: nextSt, brDrEffPct: Math.min(50, brDrPct + tacDrPct) };
+  if (add6CDodge > 0) nextSt.dodge_pct = Math.min(60, Number(heroSt?.dodge_pct ?? 0) + add6CDodge);
+  if (dotMitPct > 0) nextSt.v46DotMitigationPct = dotMitPct;
+  return {
+    heroStEff: nextSt,
+    brDrEffPct: Math.min(50, brDrPct + tacDrPct + fade.fadePhysDr * 100),
+  };
 }

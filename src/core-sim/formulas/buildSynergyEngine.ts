@@ -1263,7 +1263,8 @@ export const BuildSynergyCore: any = {
     const priSpentBefore = computeHostSlotPrimaryHardSumV4(sl);
     const secSpentBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
     let routeLockWarn = '';
-    if (opts.targetDoc && (opts.targetDoc === 'A' || opts.targetDoc === 'B') && b.doctrine !== opts.targetDoc) {
+    const canPriTargetDoc = opts.targetDoc === 'A' || opts.targetDoc === 'B' || (opts.targetDoc === 'C' && Boolean(getMasteryPluginV2(sl.primaryMastery)?.doctrines?.C));
+    if (opts.targetDoc && canPriTargetDoc && b.doctrine !== opts.targetDoc) {
       if (priSpentBefore === 0) {
         b.doctrine = opts.targetDoc;
         if (Game.combat) { Game.combat.dualAoeTacticalCd = 0; Game.combat.dualAoeZoneTicks = 0; Game.combat.dualAoeZoneDmg = 0; }
@@ -1274,7 +1275,8 @@ export const BuildSynergyCore: any = {
         routeLockWarn = `（主修已定契路线${b.doctrine}，已按当前锁定路线配点；如需切路线请先洗点）`;
       }
     }
-    if (opts.targetSecDoc && (opts.targetSecDoc === 'A' || opts.targetSecDoc === 'B') && b.secDoctrine !== opts.targetSecDoc) {
+    const canSecTargetDoc = opts.targetSecDoc === 'A' || opts.targetSecDoc === 'B' || (opts.targetSecDoc === 'C' && Boolean(getMasteryPluginV2(sl.secondaryMastery)?.secDoctrines?.C));
+    if (opts.targetSecDoc && canSecTargetDoc && b.secDoctrine !== opts.targetSecDoc) {
       if (secSpentBefore === 0) {
         b.secDoctrine = opts.targetSecDoc;
         b.secInhChoiceId = b.secResId = b.secChannelId = null;

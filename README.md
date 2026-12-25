@@ -2,7 +2,7 @@
 
 **永暮（PerpetualDusk）** 是一款基于 **25fps 经典哥特 ARPG 动作帧率与破免穿透数学**、**65/35 非对称双专精构筑**、**有限 FP 零套利装备工坊** 及 **HD-2D / FC 8-Bit / 纯文字哥特三态舞台** 构建的四层解耦跨平台肉鸽挂机 ARPG（TypeScript + Preact + Vite）。
 
-> 当前仓库处于 **V4.5 资产安全与定向重构** Web 候选封版状态（应用版本 `4.5.0`，与 `package.json`、`package-lock.json`、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json` 四处保持一致；战斗快照 Schema `4.0.0`，宿主滚动缓冲 Schema `4`，角色与共享仓库存储库 `PerpetualDuskChronicleDB_v41` / Schema `4.1.0`）。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
+> 当前仓库处于 **V4.6 威胁升级 · 三大新专精 · 405 跨职矩阵与 W11 咒印直铸** Web 正式封版状态（应用版本 `4.6.0`，与 `package.json`、`package-lock.json`、`src/releaseVersion.ts`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 五处保持一致；战斗快照 Schema `4.0.0`，宿主滚动缓冲 Schema `4`，角色与共享仓库存储库 `PerpetualDuskChronicleDB_v41` / Schema `4.1.0`）。项目历史上曾使用开发代号“庇护所编年史”，现正式定名为 **《永暮》**。
 >
 > **Beta 存档边界**：本版全面保障**同版本**读写、跨库原子提交、中断恢复、幂等重试、单活标签页写保护与普通/专家域隔离；不提供旧历史格式（如 `OldSave A～H` 或旧版前缀）自动迁移或双写垫片，无法识别或损坏的数据按只读/拒绝处理，绝不静默当成新档覆盖。
 >
@@ -12,23 +12,23 @@
 
 ## 一、核心特性
 
-- **8 职业 × 18 专精与 65/35 非对称双修**
-  - 主副专精自由组合：56 组有向跨职契印 + 8 组本职精研（共 300 张基础验证配置卡）。
+- **8 职业 × 21 专精与 65/35 非对称双修**
+  - 主副专精自由组合：涵盖死灵 `2C` 厄咒巫仪、圣骑 `5C` 圣歌光环、刺客 `6C` 暗影诡道三大新增专精，共 **384 张有向跨职验证卡 + 21 张本职精研卡（405 张配置卡全矩阵实战验证）**。
   - 五大隔离动作载体（武器 `W` / 法术 `S` / 盾击 `B` / 踢击 `K` / 兽爪 `C`）、25fps 八阶段帧调度、三段转伤与六系独立破免穿透。
-  - 战术 AI（Gambit）驱动三大姿态（速刷 / 均衡 / 稳健）与自定义优先级规则。
-- **V4.1 装备生态、160 圣杯图鉴与零套利工坊**
-  - 90 种确定性三阶底材、86 组阶梯词缀池、160 件圣杯终局目录（88 暗金 + 18 套三件套共 54 部件 + 18 特绿）。
-  - 24 宝石 × 5 宿主部位语义、18 独特刻面宝珠（全身唯一）、24 符文与 36 条孔顶对齐符文之语。
-  - 3×3 圣物匣（3/6/9 格渐进解锁，含六系破免契石、三系职业技能板与小护符）与随从独立四槽装备。
-  - 十项有限 FP 工艺（含零金币无死锁拆解与瓦尔腐化），全资产遵循耗散非套利守恒。
-- **V4.2–V4.5 路点终局、跨库资产安全与体验闭环**
-  - 五幕三难度主线推进 + 20 张路点五波循环、定向特绿软保底与路点特产偏置、宿主材料账本与单一回执跨库原子事务（含在线波次、材料工坊、终局秘境、离线核销与专家常规阵亡原子冻档；详见 [`docs/v4.5/ROADMAP.md`](docs/v4.5/ROADMAP.md) 与 [`docs/v4.5/WRITE-MAP.md`](docs/v4.5/WRITE-MAP.md)）。
+  - 威胁模型支持 `闪避 → 盾牌格挡 → 武器招架` 检定序、四类有界叠层跨波 DoT（剧毒/流血/灼烧/霜噬）、四项重制高危精英词缀（闪电强化/火焰强化 `25F` 延迟余烬环/冰冷强化/传送奇袭）及战术 AI（Gambit）异常净化反制。
+- **V4.6 装备生态、187 圣杯图鉴与 W11 咒印直铸零套利工坊**
+  - **99 种**确定性三阶底材（含咒颅、圣纹圆盾、影牙腕刃）、**109 组**阶梯词缀池（含双向跨组互斥与溢抗归元硬封顶）、**187 件**圣杯终局目录（103 暗金 + 21 套三件套共 63 部件 + 21 特绿）。
+  - 24 宝石 × 5 宿主部位语义、21 独特刻面宝珠（全身唯一）、24 符文与 42 条孔顶对齐符文之语（含【净疫】与【流亡誓约】）。
+  - 3×3 圣物匣（3/6/9 格渐进解锁，含六系破免契石、三系职业技能板与 28 类小护符）与随从独立四槽装备。
+  - 十一项有限 FP 工艺：常规 `W01–W10` + 祭坛 **`W11` 咒印直铸**（消耗渊瘴凝粹/冥河咒印在空位直铸 `T3–T5` 抗 DoT 防御或新专精机制词缀，兼容防误拆锁并遵循耗散非套利守恒）。
+- **V4.2–V4.6 路点终局、跨库资产安全与体验闭环**
+  - 五幕三难度主线推进 + 20 张路点五波循环、路点威胁预警徽标、定向特绿软保底与双专项材料在线/离线严格分流、单一回执跨库原子事务（详见 [`docs/v4.6/V46_BALANCE_REPORT.md`](docs/v4.6/V46_BALANCE_REPORT.md)、[`docs/v4.5/ROADMAP.md`](docs/v4.5/ROADMAP.md) 与 [`docs/v4.5/WRITE-MAP.md`](docs/v4.5/WRITE-MAP.md)）。
 - **三态舞台与完全离线自托管资源**
-  - 支持 **HD-2D WebGL 移轴剧场**、**FC 8-Bit 复古像素**、**纯文字哥特** 三态实时切换。
+  - 支持 **HD-2D WebGL 移轴剧场**、**FC 8-Bit 复古像素**、**纯文字哥特** 三态实时切换（含 HUD 四色叠层 DoT 角标与双渲染管线舞台 `25F` 熔火余烬预警环）。
   - 668 枚双画风原生二进制 WebP 图集（8 大分类，共 3.30 MB）、Web Audio 程序化哥特音效，以及本地编译 CSS 与自托管 WOFF2 字体（零外部 CDN 依赖，单文件构建可离线打开）。
 - **多槽隔离存储与单活标签页安全**
   - 独立存档库 `PerpetualDuskChronicleDB_v41`、双银行 CAS 原子落盘、`PD-CHRONICLE-V41-` 校验存档码（导入严格拒绝旧版 V2/V4 格式，保护既有数据）。
-  - 普通/专家双域隔离、同域共享仓库与 160 圣杯跨角继承，内置单活标签页排他锁、待机视图与安全协商移交。
+  - 普通/专家双域隔离、同域共享仓库与 187 圣杯跨角继承，内置单活标签页排他锁、待机视图与安全协商移交。
 
 ---
 
@@ -72,17 +72,20 @@ npm run check:v4-hygiene
 # L1 快速开发门禁：代码卫生 + TypeScript 类型检查 + 自动选测（<= 5 套）
 npm run verify:fast
 
-# L2 核心确定性门禁：代码卫生 + tsc --noEmit + 全部 V4/V4.1/V4.2/V4.3/V4.4/V4.5 确定性套件（97 套）
+# L2 核心确定性门禁：代码卫生 + tsc --noEmit + 全部 V4..V4.6 确定性套件（104 套）
 npm run verify:core
 
-# L3 完整 Web 发布门禁：双构建（dist/ + dist-singlefile/）+ L2 核心 + 统计经济审计 + 全部真实 Chromium 套件 + 防篡改校验
+# L3 完整 Web 发布门禁：双构建（dist/ + dist-singlefile/）+ L2 核心 + 统计经济/平衡矩阵审计 + 全部真实 Chromium 套件（11 套）+ 防篡改校验
 npm run verify:release
 
-# 单跑 V4.5 资产安全与时钟专项或真实浏览器封版专项
-node scripts/v45/test_v45_03_online_wave_matrix.mjs
-node scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs
-node scripts/v45/test_v45_09_m03_02_ownership_and_clock.mjs
-node scripts/v45/verify_v45_m04_browser_release.mjs
+# 单跑 V4.6 M01~M07 里程碑专项门禁
+node scripts/v46/test_v46_01_threat_dots_affixes_and_legacy18.mjs
+node scripts/v46/test_v46_02_bases_affixes_materials_and_w11_forge.mjs
+node scripts/v46/test_v46_03_three_new_masteries_and_synergy_hooks.mjs
+node scripts/v46/test_v46_04_405_cards_and_12_benchmarks.mjs
+node scripts/v46/test_v46_05_endgame_catalog_and_smart_score.mjs
+node scripts/v46/test_v46_06_ui_telemetry_stage_vfx_and_codex.mjs
+node scripts/v46/test_v46_07_dual_balance_and_wt0_survival.mjs
 
 # 字体与双目标主题加载校验（需本机 Playwright，用法见 docs/FONTS.md）
 npm run test:fonts
@@ -112,19 +115,19 @@ PerpetualDusk/
 │   ├── main.ts                       # 组合根（装配单活写闸、存储适配器、V4/V4.1 会话并启动 UI Shell）
 │   ├── releaseVersion.ts             # 构建期版本号注入（读取 APP_VERSION / package.json#version）
 │   ├── core-sim/                     # 【第一层】纯 TypeScript 零 DOM 仿真内核
-│   │   ├── v4/                       # V4 / V4.1 / V4.2 正式核心引擎
-│   │   │   ├── contracts/            # 统一类型契约、装备/存档信封与职业枚举
+│   │   ├── v4/                       # V4 ~ V4.6 正式核心引擎
+│   │   │   ├── contracts/            # 统一类型契约、装备/存档信封与 21 专精枚举
 │   │   │   ├── foundation/           # 四流确定性 RNG、SHA-256、时间域与软递减工具
-│   │   │   ├── math/                 # 12 步命中/防御/抗性/转伤/异常结算数学
+│   │   │   ├── math/                 # 12 步命中/回避（闪避→格挡→招架）/抗性/转伤/叠层 DoT 结算数学
 │   │   │   ├── compiler/             # 构筑编译器与五载体属性聚合
-│   │   │   ├── masteries/            # 8 职业 × 18 主/副专精、本职精研与 56 契印运行时
+│   │   │   ├── masteries/            # 8 职业 × 21 主/副专精（含 2C/5C/6C）、本职精研与跨职契印运行时
 │   │   │   ├── progression/          # 65/35 成长点池、属性软上限与里程碑
-│   │   │   ├── runtime/              # 25fps 八阶段帧调度、弹道、触发器、战术 AI 与状态机
-│   │   │   ├── itemization/          # 90 底材、86 词缀、160 圣杯、宝石/符语/圣物、十工艺与掉落管线
-│   │   │   ├── economy/              # 经济统计、材料账本与非套利校验
+│   │   │   ├── runtime/              # 25fps 八阶段帧调度、弹道、触发器、熔火余烬延迟环、战术 AI 与状态机
+│   │   │   ├── itemization/          # 99 底材、109 词缀、187 圣杯、42 符语、十一工艺（含 W11 直铸）与掉落管线
+│   │   │   ├── economy/              # 经济统计、双专项材料账本与非套利校验
 │   │   │   ├── hostSession/          # 实时战斗驱动、V4.1 单源桥接、离线核销与路点生态编排
-│   │   │   ├── uiProjection/         # 纯读模型与 UI 投影
-│   │   │   └── validation/           # 300 构筑配置卡与黄金向量验证器
+│   │   │   ├── uiProjection/         # 纯读模型与 UI 投影（含威胁徽标、DoT 叠层遥测与战败归因）
+│   │   │   └── validation/           # 405 构筑配置卡与黄金向量验证器
 │   │   ├── data/                     # 基础策划配表
 │   │   ├── formulas/                 # 动作帧率断点与协同公式
 │   │   ├── items/                    # 行囊筛选与工坊预览辅助
@@ -137,10 +140,10 @@ PerpetualDusk/
 │   │   ├── assets/                   # 双模式贴图加载器（多端加载 .webp URL，单文件内联虚拟模块）
 │   │   ├── webgl/                    # HD-2D GLSL 移轴散景、ACES 色调映射与泛光着色器
 │   │   ├── audio/                    # Web Audio API 程序化哥特音效
-│   │   └── stageBridge.ts            # HD-2D / FC 8-Bit / 纯文字哥特三态渲染器
+│   │   └── stageBridge.ts            # HD-2D / FC 8-Bit / 纯文字哥特三态渲染器（含 25F 熔火余烬环）
 │   └── ui-shell/                     # 【第四层】Preact TSX 组件化界面层
 │       ├── components/               # 15 个独立 TSX 视图与模态组件（篝火选人、行囊、工坊、圣杯、圣典等）
-│       ├── controllers/              # 30 个按职责拆分的交互、渲染、悬停对比、单活锁与路由控制器
+│       ├── controllers/              # 按职责拆分的交互、渲染、悬停对比、单活锁与路由控制器
 │       ├── hooks/useSimSnapshot.ts   # 只读订阅 core-sim 快照 Hook
 │       ├── assets/fonts/             # 自托管精简 WOFF2 字体与清单
 │       └── styles/                   # 哥特/像素主题响应式样式与本地字体声明
@@ -149,19 +152,11 @@ PerpetualDusk/
 │   ├── check_v4_code_hygiene.mjs     # 架构边界、零 DOM、零遗留与反巨型代码块卫生门禁
 │   ├── prepare_fonts.py              # 本地字库子集生成脚本
 │   ├── test_fonts.mjs                # 字体与离线主题校验脚本
-│   ├── v4/                           # V4 P0–P5 自动化测试与发布审计套件
-│   ├── v41/                          # V4.1 M0–M4、单活锁、经济、回归与 E2E 套件
-│   ├── v42/                          # V4.2 路点生态、图集、舞台与定向掉落套件
-│   ├── v43/                          # V4.3 门禁编排器（run_gates_v43.mjs）与词缀/域仓/UI 回归
-│   ├── v44/                          # V4.4 协同、经济精调与交互闭环回归
-│   └── v45/                          # V4.5 存档边界、在线故障矩阵、跨库恢复、写入权/时钟与封版浏览器验收
+│   ├── v4/ ~ v45/                    # V4 ~ V4.5 全量回归、单活锁、经济与真机浏览器验收套件
+│   └── v46/                          # V4.6 M01~M07 威胁、W11 直铸、21 专精、405 卡、双矩阵与 WT0 8,400 次生存门禁
 └── docs/
-    ├── v4/                           # V4 玩法设计、战斗数学与工程架构规格（01–17）
-    ├── v4.1/                         # V4.1 装备、工坊、单活锁与发布收口路线图（00–08）
-    ├── v4.2/                         # V4.2 路点生态、终局刷宝与在线闭环验收规格（00–07）
-    ├── v4.3/                         # V4.3 演进与发布审计记录
-    ├── v4.4/                         # V4.4 构筑优化、UI 审查与平衡报告
-    ├── v4.5/                         # V4.5 架构评估、写入所有权图与分阶段验收路线图
+    ├── v4/ ~ v4.5/                   # V4 ~ V4.5 架构设计、装备生态与资产安全路线图
+    ├── v4.6/V46_BALANCE_REPORT.md    # V4.6 正式封版四主表数值与生存审计报告
     ├── DEPLOYMENT_AND_RELEASE.md     # 启动、试玩分享与部署指南
     ├── FONTS.md                      # 本地自托管字体构建与验收说明
     └── FORMULAS_AND_ALGORITHMS.md    # 战斗公式与核心算法参考
@@ -176,6 +171,7 @@ PerpetualDusk/
   - V4/V4.1 源码单文件 `<= 600` 行且 `<= 24 KB`，单函数 `<= 90` 行，分支 `<= 20`，嵌套 `<= 4` 层；测试脚本 `<= 500` 行。
   - V4.1 存储模块严格隔离命名空间，不引用旧版 V2/V3/V4 数据库或旧存档前缀。
 - **核心文档导航**：
+  - [V4.6 封版数值平衡与生存分化审计报告](docs/v4.6/V46_BALANCE_REPORT.md)
   - [V4 设计与技术规格总览](docs/v4/README.md)
   - [V4.1 装备、工坊与单活锁规格总览](docs/v4.1/README.md)
   - [V4.2 路点生态与终局刷宝规格总览](docs/v4.2/README.md)

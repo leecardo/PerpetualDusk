@@ -127,6 +127,15 @@ export const V41_BASE_EXACT_ICON_MAP: Readonly<Record<string, string>> = Object.
   v41_base_30_ring_norm: 'eq_ring',
   v41_base_30_ring_exc: 'eq_obsidian_ring',
   v41_base_30_ring_eli: 'eq_unique_band',
+  v41_base_31_hex_skull_norm: 'eq_bone_shield',
+  v41_base_31_hex_skull_exc: 'eq_bone_grim_shield',
+  v41_base_31_hex_skull_eli: 'eq_horadric_prism',
+  v41_base_32_herald_shield_norm: 'eq_round_shield',
+  v41_base_32_herald_shield_exc: 'eq_royal_shield',
+  v41_base_32_herald_shield_eli: 'eq_zakarum_shield',
+  v41_base_33_shadow_claw_norm: 'eq_wrist_blade',
+  v41_base_33_shadow_claw_exc: 'eq_greater_talons',
+  v41_base_33_shadow_claw_eli: 'eq_phoenix_talon',
 });
 
 export const V41_RELIC_ICON_MAP: Readonly<Record<string, string>> = Object.freeze({
@@ -161,6 +170,8 @@ export const V41_CURRENCY_ICON_MAP: Readonly<Record<string, string>> = Object.fr
   arcaneDust: 'cur_arcane_dust',
   forgeShards: 'cur_forge_shards',
   worldstoneEmbers: 'cur_worldstone_ember',
+  miasmaEssence: 'gem_emerald_g4',
+  stygianSigil: 'eq_anni_soulstone',
 });
 
 export function isV41PixelIconMode(): boolean {
@@ -237,7 +248,7 @@ export function getV41RelicIconUri(relicDefId: string, isSunder = false, size = 
   return getV41SpriteIconUriByKey(resolveV41RelicIconKey(relicDefId, isSunder, size));
 }
 
-export function getV41CurrencyIconUri(currencyKey: 'gold' | 'arcaneDust' | 'forgeShards' | 'worldstoneEmbers'): string {
+export function getV41CurrencyIconUri(currencyKey: 'gold' | 'arcaneDust' | 'forgeShards' | 'worldstoneEmbers' | 'miasmaEssence' | 'stygianSigil'): string {
   return getV41SpriteIconUriByKey(V41_CURRENCY_ICON_MAP[currencyKey] || 'cur_gold_coins');
 }
 

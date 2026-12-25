@@ -1,8 +1,9 @@
 /**
- * PerpetualDusk V4.1 · Pure Zero-DOM 18-Mastery Branch (L/R) Visual, Skill-Morph & Combat-Feel Registry
+ * PerpetualDusk V4.1 / V4.6 · Pure Zero-DOM 21-Mastery Branch (L/R) Visual, Skill-Morph & Combat-Feel Registry
  */
 
 import { V4_POINT_BUDGET } from '../contracts/index.js';
+import { TRI_MASTERY_BRANCH_PROFILES_V46 } from './triMasteryBranchesV46.js';
 
 export interface BranchCombatFeelV4 {
   readonly frameDelta: number;
@@ -38,6 +39,8 @@ const HOST_KEY_TO_NUM: Readonly<Record<string, string>> = {
   valkyrie_ranger: '7',
   primal_druid: '8',
 };
+
+const CLASSES_WITH_ROUTE_C_V46 = new Set(['2', '4', '5', '6', '8']);
 
 export const MASTERY_BRANCH_PROFILES_V4: Readonly<Record<string, DualBranchPairV4>> = Object.freeze({
   '1A': {
@@ -292,12 +295,13 @@ export const MASTERY_BRANCH_PROFILES_V4: Readonly<Record<string, DualBranchPairV
       combatFeel: { frameDelta: 0, damageMult: 1.22, extraTargets: 0, drBonusPct: 10, leechBonusPct: 2, formLabelZh: '万兽共生统御者' },
     },
   },
+  ...TRI_MASTERY_BRANCH_PROFILES_V46,
 });
 
 export function resolveMasteryCodeForHostSlotV4(sl: any): string {
   const num = HOST_KEY_TO_NUM[String(sl?.primaryMastery || 'storm_sorcery')] ?? '1';
   const rawDoc = String(sl?.charBuild?.doctrine || sl?.build?.doctrine || sl?.charBuildV2?.priDoctrine || 'A').toUpperCase();
-  const supportsC = num === '4' || num === '8';
+  const supportsC = CLASSES_WITH_ROUTE_C_V46.has(num);
   const doc = rawDoc === 'C' && supportsC ? 'C' : rawDoc === 'B' ? 'B' : 'A';
   return `${num}${doc}`;
 }

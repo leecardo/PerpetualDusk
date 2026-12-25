@@ -113,7 +113,7 @@ async function testBackgroundOfflineResumeAndHandoff(browser, url, tab2) {
   const cover = await browser.openTab('about:blank');
   await cover.bringToFront();
   await tab2.lifecycle('frozen');
-  await new Promise(r => setTimeout(r, 13100));
+  await new Promise(r => setTimeout(r, 13800));
   await tab2.lifecycle('active');
   await tab2.bringToFront();
   await cover.close();

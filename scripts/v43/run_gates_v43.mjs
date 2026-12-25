@@ -18,6 +18,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveLoopbackPageHost } from '../v41/cdp_browser_harness.mjs';
 import { getSafeGitHead, getSafeWorkingTreeDirty, reportPath, resolvePackageVersionMeta } from '../v41/release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -128,6 +129,7 @@ function discoverDeterministicSuites() {
     ...discoverSuitesByPrefix('scripts/v43', /^test_v43_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v44', /^test_v44_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v45', /^test_v45_.*\.mjs$/),
+    ...discoverSuitesByPrefix('scripts/v46', /^test_v46_.*\.mjs$/),
   ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
@@ -166,12 +168,12 @@ function resolveFastSuites(shard) {
   const dynamicSuites = discoverDeterministicSuites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    const prefix = new RegExp(`^test_v4[345]_${shard}_`);
+    const prefix = new RegExp(`^test_v4[3456]_${shard}_`);
     for (const s of dynamicSuites) if (prefix.test(path.basename(s))) set.add(s);
     return [...set];
   }
-  const latestV45 = dynamicSuites.filter((s) => s.startsWith('scripts/v45/')).at(-1);
-  if (latestV45) set.add(latestV45);
+  const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/')).at(-1);
+  if (latestV46) set.add(latestV46);
   let changed = [];
   try {
     const out = execSync('git diff --name-only HEAD', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -324,7 +326,7 @@ export function startSharedReadOnlyDistServer(distDir) {
     srv.listen(0, '127.0.0.1', () => {
       const addr = srv.address();
       resolve({
-        origin: `http://127.0.0.1:${addr.port}`,
+        origin: `http://${resolveLoopbackPageHost()}:${addr.port}`,
         close: () => new Promise((r) => { srv.closeAllConnections?.(); srv.close(() => r()); }),
       });
     });
@@ -348,7 +350,7 @@ async function executeReleasePipeline(opts, workers) {
 
   console.log(`[Stage B] Running deterministic suites across ${workers} worker(s)...`);
   const coreSuites = resolveCoreSuites();
-  const stageB = await runCorePool(coreSuites, workers);
+  const stageB = await runCorePool(coreSuites, workers, opts.writeReports ? {} : { PD_NO_TRACKED_REPORT_WRITE: '1' });
 
   console.log('[Stage C] Running heavy statistical & economy benchmarks...');
   const stageCItems = STATISTICAL_SUITES.map((s) => (
@@ -397,8 +399,8 @@ async function executeReleasePipeline(opts, workers) {
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
   const auditFiles = opts.writeReports
-    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json')]
-    : [reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
+    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.6/V46_RELEASE_AUDIT.json')]
+    : [reportPath('RELEASE_AUDIT.json', ROOT), reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
   for (const outFile of auditFiles) {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
     fs.writeFileSync(outFile, JSON.stringify(auditPayload, null, 2) + '\n', 'utf8');

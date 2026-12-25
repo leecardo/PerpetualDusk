@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Serializable Battle World State & Factory (Supports all 18 Primary Masteries)
+ * PerpetualDusk V4.6 · Serializable Battle World State & Factory (Supports all 21 Primary Masteries)
  */
 
 import type {
@@ -13,7 +13,9 @@ import type {
   Vec6,
 } from '../contracts/index.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
+import type { EnemyStatusRuntimeStateV42 } from '../hostSession/monsterEcologyAndResistV42.js';
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
+import type { CompiledV46LoadoutStats } from '../itemization/loadoutV46StatsHelper.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
@@ -25,6 +27,38 @@ import type { ProjectileBatchTrackerV4, ProjectileEntityV4 } from './projectiles
 import type { TacticsPolicyV4 } from './tacticsEngine.js';
 import { createTriggerBookkeepingV4, type RegisteredTriggerV4, type TriggerRuntimeBookkeepingV4 } from './triggerEngine.js';
 import type { BattlefieldCorpseV4, CompanionEntityV4 } from './unitsAndCorpses.js';
+
+export type HexBrandKindV46 = 'breach' | 'weaken' | 'agony';
+
+export interface HexBrandInstanceV46 {
+  kind: HexBrandKindV46;
+  endFrame: number;
+  charge: number;
+  stripRes: number;
+  atkRed: number;
+  dotVuln: number;
+  elemEnchantMult: number;
+}
+
+export interface ShadowCloneStateV46 {
+  count: number;
+  endFrame: number;
+}
+
+export interface Active6CQSnapshotV46 {
+  readonly rootId: string;
+  readonly dMarks: number;
+  readonly iDual: number;
+  markConsumed: boolean;
+  catalystDoneByTarget: Record<string, boolean>;
+}
+
+export interface LastSegmentDirectHitV46 {
+  readonly rootId: string;
+  readonly segment: number;
+  readonly isCrit: boolean;
+  readonly preMitByElement: Vec6;
+}
 
 export interface SimEnemyEntityV4 {
   hostResistStrip?: number;
@@ -62,6 +96,19 @@ export interface SimEnemyEntityV4 {
   leapSlowEndFrame?: number;
   roarAttackDebuffRatio?: number;
   roarAttackDebuffEndFrame?: number;
+  hexBrandsV46?: HexBrandInstanceV46[];
+  hexNoBlinkUntilFrame?: number;
+  hymnLightFireStripPctV46?: number;
+  hymnLightFireStripEndFrameV46?: number;
+  deathMarkStacks?: number;
+  deathMarkEndFrame?: number;
+  mindVeilConfuseEndFrame?: number;
+  mindVeilInterruptCount?: number;
+  autoHexInhStripPct?: number;
+  autoHexInhAtkRed?: number;
+  autoHexInhEndFrame?: number;
+  autoHexInhThrottleEndFrame?: number;
+  extendedBy2C8CPoisonIds?: string[];
   readonly attackDamage?: number;
   readonly attackIntervalFrames?: number;
   nextAttackFrame?: number;
@@ -92,10 +139,18 @@ export interface SimBattleWorldV4 {
     manaTacticalFloor: number;
     skillManaFloor?: number;
     combatEffects?: CombatEffectsV41;
+    v46Stats?: CompiledV46LoadoutStats;
+    crimsonArteryLastRootIdV46?: string;
+    enemyStatusV46?: EnemyStatusRuntimeStateV42;
+    mercShieldV46?: number;
+    mercShieldExpireFrameV46?: number;
     dodgeReadyFrame?: number;
     gearManaShieldRatio?: number;
     gearBlockChance?: number;
     gearParryChance?: number;
+    permGearManaReservationEfficiency?: number;
+    permGearDodgeChance?: number;
+    permGearWeaponParryChance?: number;
     manaRegenPerSec: number;
     lifeRegenPerSec: number;
     secondaryResource: number;
@@ -115,6 +170,10 @@ export interface SimBattleWorldV4 {
     pending2BQManaRefundRatio?: number;
     chilledUntil?: number;
     slowedUntilFrame?: number;
+    statusActionFrameMult?: number;
+    statusManaRegenMult?: number;
+    chillImmune?: boolean;
+    tempChillImmuneEndFrame?: number;
     parry4AWindowEndFrame?: number;
     parry4AExtendedOnce?: boolean;
     parry4ACanExtendOnce?: boolean;
@@ -130,6 +189,20 @@ export interface SimBattleWorldV4 {
     bastion5BArmorEndFrame?: number;
     pending5BLeftQArmorPierceMult?: number;
     temp5BAllElemResEndFrame?: number;
+    hymnTrinityActiveV46?: boolean;
+    hymnWrathNextPulseFrameV46?: number;
+    hymnBenedictionNextFrameV46?: number;
+    hymnNextQ118MultV46?: boolean;
+    temp5CMaxResEndFrameV46?: number;
+    temp5CInhMaxResEndFrameV46?: number;
+    hymnHeroShieldBonusV46?: number;
+    hymnHeroShieldExpireFrameV46?: number;
+    allyFortitudeAuraV46?: {
+      readonly elemRes: number;
+      readonly lifeRegenPerSec: number;
+      readonly maxResBonus: number;
+      readonly dotMitRatio: number;
+    } | null;
     temp6ADeploySpeedBonusPct?: number;
     temp6ADeploySpeedEndFrame?: number;
     retargeted6ATargetId?: string | null;
@@ -137,6 +210,27 @@ export interface SimBattleWorldV4 {
     poise6BDodgeEndFrame?: number;
     pending6BOrbRetainBonus?: number;
     pending6BKickFinisherMult?: number;
+    shadowClonesV46?: ShadowCloneStateV46 | null;
+    shadowCloneSplashTakenMultV46?: number;
+    fade6CEndFrameV46?: number;
+    temp6CDodgeEndFrameV46?: number;
+    awk6CCritIcdEndFrameV46?: number;
+    active6CQSnapshotV46?: Active6CQSnapshotV46 | null;
+    lastSegmentDirectHitV46?: LastSegmentDirectHitV46 | null;
+    exp2WaveTShortenCountV46?: number;
+    exp2LastRootIdV46?: string | null;
+    exp6PHitCountV46?: number;
+    exp6LastPRootIdV46?: string | null;
+    triCrossStateV46?: Record<string, number>;
+    masteryDotMitigationPct?: number;
+    buffDotMitigationPct?: number;
+    curseResistPct?: number;
+    debuffedEnemyDmgRedRatioV46?: number;
+    burnShieldDrainMult?: number;
+    bleedActionAmpImmune?: boolean;
+    tempParryBonusPctV46?: number;
+    tempParryBonusEndFrameV46?: number;
+    temp4B6CDefenseEndFrameV46?: number;
     pending7AMarkedQCritQuota?: number;
     pending7BTetherActionsQuota?: number;
     pending7BTetherRetentionBonus?: number;
@@ -160,7 +254,7 @@ export interface SimBattleWorldV4 {
     unitDamageMult: number;
     unitLifeMult?: number;
     constructCap: number;
-    pos: { x: number; y: number };
+    pos: { x: 0 | number; y: 0 | number };
     isHardControlled: boolean;
     hardControlEndFrame: number;
     lastFhrScaledControlEndFrame?: number;
@@ -280,6 +374,9 @@ export interface CreateInitialBattleWorldParamsV4 {
   readonly weaponParryChance?: number;
   readonly gearParryChance?: number;
   readonly gearManaShieldRatio?: number;
+  readonly dodgeChance?: number;
+  readonly v46Stats?: CompiledV46LoadoutStats;
+  readonly enemyStatusV46?: EnemyStatusRuntimeStateV42;
   readonly desiredSummonCapUsed?: number;
   readonly desiredPersistentFieldCount?: number;
   readonly manaShieldRatio?: number;
@@ -307,6 +404,12 @@ function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBa
     shieldBlockChance: params.equippedShieldPhys ? 0.35 : 0,
     weaponParryChance: params.weaponParryChance ?? params.gearParryChance ?? 0,
     gearParryChance: params.gearParryChance,
+    permGearWeaponParryChance: params.gearParryChance ?? params.weaponParryChance,
+    permGearDodgeChance: params.dodgeChance,
+    permGearManaReservationEfficiency: params.manaReservationEfficiency,
+    dodgeChance: params.dodgeChance,
+    v46Stats: params.v46Stats,
+    enemyStatusV46: params.enemyStatusV46,
     manaShieldRatio: params.manaShieldRatio ?? params.gearManaShieldRatio ?? 0,
     gearManaShieldRatio: params.gearManaShieldRatio,
     manaTacticalFloor: params.manaTacticalFloor ?? 0,

@@ -19,15 +19,16 @@ export function assertEndgameCatalogAndParity(mod) {
 
   const rep = auditEndgameCatalogAndSameBudgetParityV41();
   assert.equal(rep.ok, true, `Endgame catalog & parity audit failed:\n${rep.errors.join('\n')}`);
-  assert.equal(ALL_72_UNIQUES_V41.length, 88);
-  assert.equal(ALL_18_THREE_PIECE_SETS_V41.length, 18);
-  assert.equal(ALL_54_SET_PIECES_V41.length, 54);
-  assert.equal(ALL_18_MONSTER_INFREQUENTS_V41.length, 18);
-  assert.equal(ALL_144_ENDGAME_CATALOG_ITEMS_V41.length, 160);
+  assert.equal(ALL_72_UNIQUES_V41.length, 103);
+  assert.equal(ALL_18_THREE_PIECE_SETS_V41.length, 21);
+  assert.equal(ALL_54_SET_PIECES_V41.length, 63);
+  assert.equal(ALL_18_MONSTER_INFREQUENTS_V41.length, 21);
+  assert.equal(ALL_144_ENDGAME_CATALOG_ITEMS_V41.length, 187);
   assert.equal(rep.setStrictlyDominatesScatter, false, '3-piece set must never strictly dominate scatter across all 4 metrics');
 
+  const expandedC = new Set(['c2_necromancer', 'c5_paladin', 'c6_assassin']);
   for (const cid of V4_CLASS_IDS) {
-    assert.equal(ALL_72_UNIQUES_V41.filter((u) => u.classId === cid).length, 11);
+    assert.equal(ALL_72_UNIQUES_V41.filter((u) => u.classId === cid).length, expandedC.has(cid) ? 16 : 11);
   }
   for (const mid of V4_CANONICAL_MASTERY_IDS) {
     const s = ALL_18_THREE_PIECE_SETS_V41.find((x) => x.primaryMasteryId === mid);
@@ -210,9 +211,9 @@ export function assertGrailAndBidirectionalCodexQueries(mod) {
   assert.ok(c8B.length >= 4, 'Must find 8B Claw Body C uniques/set/runewords');
   assert.ok(c8B.some((r) => r.entryId === 'v41_uniq_wild_symbiosis'));
 
-  assert.equal(queryCodexEntriesV41({ section: 'runeword', actionBaseKind: 'B' }).length, 5);
+  assert.equal(queryCodexEntriesV41({ section: 'runeword', actionBaseKind: 'B' }).length, 7);
   assert.equal(queryCodexEntriesV41({ section: 'runeword', actionBaseKind: 'K' }).length, 4);
-  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 98);
+  assert.equal(mod.EXPECTED_AFFIX_FAMILY_COUNT, 109);
   assert.equal(queryCodexEntriesV41({ section: 'affix' }).length, mod.EXPECTED_AFFIX_FAMILY_COUNT);
   assert.equal(queryCodexEntriesV41({ section: 'relic', keyword: '破免' }).length, 6);
 
@@ -224,7 +225,7 @@ export function assertGrailAndBidirectionalCodexQueries(mod) {
   const grailExpert = computeGrailProgressSummaryV41({
     domain: 'expert', discoveredCatalogIds: [], discoveredNaturalT0Count: 0,
   });
-  assert.equal(grailNormal.totalCatalogCount, 160);
+  assert.equal(grailNormal.totalCatalogCount, 187);
   assert.equal(grailNormal.discoveredCount, 3);
   assert.equal(grailNormal.uniqueDiscovered, 1);
   assert.equal(grailNormal.setPieceDiscovered, 1);

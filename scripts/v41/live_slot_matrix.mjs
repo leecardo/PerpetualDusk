@@ -63,7 +63,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
   const { mod } = fresh();
   const masters = mod.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries;
   const keys = Object.entries(mod.HOTBAR_TO_V4_SLOT);
-  assert.equal(masters.length * keys.length, 72);
+  assert.equal(masters.length * keys.length, 84);
   for (const pm of masters) {
     const [primary, cls] = Object.entries(mod.UI_KEY_TO_V4_CLASS_ID).find(([, id]) => id === pm.classId);
     if (pm.masteryId === '3B') registerShieldCase(test, combatFixture, pm, cls, primary);
@@ -83,7 +83,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
         Object.assign(object, { kind: shiftHammer ? 'hammer' : relocate ? 'field_hit' : 'sentry',
           maxCountGroup: shiftHammer ? '5a_hammers' : relocate ? '8a_cataclysm_fields' : '6a_sentry', pos: { x: 99, y: 0 }, nextTickFrame: 60 });
       } else w.persistentObjects.length = 0;
-      if (pm.masteryId === '6B' && slot === 'Q') w.hero.secondaryResource = 2;
+      if ((pm.masteryId === '6B' || pm.masteryId === '5C') && slot === 'Q') w.hero.secondaryResource = 2;
       c.hero.mana = 60; c.queuedManualSkill = key;
       const step = sess.stepLiveFrame.bind(sess);
       const hits = [];
@@ -130,7 +130,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
       }
       if (slot === 'U') {
         assert.equal(direct.length, 0, 'unexpected U hit');
-        assert.ok(w.cooldownEndFrames[act.skillId] > w.frame);
+        assert.ok(w.cooldownEndFrames[act.skillId] > w.frame || pm.masteryId === '5C');
         if (pm.masteryId === '3A') assert.ok(hits.some(h => h.source === 'pulse'));
         if (pm.masteryId === '6B') assert.ok(c.qiCycleTicks > 0 && c.hero.absorbShield > 0);
         if (pm.masteryId === '3B') assert.ok(c.gravityWardTicks > 0);

@@ -18,6 +18,7 @@ import {
   type Vec6,
 } from '../contracts/index.js';
 import { readCombatEffectsV41, type CombatEffectsV41 } from './combatEffectsV41.js';
+import { absorbV46PayloadIntoAccum, createEmptyV46Accum, finalizeV46LoadoutStats, type CompiledV46LoadoutStats, type MutableV46Accum } from './loadoutV46StatsHelper.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
@@ -106,6 +107,7 @@ export interface CompiledLoadoutSnapshotV41 {
   readonly activeSetCounts: Readonly<Record<string, number>>;
   readonly equipmentTriggers: readonly RegisteredTriggerV4[];
   readonly overflowTelemetry: LoadoutOverflowTelemetryV43;
+  readonly v46Stats: CompiledV46LoadoutStats;
   readonly sourceBreakdown: readonly string[];
 }
 
@@ -124,6 +126,7 @@ interface GlobalAccumV41 {
   stage2Conversions: ConversionEdgeSpecV4[]; sourcePen: Vec6;
   sunderSet: Set<ElementV4>; selfBurn: boolean;
   setPiecesBySet: Map<string, Set<string>>;
+  v46: MutableV46Accum;
   triggers: RegisteredTriggerV4[]; breakdown: string[];
 }
 
@@ -139,7 +142,7 @@ function createEmptyGlobalAccum(): GlobalAccumV41 {
     physDr: 0, physVuln: 0, dodge: 0, parry: 0, fcr: 0, msRatio: 0, resvEff: 0,
     cmdPerm: 0, constructCapBonus: 0, deploySpeed: 0, allSkills: 0, inhSoft: 0,
     classSkills: {}, slotSoft: {}, stage2Conversions: [], sourcePen: ZERO6_V43,
-    sunderSet: new Set(), selfBurn: false, setPiecesBySet: new Map(), triggers: [], breakdown: [],
+    sunderSet: new Set(), selfBurn: false, setPiecesBySet: new Map(), v46: createEmptyV46Accum(), triggers: [], breakdown: [],
   };
 }
 
@@ -151,6 +154,7 @@ function absorbOnePayload(
   triggerKeyPrefix?: string,
 ): void {
   readCombatEffectsV41(p, acc.combatEffects);
+  absorbV46PayloadIntoAccum(acc.v46, p);
   acc.spellAddedFlat = addVec6V43(acc.spellAddedFlat, p.spellAddedFlat);
   acc.globalIncByElement = addVec6V43(acc.globalIncByElement, p.globalIncByElement);
   acc.globalIas += p.globalIasPct ?? 0;
@@ -244,6 +248,13 @@ function collectActiveGlobalAccum(params: {
     if (!mItem) continue;
     for (const entry of collectItemPayloadsV43(mItem, params.catalog)) {
       if (entry.payload.allyAuraAuthorized) absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30);
+      else if (entry.payload.allyDefenseAuraAuthorized) {
+        absorbOnePayload(acc, `mercDefAura:${mSlot}:${entry.sourceTag}`, {
+          flatArmor: entry.payload.flatArmor, resistances: entry.payload.resistances,
+          maxResBonus: entry.payload.maxResBonus, physDrPct: entry.payload.physDrPct,
+          allyDefenseAuraAuthorized: true,
+        }, 30);
+      }
     }
   }
   return acc;
@@ -292,6 +303,7 @@ export function compileLoadoutToBattleWorldV4(params: {
   const activeSetCounts: Record<string, number> = {};
   for (const [sid, pSet] of acc.setPiecesBySet.entries()) activeSetCounts[sid] = pSet.size;
   const sunderElements = Array.from(acc.sunderSet);
+  const v46Stats = finalizeV46LoadoutStats({ acc: acc.v46, rawRes: acc.rawRes, diffPen, maxResCaps });
 
   return Object.freeze({
     heroWear, mercWear, combatEffects: acc.combatEffects,
@@ -305,7 +317,7 @@ export function compileLoadoutToBattleWorldV4(params: {
     summonDamageInc: Math.max(0, acc.summonDamageInc), summonIasPct: Math.max(0, acc.summonIasPct),
     summonLifeInc: Math.max(0, acc.summonLifeInc), clawBodyScale: acc.clawBodyScale, clawBodyFlat: acc.clawBodyFlat,
     maxLife: derivedPools.maxLife, maxMana, nakedBaseMana: derivedPools.baseMana,
-    manaRegenPerSec, lifeRegenPerSec: acc.lifeRegen, liveArmor: acc.flatArmor,
+    manaRegenPerSec, lifeRegenPerSec: Number((acc.lifeRegen + v46Stats.overcapRegenApplied).toFixed(2)), liveArmor: acc.flatArmor,
     uncappedResistances: acc.rawRes, effectiveResistances, maxResCaps,
     physDrPct: Math.min(0.50, Math.max(0, acc.physDr)), physVuln: Math.max(0, acc.physVuln),
     dodgeChance: Math.min(0.60, Math.max(0, acc.dodge)), weaponParryChance: Math.min(0.50, Math.max(0, acc.parry)),
@@ -316,7 +328,7 @@ export function compileLoadoutToBattleWorldV4(params: {
     softSkills: { allSkills: acc.allSkills, classSkills: acc.classSkills, primarySlotSoft: acc.slotSoft, inheritanceSpecificSoft: acc.inhSoft },
     stage2Conversions: acc.stage2Conversions, sourcePenetration: acc.sourcePen,
     sunderElements, sunderAuthorizedMask: buildSunderAuthorizedMaskV41(sunderElements),
-    selfBurnGranted: acc.selfBurn, activeSetCounts, equipmentTriggers: acc.triggers,
+    selfBurnGranted: acc.selfBurn, activeSetCounts, equipmentTriggers: acc.triggers, v46Stats,
     overflowTelemetry: evaluateLoadoutOverflowTelemetryV43({
       stage2Conversions: acc.stage2Conversions, physDr: acc.physDr, dodge: acc.dodge, parry: acc.parry,
       msRatio: acc.msRatio, resvEff: acc.resvEff, globalCritChance: acc.globalCritChance, maxResBonus: acc.maxResBonus, build,

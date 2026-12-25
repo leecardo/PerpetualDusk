@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.1`) · Secondary Resonance (r: 1..15) & Single-Hop / Stage-3 Transmutation (t: 1..15)
- * Strictly reads hard points for r & t (zero soft-skill inflation) and calibrated X_perm for transmutations.
- * Differentiates all 78 resonance choices (18 × 3 dual-class + 8 × 3 class expertise) with zero unselected free-ride fallback.
+ * PerpetualDusk V4.6 (`v4.6.0` · M03) · Secondary Resonance (r: 1..15) & Single-Hop / Stage-3 Transmutation (t: 1..15)
+ * Strictly reads hard points for r & t (zero soft-skill inflation) and calibrated X_perm (`perm_reserve_invest`, `perm_evasion_invest`)
+ * for transmutations. Differentiates all 87 resonance choices (21 × 3 dual-class + 8 × 3 class expertise).
  */
 
 import { expandStage3ChannelEdgesV43, type CharacterBuildSpecV4, type ConversionEdgeSpecV4 } from '../../contracts/index.js';
@@ -13,12 +13,34 @@ import {
 } from '../../progression/attributesAndCommand.js';
 import { evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
-import { applyDualCasterPermStatFallbacksV43 } from './casterSecondaryEnhancementsV43.js';
 import {
   EMPTY_EVALUATED_RESONANCE_V44,
   evaluateDifferentiatedResonanceV44,
   type EvaluatedResonanceProfileV44,
 } from './resonanceProfilesV44.js';
+
+export const CASTER_PRIMARY_MASTERIES_V43: ReadonlySet<string> = new Set([
+  '1A', '1B', '2A', '2B', '2C', '3A', '3B', '5A', '5C', '6A', '8A', '8C',
+]);
+
+export function applyDualCasterPermStatFallbacksV43(
+  build: CharacterBuildSpecV4,
+  baseSnap: Record<string, number>,
+): Record<string, number> {
+  if (build.secondary.kind !== 'dual_class' || !CASTER_PRIMARY_MASTERIES_V43.has(build.primaryMasteryId)) {
+    return baseSnap;
+  }
+  const eneFallback = Math.round((baseSnap.perm_ene ?? 10) * 0.78);
+  const fcr = baseSnap.perm_fcr ?? 0;
+  return {
+    ...baseSnap,
+    perm_str: Math.max(baseSnap.perm_str ?? 10, eneFallback),
+    perm_dex: Math.max(baseSnap.perm_dex ?? 10, eneFallback),
+    perm_ias: Math.max(baseSnap.perm_ias ?? 0, Math.round(fcr * 0.75)),
+    perm_weapon_mass: Math.max(baseSnap.perm_weapon_mass ?? 20, Math.round(45 + build.level * 1.35 + fcr * 0.65)),
+    perm_pierce_count: Math.max(baseSnap.perm_pierce_count ?? 1, Math.min(6, Math.max(1, Math.floor(build.primaryPoints.Q / 6)))),
+  };
+}
 
 export interface EvaluatedSecondaryPassiveBonusesV4 extends EvaluatedResonanceProfileV44 {
   readonly activeResonanceId: string | null;
@@ -35,6 +57,11 @@ export interface EvaluatedSecondaryPassiveBonusesV4 extends EvaluatedResonancePr
   readonly chargeRetainBonus: number;
   readonly limitedChainBonus: number;
   readonly fieldPeriodSpeedBonus: number;
+  readonly transmutedAllElemPenPct: number;
+  readonly transmutedDotMitBonus: number;
+  readonly transmutedFourElemRes: number;
+  readonly transmutedHolyFlatEach: number;
+  readonly transmutedPoisonBleedMagPct: number;
   readonly stage3ConversionEdges: readonly ConversionEdgeSpecV4[];
 }
 
@@ -44,6 +71,9 @@ export interface PermTransmuteContextV43 {
   readonly deploySpeed?: number;
   readonly weaponMass?: number;
   readonly permGear?: Partial<FourAttributesV4>;
+  readonly permGearManaReservationEfficiency?: number;
+  readonly permGearDodgeChance?: number;
+  readonly permGearWeaponParryChance?: number;
 }
 
 export function resonanceContinuousScaleV4(hardResonancePoints: number): number {
@@ -73,12 +103,23 @@ export function buildPermStatSnapshotV43(
   const weaponMassPerm = Math.max(20, rawMass);
   const isNonSummonExpCmd =
     build.secondary.kind === 'class_expertise' &&
-    (build.primaryMasteryId === '2B' || build.primaryMasteryId === '8A' || build.primaryMasteryId === '8B');
+    (build.primaryMasteryId === '2B' || build.primaryMasteryId === '2C' || build.primaryMasteryId === '8A' || build.primaryMasteryId === '8B');
   const expCmdFallback = isNonSummonExpCmd ? Math.min(260, Math.round(derived.perm.ene * 0.52 + derived.perm.str * 0.32)) : 0;
   const pierceFloor = build.primaryPoints.P + build.primaryPoints.Q >= 6 ? 2 : 1;
   const auraInvest = Math.min(
     145,
     build.primaryPoints.U * 5 + (build.primaryPoints.P + build.primaryPoints.Q >= 10 ? 35 : 0) + Math.floor(build.level * 0.25),
+  );
+  const permReserveInvest = Math.min(
+    180,
+    auraInvest + Math.round(Math.max(0, permSpeeds?.permGearManaReservationEfficiency ?? 0) * 250),
+  );
+  const permEvasionInvest = Math.min(
+    160,
+    Math.round(
+      (Math.max(0, permSpeeds?.permGearDodgeChance ?? 0) + Math.max(0, permSpeeds?.permGearWeaponParryChance ?? 0)) * 200 +
+      derived.perm.dex * 0.22,
+    ),
   );
   return applyDualCasterPermStatFallbacksV43(build, {
     perm_str: derived.perm.str,
@@ -94,6 +135,8 @@ export function buildPermStatSnapshotV43(
     perm_deploy_speed: deployDualSource,
     perm_pierce_count: Math.min(6, Math.max(pierceFloor, Math.floor(build.primaryPoints.P / 5))),
     perm_aura_invest: auraInvest,
+    perm_reserve_invest: permReserveInvest,
+    perm_evasion_invest: permEvasionInvest,
     perm_weapon_mass: weaponMassPerm,
     perm_regen_invest: Math.round(derived.totalManaRegenPerSec * 2 + derived.perm.vit * 0.25),
   });
@@ -115,6 +158,11 @@ export const EMPTY_SECONDARY_PASSIVES_V4: EvaluatedSecondaryPassiveBonusesV4 = O
   chargeRetainBonus: 0,
   limitedChainBonus: 0,
   fieldPeriodSpeedBonus: 0,
+  transmutedAllElemPenPct: 0,
+  transmutedDotMitBonus: 0,
+  transmutedFourElemRes: 0,
+  transmutedHolyFlatEach: 0,
+  transmutedPoisonBleedMagPct: 0,
   stage3ConversionEdges: [],
 });
 
@@ -123,6 +171,10 @@ function routeTransmutedScalarsV44(build: CharacterBuildSpecV4, out: Readonly<Re
   let heroActionSum = 0;
   const isSummonHost = build.primaryMasteryId === '2A' || build.primaryMasteryId === '8C';
   for (const [k, v] of Object.entries(out)) {
+    if (k === 'flat_holy_elem') {
+      flatSum += v;
+      continue;
+    }
     if (!k.startsWith('flat_') && !k.endsWith('_quality') && k !== 'thorns_base') continue;
     flatSum += v;
     if (k === 'thorns_base' || k === 'post_pay_shield_quality') continue;
@@ -193,6 +245,11 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
   const dag = evaluateSingleHopTransmutationsV4(attrReqs, permMap);
   const out = dag.continuousOutputs;
   const { flatSum, heroActionSum } = routeTransmutedScalarsV44(build, out);
+  const hexPenY = out.hex_pen_quality ?? 0;
+  const dotPresY = out.dot_pressure_mitigation ?? 0;
+  const holyFlatY = out.flat_holy_elem ?? 0;
+  const fadeMitY = out.fade_dot_and_phys_mit ?? 0;
+  const dualQualY = out.dual_ailment_quality ?? 0;
 
   return {
     ...resProf,
@@ -206,10 +263,15 @@ export function evaluateSecondaryResonanceAndTransmuteV4(
     transmutedProcChanceBonus: (out.proc_chance_elem ?? 0) + (out.proc_chance_construct ?? 0) + resProf.resonanceProcChancePct,
     transmutedCooldownRecovery: Math.min(0.20, (out.cd_recovery ?? 0) / 100),
     unitLifeSurvivalBonus: (out.unit_life_survive ?? 0) + resProf.resonanceUnitLifeBonusPct,
-    pressureMitigationBonus: Math.min(0.22, (out.pressure_mitigation ?? 0) / 100 + resProf.resonancePhysDrBonus),
+    pressureMitigationBonus: Math.min(0.22, (out.pressure_mitigation ?? 0) / 100) + (fadeMitY * 0.5) / 100 + resProf.resonancePhysDrBonus,
     chargeRetainBonus: Math.min(0.20, (out.charge_retain_rate ?? 0) / 100 + resProf.resonanceChargeRetainBonus),
     limitedChainBonus: Math.min(2, (dag.discreteOutputs.limited_chain_bonus ?? 0) + resProf.resonanceChainBonus),
     fieldPeriodSpeedBonus: Math.min(0.25, (out.field_period_speed ?? 0) / 100 + resProf.resonanceFieldPeriodBonus),
+    transmutedAllElemPenPct: hexPenY > 0 ? Math.min(12, Math.round((hexPenY * resProf.resonanceHexPenMult) / 10)) : 0,
+    transmutedDotMitBonus: Math.min(0.22, dotPresY / 100) + fadeMitY / 100,
+    transmutedFourElemRes: dotPresY > 0 ? Math.min(16, Math.round(0.8 * dotPresY)) : 0,
+    transmutedHolyFlatEach: holyFlatY > 0 ? holyFlatY * 0.5 : 0,
+    transmutedPoisonBleedMagPct: dualQualY > 0 ? 0.2 * dualQualY : 0,
     stage3ConversionEdges,
   };
 }

@@ -4,9 +4,12 @@
  */
 
 import type {
+  BaseKindV4,
   EquipmentStatPayloadV41,
   ItemBaseCategoryV41,
+  ItemBaseDefinitionV41,
   RuneIdV41,
+  SocketHostContextV41,
 } from '../contracts/index.js';
 import { ALL_90_ITEM_BASES_V41 } from './basesArmorJewelryV41.js';
 import { getFormalRuneByIdV41 } from './runesV41.js';
@@ -84,7 +87,7 @@ export function quantizeRunewordRollV41(sample01: number, rw: RunewordDefinition
   return Math.round(raw * f) / f;
 }
 
-export const ALL_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.freeze([
+const BASE_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.freeze([
   // === Group A: Melee 1H/2H Weapons W (7 runewords) ===
   mkRw('v41_rw_a1_oath_edge', '誓约锋芒', 'A_melee_W', CATS_MELEE_ALL, ['R01', 'R05'], 0.32, 0.45, 4,
     (v) => ({ localEd: v, localIasPct: 12, lifeRegenPerSec: 4 })),
@@ -183,6 +186,57 @@ export const ALL_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.fre
     (v) => ({ grantedSelfBurn: true, flatMaxLife: v, maxResBonus: [0, 4, 0, 0, 0, 0], allPrimarySkills: 2 })),
 ]);
 
+export const V46_RUNEWORDS_6: readonly RunewordDefinitionV41[] = Object.freeze([
+  mkRw('v46_rw_plague_ward', '净疫', 'D_caster_S', ['wand', 'staff', 'claw'], ['R15', 'R18', 'R20'], 1, 2, 0,
+    (v) => ({ allPrimarySkills: v, sourcePenetration: [0, 0, 0, 0, 12, 0] as const, onHitAutoCleanseDotChance: 0.20 })),
+  mkRw('v46_rw_sanctuary_aegis', '净域圣盾', 'E_shield_B', CATS_SHIELD_ALL, ['R14', 'R17', 'R19'], 30, 40, 0,
+    (v) => ({ resistances: [0, v, v, v, v, v] as const, dotMitigationPct: 15, splashAndGrazeStatusMult: 0.50 })),
+  mkRw('v46_rw_exile_vow', '圣誓壁垒', 'E_shield_B', ['round_shield'], ['R16', 'R20', 'R21', 'R22'], 220, 300, 0,
+    (v) => ({ flatArmor: v, maxResBonus: [0, 4, 4, 0, 0, 0] as const, onBlockHealFlat: 40, allyDefenseAuraAuthorized: true })),
+  mkRw('v46_rw_shadow_chaos', '暮影混沌', 'A_melee_W', ['claw'], ['R14', 'R22', 'R17'], 0.80, 1.05, 4,
+    (v) => ({ localEd: v, localFlat: [0, 0, 0, 0, 0, 45] as const, shadowCloneDamageInc: 0.20, weaponParryChance: 0.10 })),
+  mkRw('v46_rw_hymn_flicker', '摇曳圣焰', 'G_armor_crown_C', ['heavy_helm', 'spirit_crown'], ['R07', 'R16', 'R21'], 25, 35, 0,
+    (v) => ({ resistances: [0, v, 0, 0, 0, 0] as const, maxResBonus: [0, 3, 0, 0, 0, 0] as const, burnDurationRedPct: 25, manaReservationEfficiency: 0.10 })),
+  mkRw('v46_rw_malediction_chains', '宿命锁链', 'G_armor_crown_C', ['body_armor'], ['R11', 'R17', 'R20', 'R24'], 25, 35, 0,
+    (v) => ({ allPrimarySkills: 2, resistances: [0, v, v, v, v, v] as const, hexBossEffectivenessBonus: 0.18, physDrPct: 0.06 })),
+]);
+export const ALL_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.freeze([
+  ...BASE_36_RUNEWORDS_V41,
+  ...V46_RUNEWORDS_6,
+]);
+export const ALL_42_RUNEWORDS_V46 = ALL_36_RUNEWORDS_V41;
+
+export function resolveRunewordHostContextsV46(
+  rw: Pick<RunewordDefinitionV41, 'allowedCategories' | 'sequence'>,
+  bases: readonly ItemBaseDefinitionV41[] = ALL_90_ITEM_BASES_V41,
+): readonly SocketHostContextV41[] {
+  const out: SocketHostContextV41[] = [];
+  for (const cat of rw.allowedCategories) {
+    for (const b of bases) {
+      if (b.category === cat && b.maxSockets >= rw.sequence.length && !out.includes(b.socketHostContext)) {
+        out.push(b.socketHostContext);
+      }
+    }
+  }
+  return Object.freeze(out);
+}
+
+export function resolveRunewordActionBaseKindsV46(
+  rw: Pick<RunewordDefinitionV41, 'group' | 'allowedCategories' | 'sequence'>,
+  bases: readonly ItemBaseDefinitionV41[] = ALL_90_ITEM_BASES_V41,
+): readonly (BaseKindV4 | 'armor')[] {
+  const out: (BaseKindV4 | 'armor')[] = [];
+  if (rw.group.endsWith('_C')) out.push('C');
+  for (const cat of rw.allowedCategories) {
+    for (const b of bases) {
+      if (b.category === cat && b.maxSockets >= rw.sequence.length && !out.includes(b.actionBaseKind)) {
+        out.push(b.actionBaseKind);
+      }
+    }
+  }
+  return out.length > 0 ? Object.freeze(out) : Object.freeze(['W']);
+}
+
 export function matchRunewordV41(
   category: ItemBaseCategoryV41,
   runeSequence: readonly RuneIdV41[],
@@ -206,8 +260,8 @@ export function auditRunewordsMatrixV41(): {
   readonly errors: readonly string[];
 } {
   const errors: string[] = [];
-  if (ALL_36_RUNEWORDS_V41.length !== 36) {
-    errors.push(`Expected 36 runewords, got ${ALL_36_RUNEWORDS_V41.length}`);
+  if (ALL_36_RUNEWORDS_V41.length !== 42) {
+    errors.push(`Expected 42 runewords, got ${ALL_36_RUNEWORDS_V41.length}`);
   }
   const rwIds = new Set<string>();
   const catSeqPairs = new Set<string>();

@@ -46,7 +46,9 @@ export type PermanentInputStatV4 =
   | 'perm_pierce_count'
   | 'perm_aura_invest'
   | 'perm_weapon_mass'
-  | 'perm_regen_invest';
+  | 'perm_regen_invest'
+  | 'perm_reserve_invest'
+  | 'perm_evasion_invest';
 
 export type TransmutedOutputStatV4 =
   | 'flat_atk_light'
@@ -75,7 +77,12 @@ export type TransmutedOutputStatV4 =
   | 'split_child_quality'
   | 'field_period_speed'
   | 'disaster_quality'
-  | 'pack_assist_quality';
+  | 'pack_assist_quality'
+  | 'hex_pen_quality'
+  | 'dot_pressure_mitigation'
+  | 'flat_holy_elem'
+  | 'fade_dot_and_phys_mit'
+  | 'dual_ailment_quality';
 
 export interface TransmutationChannelSpecV4 {
   readonly channelId: string;

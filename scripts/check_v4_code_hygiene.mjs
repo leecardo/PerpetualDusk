@@ -358,7 +358,7 @@ function isV41IsolatedCoreFile(absPath, rootDir) {
   );
 }
 
-const SCRIPT_DIRS = ['scripts/v4', 'scripts/v41', 'scripts/v42', 'scripts/v43', 'scripts/v44', 'scripts/v45'];
+const SCRIPT_DIRS = ['scripts/v4', 'scripts/v41', 'scripts/v42', 'scripts/v43', 'scripts/v44', 'scripts/v45', 'scripts/v46'];
 
 export function runV4HygieneAudit(rootDir = ROOT) {
   const targets = [

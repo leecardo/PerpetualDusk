@@ -18,7 +18,7 @@ import type {
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
 import type { AffixFamilyDefinitionV41 } from './affixesLocalAndCoreV41.js';
-import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { ALL_64_AFFIX_FAMILIES_V41, areAffixFamiliesMutexConflictingV46, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { rollWeightedAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
 import {
   computeCatalogSelectionBaseWeightV44,
@@ -95,6 +95,17 @@ export function selectEligibleBasesV41(difficulty: DifficultyTierV4, alvl: numbe
 }
 
 // Slot-normalized category weights: Hand 38% (16 Weapons 26% + 3 Shields 7.5% + 2 Offhands 4.5%), 5-Slot Armor 44%, 3-Slot Jewelry 18% (Ring 12% + Amulet 6%).
+const PROTOTYPE_COUNT_BY_CATEGORY_V46: Readonly<Record<string, number>> = (() => {
+  const byCat = new Map<string, Set<string>>();
+  for (const b of ALL_90_ITEM_BASES_V41) {
+    if (!byCat.has(b.category)) byCat.set(b.category, new Set());
+    byCat.get(b.category)!.add(b.prototypeId);
+  }
+  const rec: Record<string, number> = {};
+  for (const [cat, set] of byCat.entries()) rec[cat] = Math.max(1, set.size);
+  return Object.freeze(rec);
+})();
+
 const BASE_CATEGORY_SLOT_WEIGHT_V43: Readonly<Record<string, number>> = Object.freeze({
   one_hand_sword: 1.625, one_hand_axe: 1.625, scepter: 1.625, claw: 1.625, dagger: 1.625,
   two_hand_sword: 1.625, two_hand_mace: 1.625, polearm: 1.625,
@@ -129,7 +140,7 @@ function pickLevelWeightedBase(
     }
     const gap = Math.max(0, alvl - b.reqLevel);
     const proximityW = 1 / (1 + gap * 0.065);
-    const slotW = BASE_CATEGORY_SLOT_WEIGHT_V43[b.category] ?? 1.0;
+    const slotW = (BASE_CATEGORY_SLOT_WEIGHT_V43[b.category] ?? 1.0) / (PROTOTYPE_COUNT_BY_CATEGORY_V46[b.category] ?? 1);
     let w = Math.max(0.05, tierW * proximityW * slotW);
     if (socketMult > 1 && b.maxSockets >= 2) w *= socketMult;
     if (matchesPreferredCategoryV42(b, bias?.preferCategories)) w *= 2.65;
@@ -170,8 +181,7 @@ export function rollScopedAffixesV41(params: {
   readonly difficulty?: DifficultyTierV4;
   readonly pull: () => number;
 }): RolledAffixInstanceV41[] {
-  const usedMutex = new Set<string>();
-  const usedIds = new Set<string>();
+  const chosenFams: AffixFamilyDefinitionV41[] = [];
   const out: RolledAffixInstanceV41[] = [];
   let prefCount = 0;
   let suffCount = 0;
@@ -183,8 +193,8 @@ export function rollScopedAffixesV41(params: {
     const tier = (maxT > 0 ? maxT : 1) as 1 | 2 | 3 | 4 | 5;
     const [lo, hi] = fam.tierRanges[tier - 1];
     const scalar = quantizeAffixScalarV41(lo + params.pull() * (hi - lo), fam);
-    usedMutex.add(fam.mutexGroup);
-    usedIds.add(fam.affixId);
+    if (chosenFams.some((ex) => areAffixFamiliesMutexConflictingV46(ex, fam))) continue;
+    chosenFams.push(fam);
     if (fam.slotType === 'prefix') prefCount++; else suffCount++;
     out.push({ affixId: fam.affixId, scope: fam.scope, tier, reqLevel: fam.tierReqLevels[tier - 1], payload: fam.buildPayload(scalar) });
   }
@@ -192,7 +202,7 @@ export function rollScopedAffixesV41(params: {
   while (out.length < params.targetTotal) {
     const candidates = ALL_64_AFFIX_FAMILIES_V41.filter((a) => {
       if (!a.allowedCategories.includes(params.base.category)) return false;
-      if (usedIds.has(a.affixId) || usedMutex.has(a.mutexGroup)) return false;
+      if (chosenFams.some((ex) => areAffixFamiliesMutexConflictingV46(ex, a))) return false;
       if (highestEligibleAffixTier(a, params.alvl) === 0) return false;
       if (a.slotType === 'prefix' && prefCount >= params.maxPrefixes) return false;
       if (a.slotType === 'suffix' && suffCount >= params.maxSuffixes) return false;
@@ -204,8 +214,7 @@ export function rollScopedAffixesV41(params: {
     const tier = rollWeightedAffixTierV43(maxTier, params.pull(), Boolean(params.isBossTierBias));
     const [lo, hi] = chosen.tierRanges[tier - 1];
     const scalar = quantizeAffixScalarV41(lo + params.pull() * (hi - lo), chosen);
-    usedMutex.add(chosen.mutexGroup);
-    usedIds.add(chosen.affixId);
+    chosenFams.push(chosen);
     if (chosen.slotType === 'prefix') prefCount++; else suffCount++;
     out.push({
       affixId: chosen.affixId, scope: chosen.scope, tier,

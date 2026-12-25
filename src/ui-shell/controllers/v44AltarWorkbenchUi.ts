@@ -47,7 +47,8 @@ export function renderAltarStateAItemCraftMatrixHtmlV44(params: {
   const cards = rows
     .map((r) => {
       const isSelected = activeCraftMode === r.craftMode
-        || (r.craftMode === 'W05_RUNE' && (activeCraftMode === 'W05_GEM' || activeCraftMode === 'W05_JEWEL'));
+        || (r.craftMode === 'W05_RUNE' && (activeCraftMode === 'W05_GEM' || activeCraftMode === 'W05_JEWEL'))
+        || (r.craftMode === 'W11' && (activeCraftMode === 'W11_DEFENSE' || activeCraftMode === 'W11_MASTERY'));
       const selBorder = isSelected
         ? 'border-amber-400 bg-[#221a12]'
         : r.available
@@ -56,7 +57,7 @@ export function renderAltarStateAItemCraftMatrixHtmlV44(params: {
       const marker = isSelected ? '●' : '○';
       return `<button
         type="button"
-        data-v44-pick-craft="${escHtmlV41(r.craftMode)}"
+        data-v44-pick-craft="${escHtmlV41(r.craftMode === 'W11' ? 'W11_DEFENSE' : r.craftMode)}"
         ${r.available ? '' : 'disabled'}
         class="p-2 rounded-lg border text-left transition space-y-1 text-xs ${selBorder}"
       >
@@ -78,7 +79,7 @@ export function renderAltarStateAItemCraftMatrixHtmlV44(params: {
         <div class="text-[11px] text-[#a89880]">按四级风险分色展示可用工艺与不可用原因；点击任一可用条目立即切换参数并零消耗刷新报价</div>
       </div>
       <button type="button" data-v44-ws-clear-target="1" class="px-2.5 py-1 ruin-btn text-xs text-amber-200">
-        ← 清空置入 · 查看 36 符语与合成总览
+        ← 清空置入 · 查看 42 符语与合成总览
       </button>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-2">${cards}</div>
@@ -149,7 +150,7 @@ function renderSingleRunewordReadinessCardHtmlV44(
 
   return `<div data-v44-rw-card="${escHtmlV41(rw.runewordId)}" data-v44-rw-status="${status}" class="p-2.5 rounded-lg bg-[#14100d] border border-[#3a2f22] space-y-1.5 text-xs">
     <div class="flex flex-wrap items-center justify-between gap-1.5">
-      <span class="font-bold text-amber-200">符语【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})</span>
+      <span class="font-bold text-amber-200">符语【${escHtmlV41(rw.label)}】(${rw.sequence.length}孔 · 需Lv.${rw.reqLevel})${(rw.allowedCategories.some((c) => c === 'wand' || c === 'staff' || c === 'caster_focus') && rw.allowedCategories.some((c) => c === 'claw' || c === 'one_hand_sword' || c === 'scepter' || c === 'dagger')) ? ' <span data-v46-rw-cross-host="1" class="px-1 py-0.5 rounded bg-teal-950/80 border border-teal-500/70 text-teal-200 text-[10px]">法器/兵刃双宿主</span>' : ''}</span>
       <div class="flex flex-wrap items-center gap-1">
         ${contentionPill}
         <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${statusCls}">${statusLabelZh}</span>
@@ -237,7 +238,7 @@ export function renderAltarStateBOverviewHtmlV44(params: {
     <div class="p-3 rounded-lg bg-[#130f0b] border border-[#3a2f22] space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-xs font-bold text-amber-200">📜 36 符文之语配方完成度总览</div>
+          <div class="text-xs font-bold text-amber-200">📜 42 符文之语配方完成度总览</div>
           <div class="text-[11px] text-[#a89880]">自动核验同域符文数量、灰白合法底材精确孔数、非腐化状态与半成品已嵌序列</div>
         </div>
         <div class="flex flex-wrap items-center gap-1">${filterBar}</div>

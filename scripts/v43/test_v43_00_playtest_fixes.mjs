@@ -169,7 +169,7 @@ async function verifyIssue4AndIssue5CharacterAndWiki(doc, mod) {
   ui.renderCodexView(true);
   const codexTxt = doc.getElementById('codexContentContainer').textContent;
   assert.ok(codexTxt.includes('+1点（Lv.2）效果') && codexTxt.includes('+2点（Lv.3）效果') && codexTxt.includes('加点收益与推荐点法'));
-  assert.equal(codexTxt.split('🧭 推荐加点：').length - 1, 18, '[Issue 5] All 18 masteries must render allocation banner in Wiki');
+  assert.equal(codexTxt.split('🧭 推荐加点：').length - 1, 21, '[Issue 5] All 21 masteries must render allocation banner in Wiki');
   assert.doesNotMatch(codexTxt, /\bundefined\b|\bNaN\b/);
 }
 

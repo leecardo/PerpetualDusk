@@ -58,6 +58,9 @@ function makeLv99BuildForChannel(secKind, primaryClassId, primaryMasteryId, secC
       deploySpeed: heavy ? 55 : 0,
       weaponMass: heavy ? 295 : 220,
       permGear,
+      permGearManaReservationEfficiency: heavy ? 0.24 : 0.08,
+      permGearDodgeChance: heavy ? 0.22 : 0.12,
+      permGearWeaponParryChance: heavy ? 0.12 : 0.06,
     },
   };
   return { build, ctx };
@@ -70,9 +73,12 @@ function readChannelMetric(passives, ch) {
   if (ch.outputStat === 'charge_retain_rate') return passives.chargeRetainBonus;
   if (ch.outputStat === 'field_period_speed') return passives.fieldPeriodSpeedBonus;
   if (ch.outputStat === 'pressure_mitigation') return passives.pressureMitigationBonus;
+  if (ch.outputStat === 'dot_pressure_mitigation' || ch.outputStat === 'fade_dot_and_phys_mit') return passives.transmutedDotMitBonus;
+  if (ch.outputStat === 'hex_pen_quality' || ch.outputStat === 'dual_ailment_quality') return Math.min(0.45, passives.transmutedHeroActionScalar / 300);
+  if (ch.outputStat === 'flat_holy_elem') return Math.min(0.45, passives.transmutedFlatDamageScalar / 320);
   if (ch.outputStat === 'unit_life_survive') return Math.min(0.35, passives.unitLifeSurvivalBonus / 100);
   if (ch.outputStat.startsWith('proc_chance_')) return Math.min(0.25, passives.transmutedProcChanceBonus / 100);
-  return Math.min(0.45, passives.transmutedFlatDamageScalar / 250);
+  return Math.min(0.45, (passives.transmutedFlatDamageScalar || passives.transmutedHeroActionScalar) / 250);
 }
 
 function verifyAll42TransmutationChannelsV43(api) {
@@ -90,7 +96,7 @@ function verifyAll42TransmutationChannelsV43(api) {
       entries.push({ secKind: 'class_expertise', priClass: hostPm.classId, priMastery: hostPm.masteryId, secClass: ce.classId, secMastery: undefined, ch });
     }
   }
-  assert.equal(entries.length, 56, 'Must audit all 56 secondary & expertise transmutation channels');
+  assert.equal(entries.length, 65, 'Must audit all 65 secondary & expertise transmutation channels');
 
   const ch7a = entries.find((e) => e.ch.channelId === '7a_t_pierce_chain').ch;
   const ch7b = entries.find((e) => e.ch.channelId === '7b_t_pierce_split').ch;

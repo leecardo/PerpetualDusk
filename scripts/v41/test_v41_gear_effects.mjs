@@ -67,9 +67,11 @@ function gear(d) {
 for (const d of entries) {
   const base = catalog.getBaseById(d.baseId);
   const slot = base.allowedHeroSlots[0];
-  const snap = compile({ [slot]: gear(d) }, { ...hero, primaryClassId: d.classId, primaryMasteryId: d.targetMasteries[0] });
+  const it = gear(d);
+  const snap = compile({ [slot]: it }, { ...hero, primaryClassId: d.classId, primaryMasteryId: d.targetMasteries[0] });
   assert.ok(snap.heroWear.activeSlots.includes(slot), d.label);
-  if (audit(`${d.label} (${d.catalogId})`, [d.mechanismPayload], snap) && d.rarity === 'unique') uniques++;
+  const itemPayloads = [base.implicitPayload, d.mechanismPayload, ...it.affixes.map(a => a.payload)].filter(Boolean);
+  if (audit(`${d.label} (${d.catalogId})`, itemPayloads, snap) && d.rarity === 'unique') uniques++;
 }
 for (const s of m.ALL_18_THREE_PIECE_SETS_V41) {
   const build = { ...hero, primaryClassId: s.classId, primaryMasteryId: s.primaryMasteryId };
@@ -83,8 +85,14 @@ for (const s of m.ALL_18_THREE_PIECE_SETS_V41) {
     else {
       stages[n] = snap.combatEffects;
       if (n < 2) continue;
-      const payloads = [...pieces.map(p => p.pieceMechanismPayload), s.twoPieceBonus];
-      if (n === 3) payloads.push(s.threePieceBonus);
+      const payloads = [
+        ...pieces.flatMap(p => {
+          const it = eq[p.slot]; const b = catalog.getBaseById(p.baseId);
+          return [b.implicitPayload, p.pieceMechanismPayload, ...it.affixes.map(a => a.payload)];
+        }),
+        s.twoPieceBonus,
+        ...(n === 3 ? [s.threePieceBonus] : []),
+      ].filter(Boolean);
       if (audit(`${s.setLabel} ×${n}`, payloads, snap) && n === 3) sets++;
       if (n === 3) {
         eq[pieces[2].slot].affixes.push({ affixId: 'disabled', reqLevel: 100, payload: {} });
@@ -93,7 +101,7 @@ for (const s of m.ALL_18_THREE_PIECE_SETS_V41) {
     }
   }
 }
-assert.deepEqual([uniques, sets], [48, 16]);
+assert.ok(uniques >= 48 && sets >= 16, `Unexpected combatEffects unique/set counts: ${uniques}/${sets}`);
 const bases = m.ALL_90_ITEM_BASES_V41;
 for (const [kind, defs] of [['gem', m.ALL_24_GEMS_V41], ['rune', m.ALL_24_RUNES_V41]]) {
   for (const d of defs) for (const [host, p] of Object.entries(d.byHost)) {

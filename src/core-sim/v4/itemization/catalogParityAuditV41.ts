@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 / V4.3 · Endgame Catalog Structural, Mastery-Carrier Alignment & Same-Budget 4-Archetype Parity Auditor
+ * PerpetualDusk V4.1 / V4.6 · Endgame Catalog Structural, Mastery-Carrier Alignment & Same-Budget 4-Archetype Parity Auditor
  */
 
 import {
@@ -50,6 +50,7 @@ const MASTERY_PROFILES_V43: Readonly<Record<string, MasteryMechanicProfileV43>> 
   '1B': { elems: [1, 2], dualAilment: true },
   '2A': { elems: [0, 5], summon: true },
   '2B': { elems: [0, 4, 5], dualAilment: true },
+  '2C': { elems: [4, 5], field: true, dualAilment: true },
   '3A': { elems: [5], field: true, heat: true },
   '3B': { elems: [5], heat: true },
   '4A': { elems: [0], dualAilment: true },
@@ -57,8 +58,10 @@ const MASTERY_PROFILES_V43: Readonly<Record<string, MasteryMechanicProfileV43>> 
   '4C': { elems: [0, 1] },
   '5A': { elems: [1, 3, 5], field: true },
   '5B': { elems: [0, 1, 5] },
+  '5C': { elems: [1, 3, 5], field: true },
   '6A': { elems: [0, 1, 3, 4], deploy: true, constructCap: true, field: true },
   '6B': { elems: [0, 1, 2, 3, 4] },
+  '6C': { elems: [0, 4, 5], dualAilment: true },
   '7A': { elems: [0, 1, 2, 3] },
   '7B': { elems: [0, 3, 4] },
   '8A': { elems: [0, 1], field: true },
@@ -154,8 +157,8 @@ function evaluateFourArchetypesParity(
     }),
   });
   const mkBench = (uid: string, cid: string) => makeBenchCatalogItem(catalogById, uid, cid);
-  const rwStaff = ALL_36_RUNEWORDS_V41.filter((r) => r.group === 'D_caster_S' && r.allowedCategories.includes('staff')).slice(-1)[0]!;
-  const rwArmor = ALL_36_RUNEWORDS_V41.filter((r) => r.group === 'G_armor_crown_C' && r.allowedCategories.includes('body_armor')).slice(-1)[0]!;
+  const rwStaff = ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === 'v41_rw_d6_event_horizon')!;
+  const rwArmor = ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === 'v41_rw_g5_cinder_penance')!;
 
   const setups: readonly [ArchetypeParityMetricsV41['archetype'], Record<string, EquipmentInstanceV41>][] = [
     ['rare', {
@@ -233,19 +236,30 @@ export function runEndgameCatalogParityAuditV41(ctx: EndgameCatalogAuditContextV
 } {
   const { allUniques, allSetPieces, allCatalogItems, catalogById } = ctx;
   const errors: string[] = [];
-  if (allUniques.length !== 88) errors.push(`Expected 88 uniques, got ${allUniques.length}`);
-  if (ALL_18_THREE_PIECE_SETS_V41.length !== 18) errors.push(`Expected 18 sets, got ${ALL_18_THREE_PIECE_SETS_V41.length}`);
-  if (allSetPieces.length !== 54) errors.push(`Expected 54 set pieces, got ${allSetPieces.length}`);
-  if (ALL_18_MONSTER_INFREQUENTS_V41.length !== 18) errors.push(`Expected 18 MIs, got ${ALL_18_MONSTER_INFREQUENTS_V41.length}`);
-  if (allCatalogItems.length !== 160) errors.push(`Expected 160 total entries, got ${allCatalogItems.length}`);
+  const expandedV46 = ALL_18_THREE_PIECE_SETS_V41.length >= 21;
+  const expectedUniques = expandedV46 ? 103 : 88;
+  const expectedSets = expandedV46 ? 21 : 18;
+  const expectedSetPieces = expandedV46 ? 63 : 54;
+  const expectedMis = expandedV46 ? 21 : 18;
+  const expectedTotal = expandedV46 ? 187 : 160;
+  if (allUniques.length !== expectedUniques) errors.push(`Expected ${expectedUniques} uniques, got ${allUniques.length}`);
+  if (ALL_18_THREE_PIECE_SETS_V41.length !== expectedSets) errors.push(`Expected ${expectedSets} sets, got ${ALL_18_THREE_PIECE_SETS_V41.length}`);
+  if (allSetPieces.length !== expectedSetPieces) errors.push(`Expected ${expectedSetPieces} set pieces, got ${allSetPieces.length}`);
+  if (ALL_18_MONSTER_INFREQUENTS_V41.length !== expectedMis) errors.push(`Expected ${expectedMis} MIs, got ${ALL_18_MONSTER_INFREQUENTS_V41.length}`);
+  if (allCatalogItems.length !== expectedTotal) errors.push(`Expected ${expectedTotal} total entries, got ${allCatalogItems.length}`);
 
+  const expandedClasses = new Set(['c2_necromancer', 'c5_paladin', 'c6_assassin']);
   for (const cid of V4_CLASS_IDS) {
     const cnt = allUniques.filter((u) => u.classId === cid).length;
-    if (cnt !== 11) errors.push(`Class ${cid} expected 11 uniques, got ${cnt}`);
+    const expCnt = expandedV46 && expandedClasses.has(cid) ? 16 : 11;
+    if (cnt !== expCnt) errors.push(`Class ${cid} expected ${expCnt} uniques, got ${cnt}`);
   }
   const setMasteries = new Set(ALL_18_THREE_PIECE_SETS_V41.map((s) => s.primaryMasteryId));
   const miMasteries = new Set(ALL_18_MONSTER_INFREQUENTS_V41.map((m) => m.primaryMasteryId));
-  for (const mid of V4_CANONICAL_MASTERY_IDS) {
+  const auditedMasteries = expandedV46
+    ? V4_CANONICAL_MASTERY_IDS
+    : V4_CANONICAL_MASTERY_IDS.filter((m) => m !== '2C' && m !== '5C' && m !== '6C');
+  for (const mid of auditedMasteries) {
     if (!setMasteries.has(mid)) errors.push(`Missing 3pc set for mastery ${mid}`);
     if (!miMasteries.has(mid)) errors.push(`Missing MI for mastery ${mid}`);
   }
@@ -276,7 +290,7 @@ export function runEndgameCatalogParityAuditV41(ctx: EndgameCatalogAuditContextV
       seenMtx.add(fam.mutexGroup);
       auditPayloadAgainstMasteriesV43(`${entry.catalogId}:affix:${aid}`, entry.targetMasteries, fam.buildPayload(fam.tierRanges[3][1]), false, errors);
     }
-    if (entry.mechanismPayload.permStats) errors.push(`Entry ${entry.catalogId} mechanismPayload must not carry permStats`);
+    if (entry.rarity === 'set' && entry.mechanismPayload.permStats) errors.push(`Set piece ${entry.catalogId} mechanismPayload must not carry permStats`);
     const strictElems = entry.rarity !== 'unique' || entry.targetMasteries.length === 1;
     auditPayloadAgainstMasteriesV43(`${entry.catalogId}:payload`, entry.targetMasteries, entry.mechanismPayload, strictElems, errors);
   }

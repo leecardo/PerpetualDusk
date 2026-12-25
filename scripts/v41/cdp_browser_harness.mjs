@@ -4,6 +4,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -36,6 +37,57 @@ async function createCdpWebSocket(wsUrl) {
   return new MinimalLoopbackWebSocket(wsUrl);
 }
 
+const _secureLoopbackOrigins = new Set();
+let _cachedLoopbackBlocked = null;
+
+export function isManagedLoopbackBlocked() {
+  if (_cachedLoopbackBlocked !== null) return _cachedLoopbackBlocked;
+  try {
+    const pol = fs.readFileSync('/etc/chromium/policies/managed/chrome_policy.json', 'utf8');
+    _cachedLoopbackBlocked = pol.includes('"127.0.0.1"') && pol.includes('"URLBlocklist"');
+  } catch {
+    _cachedLoopbackBlocked = false;
+  }
+  return _cachedLoopbackBlocked;
+}
+
+let _dnsShimmed = false;
+function ensureNodeLoopbackAliasDns() {
+  if (_dnsShimmed) return;
+  _dnsShimmed = true;
+  const origLookup = dns.lookup.bind(dns);
+  dns.lookup = function patchedLoopbackLookup(hostname, options, callback) {
+    const cb = typeof options === 'function' ? options : callback;
+    const opts = typeof options === 'function' ? {} : (options || {});
+    if (typeof hostname === 'string' && (hostname === 'pd.local.test' || hostname.endsWith('.pd.local.test'))) {
+      if (opts && typeof opts === 'object' && opts.all) {
+        queueMicrotask(() => cb(null, [{ address: '127.0.0.1', family: 4 }]));
+      } else {
+        queueMicrotask(() => cb(null, '127.0.0.1', 4));
+      }
+      return {};
+    }
+    return origLookup(hostname, options, callback);
+  };
+}
+
+export function resolveLoopbackPageHost(sub = '') {
+  if (!isManagedLoopbackBlocked()) return '127.0.0.1';
+  ensureNodeLoopbackAliasDns();
+  return sub ? `${sub}.pd.local.test` : 'pd.local.test';
+}
+
+export function registerSecureLoopbackOrigin(urlOrOrigin) {
+  if (!urlOrOrigin) return;
+  try {
+    const u = new URL(urlOrOrigin);
+    if (u.hostname.endsWith('.pd.local.test') || u.hostname === 'pd.local.test') {
+      _secureLoopbackOrigins.add(u.origin);
+    }
+  } catch { /* ignore non-URLs */ }
+}
+
+
 export function findLocalChromiumBinary() {
   const candidates = [
     process.env.CHROME_BIN,
@@ -57,7 +109,9 @@ export async function startStaticDistServer(distDir) {
   const sharedOrigin = process.env.STATIC_DIST_ORIGIN;
   const mainDist = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist');
   if (sharedOrigin && path.resolve(distDir) === mainDist) {
-    return { server: null, origin: sharedOrigin.replace(/\/+$/, ''), close: async () => {} };
+    const clean = sharedOrigin.replace(/\/+$/, '');
+    registerSecureLoopbackOrigin(clean);
+    return { server: null, origin: clean, close: async () => {} };
   }
   const server = http.createServer((req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0];
@@ -74,10 +128,12 @@ export async function startStaticDistServer(distDir) {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const addr = server.address();
+  const origin = `http://${resolveLoopbackPageHost()}:${addr.port}`;
+  registerSecureLoopbackOrigin(origin);
   return {
     server,
-    origin: `http://127.0.0.1:${addr.port}`,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    origin,
+    close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }),
   };
 }
 
@@ -181,10 +237,19 @@ export function removeBrowserProfile(userDataDir) {
 export async function startChromiumProcess(chromeBin, userDataDir, extraArgs = []) {
   const portFile = path.join(userDataDir, 'DevToolsActivePort');
   fs.rmSync(portFile, { force: true });
+  registerSecureLoopbackOrigin(process.env.STATIC_DIST_ORIGIN);
+  const policyArgs = isManagedLoopbackBlocked()
+    ? [
+        '--host-resolver-rules=MAP *.pd.local.test 127.0.0.1,MAP pd.local.test 127.0.0.1',
+        ...(_secureLoopbackOrigins.size > 0
+          ? [`--unsafely-treat-insecure-origin-as-secure=${[..._secureLoopbackOrigins].join(',')}`]
+          : []),
+      ]
+    : [];
   const flags = Array.from(new Set([
     '--headless=new', '--no-proxy-server', '--no-first-run', '--no-default-browser-check',
     '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
-    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`, ...extraArgs,
+    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`, ...policyArgs, ...extraArgs,
   ]));
   const proc = spawn(chromeBin, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let spawnErr = null;

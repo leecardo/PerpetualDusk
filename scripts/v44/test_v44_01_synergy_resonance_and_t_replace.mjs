@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.4 · Shard 01 (`v4.4.0.1` / `V4.4-M01`) Verification Gate
+ * PerpetualDusk V4.4 / V4.6 · Shard 01 (`v4.4.0.1` / `V4.4-M01` + V4.6 87-Resonance & 9-Replaced-T Parity) Gate
  * Verifies:
  *  1. `P <-> Q` `5 / 10 / 15` hard-point cross-slot synergy (`+3% / +6% / +9%`, strictly hard points, zero soft points)
- *     across all V4 combat carriers (direct/multi-segment, projectile, persistent field/construct, hammer recall,
- *     ailment DoT/consumption & corpse detonation, primary summons & command orders) + compiler & equipment evaluator.
- *  2. All 78 secondary & class-expertise resonance options (`18 x 3 + 8 x 3 = 78`):
- *     `r = 0` zero-effect invariant (`S01`), pairwise intra-group differentiation across all 26 groups (`S02~S03`),
+ *     across all V4 combat carriers + compiler & equipment evaluator.
+ *  2. All 87 secondary & class-expertise resonance options (`21 x 3 + 8 x 3 = 87`):
+ *     `r = 0` zero-effect invariant (`S01`), pairwise intra-group differentiation across all 29 groups (`S02~S03`),
  *     live in-field persistent object pulse matching, and zero stale stat residue on switch/respec (`S11~S12`).
- *  3. All 7 `replacesSlot: 'T'` inheritance skills ("Dual-Source · Zero Double-Soft" rule, `T09`, `S04`, `S08~S09`):
+ *  3. All 9 `replacesSlot: 'T'` inheritance skills ("Dual-Source · Zero Double-Soft" rule, `T09`, `S04`, `S08~S09`):
  *     base level & tier from `inh` (+ `inheritanceSpecificSoft` only), `+2%/pt` & `-8%/-15%/-20%` CDR (floor `40F`)
  *     from manual `hard.T`, host `T` complete deactivation, 4-carrier speed isolation, and `2A` sacrifice conflict block.
  */
@@ -51,13 +50,17 @@ function runFixedSlotDealt(api, build, slot, frames, worldExtra = {}, preHook = 
   w.hero.manaRegenPerSec = 5000;
   if (preHook) preHook(w);
   const startHp = w.enemies[0].life;
+  let committedEffLv = 0;
   for (let f = 0; f < frames; f++) {
     api.stepFrameV4(w, {
       emitStageProjection: false,
       choose: slot ? (ready) => (ready(slot) ? { slot, multiplier: 1 } : null) : undefined,
     });
+    if (committedEffLv === 0 && w.activeAction) {
+      committedEffLv = w.activeAction.effectiveSkillLevel;
+    }
   }
-  return { dealt: startHp - w.enemies[0].life, world: w };
+  return { dealt: startHp - w.enemies[0].life, world: w, committedEffLv };
 }
 
 function buildPQSynergyCarrierCases(api) {
@@ -132,7 +135,7 @@ function verifyPQCrossSynergyAllCarriers(api) {
   }
 }
 
-function verifyAll78ResonanceVectors(api) {
+function verifyAll87ResonanceVectors(api) {
   const reg = api.V4_STATIC_REGISTRY_BUNDLE;
   const groups = [
     ...reg.secondaryMasteries.map((sm) => ({
@@ -150,8 +153,8 @@ function verifyAll78ResonanceVectors(api) {
       choices: ce.resonanceChoices,
     })),
   ];
-  assert.equal(groups.length, 26, 'Must have 18 secondary masteries + 8 class expertises = 26 groups');
-  assert.equal(groups.flatMap((g) => g.choices).length, 78, 'Must audit all 78 resonance options');
+  assert.equal(groups.length, 29, 'Must have 21 secondary masteries + 8 class expertises = 29 groups');
+  assert.equal(groups.flatMap((g) => g.choices).length, 87, 'Must audit all 87 resonance options');
 
   for (const g of groups) {
     assert.equal(g.choices.length, 3, `Group ${g.secMasteryId ?? g.secClassId} must have 3 resonance choices`);
@@ -260,42 +263,68 @@ function assertReplacedTCarrierIsolation(api, mkBuild, inhId, carrier) {
 
 function verifyReplacedTSlotDualSourceAndConflict(api) {
   const cases = [
-    ['c4_bloodsworn', '4A', 'c1_elementalist', '1B', '1b_inh_bipolar', 'S', 125],
-    ['c4_bloodsworn', '4A', 'c2_necromancer', '2B', '2b_inh_toxin_extract', 'S', 125],
-    ['c1_elementalist', '1A', 'c3_astromancer', '3B', '3b_inh_gravity', 'S', 140],
-    ['c4_bloodsworn', '4A', 'c5_paladin', '5B', '5b_inh_shield_art', 'B', 125],
-    ['c1_elementalist', '1A', 'c6_assassin', '6B', '6b_inh_boot_art', 'K', 110],
-    ['c1_elementalist', '1A', 'c7_ranger', '7A', '7a_inh_skirmish_step', 'W', 100],
-    ['c1_elementalist', '1A', 'c7_ranger', '7B', '7b_inh_throw_skill', 'W', 100],
+    ['c4_bloodsworn', '4A', 'c1_elementalist', '1B', '1b_inh_bipolar', 'S', 125, false],
+    ['c4_bloodsworn', '4A', 'c2_necromancer', '2B', '2b_inh_toxin_extract', 'S', 125, false],
+    ['c1_elementalist', '1A', 'c3_astromancer', '3B', '3b_inh_gravity', 'S', 140, false],
+    ['c4_bloodsworn', '4A', 'c5_paladin', '5B', '5b_inh_shield_art', 'B', 125, false],
+    ['c1_elementalist', '1A', 'c6_assassin', '6B', '6b_inh_boot_art', 'K', 110, false],
+    ['c1_elementalist', '1A', 'c7_ranger', '7A', '7a_inh_skirmish_step', 'W', 100, false],
+    ['c1_elementalist', '1A', 'c7_ranger', '7B', '7b_inh_throw_skill', 'W', 100, false],
+    ['c4_bloodsworn', '4A', 'c2_necromancer', '2C', '2c_inh_hex_transfer', 'S', 125, true],
+    ['c4_bloodsworn', '4A', 'c5_paladin', '5C', '5c_inh_sanctuary_vow', 'S', 115, true],
   ];
 
-  for (const [hCls, hMid, sCls, sMid, inhId, carrier, repBaseCd] of cases) {
+  for (const [hCls, hMid, sCls, sMid, inhId, carrier, repBaseCd, useCeil] of cases) {
     const mkBuild = (hardT, inhPts = 10) => makeBaseBuild(hCls, hMid, {
       primaryPoints: { P: 12, Q: 12, T: hardT, U: 4 },
       secondary: { kind: 'dual_class', secondaryClassId: sCls, secondaryMasteryId: sMid, inheritanceChoiceId: inhId, transmutationChannels: [] },
       secondaryPoints: { r: 0, t: 0, inh: inhPts, k: 0 },
     });
+    const isPureHeal = inhId === '5c_inh_sanctuary_vow';
+    const simFrames = inhId === '2c_inh_hex_transfer' ? 35 : 25;
+    const preInit = (extraFn) => (w) => {
+      if (isPureHeal) {
+        w.hero.life = Math.floor(w.hero.maxLife * 0.4);
+        w.hero.lifeRegenPerSec = 0;
+        w.enemies[0].attackDamage = 0;
+      }
+      if (extraFn) extraFn(w);
+    };
 
-    const rNoSoft = runFixedSlotDealt(api, mkBuild(5, 8), 'T', 25);
-    const rGenSoft = runFixedSlotDealt(api, mkBuild(5, 8), 'T', 25, {}, (w) => {
+    const rNoSoft = runFixedSlotDealt(api, mkBuild(5, 8), 'T', simFrames, {}, preInit());
+    const rGenSoft = runFixedSlotDealt(api, mkBuild(5, 8), 'T', simFrames, {}, preInit((w) => {
       w.hero.softSkills = { allSkills: 10, classSkills: { [hCls]: 5 }, primarySlotSoft: { T: 6 } };
-    });
+    }));
     assert.equal(rGenSoft.dealt, rNoSoft.dealt, `${inhId}: generic/primary soft skills must NOT double-dip on replaced T`);
     assert.equal(rGenSoft.world.hero.shield, rNoSoft.world.hero.shield);
+    assert.equal(rGenSoft.committedEffLv, rNoSoft.committedEffLv);
+    if (isPureHeal) assert.equal(rGenSoft.world.hero.life, rNoSoft.world.hero.life);
 
-    const rInhSoft = runFixedSlotDealt(api, mkBuild(5, 8), 'T', 25, {}, (w) => {
+    const rInhSoft = runFixedSlotDealt(api, mkBuild(5, 8), 'T', simFrames, {}, preInit((w) => {
       w.hero.softSkills = { inheritanceSpecificSoft: 5 };
-    });
-    assert.ok(rInhSoft.dealt > rNoSoft.dealt || rInhSoft.world.hero.shield > rNoSoft.world.hero.shield);
+    }));
+    assert.ok(
+      rInhSoft.dealt > rNoSoft.dealt ||
+      rInhSoft.world.hero.shield > rNoSoft.world.hero.shield ||
+      rInhSoft.committedEffLv > rNoSoft.committedEffLv,
+      `${inhId}: inheritanceSpecificSoft must raise replaced-T effective level or output`,
+    );
 
-    const [rT0, rT5, rT10, rT15, rT20] = [0, 5, 10, 15, 20].map((t) => runFixedSlotDealt(api, mkBuild(t, 10), 'T', 25));
-    assert.ok(rT5.dealt > rT0.dealt && rT10.dealt > rT5.dealt && rT15.dealt > rT10.dealt && rT20.dealt > rT15.dealt);
+    const [rT0, rT5, rT10, rT15, rT20] = [0, 5, 10, 15, 20].map((t) =>
+      runFixedSlotDealt(api, mkBuild(t, 10), 'T', simFrames, {}, preInit()),
+    );
+    const metric = (r) => (isPureHeal ? r.world.hero.life : r.dealt);
+    assert.ok(
+      metric(rT5) > metric(rT0) && metric(rT10) > metric(rT5) && metric(rT15) > metric(rT10) && metric(rT20) > metric(rT15),
+      `${inhId}: hard.T tacticalHardMult must scale output strictly across 0->5->10->15->20`,
+    );
 
     const hostTId = api.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === hMid).slots.T.skillId;
+    const roundFn = useCeil ? Math.ceil : Math.round;
     assert.equal(rT0.world.cooldownEndFrames[hostTId] - 1, repBaseCd);
-    assert.equal(rT5.world.cooldownEndFrames[hostTId] - 1, Math.max(40, Math.round(repBaseCd * 0.92)));
-    assert.equal(rT10.world.cooldownEndFrames[hostTId] - 1, Math.max(40, Math.round(repBaseCd * 0.85)));
-    assert.equal(rT15.world.cooldownEndFrames[hostTId] - 1, Math.max(40, Math.round(repBaseCd * 0.80)));
+    assert.equal(rT5.world.cooldownEndFrames[hostTId] - 1, Math.max(40, roundFn(repBaseCd * 0.92)));
+    assert.equal(rT10.world.cooldownEndFrames[hostTId] - 1, Math.max(40, roundFn(repBaseCd * 0.85)));
+    assert.equal(rT15.world.cooldownEndFrames[hostTId] - 1, Math.max(40, roundFn(repBaseCd * 0.80)));
     assert.equal(api.computeReplacedTacticalCooldownFramesV44(45, 0.28, 20), 40);
 
     if (hMid === '1A' && inhId === '3b_inh_gravity') assert.equal(rT5.world.enemies[0].shockStacks ?? 0, 0);
@@ -317,10 +346,10 @@ function verifyReplacedTSlotDualSourceAndConflict(api) {
 const { api, cleanup } = loadCoreSimBundleV43();
 try {
   verifyPQCrossSynergyAllCarriers(api);
-  verifyAll78ResonanceVectors(api);
+  verifyAll87ResonanceVectors(api);
   verifyResonanceLivePulsesAndZeroResidue(api);
   verifyReplacedTSlotDualSourceAndConflict(api);
-  console.log('[V4.4.0.1 Gate GREEN] V4.4-M01 (P<->Q 5/10/15 Hard-Point Cross-Synergy Across All Carriers + 78 Differentiated Resonances & Live Field Pulses + 7 Replaced-T Dual-Source Zero-Double-Soft & 2A Conflict Guard) ALL PASSED.');
+  console.log('[V4.4.0.1 Gate GREEN] V4.4-M01 + V4.6 Parity (P<->Q 5/10/15 Cross-Synergy + 87 Differentiated Resonances & Live Field Pulses + 9 Replaced-T Dual-Source Zero-Double-Soft & 2A Conflict Guard) ALL PASSED.');
 } finally {
   cleanup();
 }

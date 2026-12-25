@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6` · V4.4-M06) · Pure Zero-DOM UI Projections:
- *  1. 3D Orthogonal Status System (Activation 6-State × Craft Risk 4-State × Selection 2-State)
- *  2. 5-State Structural Skill Growth Classifier (`T08` + all 18 `1A..8C` T-slot 5/10/15 milestones + `8C-P` continuous scaling)
+ * PerpetualDusk V4.4 / V4.6 · Pure Zero-DOM UI Projections:
+ *  1. 3D Orthogonal Status System
+ *  2. 5-State Structural Skill Growth Classifier (All 21 `1A..8C` T-slot 5/10/15 milestones + `8C-P` continuous scaling)
  *  3. Joint Keystone Deficit Formula (`S05`)
  */
 
@@ -139,6 +139,7 @@ const T_MILESTONE_HINTS_V44: Readonly<Record<MasteryIdV4, readonly [string, stri
   '1B': ['调相零耗蓝并回 8% 魔力', '下 1 次 Q 热冲击/碎冰 +45%', '冷却 -25F 且 2s 冰火抗 +8%'],
   '2A': ['重铸亡灵 18% 减伤 / 献祭 +1 骨储', '解锁献祭魔像', '军团零耗骨补员 / 魔像返 50% 蓝与白骨盾'],
   '2B': ['单次生成 2 具遗骸', '冷却 -25F 且施加 10%/5% 毒火易伤', '单首领无自然尸返 Q 45% 魔力'],
+  '2C': ['每类 DoT 净化层数提升至 2 层', '锁定精英/首领 4s 禁止闪现脱战', '成功净化时按层数结成最高 24% 生命厄咒护盾'],
   '3A': ['散热回流 10% 魔力', '稳态窗星体 3 次脉冲 +16%', '过载停机期可破例强解过载'],
   '3B': ['牵引减速 + 8%/4% 秘法易伤', '冷却 -25F 且命中首领安全补热 +10', '按热量结成最高 14% 生命熵盾'],
   '4A': ['开启 +2 怒气且招架窗口 +20F', '首次招架反击延长 +20F（限 1 次）', '招架期免硬直且 2s 内旋风斩怒耗 -1'],
@@ -146,8 +147,10 @@ const T_MILESTONE_HINTS_V44: Readonly<Record<MasteryIdV4, readonly [string, stri
   '4C': ['落地命中获 +2 怒气', '右系下次 Q 蓄力帧×0.72 / 左系 2 次横扫半径 +18%', '跃击及落地 30F 护甲 +25% 且免硬直'],
   '5A': ['在场祝锤恢复 +30F 寿命（限 1 次）', '冷却 -25F 且下次 P 铸锤零耗蓝', '在场祝锤接续 3 次脉冲缩至 10F'],
   '5B': ['施放立即叠 +1 层圣盾裁决', '左系下次 Q +16% 破甲直伤 / 右系冷却 -25F', '获 2.5s 12% 生命圣盾与 +8% 元素抗性'],
+  '5C': ['每类 DoT 净化层数升至 2 层并获 +1 圣歌音节', '冷却 -25F 且 4s 内四系最大抗性上限 +4%', '同步净化存活佣兵并使下次 Q 圣歌轰鸣 ×1.18'],
   '6A': ['左系重装弹药 +2 发 / 右系允许空场免费补 1 雷', '冷却 -20F 并集火锁定首领/精英', '2.5s 内机关部署速度 +18%'],
   '6B': ['立即获 +1 颗聚气球', '下次 Q 逐球保留率 +10%（必耗至少 1 球）', '解除冰缓减速且下次 Q 踢击 +15%'],
+  '6C': ['净化各 2 层流血/中毒并给主目标 +2 层死印', '对精英/首领施加 4s 心智迷乱（降攻与元素附魔伤）', '4s 免冰缓/冻伤减速且闪避率 +12%'],
   '7A': ['施放额外获 +1 层瞄准层', '印记目标阵亡跳传 6m 内最近存活目标', '对印记目标下 2 次 Q 暴击率 +8%'],
   '7B': ['立即获 +1 层破空势能', '左系下次 Q +1 连锁 / 右系触发接斧增益并回 8 蓝', '冷却 -20F 且单目标无分裂 Q +16% 专注'],
   '8A': ['在场领域恢复 +25F 寿命（单场限 1 次）', '冷却 -20F 且单系场免费补 3s 互补交叠场', '身处自身领域内获 14% 减伤'],
@@ -156,11 +159,20 @@ const T_MILESTONE_HINTS_V44: Readonly<Record<MasteryIdV4, readonly [string, stri
 };
 
 function describeTSlotMilestoneHintV44(masteryId: MasteryIdV4, target: number): string {
-  const row = T_MILESTONE_HINTS_V44[masteryId];
+  const row = T_MILESTONE_HINTS_V44[masteryId] ?? T_MILESTONE_HINTS_V44['1A'];
   return target === 5 ? row[0] : target === 10 ? row[1] : row[2];
 }
 
+function describeTriMasteryTSlotSummaryV46(masteryId: MasteryIdV4, effLv: number): string | null {
+  if (masteryId === '2C') return `下一级：转嫁逆咒每秒毒底伤 +3.4（当前基础 +${(3.4 * effLv).toFixed(1)}）且 ◆15 护盾上限系数 +0.2%`;
+  if (masteryId === '5C') return `下一级：圣洁誓言神圣护盾底值 +7.5（当前基础 ${Math.round(55 + 7.5 * effLv)}）并随光环强度放大`;
+  if (masteryId === '6C') return `下一级：心智迷雾震爆秘法底伤 +4.2（当前基础 +${(4.2 * effLv).toFixed(1)}）并推迟周围敌方出招`;
+  return null;
+}
+
 function describeTSlotContinuousSummaryV44(masteryId: MasteryIdV4, branch: 'none' | 'L' | 'R', effLv: number): string {
+  const triSummary = describeTriMasteryTSlotSummaryV46(masteryId, effLv);
+  if (triSummary) return triSummary;
   switch (masteryId) {
     case '1A': return `下一级：折光闪电直伤与感电持续帧持续提升（当前 ${Math.min(175, 100 + 3 * (effLv - 1))}F）`;
     case '1B': return `下一级：调相后下 1 次异色法术元素穿透提升（当前 +${Math.min(14, Number((0.45 * effLv).toFixed(2)))}%，封顶 +14%）`;
@@ -188,7 +200,7 @@ function describeTSlotContinuousSummaryV44(masteryId: MasteryIdV4, branch: 'none
     case '7B': return `下一级：接续 3 次投掷分裂/回程伤害保持率提升（当前 +${(compute7BTetherRetentionBonusV44(effLv) * 100).toFixed(1)}%，封顶 +16%）`;
     case '8A': return `下一级：在场灾变领域接续 2 次脉冲增幅提升（当前 +${(compute8AStormPulseBonusV44(effLv) * 100).toFixed(1)}%，封顶 +18%）`;
     case '8B': return `下一级：猛扑兽爪物伤与咆哮降攻幅度提升（当前 -${(compute8BRoarAttackDebuffRatioV44(effLv) * 100).toFixed(2)}%，封顶 -14%）`;
-    case '8C': return `下一级：复苏血量（当前 ${(compute8CReviveLifeRatioV44(effLv) * 100).toFixed(1)}%）与伤兽治疗（当前 ${(compute8CHealInjuredRatioV44(effLv) * 100).toFixed(1)}%）持续提升`;
+    default: return `下一级：复苏血量（当前 ${(compute8CReviveLifeRatioV44(effLv) * 100).toFixed(1)}%）与伤兽治疗（当前 ${(compute8CHealInjuredRatioV44(effLv) * 100).toFixed(1)}%）持续提升`;
   }
 }
 

@@ -1,10 +1,11 @@
 /**
- * PerpetualDusk V4.1 · 18 Compact Three-Piece Sets (18 Sets x 3 Pieces = 54 Set Pieces)
- * 1 set per primary mastery (1A..8C). Every set uses exactly 3 distinct non-weapon-locking hero slots,
+ * PerpetualDusk V4.1 / V4.6 · 21 Compact Three-Piece Sets (21 Sets x 3 Pieces = 63 Set Pieces)
+ * 1 set per primary mastery (1A..8C, incl. 2C / 5C / 6C). Every set uses 3 distinct non-weapon-locking hero slots,
  * leaving 7 free hero slots for runewords, crafted gear, uniques, and Monster Infrequents.
  * Set bonuses (2pc / 3pc) apply strictly to active pieces and NEVER enter wear fixed-point X_perm.
  */
 
+import { V46_THREE_PIECE_SETS_3 } from './endgameCatalogV46.js';
 import { mkPiece, mkSet3, type ThreePieceSetDefinitionV41 } from './setDefinitionV41.js';
 import { setsC5ToC8V41 } from './setsC5ToC8V41.js';
 export type { ThreePieceSetPieceDefV41, ThreePieceSetDefinitionV41 } from './setDefinitionV41.js';
@@ -118,4 +119,6 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
     '全重装高力量需求，机动移速低于轻甲散装',
   ),
   ...setsC5ToC8V41,
+  ...V46_THREE_PIECE_SETS_3,
 ]);
+export const ALL_21_THREE_PIECE_SETS_V46 = ALL_18_THREE_PIECE_SETS_V41;

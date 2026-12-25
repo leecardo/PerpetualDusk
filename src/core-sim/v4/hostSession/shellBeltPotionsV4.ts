@@ -28,9 +28,19 @@ export function useBeltPotionV4(c: any, who: string, requested: string, automati
     return { ok: false, reason: 'cooldown' };
   }
   c.belt[kind] -= 1;
+  c._v46PotionsConsumed = (c._v46PotionsConsumed || 0) + 1;
   if (restoresHp) {
     const ratio = kind === 'rejuv' ? 0.65 : automatic && who === 'hero' ? 0.48 : 0.45;
-    const poisonPenalty = who === 'hero' && (c?.enemyStatusV42?.dots?.poison?.remainingFrames ?? 0) > 0 ? 0.65 : 1;
+    let poisonPenalty = 1;
+    if (who === 'hero' && c?.enemyStatusV42) {
+      if (c.enemyStatusV42.stackedModeV46) {
+        const pCnt = (c.enemyStatusV42.dotStacksV46 ?? []).filter((s: any) => s.kind === 'poison' && s.remainingFrames > 0).length;
+        const penMult = Math.max(0, Math.min(1, Number(c._v46PotionPoisonPenaltyMult ?? 1)));
+        poisonPenalty = Math.max(0, 1 - Math.min(0.35, pCnt * 0.07) * penMult);
+      } else if ((c.enemyStatusV42.dots?.poison?.remainingFrames ?? 0) > 0) {
+        poisonPenalty = 0.65;
+      }
+    }
     target.hp = Math.min(target.maxHp, Math.round(target.hp + target.maxHp * ratio * poisonPenalty));
     target.healingPotionTick = tick;
   }

@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolvePackageVersionMeta } from '../v41/release_version_meta.mjs';
 import {
   getFreePort,
   launchChromiumCdp,
@@ -78,7 +79,8 @@ async function verifyArtifactSmoke(url, label) {
     const tab1 = await browser.openTab(url, { width: 1280, height: 800, mobile: false });
     await tab1.waitFor(READY_EXPR, 20000);
     const versionText = await tab1.evalJs('String(window.APP_RELEASE_VERSION || document.body.textContent || "")');
-    assert.ok(versionText.includes('4.5.0'), `${label}: expected version 4.5.0 in runtime/DOM`);
+    const expectedVer = resolvePackageVersionMeta(ROOT).rawVersion;
+    assert.ok(versionText.includes(expectedVer), `${label}: expected version ${expectedVer} in runtime/DOM`);
     const heroName = `封版冒烟_${label}`;
     await createHeroViaUi(tab1, heroName, '4A');
     const before = await tab1.evalJs(`(async () => {

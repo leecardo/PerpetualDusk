@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Directed Dual-Class Adaptations for Primary Class 2 (死灵法师)
+ * PerpetualDusk V4 / V4.6 · Directed Dual-Class Adaptations for Primary Class 2 (死灵法师)
  */
 
 import type { DualPairAdaptationV4 } from '../../contracts/index.js';
@@ -88,6 +88,12 @@ export const C2_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "template": "Upkeep",
         "driverSummary": "死灵法师主导驱动，融合副专精 5B(圣盾裁决) 有向契印 [守墓祭司]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 死灵法师 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "5C",
+        "template": "Upkeep",
+        "driverSummary": "死灵法师主导驱动，融合副专精 5C(圣歌光环) 有向契印 [守墓祭司]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 死灵法师 基础建势循环，零死锁等待"
       }
     ]
   },
@@ -107,6 +113,12 @@ export const C2_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "secondaryMasteryId": "6B",
         "template": "Cooldown",
         "driverSummary": "死灵法师主导驱动，融合副专精 6B(凤凰武学) 有向契印 [冥械师]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 死灵法师 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "6C",
+        "template": "Cooldown",
+        "driverSummary": "死灵法师主导驱动，融合副专精 6C(暗影诡道) 有向契印 [冥械师]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 死灵法师 基础建势循环，零死锁等待"
       }
     ]
@@ -152,7 +164,7 @@ export const C2_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
       {
         "secondaryMasteryId": "8C",
         "template": "Unit",
-        "driverSummary": "死灵法师主导驱动，融合副专精 8C(野兽统御) 有向契印 [荒冢牧者]",
+        "driverSummary": "死灵法师主导驱动，融合副专精 8C(野兽统御) 有向契印 [荒疫巫主]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 死灵法师 基础建势循环，零死锁等待"
       }
     ]

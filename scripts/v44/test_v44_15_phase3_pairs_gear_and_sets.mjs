@@ -74,7 +74,7 @@ function dualSec(secondaryClassId, secondaryMasteryId) {
 }
 
 function verifySecondaryLoopsPartA(m) {
-  assert.equal(m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.length, 18, 'Strictly 18 primary masteries');
+  assert.equal(m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.length, 21, 'Strictly 21 primary masteries (V4.6 2C/5C/6C expanded)');
   for (const ce of m.V4_STATIC_REGISTRY_BUNDLE.classExpertises) {
     assert.equal(ce.transmutationChannels.length, 1, `${ce.classId} must keep 1 transmutation channel`);
   }

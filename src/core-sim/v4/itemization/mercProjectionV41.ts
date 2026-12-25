@@ -25,6 +25,7 @@ export interface MercProjectedStatsV41 {
   readonly liveArmor: number;
   readonly blockChance: number;
   readonly resistances: Vec6;
+  readonly maxResCaps: Vec6;
   readonly physDrPct: number;
   readonly physVuln: number;
   readonly onBlockHealFlat: number;
@@ -151,7 +152,7 @@ export function projectMercenaryStatsV41(params: {
       maxRes = addV6(maxRes, p.maxResBonus);
       physVuln += p.physVuln ?? 0;
       onBlockHealFlat += p.onBlockHealFlat ?? 0;
-      if (p.allyAuraAuthorized) allyAuraCount += 1;
+      if (p.allyAuraAuthorized || p.allyDefenseAuraAuthorized) allyAuraCount += 1;
     }
     armor += Math.round(base.baseArmor * (base.actionBaseKind === 'B' ? 1 + localEd : 1));
     if (slot === 'mercOffHand' && base.actionBaseKind === 'B') {
@@ -170,11 +171,12 @@ export function projectMercenaryStatsV41(params: {
   const incPeak = Math.max(...globalIncVec);
   const rawHit = Math.round((isCasterWeapon ? wepPhys + spellFlat : wepPhys + wepElemFlat + spellFlat * 0.4) * (1 + incPeak));
   const attackFrames = Math.max(6, Math.round(baseFrames / (1 + Math.max(0, isCasterWeapon ? fcrPct : iasPct) / 100)));
-  const cappedRes = res.map((r, i) => Math.max(-100, Math.min(95, 75 + maxRes[i], r))) as unknown as Vec6;
+  const maxResCaps = [50, Math.min(95, 75 + maxRes[1]), Math.min(95, 75 + maxRes[2]), Math.min(95, 75 + maxRes[3]), Math.min(95, 75 + maxRes[4]), Math.min(95, 75 + maxRes[5])] as unknown as Vec6;
+  const cappedRes = res.map((r, i) => Math.max(-100, Math.min(maxResCaps[i], r))) as unknown as Vec6;
   return Object.freeze({
     activeSlots: wear.activeSlots, disabledSlots: wear.disabledSlots, weaponEffectivePhys: rawHit,
     attackFrames, estimatedDps: Math.round((rawHit * 25) / attackFrames), maxLife: Math.round(flatLife),
-    liveArmor: Math.round(armor), blockChance, resistances: cappedRes,
+    liveArmor: Math.round(armor), blockChance, resistances: cappedRes, maxResCaps,
     physDrPct: Math.min(0.50, Math.max(0, physDr)), allyAuraCount,
     physVuln, onBlockHealFlat,
   });

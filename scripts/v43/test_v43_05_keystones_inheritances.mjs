@@ -30,7 +30,7 @@ function makeBoss(hp = 400000, atk = 28) {
 
 function verifyM07Full300CardsAndEdgeMechanics(api) {
   const audit = auditNoCheat300CardsV43(api, { frames: 300 });
-  assert.equal(audit.totalCards, 300, 'Must audit all 300 V4 validation cards');
+  assert.equal(audit.totalCards, 405, 'Must audit all 405 V4 validation cards');
   assert.equal(audit.disabledLoadoutCount, 0, 'All 300 graduation loadouts must have 0 disabled slots');
   assert.equal(audit.zeroTriggerCount, 0, `Zero-trigger cards must be 0, got ${audit.zeroTriggerCount}`);
   assert.equal(audit.zeroGainCount, 0, `Zero-gain cards must be 0, got ${audit.zeroGainCount}`);
@@ -192,7 +192,7 @@ function verifyM08SecondResourcesTSlotAndAll77Inheritances(api) {
       return ce.inheritanceChoices.map((c) => ({ kind: 'class_expertise', host, secClass: ce.classId, secMastery: undefined, c }));
     }),
   ];
-  assert.equal(all77.length, 77, 'Must audit all 77 inheritances');
+  assert.equal(all77.length, 86, 'Must audit all 86 inheritances');
   for (const item of all77) {
     const mk = (inhPts) => {
       const build = {
@@ -209,7 +209,7 @@ function verifyM08SecondResourcesTSlotAndAll77Inheritances(api) {
         if (item.c.replacesSlot === 'T' && f % 25 === 0) api.stepFrameV4(w, { choose: () => ({ slot: 'T', multiplier: 1 }) });
         else api.stepFrameV4(w, { emitStageProjection: false });
       }
-      return JSON.stringify([w.enemies[0].life, w.hero.shield, w.hero.dodgeChance, w.hero.shieldBlockChance, w.hero.manaShieldRatio, w.hero.secondaryResource, w.companions.length, w.persistentObjects.length]);
+      return JSON.stringify([w.enemies[0].life, w.hero.shield, w.hero.dodgeChance, w.hero.shieldBlockChance, w.hero.manaShieldRatio, w.hero.secondaryResource, w.companions.length, w.persistentObjects.length, w.hero.masteryDotMitigationPct, w.hero.effectiveResistances, w.hero.debuffedEnemyDmgRedRatioV46, w.hero.lifeRegenPerSec, w.hero.shadowCloneSplashTakenMultV46]);
     };
     assert.notEqual(mk(10), mk(0), `Inheritance ${item.c.choiceId} produced zero combat/state difference`);
   }

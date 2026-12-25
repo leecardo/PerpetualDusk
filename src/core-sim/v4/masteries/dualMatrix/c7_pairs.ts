@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Directed Dual-Class Adaptations for Primary Class 7 (逐风游侠)
+ * PerpetualDusk V4 / V4.6 · Directed Dual-Class Adaptations for Primary Class 7 (逐风游侠)
  */
 
 import type { DualPairAdaptationV4 } from '../../contracts/index.js';
@@ -41,6 +41,12 @@ export const C7_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "secondaryMasteryId": "2B",
         "template": "Cooldown",
         "driverSummary": "逐风游侠主导驱动，融合副专精 2B(瘟疫遗骸) 有向契印 [冥踪猎手]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 逐风游侠 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "2C",
+        "template": "Count",
+        "driverSummary": "逐风游侠主导驱动，融合副专精 2C(厄咒巫仪) 有向契印 [咒矢猎手]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 逐风游侠 基础建势循环，零死锁等待"
       }
     ]
@@ -108,6 +114,12 @@ export const C7_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "template": "DefenseReaction",
         "driverSummary": "逐风游侠主导驱动，融合副专精 5B(圣盾裁决) 有向契印 [誓光游侠]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 逐风游侠 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "5C",
+        "template": "Upkeep",
+        "driverSummary": "逐风游侠主导驱动，融合副专精 5C(圣歌光环) 有向契印 [誓光游侠]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 逐风游侠 基础建势循环，零死锁等待"
       }
     ]
   },
@@ -127,6 +139,12 @@ export const C7_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "secondaryMasteryId": "6B",
         "template": "Count",
         "driverSummary": "逐风游侠主导驱动，融合副专精 6B(凤凰武学) 有向契印 [机巧猎手]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 逐风游侠 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "6C",
+        "template": "Count",
+        "driverSummary": "逐风游侠主导驱动，融合副专精 6C(暗影诡道) 有向契印 [机巧猎手]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 逐风游侠 基础建势循环，零死锁等待"
       }
     ]

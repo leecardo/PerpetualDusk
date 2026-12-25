@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4 · Directed Dual-Class Adaptations for Primary Class 6 (暮影刺客)
+ * PerpetualDusk V4 / V4.6 · Directed Dual-Class Adaptations for Primary Class 6 (暮影刺客)
  */
 
 import type { DualPairAdaptationV4 } from '../../contracts/index.js';
@@ -42,6 +42,12 @@ export const C6_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "template": "Cooldown",
         "driverSummary": "暮影刺客主导驱动，融合副专精 2B(瘟疫遗骸) 有向契印 [冥工行者]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 暮影刺客 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "2C",
+        "template": "Cooldown",
+        "driverSummary": "暮影刺客主导驱动，融合副专精 2C(厄咒巫仪) 有向契印 [冥工行者]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 暮影刺客 基础建势循环，零死锁等待"
       }
     ]
   },
@@ -74,7 +80,7 @@ export const C6_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
       {
         "secondaryMasteryId": "4A",
         "template": "ActualPaid",
-        "driverSummary": "暮影刺客主导驱动，融合副专精 4A(双刃狂舞) 有向契印 [血誓行者]",
+        "driverSummary": "暮影刺客主导驱动，融合副专精 4A(双刃狂舞) 有向契印 [修罗双影]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 暮影刺客 基础建势循环，零死锁等待"
       },
       {
@@ -107,6 +113,12 @@ export const C6_DUAL_PAIRS: readonly DualPairAdaptationV4[] = Object.freeze<read
         "secondaryMasteryId": "5B",
         "template": "Upkeep",
         "driverSummary": "暮影刺客主导驱动，融合副专精 5B(圣盾裁决) 有向契印 [圣辉影卫]",
+        "singleTargetFallback": "无杂兵单首领或副系缺费时回退 暮影刺客 基础建势循环，零死锁等待"
+      },
+      {
+        "secondaryMasteryId": "5C",
+        "template": "Upkeep",
+        "driverSummary": "暮影刺客主导驱动，融合副专精 5C(圣歌光环) 有向契印 [圣辉影卫]",
         "singleTargetFallback": "无杂兵单首领或副系缺费时回退 暮影刺客 基础建势循环，零死锁等待"
       }
     ]

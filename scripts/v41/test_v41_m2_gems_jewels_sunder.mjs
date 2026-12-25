@@ -54,7 +54,7 @@ function testGemTable120Rounding(mod) {
   assert.equal(audit.ok, true, audit.errors.join('; '));
   assert.equal(audit.gemCount, 24);
   assert.equal(audit.hostCellCount, 120);
-  assert.equal(audit.uniqueFacetCount, 18);
+  assert.equal(audit.uniqueFacetCount, 21);
 
   let verifiedCells = 0;
   for (const g of ALL_24_GEMS_V41) {

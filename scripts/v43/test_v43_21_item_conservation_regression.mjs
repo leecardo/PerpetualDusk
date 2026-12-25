@@ -371,7 +371,7 @@ async function testRelicArchiveAndVaultBackupRecovery(api, ctx, live) {
 }
 
 function testUiDrainGuardsPresent(api) {
-  assert.match(api.APP_VERSION_RAW, /^4\.(3|4)\.0(\.\d+)?$/);
+  assert.match(api.APP_VERSION_RAW, /^4\.(3|4|5|6)\.0(\.\d+)?$/);
   const checks = [
     ['src/ui-shell/controllers/v41SanctuaryController.ts', 'drainActiveSessionAndWavesV43'],
     ['src/ui-shell/controllers/v41SanctuaryController.ts', 'origReload = live.reloadFromGateway.bind(live)'],

@@ -21,7 +21,7 @@ import {
   type SocketSlotStateV41,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
-import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { ALL_64_AFFIX_FAMILIES_V41, areAffixFamiliesMutexConflictingV46, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { rollW03MasterAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
 import { getFormalGemByIdV41 } from './gemsAndJewelsV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
@@ -132,7 +132,7 @@ export function applyCraftW01FpAffixV41(
     targetTier = (ex.tier + 1) as 2 | 3 | 4 | 5;
   } else {
     if (item.affixes.length >= 4) return { errorCode: 'MAX_AFFIX_SLOTS_REACHED' };
-    const sameMutex = item.affixes.some((a) => getAffixFamilyByIdV41(a.affixId)?.mutexGroup === fam.mutexGroup);
+    const sameMutex = item.affixes.some((a) => { const ex = getAffixFamilyByIdV41(a.affixId); return ex ? areAffixFamiliesMutexConflictingV46(ex, fam) : false; });
     if (sameMutex) return { errorCode: 'AFFIX_MUTEX_CONFLICT' };
     const slotCount = item.affixes.filter((a) => getAffixFamilyByIdV41(a.affixId)?.slotType === fam.slotType).length;
     if (slotCount >= 2) return { errorCode: 'PREFIX_OR_SUFFIX_SLOTS_FULL' };
@@ -272,7 +272,7 @@ export function applyCraftW03OrangeV41(
     return d.value;
   };
   const extraCount = 2 + Math.floor(pull() * 2);
-  const usedMutex = new Set<string>(['mtx_w03_fixed']);
+  const chosenW03Fams: (typeof ALL_64_AFFIX_FAMILIES_V41)[number][] = [];
   const rolledAffixes: RolledAffixInstanceV41[] = [
     {
       affixId: `v41_w03_fixed_${gemColor}`,
@@ -286,10 +286,10 @@ export function applyCraftW03OrangeV41(
     (a) => a.allowedCategories.includes(base.category) && a.tierReqLevels[0] <= Math.max(18, item.itemLevel),
   );
   for (let i = 0; i < extraCount; i++) {
-    const cands = eligiblePool.filter((a) => !usedMutex.has(a.mutexGroup));
+    const cands = eligiblePool.filter((a) => !chosenW03Fams.some((ex) => areAffixFamiliesMutexConflictingV46(ex, a)));
     if (cands.length === 0) break;
     const fam = cands[Math.floor(pull() * cands.length)];
-    usedMutex.add(fam.mutexGroup);
+    chosenW03Fams.push(fam);
     const maxT = ([5, 4, 3, 2, 1] as const).find((t) => fam.tierReqLevels[t - 1] <= Math.max(18, item.itemLevel)) ?? 1;
     const tier = rollW03MasterAffixTierV43(maxT, pull());
     const [lo, hi] = fam.tierRanges[tier - 1];

@@ -124,6 +124,18 @@ const ARMOR_JEWELRY_SEEDS_19_30: readonly ThreeTierPrototypeSeedV41[] = [
       { resistances: [0, 10, 10, 10, 10, 10] },
     ],
   },
+  {
+    protoNum: '32', key: 'herald_shield', names: ['圣纹圆盾', '炽天纹章盾', '永恒圣咏盾'],
+    heroSlots: ['offHand'], mercSlots: ['mercOffHand'], category: 'round_shield',
+    actionBaseKind: 'B', socketHostContext: 'B_shield', twoHanded: false,
+    reqLevels: [5, 34, 63], normReqStats: { str: 14, ene: 12 }, normPhys: 92, baseFrames: 11,
+    normArmor: 115, blockChance: 0.30, socketsByTier: [2, 3, 4], normFp: [22, 32], normGold: 160,
+    implicits: [
+      { resistances: [0, 8, 8, 8, 8, 0] },
+      { resistances: [0, 14, 14, 14, 14, 0] },
+      { resistances: [0, 22, 22, 22, 22, 0] },
+    ],
+  },
 ];
 
 export const V41_ARMOR_AND_JEWELRY_BASES_36: readonly ItemBaseDefinitionV41[] =
@@ -133,6 +145,7 @@ export const ALL_90_ITEM_BASES_V41: readonly ItemBaseDefinitionV41[] = Object.fr
   ...V41_WEAPON_AND_OFFHAND_BASES_54,
   ...V41_ARMOR_AND_JEWELRY_BASES_36,
 ]);
+export const ALL_99_ITEM_BASES_V46 = ALL_90_ITEM_BASES_V41;
 
 const BASE_BY_ID_MAP = new Map<string, ItemBaseDefinitionV41>(
   ALL_90_ITEM_BASES_V41.map((b) => [b.baseId, b]),

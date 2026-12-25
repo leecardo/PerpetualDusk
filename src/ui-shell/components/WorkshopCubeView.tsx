@@ -37,7 +37,7 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
             <div id="wsNavGroup_forge" data-ws-group="forge" className="pd-ws-group">
               <div className="pd-ws-group-heading" aria-hidden="true">潜能与符语锻造</div>
               <div className="pd-ws-group-btns">
-                <button id="wsNavBtn_runeword" type="button" data-ws="runeword" aria-current="page" className="ws-btn pd-ws-tab-btn" title="镶嵌符文、宝石与宝珠，激活 36 条符文之语或清孔退还">
+                <button id="wsNavBtn_runeword" type="button" data-ws="runeword" aria-current="page" className="ws-btn pd-ws-tab-btn" title="镶嵌符文、宝石与宝珠，激活 42 条符文之语或清孔退还">
                   <span className="pd-ws-tab-marker" aria-hidden="true">◆</span>
                   <span className="pd-ws-tab-label">符语与镶嵌</span>
                 </button>
@@ -151,6 +151,9 @@ export function WorkshopCubeView(_props: WorkshopCubeViewProps) {
                           <option value="W10">拆解装备回收金币与粉尘</option>
                           <option value="W01">定向附加 / 升阶词缀</option>
                           <option value="W02">重随装备词缀数值区间</option>
+                          <option value="W11_DEFENSE">咒印直铸 · 防御池</option>
+                          <option value="W11_MASTERY">咒印直铸 · 专精池</option>
+                          <option value="W11">咒印直铸</option>
                           <option value="W03">完美宝石手工橙装铸造</option>
                           <option value="W05_JEWEL">镶嵌亮金或刻面宝珠</option>
                           <option value="W08">底材阶梯晋升</option>

@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4 · Aggregated Static Registry (8 Classes, 18 Primary, 18 Secondary,
- * 8 Class Expertises, 56 Directed Dual Pairs, and 282 + 18 = 300 Validation Card Descriptors)
+ * PerpetualDusk V4 / V4.6 · Aggregated Static Registry (8 Classes, 21 Primary, 21 Secondary,
+ * 8 Class Expertises, 56 Directed Dual Pairs, and 384 + 21 = 405 Validation Card Descriptors)
  */
 
 import type {
@@ -73,7 +73,7 @@ function buildValidationCardCatalog(): readonly ValidationCardMetaV4[] {
     for (const pair of V4_DUAL_PAIRS) {
       if (pair.primaryClassId !== pm.classId) continue;
       for (const variant of pair.variants) {
-        const needsMerc = variant.secondaryMasteryId === '8C' && pm.classId !== 'c2_necromancer' && pm.classId !== 'c8_druid';
+        const needsMerc = variant.secondaryMasteryId === '8C' && pm.masteryId !== '2A' && pm.classId !== 'c8_druid';
         const normalEntryNodeIds = needsMerc ? [...baseEntries, 'N-ACQ-MERCENARY'] : [...baseEntries];
         cards.push({
           cardId: `card_dual_${pm.masteryId}_${variant.secondaryMasteryId}`,

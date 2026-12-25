@@ -1,5 +1,5 @@
 /**
- * PerpetualDusk V4.1 · Itemization, 10-Slot Loadout, Sockets, Gems, Jewels, Runes,
+ * PerpetualDusk V4.1 / V4.6 · Itemization, 10-Slot Loadout, Sockets, Gems, Jewels, Runes,
  * Relic Satchel & Fresh-Start Envelope Contracts (Zero Legacy Migration)
  */
 
@@ -171,6 +171,43 @@ export interface EquipmentStatPayloadV41 {
   readonly stage2Conversions?: readonly Omit<ConversionEdgeSpecV4, 'stage'>[];
   readonly grantedSelfBurn?: boolean;
   readonly allyAuraAuthorized?: boolean;
+  // === V4.6 Anti-DoT Defense & Tri-Mastery (`2C` / `5C` / `6C`) Fields ===
+  readonly dotMitigationPct?: number;
+  readonly dotDurationRedPct?: number;
+  readonly poisonDurationRedPct?: number;
+  readonly bleedDurationRedPct?: number;
+  readonly burnDurationRedPct?: number;
+  readonly frostbiteDurationRedPct?: number;
+  readonly frostbiteSlowRedPct?: number;
+  readonly frostbiteManaRedPct?: number;
+  readonly curseResistPct?: number;
+  readonly overcapRegenPer4Pts?: number;
+  readonly chillImmune?: boolean;
+  readonly maxBleedStacksDelta?: number;
+  readonly burnArmorMeltMult?: number;
+  readonly potionPoisonPenaltyMult?: number;
+  readonly blockGrazeStatusMult?: number;
+  readonly splashAndGrazeStatusMult?: number;
+  readonly bleedActionAmpImmuneOnFade?: boolean;
+  readonly extraWaveCleanseHeroAndMerc?: number;
+  readonly onHitAutoCleanseDotChance?: number;
+  readonly allyDefenseAuraAuthorized?: boolean;
+  readonly cursePotencyPct?: number;
+  readonly curseDurationPct?: number;
+  readonly hexBossEffectivenessBonus?: number;
+  readonly hexDualBrandWeave?: boolean;
+  readonly hexTransferenceCdRedPct?: number;
+  readonly hexTransferenceShieldMult?: number;
+  readonly hexPerCurseAilmentIncPct?: number;
+  readonly hexWeakenExtraEnemyDotRedPct?: number;
+  readonly hexQCostRedPct?: number;
+  readonly auraEffectPct?: number;
+  readonly hymnTExtraManaRestorePct?: number;
+  readonly hymnPerAuraFlatLightFire?: number;
+  readonly shadowCloneDamageInc?: number;
+  readonly fadeConversionAffixPct?: number;
+  readonly fadePhysDrCapBonusPct?: number;
+  readonly crimsonArteryAutoPoisonOnBleed?: boolean;
   readonly grantedTrigger?: {
     readonly effectId: string;
     readonly hook: 'on_effective_hit' | 'on_crit' | 'on_block' | 'on_shield_broken';
@@ -303,6 +340,8 @@ export interface EconomyWalletV41 {
   readonly arcaneDust: number;
   readonly forgeShards: number;
   readonly worldstoneEmbers: number;
+  readonly miasmaEssence?: number;
+  readonly stygianSigil?: number;
   readonly runes: Readonly<Record<string, number>>;
   readonly gems: Readonly<Record<string, number>>;
   readonly jewels: readonly JewelInstanceV41[];

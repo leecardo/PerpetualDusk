@@ -9,6 +9,7 @@ import type {
   DifficultyTierV4,
   EquipmentStatPayloadV41,
 } from '../contracts/index.js';
+import { V46_MONSTER_INFREQUENTS_3 } from './endgameCatalogV46.js';
 
 export interface MonsterInfrequentDefinitionV41 {
   readonly catalogId: string;
@@ -206,4 +207,6 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
     { commandPerm: 20, resistances: [0, 12, 12, 12, 12, 12] as const },
     '46 FP 项链特绿，可继续锻造最大生命与传承软点词缀',
   ),
+  ...V46_MONSTER_INFREQUENTS_3,
 ]);
+export const ALL_21_MONSTER_INFREQUENTS_V46 = ALL_18_MONSTER_INFREQUENTS_V41;

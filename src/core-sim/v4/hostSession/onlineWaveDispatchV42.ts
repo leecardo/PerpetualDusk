@@ -8,6 +8,7 @@ import { Game } from '../../state.js';
 import { tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
 import { holdSlotAtCampV4, nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { queueWaveProgressV45, type QueuedWaveV45, type WaveProgressV45 } from './onlineWaveProgressV45.js';
+import { restoreCombatStatusFromSlotSnapshotV46 } from './enemyThreatLiveRuntimeV46.js';
 import {
   flushCoalescedOnlineWavesNowV43,
   scheduleOrFlushOnlineWaveTaskV43,
@@ -190,15 +191,11 @@ export function dispatchOnlineWaveSettlementV42(
   const leaseValid = () => wave.current() && captured() && v41 === getRegisteredV41SessionForHostV4()
     && v41Adapter === getRegisteredV41StorageAdapterForHostV4() && (!chronicle.getActiveSlot || chronicle.getActiveSlot() === sl)
     && sl._v41SlotId === v41.getSession().slotId;
+  const abortWave = () => { wave.abort(); if (chronicle.getActiveSlot?.() === sl) restoreCombatStatusFromSlotSnapshotV46(Game.combat, sl); };
   let published = false;
   _pendingOnlineWaves += 1;
   let released = false;
-  const releasePending = () => {
-    if (!released) {
-      released = true;
-      _pendingOnlineWaves = Math.max(0, _pendingOnlineWaves - 1);
-    }
-  };
+  const releasePending = () => { if (!released) { released = true; _pendingOnlineWaves = Math.max(0, _pendingOnlineWaves - 1); } };
   const sampleTicks = sl.waveTicks;
   const mercenary = liveMercenaryIdentityV42();
   const curSess = v41.getSession();
@@ -210,11 +207,7 @@ export function dispatchOnlineWaveSettlementV42(
       const { before, res } = await commitOnlineWaveWithSelfHealV43({
         chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid, progress: wave,
       });
-      if (!res.ok) {
-        wave.abort();
-        handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sl, v41, releasePending);
-        return;
-      }
+      if (!res.ok) { abortWave(); handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sl, v41, releasePending); return; }
       published = true;
       if (v41 !== getRegisteredV41SessionForHostV4() || res.idempotentReplay) {
         releasePending();
@@ -243,7 +236,7 @@ export function dispatchOnlineWaveSettlementV42(
       getUiHooks().renderHud?.();
       getUiHooks().renderBattleDynamic?.();
     }).then(ok => {
-      if (!published) wave.abort();
+      if (!published) abortWave();
       if (!ok && chronicle.getActiveSlot?.() === sl && v41 === getRegisteredV41SessionForHostV4()) Game.paused = true;
       releasePending();
     });

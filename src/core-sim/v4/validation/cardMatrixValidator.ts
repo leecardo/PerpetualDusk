@@ -23,6 +23,7 @@ import { provisionDeterministicNormalKitV4 } from '../economy/normalAcquisition.
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
 import { createRngStreamsV4 } from '../foundation/rng.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { BENCHMARK_12_DEFAULT_INH_V46 } from '../masteries/secondaryAndKeystone/triMasteryCrossClassV46.js';
 import { createInitialBattleWorldV4, stepFrameV4 } from '../runtime/frameStepper.js';
 import { applyDamageToCompanionV4 } from '../runtime/unitsAndCorpses.js';
 
@@ -93,8 +94,11 @@ export function constructCanonicalBuildForCardV4(card: ValidationCardMetaV4): Ch
 
   const resChoice = secContainer.resonanceChoices[0];
   const transCh = secContainer.transmutationChannels[0];
-  const preferBoneWard = card.primaryMasteryId === '8C' && card.secondaryMasteryId === '2A';
-  const inhChoice = (preferBoneWard ? secContainer.inheritanceChoices.find((c) => c.choiceId === '2a_inh_bone_ward') : undefined)
+  const benchInhId = card.kind === 'dual_class' && card.secondaryMasteryId
+    ? BENCHMARK_12_DEFAULT_INH_V46[`${card.primaryMasteryId}->${card.secondaryMasteryId}`]
+    : undefined;
+  const preferId = benchInhId ?? (card.primaryMasteryId === '8C' && card.secondaryMasteryId === '2A' ? '2a_inh_bone_ward' : undefined);
+  const inhChoice = (preferId ? secContainer.inheritanceChoices.find((c) => c.choiceId === preferId) : undefined)
     ?? secContainer.inheritanceChoices.find((c) => !c.replacesSlot) ?? secContainer.inheritanceChoices[0];
 
   const kPts = is78 ? 5 : 4;
@@ -137,12 +141,14 @@ function computeDirectionalSignature(card: ValidationCardMetaV4, build: Characte
 
 function measure300FrameBenchmark(
   build: CharacterBuildSpecV4,
+  loadout: EquipmentLoadoutV4,
   kit: ReturnType<typeof provisionDeterministicNormalKitV4>,
   seed: number,
 ): { readonly damageDealt: number; readonly shieldAndManaBonus: number; readonly keystoneFires: number } {
   const startHp = 50000;
   const world = createInitialBattleWorldV4({
     build,
+    equipmentLoadout: loadout,
     rng: createRngStreamsV4(seed),
     weaponMainPhys: kit.weaponMainPhys,
     weaponOffPhys: kit.weaponOffPhys,
@@ -163,6 +169,7 @@ function measure300FrameBenchmark(
 
 function simulateCardSoloBossAndDrainRecovery(
   build: CharacterBuildSpecV4,
+  loadout: EquipmentLoadoutV4,
   kit: ReturnType<typeof provisionDeterministicNormalKitV4>,
   seed: number,
 ): {
@@ -172,6 +179,7 @@ function simulateCardSoloBossAndDrainRecovery(
 } {
   const bossWorld = createInitialBattleWorldV4({
     build,
+    equipmentLoadout: loadout,
     rng: createRngStreamsV4(seed + 1),
     weaponMainPhys: kit.weaponMainPhys,
     weaponOffPhys: kit.weaponOffPhys,
@@ -217,6 +225,7 @@ function simulateCardSoloBossAndDrainRecovery(
 
 function computeCardSecondaryRoiDelta(
   build: CharacterBuildSpecV4,
+  loadout: EquipmentLoadoutV4,
   kit: ReturnType<typeof provisionDeterministicNormalKitV4>,
   seed: number,
 ): number {
@@ -225,8 +234,8 @@ function computeCardSecondaryRoiDelta(
     secondary: { kind: 'none', transmutationChannels: [] },
     secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
   };
-  const withSec = measure300FrameBenchmark(build, kit, seed);
-  const noSec = measure300FrameBenchmark(zeroSecBuild, kit, seed);
+  const withSec = measure300FrameBenchmark(build, loadout, kit, seed);
+  const noSec = measure300FrameBenchmark(zeroSecBuild, loadout, kit, seed);
   return (withSec.damageDealt - noSec.damageDealt) + (withSec.shieldAndManaBonus - noSec.shieldAndManaBonus) + withSec.keystoneFires * 25;
 }
 
@@ -273,9 +282,9 @@ export function evaluateSingleValidationCardV4(card: ValidationCardMetaV4): Card
     };
   }
 
-  const secondaryRoiDelta = computeCardSecondaryRoiDelta(build, kit, seed);
+  const secondaryRoiDelta = computeCardSecondaryRoiDelta(build, loadout, kit, seed);
 
-  const { bossCleared, bossKillFrame, postDrainRecoveryDamage } = simulateCardSoloBossAndDrainRecovery(build, kit, seed);
+  const { bossCleared, bossKillFrame, postDrainRecoveryDamage } = simulateCardSoloBossAndDrainRecovery(build, loadout, kit, seed);
   const passedAll =
     bossCleared &&
     secondaryRoiDelta > 0 &&

@@ -5,7 +5,8 @@
  */
 
 import type { GemColorV41, GemIdV41, RuneIdV41 } from '../contracts/index.js';
-import { getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { areAffixFamiliesMutexConflictingV46, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { quoteW11DirectForgeV46, type W11ForgePoolKindV46 } from './workshopDirectForgeW11V46.js';
 import {
   buildAltarPreviewTokenV44,
   classifyCraftModeRiskV44,
@@ -48,6 +49,7 @@ export interface EvaluateStaticAltarQuoteInputV44 {
   readonly craftMode: string;
   readonly itemUid: string;
   readonly affixId?: string;
+  readonly w11Pool?: W11ForgePoolKindV46;
   readonly gemId?: GemIdV41;
   readonly gemColor?: GemColorV41;
   readonly runeId?: RuneIdV41;
@@ -134,7 +136,7 @@ function quoteFpAndOrangeW01ToW03V44(
       targetTier = (ex.tier + 1) as 2 | 3 | 4 | 5;
     } else {
       if (item.affixes.length >= 4) return fail('MAX_AFFIX_SLOTS_REACHED');
-      if (item.affixes.some((a) => getAffixFamilyByIdV41(a.affixId)?.mutexGroup === fam.mutexGroup)) return fail('AFFIX_MUTEX_CONFLICT');
+      if (item.affixes.some((a) => { const ex = getAffixFamilyByIdV41(a.affixId); return ex ? areAffixFamiliesMutexConflictingV46(ex, fam) : false; })) return fail('AFFIX_MUTEX_CONFLICT');
       if (item.affixes.filter((a) => getAffixFamilyByIdV41(a.affixId)?.slotType === fam.slotType).length >= 2) return fail('PREFIX_OR_SUFFIX_SLOTS_FULL');
     }
     if (item.itemLevel < fam.tierReqLevels[targetTier - 1]) return fail('ITEM_LEVEL_TOO_LOW_FOR_TIER');
@@ -387,6 +389,16 @@ export function evaluateStaticAltarQuoteV44(params: EvaluateStaticAltarQuoteInpu
     craftMode, materialSig: matSig, envelopeRev: session.rev,
   });
 
+  if (craftMode === 'W11' || craftMode === 'W11_DEFENSE' || craftMode === 'W11_MASTERY') {
+    const pool: W11ForgePoolKindV46 = craftMode === 'W11_DEFENSE' ? 'defense' : craftMode === 'W11_MASTERY' ? 'mastery' : (params.w11Pool ?? 'defense');
+    const q11 = quoteW11DirectForgeV46(session, { itemUid, pool, affixId: params.affixId ?? '' }, catalog);
+    return {
+      previewToken: q11.previewToken, craftMode, itemUid, riskTier: 'random_variance',
+      riskLabelZh: getRiskLabelZhV44('random_variance'), ok: q11.ok, errorCode: q11.errorCode,
+      costSummaryZh: q11.costSummaryZh, rollBoundsZh: q11.rollBoundsZh, mayLowerCurrentStats: false,
+      varianceWarningZh: null, requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
+    };
+  }
   if (craftMode === 'W07_GEM' || craftMode === 'W07_RUNE') {
     return quoteZeroItemW07V44(session, craftMode, gemId, runeId === 'R01' ? 'R02' : runeId, previewToken);
   }

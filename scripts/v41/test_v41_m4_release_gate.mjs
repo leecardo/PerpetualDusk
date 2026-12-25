@@ -143,8 +143,8 @@ function runFourShard300CardAndDifficultyGradient(mod) {
   const countPassed = (reps) => reps.reduce((s, r) => s + r.passedCount, 0);
   const c1ToC4Passed = countPassed(c14Reports);
   const c5ToC8Passed = countPassed(c58Reports);
-  assert.equal(c1ToC4Passed, 150, `Expected C1..C4 shard = 150 passed cards, got ${c1ToC4Passed}`);
-  assert.equal(c5ToC8Passed, 150, `Expected C5..C8 shard = 150 passed cards, got ${c5ToC8Passed}`);
+  assert.equal(c1ToC4Passed, 194, `Expected C1..C4 shard = 194 passed cards, got ${c1ToC4Passed}`);
+  assert.equal(c5ToC8Passed, 211, `Expected C5..C8 shard = 211 passed cards, got ${c5ToC8Passed}`);
 
   // 4-Difficulty Loot & Progression Gradient (normal < nightmare < hell < torment unique & high-tier yield)
   const diffs = [

@@ -18,18 +18,18 @@ export type ClassIdV4 = (typeof V4_CLASS_IDS)[number];
 
 /**
  * MasteryIdV4 uses an extensible string brand (not locked to 2 per class;
- * e.g. c4_bloodsworn and c8_druid already have 3 masteries each, and future
+ * e.g. c2, c4, c5, c6, and c8 have 3 masteries each, and future
  * classes/masteries remain open without altering core contracts).
  */
 export type MasteryIdV4 = string;
 
 export const V4_CANONICAL_MASTERY_IDS = [
   '1A', '1B',
-  '2A', '2B',
+  '2A', '2B', '2C',
   '3A', '3B',
   '4A', '4B', '4C',
-  '5A', '5B',
-  '6A', '6B',
+  '5A', '5B', '5C',
+  '6A', '6B', '6C',
   '7A', '7B',
   '8A', '8B', '8C',
 ] as const;

@@ -271,9 +271,9 @@ function verifyCodexWikiOverhaulAndSearch(doc, mod) {
   sbc.renderCodexView(true);
   const guideTxt = box.textContent || '';
   assert.doesNotMatch(guideTxt, /undefined|NaN/);
-  assert.equal(guideTxt.split('主属性：').length - 1, 18, 'All 18 primary mastery cards must render 主属性 badge');
-  assert.equal(guideTxt.split('载体：').length - 1, 18, 'All 18 primary mastery cards must render 载体 badge');
-  assert.equal(guideTxt.split('速度：').length - 1, 18, 'All 18 primary mastery cards must render 速度 badge');
+  assert.equal(guideTxt.split('主属性：').length - 1, 21, 'All 21 primary mastery cards must render 主属性 badge');
+  assert.equal(guideTxt.split('载体：').length - 1, 21, 'All 21 primary mastery cards must render 载体 badge');
+  assert.equal(guideTxt.split('速度：').length - 1, 21, 'All 21 primary mastery cards must render 速度 badge');
   for (const token of ['每0.48秒(12帧)', '物理风伤', '火焰火山伤', '1.58+min(150,护甲×0.16)÷180']) {
     assert.ok(guideTxt.includes(token), `Missing calibrated formula in Build Master Guide: ${token}`);
   }

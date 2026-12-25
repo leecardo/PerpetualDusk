@@ -10,6 +10,7 @@ import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/frameStepper
 
 export interface MasteryTacticsHintV4 {
   readonly forcedSlot?: PrimarySlotIdV4;
+  readonly holdForMana?: boolean;
   readonly targetCorpseUid?: string | null;
   readonly reason: string;
 }

@@ -8,6 +8,7 @@ const MASTERY_UI_META = Object.freeze({
   '1B': { primaryMastery: 'storm_sorcery', doctrine: 'B', mainElem: 'fire', statFocus: 'ene' },
   '2A': { primaryMastery: 'necrotic_artifice', doctrine: 'A', mainElem: 'phys', statFocus: 'ene' },
   '2B': { primaryMastery: 'necrotic_artifice', doctrine: 'B', mainElem: 'poison', statFocus: 'ene' },
+  '2C': { primaryMastery: 'necrotic_artifice', doctrine: 'C', mainElem: 'magic', statFocus: 'ene' },
   '3A': { primaryMastery: 'horadric_arcanist', doctrine: 'A', mainElem: 'magic', statFocus: 'ene' },
   '3B': { primaryMastery: 'horadric_arcanist', doctrine: 'B', mainElem: 'magic', statFocus: 'ene' },
   '4A': { primaryMastery: 'zealot_penitent', doctrine: 'A', mainElem: 'phys', statFocus: 'str' },
@@ -15,8 +16,10 @@ const MASTERY_UI_META = Object.freeze({
   '4C': { primaryMastery: 'zealot_penitent', doctrine: 'C', mainElem: 'phys', statFocus: 'str' },
   '5A': { primaryMastery: 'holy_crusader', doctrine: 'A', mainElem: 'magic', statFocus: 'str' },
   '5B': { primaryMastery: 'holy_crusader', doctrine: 'B', mainElem: 'phys', statFocus: 'str' },
+  '5C': { primaryMastery: 'holy_crusader', doctrine: 'C', mainElem: 'light', statFocus: 'ene' },
   '6A': { primaryMastery: 'shadow_assassin', doctrine: 'A', mainElem: 'light', statFocus: 'dex' },
   '6B': { primaryMastery: 'shadow_assassin', doctrine: 'B', mainElem: 'phys', statFocus: 'dex' },
+  '6C': { primaryMastery: 'shadow_assassin', doctrine: 'C', mainElem: 'poison', statFocus: 'dex' },
   '7A': { primaryMastery: 'valkyrie_ranger', doctrine: 'A', mainElem: 'phys', statFocus: 'dex' },
   '7B': { primaryMastery: 'valkyrie_ranger', doctrine: 'B', mainElem: 'phys', statFocus: 'dex' },
   '8A': { primaryMastery: 'primal_druid', doctrine: 'A', mainElem: 'phys', statFocus: 'ene' },
@@ -31,7 +34,10 @@ const CARRIER_TEMPLATES = Object.freeze({
   '5A': { mh: 'v41_base_03_scepter', oh: 'v41_base_20_shield_round', boots: 'v41_base_23_boot_iron', helm: 'v41_base_24_helm_heavy' },
   '5B': { mh: 'v41_base_03_scepter', oh: 'v41_base_21_shield_tower', boots: 'v41_base_23_boot_iron', helm: 'v41_base_24_helm_heavy' },
   '6A': { mh: 'v41_base_04_claw', oh: 'v41_base_18_focus', boots: 'v41_base_22_boot_light', helm: 'v41_base_25_spirit_crown' },
+  '2C': { mh: 'v41_base_16_wand', oh: 'v41_base_31_hex_skull', boots: 'v41_base_22_boot_light', helm: 'v41_base_25_spirit_crown' },
+  '5C': { mh: 'v41_base_03_scepter', oh: 'v41_base_32_herald_shield', boots: 'v41_base_23_boot_iron', helm: 'v41_base_24_helm_heavy' },
   '6B': { mh: 'v41_base_04_claw', oh: 'v41_base_04_claw', boots: 'v41_base_23_boot_iron', helm: 'v41_base_24_helm_heavy' },
+  '6C': { mh: 'v41_base_33_shadow_claw', oh: 'v41_base_33_shadow_claw', boots: 'v41_base_22_boot_light', helm: 'v41_base_25_spirit_crown' },
   '7A': { mh: 'v41_base_09_bow', oh: 'v41_base_12_quiver', boots: 'v41_base_22_boot_light', helm: 'v41_base_24_helm_heavy' },
   '7B': { mh: 'v41_base_15_throw_axe', oh: 'v41_base_15_throw_axe', boots: 'v41_base_22_boot_light', helm: 'v41_base_24_helm_heavy' },
   '8B': { mh: 'v41_base_17_staff', oh: null, boots: 'v41_base_22_boot_light', helm: 'v41_base_25_spirit_crown' },
@@ -69,14 +75,21 @@ export function buildCanonicalHeroBuild(m, pm, branch, level = 75, extra = {}) {
   };
 }
 
-export function buildShellSlotForMastery(m, pm, branch, level = 75, difficulty = 'nightmare', gambitPreset = 'balanced', realm = 'normal') {
+export function buildShellSlotForMastery(m, pm, branch, level = 75, difficulty = 'nightmare', gambitPreset = 'balanced', realm = 'normal', legacyM16ShellSlot = false) {
   const meta = MASTERY_UI_META[pm.masteryId];
   const doctrine = meta.doctrine;
-  const priSkills = doctrine === 'A'
-    ? [15, 15, 10, 5, 0, 0]
-    : doctrine === 'B'
-      ? [15, 15, 0, 0, 10, 5]
-      : [15, 15, 0, 0, 0, 0];
+  const canon = legacyM16ShellSlot ? null : buildCanonicalHeroBuild(m, pm, branch, level);
+  const priSkills = canon
+    ? (doctrine === 'A'
+      ? [canon.primaryPoints.T, canon.primaryPoints.P, canon.primaryPoints.Q, canon.primaryPoints.U, 0, 0]
+      : doctrine === 'B'
+        ? [canon.primaryPoints.T, canon.primaryPoints.P, 0, 0, canon.primaryPoints.Q, canon.primaryPoints.U]
+        : [canon.primaryPoints.T, canon.primaryPoints.P, 0, 0, 0, 0])
+    : (doctrine === 'A'
+      ? [15, 15, 10, 5, 0, 0]
+      : doctrine === 'B'
+        ? [15, 15, 0, 0, 10, 5]
+        : [15, 15, 0, 0, 0, 0]);
   const slot = {
     slotId: `bench_${pm.masteryId}_${branch}`,
     heroName: `基准_${pm.masteryId}_${branch}`,
@@ -85,11 +98,11 @@ export function buildShellSlotForMastery(m, pm, branch, level = 75, difficulty =
     realm,
     difficulty,
     primaryMastery: meta.primaryMastery,
-    secondaryMastery: 'none',
+    secondaryMastery: canon ? '' : 'none',
     gambitPreset,
     battleTrackMode: 'waypoint',
     currentNodeId: 'd3_node',
-    clearedDifficulties: difficulty === 'hell' ? ['normal', 'nightmare'] : difficulty === 'nightmare' ? ['normal'] : [],
+    clearedDifficulties: difficulty === 'hell' ? ['normal', 'nightmare'] : difficulty === 'nightmare' ? ['normal'] : canon ? ['normal'] : [],
     unlockedDifficulties: ['normal', 'nightmare', 'hell'],
     charBuild: {
       allocationVersion: 1,
@@ -97,14 +110,15 @@ export function buildShellSlotForMastery(m, pm, branch, level = 75, difficulty =
       branchChoice: branch,
       priSkills,
       secSkills: [0, 0, 0, 0],
+      ...(canon ? canon.allocatedAttributes : {}),
     },
   };
   if (doctrine === 'C') {
     const docV2 = m.getPrimaryDoctrineV2(meta.primaryMastery, doctrine);
     slot.charBuildV2 = {
       priRanks: {
-        [docV2.slots.aoe.id]: 10,
-        [docV2.slots.single.id]: 10,
+        [docV2.slots.aoe.id]: canon ? canon.primaryPoints.Q : 10,
+        [docV2.slots.single.id]: canon ? canon.primaryPoints.U : 10,
       },
     };
   }
@@ -221,12 +235,18 @@ export function inspectBareHandLegality(m, pm) {
 
 function buildRareSuite(m, pm, tierSuffix, affixTier, itemLevel, uidPfx) {
   const tpl = CARRIER_TEMPLATES[pm.masteryId] ?? CARRIER_TEMPLATES.default;
-  const isWeaponMain = ['4A', '4B', '4C', '5B', '6B', '7A', '7B'].includes(pm.masteryId);
+  const isWeaponMain = ['4A', '4B', '4C', '5B', '6B', '6C', '7A', '7B'].includes(pm.masteryId);
   const wepAff = isWeaponMain
     ? ['v41_aff_local_wep_ed', 'v41_aff_local_wep_flat_phys', 'v41_aff_local_wep_ias', 'v41_aff_local_wep_crit']
     : ['v41_aff_loop_global_fcr', 'v41_aff_core_mana_regen', 'v41_aff_core_max_mana', 'v41_aff_core_res_all_elem'];
-  const ohAff = pm.masteryId === '5B' || pm.masteryId === '5A'
-    ? ['v41_aff_local_shield_ed', 'v41_aff_local_shield_flat_phys', 'v41_aff_local_shield_block', 'v41_aff_core_res_all_elem']
+  const ohAff = pm.masteryId === '5C'
+    ? ['v46_aff_aura_potency', 'v41_aff_loop_resv_eff', 'v41_aff_local_shield_block', 'v41_aff_core_res_all_elem']
+    : pm.masteryId === '2C'
+      ? ['v46_aff_hex_potency', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_max_mana']
+      : pm.masteryId === '6C'
+        ? ['v46_aff_fade_conversion', 'v46_aff_shadow_clone_inc', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
+        : pm.masteryId === '5B' || pm.masteryId === '5A'
+          ? ['v41_aff_local_shield_ed', 'v41_aff_local_shield_flat_phys', 'v41_aff_local_shield_block', 'v41_aff_core_res_all_elem']
     : isWeaponMain && tpl.oh && !tpl.oh.includes('quiver')
       ? wepAff
       : ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_max_mana'];
@@ -244,7 +264,7 @@ function buildRareSuite(m, pm, tierSuffix, affixTier, itemLevel, uidPfx) {
     boots: makeRareItem(m, `${tpl.boots}_${tierSuffix}`, `${uidPfx}_bt`, pm.masteryId === '6B'
       ? ['v41_aff_local_boot_ed', 'v41_aff_local_boot_ias', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem']
       : ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_loop_dodge'], affixTier, itemLevel),
-    belt: makeRareItem(m, `v41_base_28_belt_${tierSuffix}`, `${uidPfx}_belt`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_life_regen'], affixTier, itemLevel),
+    belt: makeRareItem(m, `v41_base_28_belt_${tierSuffix}`, `${uidPfx}_belt`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_life_regen', 'v46_aff_dot_mitigation'], affixTier, itemLevel),
     amulet: makeRareItem(m, `v41_base_29_amulet_${tierSuffix}`, `${uidPfx}_amu`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
     ringL: makeRareItem(m, `v41_base_30_ring_${tierSuffix}`, `${uidPfx}_rl`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_mana_regen'], affixTier, itemLevel),
     ringR: makeRareItem(m, `v41_base_30_ring_${tierSuffix}`, `${uidPfx}_rr`, ['v41_aff_core_max_life', 'v41_aff_core_res_all_elem', 'v41_aff_core_life_regen'], affixTier, itemLevel),

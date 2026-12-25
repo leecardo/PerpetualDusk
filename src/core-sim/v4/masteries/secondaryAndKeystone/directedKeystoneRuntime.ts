@@ -19,6 +19,7 @@ import {
   tryExecuteClassExpertiseKeystoneV44,
   tryExecutePriorityCrossClassKeystoneV44,
 } from './expertiseAndPriorityPairsV44.js';
+import { isTriMasteryBenchmark12PairV46, onTriMasteryCrossClassBlockReactionV46 } from './triMasteryCrossClassV46.js';
 
 export const SINGLE_WOLF_UID_78 = 'keystone_single_wolf_78';
 
@@ -112,6 +113,7 @@ export function stepDirectedKeystoneUpkeepPulseV43(
 ): void {
   const cfg = world.keystoneConfig;
   if (!cfg || !pools.keystoneActive || cfg.template !== 'Upkeep') return;
+  if (isTriMasteryBenchmark12PairV46(world.build.primaryMasteryId, world.build.secondary.secondaryMasteryId)) return;
   const target = world.enemies.find((e) => e.life > 0);
   if (!target) return;
   const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
@@ -283,6 +285,7 @@ export function applyDirectedKeystoneOnActionV4(
 ): CreateActionParamsV4 {
   const cfg = world.keystoneConfig;
   if (!cfg || !pools.keystoneActive) return draft;
+  if (isTriMasteryBenchmark12PairV46(world.build.primaryMasteryId, world.build.secondary.secondaryMasteryId)) return draft;
   const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.025;
   const secMastery = world.build.secondary.secondaryMasteryId;
   const isNonWeaponPlus4C = NON_WEAPON_ATTACK_CLASSES.has(world.build.primaryClassId) && (secMastery === '4C' || secMastery === '4A');
@@ -310,6 +313,9 @@ export function triggerDirectedKeystoneOnDefenseEventV4(
 ): boolean {
   const cfg = world.keystoneConfig;
   if (!cfg || !pools.keystoneActive || cfg.template !== 'DefenseReaction' || attacker.life <= 0) return false;
+  if (world.build.primaryMasteryId === '5B' && world.build.secondary.secondaryMasteryId === '6C') {
+    return defenseEvent === 'on_block' ? onTriMasteryCrossClassBlockReactionV46(world, pools, attacker, events) : false;
+  }
   const res = stepKeystoneTemplateV4(cfg, world.keystoneState, {
     frame: world.frame, hasValidTarget: attacker.life > 0, currentMana: world.hero.mana, defenseEvent,
   });
