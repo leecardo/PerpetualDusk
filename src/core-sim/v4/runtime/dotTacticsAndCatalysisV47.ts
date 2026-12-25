@@ -1,0 +1,463 @@
+/**
+ * PerpetualDusk V4.7 · M03 Shared Runtime DoT Catalysis, 4B Pre-Commit Life-Pay & Unified Tactics
+ * (`src/core-sim/v4/runtime/dotTacticsAndCatalysisV47.ts`)
+ * Pure zero-DOM module shared by kernel handlers (`2B`, `4B`, `4B->2B`), action readiness router,
+ * online tactical snapshot/selector, and UI auto-tactics rejection diagnostics.
+ */
+
+import type { CombatEventV4, MasteryDefinitionV4, PrimarySlotIdV4 } from '../contracts/index.js';
+import { consumeAilmentRemainingBaseV4, type AilmentInstanceV4 } from '../math/ailments.js';
+import {
+  classifyAilmentOriginV47,
+  computeAilmentEffectiveStandardDpsV47,
+  computeNonConsumingCatalysisPreMitV47,
+  evaluate4BLifePaymentSafetyV47,
+  predictAilmentRemainingAtHitFrameV47,
+  V47_TRIAL_CANDIDATES,
+  type AilmentOriginCategoryV47,
+  type StandardDoTDpsContextV47,
+  type TacticalPostureKeyV47,
+} from '../math/dotAndPersistentContractsV47.js';
+import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
+import {
+  resolveAbyssalDominionFasterTickRatioV46,
+  resolveEnemyHexSummaryV46,
+} from '../masteries/triMasteryStatusHelpersV46.js';
+import type { EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
+import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
+import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44 } from './actionTimingRouterV43.js';
+import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
+import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from './frameAilmentAndDefenseV43.js';
+import { pickPreferredTargetEnemyIdV44 } from './frameStepperHelpers.js';
+
+export const V47_4B_RENDABLE_BLEED_PREFIXES: readonly string[] = Object.freeze([
+  'bleed_',
+  'sec_4b_spell_bleed_',
+  'bloodclaw_bleed_',
+  '6c_bleed_',
+  'inh_6c_artery_phys_',
+]);
+
+export const V47_2BL_CATALYSIS_TAU_SEC = 2.40;
+export const V47_4B2B_SEPTIC_CATALYSIS_TAU_SEC = 0.75;
+export const V47_4B_MIN_REND_REMAINING_FRAMES = 15;
+
+export function is4BRendableBleedAilmentV47(ail: Pick<AilmentInstanceV4, 'instanceId' | 'element' | 'remainingFrames'>): boolean {
+  if (ail.element !== 'phys' || ail.remainingFrames <= 0) return false;
+  return V47_4B_RENDABLE_BLEED_PREFIXES.some((prefix) => ail.instanceId.startsWith(prefix));
+}
+
+export function resolveLockedLivingTargetV47(w: SimBattleWorldV4): SimEnemyEntityV4 | undefined {
+  const prefId = pickPreferredTargetEnemyIdV44(w);
+  if (prefId) {
+    const found = w.enemies.find((e) => e.id === prefId && e.life > 0);
+    if (found) return found;
+  }
+  return w.enemies.find((e) => e.life > 0);
+}
+
+export function resolveHeroSlotHitDelayFramesV47(
+  w: SimBattleWorldV4,
+  pm: MasteryDefinitionV4,
+  slot: PrimarySlotIdV4,
+  target?: SimEnemyEntityV4,
+): number {
+  const sk = pm.slots[slot];
+  const comp = sk.components[0];
+  const speeds = resolveHeroEffectiveSpeedsV44(w);
+  const scaled = resolveActionFramesByDomainV43(sk, speeds, comp?.baseKind ?? 'W', w.hero.activeHandToggle);
+  const windup = Math.max(2, Math.floor(scaled / 2));
+  if (!comp?.tags.includes('projectile') || !target) return windup;
+  const dist = Math.hypot(target.x - w.hero.pos.x, target.y - w.hero.pos.y);
+  const projSpeed = 2.5 * (1 + Math.max(0, w.hero.combatEffects?.projectileSpeedPct ?? 0) / 100);
+  return windup + Math.max(1, Math.ceil(dist / Math.max(0.25, projSpeed)));
+}
+
+export function buildWorldSharedDoTDpsContextV47(
+  w: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  target: SimEnemyEntityV4,
+  includeTargetPlagueVuln: boolean,
+): StandardDoTDpsContextV47 {
+  const hex = resolveEnemyHexSummaryV46(w.frame, target);
+  const plagueVuln = includeTargetPlagueVuln && (target.plagueVulnEndFrame ?? 0) > w.frame
+    ? (target.plagueVulnPct ?? 0)
+    : 0;
+  return {
+    globalIncByElement: w.hero.globalIncByElement,
+    ailmentMagnitudePct: w.hero.combatEffects?.ailmentMagnitudePct ?? 0,
+    hexBrandCount: hex.count,
+    hexPerCurseAilmentIncPct: w.hero.v46Stats?.hexPerCurseAilmentIncPct ?? 0,
+    hexDotVulnRatio: hex.dotVuln,
+    is2CAwakened: w.build.primaryMasteryId === '2C' && pools.awakeningUnlocked,
+    septicDualActive: (target.septicDualAilmentEndFrame ?? 0) > w.frame,
+    gearDualDotAmpActive: (target.gearDualDotAmpEndFrame ?? 0) > w.frame,
+    targetConditionalVulnRatio: plagueVuln,
+  };
+}
+
+/**
+ * Upserts a capped same-origin DoT layer, keeping the top `maxCap` instances by remaining effective value
+ * (`D * remainingFrames / 25` desc, tie-break `instanceId` asc) without resetting `tickProgress` on unreplaced layers.
+ */
+export function upsertCappedSameOriginAilmentV47(params: {
+  readonly target: SimEnemyEntityV4;
+  readonly incoming: AilmentInstanceV4;
+  readonly originCategory: AilmentOriginCategoryV47;
+  readonly maxCap: number;
+  readonly dpsContext: StandardDoTDpsContextV47;
+}): void {
+  const { target, incoming, originCategory, maxCap, dpsContext } = params;
+  const same: AilmentInstanceV4[] = [];
+  const others: AilmentInstanceV4[] = [];
+  for (const ail of target.ailments) {
+    const matches = originCategory === 'bloodsworn_bleed'
+      ? ail.instanceId.startsWith('bleed_')
+      : classifyAilmentOriginV47(ail) === originCategory;
+    if (matches) same.push(ail);
+    else others.push(ail);
+  }
+  if (same.length < maxCap) {
+    target.ailments = [...others, ...same, incoming];
+    return;
+  }
+  const valueOf = (a: AilmentInstanceV4): number =>
+    computeAilmentEffectiveStandardDpsV47(a, dpsContext) * (Math.max(0, a.remainingFrames) / 25);
+  const kept = [...same, incoming]
+    .sort((a, b) => {
+      const diff = valueOf(b) - valueOf(a);
+      if (Math.abs(diff) > 1e-9) return diff;
+      return a.instanceId < b.instanceId ? -1 : a.instanceId > b.instanceId ? 1 : 0;
+    })
+    .slice(0, Math.max(1, maxCap));
+  target.ailments = [...others, ...kept];
+}
+
+export interface Eval2BLTacticalStateV47 {
+  readonly hasTarget: boolean;
+  readonly liveOwnPlagueCount: number;
+  readonly predictedReadyCount: number;
+  readonly requiredReadyCount: number;
+  readonly readyForCatalysis: boolean;
+  readonly shouldRefreshPrimary: boolean;
+  readonly catalystBuffActive: boolean;
+  readonly reasonZh: string;
+}
+
+export function evaluate2BLTacticalStateV47(
+  w: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  posture: TacticalPostureKeyV47 = 'balanced',
+): Eval2BLTacticalStateV47 {
+  const target = resolveLockedLivingTargetV47(w);
+  const cfg = V47_TRIAL_CANDIDATES.plague2BL;
+  const requiredReadyCount = cfg.minReadyStacksByPosture[posture];
+  const catalystBuffActive = (w.hero.blightCatalystMult ?? 0) > 0 && w.frame < (w.hero.blightCatalystEndFrame ?? 0);
+  if (!target) {
+    return {
+      hasTarget: false, liveOwnPlagueCount: 0, predictedReadyCount: 0, requiredReadyCount,
+      readyForCatalysis: false, shouldRefreshPrimary: false, catalystBuffActive, reasonZh: '暂无可攻击目标',
+    };
+  }
+  const pm2B = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === '2B')!;
+  const hitFrame = w.frame + resolveHeroSlotHitDelayFramesV47(w, pm2B, 'Q', target);
+  const faster = (w.hero.combatEffects?.poisonFasterTickPct ?? 0) / 100 + resolveAbyssalDominionFasterTickRatioV46(w, pools, target);
+
+  const ownLayers = target.ailments.filter((a) => {
+    const cat = classifyAilmentOriginV47(a);
+    return (cat === 'plague_primary' || cat === 'plague_neighbor') && a.remainingFrames > 0;
+  });
+  const preds = ownLayers
+    .map((a) => predictAilmentRemainingAtHitFrameV47(a, w.frame, hitFrame, faster))
+    .filter((p): p is NonNullable<typeof p> => p !== null);
+  const readyPreds = preds.filter((p) => p.predictedRemainingFrames >= cfg.minPredictedRemainingFrames);
+  const primaryPreds = preds.filter((p) => p.originCategory === 'plague_primary');
+  const minPrimaryRem = primaryPreds.reduce((m, p) => Math.min(m, p.predictedRemainingFrames), Infinity);
+  const shouldRefreshPrimary = primaryPreds.length < cfg.maxPrimaryStacksPerEnemy || minPrimaryRem < 42;
+  const readyForCatalysis = readyPreds.length >= requiredReadyCount;
+
+  const reasonZh = !readyForCatalysis
+    ? (ownLayers.length >= requiredReadyCount ? '毒层即将结束，正在补毒' : '正在补毒')
+    : (!catalystBuffActive && !resolveActiveInheritedTSlotMetaV44(w.build) ? '毒层就绪，可先补充媒介催化' : '毒层就绪，正在催化瘟毒');
+
+  return {
+    hasTarget: true,
+    liveOwnPlagueCount: ownLayers.length,
+    predictedReadyCount: readyPreds.length,
+    requiredReadyCount,
+    readyForCatalysis,
+    shouldRefreshPrimary,
+    catalystBuffActive,
+    reasonZh,
+  };
+}
+
+export interface Eval4BTacticalStateV47 {
+  readonly hasTarget: boolean;
+  readonly liveBleedCount: number;
+  readonly predictedSelectionBleedCount: number;
+  readonly predictedCommitBleedCount: number;
+  readonly requiredSelectionCount: number;
+  readonly lifePayAllowed: boolean;
+  readonly safeFloor: number;
+  readonly readyToSelectQ: boolean;
+  readonly readyToCommitQ: boolean;
+  readonly reasonZh: string;
+}
+
+export function evaluate4BTacticalStateV47(
+  w: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  posture: TacticalPostureKeyV47 = 'balanced',
+): Eval4BTacticalStateV47 {
+  const target = resolveLockedLivingTargetV47(w);
+  const cfg = V47_TRIAL_CANDIDATES.boilingBlood4B;
+  const requiredSelectionCount = cfg.minReadyBleedStacksByPosture[posture];
+  const pay = evaluate4BLifePaymentSafetyV47({
+    currentLife: w.hero.life,
+    maxLife: w.hero.maxLife,
+    branch: pools.activeBranch,
+    posture,
+  });
+  if (!target) {
+    return {
+      hasTarget: false, liveBleedCount: 0, predictedSelectionBleedCount: 0, predictedCommitBleedCount: 0,
+      requiredSelectionCount, lifePayAllowed: pay.allowed, safeFloor: pay.safeFloor,
+      readyToSelectQ: false, readyToCommitQ: false, reasonZh: '暂无可攻击目标',
+    };
+  }
+  const pm4B = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === '4B')!;
+  const hitFrame = w.frame + resolveHeroSlotHitDelayFramesV47(w, pm4B, 'Q', target);
+  const faster = resolveAbyssalDominionFasterTickRatioV46(w, pools, target);
+  const liveBleeds = target.ailments.filter(is4BRendableBleedAilmentV47);
+  const preds = liveBleeds
+    .map((a) => predictAilmentRemainingAtHitFrameV47(a, w.frame, hitFrame, faster))
+    .filter((p): p is NonNullable<typeof p> => p !== null);
+
+  const predictedSelectionBleedCount = preds.filter((p) => p.predictedRemainingFrames >= cfg.minPredictedBleedRemainingFrames).length;
+  const predictedCommitBleedCount = preds.filter((p) => p.predictedRemainingFrames >= V47_4B_MIN_REND_REMAINING_FRAMES).length;
+  const readyToCommitQ = pay.allowed && predictedCommitBleedCount >= 1;
+  const readyToSelectQ = pay.allowed && predictedSelectionBleedCount >= requiredSelectionCount;
+
+  let reasonZh = '流血充足且生命安全，舍身裂斩';
+  if (!pay.allowed) reasonZh = '付血后生命过低';
+  else if (liveBleeds.length === 0) reasonZh = '正在挂流血';
+  else if (predictedSelectionBleedCount === 0) reasonZh = '流血即将结束';
+  else if (predictedSelectionBleedCount < requiredSelectionCount) reasonZh = '流血层数不足，继续渴血猛攻';
+
+  return {
+    hasTarget: true,
+    liveBleedCount: liveBleeds.length,
+    predictedSelectionBleedCount,
+    predictedCommitBleedCount,
+    requiredSelectionCount,
+    lifePayAllowed: pay.allowed,
+    safeFloor: pay.safeFloor,
+    readyToSelectQ,
+    readyToCommitQ,
+    reasonZh,
+  };
+}
+
+export function resolveActiveWorldPostureV47(w: SimBattleWorldV4): TacticalPostureKeyV47 {
+  const floor = w.tacticsPolicy?.lifeSafetyRatio ?? 0;
+  if (floor >= 0.48) return 'survival';
+  if (floor > 0 && floor <= 0.25) return 'speed';
+  return 'balanced';
+}
+
+export function execute2BLCatalysisOnPrimaryHitV47(
+  world: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  action: ActiveActionInstanceV4,
+  target: SimEnemyEntityV4,
+  events: CombatEventV4[],
+): void {
+  if (action.targetId && target.id !== action.targetId) return;
+  if (world.hero.last2BCatalysisRootIdV47 === action.rootId) return;
+  world.hero.last2BCatalysisRootIdV47 = action.rootId;
+
+  const eligible = target.ailments.filter((a) => {
+    const cat = classifyAilmentOriginV47(a);
+    return (cat === 'plague_primary' || cat === 'plague_neighbor') && a.remainingFrames > 0;
+  });
+  if (eligible.length === 0) return;
+
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, world.hero.commandPerm, world.hero.liveArmor);
+  const catMult = 1 + (action.blightCatalystBonus ?? 0);
+  const qScale = 1.32 + pools.effectiveSlotLevels.Q * 0.034;
+  const skillK = qScale * pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult * catMult;
+
+  // Compute shared base WITHOUT target-specific plagueVulnPct so target-specific vuln never leaks to splash neighbors
+  const sharedCtx = buildWorldSharedDoTDpsContextV47(world, pools, target, false);
+  const catShared = computeNonConsumingCatalysisPreMitV47({
+    candidates: eligible,
+    dpsContext: sharedCtx,
+    maxLayers: V47_TRIAL_CANDIDATES.plague2BL.maxCatalysisReadStacks,
+    tauEquivalentSec: V47_2BL_CATALYSIS_TAU_SEC,
+    skillCatalysisMultK: skillK,
+  });
+  if (catShared.preMitCatalysisDamage <= 0) return;
+
+  const primaryPlagueVuln = (target.plagueVulnEndFrame ?? 0) > world.frame ? (target.plagueVulnPct ?? 0) : 0;
+  const primaryRaw = catShared.preMitCatalysisDamage * (1 + primaryPlagueVuln);
+  const effPrimary = resolveSubEntityDamageAgainstEnemyV4(world, target, primaryRaw, 'poison', world.hero.sourcePenetration, true);
+  target.life = Math.max(0, target.life - effPrimary);
+
+  const cfg = V47_TRIAL_CANDIDATES.plague2BL;
+  const nbs = world.enemies
+    .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= cfg.splashRadius)
+    .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+    .slice(0, cfg.splashMaxNeighbors);
+
+  if (nbs.length > 0) {
+    const perNbShared = (catShared.preMitCatalysisDamage * cfg.splashTotalShareRatio) / nbs.length;
+    for (const nb of nbs) {
+      const nbVuln = (nb.plagueVulnEndFrame ?? 0) > world.frame ? (nb.plagueVulnPct ?? 0) : 0;
+      const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, perNbShared * (1 + nbVuln), 'poison', world.hero.sourcePenetration, true);
+      nb.life = Math.max(0, nb.life - nbDmg);
+    }
+  }
+
+  events.push({
+    frame: world.frame,
+    eventSeq: world.nextEventSeq++,
+    rootId: action.rootId,
+    parentEventId: null,
+    kind: 'trigger_evaluated',
+    actorId: 'hero',
+    targetId: target.id,
+    detail: '2b_plague_catalysis',
+  });
+}
+
+export function execute4BBleedRendOnPrimaryHitV47(
+  world: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  action: ActiveActionInstanceV4,
+  target: SimEnemyEntityV4,
+  events: CombatEventV4[],
+): number {
+  if (!action.tags.includes('life_paid_ok')) return 0;
+  if (action.targetId && target.id !== action.targetId) return 0;
+  if (world.hero.last4BRendSuccessRootIdV47 === action.rootId) return 0;
+
+  const eff = pools.awakeningUnlocked ? 0.95 : 0.75;
+  const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, world.hero.commandPerm, world.hero.liveArmor);
+  const detMult = pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult;
+  const nextAils: AilmentInstanceV4[] = [];
+  let rendedCount = 0;
+
+  for (const ail of target.ailments) {
+    if (is4BRendableBleedAilmentV47(ail) && ail.remainingFrames >= V47_4B_MIN_REND_REMAINING_FRAMES) {
+      const rend = consumeAilmentRemainingBaseV4(ail, {
+        consumeFractionEta: 0.6,
+        extractionEfficiency: eff,
+        consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03,
+      });
+      if (rend.directConsumptionDamage > 0) {
+        applySecondaryDamageV4(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration);
+        rendedCount += 1;
+      }
+      if (rend.nextInstance) nextAils.push(rend.nextInstance);
+    } else {
+      nextAils.push(ail);
+    }
+  }
+  target.ailments = nextAils;
+  if (rendedCount > 0) {
+    world.hero.last4BRendSuccessRootIdV47 = action.rootId;
+    events.push({
+      frame: world.frame,
+      eventSeq: world.nextEventSeq++,
+      rootId: action.rootId,
+      parentEventId: null,
+      kind: 'ailment_consumed',
+      actorId: 'hero',
+      targetId: target.id,
+      detail: '4b_bleed_rend',
+    });
+  }
+  return rendedCount;
+}
+
+export function execute4B2BSepticCatalysisHitV47(
+  w: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+  act: Pick<ActiveActionInstanceV4, 'slot' | 'tags' | 'rootId' | 'targetId'>,
+  target: SimEnemyEntityV4,
+  kScale: number,
+  events: CombatEventV4[],
+): void {
+  if (act.slot !== 'Q' || !act.tags.includes('life_paid_ok')) return;
+  if (act.targetId && target.id !== act.targetId) return;
+  if (w.hero.last4BRendSuccessRootIdV47 !== act.rootId) return;
+  if (w.hero.last4B2BSepticCatRootIdV47 === act.rootId) return;
+
+  const septicLayers = target.ailments.filter(
+    (a) => classifyAilmentOriginV47(a) === 'septic_pact_poison' && a.remainingFrames > 0,
+  );
+  if (septicLayers.length === 0) return;
+
+  w.hero.last4B2BSepticCatRootIdV47 = act.rootId;
+  const ctx = buildWorldSharedDoTDpsContextV47(w, pools, target, true);
+  const cat = computeNonConsumingCatalysisPreMitV47({
+    candidates: septicLayers,
+    dpsContext: ctx,
+    maxLayers: V47_TRIAL_CANDIDATES.boilingBlood4B.maxSepticPoisonStacks,
+    tauEquivalentSec: V47_4B2B_SEPTIC_CATALYSIS_TAU_SEC,
+    skillCatalysisMultK: Math.max(0.5, kScale) * pools.pqCrossSynergyMult.Q,
+  });
+  if (cat.preMitCatalysisDamage > 0) {
+    applySecondaryDamageV4(w, target, cat.preMitCatalysisDamage, 'poison', w.hero.sourcePenetration);
+    events.push({
+      frame: w.frame,
+      eventSeq: w.nextEventSeq++,
+      rootId: act.rootId,
+      parentEventId: null,
+      kind: 'trigger_evaluated',
+      actorId: 'hero',
+      targetId: target.id,
+      detail: 'keystone_4b_2b_septic_catalysis_hit',
+    });
+  }
+}
+
+export interface LiveDoTMasterySnapV47 {
+  readonly plagueReady: Readonly<Record<TacticalPostureKeyV47, boolean>> | null;
+  readonly plagueRefreshPrimary: boolean;
+  readonly bleedSelect: Readonly<Record<TacticalPostureKeyV47, boolean>> | null;
+  readonly reasonByPosture: Readonly<Record<TacticalPostureKeyV47, string>>;
+}
+
+export function captureLiveDoTMasterySnapV47(
+  w: SimBattleWorldV4,
+  pools: EvaluatedSkillPoolsV4,
+): LiveDoTMasterySnapV47 | null {
+  const mId = w.build.primaryMasteryId;
+  if (mId === '2B' && pools.activeBranch === 'L') {
+    const sp = evaluate2BLTacticalStateV47(w, pools, 'speed');
+    const ba = evaluate2BLTacticalStateV47(w, pools, 'balanced');
+    const su = evaluate2BLTacticalStateV47(w, pools, 'survival');
+    return {
+      plagueReady: { speed: sp.readyForCatalysis, balanced: ba.readyForCatalysis, survival: su.readyForCatalysis },
+      plagueRefreshPrimary: ba.shouldRefreshPrimary,
+      bleedSelect: null,
+      reasonByPosture: { speed: sp.reasonZh, balanced: ba.reasonZh, survival: su.reasonZh },
+    };
+  }
+  if (mId === '4B') {
+    const sp = evaluate4BTacticalStateV47(w, pools, 'speed');
+    const ba = evaluate4BTacticalStateV47(w, pools, 'balanced');
+    const su = evaluate4BTacticalStateV47(w, pools, 'survival');
+    return {
+      plagueReady: null,
+      plagueRefreshPrimary: false,
+      bleedSelect: { speed: sp.readyToSelectQ, balanced: ba.readyToSelectQ, survival: su.readyToSelectQ },
+      reasonByPosture: { speed: sp.reasonZh, balanced: ba.reasonZh, survival: su.reasonZh },
+    };
+  }
+  return null;
+}

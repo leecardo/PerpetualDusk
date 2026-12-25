@@ -6,6 +6,8 @@
 
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4, type PrimarySlotIdV4, type Vec6 } from '../../contracts/index.js';
 import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
+import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
+import { buildWorldSharedDoTDpsContextV47, execute4B2BSepticCatalysisHitV47, upsertCappedSameOriginAilmentV47 } from '../../runtime/dotTacticsAndCatalysisV47.js';
 import { commitActiveResourceSpendV4 } from '../../math/resourceLedger.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -63,39 +65,30 @@ export function tryTriggerGearDualAilmentReactionV44(
 function handleSepticFrenzyHit4B2BV44(
   w: SimBattleWorldV4,
   pools: EvaluatedSkillPoolsV4,
-  act: Pick<ActiveActionInstanceV4, 'slot' | 'tags' | 'rootId'>,
+  act: Pick<ActiveActionInstanceV4, 'slot' | 'tags' | 'rootId' | 'targetId'>,
   target: SimEnemyEntityV4,
   kScale: number,
   events: CombatEventV4[],
 ): void {
   if (act.slot === 'P') {
     const wepPhys = (w.hero.weaponMainPhys + (w.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + (w.hero.weaponMainLocalEd ?? 0)) * 0.14;
-    target.ailments.push({
-      instanceId: `septic_poison_${w.frame}_${w.nextEventSeq++}`,
-      element: 'poison',
-      unamplifiedBasePerSec: (18 + 1.7 * w.build.level + pools.effectiveSlotLevels.P * 1.8 + wepPhys) * kScale,
-      remainingFrames: 125,
-      dotMultiplier: 1.2,
+    upsertCappedSameOriginAilmentV47({
+      target,
+      incoming: {
+        instanceId: `septic_poison_${w.frame}_${w.nextEventSeq++}`,
+        element: 'poison',
+        unamplifiedBasePerSec: (18 + 1.7 * w.build.level + pools.effectiveSlotLevels.P * 1.8 + wepPhys) * kScale,
+        remainingFrames: 125,
+        dotMultiplier: 1.2,
+      },
+      originCategory: 'septic_pact_poison',
+      maxCap: V47_TRIAL_CANDIDATES.boilingBlood4B.maxSepticPoisonStacks,
+      dpsContext: buildWorldSharedDoTDpsContextV47(w, pools, target, false),
     });
-  } else if (act.slot === 'Q' && act.tags.includes('life_paid_ok')) {
-    const nextAils = [];
-    let burstTotal = 0;
-    for (const ail of target.ailments) {
-      if (ail.element === 'poison') {
-        const pop = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.55, extractionEfficiency: 0.85, consumerIncSum: 0.30 * kScale });
-        burstTotal += pop.directConsumptionDamage;
-        if (pop.nextInstance) nextAils.push(pop.nextInstance);
-      } else {
-        nextAils.push(ail);
-      }
-    }
-    target.ailments = nextAils;
-    if (burstTotal > 0) {
-      applySecondaryDamageV4(w, target, burstTotal * pools.pqCrossSynergyMult.Q, 'poison', w.hero.sourcePenetration);
-      events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_4b_2b_septic_frenzy' });
-    }
+  } else if (act.slot === 'Q') {
+    execute4B2BSepticCatalysisHitV47(w, pools, act, target, kScale, events);
   }
-  if (target.ailments.some((a) => a.element === 'phys') && target.ailments.some((a) => a.element === 'poison')) {
+  if (target.ailments.some((a) => a.element === 'phys' && a.remainingFrames > 0) && target.ailments.some((a) => a.element === 'poison' && a.remainingFrames > 0)) {
     target.septicDualAilmentEndFrame = w.frame + 125;
   }
 }

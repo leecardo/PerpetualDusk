@@ -31,6 +31,7 @@ function run(fixture, pm, cls, primary, branch, awake, count) {
   const keys = {P:'static_field',Q:'chain_light',T:'curse_lr',U:'light_bolt'};
   for (const slot of sequence) {
     const key = keys[slot];
+    if (id === '4B' && slot === 'T') { w.hero.life = w.hero.maxLife; c.hero.hp = c.hero.maxHp; }
     c.hero.mana = 60; c.queuedManualSkill = key;
     tick();
     const a = w.activeAction;

@@ -10,3 +10,4 @@ export * from './summonSyncV43.js';
 export * from './tacticsEngine.js';
 export * from './frameStepper.js';
 export * from './offlineRunner.js';
+export * from './dotTacticsAndCatalysisV47.js';

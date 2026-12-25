@@ -381,7 +381,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const hdrDualEl = document.getElementById('charHeaderDualClassLine');
     if (hdrDualEl) {
       hdrDualEl.textContent = isExpTop
-        ? `${effTitleTop} · ${priDef.name}（单职宗师深化）`
+        ? `${effTitleTop} · ${priDef.name}（本职精研）`
         : `${effTitleTop} · ${priDef.name} / ${secDef.name}`;
     }
     const titleEl = document.getElementById('charSheetTitle');
@@ -684,7 +684,10 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const docBar = document.getElementById('priDoctrineSwitchBar');
     if (docBar) {
       docBar.className = allPriDocCodes.length >= 3 ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2';
-      docBar.innerHTML = this.renderPrimaryDoctrineButtonsHtml(sl, curDoc, priSum);
+      const priLockNotice = priDocLocked
+        ? `<div class="col-span-full flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#18130d] border border-amber-700/50 text-[11px] text-amber-200/95"><span>主专精已投入 ${priSum} 点，重置后才能换主路线（满 10 点左右分支可在下方免重置自由切换）。</span><button type="button" data-v44-quick-town-respec="1" class="px-2 py-0.5 ruin-btn text-[11px] text-[#D6AC61]">查看重置</button></div>`
+        : '';
+      docBar.innerHTML = priLockNotice + this.renderPrimaryDoctrineButtonsHtml(sl, curDoc, priSum);
     }
     const brBar = document.getElementById('priBranchSwitchBar');
     if (brBar) {
@@ -772,7 +775,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         : `未激活：${[needPri > 0 && `主专精还差 ${needPri} 点`, needK > 0 && `基石需投 ${needK} 点`, needExtraSec > 0 && `副专精其余栏还差 ${needExtraSec} 点`].filter(Boolean).join('，')}`;
 
     document.getElementById('secTreeHeaderTitle').textContent = isExpertiseMode
-      ? `副专精：${secDocV2Now.title} · 单职宗师深化（${curPriDocV2.name}） · ${secDocLocked ? '路线已锁定' : '可自由选择'}`
+      ? `副专精：${secDocV2Now.title} · 本职精研（${curPriDocV2.name}） · ${secDocLocked ? '路线已锁定' : '可自由选择'}`
       : `副专精：${secHeaderName} · ${secDocV2Now.title} · ${secDocLocked ? '路线已锁定' : '可自由选择'}`;
     document.getElementById('secInvestedCountBadge').textContent = `${secSum}/${pools.maxSecondaryPoints}`;
     document.getElementById('secKeystoneAwakenHint').textContent = `${keystoneTitleZh} · 基石${jointHint}`;
@@ -803,7 +806,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         secDocBar.className = 'grid grid-cols-1 gap-2';
         secDocBar.innerHTML = `<div class="p-2.5 rounded border border-amber-600/60 bg-[#1e170f] text-xs text-[#f0dcb0] flex flex-wrap items-center justify-between gap-2">
           <div><strong>⚜ ${secDocV2Now.title}（单职业纯粹宗师路线）</strong><span class="ml-2 text-[11px] text-[#cbb692]">不引入外职技能，专注放大本职业【${curPriDocV2.name}】核心机制与护卫韧性</span></div>
-          <span class="text-[11px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/60 text-amber-200 mono-num">${secDocLocked ? '🔒路线已锁定' : '0点可切回双职兼修'}</span>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/60 text-amber-200 mono-num">${secDocLocked ? '🔒路线已锁定' : '0点可切回跨职双修'}</span>
         </div>`;
       } else {
         secDocBar.className = allSecDocCodes.length >= 3 ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2';
@@ -887,13 +890,13 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         <div class="flex flex-wrap gap-1.5">
           <button type="button" data-switch-sec-mode="dual_class" ${locked && isExpertiseMode ? 'disabled' : ''} class="px-2.5 py-1 rounded border text-[11px] transition ${
             !isExpertiseMode ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0] font-bold' : 'bg-[#15120e] border-[#332a20] text-[#9c8e7b] disabled:opacity-40'
-          }">${!isExpertiseMode ? '● ' : '○ '}双职兼修（学习其他职业能力）</button>
+          }">${!isExpertiseMode ? '● ' : '○ '}跨职双修（学习其他职业能力）</button>
           <button type="button" data-switch-sec-mode="class_expertise" ${locked && !isExpertiseMode ? 'disabled' : ''} class="px-2.5 py-1 rounded border text-[11px] transition ${
             isExpertiseMode ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0] font-bold' : 'bg-[#15120e] border-[#332a20] text-[#9c8e7b] disabled:opacity-40'
           }">${isExpertiseMode ? '● ' : '○ '}本职精研（强化本职业）</button>
         </div>
       </div>
-      ${classPills}
+      ${locked ? `<div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#261f17] text-[11px] text-amber-200/90"><span>副专精已投入 ${secSum} 点，重置后才能换路线。</span><button type="button" data-v44-quick-town-respec="1" class="px-2 py-0.5 ruin-btn text-[11px] text-[#D6AC61]">查看重置</button></div>` : classPills}
     </div>`;
   },
 
@@ -914,7 +917,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       };
       const on = curDoc === code;
       const lockedOther = !on && priDocLocked;
-      return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `主专精已投 ${priSum} 点，路线已锁定；点击右上【✦ 洗点】后可改选` : '0点状态下可自由切换预选主专精流派'}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
+      return `<button type="button" data-switch-doctrine="${code}" title="${lockedOther ? `主专精已投 ${priSum} 点，路线已锁定；重置配点后可改选` : '0点状态下可自由切换预选主专精流派'}" class="text-left p-2.5 border transition ${on ? 'bg-[#261d11] border-[#d4af37] text-[#f7e2b0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
         <div class="flex items-center justify-between gap-1">
           <span class="text-xs font-bold">${on ? (priDocLocked ? '●🔒 ' : '● ') : (lockedOther ? '🔒 ' : '○ ')}${title}</span>
           <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#382914] border-[#b89248] text-[#fde68a]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : tag}</span>
@@ -940,7 +943,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const desc = route ? `可选转化：${route.transmutationChannels.map(c => channelText(c)).join('、')}` : v2s.nicheSummary;
       const on = curSecDoc === code;
       const lockedOther = !on && secDocLocked;
-      return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `副专精已投 ${secSum} 点，倾向已锁定；点击右上【✦ 洗点】后可改选` : '副专精0点状态下可自由切换倾向并预览4项技能与图标'}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
+      return `<button type="button" data-switch-sec-doctrine="${code}" title="${lockedOther ? `副专精已投 ${secSum} 点，倾向已锁定；重置配点后可改选` : '副专精0点状态下可自由切换倾向并预览4项技能与图标'}" class="text-left p-2.5 border transition ${on ? 'bg-[#221b11] border-[#c4a052] text-[#f0dcb0]' : (lockedOther ? 'bg-[#0f0d0b] border-[#251f18] text-[#786e60] opacity-75 cursor-not-allowed' : 'bg-[#12100d] hover:bg-[#191511] border-[#2c241b] text-[#9c8f7d]')}">
         <div class="flex items-center justify-between gap-1">
           <span class="text-xs font-bold">${on ? (secDocLocked ? '●🔒 ' : '● ') : (lockedOther ? '🔒 ' : '○ ')}${title}</span>
           <span class="text-[10px] px-1.5 py-0.2 mono-num border ${on ? 'bg-[#332512] border-[#a88442] text-[#e6cc8c]' : 'bg-[#181512] border-[#332a20] text-[#8e8270]'}">${lockedOther ? '洗点后可改选' : tag}</span>
@@ -3757,11 +3760,38 @@ ${v3PriProf.twoLineStory[1]}`
     });
 
     // 战场经验条与角色卡点击一键跳转 [C] 角色面板
+    const jumpToBestUnspentCharPane = () => {
+      const hero = ChronicleRuntime.getActiveSlot?.();
+      const pools = hero ? this.getPointPools(hero) : null;
+      switchMainTab('character');
+      if (hero?.allocationReview) {
+        switchCharFourSubTab('skills');
+        openCharAllocPreview('respec', '');
+        return;
+      }
+      if (pools && pools.unspentPrimary > 0) {
+        switchCharFourSubTab('skills');
+        document.querySelector<HTMLElement>('[data-char-tree-toggle="primary"]')?.click();
+        return;
+      }
+      if (pools && Number(hero?.level || 1) >= 10 && pools.unspentSecondary > 0) {
+        switchCharFourSubTab('skills');
+        document.querySelector<HTMLElement>('[data-char-tree-toggle="secondary"]')?.click();
+        return;
+      }
+      switchCharFourSubTab('overview');
+    };
     document.getElementById('view-battle')?.addEventListener('click', e => {
       if ((e.target as HTMLElement).closest('[data-goto-charsheet]')) {
-        switchMainTab('character');
+        jumpToBestUnspentCharPane();
       }
     });
+    for (const badgeId of ['navUnspentPtsBadge', 'dockUnspentPtsBadge']) {
+      document.getElementById(badgeId)?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        jumpToBestUnspentCharPane();
+      });
+    }
 
     // ==================== 13 · 角色栏统一四页、更多菜单、配点/洗点预览确认与主副同位切换 ====================
     const switchCharFourSubTab = (subKey: string) => {
@@ -3786,19 +3816,36 @@ ${v3PriProf.twoLineStory[1]}`
       const box = document.getElementById('charAllocPreviewConfirmBanner');
       if (!box) return;
       const hero = ChronicleRuntime.getActiveSlot();
-      if (hero?.allocationReview && planKind === 'respec') {
+      let canExecutePlan = true;
+      if (planKind === 'respec' && hero) {
         const p = this.getPointPools(hero);
-        const old = hero.allocationReview;
-        summaryZh = `保留旧档记录，免费退回合法预算；主/副/属性原投入 ${Number(old.spentPrimary)}/${Number(old.spentSecondary)}/${Number(old.spentStat)} → 可分配 ${p.maxPrimaryPoints}/${p.maxSecondaryPoints}/${p.freeAttributePoints}，超额不补发。`;
+        const bCur = this.ensureBuild(hero);
+        const freeLeft = Number(bCur.respecTokens ?? 3);
+        const absLeft = typeof Stage7Runtime !== 'undefined' ? Number(Stage7Runtime.absolutionTokens || 0) : 0;
+        if (hero.allocationReview) {
+          const old = hero.allocationReview;
+          summaryZh = `旧档待确认免费重配：原投入 主专精 ${Number(old.spentPrimary)} / 副专精 ${Number(old.spentSecondary)} / 属性 ${Number(old.spentStat)} → 退回合法可分配 主 ${p.maxPrimaryPoints} / 副 ${p.maxSecondaryPoints} / 属性 ${p.freeAttributePoints}（免费，不消耗次数或徽章）。`;
+        } else if (p.spentStat === 0 && p.spentSkill === 0) {
+          canExecutePlan = false;
+          summaryZh = '当前尚未投入任何属性点或专精点，无需重置（0 点下可直接切换路线）。';
+        } else {
+          const costZh = freeLeft > 0
+            ? `消耗 1 次阿卡拉免费重置（当前剩余 ${freeLeft} 次）`
+            : absLeft > 0
+              ? `免费次数已用尽，将消耗 1 枚赦免徽章（当前持有 ${absLeft} 枚）`
+              : '免费重置次数已用尽且暂无赦免徽章（请先在祭坛终局秘境合成赦免徽章）';
+          if (freeLeft <= 0 && absLeft <= 0) canExecutePlan = false;
+          summaryZh = `重置配点预览：将退回属性 ${p.spentStat} 点、主专精 ${p.spentPrimary} 点、副专精 ${p.spentSecondary} 点，并解除主/副专精路线锁（已解锁分支与觉醒将随点数退回重新待选）｜代价：${costZh}。`;
+        }
       }
       this._pendingCharUiPlanKind = planKind;
       box.classList.remove('hidden');
       box.innerHTML = `
         <div class="font-semibold text-[#E9D8B7]">待确认方案预览：${summaryZh}</div>
-        <div class="text-[11px] text-[#9C907E]">确认前不会修改角色属性、技能或消耗资源；点击取消将原样返回。</div>
+        <div class="text-[11px] text-[#9C907E]">确认前不会修改角色属性、技能或消耗资源；点击取消将留在当前子页。</div>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button type="button" data-char-plan-cancel="1" class="min-h-[36px] px-3 py-1 bg-[#151310] border border-[#332C23] text-[#C8BBA5]">取消</button>
-          <button type="button" data-char-plan-confirm="1" class="min-h-[36px] px-3.5 py-1 ruin-btn-ember font-bold text-xs">确认执行</button>
+          <button type="button" data-char-plan-confirm="1" ${canExecutePlan ? '' : 'disabled'} class="min-h-[36px] px-3.5 py-1 ruin-btn-ember font-bold text-xs disabled:opacity-30 disabled:cursor-not-allowed">确认执行</button>
         </div>
       `;
     };
@@ -3863,8 +3910,7 @@ ${v3PriProf.twoLineStory[1]}`
         return;
       }
       if (target.closest('[data-v44-quick-town-respec]')) {
-        openCharAllocPreview('respec', '城镇重置配点（退回全部已投入属性与主副专精点，并解除双路线锁定）');
-        switchCharFourSubTab('overview');
+        openCharAllocPreview('respec', '');
         return;
       }
       const openDiffBtn = target.closest('[data-v44-open-sec-diff]');
@@ -4005,6 +4051,7 @@ ${v3PriProf.twoLineStory[1]}`
       const brBtn = target.closest('[data-switch-branch]');
       if (brBtn) {
         this.switchBranchChoice(brBtn.getAttribute('data-switch-branch') || 'none');
+        renderAll();
         void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
@@ -4061,6 +4108,7 @@ ${v3PriProf.twoLineStory[1]}`
           v2SkBtn.getAttribute('data-alloc-v2-route') || 'A',
           Number(v2SkBtn.getAttribute('data-alloc-amt')) || 1
         );
+        renderAll();
         void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
         return;
       }
@@ -4071,6 +4119,7 @@ ${v3PriProf.twoLineStory[1]}`
           Number(skBtn.getAttribute('data-skill-idx')) || 0,
           Number(skBtn.getAttribute('data-alloc-amt')) || 1
         );
+        renderAll();
         void syncV41HeroProgressionFromHostSlotV4(ChronicleRuntime.getActiveSlot()).then(() => renderAll());
       }
     });

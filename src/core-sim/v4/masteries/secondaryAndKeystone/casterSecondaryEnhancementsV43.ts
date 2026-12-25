@@ -12,6 +12,7 @@ import {
 } from '../../contracts/index.js';
 import { resolveThreeStageConversionV4 } from '../../compiler/conversionStages.js';
 import { computeCastFramesV4 } from '../../foundation/breakpoints.js';
+import { selectBestToxinExtractLayerV47 } from '../../math/dotAndPersistentContractsV47.js';
 import { computeReplacedTacticalSlotModifiersV44, evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import { createCommittedActionV4, type CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
@@ -139,10 +140,10 @@ export function commitCasterInheritedTacticV43(params: {
     if (target) {
       const strip = Math.min(17, Math.round((6 + 3.5 * factor) * (0.9 + 0.1 * tMult)));
       stampTimedInhStripV44(target, w.frame, strip);
-      if (target.ailments.length > 0) {
-        const extracted = target.ailments[0];
+      const bestPoison = selectBestToxinExtractLayerV47(target.ailments);
+      if (bestPoison.selected) {
         const detMult = evaluateSecondaryResonanceAndTransmuteV4(w.build).resonanceDetonateMult;
-        const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5 * tMult * detMult);
+        const burst = Math.round(bestPoison.remainingUnamplifiedBase * 0.5 * tMult * detMult);
         if (burst > 0) applySecondaryDamageV4(w, target, burst, 'poison', w.hero.sourcePenetration);
       }
       target.ailments.push({

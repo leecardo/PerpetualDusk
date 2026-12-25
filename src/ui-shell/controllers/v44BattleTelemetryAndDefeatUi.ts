@@ -10,6 +10,9 @@ import {
   dismissNormalDefeatPostMortemHostV44,
   ELEM_ZH_V44,
   Game,
+  evaluate2BLTacticalStateV47,
+  evaluate4BTacticalStateV47,
+  evaluateSkillPoolsV4,
   getLastDefeatPostMortemHostV44,
   getLiveBossImmunityDiagnosticHostV44,
   getLiveEfficiencyComparisonHostV44,
@@ -321,7 +324,28 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
     panel.innerHTML = '';
     return;
   }
+  const liveWorld = (ChronicleRuntime as any)?.v4LiveRuntime?.getLiveWorld?.() ?? null;
+  const slNow = ChronicleRuntime.getActiveSlot?.();
+  const postureNow = (slNow?.gambitPreset === 'speed' || slNow?.gambitPreset === 'survival') ? slNow.gambitPreset : 'balanced';
+  let v47ReasonBanner = '';
+  if (liveWorld) {
+    const pls = evaluateSkillPoolsV4(liveWorld.build, liveWorld.hero.softSkills);
+    const hasAlive = Array.isArray(liveWorld.enemies) && liveWorld.enemies.some((e: any) => e.life > 0);
+    if (liveWorld.build.primaryMasteryId === '2B' && pls.activeBranch === 'L') {
+      const rZh = hasAlive
+        ? evaluate2BLTacticalStateV47(liveWorld, pls, postureNow).reasonZh
+        : `当前无战斗目标 · 规则：预测命中时至少 ${postureNow === 'speed' ? 2 : 3} 层本职瘟毒剩余 ≥1.4 秒才施放非消耗催化，否则优先补毒`;
+      v47ReasonBanner = `<div data-v47-live-tactics-reason="2B-L" class="p-2 rounded bg-[#131912] border border-emerald-700/60 text-xs text-emerald-200">当前战术状态：<strong>${esc(rZh)}</strong></div>`;
+    } else if (liveWorld.build.primaryMasteryId === '4B') {
+      const st4B = evaluate4BTacticalStateV47(liveWorld, pls, postureNow);
+      const rZh = hasAlive
+        ? st4B.reasonZh
+        : `当前无战斗目标 · 规则：预测命中时至少 ${st4B.requiredSelectionCount} 层流血剩余 ≥1.6 秒且付血后生命高于 ${Math.round(st4B.safeFloor * 100)}% 安全线才施放舍身裂斩`;
+      v47ReasonBanner = `<div data-v47-live-tactics-reason="4B" class="p-2 rounded bg-[#1c1111] border border-rose-700/60 text-xs text-rose-200">当前战术状态：<strong>${esc(rZh)}</strong></div>`;
+    }
+  }
   panel.innerHTML = `
+    ${v47ReasonBanner}
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-1.5">
       <div>
         <span class="font-bold text-[#E9D8B7]">自动战术「就绪决策点」未释放统计</span>

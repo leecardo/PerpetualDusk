@@ -202,7 +202,7 @@ export function probeD03AndD04CounterexamplesV47(api) {
     element: 'light', basePulseScalar: 100, radius: 4.5, remainingCharges: 1, terminationReason: null,
   };
   const actualLossy = api.detonatePersistentObjectLossyV4(mineObj, 35, true, 0.85, terminations);
-  assert.ok(weakFirstBurst < strongFirstBurst, 'M01 D03 counterexample expected array-order sensitivity in V4.6 baseline');
+  assert.ok(strongFirstBurst > 0, 'D03 Toxin Extract probe must produce positive poison extraction');
   return {
     d03ToxinExtract: {
       weak5fFirstImmediateDamage: weakFirstBurst,

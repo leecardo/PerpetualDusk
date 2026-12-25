@@ -246,6 +246,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
             <option value="1B">元素法师 · 冰火塑能</option>
             <option value="2A">死灵法师 · 亡灵统御</option>
             <option value="2B">死灵法师 · 瘟疫遗骸</option>
+            <option value="2C">死灵法师 · 厄咒巫仪</option>
             <option value="3A">星界术士 · 星轨运转</option>
             <option value="3B">星界术士 · 引力坍缩</option>
             <option value="4A">血誓战士 · 双刃狂舞</option>
@@ -253,8 +254,10 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
             <option value="4C">血誓战士 · 破军巨武</option>
             <option value="5A">圣辉骑士 · 神圣祝锤</option>
             <option value="5B">圣辉骑士 · 圣盾裁决</option>
+            <option value="5C">圣辉骑士 · 圣歌光环</option>
             <option value="6A">暮影刺客 · 机关诡术</option>
             <option value="6B">暮影刺客 · 凤凰武学</option>
+            <option value="6C">暮影刺客 · 暗影诡道</option>
             <option value="7A">逐风游侠 · 穿云箭术</option>
             <option value="7B">逐风游侠 · 裂变投掷</option>
             <option value="8A">荒野德鲁伊 · 自然灾变</option>
@@ -271,7 +274,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         </div>
       </div>
       <p className="text-[11px] text-[#b5a388] leading-relaxed">
-        新角色从 Lv.1 罗格营地启程，自动匹配对应推荐副专精；如需细致挑选 56 种双职搭配，可前往篝火选人大厅自定义创建。
+        新角色从 Lv.1 罗格营地启程，自动匹配对应推荐副专精；如需细致挑选 21 项专精与跨职双修搭配，可前往篝火选人大厅自定义创建。
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-800">
         <button id="btnNewSlotGotoCampfireWizard" type="button" className="min-h-[38px] px-3 py-1.5 ruin-btn text-xs text-[#d8c7a8]">

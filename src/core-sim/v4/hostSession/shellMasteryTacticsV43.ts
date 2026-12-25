@@ -12,6 +12,7 @@ import { can3ABreakOverheatWithTacticV44 } from '../masteries/tacticalSlotMilest
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { captureLiveDoTMasterySnapV47, type LiveDoTMasterySnapV47 } from '../runtime/dotTacticsAndCatalysisV47.js';
 import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
 import type { ClassSkillDecisionV4, HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import {
@@ -79,6 +80,7 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly cataclysmDrifted: boolean;
   readonly calderaReadyDetonate: boolean;
   readonly triSnapV46?: LiveTriMasterySnapV46 | null;
+  readonly dotSnapV47?: LiveDoTMasterySnapV47 | null;
 }
 
 function mirrorSecondaryResourceToShellHudV43(mId: MasteryIdV4, h: SimBattleWorldV4['hero'], c: any, chronicle: any): void {
@@ -174,6 +176,7 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
     cataclysmCount: catFields.length, cataclysmHasWind: catFields.some((f) => f.element === 'phys'),
     cataclysmHasFire: catFields.some((f) => f.element === 'fire'), cataclysmDrifted, calderaReadyDetonate: calderaRem > 0 && calderaRem <= 45,
     triSnapV46: captureLiveTriMasterySnapV46(w),
+    dotSnapV47: captureLiveDoTMasterySnapV47(w, pools),
   };
 }
 
@@ -218,9 +221,12 @@ function decideCasterMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, sa
       if (s.poisonStacks >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.02);
       if (s.hasInheritedT && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
       if (s.branch === 'L') {
-        const detThreshold = fast ? 2 : 3;
-        if (s.poisonStacks >= detThreshold && !s.hasBlightCatalyst2B && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
-        return (s.poisonStacks >= detThreshold && legal('chain_light')) ? pick('chain_light', 4, 1.44) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
+        const pKey: TacticalPostureV43 = fast ? 'speed' : safe ? 'survival' : 'balanced';
+        const readyCat = s.dotSnapV47?.plagueReady ? s.dotSnapV47.plagueReady[pKey] : s.poisonStacks >= (fast ? 2 : 3);
+        if (readyCat && !s.hasBlightCatalyst2B && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
+        if (readyCat && legal('chain_light')) return pick('chain_light', 4, 1.44);
+        if ((!readyCat || s.dotSnapV47?.plagueRefreshPrimary !== false) && legal('static_field')) return pick('static_field', 3, 1.08);
+        return null;
       }
       if (s.corpsesAvailable > 0 && (s.hasBlightCatalyst2B || !legal('curse_lr')) && legal('chain_light')) return pick('chain_light', 4, 1.46);
       if (s.poisonStacks >= 1 && (s.corpsesAvailable === 0 || !s.hasBlightCatalyst2B) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
@@ -254,8 +260,9 @@ function decideMartialMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, s
     case '4B': {
       if (s.targetHasBleed && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       if ((s.hasInheritedT || s.hpRatio < 0.78 || (s.targetHasBleed && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.08);
-      const safeFloor = s.branch === 'R' ? (fast ? 0.24 : 0.28) : (fast ? 0.36 : safe ? 0.50 : 0.42);
-      return (s.targetHasBleed && s.hpRatio > safeFloor && legal('chain_light')) ? pick('chain_light', 4, 1.48) : (legal('static_field') ? pick('static_field', 2, 1.12) : null);
+      const pKey: TacticalPostureV43 = fast ? 'speed' : safe ? 'survival' : 'balanced';
+      const okQ = s.dotSnapV47?.bleedSelect ? s.dotSnapV47.bleedSelect[pKey] : (s.targetHasBleed && s.hpRatio > (s.branch === 'R' ? (fast ? 0.24 : 0.28) : (fast ? 0.36 : safe ? 0.50 : 0.42)));
+      return (okQ && legal('chain_light')) ? pick('chain_light', 4, 1.48) : (legal('static_field') ? pick('static_field', 2, 1.12) : null);
     }
     case '4C': {
       if (s.secRes >= 1 && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);

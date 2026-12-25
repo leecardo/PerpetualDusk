@@ -79,8 +79,14 @@ export function verifyBenchmarkDirections1To6V46(api) {
   for (let f = 0; f < 25; f++) api.stepFrameV4(w4B, { emitStageProjection: false, choose: () => null });
   w4B.hero.life = 3;
   w4B.hero.lifeRegenPerSec = 0;
-  const evUnpaid = castOnceAndWait(api, w4B, 'Q');
-  assert.ok(!evUnpaid.some((e) => e.detail === 'keystone_4b_6c_bloodshadow_artery'), '4B->6C unpaid Q must NOT fire keystone');
+  const evUnpaid = [];
+  let unpaidCommitted = false;
+  for (let f = 0; f < 12; f++) {
+    const rUnp = api.stepFrameV4(w4B, { emitStageProjection: true, choose: (r) => (r('Q') ? ((unpaidCommitted = true), { slot: 'Q', multiplier: 1 }) : null) });
+    if (rUnp.stage?.events) evUnpaid.push(...rUnp.stage.events);
+  }
+  assert.equal(unpaidCommitted, false, 'V4.7 4B pre-commit must reject unsafe life-pay Q without empty slash');
+  assert.ok(!evUnpaid.some((e) => e.detail === 'keystone_4b_6c_bloodshadow_artery'), '4B->6C rejected unpaid Q must NOT fire keystone');
 
   // 2) 2C -> 8C (Upkeep / 22F): Q on branded target extends existing poison +35F at most once without restoring extracted base, 0 vines; +14%/brand poison ally amp
   const w2C = api.createInitialBattleWorldV4({

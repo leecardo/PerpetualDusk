@@ -1,8 +1,8 @@
 /**
- * PerpetualDusk V4.7 · M02 Frozen Player Terminology, Single-Source Skill Registry & Eligibility Rules
+ * PerpetualDusk V4.7 · M02/M03 Frozen Player Terminology, Single-Source Skill Registry & Eligibility Rules
  * (`src/core-sim/v4/uiProjection/terminologyAndRulesV47.ts`)
  * Pure zero-DOM source of truth for V4.7 terminology, legacy search aliases, frame-to-second conversion,
- * single-channel expertise invariant, and specific direct-forge wallet deficit reporting (Roadmap §3.2, §3.3).
+ * single-channel expertise invariant, 5C nominal/actual reservation preview, and direct-forge wallet deficit reporting.
  */
 
 import type { CharacterBuildSpecV4, MasteryIdV4, PrimarySlotIdV4 } from '../contracts/index.js';
@@ -130,6 +130,40 @@ export function canRouteHaveSecondTransmuteChannelV47(
   legalCandidateCount: number,
 ): boolean {
   return build.secondary.kind === 'dual_class' && legalCandidateCount >= 2;
+}
+
+/**
+ * Pure UI preview of `5C` (`三重圣环`) nominal vs actual reserved/usable mana matching `recomputeHeroManaReservationV46`:
+ * - Reservation efficiency caps at `60%`, saving actual mana while aura damage reads `nominalReserveRatio`.
+ * - Minimum unreserved pool preserves `max(ceil(maxMana * max(0.18, tacticalFloorRatio)), maxUnlockedSlotManaCost)`.
+ */
+export function preview5CAuraReservationV47(params: {
+  readonly maxMana: number;
+  readonly nominalReserveRatio: number;
+  readonly reservationEfficiency: number;
+  readonly maxSlotManaCost?: number;
+  readonly tacticalFloorRatio?: number;
+}): {
+  readonly nominalReserveRatio: number;
+  readonly effectiveEfficiency: number;
+  readonly reservedMana: number;
+  readonly usableMana: number;
+} {
+  const maxMana = Math.max(0, Math.round(params.maxMana));
+  const nominal = Math.max(0, params.nominalReserveRatio);
+  const eff = Math.max(0, Math.min(0.60, params.reservationEfficiency));
+  if (maxMana <= 0 || nominal <= 0) {
+    return { nominalReserveRatio: nominal, effectiveEfficiency: eff, reservedMana: 0, usableMana: maxMana };
+  }
+  const floorRate = Math.max(0, Math.min(1, Math.max(0.18, params.tacticalFloorRatio ?? 0.18)));
+  const keep = Math.max(Math.ceil(maxMana * floorRate), Math.max(0, params.maxSlotManaCost ?? 30));
+  const reservedMana = Math.min(Math.max(0, maxMana - keep), Math.floor(maxMana * nominal * (1 - eff)));
+  return {
+    nominalReserveRatio: nominal,
+    effectiveEfficiency: eff,
+    reservedMana,
+    usableMana: Math.max(0, maxMana - reservedMana),
+  };
 }
 
 export interface DirectForgeWalletNeedV47 {

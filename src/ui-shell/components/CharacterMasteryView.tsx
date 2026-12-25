@@ -148,6 +148,11 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           </nav>
         </header>
 
+        <div
+          id="charAllocPreviewConfirmBanner"
+          className="hidden p-3 bg-[#1B1814] border border-[#D6AC61] text-xs space-y-2"
+        ></div>
+
         {/* ==================== 1. 角色概览 (`overview`) ==================== */}
         <div
           id="charPaneOverview"
@@ -242,11 +247,6 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
                   </div>
                 </div>
               </div>
-
-              <div
-                id="charAllocPreviewConfirmBanner"
-                className="hidden p-3 bg-[#1B1814] border border-[#D6AC61] text-xs space-y-2"
-              ></div>
 
               <div id="charAttributesList" className="space-y-2"></div>
             </div>

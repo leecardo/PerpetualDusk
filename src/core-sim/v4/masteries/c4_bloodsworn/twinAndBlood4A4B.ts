@@ -1,20 +1,26 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Class 4 Bloodsworn Handlers: 4A 双刃狂舞 & 4B 沸血狂战
- * - 4A: Alternates main/off hand W strictly isolated; T blade parry merges non-destructively with gear parry (<= 50%),
- *   converts effLv > 16 overflow into +1.2%/lv counter damage (<= +24%), and unlocks ◆5 (+2 Rage/+20F), ◆10 (1x +20F extend), ◆15 (FHR immune & -1 Q Rage).
- * - 4B: Real non-lethal life payment + bleed rend; T restores 4%..14% missing life, ◆5 +45F bleed extend, ◆10 15% DR, ◆15 <35% +18% execute & 50% Q life refund.
+ * PerpetualDusk V4.7 (`v4.7.0` · M03 D02) · Class 4 Bloodsworn Handlers: 4A 双刃狂舞 & 4B 沸血狂战
+ * - 4A: Alternates main/off hand W strictly isolated; T blade parry merges non-destructively with gear parry (<= 50%).
+ * - 4B: Hit-frame predicted bleed verification + strict post-payment safety floor check (zero empty unpaid slash),
+ *   capped 3-stack primary bleed, and real non-lethal life payment + bleed rend.
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
-import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
+import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
 import { commitActiveResourceSpendV4, createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
-import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
+import {
+  buildWorldSharedDoTDpsContextV47,
+  evaluate4BTacticalStateV47,
+  execute4BBleedRendOnPrimaryHitV47,
+  is4BRendableBleedAilmentV47,
+  resolveActiveWorldPostureV47,
+  upsertCappedSameOriginAilmentV47,
+} from '../../runtime/dotTacticsAndCatalysisV47.js';
 import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
-import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
   compute4AParryChanceV44,
   compute4BMissingLifeHealRatioV44,
@@ -127,14 +133,17 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
     const target = world.enemies.find((e) => e.life > 0);
-    const hasBleed = Boolean(target?.ailments.some((a) => a.element === 'phys'));
+    if (!target) return null;
+    const tac = evaluate4BTacticalStateV47(world, pools, resolveActiveWorldPostureV47(world));
     const lifeRatio = world.hero.life / Math.max(1, world.hero.maxLife);
-    const targetExecute = Boolean(target && pools.tacticalMilestoneTier >= 15 && target.life / Math.max(1, target.maxLife) < 0.35);
-    if ((lifeRatio < 0.80 || targetExecute || (hasBleed && (world.hero.crimson4BDrEndFrame ?? 0) <= world.frame && pools.tacticalMilestoneTier >= 5)) && isReady('T')) {
+    const targetExecute = pools.tacticalMilestoneTier >= 15 && target.life / Math.max(1, target.maxLife) < 0.35;
+    if (
+      (lifeRatio < 0.80 || targetExecute || (tac.liveBleedCount > 0 && (world.hero.crimson4BDrEndFrame ?? 0) <= world.frame && pools.tacticalMilestoneTier >= 5)) &&
+      isReady('T')
+    ) {
       return { forcedSlot: 'T', reason: '4b_crimson_finisher_T' };
     }
-    const safeFloor = pools.activeBranch === 'R' ? 0.28 : 0.42;
-    if (hasBleed && lifeRatio > safeFloor && isReady('Q')) {
+    if (tac.readyToSelectQ && isReady('Q')) {
       return { forcedSlot: 'Q', reason: '4b_reckless_life_pay_Q' };
     }
     return isReady('P') ? { forcedSlot: 'P', reason: '4b_blood_recovery_strike_P' } : null;
@@ -193,7 +202,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           routeMultiplier: draft.routeMultiplier * paidBonus * uBoost,
         };
       }
-      return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * 0.7 * uBoost };
+      return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * uBoost };
     }
     return { ...draft, baseKind: 'W', routeMultiplier: draft.routeMultiplier * uBoost };
   },
@@ -203,7 +212,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     action: ActiveActionInstanceV4,
     target: SimEnemyEntityV4,
-    _events: CombatEventV4[],
+    events: CombatEventV4[],
   ): void {
     const isPrimaryHit = !action.targetId || action.targetId === target.id;
     if (action.slot === 'T') {
@@ -215,7 +224,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       if (pools.tacticalMilestoneTier >= 5) {
         target.ailments = target.ailments.map((ail) =>
-          ail.element === 'phys' ? { ...ail, remainingFrames: Math.min(125, ail.remainingFrames + 45) } : ail,
+          is4BRendableBleedAilmentV47(ail) ? { ...ail, remainingFrames: Math.min(125, ail.remainingFrames + 45) } : ail,
         );
       }
       return;
@@ -226,28 +235,22 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
       }
       const wepPhysFlat = (world.hero.weaponMainPhys + (world.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + (world.hero.weaponMainLocalEd ?? 0)) * 0.18;
-      target.ailments.push({
-        instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
-        element: 'phys',
-        unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat)
-          * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.P,
-        remainingFrames: 125,
-        dotMultiplier: 1.25,
+      upsertCappedSameOriginAilmentV47({
+        target,
+        incoming: {
+          instanceId: `bleed_${world.frame}_${world.nextEventSeq++}`,
+          element: 'phys',
+          unamplifiedBasePerSec: (22 + 2.0 * world.build.level + pools.effectiveSlotLevels.P * 2.0 + wepPhysFlat)
+            * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.P,
+          remainingFrames: 125,
+          dotMultiplier: 1.25,
+        },
+        originCategory: 'bloodsworn_bleed',
+        maxCap: V47_TRIAL_CANDIDATES.boilingBlood4B.maxPrimaryBleedStacks,
+        dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, target, false),
       });
-    } else if (action.slot === 'Q' && action.tags.includes('life_paid_ok')) {
-      const eff = pools.awakeningUnlocked ? 0.95 : 0.75;
-      const detMult = pools.pqCrossSynergyMult.Q * evaluateWorldSecondaryPassivesV43(world).resonanceDetonateMult;
-      const nextAils = [];
-      for (const ail of target.ailments) {
-        if (ail.element === 'phys') {
-          const rend = consumeAilmentRemainingBaseV4(ail, { consumeFractionEta: 0.6, extractionEfficiency: eff, consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03 });
-          applySecondaryDamageV4(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration);
-          if (rend.nextInstance) nextAils.push(rend.nextInstance);
-        } else {
-          nextAils.push(ail);
-        }
-      }
-      target.ailments = nextAils;
+    } else if (action.slot === 'Q') {
+      execute4BBleedRendOnPrimaryHitV47(world, pools, action, target, events);
     }
   },
 };

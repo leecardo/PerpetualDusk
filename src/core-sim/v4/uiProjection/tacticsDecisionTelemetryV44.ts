@@ -126,7 +126,7 @@ function classifySingleReadySlotNonCastReasonV44(
   }
   const needsCorpse =
     !tReplacement &&
-    (tags.includes('corpse_consume') || (w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L' && slot === 'Q'));
+    (tags.includes('corpse_consume') && !(w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L'));
   if (needsCorpse && !hasUnlockedCorpseAtFrameV44(w)) {
     return 'secondary_resource_unmet';
   }

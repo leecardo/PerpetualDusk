@@ -315,6 +315,9 @@ export interface SimBattleWorldV4 {
     lifeOnHitFlat?: number;
     healEfficiencyMult?: number;
     v41DefenseWired?: boolean;
+    last2BCatalysisRootIdV47?: string | null;
+    last4BRendSuccessRootIdV47?: string | null;
+    last4B2BSepticCatRootIdV47?: string | null;
     desiredSummonCapUsed: number;
     desiredPersistentFieldCount: number;
   };
