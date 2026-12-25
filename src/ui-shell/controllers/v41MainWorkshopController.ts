@@ -196,51 +196,88 @@ export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
   };
 }
 
+let _lastPreviewDomParamSigV47 = '';
+let _wsCommitInFlightV47 = false;
+
 export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void {
   const v41 = getActiveV41LiveSession();
   Game.workshopTab = snap.workshopTab as any;
   _wsTargetSockets = snap.targetSockets || 2;
   _wsActiveRunewordId = snap.activeRunewordId || '';
   _wsDefeatGemElement = snap.defeatGemElement ?? null;
+  const itemStillExists = Boolean(
+    !snap.targetItemUid || (v41 && collectAllCraftableItems(v41).some((x) => x.uid === snap.targetItemUid)),
+  );
+  const safeUid = itemStillExists ? (snap.targetItemUid || '') : '';
   const g = globalThis as Record<string, any>;
-  if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = snap.targetItemUid || '';
+  if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = safeUid;
+  resetAllWorkshopRiskConfirmationsDom();
   switchMainTab('workshop');
   if (typeof document !== 'undefined') {
     const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
     if (craftSel && snap.craftMode) craftSel.value = snap.craftMode;
     const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
-    if (targetSel) targetSel.value = snap.targetItemUid || '';
+    if (targetSel) targetSel.value = safeUid;
   }
   if (v41) {
     renderV41MainWorkshopBench(v41);
     if (typeof document !== 'undefined') {
       const affSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
-      if (affSel && snap.affixOrGemParam) affSel.value = snap.affixOrGemParam;
+      if (affSel && snap.affixOrGemParam && Array.from(affSel.options).some((o) => o.value === snap.affixOrGemParam)) {
+        affSel.value = snap.affixOrGemParam;
+      }
       const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
-      if (runeSel && snap.runeOrJewelParam) runeSel.value = snap.runeOrJewelParam;
+      if (runeSel && snap.runeOrJewelParam && Array.from(runeSel.options).some((o) => o.value === snap.runeOrJewelParam)) {
+        runeSel.value = snap.runeOrJewelParam;
+      }
+      resetAllWorkshopRiskConfirmationsDom();
       renderV41QuotePreviewDom(v41);
+      if (!itemStillExists && snap.targetItemUid) {
+        const banner = document.getElementById('v41WsCommitResultBanner');
+        if (banner) {
+          banner.innerHTML = `<span data-v47-stale-item-fallback="1" class="text-amber-200">ℹ 原置入装备已拆解或移走，已安全退回祭坛配方总览，未自动选中其他装备。</span>`;
+        }
+        showToast('原置入装备已拆解或移走，已返回安全列表。', 'info');
+      }
     }
   }
 }
 
-export function openAltarW11DefensePrepV46(): void {
+export function openAltarW11ForItemV47(
+  itemUid: string,
+  pool: 'defense' | 'mastery' = 'defense',
+  preferredAffixId?: string | null,
+): void {
   const v41 = getActiveV41LiveSession();
   _wsDefeatGemElement = null;
   _wsActiveRunewordId = '';
   Game.workshopTab = 'fp';
   switchMainTab('workshop');
   if (!v41 || typeof document === 'undefined') return;
-  const bestUid = findBestW11DefenseCandidateItemUidV46(v41);
+  const craftMode = pool === 'mastery' ? 'W11_MASTERY' : 'W11_DEFENSE';
   const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
-  if (craftSel) craftSel.value = 'W11_DEFENSE';
+  if (craftSel) craftSel.value = craftMode;
   const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
   const g = globalThis as Record<string, any>;
-  if (bestUid) {
-    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = bestUid;
-    if (targetSel) targetSel.value = bestUid;
+  if (itemUid) {
+    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = itemUid;
+    if (targetSel) targetSel.value = itemUid;
   }
   resetAllWorkshopRiskConfirmationsDom();
   renderV41MainWorkshopBench(v41);
+  if (preferredAffixId) {
+    const affSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
+    if (affSel && Array.from(affSel.options).some((o) => o.value === preferredAffixId)) {
+      affSel.value = preferredAffixId;
+      renderV41MainWorkshopBench(v41);
+    }
+  }
+}
+
+export function openAltarW11DefensePrepV46(preferredItemUid?: string | null, preferredAffixId?: string | null): void {
+  const v41 = getActiveV41LiveSession();
+  const bestUid = preferredItemUid || (v41 ? findBestW11DefenseCandidateItemUidV46(v41) : '');
+  openAltarW11ForItemV47(bestUid, 'defense', preferredAffixId);
 }
 
 export function openAltarDefeatGemPrepV44(element: ElementV4): void {
@@ -676,6 +713,7 @@ export function renderV41QuotePreviewDom(v41Opt?: V41LiveSession | null): void {
 
   if (tryApplyAltarQuoteWithTokenGuardV44(box, quote, quote.previewToken, html)) {
     _activeAltarPreviewToken = quote.previewToken;
+    _lastPreviewDomParamSigV47 = `${p.itemUid}|${p.mode}|${p.affixId}|${p.gemId}|${p.runeId}|${p.jewelUid}|${_wsTargetSockets}|${p.confirmDestroySocketed}|${p.confirmDisableRisk}|${p.confirmCrimsonHazard}`;
   }
   const commitBtn = document.getElementById('btnV41WsCommitCraft') as HTMLButtonElement | null;
   if (commitBtn) {
@@ -1278,9 +1316,13 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsCommitCraft')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (_wsCommitInFlightV47) return;
+        _wsCommitInFlightV47 = true;
+        try {
         if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
 
         const liveParams = readAltarDomParams(v41);
+        const curDomParamSig = `${liveParams.itemUid}|${liveParams.mode}|${liveParams.affixId}|${liveParams.gemId}|${liveParams.runeId}|${liveParams.jewelUid}|${_wsTargetSockets}|${liveParams.confirmDestroySocketed}|${liveParams.confirmDisableRisk}|${liveParams.confirmCrimsonHazard}`;
         const liveQuote = evaluateStaticAltarQuoteV44({
           session: liveParams.sess,
           craftMode: liveParams.mode,
@@ -1304,6 +1346,17 @@ export function bindV41MainWorkshopEvents(): void {
           return;
         }
 
+        if (
+          _activeAltarPreviewToken &&
+          _lastPreviewDomParamSigV47 === curDomParamSig &&
+          !isAltarPreviewTokenFreshV44(_activeAltarPreviewToken, liveQuote.previewToken)
+        ) {
+          renderV41QuotePreviewDom(v41);
+          if (banner) {
+            banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('STALE_PREVIEW_TOKEN'))}（已刷新最新零消耗报价，原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">STALE_PREVIEW_TOKEN</span>`;
+          }
+          return;
+        }
         if (!isAltarPreviewTokenFreshV44(_activeAltarPreviewToken, liveQuote.previewToken)) {
           renderV41QuotePreviewDom(v41);
         }
@@ -1364,6 +1417,9 @@ export function bindV41MainWorkshopEvents(): void {
           }
         }
         refreshAllViews(v41);
+        } finally {
+          _wsCommitInFlightV47 = false;
+        }
       }
     },
     true,

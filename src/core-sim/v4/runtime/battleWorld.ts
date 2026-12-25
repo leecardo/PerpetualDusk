@@ -113,6 +113,7 @@ export interface SimEnemyEntityV4 {
   readonly attackIntervalFrames?: number;
   nextAttackFrame?: number;
   deathSettled: boolean;
+  contagionSettledV47?: boolean;
 }
 
 export interface SimBattleWorldV4 {
@@ -343,6 +344,7 @@ export interface SimBattleWorldV4 {
   lootDropsCount: number;
   xpGained: number;
   contentionHistory: string[];
+  enable2BLDeathContagionTrialV47?: boolean;
 }
 
 export interface CreateInitialBattleWorldParamsV4 {

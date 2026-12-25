@@ -176,10 +176,29 @@ export function quoteW11DirectForgeV46(
 
   if (!locRes.found || !item || !base) return fail(locRes.errorCode ?? 'ITEM_NOT_FOUND');
   const preErr = validateW11ItemAndAffixPrecheckV46(item, base, input.pool, input.affixId, fam);
-  if (preErr || !fam) return fail(preErr ?? 'AFFIX_INCOMPATIBLE_WITH_BASE');
+  if (preErr || !fam) {
+    if (preErr === 'AFFIX_MUTEX_CONFLICT' && fam) {
+      const conflictFam = item.affixes
+        .map((a) => getAffixFamilyByIdV41(a.affixId))
+        .find((ex) => Boolean(ex && areAffixFamiliesMutexConflictingV46(ex, fam)));
+      const conflictZh = conflictFam?.label ?? '现有同组词缀';
+      return fail(preErr, '零消耗拦截', [], `词缀互斥：与该装备现有词缀「${conflictZh}」同组冲突，无法直铸「${fam.label}」`);
+    }
+    if (preErr === 'AFFIX_ALREADY_PRESENT_USE_W01' && fam) {
+      return fail(preErr, '零消耗拦截', [], `该装备已拥有「${fam.label}」，请改用「附加/升阶词缀」升阶已有词缀`);
+    }
+    return fail(preErr ?? 'AFFIX_INCOMPATIBLE_WITH_BASE');
+  }
 
   const eligibleTiers = computeW11EligibleTiersV46(item.itemLevel, fam);
-  if (eligibleTiers.length === 0) return fail('ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01', '物品等级不足 T3 准入，请改用「附加/升阶词缀」从 T1 起铸');
+  if (eligibleTiers.length === 0) {
+    return fail(
+      'ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01',
+      '物品等级不足 T3 准入，请改用「附加/升阶词缀」从 T1 起铸',
+      [],
+      `物品等级 (ilvl ${item.itemLevel}) 未达「${fam.label}」T3 门槛 (需 ilvl ${fam.tierReqLevels[2]})，请改用「附加/升阶词缀」从 T1 起铸`,
+    );
+  }
 
   const specialZh = input.pool === 'defense' ? '2×渊瘴凝粹' : '1×冥河咒印';
   const costSummaryZh = `固定 ${W11_FIXED_FP_COST_V46} 潜能 + ${goldCost} 金币 + ${dustCost} 粉尘 + ${W11_FIXED_SHARD_COST_V46} 碎块 + ${specialZh}`;

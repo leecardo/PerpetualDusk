@@ -25,7 +25,7 @@ import {
   resolveAbyssalDominionFasterTickRatioV46,
   resolveEnemyHexSummaryV46,
 } from '../masteries/triMasteryStatusHelpersV46.js';
-import type { EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
+import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
 import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
@@ -460,4 +460,68 @@ export function captureLiveDoTMasterySnapV47(
     };
   }
   return null;
+}
+
+/**
+ * M05 D06 single-source default switch (`Spec §4.5 & §4.6`).
+ * When `false` (and `world.enable2BLDeathContagionTrialV47` is unset/false), produces zero state, damage, or event traces.
+ */
+export const V47_2BL_DEATH_CONTAGION_DEFAULT_ENABLED = false;
+export const V47_2BL_CONTAGION_DURATION_FRAMES = 75;
+
+/**
+ * Bounded single-settlement death contagion (`Spec §4.5 & §7.1 T09`):
+ * - Extracts `<= 25%` of dying enemy's hero-applied `plague_primary` remaining unamplified raw poison only.
+ * - Distributes across `<= 2` alive neighbors within radius `5.5` sorted by distance asc -> stable ID asc.
+ * - Marks transferred layers as `plague_transfer_*` (max 1 per neighbor, non-recursive, non-catalyzable, never copies dead enemy vuln).
+ * - Guaranteed at-most-once per dying enemy across both `stepFrameV4` and `shellEffects` paths, spawning zero extra corpses/XP/loot.
+ */
+export function tryExecute2BLDeathContagionOnceV47(
+  world: SimBattleWorldV4,
+  deadEnemy: SimEnemyEntityV4,
+): number {
+  if (!(deadEnemy.life <= 0) || deadEnemy.contagionSettledV47) return 0;
+  const enabled = world.enable2BLDeathContagionTrialV47 ?? V47_2BL_DEATH_CONTAGION_DEFAULT_ENABLED;
+  if (!enabled) return 0;
+  deadEnemy.contagionSettledV47 = true;
+
+  if (world.build.primaryMasteryId !== '2B') return 0;
+  const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+  if (pools.activeBranch !== 'L') return 0;
+
+  let rawPrimaryRemaining = 0;
+  for (const ail of deadEnemy.ailments) {
+    if (classifyAilmentOriginV47(ail) === 'plague_primary' && ail.remainingFrames > 0 && ail.unamplifiedBasePerSec > 0) {
+      rawPrimaryRemaining += ail.unamplifiedBasePerSec * (ail.remainingFrames / 25);
+    }
+  }
+  const cfg = V47_TRIAL_CANDIDATES.deathContagionD06;
+  const totalBudget = rawPrimaryRemaining * cfg.trialMaxBudgetRatio;
+  if (!(totalBudget > 0)) return 0;
+
+  const neighbors = world.enemies
+    .filter((e) => e.id !== deadEnemy.id && e.life > 0 && Math.hypot(e.x - deadEnemy.x, e.y - deadEnemy.y) <= cfg.trialRadius)
+    .sort((a, b) => (Math.hypot(a.x - deadEnemy.x, a.y - deadEnemy.y) - Math.hypot(b.x - deadEnemy.x, b.y - deadEnemy.y)) || (a.id < b.id ? -1 : 1))
+    .slice(0, cfg.trialMaxNeighbors);
+  if (neighbors.length === 0) return 0;
+
+  const perNeighborBudget = totalBudget / neighbors.length;
+  const durSec = V47_2BL_CONTAGION_DURATION_FRAMES / 25;
+  const basePerSec = perNeighborBudget / durSec;
+  for (const nb of neighbors) {
+    upsertCappedSameOriginAilmentV47({
+      target: nb,
+      incoming: {
+        instanceId: `plague_transfer_${world.frame}_${deadEnemy.id}_${nb.id}`,
+        element: 'poison',
+        unamplifiedBasePerSec: basePerSec,
+        remainingFrames: V47_2BL_CONTAGION_DURATION_FRAMES,
+        dotMultiplier: 1.0,
+      },
+      originCategory: 'plague_transfer',
+      maxCap: cfg.maxTransferStacksPerNeighbor,
+      dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, nb, false),
+    });
+  }
+  return totalBudget;
 }

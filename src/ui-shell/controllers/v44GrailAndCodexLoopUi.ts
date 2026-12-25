@@ -1,6 +1,7 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.4` · V4.4-M04) · Holy Grail "1-Missing Completion" Top Tracker
- * & Pioneer Codex Contextual Return Controller (restoring exact tab, item UID, filters & scroll offset).
+ * PerpetualDusk V4.4 / V4.7 (`v4.7.0` · M05 NAV-01 & F5/F6) · Holy Grail "1-Missing Completion" Top Tracker
+ * & Pioneer Codex Contextual Return Stack (with `createdLogicalMs` same-slot identity guard,
+ * Character `<details open>` + focus + scroll restoration, continuous lookup, and Esc parity).
  */
 
 import {
@@ -38,6 +39,9 @@ export interface CodexReturnContextSnapshotV44 {
   readonly altarSnap: AltarUiContextSnapshotV44 | null;
   readonly characterSubTab: string;
   readonly characterTreeMode: 'primary' | 'secondary';
+  readonly characterOpenDetailKeys: readonly string[];
+  readonly characterScrollTop: number;
+  readonly triggerSelector: string;
   readonly workshopTab: string;
   readonly focusedWorkshopItemUid: string;
   readonly grailCategoryFilter: string;
@@ -52,11 +56,19 @@ export interface CodexReturnContextSnapshotV44 {
 
 const _codexContextStackV44: CodexReturnContextSnapshotV44[] = [];
 
-function getIdentitySigV44(): string {
+export function getCodexActiveIdentitySigV47(): string {
   const v41 = getActiveV41LiveSession();
-  if (v41) return `${v41.getSession().domain}:${v41.getSession().slotId}`;
+  if (v41) {
+    const s = v41.getSession();
+    return `${s.domain}:${s.slotId}:${s.heroMeta?.createdLogicalMs ?? 0}`;
+  }
   const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
-  return `${sl?.realm || 'softcore'}:${sl?.slotId || 'default'}`;
+  return `${sl?.realm || 'softcore'}:${sl?.slotId || 'default'}:${sl?._v41CreatedLogicalMs ?? sl?.createdAt ?? 0}`;
+}
+
+export function clearCodexContextStackV44(): void {
+  _codexContextStackV44.length = 0;
+  syncCodexReturnButtonDomV44();
 }
 
 function readActiveCharSubTabV44(): string {
@@ -68,33 +80,104 @@ function readActiveCharSubTabV44(): string {
   return 'overview';
 }
 
-export function syncCodexReturnButtonDomV44(): void {
+function captureCharacterOpenDetailKeysV47(): string[] {
+  if (typeof document === 'undefined') return [];
+  const root = document.getElementById('view-character');
+  if (!root || typeof root.querySelectorAll !== 'function') return [];
+  const keys: string[] = [];
+  for (const card of Array.from(root.querySelectorAll<HTMLElement>('[data-v44-pri-slot-card]'))) {
+    const slot = card.getAttribute('data-v44-pri-slot-card');
+    if (slot && card.querySelector('details')?.open) keys.push(`pri:${slot}`);
+  }
+  for (const det of Array.from(root.querySelectorAll<HTMLDetailsElement>('details[data-v47-keep-key]'))) {
+    const k = det.getAttribute('data-v47-keep-key');
+    if (k && det.open) keys.push(`keep:${k}`);
+  }
+  return keys;
+}
+
+function restoreCharacterOpenDetailKeysV47(keys: readonly string[], triggerSelector: string, scrollTop: number): void {
   if (typeof document === 'undefined') return;
-  const retBtn = document.getElementById('btnCodexCrossPageReturn');
-  if (!retBtn) return;
-  const latest = _codexContextStackV44[_codexContextStackV44.length - 1];
-  if (latest && Game.activeTab === 'codex') {
-    retBtn.textContent = `← 返回${latest.originLabelZh}`;
-    retBtn.classList.remove('hidden');
-  } else {
-    retBtn.classList.add('hidden');
+  const root = document.getElementById('view-character');
+  if (!root) return;
+  for (const entry of keys) {
+    if (entry.startsWith('pri:')) {
+      const slot = entry.slice(4);
+      const det = root.querySelector<HTMLDetailsElement>(`[data-v44-pri-slot-card="${slot}"] details`);
+      if (det) det.open = true;
+    } else if (entry.startsWith('keep:')) {
+      const k = entry.slice(5);
+      const det = root.querySelector<HTMLDetailsElement>(`details[data-v47-keep-key="${k}"]`);
+      if (det) det.open = true;
+    }
+  }
+  if (scrollTop > 0) root.scrollTop = scrollTop;
+  if (triggerSelector) {
+    try {
+      const el = document.querySelector<HTMLElement>(triggerSelector);
+      el?.focus?.({ preventScroll: true } as any);
+    } catch {
+      // ignore invalid dynamic selector
+    }
   }
 }
 
-export function pushCodexContextSnapshotV44(originLabelZh?: string): void {
+function computeTriggerSelectorV47(triggerEl?: HTMLElement | null): string {
+  if (!triggerEl || typeof triggerEl.closest !== 'function') return '';
+  const priCard = triggerEl.closest('[data-v44-pri-slot-card]') as HTMLElement | null;
+  if (priCard) {
+    const slot = priCard.getAttribute('data-v44-pri-slot-card') || '';
+    if (triggerEl.hasAttribute('data-v44-open-codex-term')) {
+      return `#view-character [data-v44-pri-slot-card="${slot}"] [data-v44-open-codex-term]`;
+    }
+  }
+  if (triggerEl.id) return `#${triggerEl.id}`;
+  const gotoAttr = triggerEl.getAttribute?.('data-goto-codex-tab');
+  if (gotoAttr) return `[data-goto-codex-tab="${gotoAttr}"]`;
+  return '';
+}
+
+export function syncCodexReturnButtonDomV44(): void {
   if (typeof document === 'undefined') return;
-  const idSig = getIdentitySigV44();
+  const idSig = getCodexActiveIdentitySigV47();
+  if (_codexContextStackV44.length > 0 && _codexContextStackV44[0].identitySig !== idSig) {
+    _codexContextStackV44.length = 0;
+  }
+  const retBtn = document.getElementById('btnCodexCrossPageReturn');
+  const banner = document.getElementById('codexContextReturnBanner');
+  const latest = _codexContextStackV44[_codexContextStackV44.length - 1];
+  const visible = Boolean(latest && Game.activeTab === 'codex');
+  if (retBtn) {
+    if (visible && latest) {
+      retBtn.textContent = `← 返回${latest.originLabelZh}`;
+      retBtn.classList.remove('hidden');
+    } else {
+      retBtn.classList.add('hidden');
+    }
+  }
+  if (banner) {
+    banner.classList.toggle('hidden', !visible);
+  }
+}
+
+export function pushCodexContextSnapshotV44(originLabelZh?: string, triggerEl?: HTMLElement | null): void {
+  if (typeof document === 'undefined') return;
+  const idSig = getCodexActiveIdentitySigV47();
+  if (_codexContextStackV44.length > 0 && _codexContextStackV44[0].identitySig !== idSig) {
+    _codexContextStackV44.length = 0;
+  }
   const curTabRaw = String(Game.activeTab || 'battle');
   const fromTab = (['inventory', 'character', 'workshop', 'grail', 'battle', 'codex'].includes(curTabRaw)
     ? curTabRaw
     : 'battle') as CodexReturnContextSnapshotV44['fromTab'];
+  // Intra-Codex continuous lookup keeps the pre-Codex origin snapshot intact at the top of the stack
   if (fromTab === 'codex') return;
 
   const g = globalThis as Record<string, any>;
   const secPane = document.getElementById('charSecondaryTreeContainer') ?? document.getElementById('charSecondaryMasteryPanel');
   const treeMode: 'primary' | 'secondary' =
     secPane && !secPane.classList.contains('hidden') ? 'secondary' : 'primary';
-
+  const activeEl = triggerEl ?? (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
   const altarSnap = fromTab === 'workshop' ? exportAltarUiSnapshotV44() : null;
   const snap: CodexReturnContextSnapshotV44 = {
     identitySig: idSig,
@@ -115,6 +198,9 @@ export function pushCodexContextSnapshotV44(originLabelZh?: string): void {
     altarSnap,
     characterSubTab: readActiveCharSubTabV44(),
     characterTreeMode: treeMode,
+    characterOpenDetailKeys: fromTab === 'character' ? captureCharacterOpenDetailKeysV47() : [],
+    characterScrollTop: Number(document.getElementById('view-character')?.scrollTop || 0),
+    triggerSelector: computeTriggerSelectorV47(activeEl),
     workshopTab: altarSnap?.workshopTab ?? String(Game.workshopTab || 'runeword'),
     focusedWorkshopItemUid: altarSnap?.targetItemUid ?? String(g.PerpetualDuskV41?.focusedWorkshopItemUid || ''),
     grailCategoryFilter: String((Game as any).grailCategoryFilter || 'all'),
@@ -126,16 +212,17 @@ export function pushCodexContextSnapshotV44(originLabelZh?: string): void {
     codexTab: String(SanctuaryBuildAndCodex.codexTab || 'walkthrough'),
     codexQuery: String(SanctuaryBuildAndCodex.codexQuery || ''),
   };
-  if (_codexContextStackV44.length > 0 && _codexContextStackV44[0].identitySig !== idSig) {
-    _codexContextStackV44.length = 0;
-  }
   _codexContextStackV44.push(snap);
   if (_codexContextStackV44.length > 8) _codexContextStackV44.shift();
 }
 
-export function openCodexWithContextSnapshotV44(termKeyword: string, originLabelZh?: string): void {
+export function openCodexWithContextSnapshotV44(
+  termKeyword: string,
+  originLabelZh?: string,
+  triggerEl?: HTMLElement | null,
+): void {
   if (typeof document === 'undefined') return;
-  pushCodexContextSnapshotV44(originLabelZh);
+  pushCodexContextSnapshotV44(originLabelZh, triggerEl);
 
   const kw = termKeyword.trim();
   SanctuaryBuildAndCodex.codexQuery = kw;
@@ -150,15 +237,22 @@ export function openCodexWithContextSnapshotV44(termKeyword: string, originLabel
 }
 
 export function hasPendingCodexContextReturnV44(): boolean {
-  return _codexContextStackV44.length > 0;
+  if (_codexContextStackV44.length === 0) return false;
+  if (_codexContextStackV44[_codexContextStackV44.length - 1].identitySig !== getCodexActiveIdentitySigV47()) {
+    _codexContextStackV44.length = 0;
+    syncCodexReturnButtonDomV44();
+    return false;
+  }
+  return true;
 }
 
 export function restoreCodexOriginContextV44(): boolean {
   if (_codexContextStackV44.length === 0) return false;
   const snap = _codexContextStackV44.pop()!;
-  if (snap.identitySig !== getIdentitySigV44()) {
+  if (snap.identitySig !== getCodexActiveIdentitySigV47()) {
     _codexContextStackV44.length = 0;
     syncCodexReturnButtonDomV44();
+    showToast('当前角色或存档域已变更，旧圣典返回快照已清空。', 'info');
     return false;
   }
 
@@ -193,6 +287,7 @@ export function restoreCodexOriginContextV44(): boolean {
     if (snap.characterSubTab === 'skills') {
       document.querySelector<HTMLElement>(`[data-char-tree-toggle="${snap.characterTreeMode}"]`)?.click();
     }
+    restoreCharacterOpenDetailKeysV47(snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
   } else {
     switchMainTab('battle');
   }
@@ -211,14 +306,16 @@ const DIFF_LABELS_ZH_V44: Readonly<Record<string, string>> = {
   torment: '折磨',
 };
 
-function closeGrailHuntConfirmModalV44(): void {
+export function closeGrailHuntConfirmModalV44(): boolean {
   const root = document.getElementById('v44ActionModalRoot');
-  if (!root) return;
+  if (!root || root.classList.contains('hidden')) return false;
   if (root.getAttribute('data-v44-modal-kind') === 'grail_diff_confirm') {
     root.classList.add('hidden');
     root.innerHTML = '';
     root.removeAttribute('data-v44-modal-kind');
+    return true;
   }
+  return false;
 }
 
 export function executeGrailWaypointHuntV44(params: {
@@ -282,7 +379,6 @@ export function executeGrailWaypointHuntV44(params: {
 
   const ok = Boolean(ChronicleRuntime.selectDirectWaypoint?.(params.wpId));
   if (!ok) {
-    // UI-03: Never silently fall back to generic waypoint mode / wrong zone!
     showToast(`暂无法直传【${params.wpLabelZh || params.wpId}】（该古路点尚未在当前难度解锁或仓库已满），未切换至其他无关猎场。`, 'warn');
     renderAll();
     return false;
@@ -377,7 +473,7 @@ export function bindV44GrailAndCodexLoopEvents(): void {
         ev.preventDefault();
         const kw = openTermBtn.getAttribute('data-v44-open-codex-term') || '';
         const label = openTermBtn.getAttribute('data-v44-codex-origin') || undefined;
-        openCodexWithContextSnapshotV44(kw, label);
+        openCodexWithContextSnapshotV44(kw, label, openTermBtn);
         return;
       }
 
@@ -431,9 +527,11 @@ export function bindV44GrailAndCodexLoopEvents(): void {
         return;
       }
 
-      if (target.closest('#btnCodexCrossPageReturn') && hasPendingCodexContextReturnV44()) {
+      if (target.closest('#btnCodexCrossPageReturn')) {
         ev.preventDefault();
-        restoreCodexOriginContextV44();
+        if (!restoreCodexOriginContextV44()) {
+          switchMainTab('battle');
+        }
       }
     },
   );

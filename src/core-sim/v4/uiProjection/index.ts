@@ -10,3 +10,4 @@ export * from './grailOneMissingTrackerV44.js';
 export * from './goalTrackerV44.js';
 export * from './threatAndDefeatTelemetryV46.js';
 export * from './terminologyAndRulesV47.js';
+export * from './defeatAndAltarPathfindingV47.js';

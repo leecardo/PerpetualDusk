@@ -1,3 +1,5 @@
+import { closeGrailHuntConfirmModalV44, hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
+import { closeHarvestTriageModalV44 } from './v44InventoryDecisionUi';
 import { renderBattleTelemetryAndDefeatUiV44, setBattleAdjustExpeditionDrawerOpenV44 } from './v44BattleTelemetryAndDefeatUi';
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
@@ -1966,14 +1968,39 @@ export const Stage9Runtime: any = {
           closeTopHeaderDrawers();
           return;
         }
+        if (isOpenEl('v44ActionModalRoot')) {
+          e.preventDefault();
+          if (!closeGrailHuntConfirmModalV44() && !closeHarvestTriageModalV44()) {
+            const modalRoot = document.getElementById('v44ActionModalRoot');
+            if (modalRoot) {
+              modalRoot.classList.add('hidden');
+              modalRoot.innerHTML = '';
+              modalRoot.removeAttribute('data-v44-modal-kind');
+            }
+          }
+          return;
+        }
         if (isOpenEl('compactMercQuickDrawer')) {
           e.preventDefault();
           document.getElementById('compactMercQuickDrawer').classList.add('hidden');
           return;
         }
         if (Game.activeTab === 'codex') {
+          const codexNav = document.getElementById('codexSubTabNav');
+          if (codexNav && typeof window !== 'undefined' && window.innerWidth < 1024 && !codexNav.classList.contains('hidden')) {
+            e.preventDefault();
+            codexNav.classList.add('hidden');
+            codexNav.classList.remove('flex');
+            document.getElementById('btnToggleCodexNavDrawer')?.setAttribute('aria-expanded', 'false');
+            (document.getElementById('btnToggleCodexNavDrawer') as HTMLElement | null)?.focus?.();
+            return;
+          }
           e.preventDefault();
-          switchMainTab('battle');
+          if (hasPendingCodexContextReturnV44()) {
+            if (!restoreCodexOriginContextV44()) switchMainTab('battle');
+          } else {
+            switchMainTab('battle');
+          }
           return;
         }
         return;
