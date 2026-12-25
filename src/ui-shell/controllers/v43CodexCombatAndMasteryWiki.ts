@@ -90,7 +90,7 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
     attrZh: '力量（近战增伤）+ 体力（燃血池）',
     carrierZh: '主手武器底伤 + 流血底值',
     speedZh: '攻击速度（主手本地 + 全局）',
-    noteZh: '主攻实付当前生命8%换取最高+65%独立乘区并抽干流血，力量与高生命上限并重。',
+    noteZh: '主攻预判命中帧有效流血与付血后安全线，实付当前生命8%换取最高+65%独立乘区并撕裂兑现60%剩余流血，力量与高生命上限并重。',
   },
   '4C': {
     masteryId: '4C',
@@ -118,7 +118,7 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
     attrZh: '精力（法术增伤）+ 体力/抗性溢出',
     carrierZh: '固定法术底伤 + 光环火电脉冲',
     speedZh: '施法速度（惩戒光环每20帧/左系15帧脉冲）',
-    noteZh: '全部技能固定为法术载体；魔力保留按18%战术余量保底永不卡手，觉醒可将四抗溢出值转为最高+24%神圣总伤。',
+    noteZh: '全部技能固定为法术载体；保留效率只省实际法力不降标称光环伤，18%是留给施法的可用法力下限（非最低锁蓝），觉醒可将四抗溢出值转为最高+24%神圣总伤。',
   },
   '6A': {
     masteryId: '6A',

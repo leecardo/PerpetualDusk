@@ -65,6 +65,7 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly beastCount: number;
   readonly beastDownedCount: boolean;
   readonly beastInjured60: boolean;
+  readonly beastFrenzyActive8C?: boolean;
   readonly orbitCount: number;
   readonly hammerCount: number;
   readonly hammersDrifted: boolean;
@@ -167,6 +168,7 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
     qRageNeed4A: (h.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4,
     beastCount: beasts.length, beastDownedCount: beasts.some((u) => u.state === 'DOWNED_IN_PLACE'),
     beastInjured60: beasts.some((u) => u.state === 'ACTIVE' && u.life < u.maxLife * 0.60),
+    beastFrenzyActive8C: beasts.some((u) => u.state === 'ACTIVE') && beasts.filter((u) => u.state === 'ACTIVE').every((u) => (u.frenzyIasEndFrame ?? 0) > w.frame),
     orbitCount: activeObjs.filter((o) => o.kind === 'orbit').length,
     hammerCount: hammers.length, hammersDrifted,
     constructCount: Math.max(constructs.length, Number(chronicle?.activeSentries || 0)),
@@ -336,8 +338,8 @@ function decideRangerDruidMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolea
     case '8C': {
       if (s.targetMarkedPrey && !s.absorbShieldReady && legal('light_bolt')) return pick('light_bolt', 2, 1.04);
       const want8CT = s.hasInheritedT || (s.beastCount > 0 && (
-        s.beastDownedCount || s.beastInjured60 || (s.tacTier >= 15 && s.hasEliteOrBoss) ||
-        (s.targetMarkedPrey && !s.consecrationReady && (s.hpRatio < 0.75 || s.absorbShieldReady))
+        s.beastDownedCount || s.beastInjured60 || (s.tacTier >= 15 && s.hasEliteOrBoss && !s.beastFrenzyActive8C) ||
+        (s.targetMarkedPrey && !s.consecrationReady && (s.hpRatio < 0.75 || (s.absorbShieldReady && !s.beastFrenzyActive8C)))
       ));
       if (want8CT && legal('curse_lr')) return pick('curse_lr', 2, 1.04);
       if (!s.targetMarkedPrey && legal('static_field')) return pick('static_field', 2, 1.05);

@@ -42,6 +42,7 @@ export interface StaticAltarQuoteV44 {
   readonly varianceWarningZh: string | null;
   readonly requiresCrimsonConfirm: boolean;
   readonly worstCaseDisclosureZh: string | null;
+  readonly customErrorZh?: string | null;
 }
 
 export interface EvaluateStaticAltarQuoteInputV44 {
@@ -397,6 +398,7 @@ export function evaluateStaticAltarQuoteV44(params: EvaluateStaticAltarQuoteInpu
       riskLabelZh: getRiskLabelZhV44('random_variance'), ok: q11.ok, errorCode: q11.errorCode,
       costSummaryZh: q11.costSummaryZh, rollBoundsZh: q11.rollBoundsZh, mayLowerCurrentStats: false,
       varianceWarningZh: null, requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
+      customErrorZh: q11.deficitSummaryZh ?? null,
     };
   }
   if (craftMode === 'W07_GEM' || craftMode === 'W07_RUNE') {

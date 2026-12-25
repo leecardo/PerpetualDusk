@@ -1,4 +1,4 @@
-import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_AFFIX_FAMILIES_V43, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41 } from '../../core-sim';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_AFFIX_FAMILIES_V43, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41, resolveSearchAliasTermsV47 } from '../../core-sim';
 import { formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 export function dropText(source: string) {
@@ -19,7 +19,7 @@ export function searchText(text: string) {
 
 // 与装备详情共用实际属性；旧描述仍可作为检索词，但不再展示给玩家。
 export function playerCatalog(filter: Parameters<typeof queryCodexEntriesV41>[0]) {
-  const keyword = searchText(filter.keyword ?? '');
+  const queryTerms = resolveSearchAliasTermsV47(filter.keyword ?? '').map(searchText).filter(Boolean);
   return queryCodexEntriesV41({ ...filter, keyword: '' }).flatMap(row => {
     const item = getEndgameCatalogEntryByIdV41(row.entryId);
     let summaryText = row.summaryText;
@@ -55,7 +55,11 @@ export function playerCatalog(filter: Parameters<typeof queryCodexEntriesV41>[0]
         }
       }
     }
-    if (keyword && !searchText(`${row.entryId} ${row.title} ${row.subtitle} ${row.summaryText} ${summaryText}`).includes(keyword)) return [];
+    if (queryTerms.length > 0) {
+      const secZh = row.section === 'runeword' ? '符文之语' : '';
+      const hay = searchText(`${row.entryId} ${secZh} ${row.title} ${row.subtitle} ${row.summaryText} ${summaryText}`);
+      if (!queryTerms.some((kw) => hay.includes(kw))) return [];
+    }
     return [{ ...row, summaryText }];
   });
 }

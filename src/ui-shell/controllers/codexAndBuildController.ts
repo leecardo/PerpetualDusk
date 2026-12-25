@@ -1452,7 +1452,7 @@ ${v3PriProf.twoLineStory[1]}`
         <div class="font-bold text-sm text-[#FFD18A]">${nmVal.normalizedName || '未命名'} · ${dualT}</div>
         <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name}（${(priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A).name}） · 副专精：${secPlug.name}</div>
         <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家仓库）' : '普通模式（同域角色共享仓库、材料与圣杯）'}</div>
-        <div class="text-[11px] text-[#D8CEB6]/65">从 1 级罗格营地出发。洗点前可在英雄页查看剩余免费次数。</div>
+        <div class="text-[11px] text-[#D8CEB6]/65">从 1 级罗格营地出发。洗点前可在角色页查看剩余免费次数。</div>
       `;
     }
   },

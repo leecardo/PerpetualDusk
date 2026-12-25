@@ -12,6 +12,7 @@ import {
   ALL_24_RUNES_V41,
   ALL_36_RUNEWORDS_V41,
   ALL_RELIC_DEFINITIONS_V41,
+  resolveSearchAliasTermsV47,
   sanitizeRouteCodesForPlayerZh,
   V4_STATIC_REGISTRY_BUNDLE,
   getMasteryDualBranchSpecsV4,
@@ -57,13 +58,13 @@ function renderWalkthroughHtml(heroLevel: number): string {
       lv: 'Lv.1 – Lv.30',
       active: heroLevel <= 30,
       title: '普通 · 先学会使用主攻技能',
-      body: '在英雄页选择主专精，先给起手技能加点，再解锁主攻。想做第一件符文之语？在祭坛选一件有两个空孔的灰白装备，查看适用配方，按顺序镶入符文。打败第 5 幕首领后回营。',
+      body: '在角色页选择主专精，先给起手技能加点，再解锁主攻。想做第一件符文之语？在祭坛选一件有两个空孔的灰白装备，查看适用配方，按顺序镶入符文。打败第 5 幕首领后回营。',
     },
     {
       lv: 'Lv.31 – Lv.58',
       active: heroLevel >= 31 && heroLevel <= 58,
       title: '噩梦 · 先补抗性，再追求伤害',
-      body: '全抗性降低 40%。如果经常阵亡，先到英雄的战斗详情查看哪一项抗性最低，再到祭坛为装备添加或强化对应词缀。收集同一套装的两件或三件，可以获得额外加成。',
+      body: '全抗性降低 40%。如果经常阵亡，先到角色页的战斗详情查看哪一项抗性最低，再到祭坛为装备添加或强化对应词缀。收集同一套装的两件或三件，可以获得额外加成。',
     },
     {
       lv: 'Lv.59 – Lv.82',
@@ -330,11 +331,18 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
         title: `副专精 · ${CLASS_LABELS_WIKI_ZH[sm.classId] ?? sm.classId} · ${sanitizeRouteCodesForPlayerZh(sm.label.replace(/^副专精·/, ''))}`,
         summaryText: `${secondaryGuide[sm.masteryId]} · 共鸣：${sanitizeRouteCodesForPlayerZh(sm.resonanceChoices.map(r => r.label).join('/'))} · 转化：${sm.transmutationChannels.map(c => channelText(c)).join('、')} · 传承：${sm.inheritanceChoices.map(i => i.label).join('/')}`,
       })),
+      ...V4_STATIC_REGISTRY_BUNDLE.classExpertises.map(exp => ({
+        title: `${CLASS_LABELS_WIKI_ZH[exp.classId] ?? exp.classId} · 本职精研`,
+        summaryText: `本职精研单通道深化 · 共鸣：${sanitizeRouteCodesForPlayerZh(exp.resonanceChoices.map(r => r.label).join('/'))} · 转化：${exp.transmutationChannels.map(c => channelText(c)).join('、')} · 传承：${exp.inheritanceChoices.map(i => i.label).join('/')}`,
+      })),
       ...V4_STATIC_REGISTRY_BUNDLE.dualPairs.map(p => ({
-        title: `${p.title}（主修${CLASS_LABELS_WIKI_ZH[p.primaryClassId]}，副修${CLASS_LABELS_WIKI_ZH[p.secondaryClassId]}）`,
+        title: `跨职双修 · ${p.title}（主修${CLASS_LABELS_WIKI_ZH[p.primaryClassId]}，副修${CLASS_LABELS_WIKI_ZH[p.secondaryClassId]}）`,
         summaryText: `基石效果：${pairEffects(p)}`,
       })),
-    ].filter(g => searchText(`${g.title} ${g.summaryText}`).includes(searchText(q)));
+    ].filter(g => {
+      const hay = searchText(`${g.title} ${g.summaryText}`);
+      return resolveSearchAliasTermsV47(q).map(searchText).filter(Boolean).some(kw => hay.includes(kw));
+    });
     const matches = [...guides, ...playerCatalog({ keyword: q })];
     const live = document.getElementById('codexSearchStatusLive');
     if (live) live.textContent = `匹配 ${matches.length} 条${matches.length > 48 ? '，显示前 48 条，请缩小搜索范围' : ''}`;

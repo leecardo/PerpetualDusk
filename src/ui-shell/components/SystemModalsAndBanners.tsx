@@ -39,21 +39,21 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <input id="chkFilterWhite" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-stone-200">自动分解普通无孔/1孔及非符语灰白底材</div>
-          <div className="text-[11px] text-stone-400">V4.1 全部 36 条符文之语均为 2~4 孔，1 孔白材无锻造价值（自动保护 ≥2 孔合法符语底材、暗金、套装、特绿与橙装）</div>
+          <div className="text-[11px] text-stone-400">分解无孔、1 孔及不匹配符文之语孔数的灰白底材；自动保护 ≥2 孔合法符文之语底材、已锁定或含镶嵌物装备、暗金、套装、特绿、符文之语与手工橙装。</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterMagic" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-sky-200">自动分解普通魔法蓝装（化为奥术粉尘）</div>
-          <div className="text-[11px] text-stone-400">自动保留全技能、★T0 装备</div>
+          <div className="text-[11px] text-stone-400">分解普通魔法蓝装；自动保护带全技能/职业技能、天然 ★T0、≥4 孔蓝装及已锁定或含镶嵌物装备。</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterRare" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-yellow-200">自动分解中低阶过渡亮金黄装（仅留高阶极品4词）</div>
-          <div className="text-[11px] text-stone-400">自动分解 3 词缀及普通 4 词缀黄装；仅保护高阶 4 词极品（≥3 条 T1，或 ≥2 条 T1 且全词 T2+）、+技能与 ★T0 装备。背包已满时，保留掉落转入仓库。</div>
+          <div className="text-[11px] text-stone-400">分解 3 词缀及普通 4 词缀黄装；自动保护高阶 4 词极品（≥2 条 T1，或 ≥1 条 T1 且 ≥3 条 T2+）、带全技能/职业技能、天然 ★T0 及已锁定或含镶嵌物装备。背包已满时，保留掉落转入共享仓库。</div>
         </div>
       </label>
     </div>

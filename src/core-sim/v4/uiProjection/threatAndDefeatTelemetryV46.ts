@@ -44,6 +44,7 @@ export interface WaypointHighRiskAffixWarningV46 {
   readonly affixId: string;
   readonly shortZh: string;
   readonly detailZh: string;
+  readonly delayFrames?: number;
 }
 
 export interface WaypointThreatWarningProjectionV46 {
@@ -87,8 +88,9 @@ function buildHighRiskAffixWarningsV46(
   const list: WaypointHighRiskAffixWarningV46[] = [
     {
       affixId: 'fire_enchanted',
-      shortZh: '25F熔火余烬',
-      detailZh: '火焰强化精英阵亡后延迟 25F (1.0s) 引爆熔火余烬并附加灼烧，清波 barrier 等待引爆结算',
+      shortZh: '1秒熔火余烬',
+      detailZh: '火焰强化精英阵亡后延迟 1 秒（25 帧）引爆熔火余烬并附加灼烧，清波等待引爆结算',
+      delayFrames: 25,
     },
     {
       affixId: 'lightning_enchanted',
@@ -157,7 +159,7 @@ export function evaluateWaypointThreatWarningV46(
   const counterHints: string[] = [];
   if (dominantDotKinds.includes('poison')) counterHints.push('补足毒抗与解毒辟邪护符');
   if (dominantDotKinds.includes('bleed')) counterHints.push('提高物免/止血词缀并避免流血移动惩罚');
-  if (dominantDotKinds.includes('burn') || stackedDotsActive) counterHints.push('留意 25F 熔火余烬预警环与火抗上限');
+  if (dominantDotKinds.includes('burn') || stackedDotsActive) counterHints.push('留意 1 秒熔火余烬预警环与火抗上限');
   if (dominantDotKinds.includes('frostbite')) counterHints.push('配置无法冰冻或抗寒缩短');
   if (counterHints.length === 0) counterHints.push('保持四抗达标即可稳定巡猎');
 

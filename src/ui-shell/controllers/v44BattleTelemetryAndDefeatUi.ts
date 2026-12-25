@@ -191,7 +191,7 @@ function renderNormalDefeatLoopCardHtmlV44(rep: DefeatPostMortemReportV44): stri
           💎 去祭坛镶嵌${esc(rep.recommendedGemLabelZh)}
         </button>
         <button type="button" data-v44-defeat-act="goto_altar_w11_def" class="min-h-[38px] px-2.5 py-1 ruin-btn text-xs font-semibold text-amber-200 pd-touch-target">
-          🔮 去祭坛 W11 直铸辟邪防御
+          🔮 去祭坛直铸辟邪防御
         </button>
         ${retryBtn}
       </div>

@@ -99,7 +99,7 @@ export function renderBattleThreatHudStripHtmlV46(enemyStatusOverride?: any): st
   const emberHtml = proj.pendingEmbers
     .map(
       (em) =>
-        `<span data-v46-hud-ember="${escHtmlV41(em.kind)}" data-v46-ember-frames="${em.remainingFrames}" class="px-2 py-0.5 rounded border-2 border-orange-400 bg-red-950/90 text-amber-100 font-bold animate-pulse">💥 ${escHtmlV41(em.labelZh)} ${em.remainingFrames}F (${em.remainingSec.toFixed(1)}s)</span>`,
+        `<span data-v46-hud-ember="${escHtmlV41(em.kind)}" data-v46-ember-frames="${em.remainingFrames}" class="px-2 py-0.5 rounded border-2 border-orange-400 bg-red-950/90 text-amber-100 font-bold animate-pulse">💥 ${escHtmlV41(em.labelZh)} ${em.remainingSec.toFixed(1)} 秒</span>`,
     )
     .join('');
 
@@ -201,7 +201,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
             `<span data-v46-w11-tier="T${t.tier}" class="px-2 py-1 rounded border border-amber-500/70 bg-[#1c150e] text-amber-100 text-[11px] mono-num font-semibold">T${t.tier}（权重 ${t.weight} · 概率 ${(t.probability * 100).toFixed(2)}% · 区间 [${t.scalarLo}..${t.scalarHi}] · 需ilvl ${t.reqLevel}）</span>`,
         )
         .join('')
-    : `<span class="text-xs text-rose-300">当前物品等级 (ilvl ${selectedItem.itemLevel}) 或现有词缀不满足该词缀 T3 准入（建议改用 W01 从 T1 起铸或更换词缀）</span>`;
+    : `<span class="text-xs text-rose-300">${escHtmlV41(q11.deficitSummaryZh ?? `当前物品等级 (ilvl ${selectedItem.itemLevel}) 或现有词缀不满足该词缀 T3 准入（建议改用「附加/升阶词缀」从 T1 起铸或更换词缀）`)}</span>`;
 
   const promoBadge = q11.willPromoteMagicToRare
     ? `<span data-v46-w11-magic-promote="1" class="px-2 py-0.5 rounded bg-yellow-950/85 border border-yellow-400/80 text-yellow-200 text-[11px] font-bold">✦ 蓝装直铸第 3 条词缀：完成后自动晋升亮金品质</span>`
@@ -215,7 +215,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
     <div class="p-3 rounded-lg bg-[#14100d] border border-amber-600/70 space-y-2.5 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="font-bold text-amber-200">🔮 W11 咒印直铸 · 双池定向空位跳阶（T3/T4/T5 权重 55/35/10，不出 ★T0）</div>
+          <div class="font-bold text-amber-200">🔮 咒印直铸 · 双池定向空位跳阶（T3/T4/T5 权重 55/35/10，不出 ★T0）</div>
           <div class="text-[11px] text-[#cbb894]">只填空词位、不覆盖旧词；固定消耗 10 点锻造潜能 + 2×金币/粉尘 + 2 枚铁匠碎块 + 对应专项材料</div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -239,7 +239,7 @@ export function formatW11CommitSuccessBannerHtmlV46(
   pool: W11ForgePoolKindV46,
 ): string {
   if (!afterItem || afterItem.affixes.length === 0) {
-    return '✓ W11 咒印直铸完成，装备与背包已即时生效并自动保存。';
+    return '✓ 咒印直铸完成，装备与背包已即时生效并自动保存。';
   }
   const newest = afterItem.affixes[afterItem.affixes.length - 1];
   const fam = getAffixFamilyByIdV41(newest.affixId);
@@ -247,5 +247,5 @@ export function formatW11CommitSuccessBannerHtmlV46(
   const promoted = prevItem?.rarity === 'magic' && afterItem.rarity === 'rare';
   const poolZh = pool === 'defense' ? '防御池' : '专精池';
   const itemName = formatEquipmentDisplayNameV41(afterItem, FORMAL_CATALOG_V41);
-  return `<span data-v46-w11-result="1" data-v46-w11-rolled-tier="T${newest.tier}">✓ 【W11 咒印直铸·${poolZh}】成功为「${escHtmlV41(itemName)}」铸入 <strong>T${newest.tier} ${escHtmlV41(fam?.label ?? newest.affixId)}</strong>（${escHtmlV41(lines)}）${promoted ? ' · ✦ 蓝装满 3 词已晋升亮金！' : ''} · 剩余潜能 ${afterItem.remainingFp} FP</span>`;
+  return `<span data-v46-w11-result="1" data-v46-w11-rolled-tier="T${newest.tier}">✓ 【咒印直铸·${poolZh}】成功为「${escHtmlV41(itemName)}」铸入 <strong>T${newest.tier} ${escHtmlV41(fam?.label ?? newest.affixId)}</strong>（${escHtmlV41(lines)}）${promoted ? ' · ✦ 蓝装满 3 词已晋升亮金！' : ''} · 剩余潜能 ${afterItem.remainingFp} FP</span>`;
 }

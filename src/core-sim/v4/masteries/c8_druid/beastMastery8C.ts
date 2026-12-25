@@ -44,7 +44,8 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         return { forcedSlot: 'T', reason: '8c_heal_injured_beast_T' };
       }
       const hasEliteOrBoss = world.enemies.some((e) => e.life > 0 && e.isEliteOrBoss);
-      if (pools.tacticalMilestoneTier >= 15 && hasEliteOrBoss && beasts.some((u) => u.state === 'ACTIVE')) {
+      const needsPackFrenzy = beasts.some((u) => u.state === 'ACTIVE' && (u.frenzyIasEndFrame ?? 0) <= world.frame);
+      if (pools.tacticalMilestoneTier >= 15 && hasEliteOrBoss && needsPackFrenzy) {
         return { forcedSlot: 'T', reason: '8c_boss_pack_frenzy_T' };
       }
     }

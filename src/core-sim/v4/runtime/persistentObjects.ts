@@ -1,13 +1,15 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.6`) · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
+ * PerpetualDusk V4.7 (`v4.7.0` · M04 D04) · Persistent Objects (Fields, Orbits, Hammers, Constructs, Delayed Sigils)
  * Strictly records 5 termination reasons: natural_expiry | active_lossy_detonate |
  * reposition | cap_eviction | system_cleanup.
  * Supports bounded next-N boosted pulses (`boostedPulsesRemaining`), single lifetime extension (`extendedOnce`),
- * temporary fast pulse intervals (`fastPeriodPulsesRemaining`), and mine penetration bonuses (`bonusDetonatePenetrationPct`).
+ * temporary fast pulse intervals (`fastPeriodPulsesRemaining`), read-only scheduled-pulse lossy conversion,
+ * and mutually exclusive fixed-blast termination (`terminatePersistentObjectFixedDetonateV47`).
  */
 
 import type { ElementV4, PersistentTerminationReasonV4, Vec6 } from '../contracts/index.js';
 import { repositionPeriodicObjectTimerV4 } from '../foundation/breakpoints.js';
+import { estimateRemainingScheduledPulsesV47 } from '../math/dotAndPersistentContractsV47.js';
 
 export type PersistentObjectKindV4 =
   | 'field_hit'
@@ -119,6 +121,33 @@ export function repositionPersistentObjectV4(
   });
 }
 
+/**
+ * Terminates a persistent object for a fixed-budget replacement blast (e.g. `1A/3B -> 6A` Resonance Mine)
+ * WITHOUT converting or double-counting remaining scheduled pulses (`lossyDetonationDamage = 0`).
+ */
+export function terminatePersistentObjectFixedDetonateV47(
+  obj: PersistentObjectInstanceV4,
+  frame: number,
+  terminations: PersistentTerminationRecordV4[],
+): boolean {
+  if (obj.terminationReason !== null) return false;
+  obj.terminationReason = 'active_lossy_detonate';
+  obj.endFrame = frame;
+  terminations.push({
+    uid: obj.uid,
+    kind: obj.kind,
+    frame,
+    reason: 'active_lossy_detonate',
+    lossyDetonationDamage: 0,
+    triggeredDeathBlast: false,
+  });
+  return true;
+}
+
+/**
+ * Evaluates remaining scheduled pulses read-only BEFORE mutating `endFrame`, respecting `nextTickFrame`,
+ * `fastPeriodPulsesRemaining`, `periodFrames`, and `remainingCharges` (`Spec §4.4` / `T05`: `85` vs `255`).
+ */
 export function detonatePersistentObjectLossyV4(
   obj: PersistentObjectInstanceV4,
   frame: number,
@@ -127,9 +156,10 @@ export function detonatePersistentObjectLossyV4(
   terminations: PersistentTerminationRecordV4[],
 ): number {
   if (obj.terminationReason !== null) return 0;
-  const remFrames = Math.max(0, obj.endFrame - frame);
-  const remPulses = Math.floor(remFrames / Math.max(1, obj.periodFrames));
-  const dmg = hasTargetInRadius ? remPulses * obj.basePulseScalar * Math.max(0, lossyEfficiency) : 0;
+  const remPulses = estimateRemainingScheduledPulsesV47(obj, frame);
+  const dmg = hasTargetInRadius && remPulses > 0
+    ? remPulses * obj.basePulseScalar * Math.max(0, lossyEfficiency)
+    : 0;
   obj.terminationReason = 'active_lossy_detonate';
   obj.endFrame = frame;
   terminations.push({

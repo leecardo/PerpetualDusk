@@ -315,6 +315,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const nextAils = [];
       let totalDetonated = 0;
       for (const ail of target.ailments) {
+        if (ail.remainingFrames <= 0 || ail.unamplifiedBasePerSec <= 0) continue;
         if (ail.element !== 'poison') {
           nextAils.push(ail);
           continue;
@@ -325,8 +326,9 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           consumerIncSum: 0.30 + 0.028 * slvlQ,
         });
         totalDetonated += consumed.directConsumptionDamage;
-        if (ail.remainingFrames > 0 && ail.unamplifiedBasePerSec * 0.35 > 0.5) {
-          nextAils.push({ ...ail, unamplifiedBasePerSec: ail.unamplifiedBasePerSec * 0.35 });
+        const residualBase = ail.unamplifiedBasePerSec * 0.35;
+        if (ail.remainingFrames > 0 && residualBase > 0.5) {
+          nextAils.push({ ...ail, unamplifiedBasePerSec: residualBase });
         }
       }
       target.ailments = nextAils;
@@ -360,12 +362,14 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
-    target.ailments.push({
-      instanceId: `2c_doom_poison_${world.frame}_${world.nextEventSeq++}`,
-      element: 'poison',
-      unamplifiedBasePerSec: baseWavePerSec,
-      remainingFrames: 100,
-      dotMultiplier: 1.0,
-    });
+    if (baseWavePerSec > 0) {
+      target.ailments.push({
+        instanceId: `2c_doom_poison_${world.frame}_${world.nextEventSeq++}`,
+        element: 'poison',
+        unamplifiedBasePerSec: baseWavePerSec,
+        remainingFrames: 100,
+        dotMultiplier: 1.0,
+      });
+    }
   },
 };

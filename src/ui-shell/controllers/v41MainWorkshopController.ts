@@ -147,9 +147,9 @@ const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; re
   W08: { title: '装备底材阶梯晋升（普通→扩展→精华）', costRule: '普通→扩展耗 250 金币 + R09 + 完美宝石；扩展→精华耗 600 金币 + R17 + 完美宝石' },
   W09: { title: '瓦尔腐化（不可撤销）', costRule: corruptionWarning },
   W10: { title: '装备拆解与铁匠底材铺', costRule: '拆解装备回收金币与奥术粉尘；或在下方铁匠铺直购灰白符语底材' },
-  W11: { title: 'W11 咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 FP + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
-  W11_DEFENSE: { title: 'W11 咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 FP + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
-  W11_MASTERY: { title: 'W11 咒印直铸 · 专精池', costRule: '空词位直铸 T3~T5 专精循环词缀（权重 55/35/10，固定 10 FP + 2×金币/粉尘 + 2 碎块 + 1×冥河咒印）' },
+  W11: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
+  W11_DEFENSE: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
+  W11_MASTERY: { title: '咒印直铸 · 专精池', costRule: '空词位直铸 T3~T5 专精循环词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 1×冥河咒印）' },
 };
 
 const WORKSHOP_RISK_CHECKBOX_IDS_V44 = [
@@ -1299,7 +1299,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (liveQuote.requiresCrimsonConfirm && liveParams.mode !== 'W10' && !liveParams.confirmCrimsonHazard) {
           renderV41QuotePreviewDom(v41);
           if (banner) {
-            banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('CRIMSON_CONFIRM_REQUIRED'))}（原装备与材料未发生任何变动）。<span class="hidden">CRIMSON_CONFIRM_REQUIRED</span>`;
+            banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('CRIMSON_CONFIRM_REQUIRED'))}（原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">CRIMSON_CONFIRM_REQUIRED</span>`;
           }
           return;
         }
@@ -1321,7 +1321,7 @@ export function bindV41MainWorkshopEvents(): void {
             ? (intent.kind === 'workshop_craft_v41' && intent.craft.craftId === 'W11'
                 ? formatW11CommitSuccessBannerHtmlV46(prevItem, afterItemCommitted, intent.craft.pool)
                 : `✓ 锻造完成，装备与背包已即时生效并自动保存。`)
-            : `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh(res.errorCode))}（原装备与材料未发生任何变动）。<span class="hidden">${escHtmlV41(res.errorCode ?? '')}</span>`;
+            : `⚠ 锻造未执行：${escHtmlV41(liveQuote.customErrorZh ?? translateV41ErrorCodeZh(res.errorCode))}（原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">${escHtmlV41(res.errorCode ?? '')}</span>`;
         }
         if (res.ok) resetAllWorkshopRiskConfirmationsDom();
         if (res.ok && selectedUidBefore && intent.kind === 'workshop_craft_v41') {

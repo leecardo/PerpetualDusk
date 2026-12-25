@@ -139,7 +139,7 @@ function buildCompactPurposeLineV47(
   if (masteryId === '2B' && slot === 'Q') {
     return branch === 'L'
       ? '毒雾会催化已有瘟毒，额外造成毒伤，不缩短持续时间。'
-      : '引爆遗骸造成范围毒伤，无需先铺毒层。';
+      : '引爆遗骸造成范围毒伤，不依赖前置毒层。';
   }
   if (masteryId === '4B' && slot === 'Q') {
     const floorPct = branch === 'R' ? 28 : 42;

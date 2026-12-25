@@ -18,6 +18,7 @@ import type {
   TransactionReceiptV42,
 } from '../contracts/index.js';
 import { sha256CanonicalV4 } from '../foundation/cryptoSha256.js';
+import { diagnoseDirectForgeWalletDeficitV47 } from '../uiProjection/terminologyAndRulesV47.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
 import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
 import { stripInlineStashToSlimDraftV43 } from '../../../storage-adapter/v41/domainVaultV43.js';
@@ -71,6 +72,7 @@ export interface W11DirectForgeQuoteV46 {
   readonly willPromoteMagicToRare: boolean;
   readonly costSummaryZh: string;
   readonly rollBoundsZh: string | null;
+  readonly deficitSummaryZh?: string | null;
 }
 
 export function getW11PoolAffixIdsV46(pool: W11ForgePoolKindV46): readonly string[] {
@@ -159,10 +161,17 @@ export function quoteW11DirectForgeV46(
   const sigilCost = input.pool === 'mastery' ? 1 : 0;
   const previewToken = buildW11PreviewTokenV46({ session, item, pool: input.pool, affixId: input.affixId, goldCost, dustCost });
 
-  const fail = (errorCode: string, costSummaryZh = '零消耗拦截'): W11DirectForgeQuoteV46 => ({
+  const fail = (
+    errorCode: string,
+    costSummaryZh = '零消耗拦截',
+    tiers: readonly W11EligibleTierEntryV46[] = [],
+    deficitSummaryZh: string | null = null,
+  ): W11DirectForgeQuoteV46 => ({
     ok: false, errorCode, previewToken, itemUid: input.itemUid, pool: input.pool, affixId: input.affixId,
     fpCost: W11_FIXED_FP_COST_V46, goldCost, dustCost, shardCost: W11_FIXED_SHARD_COST_V46, miasmaCost, sigilCost,
-    eligibleTiers: [], guaranteedT3: false, willPromoteMagicToRare: false, costSummaryZh, rollBoundsZh: null,
+    eligibleTiers: tiers, guaranteedT3: tiers.length === 1 && tiers[0].tier === 3,
+    willPromoteMagicToRare: Boolean(item && item.rarity === 'magic' && item.affixes.length + 1 >= 3),
+    costSummaryZh, rollBoundsZh: null, deficitSummaryZh,
   });
 
   if (!locRes.found || !item || !base) return fail(locRes.errorCode ?? 'ITEM_NOT_FOUND');
@@ -170,16 +179,27 @@ export function quoteW11DirectForgeV46(
   if (preErr || !fam) return fail(preErr ?? 'AFFIX_INCOMPATIBLE_WITH_BASE');
 
   const eligibleTiers = computeW11EligibleTiersV46(item.itemLevel, fam);
-  if (eligibleTiers.length === 0) return fail('ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01', '物品等级不足 T3 准入，请改用 W01 从 T1 起铸');
+  if (eligibleTiers.length === 0) return fail('ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01', '物品等级不足 T3 准入，请改用「附加/升阶词缀」从 T1 起铸');
 
   const specialZh = input.pool === 'defense' ? '2×渊瘴凝粹' : '1×冥河咒印';
   const costSummaryZh = `固定 ${W11_FIXED_FP_COST_V46} 潜能 + ${goldCost} 金币 + ${dustCost} 粉尘 + ${W11_FIXED_SHARD_COST_V46} 碎块 + ${specialZh}`;
-  if (item.remainingFp < W11_FIXED_FP_COST_V46) return fail('INSUFFICIENT_FP', costSummaryZh);
+  if (item.remainingFp < W11_FIXED_FP_COST_V46) {
+    return fail('INSUFFICIENT_FP', costSummaryZh, eligibleTiers, `剩余锻造潜能不足（需 10 点，当前仅剩 ${item.remainingFp} 点）`);
+  }
 
   const w = session.wallet;
-  if (w.gold < goldCost || w.arcaneDust < dustCost || w.forgeShards < W11_FIXED_SHARD_COST_V46 ||
-      (w.miasmaEssence ?? 0) < miasmaCost || (w.stygianSigil ?? 0) < sigilCost) {
-    return fail('INSUFFICIENT_WALLET', costSummaryZh);
+  const deficitDiag = diagnoseDirectForgeWalletDeficitV47(
+    { pool: input.pool, goldCost, dustCost, shardCost: W11_FIXED_SHARD_COST_V46, specialCost: input.pool === 'defense' ? miasmaCost : sigilCost },
+    { gold: w.gold, dust: w.arcaneDust, forgeShards: w.forgeShards, miasmaEssence: w.miasmaEssence ?? 0, stygianSigil: w.stygianSigil ?? 0 },
+  );
+  if (!deficitDiag.affordable) {
+    const poolZh = input.pool === 'defense' ? '咒印直铸·防御池' : '咒印直铸·专精池';
+    const srcHint = deficitDiag.deficits.some((d) => d.key === 'miasmaEssence')
+      ? '（渊瘴凝粹出自噩梦巴尔、地狱安达利尔/督瑞尔及在线高危精英）'
+      : deficitDiag.deficits.some((d) => d.key === 'stygianSigil')
+        ? '（冥河咒印出自地狱后三幕尾王、在线恐怖地带轮换与三魔神秘境）'
+        : '';
+    return fail('INSUFFICIENT_WALLET', costSummaryZh, eligibleTiers, `${poolZh}材料不足：${deficitDiag.summaryZh}${srcHint}`);
   }
 
   const guaranteedT3 = eligibleTiers.length === 1 && eligibleTiers[0].tier === 3;
