@@ -9,3 +9,4 @@ export * from './tacticsDecisionTelemetryV44.js';
 export * from './grailOneMissingTrackerV44.js';
 export * from './goalTrackerV44.js';
 export * from './threatAndDefeatTelemetryV46.js';
+export * from './terminologyAndRulesV47.js';

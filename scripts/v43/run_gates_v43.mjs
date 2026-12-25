@@ -98,6 +98,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v41/verify_v41_browser_tab_lease.mjs', args: [] },
   { script: 'scripts/v41/test_v41_jewel_relic_lifecycle.mjs', args: [] },
   { script: 'scripts/v45/verify_v45_m04_browser_release.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m01_browser_baseline.mjs', args: [] },
 ];
 
 const SHARD_TEST_MAP = Object.freeze({
@@ -130,6 +131,7 @@ function discoverDeterministicSuites() {
     ...discoverSuitesByPrefix('scripts/v44', /^test_v44_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v45', /^test_v45_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v46', /^test_v46_.*\.mjs$/),
+    ...discoverSuitesByPrefix('scripts/v47', /^test_v47_.*\.mjs$/),
   ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
@@ -168,10 +170,12 @@ function resolveFastSuites(shard) {
   const dynamicSuites = discoverDeterministicSuites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    const prefix = new RegExp(`^test_v4[3456]_${shard}_`);
+    const prefix = new RegExp(`^test_v4[34567]_${shard}_`);
     for (const s of dynamicSuites) if (prefix.test(path.basename(s))) set.add(s);
     return [...set];
   }
+  const latestV47 = dynamicSuites.filter((s) => s.startsWith('scripts/v47/')).at(-1);
+  if (latestV47) set.add(latestV47);
   const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/')).at(-1);
   if (latestV46) set.add(latestV46);
   let changed = [];

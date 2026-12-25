@@ -19,9 +19,9 @@ for (const [bank, entries] of Object.entries(banks)) {
   }
 }
 rows.sort((a, b) => a.relPath < b.relPath ? -1 : 1);
-assert.equal(rows.length, 668);
+assert.equal(rows.length, 680);
 assert.equal(manifest.totalSprites, rows.length);
-assert.equal(manifest.totalBinaryBytes, 3456512);
+assert.equal(manifest.totalBinaryBytes, 3499976);
 
 for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
   const base = join(root, dir);
@@ -39,7 +39,7 @@ for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
     hash.update(JSON.stringify([relPath, w, h, bytes, isStage])).update(image);
   }
   assert.equal(total, manifest.totalBinaryBytes);
-  // Previous 564 sprites plus 52 HD/FC pairs.
-  assert.equal(hash.digest('hex'), '90d1d0dddd595485b0bb922a3c6b1b40c9aa0d3efeaf2d193cdab2e0c1d2df61', dir);
+  // Previous 668 sprites plus V4.7 first-batch 6 HD2D/FC8 pairs (12 WebP).
+  assert.equal(hash.digest('hex'), 'd7540613be8319817d9f80c8495b5347332a9fa5bee5714762598aa96f0817e5', dir);
   console.log(`M01 ${dir}: ${rows.length} WebP, ${total} B`);
 }

@@ -1,0 +1,2943 @@
+{
+  "schemaVersion": "v4.7-m01-combat-baseline",
+  "baselineCodeVersion": "4.6.0",
+  "seeds": [
+    460301,
+    460302,
+    460303,
+    460304,
+    460305,
+    460306,
+    460307,
+    460308,
+    460309,
+    460310
+  ],
+  "plague2BL_fcr95": {
+    "default_500f": {
+      "meanDamage": 261995,
+      "meanQCount": 18,
+      "meanPCount": 30,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 88.2,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 260116,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 260165,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 264988,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 259144,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 261137,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 262108,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 260165,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 263061,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 264988,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 264081,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "default_3000f": {
+      "meanDamage": 2390892,
+      "meanQCount": 29,
+      "meanPCount": 271,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 97.03,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 2384051,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 2389771,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 2391728,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 2387938,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 2388877,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 2392846,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 2385933,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 2388809,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 2398495,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 2400474,
+          "actionCounts": {
+            "P": 271,
+            "Q": 29,
+            "T": 8,
+            "U": 8
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 97.03,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "restrictQ_3x35f_500f": {
+      "meanDamage": 298901,
+      "meanQCount": 12,
+      "meanPCount": 37,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 99.2,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 296913,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 297913,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 299925,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 295941,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 297933,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 300764,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 296961,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 299925,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 301853,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 300877,
+          "actionCounts": {
+            "P": 37,
+            "Q": 12,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 59,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "restrictQ_3x35f_3000f": {
+      "meanDamage": 2358118,
+      "meanQCount": 25,
+      "meanPCount": 275,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 99.87,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 2352385,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 2359009,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 2357071,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 2354058,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 2355127,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 2361826,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 2355076,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 2354107,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 2362886,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 2369630,
+          "actionCounts": {
+            "P": 275,
+            "Q": 25,
+            "T": 10,
+            "U": 11
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "forbidQ_500f": {
+      "meanDamage": 414952,
+      "meanQCount": 0,
+      "meanPCount": 50,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 99.2,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 413334,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 413382,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 416346,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 412362,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 414354,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 415326,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 413382,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 416346,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 418338,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 416346,
+          "actionCounts": {
+            "P": 50,
+            "Q": 0,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 60,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "forbidQ_3000f": {
+      "meanDamage": 2712655,
+      "meanQCount": 0,
+      "meanPCount": 301,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 99.87,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 2705853,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 2712898,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 2712801,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 2709837,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 2711829,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 2714842,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 2708865,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 2709886,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 2717854,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 2721887,
+          "actionCounts": {
+            "P": 301,
+            "Q": 0,
+            "T": 25,
+            "U": 25
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 99.87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "infiniteMana_default_3000f": {
+      "meanDamage": 1613047,
+      "meanQCount": 115,
+      "meanPCount": 174,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 88.5,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 1605784,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 1614454,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 1613665,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 1607821,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 1612433,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 1614660,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 1608442,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 1611367,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 1620159,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 1621688,
+          "actionCounts": {
+            "P": 174,
+            "Q": 115,
+            "T": 29,
+            "U": 29
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.5,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    }
+  },
+  "plague2BL_fcrScan_500f": {
+    "fcr_0": {
+      "meanDamage": 179047,
+      "meanQCount": 12,
+      "meanPCount": 21,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 84.4,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 178188,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 177216,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 181994,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 177216,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 178188,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 180132,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 178237,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 177216,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 181039,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 181039,
+          "actionCounts": {
+            "P": 21,
+            "Q": 12,
+            "T": 3,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 84.4,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 41,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "fcr_45": {
+      "meanDamage": 226663,
+      "meanQCount": 16,
+      "meanPCount": 24,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 88,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 225211,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 224239,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 229989,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 224239,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 226231,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 227203,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 225259,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 226212,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 229989,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 228061,
+          "actionCounts": {
+            "P": 24,
+            "Q": 16,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 49,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "fcr_95": {
+      "meanDamage": 261995,
+      "meanQCount": 18,
+      "meanPCount": 30,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 88.2,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 260116,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 260165,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 264988,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 259144,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 261137,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 262108,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 260165,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 263061,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 264988,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 264081,
+          "actionCounts": {
+            "P": 30,
+            "Q": 18,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 88.2,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 58,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "fcr_160": {
+      "meanDamage": 329801,
+      "meanQCount": 25,
+      "meanPCount": 36,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 90,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 326309,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 328461,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 331405,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 325338,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 328350,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 329225,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 329209,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 332088,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 332173,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 335452,
+          "actionCounts": {
+            "P": 36,
+            "Q": 25,
+            "T": 5,
+            "U": 5
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 90,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 64,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    }
+  },
+  "boilingBlood4BL_ias80_500f": {
+    "default": {
+      "meanDamage": 134366,
+      "meanQCount": 32,
+      "meanPCount": 26,
+      "meanMinHpPct": 38.88,
+      "meanCoveragePct": 94,
+      "worstMinBleedRemFramesOnQPay": 2,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 133239,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 133847,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 135123,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 133008,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 134074,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 134343,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 134199,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 134277,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 135577,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 135975,
+          "actionCounts": {
+            "P": 26,
+            "Q": 32,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 38.88,
+          "ailmentCoveragePct": 94,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 45,
+          "lifeLedgerSpends": 19
+        }
+      ]
+    },
+    "restrictQ_2x40f": {
+      "meanDamage": 159810,
+      "meanQCount": 24,
+      "meanPCount": 35,
+      "meanMinHpPct": 50.88,
+      "meanCoveragePct": 99.4,
+      "worstMinBleedRemFramesOnQPay": 6,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 158646,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 159741,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 159829,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 158415,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 159565,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 159802,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 159338,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 160239,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 160690,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 161837,
+          "actionCounts": {
+            "P": 35,
+            "Q": 24,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 50.88,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 6,
+          "heroAlive": true,
+          "manaLedgerSpends": 47,
+          "lifeLedgerSpends": 17
+        }
+      ]
+    },
+    "underAttackPressure_default": {
+      "meanDamage": 209783,
+      "meanQCount": 14,
+      "meanPCount": 46,
+      "meanMinHpPct": 33.98,
+      "meanCoveragePct": 96.2,
+      "worstMinBleedRemFramesOnQPay": 1,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 208974,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 209359,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 209838,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 208513,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 209205,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 210173,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 210300,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 209778,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 209862,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 211831,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.98,
+          "ailmentCoveragePct": 96.2,
+          "minBleedRemFramesOnQPay": 1,
+          "heroAlive": true,
+          "manaLedgerSpends": 57,
+          "lifeLedgerSpends": 7
+        }
+      ]
+    },
+    "underAttackPressure_restrictQ_2x40f": {
+      "meanDamage": 201560,
+      "meanQCount": 14,
+      "meanPCount": 46,
+      "meanMinHpPct": 33.27,
+      "meanCoveragePct": 99.4,
+      "worstMinBleedRemFramesOnQPay": 9,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 200944,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 201321,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 201798,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 200483,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 201175,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 201844,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 201406,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 201371,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 202287,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 202974,
+          "actionCounts": {
+            "P": 46,
+            "Q": 14,
+            "T": 4,
+            "U": 5
+          },
+          "minHpPct": 33.27,
+          "ailmentCoveragePct": 99.4,
+          "minBleedRemFramesOnQPay": 9,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 9
+        }
+      ]
+    }
+  },
+  "kernelAutoTactics_500f": {
+    "plague2BL_fcr95": {
+      "meanDamage": 251326,
+      "meanQCount": 20,
+      "meanPCount": 30,
+      "meanMinHpPct": 100,
+      "meanCoveragePct": 87,
+      "worstMinBleedRemFramesOnQPay": null,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 249451,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 249496,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 253070,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 248551,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 250396,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 251295,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 249496,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 253091,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 255745,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 252665,
+          "actionCounts": {
+            "P": 30,
+            "Q": 20,
+            "T": 5,
+            "U": 0
+          },
+          "minHpPct": 100,
+          "ailmentCoveragePct": 87,
+          "minBleedRemFramesOnQPay": null,
+          "heroAlive": true,
+          "manaLedgerSpends": 55,
+          "lifeLedgerSpends": 0
+        }
+      ]
+    },
+    "boilingBlood4BL_ias80": {
+      "meanDamage": 126298,
+      "meanQCount": 33,
+      "meanPCount": 27,
+      "meanMinHpPct": 38.71,
+      "meanCoveragePct": 94.2,
+      "worstMinBleedRemFramesOnQPay": 2,
+      "survivalCount": 10,
+      "perSeed": [
+        {
+          "seed": 460301,
+          "totalDamage": 125779,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460302,
+          "totalDamage": 125781,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460303,
+          "totalDamage": 126667,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460304,
+          "totalDamage": 125162,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460305,
+          "totalDamage": 125984,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460306,
+          "totalDamage": 126428,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460307,
+          "totalDamage": 126408,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460308,
+          "totalDamage": 125961,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460309,
+          "totalDamage": 127222,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        },
+        {
+          "seed": 460310,
+          "totalDamage": 127587,
+          "actionCounts": {
+            "P": 27,
+            "Q": 33,
+            "T": 4,
+            "U": 0
+          },
+          "minHpPct": 38.71,
+          "ailmentCoveragePct": 94.2,
+          "minBleedRemFramesOnQPay": 2,
+          "heroAlive": true,
+          "manaLedgerSpends": 44,
+          "lifeLedgerSpends": 20
+        }
+      ]
+    }
+  },
+  "d03AndD04Counterexamples": {
+    "d03ToxinExtract": {
+      "weak5fFirstImmediateDamage": 11,
+      "strong115fFirstImmediateDamage": 735,
+      "orderSensitiveBugConfirmed": true
+    },
+    "d04PersistentLossy": {
+      "v46ActualLossyDamage": 255,
+      "v47ExpectedChargeBoundedDamage": 85,
+      "overcountConfirmed": true
+    }
+  }
+}

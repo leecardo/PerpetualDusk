@@ -3,7 +3,7 @@
  * PerpetualDusk V4 & V4.1 · Anti-Mega-Code-Block & Boundary Hygiene Gate
  * Enforces docs/v4/13_TECHNICAL_ARCHITECTURE.md & docs/v4.1/00_V4_1_OVERVIEW_AND_ARCHITECTURE.md:
  *  - .ts / .tsx in V4 & V4.1 dirs: <= 600 lines AND <= 24,576 bytes (24 KB)
- *  - .mjs in scripts/v4/, scripts/v41/, scripts/v42/, scripts/v43/, scripts/v44/, scripts/v45/ & check_v4_code_hygiene.mjs: <= 500 lines
+ *  - .mjs in scripts/v4/, scripts/v41/, scripts/v42/, scripts/v43/, scripts/v44/, scripts/v45/, scripts/v46/, scripts/v47/ & check_v4_code_hygiene.mjs: <= 500 lines
  *  - Function / method body length: <= 90 lines
  *  - switch branches (case + default): <= 20
  *  - Control-flow nesting depth (if/for/while/do/switch/try/catch): <= 4
@@ -358,7 +358,7 @@ function isV41IsolatedCoreFile(absPath, rootDir) {
   );
 }
 
-const SCRIPT_DIRS = ['scripts/v4', 'scripts/v41', 'scripts/v42', 'scripts/v43', 'scripts/v44', 'scripts/v45', 'scripts/v46'];
+const SCRIPT_DIRS = ['scripts/v4', 'scripts/v41', 'scripts/v42', 'scripts/v43', 'scripts/v44', 'scripts/v45', 'scripts/v46', 'scripts/v47'];
 
 export function runV4HygieneAudit(rootDir = ROOT) {
   const targets = [

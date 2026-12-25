@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "v4.7-m01-ui-baseline",
+  "recordedAgainstCodeVersion": "4.6.0",
+  "spriteTargets": [
+    {
+      "label": "web_dist",
+      "decodedCount": 12
+    },
+    {
+      "label": "singlefile",
+      "decodedCount": 12
+    }
+  ],
+  "viewports": [
+    {
+      "viewport": "1280x800",
+      "mobile": false,
+      "flows": {
+        "scrollWidth": 1274,
+        "innerWidth": 1280,
+        "f1": {
+          "steps": 5,
+          "neededRouteDrawer": true
+        },
+        "f2": {
+          "steps": 4,
+          "status": "completable_manual_pick"
+        },
+        "f3": {
+          "steps": 3,
+          "status": "completable"
+        },
+        "f4": {
+          "steps": 5,
+          "totalW11PoolButtons": 0,
+          "duplicateW11PoolControlsConfirmed": false
+        },
+        "f5": {
+          "steps": 2,
+          "status": "completable"
+        },
+        "f6": {
+          "steps": 2,
+          "hasReturnBarAfterJump": true,
+          "escTargetTab": "battle",
+          "escReturnedToCharacter": false
+        }
+      },
+      "cardMetrics": [
+        {
+          "slotIndex": 0,
+          "collapsedNonWsChars": 278
+        },
+        {
+          "slotIndex": 1,
+          "collapsedNonWsChars": 287
+        },
+        {
+          "slotIndex": 2,
+          "collapsedNonWsChars": 367
+        },
+        {
+          "slotIndex": 3,
+          "collapsedNonWsChars": 206
+        }
+      ],
+      "ux01": {
+        "durationMs": 900,
+        "primaryRootChildListReplaces": 0,
+        "secondaryRootChildListReplaces": 0,
+        "primaryDetailsPreserved": true
+      }
+    },
+    {
+      "viewport": "360x800",
+      "mobile": true,
+      "flows": {
+        "scrollWidth": 360,
+        "innerWidth": 360,
+        "f1": {
+          "steps": 5,
+          "neededRouteDrawer": true
+        },
+        "f2": {
+          "steps": 4,
+          "status": "completable_manual_pick"
+        },
+        "f3": {
+          "steps": 4,
+          "status": "completable"
+        },
+        "f4": {
+          "steps": 5,
+          "totalW11PoolButtons": 0,
+          "duplicateW11PoolControlsConfirmed": false
+        },
+        "f5": {
+          "steps": 2,
+          "status": "completable"
+        },
+        "f6": {
+          "steps": 2,
+          "hasReturnBarAfterJump": true,
+          "escTargetTab": "battle",
+          "escReturnedToCharacter": false
+        }
+      },
+      "cardMetrics": [
+        {
+          "slotIndex": 0,
+          "collapsedNonWsChars": 278
+        },
+        {
+          "slotIndex": 1,
+          "collapsedNonWsChars": 287
+        },
+        {
+          "slotIndex": 2,
+          "collapsedNonWsChars": 367
+        },
+        {
+          "slotIndex": 3,
+          "collapsedNonWsChars": 206
+        }
+      ],
+      "ux01": {
+        "durationMs": 900,
+        "primaryRootChildListReplaces": 0,
+        "secondaryRootChildListReplaces": 0,
+        "primaryDetailsPreserved": true
+      }
+    },
+    {
+      "viewport": "390x844",
+      "mobile": true,
+      "flows": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "f1": {
+          "steps": 5,
+          "neededRouteDrawer": true
+        },
+        "f2": {
+          "steps": 4,
+          "status": "completable_manual_pick"
+        },
+        "f3": {
+          "steps": 4,
+          "status": "completable"
+        },
+        "f4": {
+          "steps": 5,
+          "totalW11PoolButtons": 0,
+          "duplicateW11PoolControlsConfirmed": false
+        },
+        "f5": {
+          "steps": 2,
+          "status": "completable"
+        },
+        "f6": {
+          "steps": 2,
+          "hasReturnBarAfterJump": true,
+          "escTargetTab": "battle",
+          "escReturnedToCharacter": false
+        }
+      },
+      "cardMetrics": [
+        {
+          "slotIndex": 0,
+          "collapsedNonWsChars": 278
+        },
+        {
+          "slotIndex": 1,
+          "collapsedNonWsChars": 287
+        },
+        {
+          "slotIndex": 2,
+          "collapsedNonWsChars": 367
+        },
+        {
+          "slotIndex": 3,
+          "collapsedNonWsChars": 206
+        }
+      ],
+      "ux01": {
+        "durationMs": 900,
+        "primaryRootChildListReplaces": 0,
+        "secondaryRootChildListReplaces": 0,
+        "primaryDetailsPreserved": true
+      }
+    }
+  ]
+}
