@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { loadBalanceCoreModule, createScenarioFixture } from '../v41/balance_sim_core.mjs';
+import { runBug05Probes } from './bug05Probes.mjs';
 
 const m = await loadBalanceCoreModule();
 const sb = m.RealStageBridge;
@@ -49,4 +50,5 @@ for (const source of ['relic', 'merc', 'hero']) {
   assert.equal(result.magicFindPct - base.magicFindPct, 17);
   assert.equal(result.equipmentTriggers.length - base.equipmentTriggers.length, Number(source === 'hero'));
 }
-console.log('M01 BUG-01..04 reproduced', { hit });
+const bug05 = runBug05Probes(m);
+console.log('M01 BUG-01..05 reproduced', { hit, bug05 });
