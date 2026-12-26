@@ -1,3 +1,4 @@
+import { bindUiShellToPorts } from '../../core-sim/ports';
 import { RealStageBridge } from '../../render-stage/stageBridge';
 import { restoreLiveRealmV42 } from '../../core-sim/v4/hostSession/realmLiveRuntimeV42';
 /**
@@ -115,6 +116,7 @@ const HOST_PRI_TO_V41_MASTERY: Readonly<Record<string, string>> = {
 let _heroSeedCounter = 1;
 let _armedArchiveWipeKind: 'domain' | 'all' | null = null;
 let _uninterruptibleMutationDepth = 0;
+let _pendingDeleteOrWipePromiseV41: Promise<unknown> = Promise.resolve();
 const _domainVaultByDomain: Partial<Record<SaveDomainV4, DomainVaultSnapshotV41>> = {};
 
 export function isV41SanctuaryMutationInFlight(): boolean {
@@ -862,7 +864,19 @@ export async function healDuplicateRosterAndEnvelopesV43(
   return true;
 }
 
-export async function deleteSingleHeroEverywhereV41(
+export function deleteSingleHeroEverywhereV41(
+  targetHostSlotId: string,
+  targetRosterIndex?: number,
+): Promise<boolean> {
+  const op = _pendingDeleteOrWipePromiseV41.then(
+    () => runDeleteSingleHeroEverywhereV41(targetHostSlotId, targetRosterIndex),
+    () => runDeleteSingleHeroEverywhereV41(targetHostSlotId, targetRosterIndex),
+  );
+  _pendingDeleteOrWipePromiseV41 = op;
+  return op;
+}
+
+async function runDeleteSingleHeroEverywhereV41(
   targetHostSlotId: string,
   targetRosterIndex?: number,
 ): Promise<boolean> {
@@ -1147,6 +1161,7 @@ function exposeGlobalV41Hooks(): void {
     g.PerpetualDuskV41.syncV41FromHostHero = syncV41SessionFromHostHero;
     g.PerpetualDuskV41.switchOrSyncActiveHostSlot = switchOrSyncActiveHostSlotToV41;
     g.PerpetualDuskV41.deleteSingleHeroEverywhere = deleteSingleHeroEverywhereV41;
+    bindUiShellToPorts({ deleteSingleHeroEverywhere: (sid: string) => deleteSingleHeroEverywhereV41(sid) });
     g.PerpetualDuskV41.healDuplicateRoster = () => healDuplicateRosterAndEnvelopesV43();
     g.PerpetualDuskV41.wipeDomainOrAllSaves = wipeDomainOrAllSavesV41;
   }
@@ -1488,6 +1503,7 @@ export function bindV41SanctuaryUiEvents(): void {
   });
 
   document.getElementById('btnV41CreateFreshHero')?.addEventListener('click', async () => {
+    await _pendingDeleteOrWipePromiseV41.catch(() => {});
     await drainActiveSessionAndWavesV43(getActiveV41LiveSession());
     const adapter = getGlobalV41Storage();
     const heroName = ((document.getElementById('inpV41HeroName') as HTMLInputElement | null)?.value || '暮火新先驱').trim() || '暮火新先驱';

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.7 · M07 Real-Chromium Release Evidence, Stage Multi-Speed Replay & Singlefile Cold-Reopen Gate
+ * PerpetualDusk V4.7fix · M07 Real-Chromium Release Evidence, Paired Independent-World Multi-Speed/Style Replay & Singlefile Cold-Reopen Gate
  * (`scripts/v47/verify_v47_m07_browser_release_evidence.mjs`)
  */
 
@@ -16,6 +16,11 @@ import {
   startVitePreviewServer,
 } from '../v41/cdp_browser_helper.mjs';
 import { reportPath } from '../v41/release_version_meta.mjs';
+import {
+  runOneIndependentReplayVariant,
+  verifyFreshStageDUiAndFlowMetrics,
+  verifyMultiWaveDrainInTab,
+} from './m07PairedWorldHelpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const EVIDENCE_DIR = path.join(ROOT, 'reports', 'v47_m07_evidence');
@@ -51,65 +56,8 @@ async function savePng(tab, filename) {
   assert.ok(fs.statSync(out).size > 4096, `Screenshot ${filename} must be non-empty PNG`);
 }
 
-async function runStageReplayInDesktopTab(tab) {
-  const replayMetrics = await tab.evalJs(`(async () => {
-    document.getElementById('btnV41CloseArchiveOverlay')?.click();
-    document.querySelector('[data-tab="battle"]')?.click();
-    const sb = window.StageBridge;
-    await sb.preloadNanoBananaAssets();
-    const sl = window.ChronicleRuntime.getActiveSlot();
-    const d1 = sl.dagNodes.find(n => n.depth === 1);
-    if (d1) window.ChronicleRuntime.advanceToDagNode(d1.nodeId, false);
-    window.Game.paused = false;
-    window.stepSingleTick();
-    const liveW = window.ChronicleRuntime.v4Session?.getLiveWorld?.();
-    for (const e of window.Game.combat.enemies) { e.hp = 12000; e.maxHp = 12000; }
-    for (const we of (liveW?.enemies || [])) { we.life = 12000; we.maxLife = 12000; }
-
-    let peakPops = 0;
-    let peakRings = 0;
-    for (const speedMult of [1, 5]) {
-      window.Game.speedMult = speedMult;
-      for (let i = 0; i < 60; i++) {
-        window.stepSingleTick();
-        if (i % 10 === 0) {
-          sb.applyThemeToDom(speedMult === 1 ? 'hd2d_diorama' : 'fc_8bit', false);
-          sb.paintBattleCanvasNow?.(0.5);
-        }
-        peakPops = Math.max(peakPops, sb.pops.length);
-        peakRings = Math.max(peakRings, sb.v47Feedback.catalysisRingsByTarget.size);
-      }
-    }
-    window.Game.speedMult = 1;
-    window.Game.combat.enemyStatusV42 = {
-      ...(window.Game.combat.enemyStatusV42 || {}),
-      pendingDeathEventsV46: [{ kind: 'fire_enchanted_burst', remainingFrames: 18, dueFrame: (window.Game.combat.tick || 0) + 18 }],
-    };
-    sb.applyThemeToDom('hd2d_diorama', false);
-    sb.paintBattleCanvasNow?.(0.5);
-    return {
-      peakPops,
-      peakRings,
-      enemyCount: window.Game.combat.enemies.length,
-      emberDrawn: sb._lastEmberRingTelemetryV46?.drawnCount || 0,
-    };
-  })()`);
-  await savePng(tab, '05_stage_hd2d_plague_catalysis_1280x800.png');
-  await tab.evalJs(`(() => {
-    const sb = window.StageBridge;
-    sb.applyThemeToDom('fc_8bit', false);
-    sb.setLowFxMode(true, false);
-    sb.paintBattleCanvasNow?.(0.5);
-  })()`);
-  await savePng(tab, '06_stage_fc8_lowfx_and_ember_1280x800.png');
-  assert.ok(replayMetrics.peakPops <= 18, `Peak pops ${replayMetrics.peakPops} exceeded cap 18`);
-  assert.ok(replayMetrics.peakRings <= Math.max(1, replayMetrics.enemyCount), 'Catalysis rings exceeded 1 per target');
-  assert.ok(replayMetrics.emberDrawn >= 1, '1.0s ember warning ring must draw on top layer');
-  return replayMetrics;
-}
-
-async function captureDesktopAndStageEvidence(webUrl) {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v47-m07-desk-'));
+async function buildSeedArchiveAndDesktopScreenshots(webUrl) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v47-m07-seed-'));
   let browser = null;
   try {
     browser = await launchChromiumCdp(profile);
@@ -122,7 +70,8 @@ async function captureDesktopAndStageEvidence(webUrl) {
     await savePng(tab, '01_campfire_21_masteries_1280x800.png');
 
     await createHeroInTab(tab, '封版疫毒师', '2B');
-    await tab.evalJs(`(async () => {
+    const seedBundleCode = await tab.evalJs(`(async () => {
+      window.Game.paused = true;
       const sl = window.ChronicleRuntime.getActiveSlot();
       sl.level = 20;
       await window.syncV41HeroProgressionFromHostSlotV4?.(sl);
@@ -131,20 +80,85 @@ async function captureDesktopAndStageEvidence(webUrl) {
       window.renderAll?.();
       for (let i = 0; i < 6; i++) document.querySelector('[data-v44-pri-slot-card="P"] button[data-alloc-amt="1"]')?.click();
       for (let i = 0; i < 4; i++) document.querySelector('[data-v44-pri-slot-card="Q"] button[data-alloc-amt="1"]')?.click();
+      await window.waitForV41SettlementDrainV4?.();
+      window.renderAll?.();
       document.querySelector('#priBranchSwitchBar [data-switch-branch="L"]')?.click();
       await window.waitForV41SettlementDrainV4?.();
+      await window.ChronicleRuntime.flushToIdb(true);
+      const expCode = await window.PerpetualDuskV41.exportBundleArchive();
+      if (typeof expCode !== 'string' || !expCode.startsWith('PD-CHRONICLE-V41-BUNDLE-')) {
+        throw new Error('exportBundleArchive failed: ' + JSON.stringify(expCode));
+      }
       document.getElementById('btnHudOpenV41Panel')?.click();
+      return expCode;
     })()`);
     await savePng(tab, '04_offline_4reasons_and_archive_1280x800.png');
-
-    const replayMetrics = await runStageReplayInDesktopTab(tab);
     assert.equal(tab.pageErrors.length, 0);
     await tab.close();
-    return replayMetrics;
+    return seedBundleCode;
   } finally {
     if (browser) await browser.close();
     removeBrowserProfile(profile);
   }
+}
+
+async function runSixIndependentPairedReplays(webUrl, seedBundleCode) {
+  const variants = [
+    { id: 'speed1_hd2d_normal', speedMult: 1, theme: 'hd2d_diorama', lowFx: false, missingSprites: false, stageOff: false },
+    { id: 'speed5_hd2d_normal', speedMult: 5, theme: 'hd2d_diorama', lowFx: false, missingSprites: false, stageOff: false },
+    { id: 'speed1_fc8_normal', speedMult: 1, theme: 'fc_8bit', lowFx: false, missingSprites: false, stageOff: false },
+    { id: 'speed1_fc8_lowfx', speedMult: 1, theme: 'fc_8bit', lowFx: true, missingSprites: false, stageOff: false },
+    { id: 'speed1_fc8_missing_sprite', speedMult: 1, theme: 'fc_8bit', lowFx: false, missingSprites: true, stageOff: false },
+    { id: 'speed1_stage_off', speedMult: 1, theme: 'hd2d_diorama', lowFx: false, missingSprites: false, stageOff: true },
+  ];
+  const runs = [];
+  let emberHd = 0;
+  let emberFc = 0;
+  let multiWaveDrain = null;
+
+  for (const v of variants) {
+    const r = await runOneIndependentReplayVariant(webUrl, READY_EXPR, seedBundleCode, v, async (tab) => {
+      if (v.id === 'speed1_hd2d_normal') {
+        emberHd = await tab.evalJs(`(() => {
+          const sb = window.StageBridge;
+          window.Game.combat.enemyStatusV42 = {
+            ...(window.Game.combat.enemyStatusV42 || {}),
+            pendingDeathEventsV46: [{ kind: 'fire_enchanted_burst', remainingFrames: 18, dueFrame: (window.Game.combat.tick || 0) + 18 }],
+          };
+          sb.paintBattleCanvasNow?.(0.5);
+          return sb._lastEmberRingTelemetryV46?.drawnCount || 0;
+        })()`);
+        await savePng(tab, '05_stage_hd2d_plague_catalysis_1280x800.png');
+        multiWaveDrain = await verifyMultiWaveDrainInTab(tab);
+      } else if (v.id === 'speed1_fc8_lowfx') {
+        emberFc = await tab.evalJs(`(() => {
+          const sb = window.StageBridge;
+          window.Game.combat.enemyStatusV42 = {
+            ...(window.Game.combat.enemyStatusV42 || {}),
+            pendingDeathEventsV46: [{ kind: 'fire_enchanted_burst', remainingFrames: 18, dueFrame: (window.Game.combat.tick || 0) + 18 }],
+          };
+          sb.paintBattleCanvasNow?.(0.5);
+          return sb._lastEmberRingTelemetryV46?.drawnCount || 0;
+        })()`);
+        await savePng(tab, '06_stage_fc8_lowfx_and_ember_1280x800.png');
+      }
+    });
+    assert.ok(r.peakPops <= 18, `${v.id} peakPops ${r.peakPops} exceeded cap 18`);
+    assert.ok(r.peakRings <= Math.max(1, r.enemyCount), `${v.id} catalysis rings exceeded 1 per target`);
+    runs.push(r);
+  }
+
+  const baselineDigest = runs[0].digest;
+  for (const r of runs.slice(1)) {
+    assert.deepEqual(r.digest, baselineDigest, `Simulation/RNG divergence between ${runs[0].id} and ${r.id}`);
+  }
+  const missRun = runs.find((r) => r.id === 'speed1_fc8_missing_sprite');
+  assert.ok(missRun.fallbackDrawsDelta > 0, 'Missing-sprite paired run must execute procedural canvas fallback');
+  assert.ok(emberHd >= 1 && emberFc >= 1, `1.0s ember warning must render in HD2D (${emberHd}) & FC8 Low-FX (${emberFc})`);
+  assert.ok(multiWaveDrain && multiWaveDrain.staleRings === 0 && multiWaveDrain.staleMiasma === 0 && multiWaveDrain.peakPops <= 18,
+    `Multi-wave drain retained stale target overlays: ${JSON.stringify(multiWaveDrain)}`);
+
+  return { pairedVariants: runs, emberHd, emberFc, multiWaveDrain };
 }
 
 async function captureNarrowMobileEvidence(webUrl) {
@@ -232,9 +246,9 @@ async function verifySinglefileCreateSaveAndColdReopen(singlefileUrl) {
       await sb.preloadNanoBananaAssets();
       const s = window.PerpetualDuskV41.session.getSession();
       const spritesOk = ['vfx_plague_seed', 'vfx_plague_mist', 'vfx_plague_catalysis', 'vfx_bleed_rend'].every(
-        k => sb.imgCache.hd2d_vfx[k]?.img?.naturalWidth > 0 && sb.imgCache.fc8_vfx[k]?.img?.naturalWidth > 0
+        (k) => sb.imgCache.hd2d_vfx[k]?.img?.naturalWidth > 0 && sb.imgCache.fc8_vfx[k]?.img?.naturalWidth > 0,
       ) && ['status_plague_stack', 'status_bleed_stack'].every(
-        k => sb.imgCache.hd2d_icons[k]?.naturalWidth > 0 && sb.imgCache.fc8_icons[k]?.naturalWidth > 0
+        (k) => sb.imgCache.hd2d_icons[k]?.naturalWidth > 0 && sb.imgCache.fc8_icons[k]?.naturalWidth > 0,
       );
       return { heroName: s.heroMeta.heroName, rev: s.rev, gold: s.wallet.gold, spritesOk };
     })()`);
@@ -254,6 +268,7 @@ async function verifySinglefileCreateSaveAndColdReopen(singlefileUrl) {
 async function main() {
   const singlefilePath = path.join(ROOT, 'dist-singlefile', 'index.html');
   assert.ok(fs.existsSync(singlefilePath), 'dist-singlefile/index.html must exist before M07 browser gate');
+  const stageDMetrics = verifyFreshStageDUiAndFlowMetrics(ROOT);
   const externalOrigin = process.env.STATIC_DIST_ORIGIN || '';
   let previewWeb = null;
   let webUrl = externalOrigin ? `${externalOrigin}/` : '';
@@ -263,17 +278,23 @@ async function main() {
     webUrl = previewWeb.url;
   }
   try {
-    const replayMetrics = await captureDesktopAndStageEvidence(webUrl);
+    const seedBundleCode = await buildSeedArchiveAndDesktopScreenshots(webUrl);
+    const replayMetrics = await runSixIndependentPairedReplays(webUrl, seedBundleCode);
     await captureNarrowMobileEvidence(webUrl);
     const singlefileCold = await verifySinglefileCreateSaveAndColdReopen(pathToFileURL(singlefilePath).href);
     const outJson = reportPath('V47_STAGE_REPLAY_TELEMETRY.json', ROOT);
     fs.writeFileSync(outJson, JSON.stringify({
       generatedAt: new Date().toISOString(),
       evidenceScreenshots: fs.readdirSync(EVIDENCE_DIR).sort(),
+      stageDMetricsSummary: {
+        measured5CCollapsedChars: stageDMetrics.card.measured5CCollapsedChars,
+        cardReductionPct: stageDMetrics.card.reductionPct,
+        flowMeasurements: stageDMetrics.flow.measurements,
+      },
       replayMetrics,
       singlefileCold,
     }, null, 2) + '\n', 'utf8');
-    console.log('[V4.7 M07 Browser Release Evidence GREEN] 6 screenshots, 1x/5x stage replay & dist-singlefile cold-reopen verified.');
+    console.log('[V4.7 M07 Browser Release Evidence GREEN] 6 screenshots, 6-variant independent paired replay, multi-wave drain, fresh M03/M05 metrics & dist-singlefile cold-reopen verified.');
   } finally {
     if (previewWeb) await previewWeb.close();
   }

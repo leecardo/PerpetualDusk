@@ -177,6 +177,8 @@ export interface AltarUiContextSnapshotV44 {
   readonly targetSockets: number;
   readonly activeRunewordId: string;
   readonly defeatGemElement: ElementV4 | null;
+  readonly workshopScrollTop?: number;
+  readonly recipeScrollTop?: number;
 }
 
 export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
@@ -193,6 +195,8 @@ export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
     targetSockets: _wsTargetSockets,
     activeRunewordId: _wsActiveRunewordId,
     defeatGemElement: _wsDefeatGemElement,
+    workshopScrollTop: Number(typeof document !== 'undefined' ? document.getElementById('view-workshop')?.scrollTop || 0 : 0),
+    recipeScrollTop: Number(typeof document !== 'undefined' ? document.getElementById('v41WsRecipeCatalogBox')?.scrollTop || 0 : 0),
   };
 }
 
@@ -232,6 +236,10 @@ export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void
       }
       resetAllWorkshopRiskConfirmationsDom();
       renderV41QuotePreviewDom(v41);
+      const wsRoot = document.getElementById('view-workshop');
+      if (wsRoot && (snap.workshopScrollTop ?? 0) > 0) wsRoot.scrollTop = snap.workshopScrollTop!;
+      const recBox = document.getElementById('v41WsRecipeCatalogBox');
+      if (recBox && (snap.recipeScrollTop ?? 0) > 0) recBox.scrollTop = snap.recipeScrollTop!;
       if (!itemStillExists && snap.targetItemUid) {
         const banner = document.getElementById('v41WsCommitResultBanner');
         if (banner) {

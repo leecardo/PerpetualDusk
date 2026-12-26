@@ -375,6 +375,9 @@ async function executeReleasePipeline(opts, workers) {
     for (const b of BROWSER_SUITES) skippedRequiresHostChromium.push(b.script);
     console.log(`[Stage D] --no-browser active: recorded ${skippedRequiresHostChromium.length} suite(s) in skippedRequiresHostChromium (l4ReleaseReady=false).`);
   } else {
+    for (const staleMetric of ['V47_CARD_METRICS.json', 'V47_FLOW_METRICS.json']) {
+      fs.rmSync(reportPath(staleMetric, ROOT), { force: true });
+    }
     console.log('[Stage D] Starting shared read-only static dist/ server & serial Chromium suites...');
     const srv = await startSharedReadOnlyDistServer(path.join(ROOT, 'dist'));
     try {
@@ -408,7 +411,7 @@ async function executeReleasePipeline(opts, workers) {
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
   const auditFiles = opts.writeReports
-    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.6/V46_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.7/V47_RELEASE_AUDIT.json')]
+    ? [reportPath('RELEASE_AUDIT.json', ROOT), path.join(ROOT, 'docs/v4.7/V47_RELEASE_AUDIT.json')]
     : [reportPath('RELEASE_AUDIT.json', ROOT), reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
   for (const outFile of auditFiles) {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });

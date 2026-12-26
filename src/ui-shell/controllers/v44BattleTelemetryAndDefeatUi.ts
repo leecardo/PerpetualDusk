@@ -369,7 +369,10 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
   let v47ReasonBanner = '';
   if (liveWorld) {
     const pls = evaluateSkillPoolsV4(liveWorld.build, liveWorld.hero.softSkills);
-    const posture = resolveActiveWorldPostureV47(liveWorld);
+    const slPosture = String(ChronicleRuntime.getActiveSlot?.()?.gambitPreset || (Game as any)?.gambitPreset || '');
+    const posture = (slPosture === 'speed' || slPosture === 'balanced' || slPosture === 'survival')
+      ? slPosture
+      : resolveActiveWorldPostureV47(liveWorld);
     if (liveWorld.build.primaryMasteryId === '2B' && pls.activeBranch === 'L') {
       const st = evaluate2BLTacticalStateV47(liveWorld, pls, posture);
       const remaining = formatFramesToPlayerSecondsV47(V47_TRIAL_CANDIDATES.plague2BL.minPredictedRemainingFrames);

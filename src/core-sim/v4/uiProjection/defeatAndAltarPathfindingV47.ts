@@ -1,7 +1,7 @@
 /**
- * PerpetualDusk V4.7 · M05 Defeat Primary Remediation Ranking & Altar W11 Material Pathfinding
+ * PerpetualDusk V4.7fix · M05/FIX-16 Defeat Net-Benefit Primary Remediation & Per-Waypoint Material Pathfinding
  * (`src/core-sim/v4/uiProjection/defeatAndAltarPathfindingV47.ts`)
- * Pure zero-DOM evaluators reusing existing V44/V46 itemization & quote pipelines (`ROADMAP.md` §3.5).
+ * Pure zero-DOM evaluators reusing V44/V46 itemization, wear fixed-point & W11 quote pipelines.
  */
 
 import {
@@ -12,30 +12,36 @@ import {
   type HeroEquipSlotV41,
 } from '../contracts/index.js';
 import { formatEquipmentDisplayNameV41 } from '../hostSession/v41SingleSourceBridgeV4.js';
-import type { AffixFamilyDefinitionV41 } from '../itemization/affixesLocalAndCoreV41.js';
 import { getAffixFamilyByIdV41 } from '../itemization/affixesMasteryAndConvV41.js';
-import { areAffixFamiliesMutexConflictingV46 } from '../itemization/affixesThreatAndTriMasteryV46.js';
 import { FORMAL_CATALOG_V41 } from '../itemization/basesArmorJewelryV41.js';
 import {
   computeEffectiveResistForDifficultyV44,
   evaluateDefeatGemRemediationPlanV44,
   evaluateDefeatResistanceCandidatesV44,
+  getDifficultyResistPenaltyV44,
   type DefeatGemSocketOptionV44,
   type DefeatResistCandidateV44,
+  type DifficultyResistStatusV44,
 } from '../itemization/defeatPrepEvaluationV44.js';
+import { simulateEquipmentSwapV41 } from '../itemization/equipmentEvaluationV41.js';
 import { canClassEquipBaseInHeroSlotV43 } from '../itemization/handOccupancyRulesV43.js';
 import type { V41SessionState } from '../itemization/intentPlannerV41.js';
-import type { CompiledLoadoutSnapshotV41 } from '../itemization/loadoutAggregatorV41.js';
+import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from '../itemization/loadoutAggregatorV41.js';
 import type { ItemCatalogLookupV41 } from '../itemization/m0FixturesV41.js';
-import { computeItemEffectiveReqsAndPermV41 } from '../itemization/wearFixedPointV41.js';
+import { validateLoadoutHardConstraintsV41 } from '../itemization/wearFixedPointV41.js';
 import {
   listCompatibleW11PoolAffixesV46,
   quoteW11DirectForgeV46,
-  type W11DirectForgeQuoteV46,
-  type W11ForgePoolKindV46,
 } from '../itemization/workshopDirectForgeW11V46.js';
-import { diagnoseDirectForgeWalletDeficitV47 } from './terminologyAndRulesV47.js';
 import type { DefeatDotDiagnosticsV46 } from './threatAndDefeatTelemetryV46.js';
+
+export {
+  evaluateW11MaterialPathfindingV47,
+  findConflictingAffixOnItemV47,
+  type W11MaterialDeficitDetailV47,
+  type W11MaterialSourceLineV47,
+  type W11PathfindingDiagnosisV47,
+} from './w11MaterialPathfindingV47.js';
 
 const ELEM_LABELS_ZH_V47: Readonly<Record<ElementV4, string>> = Object.freeze({
   phys: '物理',
@@ -69,56 +75,108 @@ export interface PrimaryDefeatRemediationPlanV47 {
   readonly fallbackSourcesZh: string;
 }
 
-function selectGapRelevantW11DefenseAffixesV47(
-  dominantElement: ElementV4,
-  dotDiag?: DefeatDotDiagnosticsV46 | null,
-): readonly string[] {
+function selectNetPositiveW11DefenseAffixesV47(params: {
+  readonly dominantElement: ElementV4;
+  readonly dotDiag?: DefeatDotDiagnosticsV46 | null;
+  readonly dominantElemOvercapPct: number;
+  readonly totalElemOvercapPct: number;
+  readonly capPct: number;
+}): readonly string[] {
+  const { dominantElement, dotDiag, dominantElemOvercapPct, totalElemOvercapPct, capPct } = params;
+  const canUnlockMaxElemCap =
+    (dominantElement === 'fire' || dominantElement === 'cold' || dominantElement === 'light')
+    && dominantElemOvercapPct > 0
+    && capPct < 90;
+  const canUseOvercapRegen = totalElemOvercapPct > 0;
   const dotShare = dotDiag?.dotSharePct ?? 0;
   const topDot = dotDiag?.dotRows?.[0]?.kind ?? null;
+
+  let ordered: string[];
   if (topDot === 'frostbite' || dominantElement === 'cold') {
-    return ['v46_aff_frostbite_ward', 'v46_aff_dot_mitigation', 'v46_aff_max_elem_ward', 'v46_aff_overcap_regen'];
+    ordered = ['v46_aff_max_elem_ward', 'v46_aff_frostbite_ward', 'v46_aff_dot_mitigation', 'v46_aff_overcap_regen'];
+  } else if (topDot === 'poison' || topDot === 'bleed' || dominantElement === 'poison') {
+    ordered = ['v46_aff_bleed_poison_short', 'v46_aff_dot_mitigation', 'v46_aff_overcap_regen'];
+  } else if (dotShare >= 15 || topDot === 'burn') {
+    ordered = ['v46_aff_max_elem_ward', 'v46_aff_dot_mitigation', 'v46_aff_overcap_regen', 'v46_aff_bleed_poison_short'];
+  } else if (dominantElement === 'fire' || dominantElement === 'light') {
+    ordered = ['v46_aff_max_elem_ward', 'v46_aff_dot_mitigation', 'v46_aff_curse_resist', 'v46_aff_overcap_regen'];
+  } else {
+    ordered = ['v46_aff_dot_mitigation', 'v46_aff_curse_resist', 'v46_aff_overcap_regen', 'v46_aff_bleed_poison_short'];
   }
-  if (topDot === 'poison' || topDot === 'bleed' || dominantElement === 'poison') {
-    return ['v46_aff_bleed_poison_short', 'v46_aff_dot_mitigation', 'v46_aff_max_elem_ward', 'v46_aff_overcap_regen'];
-  }
-  if (dotShare >= 15 || topDot === 'burn') {
-    return ['v46_aff_dot_mitigation', 'v46_aff_max_elem_ward', 'v46_aff_overcap_regen', 'v46_aff_bleed_poison_short'];
-  }
-  if (dominantElement === 'fire' || dominantElement === 'light') {
-    return ['v46_aff_max_elem_ward', 'v46_aff_overcap_regen', 'v46_aff_dot_mitigation', 'v46_aff_curse_resist'];
-  }
-  return ['v46_aff_overcap_regen', 'v46_aff_dot_mitigation', 'v46_aff_curse_resist', 'v46_aff_max_elem_ward'];
+  return ordered.filter((id) => {
+    if (id === 'v46_aff_max_elem_ward') return canUnlockMaxElemCap;
+    if (id === 'v46_aff_overcap_regen') return canUseOvercapRegen;
+    return true;
+  });
 }
 
-function findExecutableDefenseDirectForgeV47(
-  session: V41SessionState,
-  dominantElement: ElementV4,
-  dotDiag: DefeatDotDiagnosticsV46 | null | undefined,
-  catalog: ItemCatalogLookupV41,
-): PrimaryDefeatRemediationPlanV47['executableDirectForge'] {
-  const preferredAffixes = selectGapRelevantW11DefenseAffixesV47(dominantElement, dotDiag);
+function isInventoryItemWearableWithoutMitigationLossV47(params: {
+  readonly session: V41SessionState;
+  readonly beforeSnap: CompiledLoadoutSnapshotV41;
+  readonly beforeStatus: DifficultyResistStatusV44;
+  readonly item: EquipmentInstanceV41;
+  readonly element: ElementV4;
+  readonly catalog: ItemCatalogLookupV41;
+}): boolean {
+  const { session, beforeSnap, beforeStatus, item, element, catalog } = params;
+  const base = catalog.getBaseById(item.baseId);
+  if (!base) return false;
+  for (const slot of base.allowedHeroSlots) {
+    if (!canClassEquipBaseInHeroSlotV43(base, slot, session.build)) continue;
+    const { nextEquipped } = simulateEquipmentSwapV41(session.equippedBySlot, item, slot, catalog, session.build);
+    const hardErrs = validateLoadoutHardConstraintsV41({
+      heroLevel: session.build.level,
+      equippedBySlot: nextEquipped,
+      mercEquippedBySlot: session.mercEquippedBySlot,
+      relicSatchel: session.relicSatchel,
+      catalog,
+      primaryClassId: session.build.primaryClassId,
+      allowUnarmedShield: session.build.primaryMasteryId === '5B',
+      allowDualCrossbows: session.build.primaryMasteryId === '7A',
+    });
+    if (hardErrs.length > 0) continue;
+    const afterSnap = compileLoadoutToBattleWorldV4({ ...session, equippedBySlot: nextEquipped, catalog });
+    const active = afterSnap.heroWear.bySlot[slot]?.status === 'active'
+      && !afterSnap.heroWear.disabledSlots.some((s) => s !== slot && !beforeSnap.heroWear.disabledSlots.includes(s));
+    if (!active) continue;
+    const afterStatus = computeEffectiveResistForDifficultyV44(afterSnap, session.difficulty, element);
+    if (afterStatus.effectivePct >= beforeStatus.effectivePct) return true;
+  }
+  return false;
+}
+
+function findExecutableDefenseDirectForgeV47(params: {
+  readonly session: V41SessionState;
+  readonly beforeSnap: CompiledLoadoutSnapshotV41;
+  readonly beforeStatus: DifficultyResistStatusV44;
+  readonly dominantElement: ElementV4;
+  readonly dotDiag: DefeatDotDiagnosticsV46 | null | undefined;
+  readonly dominantElemOvercapPct: number;
+  readonly totalElemOvercapPct: number;
+  readonly catalog: ItemCatalogLookupV41;
+}): PrimaryDefeatRemediationPlanV47['executableDirectForge'] {
+  const { session, beforeSnap, beforeStatus, dominantElement, dotDiag, dominantElemOvercapPct, totalElemOvercapPct, catalog } = params;
+  const preferredAffixes = selectNetPositiveW11DefenseAffixesV47({
+    dominantElement, dotDiag, dominantElemOvercapPct, totalElemOvercapPct, capPct: beforeStatus.capPct,
+  });
+  if (preferredAffixes.length === 0) return null;
+
   const candidates: EquipmentInstanceV41[] = [];
   for (const s of HERO_EQUIP_SLOTS_V41) {
     const eq = session.equippedBySlot[s];
-    if (eq) candidates.push(eq);
+    if (eq && beforeSnap.heroWear.bySlot[s]?.status === 'active') candidates.push(eq);
   }
   for (const it of session.inventory) {
-    const base = catalog.getBaseById(it.baseId);
-    const reqs = computeItemEffectiveReqsAndPermV41(it, catalog);
-    const wearableByClass = Boolean(
-      base &&
-      reqs.effectiveReqLevel <= session.build.level &&
-      base.allowedHeroSlots.some((s) => canClassEquipBaseInHeroSlotV43(base, s, session.build)),
-    );
-    if (wearableByClass) candidates.push(it);
+    if (isInventoryItemWearableWithoutMitigationLossV47({ session, beforeSnap, beforeStatus, item: it, element: dominantElement, catalog })) {
+      candidates.push(it);
+    }
   }
 
-  for (const it of candidates) {
-    const base = catalog.getBaseById(it.baseId);
-    if (!base) continue;
-    const compat = listCompatibleW11PoolAffixesV46(base.category, 'defense');
-    for (const affId of preferredAffixes) {
-      if (!compat.includes(affId)) continue;
+  for (const affId of preferredAffixes) {
+    for (const it of candidates) {
+      const base = catalog.getBaseById(it.baseId);
+      if (!base) continue;
+      if (!listCompatibleW11PoolAffixesV46(base.category, 'defense').includes(affId)) continue;
       const q = quoteW11DirectForgeV46(session, { itemUid: it.itemUid, pool: 'defense', affixId: affId }, catalog);
       if (q.ok) {
         const fam = getAffixFamilyByIdV41(affId);
@@ -193,10 +251,6 @@ function buildRankedPrimaryPlanV47(params: {
   };
 }
 
-/**
- * Ranks executable defeat remediation options strictly per `ROADMAP.md` §3.5:
- * (1) zero-cost valid gear swap > (2) owned gem socket > (3) quote-passing W11 defense direct forge.
- */
 export function evaluatePrimaryDefeatRemediationV47(params: {
   readonly session: V41SessionState;
   readonly beforeSnap: CompiledLoadoutSnapshotV41;
@@ -208,13 +262,20 @@ export function evaluatePrimaryDefeatRemediationV47(params: {
   const el = params.dominantElement;
   const elZh = ELEM_LABELS_ZH_V47[el];
   const status = computeEffectiveResistForDifficultyV44(params.beforeSnap, params.session.difficulty, el);
+  const pen = getDifficultyResistPenaltyV44(params.session.difficulty);
+  const dominantElemOvercapPct = el === 'phys' ? 0 : Math.max(0, status.uncappedPct - pen - status.capPct);
+  const totalElemOvercapPct = [1, 2, 3, 4].reduce(
+    (sum, idx) => sum + Math.max(0, Math.round(params.beforeSnap.uncappedResistances[idx]) - pen - Math.round(params.beforeSnap.maxResCaps[idx])),
+    0,
+  );
   const hasMitigationGap = status.deficitPct > 0;
+  const canImproveOvercapMitigation = dominantElemOvercapPct > 0 && status.capPct < 90;
   const hasDotGap = (params.dotDiagnosticsV46?.dotWindowDamage ?? 0) > 0 || (params.dotDiagnosticsV46?.deathBurstDamage ?? 0) > 0;
 
   const swapPlan = evaluateDefeatResistanceCandidatesV44({
     session: params.session, beforeSnap: params.beforeSnap, element: el, catalog,
   });
-  const executableSwap = hasMitigationGap
+  const executableSwap = (hasMitigationGap || canImproveOvercapMitigation)
     ? (swapPlan.candidates.find((c) => c.wearable && (el === 'phys' ? (c.effectiveResistGainPct > 0 || c.survivalGainPct > 1) : c.effectiveResistGainPct > 0)) ?? null)
     : null;
 
@@ -226,211 +287,24 @@ export function evaluatePrimaryDefeatRemediationV47(params: {
     ? bestGem
     : null;
 
-  const executableDirectForge = (hasMitigationGap || hasDotGap)
-    ? findExecutableDefenseDirectForgeV47(params.session, el, params.dotDiagnosticsV46, catalog)
+  const executableDirectForge = (hasMitigationGap || canImproveOvercapMitigation || hasDotGap)
+    ? findExecutableDefenseDirectForgeV47({
+        session: params.session, beforeSnap: params.beforeSnap, beforeStatus: status,
+        dominantElement: el, dotDiag: params.dotDiagnosticsV46,
+        dominantElemOvercapPct, totalElemOvercapPct, catalog,
+      })
     : null;
 
   const gapText = el === 'phys'
     ? `当前物理减伤 ${status.effectivePct}%/${status.capPct}%（差 ${status.deficitPct}%）`
-    : `当前有效${elZh}抗 ${status.effectivePct}%/${status.capPct}%（缺口 ${status.deficitPct}%）`;
+    : status.deficitPct > 0
+      ? `当前有效${elZh}抗 ${status.effectivePct}%/${status.capPct}%（缺口 ${status.deficitPct}%）`
+      : `当前有效${elZh}抗已达上限 ${status.effectivePct}%/${status.capPct}%（溢出 +${dominantElemOvercapPct}%）`;
   const fallbackSourcesZh =
-    `暂无立即可执行的换装、镶嵌或直铸方案；可前往当前已解锁古路点刷取带${elZh}抗防具与${gemPlan.recommendedGemLabelZh}，或在噩梦世界之石大殿/地狱地下墓穴与塔拉夏古墓获取渊瘴凝粹。`;
+    `暂无立即可执行的换装、镶嵌或直铸方案；可前往当前已解锁章节刷取带${elZh}抗防具与${gemPlan.recommendedGemLabelZh}，或在噩梦世界之石大殿·巴尔 / 地狱第1~2幕首领古路点获取渊瘴凝粹。`;
   const dotGapNote = hasDotGap && params.dotDiagnosticsV46?.dotGapDiagnosisZh ? ` · ${params.dotDiagnosticsV46.dotGapDiagnosisZh}` : '';
 
   return buildRankedPrimaryPlanV47({
     el, elZh, gapText, fallbackSourcesZh, dotGapNote, executableSwap, executableGem, executableDirectForge, catalog,
   });
-}
-
-export function findConflictingAffixOnItemV47(
-  item: EquipmentInstanceV41,
-  targetFam: AffixFamilyDefinitionV41 | undefined,
-): AffixFamilyDefinitionV41 | null {
-  if (!targetFam) return null;
-  for (const rolled of item.affixes) {
-    const exFam = getAffixFamilyByIdV41(rolled.affixId);
-    if (exFam && areAffixFamiliesMutexConflictingV46(exFam, targetFam)) return exFam;
-  }
-  return null;
-}
-
-export interface W11MaterialSourceLineV47 {
-  readonly sourceId: string;
-  readonly titleZh: string;
-  readonly difficultyZh: string;
-  readonly onlineRuleZh: string;
-  readonly unlockedNow: boolean;
-  readonly prerequisiteGoalZh: string | null;
-}
-
-export interface W11MaterialDeficitDetailV47 {
-  readonly key: 'miasmaEssence' | 'stygianSigil' | 'forgeShards' | 'dust' | 'gold';
-  readonly labelZh: string;
-  readonly have: number;
-  readonly need: number;
-  readonly missing: number;
-  readonly minDifficultyZh: string;
-  readonly onlineRestrictionZh: string;
-  readonly sources: readonly W11MaterialSourceLineV47[];
-}
-
-export interface W11PathfindingDiagnosisV47 {
-  readonly kind: 'ready' | 'redirect_w01' | 'mutex_conflict' | 'other_item_block' | 'material_deficit';
-  readonly headlineZh: string;
-  readonly guidanceZh: string;
-  readonly conflictingAffixLabelZh: string | null;
-  readonly suggestSwitchToW01: boolean;
-  readonly deficits: readonly W11MaterialDeficitDetailV47[];
-}
-
-function buildSourcesForMaterialKeyV47(
-  key: W11MaterialDeficitDetailV47['key'],
-  unlockedDiffs: ReadonlySet<string>,
-  unlockedActsByDiff: Readonly<Record<string, readonly number[]>>,
-): { minDifficultyZh: string; onlineRestrictionZh: string; sources: readonly W11MaterialSourceLineV47[] } {
-  const hasAct = (diff: string, act: number): boolean =>
-    unlockedDiffs.has(diff) && (unlockedActsByDiff[diff]?.includes(act) ?? (diff === 'normal' && act === 1));
-
-  if (key === 'miasmaEssence') {
-    return {
-      minDifficultyZh: '噩梦第 5 幕起 / 地狱全幕',
-      onlineRestrictionZh: '古路点幕尾首领在线/离线均可掉落；远征幕尾首领与地狱高危持续伤/元素附魔精英额外掉落仅限在线征战',
-      sources: [
-        {
-          sourceId: 'nm_a5_baal',
-          titleZh: '噩梦 · 第5幕 世界之石大殿（巴尔，必掉 1 枚）',
-          difficultyZh: '噩梦',
-          onlineRuleZh: '古路点在线/离线均产出；远征尾王仅在线',
-          unlockedNow: hasAct('nightmare', 5),
-          prerequisiteGoalZh: hasAct('nightmare', 5) ? null : '前置目标：通关普通难度并推进至噩梦第 5 幕解锁世界之石大殿古路点',
-        },
-        {
-          sourceId: 'hell_a1_a2_boss',
-          titleZh: '地狱 · 第1幕 地下墓穴安达利尔 / 第2幕 塔拉夏古墓督瑞尔（掉 1~2 枚）',
-          difficultyZh: '地狱',
-          onlineRuleZh: '古路点在线/离线均产出；在线地狱高危精英另有 6%~12% 额外掉落',
-          unlockedNow: hasAct('hell', 1),
-          prerequisiteGoalZh: hasAct('hell', 1) ? null : '前置目标：击败噩梦巴尔解锁地狱难度第 1 幕古路点',
-        },
-      ],
-    };
-  }
-  if (key === 'stygianSigil') {
-    return {
-      minDifficultyZh: '地狱第 3 幕起 / 终局三魔神秘境',
-      onlineRestrictionZh: '古路点首领与终局秘境均产出；远征尾王与地狱恐怖地带轮换路点（3% 额外掉落）仅限在线征战',
-      sources: [
-        {
-          sourceId: 'hell_a3_a5_boss',
-          titleZh: '地狱 · 第3~5幕 憎恨囚牢墨菲斯托 / 混沌避难所迪亚波罗 / 世界之石巴尔（25% 掉率）',
-          difficultyZh: '地狱',
-          onlineRuleZh: '古路点在线/离线均产出；在线地狱恐怖地带轮换路点额外 3% 产出',
-          unlockedNow: hasAct('hell', 3),
-          prerequisiteGoalZh: hasAct('hell', 3) ? null : '前置目标：解锁地狱难度并推进至地狱第 3 幕憎恨囚牢古路点',
-        },
-        {
-          sourceId: 'hell_pandemonium_realm',
-          titleZh: '地狱 · 终局三魔神混沌崔斯特瑞姆秘境（通关奖励）',
-          difficultyZh: '地狱',
-          onlineRuleZh: '需集齐三钥与三魔神器官开启秘境（仅在线）',
-          unlockedNow: hasAct('hell', 5),
-          prerequisiteGoalZh: hasAct('hell', 5) ? null : '前置目标：通关地狱第 5 幕解锁终局混沌秘境入口',
-        },
-      ],
-    };
-  }
-  return {
-    minDifficultyZh: '普通难度起',
-    onlineRestrictionZh: '在线征战、离线巡航与行囊分解过渡装备均可获取',
-    sources: [
-      {
-        sourceId: 'any_unlocked_wp_or_salvage',
-        titleZh: '当前已解锁古路点刷宝与行囊批量拆解未锁定过渡装备',
-        difficultyZh: '当前难度',
-        onlineRuleZh: '在线与离线均稳定产出金币、奥术粉尘与铁匠碎块',
-        unlockedNow: true,
-        prerequisiteGoalZh: null,
-      },
-    ],
-  };
-}
-
-/**
- * Classifies W11 direct forge blockers into material pathfinding vs non-material guidance (`ROADMAP.md` §3.5).
- * Non-material blocks (low ilvl, existing affix, mutex conflict, full slots, low FP) NEVER misdirect players to farm materials.
- */
-export function evaluateW11MaterialPathfindingV47(params: {
-  readonly session: V41SessionState;
-  readonly item: EquipmentInstanceV41 | null;
-  readonly pool: W11ForgePoolKindV46;
-  readonly affixId: string;
-  readonly quote: W11DirectForgeQuoteV46;
-  readonly hostUnlockedDifficulties?: readonly string[];
-  readonly hostUnlockedActsByDiff?: Readonly<Record<string, readonly number[]>>;
-}): W11PathfindingDiagnosisV47 {
-  const { session, item, pool, affixId, quote } = params;
-  if (quote.ok) {
-    return {
-      kind: 'ready', headlineZh: '材料与词位核验通过，可直接执行咒印直铸',
-      guidanceZh: quote.costSummaryZh, conflictingAffixLabelZh: null, suggestSwitchToW01: false, deficits: [],
-    };
-  }
-
-  const targetFam = getAffixFamilyByIdV41(affixId);
-  if (quote.errorCode === 'ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01' || quote.errorCode === 'AFFIX_ALREADY_PRESENT_USE_W01') {
-    const isLowIlvl = quote.errorCode === 'ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01';
-    const minT3Ilvl = targetFam ? targetFam.tierReqLevels[2] : 30;
-    return {
-      kind: 'redirect_w01',
-      headlineZh: isLowIlvl
-        ? `物品等级不足 T3 准入（当前 ilvl ${item?.itemLevel ?? 0} / 需 ilvl ${minT3Ilvl}），无需去刷直铸材料`
-        : `该装备已拥有「${targetFam?.label ?? affixId}」，咒印直铸只填空位不升旧词`,
-      guidanceZh: isLowIlvl
-        ? '请改用「附加/升阶词缀」从 T1 起逐步锻造，或更换更高物品等级的装备底材。'
-        : '请改用「附加/升阶词缀」对该已有词缀继续升阶。',
-      conflictingAffixLabelZh: null, suggestSwitchToW01: true, deficits: [],
-    };
-  }
-
-  if (quote.errorCode === 'AFFIX_MUTEX_CONFLICT') {
-    const conflict = item ? findConflictingAffixOnItemV47(item, targetFam) : null;
-    const conflictLbl = conflict?.label ?? '同互斥组现有词缀';
-    return {
-      kind: 'mutex_conflict',
-      headlineZh: `词缀互斥：与该装备现有词缀「${conflictLbl}」冲突`,
-      guidanceZh: `同一件装备不能同时共存「${conflictLbl}」与「${targetFam?.label ?? affixId}」；请更换其他不冲突的直铸词缀或目标装备，无需刷取直铸材料。`,
-      conflictingAffixLabelZh: conflictLbl, suggestSwitchToW01: false, deficits: [],
-    };
-  }
-
-  if (quote.errorCode !== 'INSUFFICIENT_WALLET') {
-    return {
-      kind: 'other_item_block',
-      headlineZh: quote.deficitSummaryZh ?? '当前装备状态不满足咒印直铸条件',
-      guidanceZh: '此限制属于装备品质、潜能或前后缀空位约束，补充直铸材料无法解除。',
-      conflictingAffixLabelZh: null, suggestSwitchToW01: false, deficits: [],
-    };
-  }
-
-  const w = session.wallet;
-  const diag = diagnoseDirectForgeWalletDeficitV47(
-    { pool, goldCost: quote.goldCost, dustCost: quote.dustCost, shardCost: quote.shardCost, specialCost: pool === 'defense' ? quote.miasmaCost : quote.sigilCost },
-    { gold: w.gold, dust: w.arcaneDust, forgeShards: w.forgeShards, miasmaEssence: w.miasmaEssence ?? 0, stygianSigil: w.stygianSigil ?? 0 },
-  );
-  const unlockedSet = new Set<string>(params.hostUnlockedDifficulties?.length ? params.hostUnlockedDifficulties : [session.difficulty]);
-  const actsMap = params.hostUnlockedActsByDiff ?? { normal: [1, 2, 3, 4, 5], nightmare: [1, 2, 3, 4, 5], hell: [1, 2, 3, 4, 5] };
-  const deficits: W11MaterialDeficitDetailV47[] = diag.deficits.map((d) => {
-    const meta = buildSourcesForMaterialKeyV47(d.key, unlockedSet, actsMap);
-    return {
-      key: d.key, labelZh: d.labelZh, have: d.have, need: d.need, missing: d.missing,
-      minDifficultyZh: meta.minDifficultyZh, onlineRestrictionZh: meta.onlineRestrictionZh, sources: meta.sources,
-    };
-  });
-
-  return {
-    kind: 'material_deficit',
-    headlineZh: `${pool === 'defense' ? '咒印直铸·防御池' : '咒印直铸·专精池'}材料不足：${diag.summaryZh}`,
-    guidanceZh: '以下仅展示材料获取来源与解锁前置，查看来源不会切换当前难度或中断正在进行的战斗目标。',
-    conflictingAffixLabelZh: null, suggestSwitchToW01: false, deficits,
-  };
 }

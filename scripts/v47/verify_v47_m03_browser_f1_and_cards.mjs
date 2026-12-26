@@ -23,7 +23,7 @@ import {
   removeBrowserProfile,
   startVitePreviewServer,
 } from '../v41/cdp_browser_helper.mjs';
-import { reportPath } from '../v41/release_version_meta.mjs';
+import { getSafeGitHead, reportPath } from '../v41/release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -72,31 +72,32 @@ async function createHeroInTab(tab, heroName, masteryId) {
   })()`);
 }
 
+async function equip5CPlus3AmuletInTab(tab) {
+  await tab.evalJs(`(async () => {
+    const live = window.PerpetualDuskV41.session;
+    const s0 = live.getSession();
+    await live.commitIntent({
+      kind: 'settle_wave_loot_v41', expectedRev: s0.rev, claimId: s0.claimWatermark + 1,
+      areaLevel: 25, goldGain: 15000, dustGain: 50, shardGain: 5, emberGain: 0, rollEquipmentDrop: false,
+    });
+    await live.commitIntent({
+      kind: 'buy_vendor_base_v41', expectedRev: live.getSession().rev, baseId: 'v41_base_29_amulet_norm', guaranteedOpenSockets: 0,
+    });
+    const amu = live.getSession().inventory.at(-1);
+    amu.rarity = 'magic';
+    amu.affixes = [{
+      affixId: 'v41_aff_soft_martial_triad', scope: 'soft_skill_bonus', tier: 4, reqLevel: 1,
+      payload: { classPrimarySkills: { c4_bloodsworn: 3, c5_paladin: 3, c6_assassin: 3 } },
+    }];
+    const equip = await live.commitIntent({ kind: 'equip_hero_item', expectedRev: live.getSession().rev, itemUid: amu.itemUid, targetSlot: 'amulet' });
+    if (!equip.ok) throw new Error('5C fixture equip: ' + equip.errorCode);
+  })()`);
+}
+
 async function eval5CDensityAndControls(tab, withPlus3Bonus) {
+  if (withPlus3Bonus) await equip5CPlus3AmuletInTab(tab);
   return tab.evalJs(`(async () => {
     const sl = window.ChronicleRuntime.getActiveSlot();
-    if (${JSON.stringify(withPlus3Bonus)}) {
-      const live = window.PerpetualDuskV41.session;
-      const s0 = live.getSession();
-      await live.commitIntent({
-        kind: 'settle_wave_loot_v41', expectedRev: s0.rev, claimId: s0.claimWatermark + 1,
-        areaLevel: 25, goldGain: 15000, dustGain: 50, shardGain: 5, emberGain: 0, rollEquipmentDrop: false,
-      });
-      await live.commitIntent({
-        kind: 'buy_vendor_base_v41', expectedRev: live.getSession().rev, baseId: 'v41_base_29_amulet_norm', guaranteedOpenSockets: 0,
-      });
-      const amu = live.getSession().inventory.at(-1);
-      amu.rarity = 'magic';
-      amu.affixes = [{
-        affixId: 'v41_aff_soft_martial_triad',
-        scope: 'soft_skill_bonus',
-        tier: 4,
-        reqLevel: 1,
-        payload: { classPrimarySkills: { c4_bloodsworn: 3, c5_paladin: 3, c6_assassin: 3 } },
-      }];
-      const equip = await live.commitIntent({ kind: 'equip_hero_item', expectedRev: live.getSession().rev, itemUid: amu.itemUid, targetSlot: 'amulet' });
-      if (!equip.ok) throw new Error('5C fixture equip: ' + equip.errorCode);
-    }
     const uCard = () => document.querySelector('[data-v44-pri-slot-card="U"]');
     const auraState = () => {
       const { hero } = window.ChronicleRuntime.v4Session.getLiveWorld();
@@ -358,13 +359,23 @@ async function main() {
     assert.ok(c5Ctrl.hdrAt1Pri.includes('再投 1 点开放主攻技能'), `1-pt header missing 2-pt milestone: ${c5Ctrl.hdrAt1Pri}`);
     assert.equal(c5Ctrl.hdrAt9Expertise.includes('第二转化通道'), false, 'class_expertise must never preview 2nd channel');
     assert.ok(c5Ctrl.hdrAt9Expertise.includes('本职精研 · 单通道'), `Header missing 本职精研 · 单通道: ${c5Ctrl.hdrAt9Expertise}`);
+    assert.ok(c5Ctrl.settledHeader.includes('本职精研 · 单通道'), `Settled header missing 本职精研 · 单通道: ${c5Ctrl.settledHeader}`);
 
-    assert.equal(c5Ctrl.uCardAfter10.includes('第三道光环已开启'), false, '5C 4->5 control must NOT claim 3rd aura opened');
-    assert.ok(c5Ctrl.uCardAfter10.includes('当前开启 2 道光环'), `5C 4->5 control must stay at 2 auras: ${c5Ctrl.uCardAfter10}`);
+    assert.equal(c5Ctrl.locked.active, false, '5C locked U must not report active');
+    assert.equal(c5Ctrl.locked.reserved, 0, '5C locked U must reserve 0 mana');
+    assert.ok(!c5Ctrl.locked.text.includes('当前开启 2 道光环'), `New hero must NOT claim 2 active auras: ${c5Ctrl.locked.text}`);
+    assert.equal(c5Ctrl.inactive.active, false, '5C uncast U must stay inactive before cast');
+    assert.equal(c5Ctrl.inactive.reserved, 0, '5C uncast U preview must not spend/reserve mana');
+    assert.ok(c5Ctrl.inactive.text.includes('尚未开启') && c5Ctrl.inactive.text.includes('开启后预计占用'), `5C inactive preview missing: ${c5Ctrl.inactive.text}`);
+
+    assert.equal(c5Ctrl.after.active, true);
+    assert.equal(c5Ctrl.after.text.includes('第三道光环已开启'), false, '5C 4->5 control must NOT claim 3rd aura opened');
+    assert.ok(c5Ctrl.after.text.includes('当前开启 2 道光环'), `5C 4->5 control must stay at 2 auras: ${c5Ctrl.after.text}`);
     assert.ok(c5Ctrl.hdrAfter10.includes('可选左右分支'), `5C 9->10 control header missing branch choice: ${c5Ctrl.hdrAfter10}`);
 
-    assert.ok(c5Pos.uCardBefore10.includes('7 → 8 级：光环 2 → 3 个'), `5C 7->8 preview missing: ${c5Pos.uCardBefore10}`);
-    assert.ok(c5Pos.uCardAfter10.includes('第三道光环已开启'), `5C 7->8 positive missing 3rd aura active: ${c5Pos.uCardAfter10}`);
+    assert.ok(c5Pos.before.text.includes('7 → 8 级：光环 2 → 3 个'), `5C 7->8 preview missing: ${c5Pos.before.text}`);
+    assert.equal(c5Pos.after.active, true);
+    assert.ok(c5Pos.after.text.includes('第三道光环已开启'), `5C 7->8 positive missing 3rd aura active: ${c5Pos.after.text}`);
     assert.ok(c5Pos.hdrAfter10.includes('可选左右分支'), `5C 9->10 positive header missing branch choice: ${c5Pos.hdrAfter10}`);
 
     assert.equal(c5Ctrl.sk02.bannerOpen, true);
@@ -382,7 +393,18 @@ async function main() {
     ];
     const f1Results = [];
     for (const vp of viewports) f1Results.push(await verifyViewportF1Suite(webUrl, vp));
-    const dropPct = (((M01_5C_COLLAPSED_BASELINE - c5Ctrl.totalCollapsedChars) / M01_5C_COLLAPSED_BASELINE) * 100).toFixed(1);
+    const dropPct = Number((((M01_5C_COLLAPSED_BASELINE - c5Ctrl.totalCollapsedChars) / M01_5C_COLLAPSED_BASELINE) * 100).toFixed(1));
+    const cardMetricsOut = reportPath('V47_CARD_METRICS.json', ROOT);
+    fs.mkdirSync(path.dirname(cardMetricsOut), { recursive: true });
+    fs.writeFileSync(cardMetricsOut, JSON.stringify({
+      gitHead: getSafeGitHead(ROOT),
+      generatedAtMs: Date.now(),
+      baseline5CCollapsedChars: M01_5C_COLLAPSED_BASELINE,
+      measured5CCollapsedChars: c5Ctrl.totalCollapsedChars,
+      perCardChars: c5Ctrl.perCardChars,
+      reductionPct: dropPct,
+      f1Viewports: f1Results,
+    }, null, 2) + '\n');
     console.log(`[V4.7-M03 Browser Gate GREEN] 5C collapsed chars ${M01_5C_COLLAPSED_BASELINE} -> ${c5Ctrl.totalCollapsedChars} (-${dropPct}%), 5C 7->8 vs 4->5 control, 2C/6C/4B/SK-01/SK-02, and F1 3-viewport closed loop (${f1Results.map((r) => `${r.viewport}:${r.steps}steps`).join(', ')}) ALL PASSED.`);
   } finally {
     if (preview) await preview.close();

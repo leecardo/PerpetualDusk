@@ -992,7 +992,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const recBtn = target.closest('[data-recycle-diff]');
       if (recBtn) {
         e.stopPropagation();
-        this.switchSlotDifficulty(this.getActiveSlot().difficulty || 'hell', true);
+        this.switchSlotDifficulty(this.getActiveSlot()?.difficulty || 'hell', true);
         return;
       }
       if (target.closest('.dag-cow-btn') && typeof Stage7Runtime !== 'undefined') {

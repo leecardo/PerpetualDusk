@@ -15,7 +15,8 @@ import {
   removeBrowserProfile,
   startVitePreviewServer,
 } from '../v41/cdp_browser_helper.mjs';
-import { reportPath } from '../v41/release_version_meta.mjs';
+import { getSafeGitHead, reportPath } from '../v41/release_version_meta.mjs';
+import { verifyThreeCodexOriginsInTab } from './m05CodexOriginHelpers.mjs';
 
 const waitUntil = async (check, label) => {
   const deadline = performance.now() + 5000;
@@ -76,13 +77,10 @@ async function createHeroInTab(tab, heroName, masteryId, hardcore = false) {
   })()`);
 }
 
-async function replayF1F6AndF2InTab(tab, isMobile) {
+async function replayF1AndF6InTab(tab, isMobile) {
   return tab.evalJs(`(async () => {
-    const cr = window.ChronicleRuntime;
-    const sl = cr.getActiveSlot();
-    const live = window.PerpetualDuskV41.session;
-    sl.level = 11;
-    sl.charBuild.str = 50; sl.charBuild.dex = 0; sl.charBuild.vit = 0; sl.charBuild.ene = 0;
+    const sl = window.ChronicleRuntime.getActiveSlot();
+    sl.level = 11; sl.charBuild.str = 50; sl.charBuild.dex = 0; sl.charBuild.vit = 0; sl.charBuild.ene = 0;
     document.querySelector('[data-tab="character"]')?.click();
     document.querySelector('[data-char-subtab="skills"]')?.click();
     window.renderAll?.();
@@ -98,35 +96,36 @@ async function replayF1F6AndF2InTab(tab, isMobile) {
     else document.querySelector('#view-battle [data-goto-charsheet="1"]')?.click();
     f1Steps += 1;
     const qPreviewOnFace = Boolean(document.querySelector('[data-v44-pri-slot-card="Q"] [data-v44-growth-state]'));
-    document.querySelector('[data-v44-pri-slot-card="Q"] button[data-alloc-amt="1"]')?.click();
-    f1Steps += 1;
-    document.querySelector('#priBranchSwitchBar [data-switch-branch="L"]')?.click();
-    f1Steps += 1;
+    document.querySelector('[data-v44-pri-slot-card="Q"] button[data-alloc-amt="1"]')?.click(); f1Steps += 1;
+    document.querySelector('#priBranchSwitchBar [data-switch-branch="L"]')?.click(); f1Steps += 1;
     await new Promise((r) => setTimeout(r, 30));
     const f1BranchActive = (document.querySelector('#priBranchSwitchBar [data-switch-branch="L"]')?.textContent || '').includes('当前配置');
     const qDet = document.querySelector('[data-v44-pri-slot-card="Q"] details');
     if (qDet) qDet.open = true;
     let f6Steps = 0;
     const qSelector = '[data-v44-pri-slot-card="Q"] [data-v44-open-codex-term]';
-    document.querySelector(qSelector).focus();
-    window.scrollTo(0, 155);
+    document.querySelector(qSelector).focus(); window.scrollTo(0, 155);
     const characterY = window.scrollY;
-    document.querySelector(qSelector).click();
-    f6Steps += 1;
+    document.querySelector(qSelector).click(); f6Steps += 1;
     if (window.Game.activeTab !== 'codex') throw new Error('F6 did not open codex');
-    document.querySelector('[data-codex-tab="mechanics"]')?.click();
-    window.scrollTo(0, 0);
+    document.querySelector('[data-codex-tab="mechanics"]')?.click(); window.scrollTo(0, 0);
     if (${JSON.stringify(isMobile)}) {
       document.getElementById('btnToggleCodexNavDrawer')?.click();
       const openBefore = !document.getElementById('codexSubTabNav')?.classList.contains('hidden');
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       if (!openBefore || window.Game.activeTab !== 'codex') throw new Error('Mobile Esc must close codexSubTabNav first');
     }
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    f6Steps += 1;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); f6Steps += 1;
     const f6ReturnedToCharacter = window.Game.activeTab === 'character';
     const f6DetailsStillOpen = Boolean(document.querySelector('[data-v44-pri-slot-card="Q"] details')?.open);
     if (!document.activeElement.matches(qSelector) || !characterY || window.scrollY !== characterY) throw new Error('F6 character focus or scroll lost');
+    return { f1: { steps: f1Steps, qPreviewOnFace, f1BranchActive }, f6: { steps: f6Steps, f6ReturnedToCharacter, f6DetailsStillOpen } };
+  })()`);
+}
+
+async function replayF2InTab(tab) {
+  return tab.evalJs(`(async () => {
+    const cr = window.ChronicleRuntime, sl = cr.getActiveSlot(), live = window.PerpetualDuskV41.session;
     await live.commitIntent({ kind: 'claim_starter_provision', expectedRev: live.getSession().rev });
     const st = live.getSession();
     await live.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: st.rev, claimId: st.claimWatermark + 1, areaLevel: 78, goldGain: 25000, dustGain: 400, shardGain: 25, emberGain: 0, rollEquipmentDrop: false });
@@ -160,12 +159,7 @@ async function replayF1F6AndF2InTab(tab, isMobile) {
     // Retry resumes combat. Drain settlements before F3 so its vendor purchase cannot race a revision change.
     window.Game.paused = true;
     await window.waitForV41SettlementDrainV4?.();
-    return {
-      resArmorUid: resArmor.itemUid,
-      f1: { steps: f1Steps, qPreviewOnFace, f1BranchActive },
-      f2: { steps: f2Steps, f2PrimaryKind, oldReturnedToBag, f2RetriedOrigin },
-      f6: { steps: f6Steps, f6ReturnedToCharacter, f6DetailsStillOpen },
-    };
+    return { resArmorUid: resArmor.itemUid, f2: { steps: f2Steps, f2PrimaryKind, oldReturnedToBag, f2RetriedOrigin } };
   })()`);
 }
 
@@ -332,7 +326,8 @@ async function verifyAltarAndGrailEdgesInTab(tab) {
 }
 
 async function verifyCodexDefeatAndSalvageEdgesInTab(tab) {
-  return tab.evalJs(`(async () => {
+  const threeOrigins = await verifyThreeCodexOriginsInTab(tab);
+  const rest = await tab.evalJs(`(async () => {
     const cr = window.ChronicleRuntime;
     const sl = cr.getActiveSlot();
     const live = window.PerpetualDuskV41.session;
@@ -379,11 +374,9 @@ async function verifyCodexDefeatAndSalvageEdgesInTab(tab) {
     document.querySelector('#workshopConfirmModal [data-ws-confirm-cancel], #v41BatchSalvageCancelBtn, #workshopConfirmModal button')?.click();
     const f3SalvageCancelSafe = live.getSession().inventory.length === bagCountPreCancel;
 
-    return {
-      missingItemSafeFallback, directOpenHidesReturn, directOpenEscToBattle,
-      f2ZeroOptionHonest, f3SalvageCancelSafe,
-    };
+    return { missingItemSafeFallback, directOpenHidesReturn, directOpenEscToBattle, f2ZeroOptionHonest, f3SalvageCancelSafe };
   })()`);
+  return { ...threeOrigins, ...rest };
 }
 
 async function verifySameSlotRecreationAndExpertFallen(webUrl) {
@@ -435,7 +428,7 @@ async function main() {
       const oldComparableTotal = m01Vp.f1.steps + m01Vp.f2.steps + m01Vp.f3.steps + m01Vp.f4.steps + m01Vp.f5.steps;
       const { flows, edges } = await withIsolatedTab(webUrl, vp, async (tab) => {
         await createHeroInTab(tab, `M05_${vp.width}`, '5C', false);
-        const partA = await replayF1F6AndF2InTab(tab, vp.mobile);
+        const partA = { ...(await replayF1AndF6InTab(tab, vp.mobile)), ...(await replayF2InTab(tab)) };
         const partB = await replayF3F4AndF5InTab(tab, partA.resArmorUid);
         const ed = vp.width === 1280
           ? { ...(await verifyAltarAndGrailEdgesInTab(tab)), ...(await verifyCodexDefeatAndSalvageEdgesInTab(tab)) }
@@ -468,7 +461,7 @@ async function main() {
     await verifySameSlotRecreationAndExpertFallen(webUrl);
     const output = reportPath('V47_FLOW_METRICS.json', ROOT);
     fs.mkdirSync(path.dirname(output), { recursive: true });
-    fs.writeFileSync(output, JSON.stringify({ measurements: summaryRows }, null, 2) + '\n');
+    fs.writeFileSync(output, JSON.stringify({ gitHead: getSafeGitHead(ROOT), generatedAtMs: Date.now(), f6ThreeOriginsClosedLoop: true, measurements: summaryRows }, null, 2) + '\n');
     console.log(
       `[V47-M05 Browser F2~F6, ALT-01 & NAV-01 GREEN] ${summaryRows.map((r) => `${r.viewport}: ${r.oldComparableTotal}->${r.newComparableTotal} (-${r.reductionPct}%, F6 Esc=${r.f6EscSteps}步)`).join(' | ')}`,
     );

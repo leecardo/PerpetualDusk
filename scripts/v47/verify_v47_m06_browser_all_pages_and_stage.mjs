@@ -16,6 +16,10 @@ import {
   removeBrowserProfile,
   startVitePreviewServer,
 } from '../v41/cdp_browser_helper.mjs';
+import {
+  verify4BPostureSyncAndOfflineModalReadOnlyInBrowser,
+  verifyLiveTacticsTelemetryInBrowser,
+} from './m06OfflineAndTacticsBrowserHelpers.mjs';
 
 const VIEWPORTS = [
   { label: 'desktop_1280x800', width: 1280, height: 800, mobile: false },
@@ -216,6 +220,7 @@ async function verifyViewportPagesAndStage(webUrl, vp) {
     const tab = await browser.openTab(webUrl, vp);
     await tab.waitFor(READY_EXPR, 20000);
     await verifyViewportMasteriesAndPages(tab, vp);
+    await verifyLiveTacticsTelemetryInBrowser(tab, '2B-L');
     await verifyViewportStageRendering(tab, vp);
     await verifyViewportCodexInputFocus(tab, vp);
     assert.equal(tab.pageErrors.length, 0, `${vp.label} pageErrors: ${tab.pageErrors.join('; ')}`);
@@ -256,13 +261,13 @@ async function verifyFullStashAndSameSlotAfterRealmFailure(tabA) {
   assert.ok(!fullStashRes.repHtml.includes('已完整核销'));
   assert.equal(fullStashRes.remSec, 3600);
 
-  const sameSlotRealmRes = await tabA.evalJs(`(() => {
+  const sameSlotRealmRes = await tabA.evalJs(`(async () => {
     const cr = window.ChronicleRuntime;
     const firstV41SlotId = window.PerpetualDuskV41.session.getSession().slotId;
     window.Stage7Runtime.activeSpecialEncounter = { runId: 'failed_realm_run_1', title: '红门崔斯特瑞姆', waveNumber: 1, totalWaves: 3 };
     const oldSlotId = cr.getActiveSlot().slotId;
     cr.handleSafeDeleteSlotClick(oldSlotId);
-    cr.handleSafeDeleteSlotClick(oldSlotId);
+    await cr.handleSafeDeleteSlotClick(oldSlotId);
     return { firstV41SlotId, slotsAfterDel: cr.slots.length };
   })()`);
   assert.equal(sameSlotRealmRes.slotsAfterDel, 0);
@@ -356,8 +361,10 @@ async function verifyLifecycleSuite(webUrl, singlefileUrl) {
     const tabA = await browser.openTab(webUrl, VIEWPORTS[0]);
     await tabA.waitFor(READY_EXPR, 20000);
     await createHeroInTab(tabA, '初战先驱', '4B', false);
-    await verifyFullStashAndSameSlotAfterRealmFailure(tabA);
-    await verifyDualTabAndReload(browser, tabA, webUrl);
+    const tabAfterModal = await verify4BPostureSyncAndOfflineModalReadOnlyInBrowser(browser, tabA, webUrl, VIEWPORTS[0], READY_EXPR);
+    await verifyFullStashAndSameSlotAfterRealmFailure(tabAfterModal);
+    await verifyLiveTacticsTelemetryInBrowser(tabAfterModal, null);
+    await verifyDualTabAndReload(browser, tabAfterModal, webUrl);
   } finally {
     if (browser) await browser.close();
     removeBrowserProfile(profile);

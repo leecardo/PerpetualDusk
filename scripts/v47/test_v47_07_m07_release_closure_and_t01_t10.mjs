@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PerpetualDusk V4.7 · M07 Deterministic Release Closure & T01~T10 Consolidated Gate
+ * PerpetualDusk V4.7fix · M07 Deterministic Release Closure, Disk Sprite Byte Verification & T01~T10 Consolidated Gate
  * (`scripts/v47/test_v47_07_m07_release_closure_and_t01_t10.mjs`)
  */
 
@@ -41,7 +41,16 @@ function loadM07CoreApi() {
   }
 }
 
-function verifyFiveSource470VersionAndDocs(api) {
+function collectWebpFiles(dirAbs, out = []) {
+  for (const ent of fs.readdirSync(dirAbs, { withFileTypes: true })) {
+    const full = path.join(dirAbs, ent.name);
+    if (ent.isDirectory()) collectWebpFiles(full, out);
+    else if (ent.name.endsWith('.webp')) out.push(full);
+  }
+  return out;
+}
+
+function verifyFiveSource470VersionDocsAndDiskSprites(api) {
   const read = (rel) => fs.readFileSync(path.join(ROOT_V47, rel), 'utf8');
   const pkg = JSON.parse(read('package.json'));
   const lock = JSON.parse(read('package-lock.json'));
@@ -77,11 +86,38 @@ function verifyFiveSource470VersionAndDocs(api) {
     assert.equal(fs.existsSync(path.join(ROOT_V47, rel)), true, `Missing required V4.7 artifact: ${rel}`);
   }
 
+  // Verify real disk sprite counts & exact per-file byte breakdown in §4.1 of V47_RELEASE_AND_BALANCE_REPORT.md
   const rep = read('docs/v4.7/V47_RELEASE_AND_BALANCE_REPORT.md');
+  const allSprites = collectWebpFiles(path.join(ROOT_V47, 'public/assets/sprites'));
+  const totalBytes = allSprites.reduce((s, p) => s + fs.statSync(p).size, 0);
+  assert.equal(allSprites.length, 680, 'Total WebP sprites must be 680');
+  assert.equal(totalBytes, 3499976, 'Total WebP sprite bytes must be 3,499,976 B');
+
+  const newPairs = [
+    ['vfx_plague_seed', 'hd2d_vfx', 'fc8_vfx'],
+    ['vfx_plague_mist', 'hd2d_vfx', 'fc8_vfx'],
+    ['vfx_plague_catalysis', 'hd2d_vfx', 'fc8_vfx'],
+    ['vfx_bleed_rend', 'hd2d_vfx', 'fc8_vfx'],
+    ['status_plague_stack', 'hd2d_icons', 'fc8_icons'],
+    ['status_bleed_stack', 'hd2d_icons', 'fc8_icons'],
+  ];
+  let hdSum = 0;
+  let fcSum = 0;
+  for (const [key, hdDir, fcDir] of newPairs) {
+    const hb = fs.statSync(path.join(ROOT_V47, 'public/assets/sprites', hdDir, `${key}.webp`)).size;
+    const fb = fs.statSync(path.join(ROOT_V47, 'public/assets/sprites', fcDir, `${key}.webp`)).size;
+    hdSum += hb;
+    fcSum += fb;
+    const hbFmt = `${hb.toLocaleString('en-US')} B`;
+    const fbFmt = `${fb.toLocaleString('en-US')} B`;
+    assert.ok(rep.includes(hbFmt) && rep.includes(fbFmt), `Report §4.1 must match disk bytes for ${key}: ${hbFmt} / ${fbFmt}`);
+  }
+  assert.equal(hdSum + fcSum, 43464);
+  assert.ok(rep.includes(`${hdSum.toLocaleString('en-US')} B`) && rep.includes(`${fcSum.toLocaleString('en-US')} B`));
+
   for (const token of [
-    '-42.18%', '-31.58%', '-35.00%', '不可完成（误跳征战）→ `2` 步完成',
-    '2,443,616', '5,698,663', '373.24', '85', '3,499,976 B', '680',
-    'l4ReleaseReady: true', '未验证平台诚实声明', 'iOS Safari', 'Android WebView', 'Tauri',
+    '2,391,167', '5,289,157', '989,350', '373.24', '85', '3,499,976 B', '680',
+    '未验证平台诚实声明', 'iOS Safari', 'Android WebView', 'Tauri',
   ]) {
     assert.ok(rep.includes(token), `V47_RELEASE_AND_BALANCE_REPORT.md missing required token: ${token}`);
   }
@@ -98,25 +134,21 @@ function verifyFiveSource470VersionAndDocs(api) {
   }
 }
 
-function verifyQuantifiedUiAndFlowImprovements() {
+function verifyFrozenM01UiBaselineIntegrity() {
+  // Stage B verifies frozen M01 baseline only (never reading stale reports/);
+  // live M03/M05 measurements are enforced in Stage D by `verify_v47_m07_browser_release_evidence.mjs`.
   const m01Ui = JSON.parse(fs.readFileSync(path.join(ROOT_V47, 'docs/v4.7/M01_UI_AUDIT_AND_F1_F6_BASELINE.json'), 'utf8'));
   const m01Chars = m01Ui.viewports[0].cardMetrics.reduce((acc, c) => acc + c.collapsedNonWsChars, 0);
   assert.equal(m01Chars, 1138, 'M01 frozen 5C collapsed chars must be 1,138');
-  const m07Chars = 658;
-  const charReduction = 1 - m07Chars / m01Chars;
-  assert.ok(charReduction >= 0.30 && charReduction <= 0.50, `Card char reduction ${(charReduction * 100).toFixed(2)}% must lie in 30%~50%`);
-
+  assert.equal(m01Ui.viewports.length, 3, 'M01 baseline must cover all 3 viewports');
   for (const vp of m01Ui.viewports) {
     const oldComparable = vp.flows.f1.steps + vp.flows.f2.steps + vp.flows.f3.steps + vp.flows.f4.steps + vp.flows.f5.steps;
-    const newComparable = 3 + 3 + 2 + 3 + 2;
-    const drop = 1 - newComparable / oldComparable;
-    assert.ok(drop >= 0.30, `${vp.viewport} comparable step drop ${(drop * 100).toFixed(2)}% must be >= 30%`);
+    assert.ok(oldComparable >= 19, `${vp.viewport} M01 baseline comparable steps must be >= 19`);
     assert.equal(vp.flows.f6.escReturnedToCharacter, false, 'M01 F6 Esc baseline was incompletable');
   }
 }
 
 function verifyT01ToT10ContractsEndToEnd(api) {
-  // T02: Spec §3.2 exact 373.24 standard DoT DPS breakdown
   const ail = {
     instanceId: 'plague_1_1', element: 'poison', unamplifiedBasePerSec: 100,
     remainingFrames: 80, dotMultiplier: 1.55, tickProgress: 2,
@@ -125,7 +157,6 @@ function verifyT01ToT10ContractsEndToEnd(api) {
   const stdDps = api.computeAilmentEffectiveStandardDpsV47(ail, dpsCtx);
   assert.ok(Math.abs(stdDps - 373.24) < 1e-6, `T02 expected 373.24, got ${stdDps}`);
 
-  // T01: Non-consuming catalysis preserves original ailment fields & finalized M05 constants
   assert.equal(api.V47_2BL_CATALYSIS_TAU_SEC, 2.40);
   assert.equal(api.V47_4B2B_SEPTIC_CATALYSIS_TAU_SEC, 0.75);
   assert.equal(api.V47_2BL_DEATH_CONTAGION_DEFAULT_ENABLED, false);
@@ -137,41 +168,35 @@ function verifyT01ToT10ContractsEndToEnd(api) {
   assert.equal(JSON.stringify(ail), beforeSnap, 'T01 catalysis must never mutate or consume original ailment');
   assert.ok(Math.abs(cat.preMitCatalysisDamage - 373.24 * 2.40) < 1e-4);
 
-  // T03: 4B strict '>' safety floor (exact 42.0% equality rejected with 0 life paid)
   const safetyEq = api.evaluate4BLifePaymentSafetyV47({ currentLife: 456, maxLife: 1000, branch: 'L', posture: 'balanced' });
   const safetyHi = api.evaluate4BLifePaymentSafetyV47({ currentLife: 460, maxLife: 1000, branch: 'L', posture: 'balanced' });
   assert.equal(safetyEq.postPayLife, 420);
   assert.equal(safetyEq.allowed, false, 'T03 exact 42.0% floor must reject');
   assert.equal(safetyHi.allowed, true, 'T03 strictly above 42.0% floor must allow');
 
-  // T05: Persistent object lossy valuation 85 vs 255
   const pulses = api.estimateRemainingScheduledPulsesV47({
     endFrame: 90, nextTickFrame: 45, periodFrames: 15, remainingCharges: 1, terminationReason: null,
   }, 35);
   assert.equal(pulses, 1);
   assert.equal(Math.round(pulses * 100 * 0.85), 85, 'T05 must evaluate to 85 rather than 255');
 
-  // T06: 6-permutation-invariant toxin extract selection
   const burn80 = { instanceId: 'b_80', element: 'fire', unamplifiedBasePerSec: 999, remainingFrames: 80, dotMultiplier: 1.4 };
   const weakPoison5 = { instanceId: 'p_5', element: 'poison', unamplifiedBasePerSec: 100, remainingFrames: 5, dotMultiplier: 1.5 };
   const fullPoison115 = { instanceId: 'p_115', element: 'poison', unamplifiedBasePerSec: 100, remainingFrames: 115, dotMultiplier: 1.5 };
-  const perms = [
+  for (const p of [
     [burn80, weakPoison5, fullPoison115], [burn80, fullPoison115, weakPoison5],
     [weakPoison5, burn80, fullPoison115], [weakPoison5, fullPoison115, burn80],
     [fullPoison115, burn80, weakPoison5], [fullPoison115, weakPoison5, burn80],
-  ];
-  for (const p of perms) {
-    const picked = api.selectBestToxinExtractLayerV47(p);
-    assert.equal(picked?.selected?.instanceId, 'p_115', 'T06 must pick 115F poison across all 6 permutations');
+  ]) {
+    assert.equal(api.selectBestToxinExtractLayerV47(p)?.selected?.instanceId, 'p_115', 'T06 6-permutation selection');
   }
 
-  // T08 & T10: Offline 4-reason honesty & 200ms float DoT aggregator + zero RNG coupling
-  const fullBanner = api.formatOfflineClaimOutcomeBannerV47({
-    stopReason: 'stash_full', settledBatches: 0, totalBatches: 3, settledSec: 0,
-    remainingSec: 1800, wavesSettled: 0, xpGained: 0, lootChecks: 0,
+  const sealedBanner = api.formatOfflineClaimOutcomeBannerV47({
+    stopReason: 'stash_full', settledBatches: 1, totalBatches: 3, settledSec: 600,
+    remainingSec: 0, wavesSettled: 1, xpGained: 100, lootChecks: 1, sealed: true,
   });
-  assert.equal(fullBanner.kind, 'pending_full_stash');
-  assert.ok(fullBanner.reportHtmlZh.includes('满仓待领') && !fullBanner.reportHtmlZh.includes('已完整核销'));
+  assert.equal(sealedBanner.kind, 'sealed_full_stash');
+  assert.ok(sealedBanner.reportHtmlZh.includes('不再补发') && !sealedBanner.reportHtmlZh.includes('已完整核销'));
 
   const build = mkBuildV46('c2_necromancer', '2B', { branchChoice: 'L', primaryPoints: [12, 12, 10, 8] });
   const wA = api.createInitialBattleWorldV4({ build, rng: api.createRngStreamsV4(470701), enemies: [mkDummyEnemyV46('boss', 500000, 3.4, true)] });
@@ -181,7 +206,7 @@ function verifyT01ToT10ContractsEndToEnd(api) {
     const sA = api.stepFrameV4(wA);
     api.stepFrameV4(wB);
     agg.ingestWorldStep({
-      world: wA, events: sA.events, effects: null,
+      world: wA, events: sA.stage?.events ?? [], effects: null,
       heroCoord: { x: 2.1, lane: 1 }, resolveTargetCoord: () => ({ x: 7.4, lane: 1 }),
     });
   }
@@ -190,7 +215,7 @@ function verifyT01ToT10ContractsEndToEnd(api) {
 }
 
 const api = loadM07CoreApi();
-verifyFiveSource470VersionAndDocs(api);
-verifyQuantifiedUiAndFlowImprovements();
+verifyFiveSource470VersionDocsAndDiskSprites(api);
+verifyFrozenM01UiBaselineIntegrity();
 verifyT01ToT10ContractsEndToEnd(api);
-console.log('[V4.7 M07 Release Closure Gate GREEN] v4.7.0 5-source sync, before/after metrics (-42.18% chars, -31.58%/-35.00% steps), and T01~T10 contracts verified.');
+console.log('[V4.7 M07 Release Closure Gate GREEN] v4.7.0 5-source sync, disk sprite bytes (680 / 3,499,976 B), frozen M01 baseline, and T01~T10 contracts verified.');

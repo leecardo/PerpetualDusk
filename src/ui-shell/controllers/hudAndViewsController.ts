@@ -509,6 +509,7 @@ export function renderBattleDynamic() {
       <span class="font-bold text-amber-200">${(() => {
         if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return '元素法师·奥尔德林';
         const slNow = ChronicleRuntime.getActiveSlot();
+        if (!slNow) return '暮火新先驱';
         const priKey = slNow.primaryMastery;
         const docCodeNow = getActiveDoctrineCode();
         const v2Plug = getMasteryPluginV2(priKey);
@@ -516,7 +517,7 @@ export function renderBattleDynamic() {
         const shortCls = v2Plug?.shortName || MASTERY_DEFS[priKey]?.short || priKey;
         const shortDoc = v2Doc?.name || v2Plug?.name || priKey;
         return `${slNow.heroName} [${shortCls}·${shortDoc}]`;
-      })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${getMobilityProfile(heroStats).badgeHtml}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot().ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
+      })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${getMobilityProfile(heroStats).badgeHtml}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()?.ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
       <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? 'text-red-400 font-bold' : 'text-sky-300'}">
         ${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${c.hero.skillName} [${clampedHeroElapsed}/${c.hero.totalF}帧]`}
       </span>

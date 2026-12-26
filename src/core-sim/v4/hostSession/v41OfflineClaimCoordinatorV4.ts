@@ -395,6 +395,7 @@ async function applySettledReceiptToHostV41(
         xpGained: p.snapshotV42?.xpGained ?? 0,
         lootChecks: receipt.settledBatches,
         errorCode: receipt.errorCode,
+        sealed: pNow.done >= pNow.batches && receipt.stopReason !== 'completed',
       });
       stage8.lastReportHtml = `${v42Banner.reportHtmlZh}<p class="text-[11px] text-stone-400 mt-1">离线来源：${label} · ${source.difficulty} WT${source.tormentTier}</p>`;
       if (!receipt.ok) showToast(v42Banner.toastMessageZh, v42Banner.toastTone);
@@ -413,16 +414,19 @@ async function applySettledReceiptToHostV41(
     if (receipt.stopReason !== 'lease_revoked') {
       cr.captureLiveGameIntoActiveSlot?.();
       if (cr.hasActiveCharacter?.()) cr.v4Session?.refreshShellBuild?.(cr.getActiveSlot?.());
-      hostSaved = Boolean(await cr.flushToIdb?.(true));
+      try { hostSaved = Boolean(await cr.flushToIdb?.(true)); } catch { hostSaved = false; }
     }
   }
-
+  const hostFlushFailed = receipt.settledSec > 0 && receipt.stopReason !== 'lease_revoked' && !hostSaved;
+  const effReceipt: OfflineSettlementReceiptV41 = hostFlushFailed
+    ? { ...receipt, ok: false, stopReason: receipt.stopReason === 'completed' ? 'storage_error' : receipt.stopReason, errorCode: receipt.errorCode ?? 'HOST_FLUSH_FAILED' }
+    : receipt;
   const remainingSec = cr?.getUnclaimedOfflineSeconds?.() ?? Math.max(0, receipt.requestedSec - receipt.settledSec);
   if (stage8) {
-    stage8.lastReportHtml = buildOfflineSettlementReportHtmlV41(receipt, settledFrames, remainingSec);
+    stage8.lastReportHtml = buildOfflineSettlementReportHtmlV41(effReceipt, settledFrames, remainingSec);
     if (typeof stage8.renderOfflineModalContent === 'function') stage8.renderOfflineModalContent();
   }
-  if (!receipt.ok) notifyOfflineStopToastV41(receipt, remainingSec);
+  if (!effReceipt.ok) notifyOfflineStopToastV41(effReceipt, remainingSec);
   renderAll();
   return { remainingSec, hostSaved };
 }
@@ -477,9 +481,12 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
       stopReason: 'lease_revoked', hostSaved: false, errorCode: 'LEASE_OR_CHARACTER_CHANGED_BEFORE_PROJECTION' };
   }
   const { remainingSec, hostSaved } = await applySettledReceiptToHostV41(cr, stage8, v41, receipt, resuming);
-  emitOfflineBattleReportLogV43({ cr, v41, before: preSnap, receipt, remainingSec });
+  const hostFlushFailed = receipt.settledSec > 0 && receipt.stopReason !== 'lease_revoked' && !hostSaved;
+  const finalStop = hostFlushFailed && receipt.stopReason === 'completed' ? 'storage_error' : receipt.stopReason;
+  const finalErr = hostFlushFailed && !receipt.errorCode ? 'HOST_FLUSH_FAILED' : receipt.errorCode;
+  emitOfflineBattleReportLogV43({ cr, v41, before: preSnap, receipt: { ...receipt, stopReason: finalStop, errorCode: finalErr }, remainingSec });
   return {
-    ok: receipt.ok && hostSaved,
+    ok: receipt.ok && hostSaved && receipt.settledSec >= receipt.requestedSec,
     claimed: receipt.settledSec > 0,
     skippedInFlight: false,
     requestedSec: receipt.requestedSec,
@@ -487,9 +494,9 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
     remainingSec,
     settledBatches: receipt.settledBatches,
     totalBatches: receipt.totalBatches,
-    stopReason: receipt.stopReason,
+    stopReason: finalStop,
     hostSaved,
-    errorCode: receipt.errorCode,
+    errorCode: finalErr,
   };
 }
 

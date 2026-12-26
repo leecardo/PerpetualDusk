@@ -470,6 +470,8 @@ export function bindAllEvents() {
     const sl = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
     if (sl) sl.gambitPreset = mode;
     (Game as any).gambitPreset = mode;
+    const lw = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.v4Session?.getLiveWorld?.() : null;
+    if (lw) lw.gambitPreset = mode;
     const pri = sl?.primaryMastery || 'storm_sorcery';
     const isHc = sl?.realm === 'hardcore';
     Game.gambits = buildDefaultGambitsForMastery(pri, isHc, mode);

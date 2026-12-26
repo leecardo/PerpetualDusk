@@ -1472,12 +1472,15 @@ ${v3PriProf.twoLineStory[1]}`
       if ((typeof document !== 'undefined' && document.hidden) || offlineRuntimeBlockedV42() || hasPendingV41SettlementsV4()) return;
       const cvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
       if (!cvs) return;
-      const cDpr = Math.min(2.5, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
-      const cW = cvs.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 920;
-      const cH = cvs.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 720) || 480;
-      if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cW * cDpr) || cvs.height !== Math.round(cH * cDpr))) {
-        cvs.width = Math.round(cW * cDpr);
-        cvs.height = Math.round(cH * cDpr);
+      const cW = cvs.clientWidth;
+      const cH = cvs.clientHeight;
+      if (cW <= 0 || cH <= 0) return;
+      const cDpr = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
+      const targetW = Math.round(cW * cDpr);
+      const targetH = Math.round(cH * cDpr);
+      if (cvs.width !== targetW || cvs.height !== targetH) {
+        cvs.width = targetW;
+        cvs.height = targetH;
       }
       const ctx = cvs.getContext('2d');
       if (!ctx) return;
@@ -4152,7 +4155,7 @@ ${v3PriProf.twoLineStory[1]}`
       const gotoBtn = (e.target as HTMLElement | null)?.closest?.('[data-goto-codex-tab]');
       if (gotoBtn) {
         const target = gotoBtn.getAttribute('data-goto-codex-tab') || 'masteries';
-        pushCodexContextSnapshotV44();
+        pushCodexContextSnapshotV44(undefined, gotoBtn as HTMLElement);
         this.codexTab = target;
         this.codexQuery = '';
         const _codexSearchEl = document.querySelector<HTMLInputElement>('#inpInGameCodexSearch');

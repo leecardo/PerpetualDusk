@@ -297,17 +297,27 @@ export async function executeWipeAllOnChronicleV4(cr: any): Promise<boolean> {
   return true;
 }
 
-export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string, afterUiRefresh?: () => void): void {
+export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string, afterUiRefresh?: () => void): Promise<boolean> | void {
   if (!targetSlotId || targetSlotId === '__standby_preview__') return;
   if (cr.armedDeleteSlotId !== targetSlotId) {
     cr.armedDeleteSlotId = targetSlotId;
     cr.renderExpeditionAndSlotsUI?.();
     if (afterUiRefresh) afterUiRefresh();
     renderAll();
-    showToast('再次点击【确认删?】将永久移除该角色，请先手动存放需保留的装备。', 'warn');
+    showToast('再次点击【确认删?】将永久移除该角色（随身装备与个人钱包一并移除，需保留请先手动存放至仓库）。', 'warn');
     return;
   }
   cr.armedDeleteSlotId = null;
+  const v41Del = getUiHooks().deleteSingleHeroEverywhere;
+  if (typeof v41Del === 'function') {
+    return v41Del(targetSlotId).then((ok) => {
+      cr.renderExpeditionAndSlotsUI?.();
+      if (afterUiRefresh) afterUiRefresh();
+      if (cr.slots.length === 0) getUiHooks().hideModalById('archiveManagerModal');
+      renderAll();
+      return ok;
+    });
+  }
   repairDuplicateHostSlotsV43(cr);
   cr.captureLiveGameIntoActiveSlot();
   const targetIdx = cr.slots.findIndex((s: any) => s && s.slotId === targetSlotId);

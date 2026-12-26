@@ -80,9 +80,9 @@ function readActiveCharSubTabV44(): string {
   return 'overview';
 }
 
-function captureCharacterOpenDetailKeysV47(): string[] {
+function captureOriginOpenDetailKeysV47(fromTab: string): string[] {
   if (typeof document === 'undefined') return [];
-  const root = document.getElementById('view-character');
+  const root = document.getElementById(`view-${fromTab}`);
   if (!root || typeof root.querySelectorAll !== 'function') return [];
   const keys: string[] = [];
   for (const card of Array.from(root.querySelectorAll<HTMLElement>('[data-v44-pri-slot-card]'))) {
@@ -93,47 +93,97 @@ function captureCharacterOpenDetailKeysV47(): string[] {
     const k = det.getAttribute('data-v47-keep-key');
     if (k && det.open) keys.push(`keep:${k}`);
   }
+  for (const det of Array.from(root.querySelectorAll<HTMLDetailsElement>('details[data-detail-key]'))) {
+    const k = det.getAttribute('data-detail-key');
+    if (k && det.open) keys.push(`det:${k}`);
+  }
+  Array.from(root.querySelectorAll<HTMLDetailsElement>('details')).forEach((det, idx) => {
+    if (det.open) keys.push(`idx:${idx}`);
+  });
   return keys;
 }
 
-function restoreCharacterOpenDetailKeysV47(keys: readonly string[], triggerSelector: string, scrollTop: number): void {
+function restoreOriginDetailsAndFocusV47(
+  fromTab: string,
+  keys: readonly string[],
+  triggerSelector: string,
+  scrollTop: number,
+): void {
   if (typeof document === 'undefined') return;
-  const root = document.getElementById('view-character');
-  if (!root) return;
-  for (const entry of keys) {
-    if (entry.startsWith('pri:')) {
-      const slot = entry.slice(4);
-      const det = root.querySelector<HTMLDetailsElement>(`[data-v44-pri-slot-card="${slot}"] details`);
-      if (det) det.open = true;
-    } else if (entry.startsWith('keep:')) {
-      const k = entry.slice(5);
-      const det = root.querySelector<HTMLDetailsElement>(`details[data-v47-keep-key="${k}"]`);
-      if (det) det.open = true;
+  const root = document.getElementById(`view-${fromTab}`);
+  if (root) {
+    const allDets = Array.from(root.querySelectorAll<HTMLDetailsElement>('details'));
+    for (const entry of keys) {
+      if (entry.startsWith('pri:')) {
+        const det = root.querySelector<HTMLDetailsElement>(`[data-v44-pri-slot-card="${entry.slice(4)}"] details`);
+        if (det) det.open = true;
+      } else if (entry.startsWith('keep:')) {
+        const det = root.querySelector<HTMLDetailsElement>(`details[data-v47-keep-key="${CSS?.escape ? CSS.escape(entry.slice(5)) : entry.slice(5)}"]`);
+        if (det) det.open = true;
+      } else if (entry.startsWith('det:')) {
+        const det = root.querySelector<HTMLDetailsElement>(`details[data-detail-key="${CSS?.escape ? CSS.escape(entry.slice(4)) : entry.slice(4)}"]`);
+        if (det) det.open = true;
+      } else if (entry.startsWith('idx:')) {
+        const idx = Number(entry.slice(4));
+        if (Number.isInteger(idx) && allDets[idx]) allDets[idx].open = true;
+      }
     }
+    if (scrollTop > 0) root.scrollTop = scrollTop;
   }
-  if (scrollTop > 0) root.scrollTop = scrollTop;
+  let focused = false;
   if (triggerSelector) {
     try {
       const el = document.querySelector<HTMLElement>(triggerSelector);
-      el?.focus?.({ preventScroll: true } as any);
+      if (el && (el.offsetParent !== null || !el.closest('.hidden'))) {
+        el.focus?.({ preventScroll: true } as any);
+        focused = document.activeElement === el;
+      }
     } catch {
       // ignore invalid dynamic selector
     }
   }
+  if (!focused) {
+    const fallbackSel = fromTab === 'inventory'
+      ? '#inpInventorySearch'
+      : fromTab === 'workshop'
+        ? '#selV41WsTargetItem'
+        : fromTab === 'character'
+          ? `[data-char-subtab="${readActiveCharSubTabV44()}"]`
+          : fromTab === 'grail'
+            ? '#inpGrailSearch'
+            : '';
+    const fb = fallbackSel ? document.querySelector<HTMLElement>(fallbackSel) : null;
+    fb?.focus?.({ preventScroll: true } as any);
+  }
+}
+
+function escCssAttrV47(v: string): string {
+  return v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 function computeTriggerSelectorV47(triggerEl?: HTMLElement | null): string {
   if (!triggerEl || typeof triggerEl.closest !== 'function') return '';
   const priCard = triggerEl.closest('[data-v44-pri-slot-card]') as HTMLElement | null;
-  if (priCard) {
-    const slot = priCard.getAttribute('data-v44-pri-slot-card') || '';
-    if (triggerEl.hasAttribute('data-v44-open-codex-term')) {
-      return `#view-character [data-v44-pri-slot-card="${slot}"] [data-v44-open-codex-term]`;
-    }
+  if (priCard && triggerEl.hasAttribute('data-v44-open-codex-term')) {
+    return `#view-character [data-v44-pri-slot-card="${escCssAttrV47(priCard.getAttribute('data-v44-pri-slot-card') || '')}"] [data-v44-open-codex-term]`;
   }
-  if (triggerEl.id) return `#${triggerEl.id}`;
+  if (triggerEl.id) return `#${escCssAttrV47(triggerEl.id)}`;
+  if (triggerEl.closest('#itemInspectorBox') && triggerEl.hasAttribute('data-v44-open-codex-term')) {
+    const term = triggerEl.getAttribute('data-v44-open-codex-term') || '';
+    return term
+      ? `#itemInspectorBox [data-v44-open-codex-term="${escCssAttrV47(term)}"]`
+      : '#itemInspectorBox [data-v44-open-codex-term]';
+  }
+  if (triggerEl.closest('#view-workshop') && triggerEl.hasAttribute('data-v44-open-codex-term')) {
+    const term = triggerEl.getAttribute('data-v44-open-codex-term') || '';
+    return term
+      ? `#view-workshop [data-v44-open-codex-term="${escCssAttrV47(term)}"]`
+      : '#view-workshop [data-v44-open-codex-term]';
+  }
+  const termAttr = triggerEl.getAttribute?.('data-v44-open-codex-term');
+  if (termAttr) return `[data-v44-open-codex-term="${escCssAttrV47(termAttr)}"]`;
   const gotoAttr = triggerEl.getAttribute?.('data-goto-codex-tab');
-  if (gotoAttr) return `[data-goto-codex-tab="${gotoAttr}"]`;
+  if (gotoAttr) return `[data-goto-codex-tab="${escCssAttrV47(gotoAttr)}"]`;
   return '';
 }
 
@@ -198,8 +248,8 @@ export function pushCodexContextSnapshotV44(originLabelZh?: string, triggerEl?: 
     altarSnap,
     characterSubTab: readActiveCharSubTabV44(),
     characterTreeMode: treeMode,
-    characterOpenDetailKeys: fromTab === 'character' ? captureCharacterOpenDetailKeysV47() : [],
-    characterScrollTop: Number(document.getElementById('view-character')?.scrollTop || 0),
+    characterOpenDetailKeys: captureOriginOpenDetailKeysV47(fromTab),
+    characterScrollTop: Number(document.getElementById(`view-${fromTab}`)?.scrollTop || 0),
     triggerSelector: computeTriggerSelectorV47(activeEl),
     workshopTab: altarSnap?.workshopTab ?? String(Game.workshopTab || 'runeword'),
     focusedWorkshopItemUid: altarSnap?.targetItemUid ?? String(g.PerpetualDuskV41?.focusedWorkshopItemUid || ''),
@@ -259,6 +309,11 @@ export function restoreCodexOriginContextV44(): boolean {
   if (snap.fromTab === 'inventory' && snap.inventorySnap) {
     switchMainTab('inventory');
     restoreV41InventoryUiSnapshotV44(snap.inventorySnap);
+    restoreOriginDetailsAndFocusV47('inventory', snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
+    const bagEl = document.getElementById('inventoryItemsGrid');
+    if (bagEl) bagEl.scrollTop = snap.inventorySnap.bagGridScrollTop;
+    const inspEl = document.getElementById('itemInspectorBox');
+    if (inspEl) inspEl.scrollTop = snap.inventorySnap.inspectorScrollTop;
   } else if (snap.fromTab === 'grail') {
     (Game as any).grailCategoryFilter = snap.grailCategoryFilter;
     (Game as any).grailStatusFilter = snap.grailStatusFilter;
@@ -269,6 +324,7 @@ export function restoreCodexOriginContextV44(): boolean {
     if (inp) inp.value = snap.grailSearchQuery;
     switchMainTab('grail');
     renderGrailView(true);
+    restoreOriginDetailsAndFocusV47('grail', snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
     const grid = document.getElementById('grailCollectionGrid');
     if (grid) grid.scrollTop = snap.grailGridScrollTop;
   } else if (snap.fromTab === 'workshop') {
@@ -281,13 +337,14 @@ export function restoreCodexOriginContextV44(): boolean {
       switchMainTab('workshop');
       document.getElementById(`wsNavBtn_${snap.workshopTab}`)?.click();
     }
+    restoreOriginDetailsAndFocusV47('workshop', snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
   } else if (snap.fromTab === 'character') {
     switchMainTab('character');
     document.querySelector<HTMLElement>(`[data-char-subtab="${snap.characterSubTab}"]`)?.click();
     if (snap.characterSubTab === 'skills') {
       document.querySelector<HTMLElement>(`[data-char-tree-toggle="${snap.characterTreeMode}"]`)?.click();
     }
-    restoreCharacterOpenDetailKeysV47(snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
+    restoreOriginDetailsAndFocusV47('character', snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
   } else {
     switchMainTab('battle');
   }

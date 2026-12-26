@@ -72,7 +72,7 @@ function setupMiniDomWithControllableClock() {
   globalThis.HTMLElement = MiniElement;
   let nowMs = 10000;
   const origPerfNow = performance.now.bind(performance);
-  performance.now = () => nowMs;
+  Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => nowMs });
   const rafQueue = new Map();
   let nextRaf = 1;
   globalThis.requestAnimationFrame = (cb) => { const id = nextRaf++; rafQueue.set(id, cb); return id; };
@@ -101,7 +101,7 @@ function setupMiniDomWithControllableClock() {
       rafQueue.clear();
       for (const [, cb] of entries) cb(nowMs);
     },
-    restoreClock: () => { performance.now = origPerfNow; },
+    restoreClock: () => { Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: origPerfNow }); },
   };
 }
 

@@ -84,10 +84,10 @@ export function renderOfflineFourReasonSplitHtmlV47(): string {
   const live = readLiveOfflineEligibilityV42();
   const plan = sess?.offlinePlan;
   const snapshot = plan?.snapshotV42;
-  const drops = plan && readOfflineClaimDropsV47(plan);
+  const drops = plan ? readOfflineClaimDropsV47(plan) : null;
   const frozen = snapshot?.templates[0];
   const source = frozen ?? live?.input;
-  const pending = Boolean(snapshot && plan.done < plan.batches);
+  const pending = Boolean(snapshot && plan && plan.done < plan.batches);
   const diag = evaluateOfflineFourReasonDiagnosisV47({
     qualificationStatus: pending || live?.unlocked ? 'unlocked' : live?.q?.status === 'unlocked' ? 'locked' : live?.q?.status ?? 'locked',
     completedRounds: live?.q?.completedRounds ?? 0,

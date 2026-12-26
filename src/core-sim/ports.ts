@@ -108,6 +108,7 @@ export interface UiPortHooks {
   renderDevModalIfOpen: () => void;
   showOfflineReportModal: (htmlSummary: { castF: number; avgClearSec: number; clearWaves: number; uniquesFound: number; runesFound: number; wsGained: number; dustGained: number; shardsGained: number }) => void;
   openStage8DispatchModal?: (hours: number) => boolean;
+  deleteSingleHeroEverywhere?: (targetHostSlotId: string) => Promise<boolean>;
   onBuildCodeGenerated: (code: string) => void;
   hideModalById: (modalId: string) => void;
   isPageHidden: () => boolean;

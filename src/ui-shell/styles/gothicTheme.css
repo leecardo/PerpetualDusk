@@ -509,8 +509,8 @@ html[data-ui-font-scale="standard"] {
     padding-right: 0.5rem;
   }
 
-  /* 主内容区底部留出双层拇指底栏 + iOS/Android 手势条安全间距 */
-  main {
+  /* 主内容区底部留出双层拇指底栏 + iOS/Android 手势条安全间距（排除全屏篝火大厅内部舞台容器） */
+  main:not(#campfireHallModal > main) {
     padding: 0.55rem !important;
     padding-bottom: calc(6.6rem + env(safe-area-inset-bottom, 0px)) !important;
   }

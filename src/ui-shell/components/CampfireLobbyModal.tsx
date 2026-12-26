@@ -78,7 +78,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
         <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-3 sm:px-10 md:px-14 py-2 gap-2">
           <div
             id="campfireStageFrame"
-            className="campfire-stage-frame relative w-full max-w-[1120px] h-[clamp(230px,50vh,500px)] mx-auto overflow-hidden bg-[#080B10] border border-[#24282A]/75 shadow-[0_0_96px_rgba(0,0,0,0.95)]"
+            className="campfire-stage-frame relative w-full max-w-[1120px] min-h-[168px] sm:min-h-[220px] h-[clamp(200px,46vh,500px)] mx-auto overflow-hidden bg-[#080B10] border border-[#24282A]/75 shadow-[0_0_96px_rgba(0,0,0,0.95)]"
           >
             <canvas
               id="campfireHallCanvas"

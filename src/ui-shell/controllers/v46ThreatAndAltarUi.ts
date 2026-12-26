@@ -5,6 +5,7 @@
 
 import {
   ChronicleRuntime,
+  resolveUnlockedActsForSlotV42,
   evaluateW11MaterialPathfindingV47,
   evaluateWaypointThreatWarningV46,
   FORMAL_CATALOG_V41,
@@ -257,6 +258,13 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
   const q11 = quoteW11DirectForgeV46(sess, { itemUid: selectedItem.itemUid, pool: activePool, affixId: effAffixId }, FORMAL_CATALOG_V41);
 
   const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+  const resolvedActsByDiff = sl
+    ? {
+        normal: resolveUnlockedActsForSlotV42(sl, 'normal'),
+        nightmare: resolveUnlockedActsForSlotV42(sl, 'nightmare'),
+        hell: resolveUnlockedActsForSlotV42(sl, 'hell'),
+      }
+    : undefined;
   const pathDiag = evaluateW11MaterialPathfindingV47({
     session: sess,
     item: selectedItem,
@@ -264,7 +272,9 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
     affixId: effAffixId,
     quote: q11,
     hostUnlockedDifficulties: Array.isArray(sl?.unlockedDifficulties) ? sl.unlockedDifficulties : undefined,
-    hostUnlockedActsByDiff: sl?.unlockedActsByDiff,
+    hostUnlockedActsByDiff: resolvedActsByDiff,
+    hostWaypointOfflineQualByKey: sl?.waypointOfflineQualByKey,
+    hostHellTormentTier: Number(sl?.hellTormentTier ?? 0),
   });
 
   const defOn = activePool === 'defense';
@@ -297,6 +307,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
         <div data-v47-w11-pool-stock="${activePool}" class="flex flex-wrap items-center gap-1.5 mono-num text-[11px]">
           <span class="px-2 py-0.5 rounded border ${defOn ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200 font-bold' : 'border-stone-700 bg-stone-900 text-stone-300'}">🛡 渊瘴凝粹 ×${w.miasmaEssence ?? 0}（每次 2）</span>
           <span class="px-2 py-0.5 rounded border ${!defOn ? 'border-purple-400 bg-purple-950/80 text-purple-200 font-bold' : 'border-stone-700 bg-stone-900 text-stone-300'}">✦ 冥河咒印 ×${w.stygianSigil ?? 0}（每次 1）</span>
+          <button id="btnV47W11OpenCodexTerm" type="button" data-v44-open-codex-term="咒印直铸" data-v44-codex-origin="赫拉迪姆祭坛" class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200">📖 圣典</button>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">${tierBadges}</div>

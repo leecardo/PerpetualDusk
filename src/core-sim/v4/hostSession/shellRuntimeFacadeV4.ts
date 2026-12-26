@@ -322,7 +322,7 @@ export const ChronicleRuntime: any = {
   },
   importArchiveString(rawStr: string): Promise<boolean> { return executeImportArchiveOnChronicleV4(this, rawStr); },
   wipeAllChronicleData(): Promise<boolean> { return executeWipeAllOnChronicleV4(this); },
-  handleSafeDeleteSlotClick(targetSlotId: string, afterUiRefresh?: () => void) { executeSafeDeleteSlotOnChronicleV4(this, targetSlotId, afterUiRefresh); },
+  handleSafeDeleteSlotClick(targetSlotId: string, afterUiRefresh?: () => void) { return executeSafeDeleteSlotOnChronicleV4(this, targetSlotId, afterUiRefresh); },
   moveCharacterSlot(slotId: string, dir: string | number) {
     const idx = this.slots.findIndex((s: any) => s.slotId === slotId);
     if (idx < 0 || this.slots.length <= 1) return false;

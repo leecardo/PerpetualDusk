@@ -61,8 +61,9 @@ function inject(mode, ctx) {
   const apply = adapter.applyIntent.bind(adapter);
   let firstCut, receipt;
   const switching = mode === 'switch' || mode === 'transfer';
-  const blocked = Promise.withResolvers();
-  const resume = Promise.withResolvers();
+  const mkDeferred = () => { let resolve, reject; const promise = new Promise((res, rej) => { resolve = res; reject = rej; }); return { promise, resolve, reject }; };
+  const blocked = mkDeferred();
+  const resume = mkDeferred();
   let injecting = true;
   const save = f.host.saveRollingBuffer.bind(f.host);
   const load = f.host.loadRollingBufferDetailed.bind(f.host);
