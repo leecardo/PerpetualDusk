@@ -78,7 +78,7 @@ function measure(speed) {
     evictedPerSec: evicted / seconds, paintP95Ms: cost.sort((a, b) => a - b)[Math.ceil(cost.length * 0.95) - 1] };
 }
 
-async function check(url, width, height, speed) {
+async function check(url, width, height, speed, route = '4A') {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v48-'));
   let browser;
   try {
@@ -91,7 +91,7 @@ async function check(url, width, height, speed) {
     await tab.evalJs(`(() => {
       document.getElementById('inpV41HeroName').value = '舞台对照';
       const sel = document.getElementById('selV41MasteryId');
-      sel.value = '4A';
+      sel.value = '${route.slice(0, 2)}';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       document.getElementById('btnV41CreateFreshHero').click();
     })()`);
@@ -101,6 +101,12 @@ async function check(url, width, height, speed) {
       document.getElementById('campfireHallModal').classList.add('hidden');
       document.querySelector('[data-tab="battle"]').click();
     })()`);
+    if (stress) {
+      const { runStress } = await import('./stageStress.mjs');
+      await runStress(tab, route, source);
+      assert.deepEqual(tab.pageErrors, []);
+      return;
+    }
     const result = await tab.evalJs(`(${measure})(${speed})`);
     assert.equal(result.x.length, 300 / speed);
     assert.ok(result.peaks > 0 && result.created === 300, JSON.stringify(result).slice(-250));
@@ -112,9 +118,13 @@ async function check(url, width, height, speed) {
   }
 }
 
+const stress = process.argv.includes('--stress') || process.argv.includes('--smoke');
 const origin = !baseline && process.env.STATIC_DIST_ORIGIN;
 const preview = origin ? null : await startVitePreviewServer(source, await getFreePort());
 try {
+  if (stress) {
+    for (const route of ['4A', '6C', '7A', '2B-L', '5C', '8A-mixed']) await check(origin || preview.url, 1280, 800, 5, route);
+  } else {
   const results = [];
   for (const [width, height] of [[1280, 800], [360, 800], [390, 844]]) {
     for (const speed of [1, 2, 5]) results.push(await check(origin || preview.url, width, height, speed));
@@ -125,4 +135,5 @@ try {
   fs.writeFileSync(path.join(dir, 'm01-stage.json'), JSON.stringify(results, null, 2));
   console.table(results.map(({ x: _x, ...summary }) => summary));
   console.log(`${rows.length} WebP decoded on both targets`);
+  }
 } finally { await preview?.close(); }
