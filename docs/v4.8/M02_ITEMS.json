@@ -1,0 +1,502 @@
+[
+  {
+    "id": "v41_uniq_c1_frostfire_mantle",
+    "label": "霜烬交织秘铠",
+    "source": "噩梦第4章灰烬议会与世界掉落",
+    "entry": [
+      "v41_uniq_c1_frostfire_mantle"
+    ],
+    "route": [
+      "1B"
+    ],
+    "scope": "instance",
+    "old": {
+      "maxResBonus": [
+        0,
+        3,
+        3,
+        0,
+        0,
+        0
+      ],
+      "grantedTrigger": {
+        "effectId": "uniq_c1_shield_frost",
+        "hook": "on_shield_broken",
+        "allowedBases": [
+          "S",
+          "W"
+        ],
+        "personalIcdFrames": 50,
+        "independentManaCost": 0,
+        "baseChance": 1,
+        "damageScalar": 120,
+        "element": "cold"
+      }
+    },
+    "effectId": "uniq_c1_shield_frost",
+    "D": 120
+  },
+  {
+    "id": "v41_rw_c4_thunder_sky",
+    "label": "雷裂长空",
+    "source": [
+      "R14",
+      "R18",
+      "R23"
+    ],
+    "entry": [
+      "v41_rw_c4_thunder_sky"
+    ],
+    "route": "7A",
+    "scope": "instance",
+    "old": {
+      "localEd": 0.85,
+      "classPrimarySkills": {
+        "c7_ranger": 2
+      },
+      "stage2Conversions": [
+        {
+          "sourceId": "rw_c4",
+          "from": "phys",
+          "to": "light",
+          "ratio": 0.5
+        }
+      ],
+      "grantedTrigger": {
+        "effectId": "rw_thunder_sky_arc",
+        "hook": "on_effective_hit",
+        "allowedBases": [
+          "W"
+        ],
+        "personalIcdFrames": 12,
+        "independentManaCost": 3,
+        "baseChance": 0.45,
+        "damageScalar": 115,
+        "element": "light"
+      }
+    },
+    "effectId": "rw_thunder_sky_arc",
+    "D": 115
+  },
+  {
+    "id": "v41_uniq_c1_arc_conductor",
+    "label": "天雷导流魔杖",
+    "source": "噩梦第2章雷鸣裂谷精英与世界掉落",
+    "entry": [
+      "v41_uniq_c1_arc_conductor"
+    ],
+    "route": [
+      "1A"
+    ],
+    "scope": "catalog",
+    "old": {
+      "spellAddedFlat": [
+        0,
+        0,
+        0,
+        34,
+        0,
+        0
+      ],
+      "triggerManaCostReductionPct": 22,
+      "globalFcrPct": 12
+    },
+    "effectId": "proc_arc_bolt",
+    "D": 75
+  },
+  {
+    "id": "v41_uniq_c1_bipolar_staff",
+    "label": "双极调相星轨杖",
+    "source": "地狱第4章熔炉回廊首领高权与全域掉落",
+    "entry": [
+      "v41_uniq_c1_bipolar_staff"
+    ],
+    "route": [
+      "1B"
+    ],
+    "scope": "catalog",
+    "old": {
+      "globalIncByElement": [
+        0,
+        0.28,
+        0.28,
+        0,
+        0,
+        0
+      ],
+      "chillBuildUpPct": 25,
+      "manaTacticalFloorPct": 10,
+      "dualAilmentReactionPct": 22
+    },
+    "effectId": "proc_frost_nova",
+    "D": 85
+  },
+  {
+    "id": "v41_uniq_c2_plague_fang",
+    "label": "腐疫凋零骨匕",
+    "source": "噩梦第3章沼泽祭坛首领与世界掉落",
+    "entry": [
+      "v41_uniq_c2_plague_fang"
+    ],
+    "route": [
+      "2B"
+    ],
+    "scope": "catalog",
+    "old": {
+      "poisonFasterTickPct": 28,
+      "globalIncByElement": [
+        0,
+        0,
+        0,
+        0,
+        0.26,
+        0
+      ]
+    },
+    "effectId": "proc_catalysis_spore_bloom",
+    "D": 80
+  },
+  {
+    "id": "v41_uniq_c2_soulchain_belt",
+    "label": "缚魂锁链腰带",
+    "source": "普通第1章墓园督军与全域掉落",
+    "entry": [
+      "v41_uniq_c2_soulchain_belt"
+    ],
+    "route": [
+      "2A"
+    ],
+    "scope": "catalog",
+    "old": {
+      "commandPerm": 16,
+      "manaRegenPerSec": 2.2
+    },
+    "effectId": "proc_kill_soul_feast",
+    "D": 55
+  },
+  {
+    "id": "v41_uniq_c3_nebula_band",
+    "label": "星云坍缩指环",
+    "source": "地狱与苦痛全域掉落",
+    "entry": [
+      "v41_uniq_c3_nebula_band"
+    ],
+    "route": [
+      "3A",
+      "3B"
+    ],
+    "scope": "catalog",
+    "old": {
+      "projectileSpeedPct": 18,
+      "fieldAndConstructInc": 0.16,
+      "sourcePenetration": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        6
+      ]
+    },
+    "effectId": "proc_frost_nova",
+    "D": 65
+  },
+  {
+    "id": "v41_uniq_c4_ragnarok_blade",
+    "label": "血誓诸神巨剑",
+    "source": "地狱第4章深渊竞技场首领掉落",
+    "entry": [
+      "v41_uniq_c4_ragnarok_blade"
+    ],
+    "route": [
+      "4A",
+      "4C"
+    ],
+    "scope": "catalog",
+    "old": {
+      "weaponParryChance": 0.12,
+      "globalIncByElement": [
+        0.26,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "effectId": "proc_parry_riposte",
+    "D": 90
+  },
+  {
+    "id": "v41_uniq_c5_sunward_buckler",
+    "label": "晨辉疾冲轻盾",
+    "source": "普通第1章修道院守卫长与世界掉落",
+    "entry": [
+      "v41_uniq_c5_sunward_buckler"
+    ],
+    "route": [
+      "5B"
+    ],
+    "scope": "catalog",
+    "old": {
+      "onBlockHealFlat": 18,
+      "moveSpeedPct": 12
+    },
+    "effectId": "proc_holy_pulse",
+    "D": 70
+  },
+  {
+    "id": "v41_uniq_c6_shadowveil_garb",
+    "label": "夜幕无影轻铠",
+    "source": "噩梦第3章暗影神殿首领掉落",
+    "entry": [
+      "v41_uniq_c6_shadowveil_garb"
+    ],
+    "route": [
+      "6A",
+      "6B"
+    ],
+    "scope": "catalog",
+    "old": {
+      "dodgeChance": 0.1,
+      "dodgeRecoveryPct": 24,
+      "triggerManaCostReductionPct": 16
+    },
+    "effectId": "proc_dodge_shadow_dart",
+    "D": 65
+  },
+  {
+    "id": "v41_uniq_c7_skybolt_quiver",
+    "label": "天羽追猎圣箭袋",
+    "source": "地狱第2章鹰身女妖女王与世界掉落",
+    "entry": [
+      "v41_uniq_c7_skybolt_quiver"
+    ],
+    "route": [
+      "7A"
+    ],
+    "scope": "catalog",
+    "old": {
+      "globalIasPct": 15,
+      "moveSpeedPct": 12,
+      "projectileSpeedPct": 22
+    },
+    "effectId": "proc_arc_bolt",
+    "D": 70
+  },
+  {
+    "id": "v41_uniq_c8_moonfang_ring",
+    "label": "月牙猎群指环",
+    "source": "地狱与苦痛全域首领掉落",
+    "entry": [
+      "v41_uniq_c8_moonfang_ring"
+    ],
+    "route": [
+      "8B",
+      "8C"
+    ],
+    "scope": "catalog",
+    "old": {
+      "clawBodyFlat": [
+        18,
+        24,
+        0,
+        0,
+        0,
+        0
+      ],
+      "lifeRegenPerSec": 16
+    },
+    "effectId": "proc_dodge_shadow_dart",
+    "D": 60
+  },
+  {
+    "id": "v41_set_1A_arcweaver",
+    "label": "雷织天穹三件套",
+    "source": "噩梦/地狱第2-3章风暴圣所首领与全域套装池",
+    "entry": [
+      "v41_set_1A_helm",
+      "v41_set_1A_gloves",
+      "v41_set_1A_belt"
+    ],
+    "route": "1A",
+    "scope": "catalog",
+    "old": {
+      "sourcePenetration": [
+        0,
+        0,
+        0,
+        10,
+        0,
+        0
+      ],
+      "globalIncByElement": [
+        0,
+        0,
+        0,
+        0.22,
+        0,
+        0
+      ],
+      "triggerManaCostReductionPct": 15,
+      "manaPoolToSpellFlatPct": 6
+    },
+    "effectId": "proc_arc_bolt",
+    "D": 90
+  },
+  {
+    "id": "v41_set_4A_bloodreaver",
+    "label": "赤潮断脉三件套",
+    "source": "噩梦第1-2章鲜血角斗场与全域套装池",
+    "entry": [
+      "v41_set_4A_helm",
+      "v41_set_4A_gloves",
+      "v41_set_4A_belt"
+    ],
+    "route": "4A",
+    "scope": "catalog",
+    "old": {
+      "ailmentMagnitudePct": 22,
+      "globalIncByElement": [
+        0.2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sourcePenetration": [
+        7,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "effectId": "proc_parry_riposte",
+    "D": 100
+  },
+  {
+    "id": "v46_set_6C_nightveil",
+    "label": "夜幕影散三件套",
+    "source": "噩梦第3-5章暗影密殿与全域套装池",
+    "entry": [
+      "v46_set_6C_helm",
+      "v46_set_6C_armor",
+      "v46_set_6C_gloves"
+    ],
+    "route": "6C",
+    "scope": "catalog",
+    "old": {
+      "classPrimarySkills": {
+        "c6_assassin": 1
+      },
+      "shadowCloneDamageInc": 0.24,
+      "globalIncByElement": [
+        0.3,
+        0,
+        0,
+        0,
+        0.3,
+        0
+      ],
+      "dualAilmentReactionPct": 22,
+      "bleedActionAmpImmuneOnFade": true
+    },
+    "effectId": "proc_catalysis_spore_bloom",
+    "D": 90
+  },
+  {
+    "id": "v41_set_8B_bloodmoon_claw",
+    "label": "血月狂爪三件套",
+    "source": "噩梦/地狱第2章血月荒原与全域套装池",
+    "entry": [
+      "v41_set_8B_helm",
+      "v41_set_8B_gloves",
+      "v41_set_8B_belt"
+    ],
+    "route": "8B",
+    "scope": "catalog",
+    "old": {
+      "clawBodyFlat": [
+        28,
+        28,
+        0,
+        0,
+        0,
+        0
+      ],
+      "globalIasPct": 12,
+      "sourcePenetration": [
+        6,
+        6,
+        0,
+        0,
+        0,
+        0
+      ],
+      "shapeshiftStanceCyclePct": 8
+    },
+    "effectId": "proc_dodge_shadow_dart",
+    "D": 75
+  },
+  {
+    "id": "v46_rw_sanctuary_aegis",
+    "label": "净域圣盾",
+    "source": [
+      "R14",
+      "R17",
+      "R19"
+    ],
+    "entry": [
+      "v46_rw_sanctuary_aegis"
+    ],
+    "route": "5B",
+    "scope": "new-only",
+    "old": {
+      "resistances": [
+        0,
+        30,
+        30,
+        30,
+        30,
+        30
+      ],
+      "dotMitigationPct": 15,
+      "splashAndGrazeStatusMult": 0.5
+    },
+    "effectId": "proc_holy_pulse",
+    "D": 80
+  },
+  {
+    "id": "v46_rw_malediction_chains",
+    "label": "宿命锁链",
+    "source": [
+      "R11",
+      "R17",
+      "R20",
+      "R24"
+    ],
+    "entry": [
+      "v46_rw_malediction_chains"
+    ],
+    "route": "2C",
+    "scope": "new-only",
+    "old": {
+      "allPrimarySkills": 2,
+      "resistances": [
+        0,
+        25,
+        25,
+        25,
+        25,
+        25
+      ],
+      "hexBossEffectivenessBonus": 0.18,
+      "physDrPct": 0.06
+    },
+    "effectId": "proc_kill_soul_feast",
+    "D": 65
+  }
+]

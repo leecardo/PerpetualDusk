@@ -594,6 +594,90 @@
       "h": 128,
       "bytes": 8114,
       "isStage": false
+    },
+    "storm_sorcery_cast": {
+      "relPath": "assets/sprites/hd2d_units/storm_sorcery_cast.webp",
+      "w": 92,
+      "h": 132,
+      "bytes": 6730,
+      "isStage": false
+    },
+    "necromancer_plague_2b_cast": {
+      "relPath": "assets/sprites/hd2d_units/necromancer_plague_2b_cast.webp",
+      "w": 129,
+      "h": 132,
+      "bytes": 8630,
+      "isStage": false
+    },
+    "necromancer_hex_2c_cast": {
+      "relPath": "assets/sprites/hd2d_units/necromancer_hex_2c_cast.webp",
+      "w": 128,
+      "h": 132,
+      "bytes": 9146,
+      "isStage": false
+    },
+    "horadric_arcanist_cast": {
+      "relPath": "assets/sprites/hd2d_units/horadric_arcanist_cast.webp",
+      "w": 90,
+      "h": 132,
+      "bytes": 5364,
+      "isStage": false
+    },
+    "zealot_penitent_strike": {
+      "relPath": "assets/sprites/hd2d_units/zealot_penitent_strike.webp",
+      "w": 115,
+      "h": 132,
+      "bytes": 5960,
+      "isStage": false
+    },
+    "zealot_berserker_2h_ready": {
+      "relPath": "assets/sprites/hd2d_units/zealot_berserker_2h_ready.webp",
+      "w": 127,
+      "h": 132,
+      "bytes": 6478,
+      "isStage": false
+    },
+    "zealot_berserker_2h_strike": {
+      "relPath": "assets/sprites/hd2d_units/zealot_berserker_2h_strike.webp",
+      "w": 127,
+      "h": 132,
+      "bytes": 7864,
+      "isStage": false
+    },
+    "zealot_colossus_4c_strike": {
+      "relPath": "assets/sprites/hd2d_units/zealot_colossus_4c_strike.webp",
+      "w": 130,
+      "h": 132,
+      "bytes": 9682,
+      "isStage": false
+    },
+    "crusader_zeal_sword_strike": {
+      "relPath": "assets/sprites/hd2d_units/crusader_zeal_sword_strike.webp",
+      "w": 89,
+      "h": 132,
+      "bytes": 8088,
+      "isStage": false
+    },
+    "assassin_shadow_6c_strike": {
+      "relPath": "assets/sprites/hd2d_units/assassin_shadow_6c_strike.webp",
+      "w": 128,
+      "h": 132,
+      "bytes": 7824,
+      "isStage": false
+    },
+    "valkyrie_ranger_shot": {
+      "relPath": "assets/sprites/hd2d_units/valkyrie_ranger_shot.webp",
+      "w": 117,
+      "h": 132,
+      "bytes": 7516,
+      "isStage": false
+    },
+    "druid_werewolf_strike": {
+      "relPath": "assets/sprites/hd2d_units/druid_werewolf_strike.webp",
+      "w": 109,
+      "h": 132,
+      "bytes": 5918,
+      "isStage": false
     }
   },
   "fc8_units": {
@@ -1190,6 +1274,90 @@
       "w": 72,
       "h": 76,
       "bytes": 1304,
+      "isStage": false
+    },
+    "storm_sorcery_cast": {
+      "relPath": "assets/sprites/fc8_units/storm_sorcery_cast.webp",
+      "w": 47,
+      "h": 80,
+      "bytes": 986,
+      "isStage": false
+    },
+    "necromancer_plague_2b_cast": {
+      "relPath": "assets/sprites/fc8_units/necromancer_plague_2b_cast.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1450,
+      "isStage": false
+    },
+    "necromancer_hex_2c_cast": {
+      "relPath": "assets/sprites/fc8_units/necromancer_hex_2c_cast.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1564,
+      "isStage": false
+    },
+    "horadric_arcanist_cast": {
+      "relPath": "assets/sprites/fc8_units/horadric_arcanist_cast.webp",
+      "w": 57,
+      "h": 80,
+      "bytes": 972,
+      "isStage": false
+    },
+    "zealot_penitent_strike": {
+      "relPath": "assets/sprites/fc8_units/zealot_penitent_strike.webp",
+      "w": 83,
+      "h": 80,
+      "bytes": 1460,
+      "isStage": false
+    },
+    "zealot_berserker_2h_ready": {
+      "relPath": "assets/sprites/fc8_units/zealot_berserker_2h_ready.webp",
+      "w": 72,
+      "h": 80,
+      "bytes": 1198,
+      "isStage": false
+    },
+    "zealot_berserker_2h_strike": {
+      "relPath": "assets/sprites/fc8_units/zealot_berserker_2h_strike.webp",
+      "w": 72,
+      "h": 80,
+      "bytes": 1244,
+      "isStage": false
+    },
+    "zealot_colossus_4c_strike": {
+      "relPath": "assets/sprites/fc8_units/zealot_colossus_4c_strike.webp",
+      "w": 79,
+      "h": 80,
+      "bytes": 1714,
+      "isStage": false
+    },
+    "crusader_zeal_sword_strike": {
+      "relPath": "assets/sprites/fc8_units/crusader_zeal_sword_strike.webp",
+      "w": 55,
+      "h": 80,
+      "bytes": 1408,
+      "isStage": false
+    },
+    "assassin_shadow_6c_strike": {
+      "relPath": "assets/sprites/fc8_units/assassin_shadow_6c_strike.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1462,
+      "isStage": false
+    },
+    "valkyrie_ranger_shot": {
+      "relPath": "assets/sprites/fc8_units/valkyrie_ranger_shot.webp",
+      "w": 69,
+      "h": 80,
+      "bytes": 1290,
+      "isStage": false
+    },
+    "druid_werewolf_strike": {
+      "relPath": "assets/sprites/fc8_units/druid_werewolf_strike.webp",
+      "w": 70,
+      "h": 80,
+      "bytes": 1234,
       "isStage": false
     }
   },

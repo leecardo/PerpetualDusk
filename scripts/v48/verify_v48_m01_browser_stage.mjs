@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getFreePort, launchChromiumCdp, removeBrowserProfile, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
+import { additions } from './atlasStage.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const baseline = process.argv.includes('--baseline');
@@ -18,7 +19,7 @@ const rows = Object.entries(atlas.banks).flatMap(([bank, entries]) =>
     return [bank, key, w, h];
   }));
 
-async function decode(rows, inline) {
+async function decode(rows, inline, poses) {
   const sb = window.StageBridge;
   await sb.preloadNanoBananaAssets();
   const errors = [];
@@ -28,6 +29,15 @@ async function decode(rows, inline) {
       const img = new Image();
       img.src = entry.uri ?? entry;
       await img.decode();
+      const pose = poses.find(p => p.bank === bank && (p.key === key || p.baseKey === key));
+      if (pose) {
+        const ctx = new OffscreenCanvas(w, h).getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(0, 0, w, h).data;
+        // Ignore faint edge fringes (the original HD wolf has alpha 23 below its foot).
+        const bottom = pixels.findLastIndex((v, i) => i % 4 === 3 && v >= 32);
+        if (Math.floor(bottom / (4 * w)) !== pose.anchor.y) errors.push([bank, key, 'foot']);
+      }
       if (img.naturalWidth !== w || img.naturalHeight !== h || img.src.startsWith('data:') !== inline) {
         errors.push([bank, key, img.naturalWidth, img.naturalHeight]);
       }
@@ -85,7 +95,8 @@ async function check(url, width, height, speed, route = '4A') {
     browser = await launchChromiumCdp(profile);
     const tab = await browser.openTab(url, { width, height, mobile: width < 500 });
     await tab.waitFor('window.ChronicleRuntime?.initialized && window.StageBridge && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot?.().phase === "ACTIVE"', 20000);
-    const failures = await tab.evalJs(`(${decode})(${JSON.stringify(rows)}, ${url.startsWith('file:')})`);
+    const poses = baseline ? [] : additions.filter(p => p.category === 'B');
+    const failures = await tab.evalJs(`(${decode})(${JSON.stringify(rows)}, ${url.startsWith('file:')}, ${JSON.stringify(poses)})`);
     assert.equal(failures.length, 0, `decode failures: ${failures.length} ${JSON.stringify(failures.slice(0, 3))}`);
     if (!speed) return;
     await tab.evalJs(`(() => {
