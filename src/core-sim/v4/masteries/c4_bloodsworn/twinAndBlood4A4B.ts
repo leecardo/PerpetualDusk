@@ -7,7 +7,7 @@
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
-import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
+import { evaluate4BLifePaymentSafetyV47, V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
 import { commitActiveResourceSpendV4, createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -168,7 +168,13 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       };
     }
     if (slot === 'Q') {
-      const lifeCost = Math.max(10, Math.floor(world.hero.life * 0.08));
+      const { allowed, lifeCost } = evaluate4BLifePaymentSafetyV47({
+        currentLife: world.hero.life,
+        maxLife: world.hero.maxLife,
+        branch: pools.activeBranch,
+        posture: resolveActiveWorldPostureV47(world),
+      });
+      if (!allowed) return draft;
       const spendLife = commitActiveResourceSpendV4({
         frame: world.frame, eventSeq: world.nextEventSeq++, resource: 'life', sourceId: '4b_reckless_rend',
         currentPool: world.hero.life, usableMaxPool: world.hero.maxLife,

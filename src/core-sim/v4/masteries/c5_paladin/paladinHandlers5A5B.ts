@@ -132,7 +132,8 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'Q' && pools.activeBranch !== 'R' && hammers.length > 0) {
       let recallSum = 0;
       for (const h of hammers) {
-        recallSum += detonatePersistentObjectLossyV4(h, world.frame, true, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
+        const inRange = Math.hypot(h.pos.x - target.x, h.pos.y - target.y) <= h.radius;
+        recallSum += detonatePersistentObjectLossyV4(h, world.frame, inRange, pools.awakeningUnlocked ? 0.85 : 0.75, world.terminationsLog);
       }
       const passives = evaluateWorldSecondaryPassivesV43(world);
       const hammerResMult = matchesPersistentKindForResonanceV44(passives.activeResonanceId, 'hammer')

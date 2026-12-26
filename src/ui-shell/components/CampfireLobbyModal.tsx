@@ -165,6 +165,9 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
 
             <div id="campfireRosterCards" className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-[140px]"></div>
+            <p id="campfireDeleteWarning" hidden className="text-xs text-rose-200" role="alert">
+              删除会移除随身装备和钱包。删除同域最后一个角色将清空该域仓库与圣杯；删除全档最后一个角色将重置全部存档。
+            </p>
           </div>
 
           <div className="pt-3 border-t border-[#24282A] flex flex-wrap items-center justify-between gap-1.5 mt-2">
@@ -351,7 +354,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                     </label>
                   </div>
                   <div id="campfireRealmEconomyScopeHint" className="text-[11px] text-[#D8CEB6]/70 mt-1">
-                    普通域共享公共仓库、金币、材料、圣杯与配方；角色等级与进度独立。
+                    普通域共享公共仓库与圣杯；角色钱包、等级与进度独立。
                   </div>
                 </div>
               </div>

@@ -19,11 +19,12 @@ import {
   type MasteryIdV4,
   type SimBattleWorldV4,
 } from '../../core-sim';
-import { getOfflineQualificationV42, offlineBuildFingerprintV42 } from '../../core-sim/v4/hostSession/offlineQualificationV42';
+import { readLiveOfflineEligibilityV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
+import { readOfflineClaimDropsV47 } from '../../core-sim/v4/hostSession/offlineReportLogV43';
 import { RealStageBridge } from '../../render-stage/stageBridge';
 import { resolveStatusIconUriV47 } from '../../render-stage/v47StageFeedbackAggregator';
 import { escHtmlV41 as esc } from './v41ItemFormatterZh';
-import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
+import { getAlignedV41SessionV4 } from '../../core-sim/v4/hostSession/v41SingleSourceBridgeV4';
 
 function isWriteLeaseActiveSafeV47(): boolean {
   const coord = (globalThis as Record<string, any>).PerpetualDuskV41?.tabLeaseCoordinator;
@@ -79,48 +80,32 @@ export function renderArchiveBoundaryAndFiveStatesHtmlV47(): string {
 
 export function renderOfflineFourReasonSplitHtmlV47(): string {
   const sl = ChronicleRuntime?.getActiveSlot?.();
-  const v41 = getActiveV41LiveSession();
-  const sess = v41?.getSession();
-  const diff = String(sl?.difficulty || sess?.difficulty || 'normal');
-  const wt = diff === 'hell' ? Number(sl?.hellTormentTier ?? 0) : 0;
-  const isWp = Boolean(sl?.battleTrackMode === 'waypoint' && sl?.activeWaypointId);
-  const wpId = String(sl?.activeWaypointId || 'wp_a1_crypt');
-
-  let qualStatus: 'locked' | 'verifying' | 'unlocked' | 'reverify_build_changed' | 'reverify_defeat' = 'locked';
-  let completedRounds = 0;
-  let reverifyWaves = 0;
-  if (sl && sess && isWp) {
-    const fp = offlineBuildFingerprintV42({ ...sess, payloadSha256: '' } as any, sl.mercType ?? null);
-    const q = getOfflineQualificationV42(
-      sl,
-      { sourceKind: 'waypoint', waypointId: wpId, difficulty: diff as any, tormentTier: wt as any, waveNumber: 1 } as any,
-      fp,
-    );
-    if (q) {
-      qualStatus = q.status;
-      completedRounds = q.completedRounds;
-      reverifyWaves = q.reverifyCompletedWaves;
-    }
-  } else if (sl?.waveSample?.waves >= 5) {
-    qualStatus = 'unlocked';
-    completedRounds = 3;
-  }
-
+  const sess = getAlignedV41SessionV4()?.getSession();
+  const live = readLiveOfflineEligibilityV42();
   const plan = sess?.offlinePlan;
-  const settledWaves = Number(plan?.waves ?? plan?.done ?? 0);
+  const snapshot = plan?.snapshotV42;
+  const drops = plan && readOfflineClaimDropsV47(plan);
+  const frozen = snapshot?.templates[0];
+  const source = frozen ?? live?.input;
+  const pending = Boolean(snapshot && plan.done < plan.batches);
   const diag = evaluateOfflineFourReasonDiagnosisV47({
-    qualificationStatus: qualStatus,
-    completedRounds,
-    reverifyCompletedWaves: reverifyWaves,
-    difficulty: diff,
-    isWaypointTrack: isWp,
+    qualificationStatus: pending || live?.unlocked ? 'unlocked' : live?.q?.status === 'unlocked' ? 'locked' : live?.q?.status ?? 'locked',
+    completedRounds: live?.q?.completedRounds ?? 0,
+    reverifyCompletedWaves: live?.q?.reverifyCompletedWaves ?? 0,
+    difficulty: source?.difficulty ?? sl?.difficulty ?? 'normal',
+    isWaypointTrack: source?.sourceKind === 'waypoint',
+    liveWaypointTrack: live?.input.sourceKind === 'waypoint',
+    waypointId: source?.waypointId,
+    includesFinalWave: drops?.includesFinalWave,
+    frozenSource: Boolean(frozen),
+    pending,
     isHeroFallenExpert: Boolean(sl?.isFallenHardcore || sess?.expertPermadeathFrozen),
     isDefeatHold: Boolean(sl?._manualCampHold && sl?.currentNodeId === 'd0_camp'),
     hasActiveRealmEncounter: Boolean(Stage7Runtime?.activeSpecialEncounter),
     isStorageFull: Boolean(sess && isEquipmentStorageFullV41(sess)),
     hasWriteLease: isWriteLeaseActiveSafeV47(),
-    lastSettledWaves: settledWaves,
-    lastRareOrUniqueDrops: 0,
+    lastSettledWaves: drops?.waves ?? plan?.waves ?? 0,
+    lastRareOrUniqueDrops: drops?.count ?? null,
   });
 
   const cardsHtml = diag.cards
@@ -151,7 +136,6 @@ export function renderLiveEnemyDotStatusHtmlV47(
   const sum = projectLiveEnemyDotBreakdownV47(world, enemyId);
   if (!sum) return '';
   const is8Bit = RealStageBridge.tier === 'fc_8bit';
-  const borderStyle = sum.isExpiringSoon ? 'border-dashed' : 'border-solid';
   const chips: string[] = [];
 
   if (sum.plagueStacks > 0) {
@@ -160,7 +144,7 @@ export function renderLiveEnemyDotStatusHtmlV47(
       ? `<img src="${esc(uri)}" alt="" width="14" height="14" class="inline-block w-3.5 h-3.5 mr-1 align-text-bottom" onerror="this.style.display='none'" />`
       : '';
     chips.push(
-      `<span data-v47-enemy-status="plague" data-v47-expiring="${sum.isExpiringSoon ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${borderStyle} border-lime-500/80 bg-lime-950/75 text-lime-200 text-[11px] font-semibold mono-num">${imgTag}<span>瘟毒 ×${sum.plagueStacks}</span></span>`,
+      `<span data-v47-enemy-status="plague" data-v47-expiring="${sum.plagueExpiringSoon ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${sum.plagueExpiringSoon ? 'border-dashed' : 'border-solid'} border-lime-500/80 bg-lime-950/75 text-lime-200 text-[11px] font-semibold mono-num">${imgTag}<span>瘟毒 ×${sum.plagueStacks}</span></span>`,
     );
   }
   if (sum.bleedStacks > 0) {
@@ -169,7 +153,7 @@ export function renderLiveEnemyDotStatusHtmlV47(
       ? `<img src="${esc(uri)}" alt="" width="14" height="14" class="inline-block w-3.5 h-3.5 mr-1 align-text-bottom" onerror="this.style.display='none'" />`
       : '';
     chips.push(
-      `<span data-v47-enemy-status="bleed" data-v47-expiring="${sum.isExpiringSoon ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${borderStyle} border-rose-500/80 bg-rose-950/75 text-rose-200 text-[11px] font-semibold mono-num">${imgTag}<span>流血 ×${sum.bleedStacks}</span></span>`,
+      `<span data-v47-enemy-status="bleed" data-v47-expiring="${sum.bleedExpiringSoon ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${sum.bleedExpiringSoon ? 'border-dashed' : 'border-solid'} border-rose-500/80 bg-rose-950/75 text-rose-200 text-[11px] font-semibold mono-num">${imgTag}<span>流血 ×${sum.bleedStacks}</span></span>`,
     );
   }
 

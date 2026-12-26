@@ -42,8 +42,7 @@ export const endgameLivePortV42: EndgameUiPortV42 = {
       case 'claim_sunder': ok = await claimLiveSunderV42(command, context.operationId); break;
       case 'claim_offline': {
         const result = await claimRealOfflineRewardsUnifiedV4({ source: 'button' });
-        ok = result.ok;
-        break;
+        return { ok: result.ok, message: result.ok ? '已提交离线结算。' : '离线结算未完成，请查看离线战报与待结算时长。' };
       }
     }
     return { ok, message: ok ? '已提交并恢复最新状态。' : '尚未完成；权益已保留，请检查仓库、报价或恢复状态。' };

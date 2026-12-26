@@ -17,6 +17,7 @@ import type { EnemyStatusRuntimeStateV42 } from '../hostSession/monsterEcologyAn
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { CompiledV46LoadoutStats } from '../itemization/loadoutV46StatsHelper.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
+import type { TacticalPostureKeyV47 } from '../math/dotAndPersistentContractsV47.js';
 import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
@@ -334,6 +335,7 @@ export interface SimBattleWorldV4 {
   triggerBook: TriggerRuntimeBookkeepingV4;
   keystoneConfig: KeystoneRuntimeConfigV4 | null;
   keystoneState: KeystoneRuntimeStateV4;
+  gambitPreset?: TacticalPostureKeyV47;
   tacticsPolicy?: Partial<TacticsPolicyV4>;
   corpseContentionOrder?: 'hero_first' | 'construct_first';
   enemies: SimEnemyEntityV4[];

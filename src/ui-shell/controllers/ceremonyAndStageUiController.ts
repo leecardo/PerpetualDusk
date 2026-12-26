@@ -501,7 +501,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           <button type="button" data-switch-slot="${s.slotId}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${s.heroName} · ${getSlotEffectiveTitle(s)}</button>
           <button type="button" data-top-rename-slot="${s.slotId}" class="px-1.5 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-[#d8be8c] border-l border-stone-800" title="重命名【${s.heroName}】">✎</button>
           ${totalSlots > 1 && i < totalSlots - 1 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="down" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-l border-stone-800" title="向后移动顺位">▶</button>` : ''}
-          <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（装备自动退回同域公共箱）">${armed ? '确认删?' : '×'}</button>
+          <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（请先手动存放需保留的装备）">${armed ? '确认删?' : '×'}</button>
         </span>`;
       }).join('');
     }

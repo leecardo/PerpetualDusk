@@ -1314,6 +1314,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         delSelBtn.classList.toggle('opacity-40', !selObj);
         const armedSel = Boolean(selObj && selectedRosterIdx >= 0 && armedRosterIdx === selectedRosterIdx);
         delSelBtn.textContent = armedSel ? `⚠ 确认删除【${selObj.heroName}】` : '删除角色';
+        const warning = document.getElementById('campfireDeleteWarning');
+        if (warning) warning.hidden = !armedSel;
       }
     }
 
@@ -1439,8 +1441,8 @@ ${v3PriProf.twoLineStory[1]}`
     const scopeHint = document.getElementById('campfireRealmEconomyScopeHint');
     if (scopeHint) {
       scopeHint.textContent = isHc
-        ? '专家域：经济与普通域完全隔离；阵亡后角色与随身装备永久冻结封存，仅专家域公共仓保留。'
-        : '普通域：共享公共仓库、金币、12类材料、符文、圣杯与配方；角色等级与任务独立。';
+        ? '专家域：与普通域完全隔离；阵亡后角色与随身装备永久封存，同域共享仓库与圣杯，不继承角色钱包。'
+        : '普通域：同域共享公共仓库与圣杯；角色钱包、等级与任务独立。';
     }
     const nmVal = validateCampfireHeroNameV3(inpNm?.value || '');
     const nmMsgEl = document.getElementById('campfireHeroNameValidationMsg');
@@ -1456,7 +1458,7 @@ ${v3PriProf.twoLineStory[1]}`
       st4Card.innerHTML = `
         <div class="font-bold text-sm text-[#FFD18A]">${nmVal.normalizedName || '未命名'} · ${dualT}</div>
         <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name}（${(priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A).name}） · 副专精：${secPlug.name}</div>
-        <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家仓库）' : '普通模式（同域角色共享仓库、材料与圣杯）'}</div>
+        <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家仓库）' : '普通模式（同域角色共享仓库与圣杯）'}</div>
         <div class="text-[11px] text-[#D8CEB6]/65">从 1 级罗格营地出发。洗点前可在角色页查看剩余免费次数。</div>
       `;
     }

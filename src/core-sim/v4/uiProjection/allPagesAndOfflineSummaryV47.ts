@@ -4,20 +4,34 @@
  * Pure zero-DOM module reading directly from frozen V4.7 kernel constants.
  */
 
-import {
-  ELEMENT_INDEX_V4,
-  type CharacterBuildSpecV4,
-  type MasteryIdV4,
-} from '../contracts/index.js';
+import type { CharacterBuildSpecV4, MasteryIdV4 } from '../contracts/index.js';
 import { LOGIC_FPS_V4 } from '../foundation/breakpoints.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+<<<<<<< ours
 import { V47_TRIAL_CANDIDATES } from '../math/dotAndPersistentContractsV47.js';
+import { getWaypointByIdV42 } from '../hostSession/waypointAndRealmCatalogV42.js';
+=======
+import { resolveAbyssalDominionFasterTickRatioV46 } from '../masteries/triMasteryStatusHelpersV46.js';
+import { AILMENT_STEP_FRAMES_V4, type AilmentInstanceV4 } from '../math/ailments.js';
+import {
+  classifyAilmentOriginV47,
+  computeAilmentEffectiveStandardDpsV47,
+  V47_TRIAL_CANDIDATES,
+} from '../math/dotAndPersistentContractsV47.js';
+import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
+>>>>>>> theirs
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/battleWorld.js';
 import {
+  buildWorldSharedDoTDpsContextV47,
+  evaluate2BLTacticalStateV47,
+  evaluate4BTacticalStateV47,
+  is4BRendableBleedAilmentV47,
+  resolveActiveWorldPostureV47,
   V47_2BL_CATALYSIS_TAU_SEC,
   V47_2BL_DEATH_CONTAGION_DEFAULT_ENABLED,
   V47_4B2B_SEPTIC_CATALYSIS_TAU_SEC,
 } from '../runtime/dotTacticsAndCatalysisV47.js';
+import { advanceAilmentTickProgressV47, resolveSubEntityDamageAgainstEnemyV4 } from '../runtime/frameAilmentAndDefenseV43.js';
 import type { SpeedTrackDiagnosticSummaryV44 } from './characterStaticDiagnosticsV44.js';
 
 export const MASTERY_ONE_LINE_PLAYSTYLE_ZH_V47: Readonly<Record<MasteryIdV4, string>> = Object.freeze({
@@ -110,7 +124,7 @@ export interface ArchiveLifecycleDescriptorV47 {
 }
 
 export const ARCHIVE_DOMAIN_BOUNDARY_HEADLINE_ZH_V47 =
-  '普通模式与专家模式资产完全隔离：双方各自拥有独立的公共仓库（各 500 件）、金币、12 类材料、符文、宝石与圣杯图鉴，双域零互通。';
+  '普通模式与专家模式资产完全隔离。同域共享公共仓库（500 件）与圣杯图鉴；角色钱包中的金币、材料、符文与宝石不共享。';
 
 export const ARCHIVE_LIFECYCLE_STATES_V47: readonly ArchiveLifecycleDescriptorV47[] = Object.freeze([
   {
@@ -131,12 +145,12 @@ export const ARCHIVE_LIFECYCLE_STATES_V47: readonly ArchiveLifecycleDescriptorV4
   {
     kind: 'slot_delete',
     badgeZh: '主动删档',
-    ruleZh: '双击删除单个角色仅移除该角色槽位，随身装备自动归还同域公共仓库；清空当前域或整库需独立二次确认。',
+    ruleZh: '篝火确认删除后，角色随身装备与钱包一并删除，不会自动入库。删除同域最后一个角色会清空该域仓库与圣杯；删除全档最后一个角色会重置全部存档。',
   },
   {
     kind: 'expert_permadeath',
     badgeZh: '专家永久死亡',
-    ruleZh: '专家角色阵亡后永久封存英灵殿、随身穿戴装备一并冻结不可复活，但专家域公共仓库、通货与圣杯完整保留供新角色继承。',
+    ruleZh: '专家角色阵亡后永久封存，不可复活。随身装备与个人钱包不由新角色继承；同域公共仓库与圣杯图鉴仍可共享。',
   },
 ]);
 
@@ -155,7 +169,7 @@ export interface OfflineReasonCardV47 {
 }
 
 export interface OfflineFourReasonDiagnosisV47 {
-  readonly primaryCategory: OfflineDiagnosisCategoryV47;
+  readonly primaryCategory: OfflineDiagnosisCategoryV47 | 'none';
   readonly cards: readonly OfflineReasonCardV47[];
 }
 
@@ -171,7 +185,12 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
   readonly isStorageFull: boolean;
   readonly hasWriteLease: boolean;
   readonly lastSettledWaves: number;
-  readonly lastRareOrUniqueDrops: number;
+  readonly lastRareOrUniqueDrops: number | null;
+  readonly waypointId?: string;
+  readonly includesFinalWave?: boolean;
+  readonly frozenSource?: boolean;
+  readonly liveWaypointTrack?: boolean;
+  readonly pending?: boolean;
 }): OfflineFourReasonDiagnosisV47 {
   const qualUnlocked = params.qualificationStatus === 'unlocked';
   const freezeReasons: string[] = [];
@@ -179,14 +198,12 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
   if (params.isHeroFallenExpert) freezeReasons.push('专家角色已永久陨落封存');
   if (params.isDefeatHold) freezeReasons.push('战败返营待整备，需重返节点或路点');
   if (params.hasActiveRealmEncounter) freezeReasons.push('终局特殊秘境进行中（秘境仅在线推进，期间常规离线暂停）');
-  if (params.isStorageFull) freezeReasons.push('共享仓库或随身行囊已满（500 件上限），挂机与领奖已暂停');
+  if (params.isStorageFull) freezeReasons.push('共享仓库已满（500 件上限），请先清理仓库');
   const isFrozen = freezeReasons.length > 0;
-
-  const isNormal = params.difficulty === 'normal';
-  const isNightmare = params.difficulty === 'nightmare';
-  const nonProducingActive = isNormal || isNightmare || !params.isWaypointTrack;
-
-  const qualDetail = qualUnlocked
+  const liveWaypoint = params.liveWaypointTrack ?? params.isWaypointTrack;
+  const qualDetail = params.pending ? '待结算批次沿用离开时已验证的来源，不按当前构筑重新判定。'
+    : !liveWaypoint ? `远征按难度、区域、掉落等级、首领与人数匹配实测样本，${qualUnlocked ? '已匹配' : '请先在线完成匹配的波次'}。`
+    : qualUnlocked
     ? '当前路点已完成连续 3 轮（15 波）在线验证，离线按最近完整 5 波真实采样结算。'
     : params.qualificationStatus === 'reverify_build_changed'
       ? `构筑或装备已变更，需在当前路点在线复验 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）；仅解锁路点不等同离线资格。`
@@ -194,24 +211,23 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
         ? `上次在该路点战败，需在线稳定复验 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）恢复资格。`
         : `需在同一路点与难度下连续完成 3 轮共 15 波（当前 ${params.completedRounds}/3 轮），采样只取最近完整 5 波；解锁路点不等同离线资格。`;
 
-  const nonProducingDetail = isNormal
-    ? '当前为普通难度：不产出渊瘴凝粹与冥河咒印；远征幕首领、地狱高危精英、恐怖地带加成与特殊秘境均为仅在线挑战来源。'
-    : isNightmare
-      ? '当前为噩梦难度：路点仅低概率产出渊瘴凝粹，不产出冥河咒印（需地狱难度）；幕首领与特殊秘境加成为仅在线来源。'
-      : '地狱路点具备渊瘴凝粹与冥河咒印基础产出资格，但远征幕首领、恐怖地带加成与红门/顶峰秘境保底仍仅限在线挑战。';
-
-  const rngZeroActive = qualUnlocked && !isFrozen && params.lastSettledWaves > 0 && params.lastRareOrUniqueDrops <= 0 && !isNormal;
-  const rngDetail = rngZeroActive
-    ? `最近已结算 ${params.lastSettledWaves} 波且来源具备产出资格，未出专精稀有材料或暗金圣物属于正常随机未掉落，并非资格锁定或结算异常。`
-    : '当资格已解锁、未冻结且难度匹配时，单次结算未出高阶材料或暗金属于正常概率波动，可通过累计更多完整波次平滑期望。';
-
-  const primaryCategory: OfflineDiagnosisCategoryV47 = isFrozen
-    ? 'frozen'
-    : !qualUnlocked
-      ? 'unqualified'
-      : isNormal
-        ? 'source_non_producing'
-        : 'rng_zero_drop';
+  const wp = params.waypointId && getWaypointByIdV42(params.waypointId);
+  const act = wp?.boss?.actBossNum;
+  const hell = params.difficulty === 'hell' || params.difficulty === 'torment';
+  const material = !params.isWaypointTrack || params.includesFinalWave === false ? null
+    : hell && act ? (act <= 2 ? '渊瘴凝粹' : '冥河咒印')
+    : params.difficulty === 'nightmare' && act === 5 ? '渊瘴凝粹' : null;
+  const nonProducingActive = !material && !(params.isWaypointTrack && !params.waypointId && hell);
+  const source = `${params.frozenSource ? '离开时' : '当前'}${params.isWaypointTrack ? wp?.name ?? '路点' : '远征'}`;
+  const nonProducingDetail = `${source}：${material ? `尾波可产出${material}` : '仅噩梦巴尔与地狱各幕首领路点尾波可产出专精材料'}。远征首领、高危精英和恐怖地带的专精材料仅限在线。`;
+  const count = params.lastRareOrUniqueDrops;
+  const known = params.lastSettledWaves > 0 && Number.isSafeInteger(count) && count >= 0;
+  const rngZeroActive = known && count === 0 && qualUnlocked && !isFrozen && !nonProducingActive;
+  const rngDetail = known
+    ? `最近结算 ${params.lastSettledWaves} 波，专精材料、暗金装备与圣物净增 ${count}。${rngZeroActive ? '符合来源条件也可能随机未掉落。' : ''}`
+    : '暂无可核对的结算增量，不能判定随机未掉落。';
+  const primaryCategory = isFrozen ? 'frozen' : !qualUnlocked ? 'unqualified'
+    : nonProducingActive ? 'source_non_producing' : rngZeroActive ? 'rng_zero_drop' : 'none';
 
   return {
     primaryCategory,
@@ -220,7 +236,7 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
         category: 'unqualified',
         titleZh: '① 未取得资格',
         active: !qualUnlocked,
-        statusTagZh: qualUnlocked ? '已达标（15波已验）' : '待在线验证',
+        statusTagZh: params.pending ? '历史来源已验证' : qualUnlocked ? (liveWaypoint ? '已达标（15波已验）' : '远征样本匹配') : '待在线验证',
         detailZh: qualDetail,
       },
       {
@@ -228,20 +244,20 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
         titleZh: '② 收益冻结',
         active: isFrozen,
         statusTagZh: isFrozen ? '当前已冻结' : '运行正常',
-        detailZh: isFrozen ? freezeReasons.join('；') + '。' : '当前写锁有效、角色存活且背包与共享仓库均有空余容量，离线累计未被冻结。',
+        detailZh: isFrozen ? freezeReasons.join('；') + '。' : '未发现当前离线冻结条件。',
       },
       {
         category: 'source_non_producing',
         titleZh: '③ 来源不产出',
         active: nonProducingActive,
         statusTagZh: isNormal ? '普通难度无高阶咒印' : isNightmare ? '噩梦无冥河咒印' : '仅特殊首领限在线',
-        detailZh: nonProducingDetail,
+        statusTagZh: nonProducingActive ? '来源不产专精材料' : '路点尾波来源',
       },
       {
         category: 'rng_zero_drop',
         titleZh: '④ 随机未掉落',
         active: rngZeroActive,
-        statusTagZh: rngZeroActive ? '本批随机 0 稀有' : '概率说明',
+        statusTagZh: rngZeroActive ? '本批随机 0 稀有' : known ? '实测增量' : '掉落未知',
         detailZh: rngDetail,
       },
     ],
@@ -258,13 +274,14 @@ export function formatOfflineClaimOutcomeBannerV47(params: {
   readonly xpGained: number;
   readonly lootChecks: number;
   readonly errorCode?: string;
+  readonly sealed?: boolean;
 }): {
-  readonly kind: 'claimed_complete' | 'pending_full_stash' | 'claim_failed';
+  readonly kind: 'claimed_complete' | 'pending_full_stash' | 'sealed_full_stash' | 'claim_failed';
   readonly toastMessageZh: string;
   readonly toastTone: 'gold' | 'warn' | 'error';
   readonly reportHtmlZh: string;
 } {
-  if (params.stopReason === 'completed' && params.remainingSec <= 0) {
+  if (params.stopReason === 'completed' && !params.errorCode && params.remainingSec === 0) {
     const hrs = (params.settledSec / 3600).toFixed(2);
     return {
       kind: 'claimed_complete',
@@ -277,32 +294,27 @@ export function formatOfflineClaimOutcomeBannerV47(params: {
     };
   }
   if (params.stopReason === 'stash_full') {
-    const partial = params.settledBatches > 0
-      ? `仅核销前 ${params.settledBatches}/${params.totalBatches} 批（${params.settledSec} 秒），未领时长 ${params.remainingSec} 秒原样保留；`
-      : `全部待领时长 ${params.remainingSec} 秒原样保留，未作任何核销；`;
+    const pending = params.remainingSec > 0;
+    const kind = pending ? 'pending_full_stash' : 'sealed_full_stash';
+    const detail = pending ? `满仓待领：仍有 ${params.remainingSec} 秒待结算，请先清理共享仓库。`
+      : '满仓停止：本次离线已封存，未结算部分不再补发。清理共享仓库后可重新出征。';
     return {
-      kind: 'pending_full_stash',
-      toastMessageZh: `满仓待领：背包或共享仓库已满（500件上限），剩余 ${params.remainingSec} 秒未领取，请先清理空间。`,
-      toastTone: 'warn',
-      reportHtmlZh: `<div data-v47-offline-outcome="pending_full_stash" class="p-3 rounded bg-amber-950/45 border border-amber-500/80 text-xs space-y-1">
-        <div class="font-bold text-amber-200">⚠ 满仓待领（未完成领取 · 共享仓库或随身行囊已达容量上限）</div>
-        <div class="text-amber-100/90 mono-num">${partial}腾出背包与共享仓库空位后可继续领取。</div>
-      </div>`,
+      kind, toastMessageZh: detail, toastTone: 'warn',
+      reportHtmlZh: `<div data-v47-offline-outcome="${kind}" class="p-3 rounded bg-amber-950/45 border border-amber-500/80 text-xs">⚠ ${detail}本次结算 ${params.settledSec} 秒（${params.wavesSettled} 波）。</div>`,
     };
   }
-  const reasonZh = params.stopReason === 'lease_revoked'
-    ? '当前标签页写权已转移或未持锁'
-    : params.stopReason === 'qualification_required'
-      ? '当前路点尚未建立离线采样快照（需在线完成资格验证）'
-      : `存储或事务中断（${params.errorCode ?? params.stopReason}）`;
+  const reasonZh = params.stopReason === 'lease_revoked' ? '当前标签页写权已转移或未持锁'
+    : params.stopReason === 'qualification_required' ? '当前路点缺少离开时的采样快照'
+    : params.errorCode === 'HOST_FLUSH_FAILED' ? '角色进度保存失败，请重新加载核对已提交进度'
+    : params.stopReason === 'batch_limit' || params.stopReason === 'completed' ? '仍有待结算时长'
+    : params.sealed ? '异常离线计划已封存，未结算部分不再补发' : '存储或事务中断，请重新加载核对';
   return {
     kind: 'claim_failed',
-    toastMessageZh: `离线结算未完成：${reasonZh}，未核销时长 ${params.remainingSec} 秒已保留。`,
+    toastMessageZh: `离线结算未完成：${reasonZh}。`,
     toastTone: 'warn',
-    reportHtmlZh: `<div data-v47-offline-outcome="claim_failed" class="p-3 rounded bg-rose-950/45 border border-rose-500/80 text-xs space-y-1">
-      <div class="font-bold text-rose-200">⛔ 离线结算失败 / 未核销（${reasonZh}）</div>
-      <div class="text-rose-100/90 mono-num">已完成 ${params.settledBatches}/${params.totalBatches} 批（${params.settledSec} 秒），剩余 ${params.remainingSec} 秒已安全保留，恢复条件后重试不会重复或丢失。</div>
-    </div>`,
+    reportHtmlZh: `<div data-v47-offline-outcome="claim_failed" class="p-3 rounded bg-rose-950/45 border border-rose-500/80 text-xs">
+      <div class="font-bold text-rose-200">⛔ 离线结算未完成：${reasonZh}。</div>
+      <div>本次已提交 ${params.wavesSettled} 波（${params.settledSec} 秒），当前显示剩余 ${params.remainingSec} 秒。</div>
   };
 }
 
@@ -376,7 +388,39 @@ export interface LiveEnemyAilmentSummaryV47 {
   readonly nextTickSec: number | null;
   readonly estimatedEndSec: number | null;
   readonly isExpiringSoon: boolean;
+  readonly plagueExpiringSoon: boolean;
+  readonly bleedExpiringSoon: boolean;
   readonly isReadyForCatalysisOrRend: boolean;
+}
+
+function projectDotTimingV47(
+  world: SimBattleWorldV4, enemy: SimEnemyEntityV4, pools: EvaluatedSkillPoolsV4, ail: AilmentInstanceV4,
+): { next: number; end: number } {
+  const step = AILMENT_STEP_FRAMES_V4;
+  const ticks = Math.ceil(ail.remainingFrames / step);
+  const poisonPct = world.hero.combatEffects?.poisonFasterTickPct ?? 0;
+  const domain = resolveAbyssalDominionFasterTickRatioV46(world, pools, enemy) > 0 ? { ...world } : null;
+  const progress = ail.tickProgress ?? world.frame % step;
+  if (!domain && (ail.element !== 'poison' || !poisonPct)) {
+    return { next: Math.ceil(step - progress), end: Math.ceil(ticks * step - progress) };
+  }
+
+  // Preserve fractional carry and the domain's exclusive end frame without replaying combat.
+  let carry = progress;
+  let next = 0;
+  let remaining = ticks;
+  for (let f = 1; f <= ticks * step; f++) {
+    if (domain) domain.frame = world.frame + f;
+    const fasterU = domain ? resolveAbyssalDominionFasterTickRatioV46(domain, pools, enemy) : 0;
+    carry = advanceAilmentTickProgressV47(world.frame + f, carry, ail.element, poisonPct, fasterU);
+    if (carry < step) continue;
+    if (!next) next = f;
+    const due = Math.floor(carry / step);
+    remaining -= due;
+    if (remaining <= 0) return { next, end: f };
+    carry -= due * step;
+  }
+  return { next, end: ticks * step };
 }
 
 export function projectLiveEnemyDotBreakdownV47(
@@ -384,59 +428,55 @@ export function projectLiveEnemyDotBreakdownV47(
   enemyId: string,
 ): LiveEnemyAilmentSummaryV47 | null {
   if (!world) return null;
-  const enemy: SimEnemyEntityV4 | undefined = world.enemies.find((e) => e.id === enemyId && e.life > 0);
-  if (!enemy || !enemy.ailments || enemy.ailments.length === 0) return null;
+  const enemy = world.enemies.find((e) => e.id === enemyId && e.life > 0);
+  if (!enemy?.ailments.length) return null;
   const active = enemy.ailments.filter((a) => a.remainingFrames > 0 && a.unamplifiedBasePerSec > 0);
-  if (active.length === 0) return null;
+  if (!active.length) return null;
 
+  const pools = evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+  // The mitigation kernel already applies target vulnerability.
+  const context = buildWorldSharedDoTDpsContextV47(world, pools, enemy, false);
   let plagueStacks = 0;
   let bleedStacks = 0;
-  let otherDotStacks = 0;
+  let plagueEnd = 0;
+  let bleedEnd = 0;
   let totalRemEst = 0;
-  let minFramesToTick = 99;
+  let minFramesToTick = Infinity;
   let maxRemFrames = 0;
-
-  const gearMag = 1 + (world.hero.combatEffects?.ailmentMagnitudePct ?? 0) / 100;
   for (const ail of active) {
-    if (ail.instanceId.startsWith('plague_') || ail.instanceId.startsWith('septic_') || ail.element === 'poison') {
-      plagueStacks += 1;
-    } else if (ail.instanceId.startsWith('bleed_') || ail.element === 'phys') {
-      bleedStacks += 1;
-    } else {
-      otherDotStacks += 1;
+    const { next, end } = projectDotTimingV47(world, enemy, pools, ail);
+    minFramesToTick = Math.min(minFramesToTick, next);
+    maxRemFrames = Math.max(maxRemFrames, end);
+    const origin = classifyAilmentOriginV47(ail);
+    if (origin === 'plague_primary' || origin === 'plague_neighbor') {
+      plagueStacks++;
+      plagueEnd = Math.max(plagueEnd, end);
+    } else if (is4BRendableBleedAilmentV47(ail)) {
+      bleedStacks++;
+      bleedEnd = Math.max(bleedEnd, end);
     }
-    const elemIdx = ELEMENT_INDEX_V4[ail.element];
-    const elemDotMult = 1 + Math.max(0, world.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.60;
-    const pen = world.hero.sourcePenetration?.[elemIdx] ?? 0;
-    const rawRes = enemy.resistances?.[elemIdx] ?? 0;
-    const effRes = Math.max(-100, Math.min(95, rawRes - pen * 100));
-    const resMult = Math.max(0.05, 1 - effRes / 100);
-    const dps = ail.unamplifiedBasePerSec * (ail.dotMultiplier ?? 1) * gearMag * elemDotMult * resMult;
-    totalRemEst += dps * (ail.remainingFrames / LOGIC_FPS_V4);
-
-    const prog = typeof ail.tickProgress === 'number' ? ail.tickProgress : ((world.frame - 1) % 5);
-    const framesToNext = Math.max(1, Math.min(5, Math.ceil(5 - (prog % 5))));
-    if (framesToNext < minFramesToTick) minFramesToTick = framesToNext;
-    if (ail.remainingFrames > maxRemFrames) maxRemFrames = ail.remainingFrames;
+    const raw = computeAilmentEffectiveStandardDpsV47(ail, context) * (ail.remainingFrames / LOGIC_FPS_V4);
+    totalRemEst += resolveSubEntityDamageAgainstEnemyV4(world, enemy, raw, ail.element, world.hero.sourcePenetration, true);
   }
 
-  const readyMinFrames = plagueStacks > 0
-    ? V47_TRIAL_CANDIDATES.plague2BL.minPredictedRemainingFrames
-    : V47_TRIAL_CANDIDATES.boilingBlood4B.minPredictedBleedRemainingFrames;
-  const readyMinStacks = plagueStacks > 0
-    ? V47_TRIAL_CANDIDATES.plague2BL.minReadyStacksByPosture.speed
-    : V47_TRIAL_CANDIDATES.boilingBlood4B.minReadyBleedStacksByPosture.speed;
-  const dominantStacks = Math.max(plagueStacks, bleedStacks);
-
+  const posture = resolveActiveWorldPostureV47(world);
+  const focused = { ...world, enemies: [enemy] };
+  const ready = (world.build.primaryMasteryId === '2B' && pools.activeBranch === 'L' && plagueStacks > 0
+    && evaluate2BLTacticalStateV47(focused, pools, posture).readyForCatalysis)
+    || (world.build.primaryMasteryId === '4B' && bleedStacks > 0
+      && evaluate4BTacticalStateV47(focused, pools, posture).readyToSelectQ);
+  const expiring = (frames: number) => frames > 0 && frames < 35;
   return {
     enemyId,
     plagueStacks,
     bleedStacks,
-    otherDotStacks,
-    totalRemainingDamageEst: Math.max(1, Math.round(totalRemEst)),
+    otherDotStacks: active.length - plagueStacks - bleedStacks,
+    totalRemainingDamageEst: Math.round(totalRemEst),
     nextTickSec: Number((minFramesToTick / LOGIC_FPS_V4).toFixed(2)),
     estimatedEndSec: Number((maxRemFrames / LOGIC_FPS_V4).toFixed(1)),
-    isExpiringSoon: maxRemFrames > 0 && maxRemFrames < 35,
-    isReadyForCatalysisOrRend: dominantStacks >= readyMinStacks && maxRemFrames >= readyMinFrames,
+    isExpiringSoon: expiring(maxRemFrames),
+    plagueExpiringSoon: expiring(plagueEnd),
+    bleedExpiringSoon: expiring(bleedEnd),
+    isReadyForCatalysisOrRend: ready,
   };
 }

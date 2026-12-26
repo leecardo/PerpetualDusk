@@ -40,6 +40,7 @@ export function loadV47CombatApi() {
         export { Game } from './src/core-sim/state';
         export * from './src/core-sim/v4/index';
         export * from './src/core-sim/v4/hostSession/shellMasteryTacticsV43';
+        export { stepCommittedActionV4 } from './src/core-sim/v4/hostSession/shellCommittedActionV4';
         export * from './src/core-sim/v4/masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43';
         export * from './src/core-sim/v4/runtime/persistentObjects';
       `,

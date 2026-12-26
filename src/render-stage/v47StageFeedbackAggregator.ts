@@ -293,6 +293,18 @@ export class StageFeedbackAggregatorV47 {
     emitted: AggregatedPopEmitV47[],
   ): void {
     const act = world.activeAction;
+    // One recall can terminate several hammers, and the action need not still be active.
+    for (let i = world.terminationsLog.length - 1; i >= 0; i--) {
+      const rec = world.terminationsLog[i];
+      if (rec.frame !== world.frame) break;
+      if (rec.kind !== 'hammer' || rec.reason !== 'active_lossy_detonate') continue;
+      const rootId = act?.startFrame === world.frame ? act.rootId : `hammer_recall_${world.frame}`;
+      if (this.tryClaimVisual(rootId, 'hero', 'hammer_recall')) {
+        this.hammerRecallCues.push({ rootId, age: 0, maxAge: 14 });
+        if (this.hammerRecallCues.length > 4) this.hammerRecallCues.shift();
+      }
+      break;
+    }
     if (!act || act.startFrame !== world.frame) return;
     if (act.tags.includes('life_paid_ok')) {
       const lifeRec = [...world.resourceLedger].reverse().find((r) => r.frame === world.frame && r.resource === 'life' && r.actualPaid > 0);
@@ -303,10 +315,6 @@ export class StageFeedbackAggregatorV47 {
     if (act.skillId === '2b_inh_toxin_extract' && act.targetId) {
       const pop = this.triggerCatalysisRing(act.rootId, act.targetId, { reverse: true }, resolveTargetCoord);
       if (pop) emitted.push(pop);
-    }
-    if (act.skillId === '5a_sanctum_shift' && this.tryClaimVisual(act.rootId, 'hero', 'hammer_recall')) {
-      this.hammerRecallCues.push({ rootId: act.rootId, age: 0, maxAge: 14 });
-      if (this.hammerRecallCues.length > 4) this.hammerRecallCues.shift();
     }
   }
 
@@ -329,7 +337,7 @@ export class StageFeedbackAggregatorV47 {
     if (world.hero.isHardControlled && !this.lastHeroWasControlled) this.resetOnBoundary('hard_control');
     this.lastHeroWasControlled = world.hero.isHardControlled;
 
-    const emitted: AggregatedPopEmitV47[] = [];
+    const emitted = this.flushDueDotBuckets(world.frame, resolveTargetCoord);
     for (const dt of effects?.dotTicksV47 ?? []) {
       this.recordNaturalDotTick(world.frame, dt.targetId, dt.sourceCategory, dt.element, dt.damage);
     }
@@ -365,7 +373,6 @@ export class StageFeedbackAggregatorV47 {
     for (const enemy of world.enemies) {
       if (enemy.life <= 0) emitted.push(...this.flushTargetOnDeath(enemy.id, resolveTargetCoord));
     }
-    emitted.push(...this.flushDueDotBuckets(world.frame, resolveTargetCoord));
     this.lastTelemetry.pendingDotBuckets = this.dotBuckets.size;
     return emitted;
   }

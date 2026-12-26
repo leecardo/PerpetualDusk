@@ -15,6 +15,15 @@ import {
   removeBrowserProfile,
   startVitePreviewServer,
 } from '../v41/cdp_browser_helper.mjs';
+import { reportPath } from '../v41/release_version_meta.mjs';
+
+const waitUntil = async (check, label) => {
+  const deadline = performance.now() + 5000;
+  while (!check()) {
+    if (performance.now() >= deadline) throw new Error(`Timed out: ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -36,6 +45,7 @@ async function withIsolatedTab(webUrl, vp, fn) {
     browser = await launchChromiumCdp(profile);
     const tab = await browser.openTab(webUrl, vp);
     await tab.waitFor(READY_EXPR, 20000);
+    await tab.evalJs(`window.waitUntilM05 = ${waitUntil}; true`);
     const out = await fn(tab);
     assert.equal(tab.pageErrors.length, 0, `${vp.label} pageErrors: ${tab.pageErrors.join('; ')}`);
     await tab.close();
@@ -97,9 +107,15 @@ async function replayF1F6AndF2InTab(tab, isMobile) {
     const qDet = document.querySelector('[data-v44-pri-slot-card="Q"] details');
     if (qDet) qDet.open = true;
     let f6Steps = 0;
-    document.querySelector('[data-v44-pri-slot-card="Q"] [data-v44-open-codex-term]')?.click();
+    const qSelector = '[data-v44-pri-slot-card="Q"] [data-v44-open-codex-term]';
+    document.querySelector(qSelector).focus();
+    window.scrollTo(0, 155);
+    const characterY = window.scrollY;
+    document.querySelector(qSelector).click();
     f6Steps += 1;
+    if (window.Game.activeTab !== 'codex') throw new Error('F6 did not open codex');
     document.querySelector('[data-codex-tab="mechanics"]')?.click();
+    window.scrollTo(0, 0);
     if (${JSON.stringify(isMobile)}) {
       document.getElementById('btnToggleCodexNavDrawer')?.click();
       const openBefore = !document.getElementById('codexSubTabNav')?.classList.contains('hidden');
@@ -110,11 +126,10 @@ async function replayF1F6AndF2InTab(tab, isMobile) {
     f6Steps += 1;
     const f6ReturnedToCharacter = window.Game.activeTab === 'character';
     const f6DetailsStillOpen = Boolean(document.querySelector('[data-v44-pri-slot-card="Q"] details')?.open);
+    if (!document.activeElement.matches(qSelector) || !characterY || window.scrollY !== characterY) throw new Error('F6 character focus or scroll lost');
     await live.commitIntent({ kind: 'claim_starter_provision', expectedRev: live.getSession().rev });
-    for (let i = 0; i < 3; i++) {
-      const st = live.getSession();
-      await live.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: st.rev, claimId: st.claimWatermark + 1, areaLevel: 78, goldGain: 25000, dustGain: 400, shardGain: 25, emberGain: 0, rollEquipmentDrop: true });
-    }
+    const st = live.getSession();
+    await live.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: st.rev, claimId: st.claimWatermark + 1, areaLevel: 78, goldGain: 25000, dustGain: 400, shardGain: 25, emberGain: 0, rollEquipmentDrop: false });
     live.getSession().wallet.miasmaEssence = 6; live.getSession().wallet.stygianSigil = 4;
     await live.commitIntent({
       kind: 'buy_vendor_base_v41', expectedRev: live.getSession().rev, baseId: 'v41_base_26_body_armor_norm', guaranteedOpenSockets: 0,
@@ -122,7 +137,7 @@ async function replayF1F6AndF2InTab(tab, isMobile) {
     const resArmor = live.getSession().inventory.at(-1);
     resArmor.rarity = 'rare';
     resArmor.itemLevel = 75;
-    resArmor.affixes = [{ affixId: 'v41_aff_res_fire', scope: 'core_defense', tier: 4, reqLevel: 1, payload: { resistances: [0, 36, 0, 0, 0, 0] } }];
+    resArmor.affixes = [{ affixId: 'v41_aff_core_res_fire', scope: 'conversion_and_pen', tier: 4, reqLevel: 1, payload: { resistances: [0, 36, 0, 0, 0, 0] } }];
     const d1 = sl.dagNodes.find((n) => n.depth === 1);
     cr.advanceToDagNode(d1.nodeId, true);
     window.Game.combat.tick = (window.Game.combat.tick || 0) + 500;
@@ -135,13 +150,16 @@ async function replayF1F6AndF2InTab(tab, isMobile) {
     f2Steps += 1;
     await new Promise((r) => setTimeout(r, 30));
     const prevBodyUid = live.getSession().equippedBySlot.bodyArmor?.itemUid || '';
-    document.querySelector('[data-v41-equip-hero="' + resArmor.itemUid + '"]')?.click();
+    document.querySelector('#itemInspectorBox [data-v41-equip-hero="' + resArmor.itemUid + '"]').click();
     f2Steps += 1;
-    await new Promise((r) => setTimeout(r, 40));
+    await window.waitUntilM05(() => live.getSession().equippedBySlot.bodyArmor?.itemUid === resArmor.itemUid, 'F2 equip');
     const oldReturnedToBag = !prevBodyUid || live.getSession().inventory.some((x) => x.itemUid === prevBodyUid);
-    document.querySelector('#v44CrossPageDefeatRetryBar [data-v44-defeat-act="retry_origin"]')?.click();
+    document.querySelector('#v44CrossPageDefeatRetryBar [data-v44-defeat-act="retry_origin"]').click();
     f2Steps += 1;
-    const f2RetriedOrigin = window.Game.activeTab === 'battle' && cr.getCurrentDagNode()?.nodeId === d1.nodeId;
+    const f2RetriedOrigin = window.Game.activeTab === 'battle' && cr.getCurrentDagNode()?.nodeId === d1.nodeId && !window.Game.paused;
+    // Retry resumes combat. Drain settlements before F3 so its vendor purchase cannot race a revision change.
+    window.Game.paused = true;
+    await window.waitForV41SettlementDrainV4?.();
     return {
       resArmorUid: resArmor.itemUid,
       f1: { steps: f1Steps, qPreviewOnFace, f1BranchActive },
@@ -157,51 +175,52 @@ async function replayF3F4AndF5InTab(tab, resArmorUid) {
     const sl = cr.getActiveSlot();
     const live = window.PerpetualDuskV41.session;
 
-    await live.commitIntent({
+    const purchase = await live.commitIntent({
       kind: 'buy_vendor_base_v41', expectedRev: live.getSession().rev, baseId: 'v41_base_26_body_armor_norm', guaranteedOpenSockets: 1,
     });
+    if (!purchase.ok) throw new Error('F3 vendor fixture: ' + purchase.errorCode);
     const upgradeArmor = live.getSession().inventory.at(-1);
     upgradeArmor.rarity = 'rare';
     upgradeArmor.itemLevel = 80;
     upgradeArmor.affixes = [
-      { affixId: 'v41_aff_res_fire', scope: 'core_defense', tier: 5, reqLevel: 1, payload: { resistances: [0, 45, 0, 0, 0, 0] } },
-      { affixId: 'v41_aff_core_life', scope: 'core_defense', tier: 5, reqLevel: 1, payload: { flatLife: 110 } },
+      { affixId: 'v41_aff_core_res_fire', scope: 'conversion_and_pen', tier: 5, reqLevel: 1, payload: { resistances: [0, 44, 0, 0, 0, 0] } },
+      { affixId: 'v41_aff_core_max_life', scope: 'global_character', tier: 3, reqLevel: 1, payload: { flatMaxLife: 110 } },
     ];
-    document.querySelector('[data-tab="inventory"]')?.click();
+    document.querySelector('[data-tab="inventory"]').click();
     window.renderAll?.();
     let f3Steps = 0;
     const harvestChip = document.querySelector('[data-v47-harvest-compare-uid="' + upgradeArmor.itemUid + '"]')
       || document.querySelector('[data-v41-select-uid="' + upgradeArmor.itemUid + '"]');
-    harvestChip?.click();
+    harvestChip.click();
     f3Steps += 1;
-    const f3HasNetCompare = (document.getElementById('itemInspectorBox')?.textContent || '').includes('生命');
-    document.querySelector('#itemInspectorBox [data-v41-equip-hero="' + upgradeArmor.itemUid + '"]')?.click();
+    const comparison = document.getElementById('itemInspectorBox').textContent;
+    const f3HasNetCompare = comparison.includes('生命') && comparison.includes('净有效抗性') && comparison.includes('+8%');
+    document.querySelector('#itemInspectorBox [data-v41-equip-hero="' + upgradeArmor.itemUid + '"]').click();
     f3Steps += 1;
-    await new Promise((r) => setTimeout(r, 40));
+    await window.waitUntilM05(() => live.getSession().equippedBySlot.bodyArmor?.itemUid === upgradeArmor.itemUid, 'F3 equip');
     const f3Equipped = live.getSession().equippedBySlot.bodyArmor?.itemUid === upgradeArmor.itemUid;
     const f3PrevReturnedToBag = live.getSession().inventory.some((x) => x.itemUid === ${JSON.stringify(resArmorUid)});
 
-    const f4Item = live.getSession().inventory.find((x) => x.itemUid === ${JSON.stringify(resArmorUid)}) || live.getSession().inventory[0];
-    document.querySelector('[data-v41-select-uid="' + f4Item.itemUid + '"]')?.click();
+    const f4Item = live.getSession().inventory.find((x) => x.itemUid === ${JSON.stringify(resArmorUid)});
+    document.querySelector('[data-v41-select-uid="' + f4Item.itemUid + '"]').click();
     let f4Steps = 0;
     const miasmaBefore = live.getSession().wallet.miasmaEssence;
-    document.querySelector('[data-v47-focus-ws-w11="' + f4Item.itemUid + '"]')?.click();
+    document.querySelector('[data-v47-focus-ws-w11="' + f4Item.itemUid + '"]').click();
     f4Steps += 1;
     const totalW11PoolButtons = document.querySelectorAll('[data-ws-submode^="W11_"]').length;
     const affSel = document.getElementById('selV41WsAffixOrGemParam');
-    if (affSel && affSel.options.length > 1) {
-      affSel.selectedIndex = 1;
-      affSel.dispatchEvent(new Event('change', { bubbles: true }));
-      f4Steps += 1;
-    }
-    document.getElementById('btnV41WsCommitCraft')?.click();
+    affSel.selectedIndex = 1;
+    affSel.dispatchEvent(new Event('change', { bubbles: true }));
     f4Steps += 1;
-    await new Promise((r) => setTimeout(r, 50));
+    document.getElementById('btnV41WsCommitCraft').click();
+    f4Steps += 1;
+    await window.waitUntilM05(() => document.querySelector('#v41WsCommitResultBanner [data-v46-w11-result="1"]'), 'F4 commit');
     const f4Committed = live.getSession().wallet.miasmaEssence === miasmaBefore - 2
       && Boolean(document.querySelector('#v41WsCommitResultBanner [data-v46-w11-result="1"]'));
 
     const sG = live.getSession();
-    await live.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sG.rev, sharedGrail: { ...sG.grail, discoveredCatalogIds: ['v41_set_1A_helm', 'v41_set_1A_gloves'] } });
+    const grail = await live.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sG.rev, sharedGrail: { ...sG.grail, discoveredCatalogIds: ['v41_set_1A_helm', 'v41_set_1A_gloves'] } });
+    if (!grail.ok) throw new Error('F5 grail fixture: ' + grail.errorCode);
     sl.unlockedDifficulties = ['normal', 'nightmare'];
     sl.unlockedWaypointActs = [1, 2, 3];
     sl.unlockedActsByDiff = { normal: [1, 2, 3], nightmare: [1, 2, 3], hell: [] };
@@ -447,6 +466,9 @@ async function main() {
     }
 
     await verifySameSlotRecreationAndExpertFallen(webUrl);
+    const output = reportPath('V47_FLOW_METRICS.json', ROOT);
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(output, JSON.stringify({ measurements: summaryRows }, null, 2) + '\n');
     console.log(
       `[V47-M05 Browser F2~F6, ALT-01 & NAV-01 GREEN] ${summaryRows.map((r) => `${r.viewport}: ${r.oldComparableTotal}->${r.newComparableTotal} (-${r.reductionPct}%, F6 Esc=${r.f6EscSteps}步)`).join(' | ')}`,
     );

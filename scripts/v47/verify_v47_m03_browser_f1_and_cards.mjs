@@ -23,6 +23,7 @@ import {
   removeBrowserProfile,
   startVitePreviewServer,
 } from '../v41/cdp_browser_helper.mjs';
+import { reportPath } from '../v41/release_version_meta.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -67,7 +68,7 @@ async function createHeroInTab(tab, heroName, masteryId) {
   })()`, 15000);
   await tab.evalJs(`(async () => {
     window.Game.paused = true;
-    await window.waitForV41SettlementDrainV4?.();
+    await window.waitForV41SettlementDrainV4();
   })()`);
 }
 
@@ -93,29 +94,48 @@ async function eval5CDensityAndControls(tab, withPlus3Bonus) {
         reqLevel: 1,
         payload: { classPrimarySkills: { c4_bloodsworn: 3, c5_paladin: 3, c6_assassin: 3 } },
       }];
-      document.querySelector('[data-tab="inventory"]')?.click();
-      window.renderAll?.();
-      document.querySelector('[data-v41-select-uid="' + amu.itemUid + '"]')?.click();
-      document.querySelector('[data-v41-equip-hero="' + amu.itemUid + '"]')?.click();
-      await new Promise((r) => setTimeout(r, 60));
+      const equip = await live.commitIntent({ kind: 'equip_hero_item', expectedRev: live.getSession().rev, itemUid: amu.itemUid, targetSlot: 'amulet' });
+      if (!equip.ok) throw new Error('5C fixture equip: ' + equip.errorCode);
     }
-    try {
-      sl.level = 11;
-      sl.charBuild.secMode = 'class_expertise';
-      sl.charBuild.secSkills = [0, 0, 0, 0];
-      document.querySelector('[data-tab="character"]')?.click();
-      document.querySelector('[data-char-subtab="skills"]')?.click();
-      window.renderAll?.();
-
-      const hdrAt0Pri = document.getElementById('v44MasteryBuildHeaderBar')?.textContent || '';
+    const uCard = () => document.querySelector('[data-v44-pri-slot-card="U"]');
+    const auraState = () => {
+      const { hero } = window.ChronicleRuntime.v4Session.getLiveWorld();
+      return {
+        text: uCard().innerText, badge: uCard().querySelector('[data-v44-status-state]').dataset.v44StatusState,
+        active: Boolean(hero.hymnTrinityActiveV46), reserved: hero.reservedMana, maxMana: hero.maxMana,
+      };
+    };
+    const activate = async () => {
+      await window.waitForV41SettlementDrainV4();
+      window.Game.paused = false;
+      try {
+        for (let i = 0; i < 100 && !window.ChronicleRuntime.v4Session.getLiveWorld().hero.hymnTrinityActiveV46; i++) window.stepSingleTick();
+      } finally {
+        window.Game.paused = true;
+      }
+      window.renderAll();
+      return auraState();
+    };
+    sl.level = 11;
+    sl.charBuild.secMode = 'class_expertise';
+    sl.charBuild.secSkills = [0, 0, 0, 0];
+    await window.syncV41HeroProgressionFromHostSlotV4(sl);
+    document.querySelector('[data-tab="character"]').click();
+    document.querySelector('[data-char-subtab="skills"]').click();
+    window.renderAll();
+    const locked = auraState();
+    const hdrAt0Pri = document.getElementById('v44MasteryBuildHeaderBar').textContent;
       document.querySelector('[data-v44-pri-slot-card="P"] button[data-alloc-amt="1"]')?.click();
       const hdrAt1Pri = document.getElementById('v44MasteryBuildHeaderBar')?.textContent || '';
       document.querySelector('[data-v44-pri-slot-card="P"] button[data-alloc-amt="1"]')?.click();
       document.querySelector('[data-v44-pri-slot-card="P"] button[data-alloc-amt="1"]')?.click();
       for (let i = 0; i < 3; i++) document.querySelector('[data-v44-pri-slot-card="Q"] button[data-alloc-amt="1"]')?.click();
       for (let i = 0; i < 3; i++) document.querySelector('[data-v44-pri-slot-card="U"] button[data-alloc-amt="1"]')?.click();
-      window.renderAll?.();
-
+      await window.waitForV41SettlementDrainV4();
+      window.renderAll();
+      const inactive = auraState();
+      window.ChronicleRuntime.advanceToDagNode(sl.dagNodes.find(n => n.depth === 1).nodeId, false);
+      const before = await activate();
       const cards = Array.from(document.getElementById('primarySkillTreeGrid')?.children || []);
       const perCardChars = cards.map((el) => {
         const clone = el.cloneNode(true);
@@ -124,26 +144,26 @@ async function eval5CDensityAndControls(tab, withPlus3Bonus) {
         return (clone.textContent || '').replace(/\\s+/g, '').length;
       });
       const totalCollapsedChars = perCardChars.reduce((a, b) => a + b, 0);
-      const uCardBefore10 = document.querySelector('[data-v44-pri-slot-card="U"]')?.textContent || '';
-
-      document.querySelector('[data-v44-pri-slot-card="U"] button[data-alloc-amt="1"]')?.click();
-      const uCardAfter10 = document.querySelector('[data-v44-pri-slot-card="U"]')?.textContent || '';
-      const hdrAfter10 = document.getElementById('v44MasteryBuildHeaderBar')?.textContent || '';
+      uCard().querySelector('button[data-alloc-amt="1"]').click();
+      const after = await activate();
+      const hdrAfter10 = document.getElementById('v44MasteryBuildHeaderBar').textContent;
       sl.level = 30;
-      sl.charBuild.secMode = 'dual_class';
-      document.querySelector('[data-v44-toggle-route-drawer="1"]')?.click();
-      document.querySelector('[data-switch-sec-mode="class_expertise"]')?.click();
-      await new Promise((r) => setTimeout(r, 40));
+      document.querySelector('[data-v44-toggle-route-drawer="1"]').click();
+      document.querySelector('[data-switch-sec-mode="dual_class"]').click();
+      await window.waitForV41SettlementDrainV4();
+      document.querySelector('[data-switch-sec-mode="class_expertise"]').click();
       document.querySelector('[data-char-tree-toggle="secondary"]')?.click();
       for (let i = 0; i < 9; i++) {
         document.querySelector('#secondarySkillTreeGrid [data-alloc-skill="sec"][data-skill-idx="1"][data-alloc-amt="1"]')?.click();
       }
-      await new Promise((r) => setTimeout(r, 40));
-      const hdrAt9Expertise = document.getElementById('v44MasteryBuildHeaderBar')?.textContent || '';
-      document.getElementById('v44MasteryRouteManageDrawer')?.classList.add('hidden');
+      const hdrAt9Expertise = document.getElementById('v44MasteryBuildHeaderBar').textContent;
+      const spentExpertise = sl.charBuild.secSkills[1];
+      await window.waitForV41SettlementDrainV4();
+      const settledExpertise = window.PerpetualDuskV41.session.getSession().build.secondary;
+      const settledHeader = document.getElementById('v44MasteryBuildHeaderBar').textContent;
 
-      document.querySelector('[data-v44-toggle-route-drawer="1"]')?.click();
-      document.querySelector('[data-v44-quick-town-respec="1"]')?.click();
+      if (document.getElementById('v44MasteryRouteManageDrawer').classList.contains('hidden')) document.querySelector('[data-v44-toggle-route-drawer="1"]').click();
+      document.querySelector('[data-v44-quick-town-respec="1"]').click();
       const bannerOpen = !document.getElementById('charAllocPreviewConfirmBanner')?.classList.contains('hidden');
       const bannerText = document.getElementById('charAllocPreviewConfirmBanner')?.textContent || '';
       const skillsStillVisibleDuringPreview = !document.getElementById('charPaneSkills')?.classList.contains('hidden');
@@ -153,10 +173,9 @@ async function eval5CDensityAndControls(tab, withPlus3Bonus) {
       return {
         primaryTitle: document.getElementById('priTreeHeaderTitle')?.textContent || '',
         perCardChars, totalCollapsedChars, hdrAt0Pri, hdrAt1Pri,
-        uCardBefore10, uCardAfter10, hdrAfter10, hdrAt9Expertise,
+        locked, inactive, before, after, hdrAfter10, hdrAt9Expertise, spentExpertise, settledExpertise, settledHeader,
         sk02: { bannerOpen, bannerText, skillsStillVisibleDuringPreview, skillsStillVisibleAfterCancel },
       };
-    } finally {}
   })()`);
 }
 
@@ -213,7 +232,7 @@ async function evalMainF1FlowInTab(tab, isMobile) {
     const brBtnL = document.querySelector('#priBranchSwitchBar [data-switch-branch="L"]');
     const branchVisibleWithoutDrawer = Boolean(brBtnL && brBtnL.offsetParent !== null && drawerHidden);
     if (brBtnL) { brBtnL.click(); steps += 1; }
-    await new Promise((r) => setTimeout(r, 40));
+    await window.waitForV41SettlementDrainV4();
     const branchActive = (document.querySelector('#priBranchSwitchBar [data-switch-branch="L"]')?.textContent || '').includes('当前配置');
     const qCardTextAfterL = document.querySelector('[data-v44-pri-slot-card="Q"]')?.textContent || '';
     return {
@@ -241,7 +260,7 @@ async function evalF1EdgeCasesInTab(tab, isMobile) {
       if (sl.charBuildV2) sl.charBuildV2.priRanks = {};
       sl.charBuild.priSkills = [0, 0, 0, 0, 0, 0];
       sl.charBuild.secSkills = [0, 0, 0, 0];
-      sl.charBuild.branch = 'none';
+      sl.charBuild.branchChoice = 'none';
       sl.charBuild.str = 0; sl.charBuild.dex = 0; sl.charBuild.vit = 0; sl.charBuild.ene = 0;
       return window.SanctuaryBuildAndCodex.getPointPools(sl);
     };

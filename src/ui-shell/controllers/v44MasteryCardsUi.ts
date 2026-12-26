@@ -9,7 +9,10 @@ import {
   buildPermStatSnapshotV43,
   canRouteHaveSecondTransmuteChannelV47,
   classifySkillGrowthStateV44,
-  preview5CAuraReservationV47,
+  ChronicleRuntime,
+  computeSyncedV4BuildFromHostSlotV4,
+  evaluateSkillPoolsV4,
+  recomputeHeroManaReservationV46,
   computeReplacedTacticalSlotModifiersV44,
   ELEM_ZH_V44,
   evaluateInheritanceSwitchDiffV44,
@@ -30,6 +33,7 @@ import {
   type SecondaryFourCardsProjectionV44,
   type SwitchDiffViewV44,
 } from '../../core-sim';
+import { evaluate5CTrinityAuraSnapshotV46 } from '../../core-sim/v4/masteries/c5_paladin/hymnAura5C';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { channelText } from './masteryCopy';
 import { skillGuide, skillRoles } from './skillGuide';
@@ -70,6 +74,14 @@ function growthBadgeClsV44(state: string): string {
   return 'border-stone-700 bg-stone-900/80 text-stone-400';
 }
 
+function resolveMasteryContextV44(sl: any) {
+  const ctx = resolveLiveCompileInputAndSnapV44(sl);
+  if (!ctx) return null;
+  // Allocation clicks repaint the slot before the queued V41 settlement updates its build.
+  const { nextBuild } = computeSyncedV4BuildFromHostSlotV4(sl, ctx.compileInput.build);
+  return { ...ctx, compileInput: { ...ctx.compileInput, build: nextBuild } };
+}
+
 export function renderMasteryHeaderBarV44(params: {
   readonly sl: any;
   readonly primaryTitleZh: string;
@@ -84,7 +96,7 @@ export function renderMasteryHeaderBarV44(params: {
   const lv = Number(params.sl?.level || 1);
   const tPts = Number(params.sl?.charBuild?.secSkills?.[1] || 0);
 
-  const liveCtx = resolveLiveCompileInputAndSnapV44(params.sl);
+  const liveCtx = resolveMasteryContextV44(params.sl);
   const secProj = liveCtx ? evaluateSecondaryFourCardsV44({ compileInput: liveCtx.compileInput }) : null;
   const candLen = secProj?.transmutationCard.choices.length ?? (params.isExpertiseMode ? 1 : 2);
   const canDualChannel = liveCtx
@@ -134,7 +146,6 @@ function buildCompactPurposeLineV47(
   slot: PrimarySlotIdV4,
   branch: 'none' | 'L' | 'R',
   effRk: number,
-  liveSnap: any,
 ): string {
   if (masteryId === '2B' && slot === 'Q') {
     return branch === 'L'
@@ -155,11 +166,6 @@ function buildCompactPurposeLineV47(
       return `按烙印充能引爆秘法直伤与剧毒，命中后每枚充能至多保留 ${keepPct}%（非层数比例）。`;
     }
   }
-  if (masteryId === '5C' && slot === 'U') {
-    return effRk >= 8
-      ? '第三道光环已开启（缩短叠层持续伤害时间）；保留效率能省法力，不降低标称光环伤害。'
-      : '当前开启 2 道光环；保留效率能省法力，不降低按标称比例计算的光环伤害。';
-  }
   if (masteryId === '6C' && slot === 'U') {
     const cloneCnt = branch === 'L' ? 2 : 1;
     return `唤出 ${cloneCnt} 具分身复刻直接伤害，召唤物伤害加成对分身无效。`;
@@ -169,7 +175,6 @@ function buildCompactPurposeLineV47(
     : skillGuide[masteryId][slot];
   const clauses = String(full || '').split(/[；。]/).filter(Boolean);
   const joined = clauses.slice(0, 2).join('；');
-  void liveSnap;
   return joined.length > 68 ? `${joined.slice(0, 67)}…` : `${joined}。`;
 }
 
@@ -188,7 +193,7 @@ function buildCompactNextDeltaV47(
     const curAuras = effRk >= 8 ? 3 : 2;
     const nextAuras = nextEffRk >= 8 ? 3 : 2;
     if (curAuras < 3 && nextAuras === 3) {
-      return `下一级 ${effRk} → ${nextEffRk} 级：光环 2 → 3 个（开启第三道光环，缩短叠层持续伤害时间）`;
+      return `下一级 ${effRk} → ${nextEffRk} 级：光环 2 → 3 个（第三道缩短叠层持续伤害时间，不额外占用法力）`;
     }
     return `下一级 ${effRk} → ${nextEffRk} 级：光环 ${nextAuras} 个${nextAuras < 3 ? '（8 级开第三道）' : ''}，脉冲与抗性提升`;
   }
@@ -201,12 +206,28 @@ function buildCompactNextDeltaV47(
   return `下一级 ${effRk} → ${nextEffRk} 级：${trimmed}`;
 }
 
-function build5CReservationCostChipV47(branch: 'none' | 'L' | 'R', liveSnap: any): string {
-  const maxMana = Math.max(100, Math.round(Number(liveSnap?.maxMana || 200)));
-  const nominalRatio = branch === 'L' ? 0.55 : 0.35;
-  const gearEff = Number(liveSnap?.manaReservationEfficiency || 0) + (branch === 'R' ? 0.25 : 0);
-  const res = preview5CAuraReservationV47({ maxMana, nominalReserveRatio: nominalRatio, reservationEfficiency: gearEff });
-  return `标称 ${Math.round(nominalRatio * 100)}% · 实占 ${res.reservedMana} · 可用 ${res.usableMana}`;
+function get5CAuraCardStateV47(unlocked: boolean, effRk: number) {
+  if (!unlocked) return { active: false, cost: '未占用法力', purpose: '解锁并施放后开启光环。' };
+  const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
+  const previewCount = effRk >= 8 ? 3 : 2;
+  const purpose = `尚未开启，施放后可开启 ${previewCount} 道光环。`;
+  if (world?.build.primaryMasteryId !== '5C') return { active: false, cost: '待施放', purpose };
+  const { hero, build } = world;
+  const pools = evaluateSkillPoolsV4(build, hero.softSkills);
+  const aura = evaluate5CTrinityAuraSnapshotV46(world, pools);
+  const actual = `实占 ${hero.reservedMana} · 可用 ${hero.maxMana - hero.reservedMana}`;
+  if (!aura.active) {
+    if (!pools.slotUnlocked.U) return { active: false, cost: actual, purpose };
+    // The ledger writes to its hero; a preview must not activate the live aura or spend mana.
+    const projected = recomputeHeroManaReservationV46({ build, hero: { ...hero, hymnTrinityActiveV46: true } });
+    return { active: false, cost: `${actual} · 开启后预计占用 ${projected.reservedMana}`, purpose };
+  }
+  const state = aura.auraCount === 3 ? '第三道光环已开启（缩短叠层持续伤害时间）' : '当前开启 2 道光环';
+  return {
+    active: true,
+    cost: `标称 ${Math.round(aura.rhoRes * 100)}% · ${actual}`,
+    purpose: `${state}；保留效率能省法力，不降低按标称比例计算的光环伤害。`,
+  };
 }
 
 export interface PrimaryCardRenderInputV44 {
@@ -226,7 +247,7 @@ export interface PrimaryCardRenderInputV44 {
 }
 
 export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void {
-  const liveCtx = resolveLiveCompileInputAndSnapV44(inp.sl);
+  const liveCtx = resolveMasteryContextV44(inp.sl);
   const build = liveCtx?.compileInput.build;
   const repInh = build ? resolveActiveInheritedTSlotMetaV44(build) : undefined;
   const hasSac = Boolean(inp.sl?.charBuild?.sacrifice) && inp.masteryId === '2A';
@@ -255,9 +276,10 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
     const growthState = classifySkillGrowthStateV44({
       masteryId: inp.masteryId, slot, branch, unlocked, hardPoints: baseRk, effectiveLevel: effRk, replacedTSlotActive: replacedByInh,
     });
+    const aura = inp.masteryId === '5C' && slot === 'U' ? get5CAuraCardStateV47(unlocked, effRk) : null;
     const actBadge = !unlocked
       ? ACTIVATION_BADGES_V44.locked
-      : slot === 'U' ? ACTIVATION_BADGES_V44.passive_active : ACTIVATION_BADGES_V44.equipped_ready;
+      : slot === 'U' && (!aura || aura.active) ? ACTIVATION_BADGES_V44.passive_active : ACTIVATION_BADGES_V44.equipped_ready;
     const rkCapWarn = unlocked && rawRk >= limits.maxEffectiveSkillLevel
       ? `<span data-v43-overflow-badge="skill_slot_${slot}" class="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/75 bg-amber-950/65 text-amber-300 text-[11px] mono-num font-semibold">已到40级上限(+${Math.max(0, rawRk - limits.maxEffectiveSkillLevel)})</span>`
       : '';
@@ -292,10 +314,9 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
       ? 'ruin-btn px-2.5 py-1 text-xs text-[#9C907E] opacity-75 disabled:opacity-25 disabled:cursor-not-allowed'
       : 'ruin-btn-ember px-2.5 py-1 text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed';
 
-    const costChip = inp.masteryId === '5C' && slot === 'U'
-      ? build5CReservationCostChipV47(branch, liveCtx?.snap)
-      : `法力 ${spec.manaCost}${spec.cooldownTicks ? ` · 冷却 ${formatFramesToPlayerSecondsV47(spec.cooldownTicks)}` : ''}`;
-    const purposeLine = buildCompactPurposeLineV47(inp.masteryId, slot, branch, effRk, liveCtx?.snap);
+    const costChip = aura?.cost ?? `法力 ${spec.manaCost}${spec.cooldownTicks ? ` · 冷却 ${formatFramesToPlayerSecondsV47(spec.cooldownTicks)}` : ''}`;
+    const purposeLine = aura?.purpose ?? buildCompactPurposeLineV47(inp.masteryId, slot, branch, effRk);
+    const effectLabel = aura && !aura.active ? '开启后预览' : '当前效果';
     const nextDeltaLine = buildCompactNextDeltaV47(inp.masteryId, slot, branch, unlocked, effRk, nextEffRk, growthState.summaryZh, preview.atPlus1);
     const disableReason = !unlocked
       ? `主专精再投 ${required - inp.priSum} 点开放`
@@ -332,7 +353,7 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
             <span>${esc(costChip)}</span>
           </div>
 
-          <p class="text-xs text-[#D8C7AB] leading-snug">${esc(purposeLine)} <span class="mono-num text-amber-200/95">当前效果：${esc((preview.atCur || '').slice(0, 58))}</span></p>
+          <p class="text-xs text-[#D8C7AB] leading-snug">${esc(purposeLine)} <span class="mono-num text-amber-200/95">${effectLabel}：${esc((preview.atCur || '').slice(0, 58))}</span></p>
 
           <div data-v44-growth-state="${growthState.state}" class="px-2 py-1.5 rounded bg-[#0E0C0A] border border-[#32271B] text-xs flex flex-wrap items-center justify-between gap-1 mono-num">
             <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${growthBadgeClsV44(growthState.state)}">${esc(growthState.badgeZh)}</span>
@@ -345,7 +366,7 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
             <div class="pt-1.5 space-y-1 mono-num">
               <div class="text-[#E9D8B7]">${slot === 'Q' ? '★主加优先 · ' : slot === 'T' ? '◆5/10/15阶 · ' : ''}${esc(growthState.summaryZh)}</div>
               <div>${esc(fullDescription)}</div>
-              <div class="text-amber-100">当前(${unlocked ? `${effRk}级` : '1级'}): ${esc(preview.atCur)}</div>
+              <div class="text-amber-100">${effectLabel}(${unlocked ? `${effRk}级` : '1级'}): ${esc(preview.atCur)}</div>
               <div class="text-emerald-300">+1点(${nextEffRk}级): ${esc(preview.atPlus1)}</div>
               <div class="text-sky-300">+2点(${Math.min(limits.maxEffectiveSkillLevel, effRk + 2)}级): ${esc(preview.atPlus2)}</div>
               <div>元素：${Object.keys(spec.baseDamageWeights).map((e) => inp.elementNamesCn[e] || e).join(' / ')} · 基础动作 ${formatFramesToPlayerSecondsV47(spec.baseFrames, { includeExactFramesInParens: true })} · 等级倍率 ${growthPct}（固定零抗目标基准）</div>
@@ -392,7 +413,7 @@ export function renderSecondaryFourCardsDomV44(params: {
   readonly keystoneEffectZh: string;
   readonly inhChoicesV2: readonly any[];
 }): void {
-  const liveCtx = resolveLiveCompileInputAndSnapV44(params.sl);
+  const liveCtx = resolveMasteryContextV44(params.sl);
   if (!liveCtx) return;
   const proj: SecondaryFourCardsProjectionV44 = evaluateSecondaryFourCardsV44({
     compileInput: liveCtx.compileInput,
@@ -608,7 +629,7 @@ export function openOrRefreshSecSwitchDiffModalV44(
   const titleEl = document.getElementById('v44SecSwitchDiffTitle');
   const listEl = document.getElementById('v44SecSwitchCandidateList');
   const diffEl = document.getElementById('v44SecSwitchBeforeAfterBox');
-  const liveCtx = resolveLiveCompileInputAndSnapV44(sl);
+  const liveCtx = resolveMasteryContextV44(sl);
   if (!modal || !titleEl || !listEl || !diffEl || !liveCtx) return;
 
   const proj = evaluateSecondaryFourCardsV44({ compileInput: liveCtx.compileInput });

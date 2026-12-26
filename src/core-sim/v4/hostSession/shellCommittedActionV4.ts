@@ -1,13 +1,12 @@
 import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
-import { decideNextHeroSkillV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
+import { decideNextHeroSkillV4, resolveActiveTacticalPostureV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
 import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
 import { captureLiveMasteryTacticalSnapV43 } from './shellMasteryTacticsV43.js';
 import { syncHostStatusAndHexAfterStepV46, syncHostStatusBeforeStepV46 } from './shellTriMasteryTacticsV46.js';
 import { HOTBAR_TO_V4_SLOT } from './v41BridgeCombatProjectionV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
-import { Game } from '../../state.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
 import { getActiveHellTormentOathV42 } from './zoneEcologyTypesV42.js';
 import { recordOnlineDecisionPointHostV44 } from './liveSessionTelemetryHostV44.js';
@@ -53,6 +52,8 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   const previous = w.activeAction;
   const wasIdleDecisionPoint = !previous && !w.hero.isHardControlled && w.frame >= w.hero.overheatLockoutEndFrame &&
     c.enemies.some((e: any) => e && e.hp > 0);
+  const preset = resolveActiveTacticalPostureV4(sl);
+  w.gambitPreset = preset;
   const manualSlot = prepareManualSkillPreemptionBeforeStepV43(w, c);
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
   let preDecisionWorldSnap: SimBattleWorldV4 | null = null;
@@ -65,7 +66,6 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
       selected.decision = decideNextHeroSkillV4(c, chronicle, sl, doctrine, alive, heroSt,
         key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
       if (!selected.decision) return null;
-      const preset = sl?.gambitPreset || Game.gambitPreset || 'balanced';
       const posture = preset === 'speed' ? 1.12 : preset === 'survival' ? 0.92 : 1;
       return { slot: HOTBAR_TO_V4_SLOT[selected.decision.skKey],
         multiplier: selected.decision.damageMult * posture * (brFeel?.damageMult ?? 1) };

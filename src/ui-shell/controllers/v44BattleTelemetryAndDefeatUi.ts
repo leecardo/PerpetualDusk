@@ -15,6 +15,9 @@ import {
   FORMAL_CATALOG_V41,
   evaluate4BTacticalStateV47,
   evaluateSkillPoolsV4,
+  formatFramesToPlayerSecondsV47,
+  resolveActiveWorldPostureV47,
+  V47_TRIAL_CANDIDATES,
   getLastDefeatPostMortemHostV44,
   getLiveBossImmunityDiagnosticHostV44,
   getLiveEfficiencyComparisonHostV44,
@@ -253,7 +256,7 @@ function renderExpertFallenRecapCardHtmlV44(rep: DefeatPostMortemReportV44): str
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
       ${renderDefeatDotDiagnosticsHtmlV46(rep)}
       <div class="pt-1.5 border-t border-[#5A2623] flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[11px] text-[#D8B4AE]">专家域同域公共仓库（Shared Stash）、符文宝石与圣杯进度已完整保留供新先驱继承。</span>
+        <span class="text-[11px] text-[#D8B4AE]">专家域公共仓库与圣杯进度仍可共享；个人钱包中的金币、材料、符文与宝石不由新先驱继承。</span>
         <button id="btnV44ConfirmExpertArchiveToCampfire" type="button" data-v44-defeat-act="confirm_expert_archive" class="min-h-[38px] px-3.5 py-1.5 ruin-btn-ember text-xs font-bold">
           确认复盘并归档回篝火名册 →
         </button>
@@ -362,23 +365,20 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
     panel.innerHTML = '';
     return;
   }
-  const liveWorld = (ChronicleRuntime as any)?.v4LiveRuntime?.getLiveWorld?.() ?? null;
-  const slNow = ChronicleRuntime.getActiveSlot?.();
-  const postureNow = (slNow?.gambitPreset === 'speed' || slNow?.gambitPreset === 'survival') ? slNow.gambitPreset : 'balanced';
+  const liveWorld = ChronicleRuntime.v4Session?.getLiveWorld?.();
   let v47ReasonBanner = '';
   if (liveWorld) {
     const pls = evaluateSkillPoolsV4(liveWorld.build, liveWorld.hero.softSkills);
-    const hasAlive = Array.isArray(liveWorld.enemies) && liveWorld.enemies.some((e: any) => e.life > 0);
+    const posture = resolveActiveWorldPostureV47(liveWorld);
     if (liveWorld.build.primaryMasteryId === '2B' && pls.activeBranch === 'L') {
-      const rZh = hasAlive
-        ? evaluate2BLTacticalStateV47(liveWorld, pls, postureNow).reasonZh
-        : `当前无战斗目标 · 规则：预测命中时至少 ${postureNow === 'speed' ? 2 : 3} 层本职瘟毒剩余 ≥1.4 秒才施放非消耗催化，否则优先补毒`;
+      const st = evaluate2BLTacticalStateV47(liveWorld, pls, posture);
+      const remaining = formatFramesToPlayerSecondsV47(V47_TRIAL_CANDIDATES.plague2BL.minPredictedRemainingFrames);
+      const rZh = `${st.reasonZh} · 预测命中时剩余 ≥${remaining} 的本职瘟毒 ${st.predictedReadyCount}/${st.requiredReadyCount} 层，达标后非消耗催化`;
       v47ReasonBanner = `<div data-v47-live-tactics-reason="2B-L" class="p-2 rounded bg-[#131912] border border-emerald-700/60 text-xs text-emerald-200">当前战术状态：<strong>${esc(rZh)}</strong></div>`;
     } else if (liveWorld.build.primaryMasteryId === '4B') {
-      const st4B = evaluate4BTacticalStateV47(liveWorld, pls, postureNow);
-      const rZh = hasAlive
-        ? st4B.reasonZh
-        : `当前无战斗目标 · 规则：预测命中时至少 ${st4B.requiredSelectionCount} 层流血剩余 ≥1.6 秒且付血后生命高于 ${Math.round(st4B.safeFloor * 100)}% 安全线才施放舍身裂斩`;
+      const st = evaluate4BTacticalStateV47(liveWorld, pls, posture);
+      const remaining = formatFramesToPlayerSecondsV47(V47_TRIAL_CANDIDATES.boilingBlood4B.minPredictedBleedRemainingFrames);
+      const rZh = `${st.reasonZh} · 预测命中时剩余 ≥${remaining} 的流血 ${st.predictedSelectionBleedCount}/${st.requiredSelectionCount} 层，付血后生命须高于 ${Math.round(st.safeFloor * 100)}% 安全线`;
       v47ReasonBanner = `<div data-v47-live-tactics-reason="4B" class="p-2 rounded bg-[#1c1111] border border-rose-700/60 text-xs text-rose-200">当前战术状态：<strong>${esc(rZh)}</strong></div>`;
     }
   }

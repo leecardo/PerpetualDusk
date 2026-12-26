@@ -4,7 +4,7 @@
  */
 
 import type { SimBattleWorldV4 } from '../core-sim/v4/index.js';
-import { V47_TRIAL_CANDIDATES } from '../core-sim/v4/math/dotAndPersistentContractsV47.js';
+import { projectLiveEnemyDotBreakdownV47 } from '../core-sim/v4/uiProjection/allPagesAndOfflineSummaryV47.js';
 import type { StageFeedbackAggregatorV47 } from './v47StageFeedbackAggregator.js';
 
 export function drawPlagueSeedWithFallbackV47(
@@ -55,20 +55,18 @@ export function drawV47GroundPlagueMistLayer(params: {
     agg.lastTelemetry.activeMistTargets = 0;
     return 0;
   }
-  const readyMin = V47_TRIAL_CANDIDATES.plague2BL.minReadyStacksByPosture.balanced;
   let drawnCount = 0;
   const seenTargets = new Set<string>();
   for (const enemy of world.enemies) {
-    if (enemy.life <= 0 || seenTargets.has(enemy.id)) continue;
-    const stacks = enemy.ailments.filter(
-      (a) => a.remainingFrames > 0 && (a.instanceId.startsWith('plague_') || a.instanceId.startsWith('septic_') || a.element === 'poison'),
-    ).length;
-    if (stacks <= 0) continue;
-    seenTargets.add(enemy.id);
+    if (enemy.life <= 0 || seenTargets.has(enemy.id) || !enemy.ailments.length) continue;
     const pos = bridge.liveEnemyPositions?.find((p: any) => p.uid === enemy.id);
     if (!pos) continue;
+    const sum = projectLiveEnemyDotBreakdownV47(world, enemy.id);
+    if (!sum?.plagueStacks) continue;
+    seenTargets.add(enemy.id);
+    const stacks = sum.plagueStacks;
     const pt = projPt(pos.x, pos.lane);
-    const isReadyTier = stacks >= readyMin;
+    const isReadyTier = world.build.primaryMasteryId === '2B' && sum.isReadyForCatalysisOrRend;
     const tierAlpha = isReadyTier ? (is8Bit ? 0.85 : 0.78) : (is8Bit ? 0.50 : 0.42);
     const drew = bridge.drawVfxSprite(ctx, 'vfx_plague_mist', pt.sx, pt.sy - (is8Bit ? 6 : 9), {
       is8Bit, size: is8Bit ? 42 : 58, squashY: 0.52, alpha: tierAlpha, additive: false,
@@ -257,30 +255,23 @@ export function drawV47EnemyAilmentPlateChips(params: {
 }): number {
   const { ctx, bridge, world, enemyId, cx, plateTopY, is8Bit } = params;
   if (!world || !enemyId) return 0;
-  const enemy = world.enemies.find((e) => e.id === enemyId && e.life > 0);
-  if (!enemy || !enemy.ailments.length) return 0;
-
-  const poisonAils = enemy.ailments.filter(
-    (a) => a.remainingFrames > 0 && (a.instanceId.startsWith('plague_') || a.instanceId.startsWith('septic_') || a.element === 'poison'),
-  );
-  const bleedAils = enemy.ailments.filter(
-    (a) => a.remainingFrames > 0 && (a.instanceId.startsWith('bleed_') || a.element === 'phys'),
-  );
+  const sum = projectLiveEnemyDotBreakdownV47(world, enemyId);
+  if (!sum) return 0;
   const chips: { iconKey: 'status_plague_stack' | 'status_bleed_stack'; text: string; borderCol: string; expiring: boolean }[] = [];
-  if (poisonAils.length > 0) {
+  if (sum.plagueStacks > 0) {
     chips.push({
       iconKey: 'status_plague_stack',
-      text: `瘟毒×${poisonAils.length}`,
+      text: `瘟毒×${sum.plagueStacks}`,
       borderCol: '#84cc16',
-      expiring: Math.max(...poisonAils.map((a) => a.remainingFrames)) < 35,
+      expiring: sum.plagueExpiringSoon,
     });
   }
-  if (bleedAils.length > 0) {
+  if (sum.bleedStacks > 0) {
     chips.push({
       iconKey: 'status_bleed_stack',
-      text: `流血×${bleedAils.length}`,
+      text: `流血×${sum.bleedStacks}`,
       borderCol: '#f43f5e',
-      expiring: Math.max(...bleedAils.map((a) => a.remainingFrames)) < 35,
+      expiring: sum.bleedExpiringSoon,
     });
   }
   if (chips.length === 0) return 0;

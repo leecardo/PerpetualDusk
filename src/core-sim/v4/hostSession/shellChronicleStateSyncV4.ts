@@ -304,7 +304,7 @@ export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string
     cr.renderExpeditionAndSlotsUI?.();
     if (afterUiRefresh) afterUiRefresh();
     renderAll();
-    showToast('再次点击【确认删?】将永久移除该角色（装备自动归还同域公共仓）', 'warn');
+    showToast('再次点击【确认删?】将永久移除该角色，请先手动存放需保留的装备。', 'warn');
     return;
   }
   cr.armedDeleteSlotId = null;

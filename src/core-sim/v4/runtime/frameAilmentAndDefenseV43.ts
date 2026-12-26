@@ -31,7 +31,7 @@ import {
   resolveAbyssalDominionFasterTickRatioV46,
   resolveEnemyHexSummaryV46,
 } from '../masteries/triMasteryStatusHelpersV46.js';
-import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
+import { AILMENT_STEP_FRAMES_V4, stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import { classifyAilmentOriginV47 } from '../math/dotAndPersistentContractsV47.js';
 import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import {
@@ -357,6 +357,13 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
   }
 }
 
+export function advanceAilmentTickProgressV47(
+  frame: number, progress: number | undefined, element: ElementV4, poisonFasterTickPct: number, fasterU: number,
+): number {
+  const faster = element === 'poison' ? poisonFasterTickPct : 0;
+  return (progress ?? (frame - 1) % AILMENT_STEP_FRAMES_V4) + 1 + faster / 100 + fasterU;
+}
+
 export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
   const gear = w.hero.combatEffects;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
@@ -369,10 +376,9 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
     const fasterU = resolveAbyssalDominionFasterTickRatioV46(w, pools, enemy);
     const agonyAndAwkMult = (1 + hex.dotVuln) * (is2CAwk && hex.count > 0 ? 1 + 0.08 * hex.count : 1);
     for (const ail of enemy.ailments) {
-      const faster = ail.element === 'poison' ? gear?.poisonFasterTickPct ?? 0 : 0;
-      let progress = (ail.tickProgress ?? (w.frame - 1) % 5) + 1 + faster / 100 + fasterU;
+      let progress = advanceAilmentTickProgressV47(w.frame, ail.tickProgress, ail.element, gear?.poisonFasterTickPct ?? 0, fasterU);
       let current: AilmentInstanceV4 | null = ail;
-      while (current && progress >= 5) {
+      while (current && progress >= AILMENT_STEP_FRAMES_V4) {
         const step = stepAilmentFiveFramesV4(current);
         const elemIdx = ELEMENT_INDEX_V4[current.element];
         const elemDotMult = 1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.60;
@@ -398,7 +404,7 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
           });
         }
         current = step.nextInstance;
-        progress -= 5;
+        progress -= AILMENT_STEP_FRAMES_V4;
       }
       if (current) next.push({ ...current, tickProgress: progress });
     }

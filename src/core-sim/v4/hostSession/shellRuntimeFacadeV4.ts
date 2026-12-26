@@ -258,6 +258,7 @@ export const ChronicleRuntime: any = {
   },
   loadSlotIntoLiveGame(targetSlotId: string, skipCapture = false) {
     if (!skipCapture) this.captureLiveGameIntoActiveSlot();
+    Stage8Runtime.lastReportHtml = '';
     GheedGambleRuntime.lastBlueAmuletIlvl = null;
     this.resetClassCombatResources();
     if (!this.hasActiveCharacter()) {

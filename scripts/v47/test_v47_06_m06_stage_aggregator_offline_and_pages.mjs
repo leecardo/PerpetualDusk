@@ -25,6 +25,7 @@ function loadM06Api() {
       resolveDir: ROOT_V47,
       contents: `
         export * from './src/core-sim/v4/index';
+        export { stepEnemyAilmentsV4 } from './src/core-sim/v4/runtime/frameAilmentAndDefenseV43';
         export * from './src/render-stage/skillVisuals';
         export * from './src/render-stage/v47StageFeedbackAggregator';
       `,
@@ -154,7 +155,14 @@ function testFinalizedSingleSourceCombatCopy(api) {
   const liveDot = api.projectLiveEnemyDotBreakdownV47(w, 'e_dot');
   assert.ok(liveDot && liveDot.plagueStacks === 1 && liveDot.totalRemainingDamageEst > 0);
   assert.equal(liveDot.nextTickSec, 0.12);
-  assert.equal(liveDot.estimatedEndSec, 3.0);
+  // Two frames of tick progress already elapsed: the kernel exhausts 75F of budget in 73F.
+  const start = w.frame;
+  while (w.enemies[0].ailments.length && w.frame - start < 75) {
+    w.frame++;
+    api.stepEnemyAilmentsV4(w);
+  }
+  assert.equal(w.frame - start, 73);
+  assert.equal(liveDot.estimatedEndSec, Number(((w.frame - start) / api.LOGIC_FPS_V4).toFixed(1)));
 }
 
 function testStageVisualSplitAndAggregatorT10(api) {
