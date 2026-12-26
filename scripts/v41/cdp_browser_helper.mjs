@@ -204,6 +204,7 @@ async function openCdpTab(cdp, url, viewport = { width: 1280, height: 800, mobil
     targetId, sessionId, bfcacheEvents, pageErrors, evalJs, waitFor,
     lifecycle: (state) => cdp.send('Page.setWebLifecycleState', { state }, sessionId),
     bringToFront: () => cdp.send('Page.bringToFront', {}, sessionId),
+    screenshot: async (opts = {}) => (await cdp.send('Page.captureScreenshot', { format: 'png', ...opts }, sessionId)).data,
     navigate: (nextUrl) => cdp.send('Page.navigate', { url: nextUrl }, sessionId),
     crash: () => Promise.race([
       cdp.send('Page.crash', {}, sessionId).catch(() => {}),

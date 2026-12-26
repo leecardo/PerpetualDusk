@@ -103,6 +103,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v47/verify_v47_m04_browser_txt_and_codex.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m05_browser_f2_f6_loops.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m07_browser_release_evidence.mjs', args: [] },
 ];
 
 const SHARD_TEST_MAP = Object.freeze({
@@ -407,7 +408,7 @@ async function executeReleasePipeline(opts, workers) {
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
   const auditFiles = opts.writeReports
-    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.6/V46_RELEASE_AUDIT.json')]
+    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.6/V46_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.7/V47_RELEASE_AUDIT.json')]
     : [reportPath('RELEASE_AUDIT.json', ROOT), reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
   for (const outFile of auditFiles) {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });

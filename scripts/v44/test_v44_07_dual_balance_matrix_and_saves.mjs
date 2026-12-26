@@ -56,7 +56,7 @@ function verifyFormalVersionAndHygiene(m) {
   const lock = JSON.parse(readText('package-lock.json'));
   const tauri = JSON.parse(readText('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(ROOT);
-  assert.match(pkg.version, /^4\.(4|5|6)\.0(\.\d+)?$/, 'package.json#version must stay on formal 4.4.0(.x) release track');
+  assert.match(pkg.version, /^4\.(4|5|6|7)\.0(\.\d+)?$/, 'package.json#version must stay on formal 4.4.0(.x) release track');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages?.['']?.version, pkg.version);
   assert.equal(tauri.version, pkg.version);

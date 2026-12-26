@@ -155,13 +155,13 @@ function verifyFormal460VersionAndReport(vMeta, requireReport = true) {
   const pkg = JSON.parse(read('package.json'));
   const lock = JSON.parse(read('package-lock.json'));
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
-  assert.equal(pkg.version, '4.6.0');
-  assert.equal(lock.version, '4.6.0');
-  assert.equal(lock.packages?.['']?.version, '4.6.0');
-  assert.equal(tauri.version, '4.6.0');
-  assert.equal(vMeta.rawVersion, '4.6.0');
-  assert.ok(read('src/releaseVersion.ts').includes("'4.6.0'"));
-  assert.ok(read('CHANGELOG.md').includes('## [v4.6.0]'));
+  assert.match(pkg.version, /^4\.(6|7)\.0(\.\d+)?$/);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages?.['']?.version, pkg.version);
+  assert.equal(tauri.version, pkg.version);
+  assert.equal(vMeta.rawVersion, pkg.version);
+  assert.ok(read('src/releaseVersion.ts').includes(`'${pkg.version}'`));
+  assert.ok(read('CHANGELOG.md').includes('## [v4.6.0]') && read('CHANGELOG.md').includes(`## [v${pkg.version}]`));
   if (!requireReport) return;
 
   const repPath = path.join(ROOT, 'docs/v4.6/V46_BALANCE_REPORT.md');
