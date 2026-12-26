@@ -1,0 +1,175 @@
+{
+  "stage": "M01",
+  "control": "5a9543a7350d169c16c89d96c440dd8ad8a98a7e",
+  "atlas": 708,
+  "samples": {
+    "reports/v48/m01/A.jsonl": {
+      "sha256": "44e3717e2e09441c33d732825b49bef647601db22b10f8d4a1b342874c586429",
+      "count": 1260,
+      "outcomes": {
+        "cleared": 1260
+      },
+      "resets": 48,
+      "waves": 3780
+    },
+    "reports/v48/m01/B.jsonl": {
+      "sha256": "3ff2ece753e7c2c7ecb1edc16067a77436f3e52144bc1093549eb4f0bd147aa1",
+      "count": 756,
+      "outcomes": {
+        "cleared": 665,
+        "timeout": 91
+      },
+      "resets": 0,
+      "waves": 1367
+    },
+    "reports/v48/m01/C.jsonl": {
+      "sha256": "c63025367aa03e56ce43ce34f551998e1c3aa539dccad256470665684692c776",
+      "count": 567,
+      "outcomes": {
+        "cleared": 567
+      },
+      "resets": 0,
+      "waves": 2835
+    },
+    "reports/v48/m01/death.jsonl": {
+      "sha256": "3eb6c096112fe2497ee31ace4cfe8fde33951c5e1e04a3a2cb05d9e1f929e22d",
+      "count": 840,
+      "outcomes": {
+        "cleared": 840
+      },
+      "resets": 208,
+      "waves": 4200
+    },
+    "reports/v48/m01/idle.jsonl": {
+      "sha256": "2e24980092f9fe2ba6c89ebc80c2a207c9de414bf35b52ecf57be8f5f03d2afe",
+      "count": 252
+    },
+    "reports/v48/m01/C-builds.json": {
+      "sha256": "ea129223d8ed94284724d84f385c3993bfb7d6be792aa64b71851aafdf6f683b",
+      "count": 126
+    },
+    "../v48-m00-5a9543a/reports/v48/m01-stage.json": {
+      "sha256": "28803b67ccd33d0cd2f24810f6a7f0eb681298dfe26fccd88dda8e5fab16fc82",
+      "count": 9
+    }
+  },
+  "motion": [
+    {
+      "width": 1280,
+      "height": 800,
+      "speed": 1,
+      "peaks": 50,
+      "peaksPerSec": 4.166666666666667,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 25,
+      "evictedPerSec": 23.5,
+      "paintP95Ms": 212.80000019073486,
+      "frames": 300
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "speed": 2,
+      "peaks": 49,
+      "peaksPerSec": 8.166666666666666,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 50,
+      "evictedPerSec": 47,
+      "paintP95Ms": 209,
+      "frames": 150
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "speed": 5,
+      "peaks": 10,
+      "peaksPerSec": 4.166666666666667,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 125,
+      "evictedPerSec": 117.5,
+      "paintP95Ms": 208.5,
+      "frames": 60
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "speed": 1,
+      "peaks": 50,
+      "peaksPerSec": 4.166666666666667,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 25,
+      "evictedPerSec": 23.5,
+      "paintP95Ms": 32.89999961853027,
+      "frames": 300
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "speed": 2,
+      "peaks": 49,
+      "peaksPerSec": 8.166666666666666,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 50,
+      "evictedPerSec": 47,
+      "paintP95Ms": 14.100000381469727,
+      "frames": 150
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "speed": 5,
+      "peaks": 10,
+      "peaksPerSec": 4.166666666666667,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 125,
+      "evictedPerSec": 117.5,
+      "paintP95Ms": 15.40000057220459,
+      "frames": 60
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "speed": 1,
+      "peaks": 50,
+      "peaksPerSec": 4.166666666666667,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 25,
+      "evictedPerSec": 23.5,
+      "paintP95Ms": 21.899999618530273,
+      "frames": 300
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "speed": 2,
+      "peaks": 49,
+      "peaksPerSec": 8.166666666666666,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 50,
+      "evictedPerSec": 47,
+      "paintP95Ms": 16.399999618530273,
+      "frames": 150
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "speed": 5,
+      "peaks": 10,
+      "peaksPerSec": 4.166666666666667,
+      "created": 300,
+      "evicted": 282,
+      "createdPerSec": 125,
+      "evictedPerSec": 117.5,
+      "paintP95Ms": 17.59999942779541,
+      "frames": 60
+    }
+  ]
+}

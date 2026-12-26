@@ -20,6 +20,7 @@ import {
   probeD03AndD04CounterexamplesV47,
   runPairedDiagnosticGroupV47,
 } from './_m01CombatBaselineHelpersV47.mjs';
+import { atlasStage } from '../v48/atlasStage.mjs';
 
 const EXPECTED_V47_SPRITES = [
   ['hd2d_vfx', 'vfx_plague_seed', 104, 104],
@@ -50,7 +51,7 @@ function verifyHygieneAndGateRegistration() {
 function verifyFirstBatchDualStyleSprites() {
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT_V47, 'src/render-stage/assets/spriteAtlasMeta.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_V47, 'public/assets/atlas-manifest.json'), 'utf8'));
-  assert.equal(manifest.totalSprites, 680, 'Expected 668 + 12 = 680 total sprites');
+  assert.equal(manifest.totalSprites, atlasStage.totalSprites);
   for (const [bank, key, w, h] of EXPECTED_V47_SPRITES) {
     const entry = meta[bank]?.[key];
     assert.ok(entry, `Missing ${bank}/${key} in spriteAtlasMeta.json`);
@@ -114,7 +115,7 @@ try {
   verifyFirstBatchDualStyleSprites();
   verifySplitMoltenEmberTelemetryContract(api);
   verifyFrozenM01ArtifactsAndSpotProbes(api);
-  console.log('[V4.7-M01 Gate GREEN] scripts/v47 hygiene & gate wiring, 12 dual-style sprites (680 WebP), split 25F/1s telemetry, and frozen M01 combat/UI baselines verified.');
+  console.log('[V4.7-M01 Gate GREEN] scripts/v47 hygiene & gate wiring, 12 dual-style sprites, split 25F/1s telemetry, and frozen M01 combat/UI baselines verified.');
 } finally {
   cleanup();
 }

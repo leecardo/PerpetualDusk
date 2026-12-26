@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { additions, atlasStage } from '../v48/atlasStage.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const json = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
@@ -19,9 +20,10 @@ for (const [bank, entries] of Object.entries(banks)) {
   }
 }
 rows.sort((a, b) => a.relPath < b.relPath ? -1 : 1);
-assert.equal(rows.length, 680);
+assert.equal(rows.length, atlasStage.totalSprites);
 assert.equal(manifest.totalSprites, rows.length);
-assert.equal(manifest.totalBinaryBytes, 3499976);
+assert.equal(manifest.totalBinaryBytes, atlasStage.totalBinaryBytes);
+const added = new Set(additions.map(row => row.relPath));
 
 for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
   const base = join(root, dir);
@@ -31,15 +33,18 @@ for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
   if (dir !== 'public' && dir !== 'dist') continue;
   assert.deepEqual(files.filter(p => /\.webp$/i.test(p)).sort(), rows.map(r => r.relPath));
   const hash = createHash('sha256');
+  const legacy = createHash('sha256');
   let total = 0;
   for (const { relPath, w, h, bytes, isStage } of rows) {
     const image = readFileSync(join(base, relPath));
     assert.equal(image.length, bytes, relPath);
     total += image.length;
-    hash.update(JSON.stringify([relPath, w, h, bytes, isStage])).update(image);
+    const descriptor = JSON.stringify([relPath, w, h, bytes, isStage]);
+    hash.update(descriptor).update(image);
+    if (!added.has(relPath)) legacy.update(descriptor).update(image);
   }
   assert.equal(total, manifest.totalBinaryBytes);
-  // Previous 668 sprites plus V4.7 first-batch 6 HD2D/FC8 pairs (12 WebP).
-  assert.equal(hash.digest('hex'), 'd7540613be8319817d9f80c8495b5347332a9fa5bee5714762598aa96f0817e5', dir);
+  assert.equal(legacy.digest('hex'), 'd7540613be8319817d9f80c8495b5347332a9fa5bee5714762598aa96f0817e5', dir);
+  assert.equal(hash.digest('hex'), atlasStage.atlasIntegritySha256, dir);
   console.log(`M01 ${dir}: ${rows.length} WebP, ${total} B`);
 }

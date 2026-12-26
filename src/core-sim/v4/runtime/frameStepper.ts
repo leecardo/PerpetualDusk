@@ -59,6 +59,7 @@ import {
   resolveSkillCooldownFramesV43,
 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
+import { decisionObserversV48 } from './decisionProbeV48.js';
 import { tryExecute2BLDeathContagionOnceV47 } from './dotTacticsAndCatalysisV47.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
@@ -265,10 +266,15 @@ function decideAndCommitPhase7Hero(
   events: CombatEventV4[],
   choose?: HostSkillChoiceV4,
 ): void {
+  const observe = decisionObserversV48.get(w);
+  observe?.('phase7');
   if (w.activeAction || w.hero.isHardControlled || !w.enemies.some((e) => e.life > 0)) return;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const overheated = w.frame < w.hero.overheatLockoutEndFrame;
-  if (overheated && !can3ABreakOverheatWithTacticV44(w, pools)) return;
+  if (overheated && !can3ABreakOverheatWithTacticV44(w, pools)) {
+    observe?.('overheatLocked');
+    return;
+  }
 
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);

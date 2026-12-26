@@ -14,6 +14,7 @@ import { resolvePackageVersionMeta } from '../v41/release_version_meta.mjs';
 import { BROWSER_SUITES } from '../v43/run_gates_v43.mjs';
 import { mkBuildV46, mkDummyEnemyV46 } from '../v46/_m03SecondaryAndExpertiseHelpersV46.mjs';
 import { ROOT_V47 } from './_m01CombatBaselineHelpersV47.mjs';
+import { atlasStage } from '../v48/atlasStage.mjs';
 
 function loadM07CoreApi() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v47-m07-'));
@@ -90,8 +91,8 @@ function verifyFiveSource470VersionDocsAndDiskSprites(api) {
   const rep = read('docs/v4.7/V47_RELEASE_AND_BALANCE_REPORT.md');
   const allSprites = collectWebpFiles(path.join(ROOT_V47, 'public/assets/sprites'));
   const totalBytes = allSprites.reduce((s, p) => s + fs.statSync(p).size, 0);
-  assert.equal(allSprites.length, 680, 'Total WebP sprites must be 680');
-  assert.equal(totalBytes, 3499976, 'Total WebP sprite bytes must be 3,499,976 B');
+  assert.equal(allSprites.length, atlasStage.totalSprites);
+  assert.equal(totalBytes, atlasStage.totalBinaryBytes);
 
   const newPairs = [
     ['vfx_plague_seed', 'hd2d_vfx', 'fc8_vfx'],
@@ -218,4 +219,4 @@ const api = loadM07CoreApi();
 verifyFiveSource470VersionDocsAndDiskSprites(api);
 verifyFrozenM01UiBaselineIntegrity();
 verifyT01ToT10ContractsEndToEnd(api);
-console.log('[V4.7 M07 Release Closure Gate GREEN] v4.7.0 5-source sync, disk sprite bytes (680 / 3,499,976 B), frozen M01 baseline, and T01~T10 contracts verified.');
+console.log('[V4.7 M07 Release Closure Gate GREEN] v4.7.0 5-source sync, disk sprite bytes, frozen M01 baseline, and T01~T10 contracts verified.');

@@ -104,6 +104,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v47/verify_v47_m05_browser_f2_f6_loops.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m07_browser_release_evidence.mjs', args: [] },
+  ...discoverSuitesByPrefix('scripts/v48', /^verify_v48_.*_browser_.*\.mjs$/).map(script => ({ script, args: [] })),
 ];
 
 const SHARD_TEST_MAP = Object.freeze({
@@ -137,6 +138,7 @@ function discoverDeterministicSuites() {
     ...discoverSuitesByPrefix('scripts/v45', /^test_v45_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v46', /^test_v46_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v47', /^test_v47_.*\.mjs$/),
+    ...discoverSuitesByPrefix('scripts/v48', /^test_v48_.*\.mjs$/),
   ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
@@ -147,14 +149,18 @@ function resolveCoreSuites() {
     'scripts/v41/test_v41_live_rescue_regression.mjs',
   ];
   const all = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverDeterministicSuites()];
+  const scripts = [...all, ...STATISTICAL_SUITES, ...BROWSER_SUITES.map(b => b.script)];
+  assert.equal(new Set(scripts).size, scripts.length, 'Duplicate suite registration');
+  assert.ok(all.some(s => s.startsWith('scripts/v48/')), 'No V4.8 deterministic suites');
+  assert.ok(BROWSER_SUITES.some(b => b.script.startsWith('scripts/v48/')), 'No V4.8 browser suites');
   return [...heavyFirst.filter((s) => all.includes(s)), ...all.filter((s) => !heavyFirst.includes(s))];
 }
 
 async function runCorePool(suites, workers, env) {
-  // M4 measures single-core FPS by wall time; don't race the other suites for CPU.
-  const benchmark = 'scripts/v41/test_v41_m4_release_gate.mjs';
-  const isolated = await runPool(suites.filter((s) => s === benchmark), 1, env);
-  const parallel = await runPool(suites.filter((s) => s !== benchmark), workers, env);
+  // Both FPS gates use wall time; run them separately before the worker pool.
+  const benchmarks = new Set(['scripts/v41/test_v41_m4_release_gate.mjs', 'scripts/v4/audit_v4_p5_release.mjs']);
+  const isolated = await runPool(suites.filter(s => benchmarks.has(s)), 1, env);
+  const parallel = await runPool(suites.filter(s => !benchmarks.has(s)), workers, env);
   return [...isolated, ...parallel];
 }
 
@@ -175,10 +181,12 @@ function resolveFastSuites(shard) {
   const dynamicSuites = discoverDeterministicSuites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    const prefix = new RegExp(`^test_v4[34567]_${shard}_`);
+    const prefix = new RegExp(`^test_v4[345678]_${shard}_`);
     for (const s of dynamicSuites) if (prefix.test(path.basename(s))) set.add(s);
     return [...set];
   }
+  const latestV48 = dynamicSuites.filter(s => s.startsWith('scripts/v48/')).at(-1);
+  if (latestV48) set.add(latestV48);
   const latestV47 = dynamicSuites.filter((s) => s.startsWith('scripts/v47/')).at(-1);
   if (latestV47) set.add(latestV47);
   const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/')).at(-1);

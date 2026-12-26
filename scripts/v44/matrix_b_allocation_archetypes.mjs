@@ -214,7 +214,7 @@ function applyPressureToWaveV44(c, w) {
   }
 }
 
-export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed }) {
+export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed, trace }) {
   const spec = buildArchetypeSpecV44(m, pm, branch, archetype, 85);
   const { c, w, chronicle, runtime } = wireArchetypeFixtureV44(m, pm, branch, spec, mode, seed);
   applyPressureToWaveV44(c, w);
@@ -245,8 +245,17 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     const qCdReady = (w.cooldownEndFrames[qSpec.skillId] ?? 0) <= w.frame + 1;
     const tOnCd = (w.cooldownEndFrames[tSpec.skillId] ?? 0) > w.frame + 1;
 
+    const beltBefore = c.belt;
     m.stepLiveCombatTickV4(chronicle, runtime);
     frames += 1;
+    if (trace) {
+      if (beltBefore !== c.belt) trace.resets.push(frames);
+      if (!w.activeAction) trace.idleFrames++;
+      if (waveRef !== c.enemies) {
+        if (waveRef.some(e => e.hp > 0)) trace.outcome = 'retreat';
+        else trace.clears.push(frames);
+      }
+    }
 
     const act = w.activeAction;
     if (!act) {
@@ -281,6 +290,7 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     }
   }
 
+  if (trace) trace.outcome ??= trace.clears.length === targetWaves ? 'cleared' : 'timeout';
   const sec = Math.max(0.04, frames / 25);
   const resourceWindowPct = Number(((resourceWindowDecisions / Math.max(1, decisionPoints)) * 100).toFixed(2));
   return {
@@ -381,7 +391,10 @@ export function runMatrixB648BenchmarkV44(m, options = {}) {
         for (const mode of modes) {
           const runs = seeds.map((seed) => {
             totalSimulations += 1;
-            return runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed });
+            const trace = options.onBattle ? { clears: [], resets: [], idleFrames: 0 } : null;
+            const result = runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed, trace });
+            options.onBattle?.({ masteryId: pm.masteryId, branch, archetype, mode, seed, trace, ...result });
+            return result;
           });
           const avg = (fn) => Number((runs.reduce((s, r) => s + fn(r), 0) / runs.length).toFixed(2));
           cellResults.push({

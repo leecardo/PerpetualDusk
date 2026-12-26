@@ -37,6 +37,7 @@ import {
 } from './v47StageCanvasOverlays';
 import { HOTBAR_TO_V4_SLOT } from '../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { createRuntimeNanoBananaBank } from './assets/assetProvider';
+import { resolveHeroMotion } from './heroMotion';
 import { HD2D_QUAD_VERT_GLSL, HD2D_COMPOSITE_FRAG_GLSL } from './webgl/hd2dShaders';
 import { RealSoundFx as SoundFx } from './audio/soundFx';
 
@@ -1863,29 +1864,13 @@ export const RealStageBridge: any = {
     const hasEnemy = computedEnemies.length > 0;
     const leadEnemy = computedEnemies.find(({ e }) => targetId != null && (e.uid ?? e.id) === targetId)
       ?? computedEnemies[0] ?? { x: 7.38, lane: 1 };
-    const leadEnemyX = leadEnemy.x;
     const isVanguard = this.isHeroMeleeVanguard(mKey, kit);
     const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk, visual);
     const baseX = this.getBaseFormationHeroX(mKey, kit);
-    let targetHeroX = baseX;
-    const targetHeroLane = (hasEnemy && (isVanguard || (c.hero.state === 'casting' && isMeleeAct))) ? leadEnemy.lane : 1;
-    let isMeleeDash = false;
-    let dashOriginX = baseX;
-    if (hasEnemy && (isVanguard || isMeleeAct)) {
-      const standX = isVanguard ? Math.max(5.58, leadEnemyX - 1.32) : baseX;
-      const contactX = Math.max(6.05, leadEnemyX - 0.66);
-      dashOriginX = standX;
-      if (c.hero.state === 'casting' && c.hero.fhrLeft <= 0 && isMeleeAct) {
-        const strikeCurve = Math.sin(Math.min(1, Math.max(0, heroProg)) * Math.PI);
-        targetHeroX = standX + (contactX - standX) * strikeCurve;
-        isMeleeDash = strikeCurve > 0.24;
-      } else {
-        targetHeroX = standX;
-      }
-    } else if (!hasEnemy && isVanguard) {
-      targetHeroX = 4.65;
-      dashOriginX = 4.65;
-    }
+    const { targetHeroX, targetHeroLane, isMeleeDash, dashOriginX } = resolveHeroMotion({
+      baseX, isVanguard, isMeleeAct, hasEnemy, leadEnemy, heroProg,
+      casting: c.hero.state === 'casting', fhrLeft: c.hero.fhrLeft,
+    });
     const formSig = `${slotMeta ? slotMeta.slotId : 'default'}:${mKey}:${doc}`;
     if (this.lastFormationSig !== formSig || this.smoothHeroX == null || !Number.isFinite(this.smoothHeroX)) {
       this.lastFormationSig = formSig;

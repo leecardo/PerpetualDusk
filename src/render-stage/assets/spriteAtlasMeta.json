@@ -566,6 +566,34 @@
       "h": 164,
       "bytes": 18206,
       "isStage": false
+    },
+    "necromancer_hex_2c": {
+      "relPath": "assets/sprites/hd2d_units/necromancer_hex_2c.webp",
+      "w": 128,
+      "h": 132,
+      "bytes": 8544,
+      "isStage": false
+    },
+    "crusader_hymn_5c": {
+      "relPath": "assets/sprites/hd2d_units/crusader_hymn_5c.webp",
+      "w": 128,
+      "h": 132,
+      "bytes": 5778,
+      "isStage": false
+    },
+    "assassin_shadow_6c": {
+      "relPath": "assets/sprites/hd2d_units/assassin_shadow_6c.webp",
+      "w": 128,
+      "h": 132,
+      "bytes": 7596,
+      "isStage": false
+    },
+    "sum_shadow_clone": {
+      "relPath": "assets/sprites/hd2d_units/sum_shadow_clone.webp",
+      "w": 120,
+      "h": 128,
+      "bytes": 8114,
+      "isStage": false
     }
   },
   "fc8_units": {
@@ -1134,6 +1162,34 @@
       "w": 100,
       "h": 100,
       "bytes": 2862,
+      "isStage": false
+    },
+    "necromancer_hex_2c": {
+      "relPath": "assets/sprites/fc8_units/necromancer_hex_2c.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1420,
+      "isStage": false
+    },
+    "crusader_hymn_5c": {
+      "relPath": "assets/sprites/fc8_units/crusader_hymn_5c.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1044,
+      "isStage": false
+    },
+    "assassin_shadow_6c": {
+      "relPath": "assets/sprites/fc8_units/assassin_shadow_6c.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1436,
+      "isStage": false
+    },
+    "sum_shadow_clone": {
+      "relPath": "assets/sprites/fc8_units/sum_shadow_clone.webp",
+      "w": 72,
+      "h": 76,
+      "bytes": 1304,
       "isStage": false
     }
   },
@@ -4393,6 +4449,76 @@
       "h": 85,
       "bytes": 8010,
       "isStage": false
+    },
+    "vfx_hex_doom_collapse": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_hex_doom_collapse.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 6162,
+      "isStage": false
+    },
+    "vfx_holy_bolt_lance": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_holy_bolt_lance.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 2710,
+      "isStage": false
+    },
+    "vfx_holy_hymn_rings": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_holy_hymn_rings.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 6438,
+      "isStage": false
+    },
+    "vfx_shadow_deathmark_slash": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_shadow_deathmark_slash.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 3884,
+      "isStage": false
+    },
+    "vfx_sentry_overload_beam": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_sentry_overload_beam.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 2854,
+      "isStage": false
+    },
+    "vfx_ranger_wind_crest": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_ranger_wind_crest.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 6498,
+      "isStage": false
+    },
+    "vfx_twin_blade_flurry": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_twin_blade_flurry.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 3922,
+      "isStage": false
+    },
+    "vfx_frost_nova_ring": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_frost_nova_ring.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 4916,
+      "isStage": false
+    },
+    "vfx_holy_pulse_wave": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_holy_pulse_wave.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 5726,
+      "isStage": false
+    },
+    "vfx_parry_counter_flash": {
+      "relPath": "assets/sprites/hd2d_vfx/vfx_parry_counter_flash.webp",
+      "w": 104,
+      "h": 104,
+      "bytes": 3852,
+      "isStage": false
     }
   },
   "fc8_vfx": {
@@ -4772,6 +4898,76 @@
       "w": 72,
       "h": 50,
       "bytes": 3238,
+      "isStage": false
+    },
+    "vfx_hex_doom_collapse": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_hex_doom_collapse.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 728,
+      "isStage": false
+    },
+    "vfx_holy_bolt_lance": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_holy_bolt_lance.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 454,
+      "isStage": false
+    },
+    "vfx_holy_hymn_rings": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_holy_hymn_rings.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 1168,
+      "isStage": false
+    },
+    "vfx_shadow_deathmark_slash": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_shadow_deathmark_slash.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 572,
+      "isStage": false
+    },
+    "vfx_sentry_overload_beam": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_sentry_overload_beam.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 332,
+      "isStage": false
+    },
+    "vfx_ranger_wind_crest": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_ranger_wind_crest.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 1036,
+      "isStage": false
+    },
+    "vfx_twin_blade_flurry": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_twin_blade_flurry.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 580,
+      "isStage": false
+    },
+    "vfx_frost_nova_ring": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_frost_nova_ring.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 892,
+      "isStage": false
+    },
+    "vfx_holy_pulse_wave": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_holy_pulse_wave.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 850,
+      "isStage": false
+    },
+    "vfx_parry_counter_flash": {
+      "relPath": "assets/sprites/fc8_vfx/vfx_parry_counter_flash.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 580,
       "isStage": false
     }
   }

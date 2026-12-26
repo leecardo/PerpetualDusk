@@ -75,10 +75,10 @@ export function buildCanonicalHeroBuild(m, pm, branch, level = 75, extra = {}) {
   };
 }
 
-export function buildShellSlotForMastery(m, pm, branch, level = 75, difficulty = 'nightmare', gambitPreset = 'balanced', realm = 'normal', legacyM16ShellSlot = false) {
+export function buildShellSlotForMastery(m, pm, branch, level = 75, difficulty = 'nightmare', gambitPreset = 'balanced', realm = 'normal', legacyM16ShellSlot = false, checkpointBuild) {
   const meta = MASTERY_UI_META[pm.masteryId];
   const doctrine = meta.doctrine;
-  const canon = legacyM16ShellSlot ? null : buildCanonicalHeroBuild(m, pm, branch, level);
+  const canon = legacyM16ShellSlot ? null : checkpointBuild ?? buildCanonicalHeroBuild(m, pm, branch, level);
   const priSkills = canon
     ? (doctrine === 'A'
       ? [canon.primaryPoints.T, canon.primaryPoints.P, canon.primaryPoints.Q, canon.primaryPoints.U, 0, 0]
