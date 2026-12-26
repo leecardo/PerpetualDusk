@@ -86,10 +86,10 @@
 | 构建产物指标 | V4.6.0 封版实测 (`c45f379`) | V4.7.0 `v4.7fix` 实测 | 绝对变化 | 相对变化 |
 | :--- | ---: | ---: | ---: | ---: |
 | 图集无损 WebP（`dist/assets/sprites/**`） | `3,456,512 B`（`668` 张） | `3,499,976 B`（`680` 张） | `+43,464 B` | `+1.26%` |
-| 标准 Web JS 总体积（`dist/assets/*.js`） | `4,052,262 B` | `4,189,449 B` | `+137,187 B` | `+3.39%` |
+| 标准 Web JS 总体积（`dist/assets/*.js`） | `4,052,262 B` | `4,189,404 B` | `+137,142 B` | `+3.38%` |
 | 标准 Web CSS 总体积（`dist/assets/*.css`） | `218,503 B` | `221,484 B` | `+2,981 B` | `+1.36%` |
-| 标准 Web `dist/` 全目录总体积 | `9,173,299 B`（`8.75 MiB`） | `9,359,201 B`（`8.93 MiB`） | `+185,902 B` | `+2.03%` |
-| 离线单文件 `dist-singlefile/index.html` | `10,521,765 B`（`10.03 MiB`） | `10,715,582 B`（`10.22 MiB`） | `+193,817 B` | `+1.84%` |
+| 标准 Web `dist/` 全目录总体积 | `9,173,299 B`（`8.75 MiB`） | `9,359,156 B`（`8.93 MiB`） | `+185,857 B` | `+2.03%` |
+| 离线单文件 `dist-singlefile/index.html` | `10,521,765 B`（`10.03 MiB`） | `10,715,473 B`（`10.22 MiB`） | `+193,708 B` | `+1.84%` |
 
 ### 4.3 实机截图、六组独立世界配对回放与单文件冷重开证据索引
 
@@ -112,7 +112,8 @@
   - **Stage C（重型统计与经济基准池）**：**`3`** 套统计与平衡基准（`test_v41_mf_economy_stats.mjs`、`benchmark_v41_balance_matrix.mjs`、`test_v42_15_m16_and_crash.mjs`）。
   - **Stage D（真实无头 Chromium 串行套件池）**：全部 **`17`** 套真实 Chromium 浏览器套件（含 `verify_v47_m01 / m03 / m04 / m05 / m06 / m07` 三视口、双标签租约接管与 `dist-singlefile/index.html` 冷重开），`skippedRequiresHostChromium = []`。
   - **Stage E（`dist/` 防篡改快照与发布回执）**：核验测试前后 `dist/` 目录树 SHA-256 哈希严格恒等（`distZeroClobberVerified: true`），生成 `reports/4.7.0_RELEASE_AUDIT.json` 并归档至 `docs/v4.7/V47_RELEASE_AUDIT.json`（不覆盖 `V4.3/V4.4/V4.6` 历史审计回执）。
-- **本轮无跳过封版实测回执（`docs/v4.7/V47_RELEASE_AUDIT.json`）**：代码基线 `gitHead = f0b42a7`（`workingTreeDirty = false`），宿主 `linux-x64` / `v18.20.4` / `Chromium 156.0.8078.114 built on Debian GNU/Linux 12 (bookworm)`，单次全量运行耗时 `1552.47s`；`deterministicPassed = 115`、`statisticalPassed = 3`、`browserPassed = 17`、`skippedRequiresHostChromium = []`、`distSha256 = e8546c0978dc86bc9a9ee288a0bf5451d33d6c32ec49f8081697617a97ddc48f`（`distZeroClobberVerified = true`）、`l4ReleaseReady = true`。
+- **本轮无跳过封版实测回执（`docs/v4.7/V47_RELEASE_AUDIT.json`）**：候选提交 `gitHead = 5a9543a`（`workingTreeDirty = false`），`linux-arm64` / Node `v26.15.1` / Chromium `148.0.7778.0`，执行 `npm run verify:release` 耗时 `1138.74s`；`deterministicPassed = 115`、`statisticalPassed = 3`、`browserPassed = 17`、`skippedRequiresHostChromium = []`、`distSha256 = 8faf217ccbf4bc2acc871d1caa17274c25bf6fcdda547d4a44ed90423b9eb5c1`（`distZeroClobberVerified = true`）、`l4ReleaseReady = true`。归档文档在候选提交之后单独提交。
+- **补充回归**：连续删角按原角色对象与槽位 ID 校验；旧版远征以已提交波数记录掉落，零波不推测；祭坛核对当前构筑指纹。三视口逐项验证角色、行囊（含详情内部滚动）、祭坛返回。关闭舞台反馈组的摄入次数、飘字峰值和催化环峰值均为 `0`；跨波实测敌人 ID 集合更替，旧环和新波初始毒雾均为 `0`。
 - **未验证平台诚实声明（`ROADMAP.md` §4 M07 & §5）**：
   - 本次封版在 Linux 容器环境（Headless Chromium）完成全部桌面视口（`1280×800`）与窄屏移动视口仿真（`360×800`、`390×844`）自动化及截图复核；
   - 桌面 Chromium 的移动窄屏视口与触控仿真**不等同于物理手机真机**；**iOS Safari 物理真机**、**Android WebView 物理真机**及 **Tauri 原生桌面端安装包（Rust/Cargo 跨平台二进制编译与系统 WebView 宿主）** 未在当前容器环境中执行真机测试，特此单列限制，不计入已真机验证平台。
