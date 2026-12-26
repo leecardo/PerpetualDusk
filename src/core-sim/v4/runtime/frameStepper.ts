@@ -59,6 +59,7 @@ import {
   resolveSkillCooldownFramesV43,
 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
+import { tryExecute2BLDeathContagionOnceV47 } from './dotTacticsAndCatalysisV47.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
   type IndependentEffectsV4,
@@ -314,6 +315,7 @@ function decideAndCommitPhase7Hero(
     companions: w.companions, corpses: w.corpses, lockTable, enemies: w.enemies, policy: effectivePolicy,
   });
   if (dec.chosenSlot === 'P' || dec.chosenSlot === 'Q' || dec.chosenSlot === 'T' || dec.chosenSlot === 'U') {
+    if (pm.masteryId === '4B' && dec.chosenSlot === 'Q' && !isSlotReady('Q')) return;
     commitHeroChosenSlotAction(w, dec.chosenSlot, dec.targetEnemyId, dec.targetCorpseUid, lockTable, events);
   } else if (dec.chosenSlot === 'basic_fallback' && dec.targetEnemyId) {
     const pComp = pm.slots.P.components[0];
@@ -335,6 +337,7 @@ export function settleEnemyDeathV4(world: SimBattleWorldV4, enemy: SimBattleWorl
   if (!(enemy.life <= 0) || enemy.deathSettled) return;
   enemy.deathSettled = true;
   transfer7APreyMarkOnDeathV44(world, enemy);
+  tryExecute2BLDeathContagionOnceV47(world, enemy);
   world.xpGained += enemy.isEliteOrBoss ? 250 : 40;
   world.lootDropsCount += enemy.isEliteOrBoss ? 2 : 1;
   spawnBattlefieldCorpseV4(world.corpses, `corpse_${enemy.id}_f${world.frame}`, 'natural_enemy', world.frame, { x: enemy.x, y: enemy.y });
@@ -364,6 +367,9 @@ export function stepFrameV4(
     for (const enemy of world.enemies) {
       if (enemy.life <= 0 && enemy.markedPrey && enemy.preyMarkTransferOnDeath) {
         transfer7APreyMarkOnDeathV44(world, enemy);
+      }
+      if (enemy.life <= 0 && !enemy.deathSettled) {
+        tryExecute2BLDeathContagionOnceV47(world, enemy);
       }
     }
   }

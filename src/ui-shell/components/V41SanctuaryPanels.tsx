@@ -32,6 +32,7 @@ export function V41CampfireArchiveBar() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-v47-toggle-lowfx="1" className="min-h-[36px] px-2.5 py-1 ruin-btn text-[11px] text-amber-200" title="切换低特效/减动态模式（关闭震屏、频闪与拖尾，不改变任何战斗结算）">切换低特效</button>
             <button
               id="btnV41ReloadFromIdb"
               type="button"
@@ -49,6 +50,7 @@ export function V41CampfireArchiveBar() {
           </div>
         </div>
 
+        <div id="v41ArchiveBoundaryBannerV47"></div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div className="p-3 rounded bg-[#181410] border border-[#3B3125] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">

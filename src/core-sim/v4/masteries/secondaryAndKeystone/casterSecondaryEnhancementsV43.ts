@@ -12,6 +12,7 @@ import {
 } from '../../contracts/index.js';
 import { resolveThreeStageConversionV4 } from '../../compiler/conversionStages.js';
 import { computeCastFramesV4 } from '../../foundation/breakpoints.js';
+import { selectBestToxinExtractLayerV47 } from '../../math/dotAndPersistentContractsV47.js';
 import { computeReplacedTacticalSlotModifiersV44, evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import { createCommittedActionV4, type CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
@@ -22,8 +23,8 @@ import {
 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import type { KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import {
-  detonatePersistentObjectLossyV4,
   spawnOrMaintainPersistentObjectV4,
+  terminatePersistentObjectFixedDetonateV47,
 } from '../../runtime/persistentObjects.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
@@ -139,10 +140,10 @@ export function commitCasterInheritedTacticV43(params: {
     if (target) {
       const strip = Math.min(17, Math.round((6 + 3.5 * factor) * (0.9 + 0.1 * tMult)));
       stampTimedInhStripV44(target, w.frame, strip);
-      if (target.ailments.length > 0) {
-        const extracted = target.ailments[0];
+      const bestPoison = selectBestToxinExtractLayerV47(target.ailments);
+      if (bestPoison.selected) {
         const detMult = evaluateSecondaryResonanceAndTransmuteV4(w.build).resonanceDetonateMult;
-        const burst = Math.round(extracted.unamplifiedBasePerSec * (extracted.remainingFrames / 25) * 0.5 * tMult * detMult);
+        const burst = Math.round(bestPoison.remainingUnamplifiedBase * 0.5 * tMult * detMult);
         if (burst > 0) applySecondaryDamageV4(w, target, burst, 'poison', w.hero.sourcePenetration);
       }
       target.ailments.push({
@@ -337,7 +338,7 @@ export function tryExecuteCasterDirectionalKeystoneV43(
   if (secMastery === '6A' && priMastery !== '2B') {
     const existingMine = world.persistentObjects.find((o) => o.maxCountGroup === 'keystone_caster_6a_mine' && o.terminationReason === null);
     if (existingMine && draft.slot === 'Q') {
-      detonatePersistentObjectLossyV4(existingMine, world.frame, true, 0.85, world.terminationsLog);
+      terminatePersistentObjectFixedDetonateV47(existingMine, world.frame, world.terminationsLog);
       const detMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceDetonateMult;
       const blastRaw = Math.round(computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 1.25) * detMult);
       applySecondaryDamageV4(world, target, blastRaw, elem, world.hero.sourcePenetration);
@@ -347,7 +348,7 @@ export function tryExecuteCasterDirectionalKeystoneV43(
       const pulseRaw = Math.round(computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 0.34));
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `ks_6a_mine_f${world.frame}`, kind: 'mine', ownerId: 'hero', carrierId: null,
-        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 90,
+        pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + 90, initialLifetimeFrames: 90,
         periodFrames: 15, nextTickFrame: world.frame + 15, maxCountGroup: 'keystone_caster_6a_mine', maxGroupInstances: 1,
         element: elem, basePulseScalar: pulseRaw, radius: 4.5, remainingCharges: 3, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,

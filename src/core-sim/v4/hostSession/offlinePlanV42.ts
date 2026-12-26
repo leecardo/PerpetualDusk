@@ -9,6 +9,12 @@ import type { SingleWaveSettlementInputV42 } from './onlineWaveSettlementV42.js'
 
 type Plan = NonNullable<ChronicleSaveEnvelopeV41['offlinePlan']>;
 
+export function hasMatchingExpeditionSampleV42(slot: any, input: SingleWaveSettlementInputV42): boolean {
+  const s = slot.waveSample;
+  return Boolean(s && s.difficulty === input.difficulty && s.area === input.dropLevel &&
+    s.zone === input.zoneLevel && s.boss === input.isBossWave && s.players === input.playersCount &&
+    Number.isSafeInteger(s.waves) && s.waves > 0 && Number.isSafeInteger(s.ticks) && s.ticks >= s.waves);
+}
 export function freezeOfflinePlanV42(env: ChronicleSaveEnvelopeV41, slot: any, input: SingleWaveSettlementInputV42,
   options: { batchId: string; seconds: number; mercenary?: unknown; lootFilter?: WaveLootFilterSpecV41;
     specialEncounterActive?: boolean; pendingSettlement?: boolean }): Plan {
@@ -29,10 +35,7 @@ export function freezeOfflinePlanV42(env: ChronicleSaveEnvelopeV41, slot: any, i
     throw new Error('OFFLINE_QUALIFICATION_REQUIRED');
   }
   const s = slot.waveSample;
-  const campaignSample = s && s.difficulty === input.difficulty && s.area === input.dropLevel &&
-    s.zone === input.zoneLevel && s.boss === input.isBossWave && s.players === input.playersCount &&
-    Number.isSafeInteger(s.waves) && s.waves > 0 && Number.isSafeInteger(s.ticks) && s.ticks >= s.waves;
-  if (input.sourceKind === 'expedition' && !campaignSample) throw new Error('OFFLINE_SAMPLE_REQUIRED');
+  if (input.sourceKind === 'expedition' && !hasMatchingExpeditionSampleV42(slot, input)) throw new Error('OFFLINE_SAMPLE_REQUIRED');
   const templates = q?.effectiveSamples?.map(({ ticks, input: wave }) => ({ ...wave, ticks })) ??
     [{ ...input, ticks: Math.max(25, Math.ceil(s.ticks / s.waves)) }];
   const startIndex = input.sourceKind === 'waypoint' ? input.waveNumber - 1 : 0;

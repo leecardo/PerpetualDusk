@@ -78,7 +78,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
         <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-3 sm:px-10 md:px-14 py-2 gap-2">
           <div
             id="campfireStageFrame"
-            className="campfire-stage-frame relative w-full max-w-[1120px] h-[clamp(230px,50vh,500px)] mx-auto overflow-hidden bg-[#080B10] border border-[#24282A]/75 shadow-[0_0_96px_rgba(0,0,0,0.95)]"
+            className="campfire-stage-frame relative w-full max-w-[1120px] min-h-[168px] sm:min-h-[220px] h-[clamp(200px,46vh,500px)] mx-auto overflow-hidden bg-[#080B10] border border-[#24282A]/75 shadow-[0_0_96px_rgba(0,0,0,0.95)]"
           >
             <canvas
               id="campfireHallCanvas"
@@ -165,6 +165,9 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
 
             <div id="campfireRosterCards" className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-[140px]"></div>
+            <p id="campfireDeleteWarning" hidden className="text-xs text-rose-200" role="alert">
+              删除会移除随身装备和钱包。删除同域最后一个角色将清空该域仓库与圣杯；删除全档最后一个角色将重置全部存档。
+            </p>
           </div>
 
           <div className="pt-3 border-t border-[#24282A] flex flex-wrap items-center justify-between gap-1.5 mt-2">
@@ -271,6 +274,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
               </p>
               <div id="campfireStep1ClearedSecNotice" className="hidden text-[11px] text-[#FFD18A]"></div>
               <div id="campfireStep1RoutePills" className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"></div>
+              <div id="campfireStep1MasteryPlaystyleCard"></div>
               <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                 <button
                   id="btnCampfireQuickStartLv1"
@@ -350,7 +354,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
                     </label>
                   </div>
                   <div id="campfireRealmEconomyScopeHint" className="text-[11px] text-[#D8CEB6]/70 mt-1">
-                    普通域共享公共仓库、金币、材料、圣杯与配方；角色等级与进度独立。
+                    普通域共享公共仓库与圣杯；角色钱包、等级与进度独立。
                   </div>
                 </div>
               </div>

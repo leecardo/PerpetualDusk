@@ -47,7 +47,7 @@ export function decayClassBuffTimersV4(c: any): void {
 
 type TacticalPostureV4 = 'speed' | 'balanced' | 'survival';
 
-function resolveActiveTacticalPostureV4(sl: any): TacticalPostureV4 {
+export function resolveActiveTacticalPostureV4(sl: any): TacticalPostureV4 {
   const raw = String(sl?.gambitPreset || (Game as any)?.gambitPreset || 'balanced');
   return raw === 'speed' || raw === 'survival' ? raw : 'balanced';
 }

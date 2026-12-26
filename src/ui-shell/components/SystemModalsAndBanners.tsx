@@ -39,21 +39,21 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <input id="chkFilterWhite" type="checkbox" defaultChecked={true} className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-stone-200">自动分解普通无孔/1孔及非符语灰白底材</div>
-          <div className="text-[11px] text-stone-400">V4.1 全部 36 条符文之语均为 2~4 孔，1 孔白材无锻造价值（自动保护 ≥2 孔合法符语底材、暗金、套装、特绿与橙装）</div>
+          <div className="text-[11px] text-stone-400">分解无孔、1 孔及不匹配符文之语孔数的灰白底材；自动保护 ≥2 孔合法符文之语底材、已锁定或含镶嵌物装备、暗金、套装、特绿、符文之语与手工橙装。</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterMagic" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-sky-200">自动分解普通魔法蓝装（化为奥术粉尘）</div>
-          <div className="text-[11px] text-stone-400">自动保留全技能、★T0 装备</div>
+          <div className="text-[11px] text-stone-400">分解普通魔法蓝装；自动保护带全技能/职业技能、天然 ★T0、≥4 孔蓝装及已锁定或含镶嵌物装备。</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">
         <input id="chkFilterRare" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-yellow-200">自动分解中低阶过渡亮金黄装（仅留高阶极品4词）</div>
-          <div className="text-[11px] text-stone-400">自动分解 3 词缀及普通 4 词缀黄装；仅保护高阶 4 词极品（≥3 条 T1，或 ≥2 条 T1 且全词 T2+）、+技能与 ★T0 装备。背包已满时，保留掉落转入仓库。</div>
+          <div className="text-[11px] text-stone-400">分解 3 词缀及普通 4 词缀黄装；自动保护高阶 4 词极品（≥2 条 T1，或 ≥1 条 T1 且 ≥3 条 T2+）、带全技能/职业技能、天然 ★T0 及已锁定或含镶嵌物装备。背包已满时，保留掉落转入共享仓库。</div>
         </div>
       </label>
     </div>
@@ -246,6 +246,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
             <option value="1B">元素法师 · 冰火塑能</option>
             <option value="2A">死灵法师 · 亡灵统御</option>
             <option value="2B">死灵法师 · 瘟疫遗骸</option>
+            <option value="2C">死灵法师 · 厄咒巫仪</option>
             <option value="3A">星界术士 · 星轨运转</option>
             <option value="3B">星界术士 · 引力坍缩</option>
             <option value="4A">血誓战士 · 双刃狂舞</option>
@@ -253,8 +254,10 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
             <option value="4C">血誓战士 · 破军巨武</option>
             <option value="5A">圣辉骑士 · 神圣祝锤</option>
             <option value="5B">圣辉骑士 · 圣盾裁决</option>
+            <option value="5C">圣辉骑士 · 圣歌光环</option>
             <option value="6A">暮影刺客 · 机关诡术</option>
             <option value="6B">暮影刺客 · 凤凰武学</option>
+            <option value="6C">暮影刺客 · 暗影诡道</option>
             <option value="7A">逐风游侠 · 穿云箭术</option>
             <option value="7B">逐风游侠 · 裂变投掷</option>
             <option value="8A">荒野德鲁伊 · 自然灾变</option>
@@ -270,8 +273,9 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           </select>
         </div>
       </div>
+      <div id="newSlotMasteryPlaystyleBox" className="p-2 rounded bg-[#15120E] border border-amber-700/50 text-[11px] leading-snug"></div>
       <p className="text-[11px] text-[#b5a388] leading-relaxed">
-        新角色从 Lv.1 罗格营地启程，自动匹配对应推荐副专精；如需细致挑选 56 种双职搭配，可前往篝火选人大厅自定义创建。
+        新角色从 Lv.1 罗格营地启程，自动匹配对应推荐副专精；如需细致挑选 21 项专精与跨职双修搭配，可前往篝火选人大厅自定义创建。
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-800">
         <button id="btnNewSlotGotoCampfireWizard" type="button" className="min-h-[38px] px-3 py-1.5 ruin-btn text-xs text-[#d8c7a8]">
@@ -341,6 +345,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           <button id="btnOpenWipeAllFromArchive" type="button" className="hidden" aria-hidden="true">清空</button>
         </div>
       </div>
+      <div id="archiveBoundaryBannerV47"></div>
       <div id="archiveSlotsTable" className="space-y-1.5"></div>
     </div>
     <div className="space-y-1.5 text-xs border-t border-stone-800 pt-2.5">

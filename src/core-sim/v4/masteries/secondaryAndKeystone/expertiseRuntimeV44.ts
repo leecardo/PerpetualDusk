@@ -9,7 +9,11 @@ import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
 import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import type { KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
-import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import {
+  extendPersistentObjectLifetimeOnceV44,
+  spawnOrMaintainPersistentObjectV4,
+  type PersistentObjectInstanceV4,
+} from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from './secondaryResonanceAndTransmute.js';
@@ -32,6 +36,15 @@ function elemIncMult(w: SimBattleWorldV4, elem: ElementV4): number {
 function scaledKeystoneRaw(w: SimBattleWorldV4, effLv: number, elem: ElementV4, kScale: number, coeff: number): number {
   const inc = Math.max(0, w.hero.globalIncByElement?.[ELEMENT_INDEX_V4[elem]] ?? 0);
   return Math.round((22 + w.build.level * 3.0 + effLv * 3.2) * coeff * (1 + inc) * kScale);
+}
+
+function extendOrBoostActiveHammerV47(hm: PersistentObjectInstanceV4, frame: number, bonusFrames: number): void {
+  if (hm.terminationReason !== null) return;
+  const initCap = Math.max(125, hm.initialLifetimeFrames ?? (hm.endFrame - hm.spawnFrame));
+  if (!extendPersistentObjectLifetimeOnceV44(hm, frame, bonusFrames, initCap) && (hm.boostedPulsesRemaining ?? 0) < 1) {
+    hm.boostedPulsesRemaining = 1;
+    hm.boostedPulseMult = Math.max(hm.boostedPulseMult ?? 1, 1.18);
+  }
 }
 
 export function attachClassExpertiseInheritanceOnInitV44(
@@ -176,11 +189,11 @@ export function stepClassExpertiseInheritanceCadenceV44(
   const h = w.hero;
   if (inhId === 'exp5_inh_array' && w.frame % 40 === 15) {
     const hammers = w.persistentObjects.filter((o) => o.kind === 'hammer' && o.terminationReason === null);
-    if (hammers.length > 0) for (const hm of hammers) hm.endFrame += 18;
+    if (hammers.length > 0) for (const hm of hammers) extendOrBoostActiveHammerV47(hm, w.frame, 18);
     else {
       spawnOrMaintainPersistentObjectV4(w.persistentObjects, {
         uid: `exp5_hm_f${w.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null, pos: { x: target.x, y: target.y },
-        spawnFrame: w.frame, endFrame: w.frame + 130, periodFrames: 18, nextTickFrame: w.frame + 18,
+        spawnFrame: w.frame, endFrame: w.frame + 130, initialLifetimeFrames: 130, periodFrames: 18, nextTickFrame: w.frame + 18,
         maxCountGroup: 'sec_exp5_inh_array', maxGroupInstances: 1, element: 'magic',
         basePulseScalar: Math.round((20 + w.build.level * 0.95) * factor * elemIncMult(w, 'magic')),
         radius: 4, remainingCharges: null, terminationReason: null, sourcePenetration: h.sourcePenetration,
@@ -269,7 +282,7 @@ function resolveLegacyExpertiseKeystoneHitV44(
   }
   if (id === 'exp_4_4C') { target.sunderedArmor = true; return { elem: 'phys', coeff: 1.14 }; }
   if (id === 'exp_5_5A') {
-    for (const hm of w.persistentObjects) if (hm.kind === 'hammer' && hm.terminationReason === null) hm.endFrame += 12;
+    for (const hm of w.persistentObjects) if (hm.kind === 'hammer') extendOrBoostActiveHammerV47(hm, w.frame, 12);
     addShield(0.45, 18, 0.65);
     return { elem: 'magic', coeff: 1.05 };
   }

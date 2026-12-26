@@ -77,6 +77,11 @@ export function buildSingleWaveLootIntentV42(params: SingleWaveRewardParamsV42 &
   };
 }
 
+function offlineRareAssetsV47(s: V41SessionState): number {
+  const uniques = (items: typeof s.inventory) => items.reduce((n, item) => n + Number(item.rarity === 'unique'), 0);
+  return (s.wallet.miasmaEssence ?? 0) + (s.wallet.stygianSigil ?? 0) + (s.wallet.relics?.length ?? 0)
+    + uniques(s.inventory) + uniques(s.stash ?? []);
+}
 // Each CAS contains a prefix of whole waves. Never consume time past the wave that filled storage.
 export function settleTimedWavesV41(cur: V41SessionState, intent: Wave, magicFind: number,
   apply: (state: V41SessionState, wave: Wave, mf: number, ordinal: number) => Result): Result {
@@ -109,6 +114,13 @@ export function settleTimedWavesV41(cur: V41SessionState, intent: Wave, magicFin
   }
   const partial = waves < target;
   const elapsed = partial ? Math.ceil((waves * pace.ticks - pace.carry) / 25) : end;
+  const previous = cur.offlinePlan?.firstClaimId === plan.firstClaimId ? cur.offlinePlan.claimDropsV47 : undefined;
+  const added = waves - (plan.waves ?? 0);
+  const claimDropsV47 = added > 0 ? {
+    waves: (previous?.waves ?? 0) + added,
+    count: (previous?.count ?? 0) + Math.max(0, offlineRareAssetsV47(state) - offlineRareAssetsV47(cur)),
+    includesFinalWave: pace.boss,
+  } : previous;
   return { next: { ...state, claimWatermark: intent.claimId,
-    offlinePlan: { ...plan, waves, elapsed, done: partial ? plan.done - 1 : plan.done } } };
+    offlinePlan: { ...plan, waves, elapsed, claimDropsV47, done: partial ? plan.done - 1 : plan.done } } };
 }

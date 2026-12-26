@@ -17,6 +17,7 @@ import {
   evaluatePrimarySpeedTrackV44,
   type SpeedTrackDiagnosticSummaryV44,
 } from './characterStaticDiagnosticsV44.js';
+import { projectFinalizedCombatCopyV47 } from './allPagesAndOfflineSummaryV47.js';
 import { ELEM_ZH_V44 } from './masteryGrowthAndStatusV44.js';
 
 export interface StatSourceTreeGroupV44 {
@@ -29,7 +30,7 @@ export interface StatSourceTreeGroupV44 {
     | 'mastery_and_synergy';
   readonly titleZh: string;
   readonly headlineZh: string;
-  readonly rows: readonly { readonly labelZh: string; readonly valueZh: string; readonly sourceZh: string }[];
+  readonly rows: readonly { readonly labelZh: string; readonly valueZh: string; readonly sourceZh: string; readonly technicalDetailZh?: string }[];
 }
 
 const CARRIER_LABELS_ZH_V44: Readonly<Record<BaseKindV4, string>> = Object.freeze({
@@ -58,16 +59,24 @@ function buildOffenseAndDefenseTreeGroupsV44(
   const critPct = Math.min(75, Math.round((0.05 + (snap?.globalCritChance ?? 0) + passives.resonanceCritChanceBonus) * 1000) / 10);
   const critMultPct = Math.round((1.5 + (snap?.globalCritMultiBonus ?? 0) + passives.resonanceCritMultiBonus) * 100);
 
+  const v47Copy = projectFinalizedCombatCopyV47({ build, speed });
+  const castPct = Math.round((snap?.globalFcrPct ?? 0) + passives.resonanceFcrPct);
+  const atkPct = Math.round((snap?.globalIasPct ?? 0) + passives.resonanceIasPct);
+  const depPct = Math.round((snap?.deploySpeedPct ?? 0) + passives.resonanceDeployPct);
+  const g1Rows: { readonly labelZh: string; readonly valueZh: string; readonly sourceZh: string; readonly technicalDetailZh?: string }[] = [
+    { labelZh: '当前主攻载体', valueZh: `${CARRIER_LABELS_ZH_V44[speed.baseKind]}（基数 ${carrierScalar}）`, sourceZh: speed.baseKind === 'C' ? `等级曲线 + 兽爪缩放 ${Math.round(compressClawBodyScaleV43(snap?.clawBodyScale ?? 0) * 100)}%` : '装备对应载体独立结算（五载体严格隔离）' },
+    { labelZh: '单次出手耗时与下一档', valueZh: `当前 ${v47Copy.actionDurationSecZh}`, sourceZh: `${v47Copy.nextTierDeltaSecZh}｜${v47Copy.speedVsDotRuleZh}`, technicalDetailZh: v47Copy.technicalFramesDetailZh },
+    { labelZh: '三类速度加成面板', valueZh: `施法速度 +${castPct}% / 攻击速度 +${atkPct}% / 机关部署速度 +${depPct}%`, sourceZh: `装备词缀 + 副系共鸣加成（+${Math.round(passives.resonanceFcrPct)}%/+${Math.round(passives.resonanceIasPct)}%/+${Math.round(passives.resonanceDeployPct)}%）` },
+    { labelZh: '暴击与破免穿抗', valueZh: `暴击率 ${critPct}%（上限75%）· 暴伤 ${critMultPct}%`, sourceZh: `破免契石：${(snap?.sunderElements.length ?? 0) > 0 ? snap!.sunderElements.map((e) => ELEM_ZH_V44[e]).join('、') : '未佩'} · 穿抗 ${snap ? snap.sourcePenetration.map((p) => Math.round(p * 100)).filter((p) => p > 0).join('/') || '0' : '0'}%` },
+  ];
+  if (v47Copy.masteryMechanismNoteZh) {
+    g1Rows.push({ labelZh: '持续伤害与兑现机制', valueZh: '终版生效', sourceZh: v47Copy.masteryMechanismNoteZh });
+  }
   const g1: StatSourceTreeGroupV44 = {
     groupId: 'carrier_offense',
     titleZh: '1. 攻击载体与三轨隔离速度',
-    headlineZh: `${CARRIER_LABELS_ZH_V44[speed.baseKind]} 基数 ${carrierScalar} · ${speed.currentFrames}F · 暴击 ${critPct}%`,
-    rows: [
-      { labelZh: '当前主攻载体', valueZh: `${CARRIER_LABELS_ZH_V44[speed.baseKind]}（基数 ${carrierScalar}）`, sourceZh: speed.baseKind === 'C' ? `等级曲线 + 兽爪缩放 ${Math.round(compressClawBodyScaleV43(snap?.clawBodyScale ?? 0) * 100)}%` : '装备对应载体独立结算（五载体严格隔离）' },
-      { labelZh: '主攻速度档位', valueZh: `${speed.currentSpeedPct}% → ${speed.currentFrames} 帧`, sourceZh: `${speed.trackLabelZh}${speed.deltaToNextPct !== null ? `（距 ${speed.currentFrames - 1}F 差 +${speed.deltaToNextPct}%）` : '（已达极速档）'}` },
-      { labelZh: '三轨面板明细', valueZh: `FCR ${Math.round((snap?.globalFcrPct ?? 0) + passives.resonanceFcrPct)}% / 全局IAS ${Math.round((snap?.globalIasPct ?? 0) + passives.resonanceIasPct)}% / 部署 ${Math.round((snap?.deploySpeedPct ?? 0) + passives.resonanceDeployPct)}%`, sourceZh: `装备词缀 + 共鸣加成（+${Math.round(passives.resonanceFcrPct)}/+${Math.round(passives.resonanceIasPct)}/+${Math.round(passives.resonanceDeployPct)}%）` },
-      { labelZh: '暴击与破免穿抗', valueZh: `暴击率 ${critPct}%（上限75%）· 暴伤 ${critMultPct}%`, sourceZh: `破免契石：${(snap?.sunderElements.length ?? 0) > 0 ? snap!.sunderElements.map((e) => ELEM_ZH_V44[e]).join('、') : '未佩'} · 穿抗 ${snap ? snap.sourcePenetration.map((p) => Math.round(p * 100)).filter((p) => p > 0).join('/') || '0' : '0'}%` },
-    ],
+    headlineZh: `${CARRIER_LABELS_ZH_V44[speed.baseKind]} 基数 ${carrierScalar} · ${v47Copy.actionDurationSecZh} · 暴击 ${critPct}%`,
+    rows: g1Rows,
   };
 
   const armor = Math.round((snap?.liveArmor ?? 360) * (1 + passives.resonanceArmorPct));

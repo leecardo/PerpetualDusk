@@ -147,9 +147,9 @@ const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; re
   W08: { title: '装备底材阶梯晋升（普通→扩展→精华）', costRule: '普通→扩展耗 250 金币 + R09 + 完美宝石；扩展→精华耗 600 金币 + R17 + 完美宝石' },
   W09: { title: '瓦尔腐化（不可撤销）', costRule: corruptionWarning },
   W10: { title: '装备拆解与铁匠底材铺', costRule: '拆解装备回收金币与奥术粉尘；或在下方铁匠铺直购灰白符语底材' },
-  W11: { title: 'W11 咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 FP + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
-  W11_DEFENSE: { title: 'W11 咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 FP + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
-  W11_MASTERY: { title: 'W11 咒印直铸 · 专精池', costRule: '空词位直铸 T3~T5 专精循环词缀（权重 55/35/10，固定 10 FP + 2×金币/粉尘 + 2 碎块 + 1×冥河咒印）' },
+  W11: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
+  W11_DEFENSE: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
+  W11_MASTERY: { title: '咒印直铸 · 专精池', costRule: '空词位直铸 T3~T5 专精循环词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 1×冥河咒印）' },
 };
 
 const WORKSHOP_RISK_CHECKBOX_IDS_V44 = [
@@ -177,6 +177,8 @@ export interface AltarUiContextSnapshotV44 {
   readonly targetSockets: number;
   readonly activeRunewordId: string;
   readonly defeatGemElement: ElementV4 | null;
+  readonly workshopScrollTop?: number;
+  readonly recipeScrollTop?: number;
 }
 
 export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
@@ -193,8 +195,13 @@ export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
     targetSockets: _wsTargetSockets,
     activeRunewordId: _wsActiveRunewordId,
     defeatGemElement: _wsDefeatGemElement,
+    workshopScrollTop: Number(typeof document !== 'undefined' ? document.getElementById('view-workshop')?.scrollTop || 0 : 0),
+    recipeScrollTop: Number(typeof document !== 'undefined' ? document.getElementById('v41WsRecipeCatalogBox')?.scrollTop || 0 : 0),
   };
 }
+
+let _lastPreviewDomParamSigV47 = '';
+let _wsCommitInFlightV47 = false;
 
 export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void {
   const v41 = getActiveV41LiveSession();
@@ -202,45 +209,83 @@ export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void
   _wsTargetSockets = snap.targetSockets || 2;
   _wsActiveRunewordId = snap.activeRunewordId || '';
   _wsDefeatGemElement = snap.defeatGemElement ?? null;
+  const itemStillExists = Boolean(
+    !snap.targetItemUid || (v41 && collectAllCraftableItems(v41).some((x) => x.uid === snap.targetItemUid)),
+  );
+  const safeUid = itemStillExists ? (snap.targetItemUid || '') : '';
   const g = globalThis as Record<string, any>;
-  if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = snap.targetItemUid || '';
+  if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = safeUid;
+  resetAllWorkshopRiskConfirmationsDom();
   switchMainTab('workshop');
   if (typeof document !== 'undefined') {
     const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
     if (craftSel && snap.craftMode) craftSel.value = snap.craftMode;
     const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
-    if (targetSel) targetSel.value = snap.targetItemUid || '';
+    if (targetSel) targetSel.value = safeUid;
   }
   if (v41) {
     renderV41MainWorkshopBench(v41);
     if (typeof document !== 'undefined') {
       const affSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
-      if (affSel && snap.affixOrGemParam) affSel.value = snap.affixOrGemParam;
+      if (affSel && snap.affixOrGemParam && Array.from(affSel.options).some((o) => o.value === snap.affixOrGemParam)) {
+        affSel.value = snap.affixOrGemParam;
+      }
       const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
-      if (runeSel && snap.runeOrJewelParam) runeSel.value = snap.runeOrJewelParam;
+      if (runeSel && snap.runeOrJewelParam && Array.from(runeSel.options).some((o) => o.value === snap.runeOrJewelParam)) {
+        runeSel.value = snap.runeOrJewelParam;
+      }
+      resetAllWorkshopRiskConfirmationsDom();
       renderV41QuotePreviewDom(v41);
+      const wsRoot = document.getElementById('view-workshop');
+      if (wsRoot && (snap.workshopScrollTop ?? 0) > 0) wsRoot.scrollTop = snap.workshopScrollTop!;
+      const recBox = document.getElementById('v41WsRecipeCatalogBox');
+      if (recBox && (snap.recipeScrollTop ?? 0) > 0) recBox.scrollTop = snap.recipeScrollTop!;
+      if (!itemStillExists && snap.targetItemUid) {
+        const banner = document.getElementById('v41WsCommitResultBanner');
+        if (banner) {
+          banner.innerHTML = `<span data-v47-stale-item-fallback="1" class="text-amber-200">ℹ 原置入装备已拆解或移走，已安全退回祭坛配方总览，未自动选中其他装备。</span>`;
+        }
+        showToast('原置入装备已拆解或移走，已返回安全列表。', 'info');
+      }
     }
   }
 }
 
-export function openAltarW11DefensePrepV46(): void {
+export function openAltarW11ForItemV47(
+  itemUid: string,
+  pool: 'defense' | 'mastery' = 'defense',
+  preferredAffixId?: string | null,
+): void {
   const v41 = getActiveV41LiveSession();
   _wsDefeatGemElement = null;
   _wsActiveRunewordId = '';
   Game.workshopTab = 'fp';
   switchMainTab('workshop');
   if (!v41 || typeof document === 'undefined') return;
-  const bestUid = findBestW11DefenseCandidateItemUidV46(v41);
+  const craftMode = pool === 'mastery' ? 'W11_MASTERY' : 'W11_DEFENSE';
   const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
-  if (craftSel) craftSel.value = 'W11_DEFENSE';
+  if (craftSel) craftSel.value = craftMode;
   const targetSel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
   const g = globalThis as Record<string, any>;
-  if (bestUid) {
-    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = bestUid;
-    if (targetSel) targetSel.value = bestUid;
+  if (itemUid) {
+    if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = itemUid;
+    if (targetSel) targetSel.value = itemUid;
   }
   resetAllWorkshopRiskConfirmationsDom();
   renderV41MainWorkshopBench(v41);
+  if (preferredAffixId) {
+    const affSel = document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null;
+    if (affSel && Array.from(affSel.options).some((o) => o.value === preferredAffixId)) {
+      affSel.value = preferredAffixId;
+      renderV41MainWorkshopBench(v41);
+    }
+  }
+}
+
+export function openAltarW11DefensePrepV46(preferredItemUid?: string | null, preferredAffixId?: string | null): void {
+  const v41 = getActiveV41LiveSession();
+  const bestUid = preferredItemUid || (v41 ? findBestW11DefenseCandidateItemUidV46(v41) : '');
+  openAltarW11ForItemV47(bestUid, 'defense', preferredAffixId);
 }
 
 export function openAltarDefeatGemPrepV44(element: ElementV4): void {
@@ -676,6 +721,7 @@ export function renderV41QuotePreviewDom(v41Opt?: V41LiveSession | null): void {
 
   if (tryApplyAltarQuoteWithTokenGuardV44(box, quote, quote.previewToken, html)) {
     _activeAltarPreviewToken = quote.previewToken;
+    _lastPreviewDomParamSigV47 = `${p.itemUid}|${p.mode}|${p.affixId}|${p.gemId}|${p.runeId}|${p.jewelUid}|${_wsTargetSockets}|${p.confirmDestroySocketed}|${p.confirmDisableRisk}|${p.confirmCrimsonHazard}`;
   }
   const commitBtn = document.getElementById('btnV41WsCommitCraft') as HTMLButtonElement | null;
   if (commitBtn) {
@@ -1278,9 +1324,13 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsCommitCraft')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (_wsCommitInFlightV47) return;
+        _wsCommitInFlightV47 = true;
+        try {
         if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
 
         const liveParams = readAltarDomParams(v41);
+        const curDomParamSig = `${liveParams.itemUid}|${liveParams.mode}|${liveParams.affixId}|${liveParams.gemId}|${liveParams.runeId}|${liveParams.jewelUid}|${_wsTargetSockets}|${liveParams.confirmDestroySocketed}|${liveParams.confirmDisableRisk}|${liveParams.confirmCrimsonHazard}`;
         const liveQuote = evaluateStaticAltarQuoteV44({
           session: liveParams.sess,
           craftMode: liveParams.mode,
@@ -1299,11 +1349,22 @@ export function bindV41MainWorkshopEvents(): void {
         if (liveQuote.requiresCrimsonConfirm && liveParams.mode !== 'W10' && !liveParams.confirmCrimsonHazard) {
           renderV41QuotePreviewDom(v41);
           if (banner) {
-            banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('CRIMSON_CONFIRM_REQUIRED'))}（原装备与材料未发生任何变动）。<span class="hidden">CRIMSON_CONFIRM_REQUIRED</span>`;
+            banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('CRIMSON_CONFIRM_REQUIRED'))}（原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">CRIMSON_CONFIRM_REQUIRED</span>`;
           }
           return;
         }
 
+        if (
+          _activeAltarPreviewToken &&
+          _lastPreviewDomParamSigV47 === curDomParamSig &&
+          !isAltarPreviewTokenFreshV44(_activeAltarPreviewToken, liveQuote.previewToken)
+        ) {
+          renderV41QuotePreviewDom(v41);
+          if (banner) {
+            banner.innerHTML = `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('STALE_PREVIEW_TOKEN'))}（已刷新最新零消耗报价，原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">STALE_PREVIEW_TOKEN</span>`;
+          }
+          return;
+        }
         if (!isAltarPreviewTokenFreshV44(_activeAltarPreviewToken, liveQuote.previewToken)) {
           renderV41QuotePreviewDom(v41);
         }
@@ -1321,7 +1382,7 @@ export function bindV41MainWorkshopEvents(): void {
             ? (intent.kind === 'workshop_craft_v41' && intent.craft.craftId === 'W11'
                 ? formatW11CommitSuccessBannerHtmlV46(prevItem, afterItemCommitted, intent.craft.pool)
                 : `✓ 锻造完成，装备与背包已即时生效并自动保存。`)
-            : `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh(res.errorCode))}（原装备与材料未发生任何变动）。<span class="hidden">${escHtmlV41(res.errorCode ?? '')}</span>`;
+            : `⚠ 锻造未执行：${escHtmlV41(liveQuote.customErrorZh ?? translateV41ErrorCodeZh(res.errorCode))}（原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">${escHtmlV41(res.errorCode ?? '')}</span>`;
         }
         if (res.ok) resetAllWorkshopRiskConfirmationsDom();
         if (res.ok && selectedUidBefore && intent.kind === 'workshop_craft_v41') {
@@ -1364,6 +1425,9 @@ export function bindV41MainWorkshopEvents(): void {
           }
         }
         refreshAllViews(v41);
+        } finally {
+          _wsCommitInFlightV47 = false;
+        }
       }
     },
     true,

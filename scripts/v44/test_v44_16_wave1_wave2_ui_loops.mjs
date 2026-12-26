@@ -11,13 +11,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { createIsolatedViewportContext, MiniElement } from '../v41/m4_mini_dom_harness.mjs';
 import { installMiniDomParserV42 } from '../v42/mini_dom_parser_v42.mjs';
 import { loadCoreSimBundleV43 } from '../v43/_auditHelpersV43.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function mkTestBuild(overrides = {}) {
   return {

@@ -14,11 +14,12 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url';
 import { createIsolatedViewportContext, MiniElement } from '../v41/m4_mini_dom_harness.mjs';
 import { installMiniDomParserV42 } from '../v42/mini_dom_parser_v42.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function buildM06AppBundle() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v46-m06-'));
@@ -183,7 +184,9 @@ function verifyWaypointThreatWarnings(mod) {
   });
   assert.ok(panelHtml.includes('data-v46-wp-threat='), 'Waypoint cards must render V4.6 threat badge container');
   assert.ok(panelHtml.includes('data-v46-wp-detail-threat='), 'Waypoint detail view must render V4.6 threat row');
-  assert.ok(panelHtml.includes('25F熔火余烬'), 'Hell waypoint panel must surface 25F molten ember warning');
+  const feWarn = hellProj.highRiskAffixWarnings.find((a) => a.affixId === 'fire_enchanted');
+  assert.equal(feWarn?.delayFrames, 25, 'Kernel projection must retain exact 25-frame molten ember delay');
+  assert.ok(panelHtml.includes('1秒熔火余烬') && panelHtml.includes('延迟 1 秒（25 帧）引爆熔火余烬'), 'Hell waypoint panel must surface 1s player-readable molten ember warning');
 }
 
 function verifyHudStackedDotsAnd25fCanvasRing(mod, doc) {

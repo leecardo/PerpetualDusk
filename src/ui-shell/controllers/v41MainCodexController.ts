@@ -12,6 +12,7 @@ import {
   ALL_24_RUNES_V41,
   ALL_36_RUNEWORDS_V41,
   ALL_RELIC_DEFINITIONS_V41,
+  resolveSearchAliasTermsV47,
   sanitizeRouteCodesForPlayerZh,
   V4_STATIC_REGISTRY_BUNDLE,
   getMasteryDualBranchSpecsV4,
@@ -57,13 +58,13 @@ function renderWalkthroughHtml(heroLevel: number): string {
       lv: 'Lv.1 – Lv.30',
       active: heroLevel <= 30,
       title: '普通 · 先学会使用主攻技能',
-      body: '在英雄页选择主专精，先给起手技能加点，再解锁主攻。想做第一件符文之语？在祭坛选一件有两个空孔的灰白装备，查看适用配方，按顺序镶入符文。打败第 5 幕首领后回营。',
+      body: '在角色页选择主专精，先给起手技能加点，再解锁主攻。想做第一件符文之语？在祭坛选一件有两个空孔的灰白装备，查看适用配方，按顺序镶入符文。打败第 5 幕首领后回营。',
     },
     {
       lv: 'Lv.31 – Lv.58',
       active: heroLevel >= 31 && heroLevel <= 58,
       title: '噩梦 · 先补抗性，再追求伤害',
-      body: '全抗性降低 40%。如果经常阵亡，先到英雄的战斗详情查看哪一项抗性最低，再到祭坛为装备添加或强化对应词缀。收集同一套装的两件或三件，可以获得额外加成。',
+      body: '全抗性降低 40%。如果经常阵亡，先到角色页的战斗详情查看哪一项抗性最低，再到祭坛为装备添加或强化对应词缀。收集同一套装的两件或三件，可以获得额外加成。',
     },
     {
       lv: 'Lv.59 – Lv.82',
@@ -297,7 +298,7 @@ const commonQuestions = [
   { title: '副专精的基石怎么激活？', summaryText: `主专精至少投入 ${points.keystoneMinPrimaryPoints} 点，副专精至少投入 ${points.keystoneMinSecondaryPoints} 点，其中基石至少 ${points.keystoneMinColumnPoints} 点。激活后还要满足触发条件，去「副专精与职业搭配」查你的组合。` },
   { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次；法系转物理路线还会额外附带巨武碎甲或燃血沸血汲取。' },
   { title: '符文之语没生效，怎么检查？', summaryText: '对照配方核对底材（用来镶嵌的装备）、孔数和符文顺序。不要急着清孔：清孔会毁掉已经镶入的符文。' },
-  { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库、通货和圣杯进度。先确认两个角色是否在同一模式。' },
+  { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库和圣杯进度，钱包通货归角色个人所有。先确认两个角色是否在同一模式。' },
   { title: '换设备前怎么备份存档？', summaryText: '在选人厅导出双库整档码（PD-CHRONICLE-V41-BUNDLE-），包含全部角色进度、地图、装备、通货、仓库、圣杯与待领权益。新设备可整档恢复；本地已有不同记录时拒绝覆盖，避免回滚死亡或重复领取。确认备份可用前，不要清除原设备的数据。' },
 ];
 
@@ -330,11 +331,18 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
         title: `副专精 · ${CLASS_LABELS_WIKI_ZH[sm.classId] ?? sm.classId} · ${sanitizeRouteCodesForPlayerZh(sm.label.replace(/^副专精·/, ''))}`,
         summaryText: `${secondaryGuide[sm.masteryId]} · 共鸣：${sanitizeRouteCodesForPlayerZh(sm.resonanceChoices.map(r => r.label).join('/'))} · 转化：${sm.transmutationChannels.map(c => channelText(c)).join('、')} · 传承：${sm.inheritanceChoices.map(i => i.label).join('/')}`,
       })),
+      ...V4_STATIC_REGISTRY_BUNDLE.classExpertises.map(exp => ({
+        title: `${CLASS_LABELS_WIKI_ZH[exp.classId] ?? exp.classId} · 本职精研`,
+        summaryText: `本职精研单通道深化 · 共鸣：${sanitizeRouteCodesForPlayerZh(exp.resonanceChoices.map(r => r.label).join('/'))} · 转化：${exp.transmutationChannels.map(c => channelText(c)).join('、')} · 传承：${exp.inheritanceChoices.map(i => i.label).join('/')}`,
+      })),
       ...V4_STATIC_REGISTRY_BUNDLE.dualPairs.map(p => ({
-        title: `${p.title}（主修${CLASS_LABELS_WIKI_ZH[p.primaryClassId]}，副修${CLASS_LABELS_WIKI_ZH[p.secondaryClassId]}）`,
+        title: `跨职双修 · ${p.title}（主修${CLASS_LABELS_WIKI_ZH[p.primaryClassId]}，副修${CLASS_LABELS_WIKI_ZH[p.secondaryClassId]}）`,
         summaryText: `基石效果：${pairEffects(p)}`,
       })),
-    ].filter(g => searchText(`${g.title} ${g.summaryText}`).includes(searchText(q)));
+    ].filter(g => {
+      const hay = searchText(`${g.title} ${g.summaryText}`);
+      return resolveSearchAliasTermsV47(q).map(searchText).filter(Boolean).some(kw => hay.includes(kw));
+    });
     const matches = [...guides, ...playerCatalog({ keyword: q })];
     const live = document.getElementById('codexSearchStatusLive');
     if (live) live.textContent = `匹配 ${matches.length} 条${matches.length > 48 ? '，显示前 48 条，请缩小搜索范围' : ''}`;

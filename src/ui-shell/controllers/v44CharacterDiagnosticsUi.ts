@@ -246,6 +246,7 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
                   <span class="mono-num font-bold text-[#F3DFB9]">${esc(r.valueZh)}</span>
                 </div>
                 <div class="text-[11px] text-[#9C907E] leading-snug">来源：${esc(r.sourceZh)}</div>
+                ${r.technicalDetailZh ? `<details data-v47-exact-frames="1" class="pt-0.5 text-[11px] text-[#8F8372]"><summary class="cursor-pointer text-[#C6A46A]">查看精确帧档位</summary><div class="pt-0.5 mono-num">${esc(r.technicalDetailZh)}</div></details>` : ''}
               </div>
             `).join('')}
           </div>

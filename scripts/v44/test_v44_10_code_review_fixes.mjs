@@ -241,7 +241,7 @@ function verifyIssues3And4Assassin6ARFocusAndPenetration(api) {
       for (let i = 0; i < 5; i++) castSlotOnce(api, w, 'P');
       castSlotOnce(api, w, 'T');
     }
-    for (const m of w.persistentObjects) m.nextTickFrame = w.frame + 999;
+    for (const m of w.persistentObjects) { m.endFrame = w.frame + 160; m.nextTickFrame = w.frame + 20; m.remainingCharges = 4; }
     const before = w.enemies[0].life;
     castSlotOnce(api, w, 'Q');
     return before - w.enemies[0].life;

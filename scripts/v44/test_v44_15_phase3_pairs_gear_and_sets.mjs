@@ -92,10 +92,10 @@ function verifySecondaryLoopsPartA(m) {
   let saw4B2B = false;
   for (let f = 0; f < 25; f++) {
     const out = m.stepFrameV4(w4B2B, { choose: (r) => (r('Q') ? { slot: 'Q', multiplier: 1 } : null) });
-    if (out.stage.events.some((e) => e.detail === 'keystone_4b_2b_septic_frenzy')) saw4B2B = true;
+    if (out.stage.events.some((e) => e.detail === 'keystone_4b_2b_septic_catalysis_hit')) saw4B2B = true;
   }
   const poisonRemAfter = tgt4B.ailments.filter((a) => a.element === 'poison').reduce((s, a) => s + a.remainingFrames, 0);
-  assert.ok(saw4B2B && poisonRemAfter < poisonRemBefore * 0.7, '4B->2B Q must burst 55% remaining poison pool');
+  assert.ok(saw4B2B && poisonRemAfter >= poisonRemBefore - 55, '4B->2B Q must trigger non-consuming septic catalysis without draining 55% poison pool');
 
   // 2) 2A -> 4C (冥军统帅)
   const w2A4C = m.createInitialBattleWorldV4({

@@ -45,6 +45,7 @@ function verifyM07Full300CardsAndEdgeMechanics(api) {
     allocatedAttributes: { str: 160, dex: 70, vit: 110, ene: 30 }, activeSlotReplacements: [],
   };
   const w4B = api.createInitialBattleWorldV4({ build: build4B, rng: api.createRngStreamsV4(43051), enemies: makeBoss() });
+  w4B.enemies[0].ailments.push({ instanceId: 'bleed_m07_seed', element: 'phys', unamplifiedBasePerSec: 180, remainingFrames: 90, dotMultiplier: 1.25 });
   api.stepFrameV4(w4B, { choose: () => ({ slot: 'Q', multiplier: 1 }) });
   assert.ok(w4B.keystoneState.firedCount >= 1, '4B Q life payment must immediately cross ActualPaid threshold on exp_4_4B');
 

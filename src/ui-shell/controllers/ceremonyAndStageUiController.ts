@@ -1,3 +1,10 @@
+import {
+  renderArchiveBoundaryAndFiveStatesHtmlV47,
+  renderOfflineFourReasonSplitHtmlV47,
+  syncNewSlotModalMasteryPlaystyleDomV47,
+} from './v47AllPagesAndStageUi';
+import { closeGrailHuntConfirmModalV44, hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
+import { closeHarvestTriageModalV44 } from './v44InventoryDecisionUi';
 import { renderBattleTelemetryAndDefeatUiV44, setBattleAdjustExpeditionDrawerOpenV44 } from './v44BattleTelemetryAndDefeatUi';
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
@@ -494,7 +501,7 @@ export function attachStageAndChronicleUiExtensions(): void {
           <button type="button" data-switch-slot="${s.slotId}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${s.heroName} · ${getSlotEffectiveTitle(s)}</button>
           <button type="button" data-top-rename-slot="${s.slotId}" class="px-1.5 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-[#d8be8c] border-l border-stone-800" title="重命名【${s.heroName}】">✎</button>
           ${totalSlots > 1 && i < totalSlots - 1 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="down" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-l border-stone-800" title="向后移动顺位">▶</button>` : ''}
-          <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（装备自动退回同域公共箱）">${armed ? '确认删?' : '×'}</button>
+          <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（请先手动存放需保留的装备）">${armed ? '确认删?' : '×'}</button>
         </span>`;
       }).join('');
     }
@@ -871,6 +878,8 @@ export function attachStageAndChronicleUiExtensions(): void {
         : Object.keys(this.itemsLedger).length;
       line.textContent = `保存位置：${adapterLabel} · 当前域与先驱共 ${activeTotalItems} 件装备。清除浏览器数据前请先导出存档。`;
     }
+    const archBound = document.getElementById('archiveBoundaryBannerV47');
+    if (archBound) archBound.innerHTML = renderArchiveBoundaryAndFiveStatesHtmlV47();
     const tbl = document.getElementById('archiveSlotsTable');
     if (tbl) {
       tbl.innerHTML = this.slots.map((s, idx) => {
@@ -983,7 +992,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const recBtn = target.closest('[data-recycle-diff]');
       if (recBtn) {
         e.stopPropagation();
-        this.switchSlotDifficulty(this.getActiveSlot().difficulty || 'hell', true);
+        this.switchSlotDifficulty(this.getActiveSlot()?.difficulty || 'hell', true);
         return;
       }
       if (target.closest('.dag-cow-btn') && typeof Stage7Runtime !== 'undefined') {
@@ -1038,6 +1047,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const openNewModal = () => {
       closeTopHeaderDrawers();
       this.renderKeystonePreviewInModal();
+      syncNewSlotModalMasteryPlaystyleDomV47();
       document.getElementById('newSlotModal').classList.remove('hidden');
     };
     document.getElementById('btnOpenNewSlotModal').addEventListener('click', openNewModal);
@@ -1569,6 +1579,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         <div data-v43-off-unclaimed="1" class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
           ${renderUnclaimedInner()}
         </div>
+        <div data-v43-off-4reasons="1">${renderOfflineFourReasonSplitHtmlV47()}</div>
         <div class="space-y-1.5">
           <div class="text-[11px] text-stone-400">🧪 沙盒无损推演（仅预估当前配装效率、收益期望与专家 HC 熔断回城阈值，不写入正式存档）：</div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1595,6 +1606,8 @@ export function attachStageAndChronicleUiExtensions(): void {
       });
       const uncEl = body.querySelector('[data-v43-off-unclaimed]') as HTMLElement | null;
       if (uncEl) uncEl.innerHTML = renderUnclaimedInner();
+      const rsnEl = body.querySelector('[data-v43-off-4reasons]') as HTMLElement | null;
+      if (rsnEl) rsnEl.innerHTML = renderOfflineFourReasonSplitHtmlV47();
       const repEl = body.querySelector('[data-v43-off-report]') as HTMLElement | null;
       if (repEl) repEl.innerHTML = this.lastReportHtml || fallbackReportHtml;
     }
@@ -1966,14 +1979,39 @@ export const Stage9Runtime: any = {
           closeTopHeaderDrawers();
           return;
         }
+        if (isOpenEl('v44ActionModalRoot')) {
+          e.preventDefault();
+          if (!closeGrailHuntConfirmModalV44() && !closeHarvestTriageModalV44()) {
+            const modalRoot = document.getElementById('v44ActionModalRoot');
+            if (modalRoot) {
+              modalRoot.classList.add('hidden');
+              modalRoot.innerHTML = '';
+              modalRoot.removeAttribute('data-v44-modal-kind');
+            }
+          }
+          return;
+        }
         if (isOpenEl('compactMercQuickDrawer')) {
           e.preventDefault();
           document.getElementById('compactMercQuickDrawer').classList.add('hidden');
           return;
         }
         if (Game.activeTab === 'codex') {
+          const codexNav = document.getElementById('codexSubTabNav');
+          if (codexNav && typeof window !== 'undefined' && window.innerWidth < 1024 && !codexNav.classList.contains('hidden')) {
+            e.preventDefault();
+            codexNav.classList.add('hidden');
+            codexNav.classList.remove('flex');
+            document.getElementById('btnToggleCodexNavDrawer')?.setAttribute('aria-expanded', 'false');
+            (document.getElementById('btnToggleCodexNavDrawer') as HTMLElement | null)?.focus?.();
+            return;
+          }
           e.preventDefault();
-          switchMainTab('battle');
+          if (hasPendingCodexContextReturnV44()) {
+            if (!restoreCodexOriginContextV44()) switchMainTab('battle');
+          } else {
+            switchMainTab('battle');
+          }
           return;
         }
         return;

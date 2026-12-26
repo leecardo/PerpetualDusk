@@ -1,12 +1,30 @@
 /**
- * PerpetualDusk V4.3 (v4.3.0.0) · Read-Only Offline Battle Report Combat-Log Emitter
+ * PerpetualDusk V4.3 / V4.7fix · Read-Only Offline Battle Report & Drop Evidence Tracker
  * Pure Zero-DOM helper keeping `v41OfflineClaimCoordinatorV4.ts` under the 24 KB hygiene ceiling.
  */
 
+import type { ChronicleSaveEnvelopeV41 } from '../contracts/itemizationV41.js';
 import { pushLog } from '../../ports.js';
 import type { V41LiveSession } from '../itemization/sessionV41.js';
 import type { OfflineSettlementReceiptV41 } from './v41OfflineClaimCoordinatorV4.js';
 import { WAYPOINT_HUNT_ZONES_V42 } from './waypointCatalogDataV42.js';
+
+export interface OfflineClaimDropsSummaryV47 {
+  readonly count: number;
+  readonly waves: number;
+  readonly includesFinalWave: boolean;
+}
+
+
+export function readOfflineClaimDropsV47(
+  plan: ChronicleSaveEnvelopeV41['offlinePlan'],
+): OfflineClaimDropsSummaryV47 | null {
+  if (!plan) return null;
+  if (plan.claimDropsV47 && plan.claimDropsV47.waves > 0) {
+    return plan.claimDropsV47;
+  }
+  return null;
+}
 
 export interface OfflinePreClaimSnapshotV43 {
   readonly level: number;
@@ -14,6 +32,7 @@ export interface OfflinePreClaimSnapshotV43 {
   readonly gold: number;
   readonly bagCount: number;
   readonly stashCount: number;
+  readonly priorPlan: ChronicleSaveEnvelopeV41['offlinePlan'];
 }
 
 export function captureOfflinePreClaimSnapshotV43(
@@ -28,6 +47,7 @@ export function captureOfflinePreClaimSnapshotV43(
     gold: Math.max(0, Number(sess?.wallet.gold ?? 0)),
     bagCount: sess?.inventory.length ?? 0,
     stashCount: (sess?.stash ?? []).length,
+    priorPlan: sess?.offlinePlan,
   };
 }
 
@@ -61,12 +81,15 @@ export function emitOfflineBattleReportLogV43(params: {
   const plan = sess?.offlinePlan;
   const snap = plan?.snapshotV42;
 
+  const prior = before.priorPlan;
+  const priorWaves = prior && prior.firstClaimId === plan?.firstClaimId ? prior.waves ?? 0 : 0;
+  const waves = params.settledWavesHint ?? (snap ? receipt.settledBatches : Math.max(0, (plan?.waves ?? 0) - priorWaves));
+
   const afterLvl = Math.max(1, Number(sl?.level ?? sess?.build.level ?? before.level));
   const afterGold = Math.max(0, Number(sess?.wallet.gold ?? before.gold));
   const afterItems = (sess?.inventory.length ?? before.bagCount) + ((sess?.stash ?? []).length ?? before.stashCount);
   const itemsDelta = Math.max(0, afterItems - (before.bagCount + before.stashCount));
   const goldDelta = Math.max(0, afterGold - before.gold);
-  const waves = params.settledWavesHint ?? (snap ? receipt.settledBatches : Math.max(1, Math.round(receipt.settledSec / 6.5)));
   const xpTotal = params.xpGainedHint ?? (snap ? snap.xpGained : Math.max(0, Number(sl?.xp ?? 0) - before.xp));
   const rawWpId = snap?.templates[0]?.waypointId;
   const wpNameZh = rawWpId ? (WAYPOINT_HUNT_ZONES_V42.find((z) => z.id === rawWpId)?.name ?? rawWpId) : '';

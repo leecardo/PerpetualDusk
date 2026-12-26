@@ -1,3 +1,4 @@
+import { restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
 /**
  * PerpetualDusk V4 · Pure Zero-DOM Chronicle Live Game Hydrator, Capture & Roster Mutation Engine
  * Bridges active slot / realm / item ledger snapshots to and from the live Game state.
@@ -203,9 +204,11 @@ export function loadActiveSlotIntoLiveStateV4(
     sl.gambits = buildDefaultGambitsForMastery(sl.primaryMastery, sl.realm === 'hardcore', 'balanced');
   }
   Game.gambits = sl.gambits;
+  Stage7Runtime.activeSpecialEncounter = null;
   Stage7Runtime.initStage7();
   hydrateRealmAndLedgerIntoGameV4(sl, realmObj, itemsLedger);
   onSyncDagAndV4();
+  restoreLiveRealmV42();
   const st = getHeroAggregatedStats();
   const mSt = getMercAggregatedStats();
   Game.combat.hero.maxHp = st.maxHp;
@@ -294,17 +297,32 @@ export async function executeWipeAllOnChronicleV4(cr: any): Promise<boolean> {
   return true;
 }
 
-export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string, afterUiRefresh?: () => void): void {
+export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string, afterUiRefresh?: () => void): Promise<boolean> | void {
   if (!targetSlotId || targetSlotId === '__standby_preview__') return;
   if (cr.armedDeleteSlotId !== targetSlotId) {
     cr.armedDeleteSlotId = targetSlotId;
     cr.renderExpeditionAndSlotsUI?.();
     if (afterUiRefresh) afterUiRefresh();
     renderAll();
-    showToast('再次点击【确认删?】将永久移除该角色（装备自动归还同域公共仓）', 'warn');
+    const target = cr.slots.find((s: any) => s?.slotId === targetSlotId);
+    const others = cr.slots.filter((s: any) => s && !s.isStandbyPreview && s !== target);
+    const warning = !others.length ? '删除全档最后一个角色将重置全部存档。'
+      : !others.some((s: any) => (s.realm === 'hardcore') === (target?.realm === 'hardcore'))
+        ? '删除同域最后一个角色将清空该域仓库与圣杯。' : '需保留装备请先手动存放至仓库。';
+    showToast(`再次点击【确认删?】将永久移除该角色、随身装备与个人钱包。${warning}`, 'warn');
     return;
   }
   cr.armedDeleteSlotId = null;
+  const v41Del = getUiHooks().deleteSingleHeroEverywhere;
+  if (typeof v41Del === 'function') {
+    return v41Del(targetSlotId).then((ok) => {
+      cr.renderExpeditionAndSlotsUI?.();
+      if (afterUiRefresh) afterUiRefresh();
+      if (cr.slots.length === 0) getUiHooks().hideModalById('archiveManagerModal');
+      renderAll();
+      return ok;
+    });
+  }
   repairDuplicateHostSlotsV43(cr);
   cr.captureLiveGameIntoActiveSlot();
   const targetIdx = cr.slots.findIndex((s: any) => s && s.slotId === targetSlotId);

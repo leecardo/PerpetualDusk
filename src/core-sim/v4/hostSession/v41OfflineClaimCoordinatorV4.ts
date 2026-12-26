@@ -26,6 +26,7 @@ import {
 } from './v41SingleSourceBridgeV4.js';
 import { resumeOfflineClaimV42 } from './offlineClaimV42.js';
 import { captureOfflinePreClaimSnapshotV43, emitOfflineBattleReportLogV43 } from './offlineReportLogV43.js';
+import { formatOfflineClaimOutcomeBannerV47 } from '../uiProjection/allPagesAndOfflineSummaryV47.js';
 
 export type OfflineSettlementStopReasonV41 =
   | 'completed'
@@ -307,36 +308,33 @@ function buildOfflineSettlementReportHtmlV41(
   settledFrames: { readonly framesSettled: number; readonly wavesSettled?: number; readonly xpGained: number; readonly lootDropsCount: number } | null,
   remainingSec: number,
 ): string {
-  const hrs = (receipt.settledSec / 3600).toFixed(2);
-  const waves = settledFrames?.wavesSettled ?? Math.max(1, Math.round(receipt.settledSec / 6.5));
-  if (receipt.stopReason === 'completed' && settledFrames) {
-    return `<div class="p-3 rounded bg-stone-950 border border-amber-700/60 text-xs mono-num space-y-1">
-      <div class="font-bold text-amber-200">🎁 V4.1 真实离线同核结算（${hrs} 小时 · ${waves} 波 · ${receipt.settledBatches}/${receipt.totalBatches} 批）</div>
-      <div class="text-stone-300">推进帧数 ${settledFrames.framesSettled.toLocaleString()} · 预计经验 +${settledFrames.xpGained.toLocaleString()} · 掉落检定 ${settledFrames.lootDropsCount} 次</div>
-    </div>`;
-  }
-  if (receipt.stopReason === 'stash_full') {
-    const partialNote = receipt.settledBatches > 0
-      ? `已完成 ${receipt.settledBatches}/${receipt.totalBatches} 批（${receipt.settledSec}秒），剩余 ${remainingSec} 秒已保留；`
-      : `待领取时长 ${remainingSec} 秒已保留；`;
-    return `<p class="text-amber-200">共享仓库已满（500件），离线挂机暂停，未生成额外战利品。${partialNote}清理仓库后可继续领取。</p>`;
-  }
-  if (receipt.stopReason === 'lease_revoked') {
-    return `<p class="text-amber-200">窗口存档写权已转移（${receipt.errorCode ?? 'LEASE_REVOKED'}），已核销 ${receipt.settledBatches}/${receipt.totalBatches} 批，剩余 ${remainingSec} 秒未丢弃。</p>`;
-  }
-  return `<p class="text-red-300">离线结算中断（${receipt.errorCode ?? receipt.stopReason}）：已完成 ${receipt.settledBatches}/${receipt.totalBatches} 批（${receipt.settledSec}秒），剩余 ${remainingSec} 秒已完整保留，重试将仅补齐剩余批次。</p>`;
+  const waves = settledFrames?.wavesSettled ?? Math.max(0, Math.round(receipt.settledSec / 6.5));
+  return formatOfflineClaimOutcomeBannerV47({
+    stopReason: receipt.stopReason,
+    settledBatches: receipt.settledBatches,
+    totalBatches: receipt.totalBatches,
+    settledSec: receipt.settledSec,
+    remainingSec,
+    wavesSettled: waves,
+    xpGained: settledFrames?.xpGained ?? 0,
+    lootChecks: settledFrames?.lootDropsCount ?? 0,
+    errorCode: receipt.errorCode,
+  }).reportHtmlZh;
 }
 
 function notifyOfflineStopToastV41(receipt: OfflineSettlementReceiptV41, remainingSec: number): void {
-  if (receipt.stopReason === 'stash_full') {
-    showToast(`仓库已满，离线结算暂停（剩余 ${remainingSec} 秒已保留）；请先清理仓库。`, 'warn');
-  } else if (receipt.stopReason === 'lease_revoked') {
-    showToast('当前窗口写权已转移，未结算离线时长已保留。', 'warn');
-  } else if (receipt.stopReason === 'storage_error') {
-    showToast(`离线结算中断（${receipt.errorCode ?? '存储异常'}），剩余 ${remainingSec} 秒已保留，可稍后重试。`, 'warn');
-  } else if (receipt.stopReason === 'no_session') {
-    showToast('V4.1 角色存档尚未就绪，离线时长已保留。', 'warn');
-  }
+  const banner = formatOfflineClaimOutcomeBannerV47({
+    stopReason: receipt.stopReason,
+    settledBatches: receipt.settledBatches,
+    totalBatches: receipt.totalBatches,
+    settledSec: receipt.settledSec,
+    remainingSec,
+    wavesSettled: 0,
+    xpGained: 0,
+    lootChecks: 0,
+    errorCode: receipt.errorCode,
+  });
+  showToast(banner.toastMessageZh, banner.toastTone);
 }
 
 // The wallet CAS is authoritative. The host acknowledges only the prefix applied to its own snapshot.
@@ -387,9 +385,20 @@ async function applySettledReceiptToHostV41(
       const p = v41.getSession().offlinePlan!;
       const source = p.snapshotV42!.templates[0];
       const label = String(source.waypointId ?? '远征').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-      stage8.lastReportHtml = receipt.stopReason === 'stash_full' && remainingSec === 0
-        ? `<p class="text-amber-200">离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，共享仓库已达上限（500件），本次离线挂机已满仓停止。</p>`
-        : `<p>离线来源：${label} · ${source.difficulty} WT${source.tormentTier}；本次已提交 ${receipt.settledBatches} 波 / ${receipt.settledSec} 秒，剩余 ${remainingSec} 秒（${receipt.stopReason}）。</p>`;
+      const v42Banner = formatOfflineClaimOutcomeBannerV47({
+        stopReason: receipt.stopReason,
+        settledBatches: receipt.settledBatches,
+        totalBatches: receipt.totalBatches,
+        settledSec: receipt.settledSec,
+        remainingSec,
+        wavesSettled: receipt.settledBatches,
+        xpGained: p.snapshotV42?.xpGained ?? 0,
+        lootChecks: receipt.settledBatches,
+        errorCode: receipt.errorCode,
+        sealed: pNow.done >= pNow.batches && receipt.stopReason !== 'completed',
+      });
+      stage8.lastReportHtml = `${v42Banner.reportHtmlZh}<p class="text-[11px] text-stone-400 mt-1">离线来源：${label} · ${source.difficulty} WT${source.tormentTier}</p>`;
+      if (!receipt.ok) showToast(v42Banner.toastMessageZh, v42Banner.toastTone);
       stage8.renderOfflineModalContent?.();
     }
     if (receipt.settledBatches > 0) Game.combat.enemies = [];
@@ -405,16 +414,19 @@ async function applySettledReceiptToHostV41(
     if (receipt.stopReason !== 'lease_revoked') {
       cr.captureLiveGameIntoActiveSlot?.();
       if (cr.hasActiveCharacter?.()) cr.v4Session?.refreshShellBuild?.(cr.getActiveSlot?.());
-      hostSaved = Boolean(await cr.flushToIdb?.(true));
+      try { hostSaved = Boolean(await cr.flushToIdb?.(true)); } catch { hostSaved = false; }
     }
   }
-
+  const hostFlushFailed = receipt.settledSec > 0 && receipt.stopReason !== 'lease_revoked' && !hostSaved;
+  const effReceipt: OfflineSettlementReceiptV41 = hostFlushFailed
+    ? { ...receipt, ok: false, stopReason: receipt.stopReason === 'completed' ? 'storage_error' : receipt.stopReason, errorCode: receipt.errorCode ?? 'HOST_FLUSH_FAILED' }
+    : receipt;
   const remainingSec = cr?.getUnclaimedOfflineSeconds?.() ?? Math.max(0, receipt.requestedSec - receipt.settledSec);
   if (stage8) {
-    stage8.lastReportHtml = buildOfflineSettlementReportHtmlV41(receipt, settledFrames, remainingSec);
+    stage8.lastReportHtml = buildOfflineSettlementReportHtmlV41(effReceipt, settledFrames, remainingSec);
     if (typeof stage8.renderOfflineModalContent === 'function') stage8.renderOfflineModalContent();
   }
-  if (!receipt.ok) notifyOfflineStopToastV41(receipt, remainingSec);
+  if (!effReceipt.ok) notifyOfflineStopToastV41(effReceipt, remainingSec);
   renderAll();
   return { remainingSec, hostSaved };
 }
@@ -469,9 +481,12 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
       stopReason: 'lease_revoked', hostSaved: false, errorCode: 'LEASE_OR_CHARACTER_CHANGED_BEFORE_PROJECTION' };
   }
   const { remainingSec, hostSaved } = await applySettledReceiptToHostV41(cr, stage8, v41, receipt, resuming);
-  emitOfflineBattleReportLogV43({ cr, v41, before: preSnap, receipt, remainingSec });
+  const hostFlushFailed = receipt.settledSec > 0 && receipt.stopReason !== 'lease_revoked' && !hostSaved;
+  const finalStop = hostFlushFailed && receipt.stopReason === 'completed' ? 'storage_error' : receipt.stopReason;
+  const finalErr = hostFlushFailed && !receipt.errorCode ? 'HOST_FLUSH_FAILED' : receipt.errorCode;
+  emitOfflineBattleReportLogV43({ cr, v41, before: preSnap, receipt: { ...receipt, stopReason: finalStop, errorCode: finalErr }, remainingSec });
   return {
-    ok: receipt.ok && hostSaved,
+    ok: receipt.ok && hostSaved && receipt.settledSec >= receipt.requestedSec,
     claimed: receipt.settledSec > 0,
     skippedInFlight: false,
     requestedSec: receipt.requestedSec,
@@ -479,9 +494,9 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
     remainingSec,
     settledBatches: receipt.settledBatches,
     totalBatches: receipt.totalBatches,
-    stopReason: receipt.stopReason,
+    stopReason: finalStop,
     hostSaved,
-    errorCode: receipt.errorCode,
+    errorCode: finalErr,
   };
 }
 

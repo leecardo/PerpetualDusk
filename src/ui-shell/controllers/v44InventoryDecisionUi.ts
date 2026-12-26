@@ -74,12 +74,26 @@ export function renderPostRunLootTriageBarHtmlV44(
   triage: PostRunLootTriageSummaryV44,
   activeDecisionFilter: string,
   isStash: boolean,
+  containerItems?: readonly EquipmentInstanceV41[],
 ): string {
   if (triage.totalItems === 0) return '';
   const worthActive = activeDecisionFilter === 'worth_compare';
   const salvCnt = triage.safeSalvageCandidates.length;
   const reviewCnt = triage.worthCompareUids.length;
-  return `<div class="flex flex-wrap items-center justify-between gap-2">
+  const byUid = containerItems ? new Map(containerItems.map((it) => [it.itemUid, it])) : null;
+  const quickChips = byUid
+    ? triage.worthCompareUids
+        .slice(0, 3)
+        .map((uid) => {
+          const it = byUid.get(uid);
+          if (!it) return '';
+          const nm = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41);
+          return `<button type="button" data-v41-select-uid="${escHtmlV41(uid)}" data-v47-harvest-compare-uid="${escHtmlV41(uid)}" class="px-2 py-0.5 rounded bg-emerald-950/75 border border-emerald-500/70 text-emerald-100 text-[11px] font-semibold pd-touch-chip">🔍 对比【${escHtmlV41(nm)}】</button>`;
+        })
+        .filter(Boolean)
+        .join('')
+    : '';
+  return `<div class="space-y-1.5"><div class="flex flex-wrap items-center justify-between gap-2">
     <div class="flex flex-wrap items-center gap-1.5 text-xs">
       <span class="font-bold text-amber-200">${isStash ? '仓库分类筛查：' : '本次收获整理：'}</span>
       <button type="button" data-v41-decision="${worthActive ? 'all' : 'worth_compare'}" class="px-2 py-0.5 rounded border text-xs font-semibold pd-touch-chip ${worthActive ? 'bg-emerald-900/80 border-emerald-400 text-emerald-100' : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-200 hover:border-emerald-400'}">
@@ -108,7 +122,7 @@ export function renderPostRunLootTriageBarHtmlV44(
           : ''
       }
     </div>
-  </div>`;
+  </div>${quickChips ? `<div data-v47-harvest-quick-chips="1" class="flex flex-wrap items-center gap-1.5">${quickChips}</div>` : ''}</div>`;
 }
 
 interface HarvestTriageSessionV44 {
@@ -122,14 +136,17 @@ interface HarvestTriageSessionV44 {
 
 let _activeHarvestTriageV44: HarvestTriageSessionV44 | null = null;
 
-function closeHarvestTriageModalV44(): void {
-  _activeHarvestTriageV44 = null;
+export function closeHarvestTriageModalV44(): boolean {
   const root = document.getElementById('v44ActionModalRoot');
-  if (root && root.getAttribute('data-v44-modal-kind') === 'harvest_triage') {
+  if (root && !root.classList.contains('hidden') && root.getAttribute('data-v44-modal-kind') === 'harvest_triage') {
+    _activeHarvestTriageV44 = null;
     root.classList.add('hidden');
     root.innerHTML = '';
     root.removeAttribute('data-v44-modal-kind');
+    return true;
   }
+  _activeHarvestTriageV44 = null;
+  return false;
 }
 
 function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {

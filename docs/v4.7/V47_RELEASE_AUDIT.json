@@ -1,0 +1,18 @@
+{
+  "version": "4.7.0",
+  "displayVersion": "v4.7.0",
+  "generatedAt": "2026-12-26T10:01:58.813Z",
+  "gitHead": "5a9543a",
+  "workingTreeDirty": false,
+  "nodeVersion": "v26.15.1",
+  "platform": "linux-arm64",
+  "elapsedSec": 1138.74,
+  "distSha256": "8faf217ccbf4bc2acc871d1caa17274c25bf6fcdda547d4a44ed90423b9eb5c1",
+  "distZeroClobberVerified": true,
+  "deterministicPassed": 115,
+  "statisticalPassed": 3,
+  "browserPassed": 17,
+  "skippedRequiresHostChromium": [],
+  "hostL4Command": "npm run verify:release -- --write-reports",
+  "l4ReleaseReady": true
+}

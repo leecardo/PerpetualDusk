@@ -119,6 +119,9 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
           <button id="btnOfflineSim" type="button" className="ruin-btn-ember px-2.5 py-1 font-semibold">
             离线2h模拟
           </button>
+          <button id="btnToggleLowFx" type="button" className="ruin-btn px-2.5 py-1 text-sky-200" title="低特效/减动态开关：关闭震屏、频闪与拖尾，保留清晰轮廓、数字与预警（绝不改变战斗结算）">
+            特效: 标准
+          </button>
           <button id="btnToggleAudio" type="button" className="ruin-btn px-2.5 py-1">
             音效: 关
           </button>

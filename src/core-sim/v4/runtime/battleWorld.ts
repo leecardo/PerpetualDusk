@@ -17,6 +17,7 @@ import type { EnemyStatusRuntimeStateV42 } from '../hostSession/monsterEcologyAn
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { CompiledV46LoadoutStats } from '../itemization/loadoutV46StatsHelper.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
+import type { TacticalPostureKeyV47 } from '../math/dotAndPersistentContractsV47.js';
 import { bootstrapSecondaryAndKeystoneWorldV4 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import type { SoftSkillBonusesV4 } from '../progression/skillPools.js';
@@ -113,6 +114,7 @@ export interface SimEnemyEntityV4 {
   readonly attackIntervalFrames?: number;
   nextAttackFrame?: number;
   deathSettled: boolean;
+  contagionSettledV47?: boolean;
 }
 
 export interface SimBattleWorldV4 {
@@ -315,6 +317,9 @@ export interface SimBattleWorldV4 {
     lifeOnHitFlat?: number;
     healEfficiencyMult?: number;
     v41DefenseWired?: boolean;
+    last2BCatalysisRootIdV47?: string | null;
+    last4BRendSuccessRootIdV47?: string | null;
+    last4B2BSepticCatRootIdV47?: string | null;
     desiredSummonCapUsed: number;
     desiredPersistentFieldCount: number;
   };
@@ -330,6 +335,7 @@ export interface SimBattleWorldV4 {
   triggerBook: TriggerRuntimeBookkeepingV4;
   keystoneConfig: KeystoneRuntimeConfigV4 | null;
   keystoneState: KeystoneRuntimeStateV4;
+  gambitPreset?: TacticalPostureKeyV47;
   tacticsPolicy?: Partial<TacticsPolicyV4>;
   corpseContentionOrder?: 'hero_first' | 'construct_first';
   enemies: SimEnemyEntityV4[];
@@ -340,6 +346,7 @@ export interface SimBattleWorldV4 {
   lootDropsCount: number;
   xpGained: number;
   contentionHistory: string[];
+  enable2BLDeathContagionTrialV47?: boolean;
 }
 
 export interface CreateInitialBattleWorldParamsV4 {

@@ -342,7 +342,7 @@ export function evaluateActiveMasteryOverviewV44(params: {
     maxSecondary: budget.maxSecondaryPoints,
     pqCrossSynergySummaryZh: `[6]→[7] 协同 +${pToQ}% · [7]→[6] 协同 +${qToP}%`,
     replacedTSlotBannerZh: repBanner,
-    secondaryModeLabelZh: build.secondary.kind === 'class_expertise' ? '本职专精深造' : build.secondary.kind === 'dual_class' ? `异职双专精 · ${cards.containerTitleZh}` : '未开启副专精',
+    secondaryModeLabelZh: build.secondary.kind === 'class_expertise' ? '本职精研' : build.secondary.kind === 'dual_class' ? `跨职双修 · ${cards.containerTitleZh}` : '未选副专精',
     secondaryColumns: [
       { key: 'r', titleZh: '共鸣 · 被动强化', points: cards.resonanceCard.hardPoints, badge: cards.resonanceCard.badge, summaryZh: cards.resonanceCard.activeBenefitLines[0] ?? (cards.resonanceCard.selected ? `已选「${cards.resonanceCard.selected.label}」未投点` : '未选择') },
       { key: 't', titleZh: '转化 · 伤害与属性转换', points: cards.transmutationCard.hardPoints, badge: cards.transmutationCard.badge, summaryZh: cards.transmutationCard.channel1.summaryLineZh },

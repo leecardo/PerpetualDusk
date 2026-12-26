@@ -79,4 +79,6 @@ export interface CombatEventV4 {
   readonly baseKind?: BaseKindV4;
   readonly damageByElement?: Vec6;
   readonly detail?: string;
+  readonly amount?: number;
+  readonly splashTargets?: readonly { readonly targetId: string; readonly amount: number }[];
 }

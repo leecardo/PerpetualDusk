@@ -10,6 +10,7 @@ import {
   type V41LiveSession,
 } from '../../core-sim';
 import { playerCatalog } from './playerCatalog';
+import { renderArchiveBoundaryAndFiveStatesHtmlV47 } from './v47AllPagesAndStageUi';
 import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
 
 export const V41_MASTERY_LABELS_ZH: Readonly<Record<string, string>> = {
@@ -171,6 +172,8 @@ export function renderV41GrailAndCodexDom(): void {
 
 export function renderV41AllPanelsDom(): void {
   if (typeof document === 'undefined') return;
+  const boundEl = document.getElementById('v41ArchiveBoundaryBannerV47');
+  if (boundEl) boundEl.innerHTML = renderArchiveBoundaryAndFiveStatesHtmlV47();
   const v41 = getActiveV41LiveSession();
   if (v41) {
     renderCharacterAndArchiveBadgesDom(v41);

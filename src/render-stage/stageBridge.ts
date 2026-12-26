@@ -24,6 +24,17 @@ import { offlineRuntimeBlockedV42 } from '../core-sim/v4/hostSession/offlineLive
 import { hasPendingV41SettlementsV4 } from '../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { activeStageUnits, renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
 import { skillVisual, inheritedTactics } from './skillVisuals';
+import {
+  appendPopsBoundedV47,
+  MAX_ACTIVE_POPS_V47,
+  StageFeedbackAggregatorV47,
+} from './v47StageFeedbackAggregator';
+import {
+  drawPlagueSeedWithFallbackV47,
+  drawV47EnemyAilmentPlateChips,
+  drawV47GroundPlagueMistLayer,
+  drawV47TargetActionEffectsLayer,
+} from './v47StageCanvasOverlays';
 import { HOTBAR_TO_V4_SLOT } from '../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { createRuntimeNanoBananaBank } from './assets/assetProvider';
 import { HD2D_QUAD_VERT_GLSL, HD2D_COMPOSITE_FRAG_GLSL } from './webgl/hd2dShaders';
@@ -180,7 +191,21 @@ export const ChronicleStageOverlayRenderer: any = {
       }
     }
 
-    if (typeof Stage7Runtime !== 'undefined') {
+    const hx = RealStageBridge.liveHeroPos?.x || RealStageBridge.getBaseFormationHeroX(sl?.primaryMastery, liveKit);
+    const hl = RealStageBridge.liveHeroPos?.lane ?? 1;
+    const hPt = RealStageBridge.projectStagePoint(w, h, hx, hl, is8Bit);
+    drawV47TargetActionEffectsLayer({
+      ctx,
+      bridge: RealStageBridge,
+      world,
+      agg: RealStageBridge.v47Feedback,
+      projPt: (x, ln) => RealStageBridge.projectStagePoint(w, h, x, ln, is8Bit),
+      heroX: hPt.sx,
+      heroY: hPt.sy,
+      is8Bit,
+      advanceAge: true,
+    });
+    if (!RealStageBridge._deferTopDangerOverlaysV47 && typeof Stage7Runtime !== 'undefined') {
       drawUberAndAffixOverlays(ctx, w, h, mode);
     }
   },
@@ -319,6 +344,47 @@ installSafeCanvasGeometryGuard();
 
 export const RealStageBridge: any = {
   tier: 'hd2d_diorama',
+  lowFxMode: false,
+  _deferTopDangerOverlaysV47: false,
+  v47Feedback: new StageFeedbackAggregatorV47(),
+  setLowFxMode(enabled: boolean, showFeedback = false) {
+    this.lowFxMode = Boolean(enabled);
+    if (this.lowFxMode) {
+      this.impactShakeFrames = 0;
+      this.impactShakeAmp = 0;
+      this.breakFlashFrames = 0;
+      this.ascensionFlashFrames = 0;
+      this.vfxParticles = [];
+      this.shockwaves = [];
+    }
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem('pd_low_fx_v47', this.lowFxMode ? '1' : '0');
+      }
+    } catch (_) {}
+    if (typeof document !== 'undefined') {
+      document.documentElement?.setAttribute('data-low-fx', this.lowFxMode ? '1' : '0');
+      const btn = document.getElementById('btnToggleLowFx');
+      if (btn) {
+        btn.textContent = this.lowFxMode ? '特效: 精简' : '特效: 标准';
+        btn.setAttribute('aria-pressed', this.lowFxMode ? 'true' : 'false');
+      }
+    }
+    if (showFeedback && typeof showToast === 'function') {
+      showToast(this.lowFxMode ? '已开启低特效/减动态模式：关闭震屏、频闪与拖尾，保留清晰轮廓、读数与预警。' : '已恢复标准舞台特效。', 'info');
+    }
+  },
+  toggleLowFxMode() {
+    this.setLowFxMode(!this.lowFxMode, true);
+  },
+  resetStageFeedbackOnBoundaryV47(reason: 'wave_change' | 'hero_death' | 'hero_switch' | 'stage_exit' | 'hard_control' = 'stage_exit') {
+    this.v47Feedback.resetOnBoundary(reason);
+    if (reason !== 'hard_control') {
+      this.pops = [];
+      this.burstFx = [];
+      this.enemyProjectiles = [];
+    }
+  },
   lastTickTimeMs: nowMonotonicMs(),
   rafId: null,
   pops: [],
@@ -333,6 +399,7 @@ export const RealStageBridge: any = {
   ascensionFlashFrames: 0,
   ascensionLabel: '',
   triggerImpactShake(frames = 3, amp = 2.0) {
+    if (this.lowFxMode) return;
     this.impactShakeFrames = Math.max(this.impactShakeFrames || 0, Math.min(8, Math.round(frames)));
     this.impactShakeAmp = Math.max(this.impactShakeAmp || 0, Math.min(4.2, Number(amp) || 2.0));
   },
@@ -369,7 +436,7 @@ export const RealStageBridge: any = {
   horkBeamFrames: 0,
   nanoBananaRaw: createRuntimeNanoBananaBank(),
   burstFx: [],
-  imgCache: { hd2d_units: {}, fc8_units: {}, hd2d_stages: {}, fc8_stages: {}, hd2d_vfx: {}, fc8_vfx: {}, fc8_icons: {} },
+  imgCache: { hd2d_units: {}, fc8_units: {}, hd2d_stages: {}, fc8_stages: {}, hd2d_vfx: {}, fc8_vfx: {}, hd2d_icons: {}, fc8_icons: {} },
   assetsPreloaded: false,
 
   preloadNanoBananaAssets() {
@@ -424,6 +491,14 @@ export const RealStageBridge: any = {
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
       if (uri) {
         tasks.push(loadOne(uri, im => { this.imgCache.fc8_icons[ik] = im; }));
+      }
+    }
+    const hd2dIconMap = this.nanoBananaRaw.hd2d_icons || {};
+    for (const ik of ['status_plague_stack', 'status_bleed_stack']) {
+      const rawVal = hd2dIconMap[ik];
+      const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
+      if (uri) {
+        tasks.push(loadOne(uri, im => { this.imgCache.hd2d_icons[ik] = im; }));
       }
     }
     const timeout = new Promise(resolve => setTimeout(resolve, 220));
@@ -1327,7 +1402,7 @@ export const RealStageBridge: any = {
       squashY: opts.squashY || 1
     });
     if (this.burstFx.length > 14) this.burstFx.shift();
-    if (this.tier === 'hd2d_diorama') {
+    if (this.tier === 'hd2d_diorama' && !this.lowFxMode) {
       const cw = this.logicalW || 960;
       const ch = this.logicalH || 272;
       const pt = this.projectStagePoint(cw, ch, snapped.x, snapped.lane, false);
@@ -1673,7 +1748,7 @@ export const RealStageBridge: any = {
       </div>
     `;
   },
-  notifyTick() {
+  notifyTick(steppedInfo?: any) {
     this.lastTickTimeMs = nowMonotonicMs();
     const kit = getActiveMasteryKit();
     const badgeEl = document.getElementById('stageMasteryKitBadge');
@@ -1687,23 +1762,44 @@ export const RealStageBridge: any = {
       const ri = calcEnemyEffectiveLightRes(e, heroSt, mercSt);
       if ((ri.rawBase ?? e.rawLightRes) >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
         this.lastKnownBrokenIds.add(e.uid);
-        this.breakFlashFrames = 14;
+        if (!this.lowFxMode) this.breakFlashFrames = 14;
         const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.uid ?? e.id)) ?? this.resolveLiveTargetCoord(7.5, 1);
         this.lastBrokenEnemyPos = bCoord;
         SoundFx.breakShatter();
         this.pops.push({ text: '✦ 破免 BREAK!', x: bCoord.x, lane: bCoord.lane, color: '#f0abfc', ttl: 34, maxTtl: 34, big: true });
       }
     }
+    const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
+    const liveTargets = (this.liveEnemyPositions && this.liveEnemyPositions.length > 0)
+      ? this.liveEnemyPositions
+      : [{ uid: '', x: 7.45, lane: 1 }];
+    const resolveTargetCoord = (tid: string) => {
+      const m = liveTargets.find((p: any) => p.uid === tid);
+      return m ? { x: m.x, lane: m.lane } : { x: liveTargets[0].x, lane: liveTargets[0].lane };
+    };
+    const v47Emitted = this.v47Feedback.ingestWorldStep({
+      world,
+      events: steppedInfo?.stage?.events,
+      effects: steppedInfo?.effects,
+      heroCoord: this.liveHeroPos || { x: 2.15, lane: 1 },
+      resolveTargetCoord,
+    });
+    if (v47Emitted.length > 0) {
+      appendPopsBoundedV47(this.pops, v47Emitted);
+    }
+    const dotOnlySum = (steppedInfo?.effects?.dotTicksV47 ?? []).reduce((s: number, d: any) => s + (d.damage || 0), 0);
+    const hasSpecialHitPop = v47Emitted.some((p: any) => p.kind === 'catalysis' || p.kind === 'bleed_rend');
     const latestDmg = Game.combat.recentDmgWindow[Game.combat.recentDmgWindow.length - 1];
     if (latestDmg && latestDmg.tick === Game.combat.tick && this.lastDmgPopTick !== Game.combat.tick) {
       this.lastDmgPopTick = Game.combat.tick;
-      const liveTargets = (this.liveEnemyPositions && this.liveEnemyPositions.length > 0)
-        ? this.liveEnemyPositions
-        : [{ x: 7.45, lane: 1 }];
-      const hit = Game.combat.enemies.find(e => e._hitFlashFrames > 0);
-      const pick = liveTargets.find(p => p.uid === (hit?.uid ?? hit?.id)) ?? liveTargets[0];
-      this.pops.push({ text: `-${latestDmg.dmg.toLocaleString()}`, x: pick.x, lane: pick.lane, color: kit.fxColor, ttl: 28, maxTtl: 28 });
+      const nonDotDirect = Math.round(latestDmg.dmg - dotOnlySum);
+      if (!hasSpecialHitPop && nonDotDirect > 0) {
+        const hit = Game.combat.enemies.find(e => e._hitFlashFrames > 0);
+        const pick = liveTargets.find(p => p.uid === (hit?.uid ?? hit?.id)) ?? liveTargets[0];
+        this.pops.push({ text: `-${nonDotDirect.toLocaleString()}`, x: pick.x, lane: pick.lane, color: kit.fxColor, ttl: 26, maxTtl: 26 });
+      }
     }
+    while (this.pops.length > MAX_ACTIVE_POPS_V47) this.pops.shift();
   },
   isHeroMeleeVanguard(mKey, kit) {
     const doc = kit?.doctrine || 'A';
@@ -2102,6 +2198,10 @@ export const RealStageBridge: any = {
     }
     const fcProj = (x, lane) => this.projectStagePoint(w, h, x, lane, true);
     this.drawGroundRelicAurasLayer(ctx, null, w, h, fcProj, true);
+    drawV47GroundPlagueMistLayer({
+      ctx, bridge: this, world: ChronicleRuntime.v4Session?.getLiveWorld?.(),
+      agg: this.v47Feedback, projPt: fcProj, is8Bit: true,
+    });
     this.drawLootBeamsLayer(ctx, w, h, fcProj, true);
     const enemies = units.filter(u => u.team === 'enemy').sort((a, b) => Number(b.isTarget) - Number(a.isTarget));
     const plates = [];
@@ -2160,7 +2260,7 @@ export const RealStageBridge: any = {
         plates.push({ u, cx: sx + lunge, top: sy - 8 * sc + bob });
       }
     });
-    for (const { u, cx, top } of plates) this.drawOverheadStatusPlate(ctx, u, cx, top, 1, true);
+    // Defer overhead HP plates to draw above VFX and floating numbers (Spec §6.4)
     const sorc = units.find(u => u.id === 'sorc');
     if (sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.36 && sorc.prog <= 0.94) {
       this.drawMasterySkillFx(ctx, sorc, enemies, fcProj, kit, true);
@@ -2190,8 +2290,12 @@ export const RealStageBridge: any = {
     for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
     this.drawCultArchitecturalOverlay(ctx, w, h, 0, true);
     this.applyCultPostGrading(ctx, w, h, true);
+    this._deferTopDangerOverlaysV47 = true;
     if (typeof ChronicleRuntime !== 'undefined') drawChronicleStageOverlays(ctx, w, h, 'fc_8bit');
+    this._deferTopDangerOverlaysV47 = false;
     this.drawFloatingPops(ctx, w, h);
+    for (const { u, cx, top } of plates) this.drawOverheadStatusPlate(ctx, u, cx, top, 1, true);
+    if (typeof Stage7Runtime !== 'undefined') drawUberAndAffixOverlays(ctx, w, h, 'fc_8bit');
   },
 
   // 绘制五幕 HD-2D 哥特战场背景（优先绘制 Nano Banana 五幕宽幅原画，未就绪时优雅回退至矢量残垣）
@@ -2941,7 +3045,18 @@ export const RealStageBridge: any = {
         ctx.stroke();
       }
     }
-    // v76 移除怪物/单位身上半空漂浮的 DoT 彩色小方块
+    if (u.team === 'enemy') {
+      const worldNow = ChronicleRuntime.v4Session?.getLiveWorld?.();
+      drawV47EnemyAilmentPlateChips({
+        ctx,
+        bridge: this,
+        world: worldNow,
+        enemyId: String(u.uid ?? u.id ?? ''),
+        cx,
+        plateTopY: unitTopY - 8,
+        is8Bit,
+      });
+    }
     ctx.restore();
   },
 
@@ -3059,6 +3174,12 @@ export const RealStageBridge: any = {
     const pose = this.resolveSkillPose(sorc, enemies, projPt, kit, is8Bit);
     if (!pose) return;
     const { key, placement, slot, enemy, hero, target, x, y, rot, t, pulse } = pose;
+    if (key === 'vfx_plague_catalysis' || key === 'vfx_bleed_rend' || key === 'vfx_plague_mist') return;
+    if (key === 'vfx_plague_seed') {
+      const seedSize = (is8Bit ? 42 : 56) * (0.9 + pulse * 0.2);
+      drawPlagueSeedWithFallbackV47(ctx, this, x, y, rot, seedSize, is8Bit, 0.84 + pulse * 0.14, this.v47Feedback);
+      return;
+    }
     const drawSkillSprite = (vfxKey, x, y, opts: Record<string, any> = {}, hdrEcho = 0.38) => {
       this.drawVfxSprite(ctx, vfxKey, x, y, opts);
       if (!is8Bit && eCtx && hdrEcho > 0) {
@@ -3288,6 +3409,7 @@ export const RealStageBridge: any = {
   },
 
   spawnHd2dParticle(opts) {
+    if (this.lowFxMode) return;
     if (this.vfxParticles.length > 380) this.vfxParticles.shift();
     this.vfxParticles.push({
       x: opts.x || 0,
@@ -3504,9 +3626,11 @@ export const RealStageBridge: any = {
 
 
   renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit) {
+    if (this.lowFxMode) return;
     const pose = this.resolveSkillPose(sorc, enemies, projPt, kit, false);
     if (!pose) return;
     const { key, placement, hero, target, x, y, t } = pose;
+    if (key === 'vfx_plague_catalysis' || key === 'vfx_bleed_rend' || key === 'vfx_plague_mist') return;
     const rgb = ({ fire: '255,118,48', cold: '115,210,255', light: '128,190,255', poison: '148,224,75', magic: '184,152,255' })[sorc.nativeElement] ?? '238,206,156';
     const [r, g, b] = rgb.split(',').map(Number);
     if (placement === 'shot') {
@@ -3935,6 +4059,10 @@ export const RealStageBridge: any = {
 
     // 2. 地面圣物与满套法阵（严格先于角色精灵绘制在石板地砖底层，并同步注入 eCtx 参与湿石倒影与 HDR 辉光！）
     this.drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, false);
+    drawV47GroundPlagueMistLayer({
+      ctx: sCtx, bridge: this, world: ChronicleRuntime.v4Session?.getLiveWorld?.(),
+      agg: this.v47Feedback, projPt, is8Bit: false,
+    });
 
     // 2b. 爆装通天光柱
     this.drawLootBeamsLayer(sCtx, w, h, projPt, false, true);
@@ -4030,11 +4158,14 @@ export const RealStageBridge: any = {
     }
 
     // 8. 在高分屏原生 DPR 分辨率下绘制 100% 锐利描边的头顶铭牌与跳字（绝不经受景深模糊！）
+    this._deferTopDangerOverlaysV47 = true;
+    if (typeof ChronicleRuntime !== 'undefined') drawChronicleStageOverlays(ctx, w, h, 'hd2d_diorama');
+    this._deferTopDangerOverlaysV47 = false;
+    this.drawFloatingPops(ctx, w, h);
     for (const pl of uiPlates) {
       this.drawOverheadStatusPlate(ctx, pl.u, pl.cx, pl.topY, pl.sc, false);
     }
-    if (typeof ChronicleRuntime !== 'undefined') drawChronicleStageOverlays(ctx, w, h, 'hd2d_diorama');
-    this.drawFloatingPops(ctx, w, h);
+    if (typeof Stage7Runtime !== 'undefined') drawUberAndAffixOverlays(ctx, w, h, 'hd2d_diorama');
   },
   _cultColorCache: new Map(),
 

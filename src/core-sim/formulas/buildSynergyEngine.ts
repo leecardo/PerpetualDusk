@@ -1028,7 +1028,7 @@ export const BuildSynergyCore: any = {
     const next = mode === 'class_expertise' ? 'class_expertise' : 'dual_class';
     if (b.secMode === next) return;
     if (secSpent > 0) {
-      showToast(`🔒 副专精已投入 ${secSpent} 点技能，无法直接切换兼修/本职精研模式；请先点击右上【✦ 洗点】！`, 'warn');
+      showToast(`🔒 副专精已投入 ${secSpent} 点技能，重置配点后才能切换跨职双修/本职精研模式（可点击「查看重置」预览）。`, 'warn');
       return;
     }
     b.secMode = next;
@@ -1038,7 +1038,7 @@ export const BuildSynergyCore: any = {
     }
     SoundFx.cubeTransmute();
     ChronicleRuntime.syncLedgerScopesAndSave();
-    showToast(next === 'class_expertise' ? '已切换为【本职精研】（单职业纯粹宗师深化）' : '已切换为【双职兼修】（35% 跨职业契印协同）', 'gold');
+    showToast(next === 'class_expertise' ? '已切换为【本职精研】（强化本职业核心机制）' : '已切换为【跨职双修】（35% 跨职业契印协同）', 'gold');
     renderAll();
   },
 
@@ -1050,7 +1050,7 @@ export const BuildSynergyCore: any = {
     const b = this.ensureBuild(sl);
     const secSpent = (b.secSkills || []).reduce((a: number, x: number) => a + (x || 0), 0);
     if (secSpent > 0) {
-      showToast(`🔒 副专精已投入 ${secSpent} 点技能，请先【✦ 洗点】后再改选副修职业`, 'warn');
+      showToast(`🔒 副专精已投入 ${secSpent} 点，重置后才能换副修职业（点击「查看重置」预览）`, 'warn');
       return;
     }
     if (!getMasteryPluginV2(secMasteryKey)) return;
@@ -1097,7 +1097,7 @@ export const BuildSynergyCore: any = {
     if (secSpentNow > 0) {
       const curV2 = getSecondaryDoctrineV2(sl.secondaryMastery, b.secDoctrine || 'A');
       SoundFx.socketClink();
-      showToast(`🔒 副专精已投入 ${secSpentNow} 点技能，支援倾向已定契锁定为【${curV2.title}】！请先点击右上角【✦ 洗点】退回技能点后再改选倾向`, 'warn');
+      showToast(`🔒 副专精已投入 ${secSpentNow} 点技能，支援倾向已定契锁定为【${curV2.title}】！重置配点退回技能点后才能改选副专精路线（可点击「查看重置」预览）`, 'warn');
       return;
     }
     b.secDoctrine = next;
@@ -1142,7 +1142,7 @@ export const BuildSynergyCore: any = {
     if (priSpentNow > 0) {
       const curPriSpecV2 = getPrimaryDoctrineV2(sl.primaryMastery, b.doctrine || 'A');
       SoundFx.socketClink();
-      showToast(`🔒 主专精已投入 ${priSpentNow} 点技能，流派路线已定契锁定为【${curPriSpecV2.name}】！请先点击右上角【✦ 洗点】退回技能点后再改选路线`, 'warn');
+      showToast(`🔒 主专精已投入 ${priSpentNow} 点技能，流派路线已定契锁定为【${curPriSpecV2.name}】！重置配点退回技能点后才能改选主专精路线（左右分支满10点可直接免费切换）`, 'warn');
       return;
     }
     b.doctrine = next;
@@ -1202,7 +1202,7 @@ export const BuildSynergyCore: any = {
     const b = this.ensureBuild(sl);
     const pools = this.getPointPools(sl);
     if (sl.allocationReview || pools.unspentStat <= 0) {
-      showToast('当前没有未分配的属性点（可先点击【✦ 洗点】重置后再一键流派配点）', 'info');
+      showToast('当前没有未分配的属性点（如需重配请先打开「查看重置」退回点数）', 'info');
       return;
     }
     const stNow = getHeroAggregatedStats();
@@ -1291,8 +1291,8 @@ export const BuildSynergyCore: any = {
     if (availStat <= 0 && availSkill <= 0) {
       showToast(
         applySkills
-          ? '当前没有未分配的属性点或技能点（如需重配请先点击【✦ 洗点】退回点数后再一键套用）'
-          : '当前没有未分配的属性点（如需重配四维请先点击【✦ 洗点】）',
+          ? '当前没有未分配的属性点或技能点（如需重配请先打开「查看重置」退回点数后再套用）'
+          : '当前没有未分配的属性点（如需重配四维请先打开「查看重置」）',
         'info'
       );
       return { addedStat: 0, addedSkill: 0 };

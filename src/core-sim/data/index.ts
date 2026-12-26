@@ -769,7 +769,7 @@ export function getSlotEffectiveKeystoneInfo(sl: any) {
     const dualTitle = `${priName}·本职精研`;
     return {
       name: `【${dualTitle}·宗师基石】`,
-      desc: `【${priName}单职宗师深化 · 专注强化 ${priDoc.name}（${expView.manifestation.summary}）】`,
+      desc: `【${priName}本职精研 · 专注强化 ${priDoc.name}（${expView.manifestation.summary}）】`,
       dualTitle,
     };
   }

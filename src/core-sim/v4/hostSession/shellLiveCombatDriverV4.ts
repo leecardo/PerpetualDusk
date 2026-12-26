@@ -469,10 +469,10 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);
-  if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(); return; }
+  if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(cast.stepped); return; }
   if (stopped) return;
 
-  StageBridge.notifyTick();
+  StageBridge.notifyTick(cast.stepped);
   if (!c.enemies.some((e: any) => e.hp > 0) && !hasPendingWaveDeathEventsV46(c) && c.hero.hp > 0) {
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
     getUiHooks().renderBattleDynamic();

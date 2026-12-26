@@ -1,4 +1,5 @@
 import {
+  clearCodexContextStackV44,
   hasPendingCodexContextReturnV44,
   pushCodexContextSnapshotV44,
   restoreCodexOriginContextV44,
@@ -264,7 +265,9 @@ export function bindAllEvents() {
   document.getElementById('mainTabNav').addEventListener('click', e => {
     const btn = (e.target as HTMLElement).closest('.tab-btn');
     if (!btn || btn.id === 'btnTopOpenCodex') return;
-    switchMainTab(btn.getAttribute('data-tab'));
+    const nextTab = btn.getAttribute('data-tab');
+    if (nextTab === 'codex') clearCodexContextStackV44();
+    switchMainTab(nextTab);
   });
   const btnTopCodex = document.getElementById('btnTopOpenCodex');
   if (btnTopCodex) {
@@ -273,10 +276,20 @@ export function bindAllEvents() {
       const campEl = document.getElementById('campfireHallModal');
       if (campEl && !campEl.classList.contains('hidden') && typeof SanctuaryBuildAndCodex !== 'undefined') {
         SanctuaryBuildAndCodex.closeCampfireHall(true);
+        clearCodexContextStackV44();
         switchMainTab('codex');
         return;
       }
-      switchMainTab(Game.activeTab === 'codex' ? 'battle' : 'codex');
+      if (Game.activeTab === 'codex') {
+        if (hasPendingCodexContextReturnV44()) {
+          if (!restoreCodexOriginContextV44()) switchMainTab('battle');
+        } else {
+          switchMainTab('battle');
+        }
+      } else {
+        clearCodexContextStackV44();
+        switchMainTab('codex');
+      }
     });
   }
 
@@ -457,6 +470,8 @@ export function bindAllEvents() {
     const sl = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot() : null;
     if (sl) sl.gambitPreset = mode;
     (Game as any).gambitPreset = mode;
+    const lw = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.v4Session?.getLiveWorld?.() : null;
+    if (lw) lw.gambitPreset = mode;
     const pri = sl?.primaryMastery || 'storm_sorcery';
     const isHc = sl?.realm === 'hardcore';
     Game.gambits = buildDefaultGambitsForMastery(pri, isHc, mode);
@@ -1344,17 +1359,7 @@ export function bindAllEvents() {
     }
   });
 
-  document.getElementById('view-codex')?.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      const nav = document.getElementById('codexSubTabNav');
-      if (nav && typeof window !== 'undefined' && window.innerWidth < 1024 && !nav.classList.contains('hidden')) {
-        nav.classList.add('hidden');
-        nav.classList.remove('flex');
-        document.getElementById('btnToggleCodexNavDrawer')?.setAttribute('aria-expanded', 'false');
-        document.getElementById('btnToggleCodexNavDrawer')?.focus();
-      }
-    }
-  });
+
 
   document.getElementById('view-codex')?.addEventListener('click', e => {
     const target = e.target as HTMLElement;

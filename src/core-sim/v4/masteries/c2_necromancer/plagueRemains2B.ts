@@ -1,6 +1,6 @@
 /**
- * PerpetualDusk V4.4 (`v4.4.0.5`) · 2B 瘟疫遗骸 (Plague & Remains)
- * - Branch L ('2b_L_persistent_toxin'): Pure poison DoT miasma + lossy remaining-base toxin burst (never forces corpse explosion)
+ * PerpetualDusk V4.7 (`v4.7.0` · M03 D01) · 2B 瘟疫遗骸 (Plague & Remains)
+ * - Branch L ('2b_L_persistent_toxin'): Capped primary/neighbor poison miasma + non-consuming catalysis (never forces corpses)
  * - Branch R ('2b_R_corpse_detonation'): Artificial corpse generation (P/T) + bounded corpse detonation (Q) without enemy maxLife scaling
  * - T ('2b_medium_supply'): Spawns artificial corpse + grants hero 4s (100F) single-consume 「疫源催化」 (`+0.6% * effLv` up to `+18%` total Q damage);
  *   ◆5: spawns 2 corpses (respecting 12-corpse cap); ◆10: -25F CD + 2.5s (63F) 10% Poison/Fire vuln (5% on Elite/Boss);
@@ -8,9 +8,16 @@
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
-import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
+import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
+import {
+  buildWorldSharedDoTDpsContextV47,
+  evaluate2BLTacticalStateV47,
+  execute2BLCatalysisOnPrimaryHitV47,
+  resolveActiveWorldPostureV47,
+  upsertCappedSameOriginAilmentV47,
+} from '../../runtime/dotTacticsAndCatalysisV47.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
@@ -36,17 +43,20 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.frame < (world.hero.blightCatalystEndFrame ?? 0);
 
     if (pools.activeBranch === 'L') {
-      const poisonLayers = target.ailments.filter((a) => a.element === 'poison');
-      if (poisonLayers.length < 3 && isReady('P')) {
+      const tac = evaluate2BLTacticalStateV47(world, pools, resolveActiveWorldPostureV47(world));
+      if (!tac.readyForCatalysis && isReady('P')) {
         return { forcedSlot: 'P', reason: '2b_apply_plague_layers_P' };
       }
-      if (poisonLayers.length >= 3 && !catalystActive && isReady('T')) {
+      if (tac.readyForCatalysis && !catalystActive && isReady('T')) {
         return { forcedSlot: 'T', reason: '2b_prime_blight_catalyst_T' };
       }
-      if (poisonLayers.length >= 3 && isReady('Q')) {
-        return { forcedSlot: 'Q', reason: '2b_lossy_toxin_detonation_Q' };
+      if (tac.readyForCatalysis && isReady('Q')) {
+        return { forcedSlot: 'Q', reason: '2b_plague_catalysis_Q' };
       }
-      return isReady('P') ? { forcedSlot: 'P', reason: '2b_sustain_toxin_P' } : null;
+      if (tac.shouldRefreshPrimary && isReady('P')) {
+        return { forcedSlot: 'P', reason: '2b_sustain_toxin_P' };
+      }
+      return null;
     }
 
     const availCorpses = world.corpses.filter((c) => c.consumedByEventSeq === null && world.frame < c.expireFrame);
@@ -151,60 +161,52 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
     if (action.slot === 'P') {
       const awkBoost = (pools.awakeningUnlocked && isSingleBoss) ? 1.25 : 1.0;
-      target.ailments.push({
+      const incoming = {
         instanceId: `plague_${world.frame}_${world.nextEventSeq++}`,
-        element: 'poison',
+        element: 'poison' as const,
         unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat)
           * awkBoost * uMult * pools.pqCrossSynergyMult.P,
         remainingFrames: 125,
         dotMultiplier: pools.activeBranch === 'L' ? 1.55 : 1.15,
-      });
+      };
+
       if (pools.activeBranch === 'L') {
-        const nb = world.enemies.find((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5);
-        if (nb && nb.ailments.filter((a) => a.element === 'poison').length < 3) {
-          nb.ailments.push({
-            instanceId: `plague_nb_${world.frame}_${world.nextEventSeq++}`,
-            element: 'poison',
-            unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat)
-              * uMult * pools.pqCrossSynergyMult.P * 0.85,
-            remainingFrames: 125,
-            dotMultiplier: 1.55,
+        const cfg = V47_TRIAL_CANDIDATES.plague2BL;
+        upsertCappedSameOriginAilmentV47({
+          target,
+          incoming,
+          originCategory: 'plague_primary',
+          maxCap: cfg.maxPrimaryStacksPerEnemy,
+          dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, target, true),
+        });
+        const nb = world.enemies
+          .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= cfg.splashRadius)
+          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))[0];
+        if (nb) {
+          upsertCappedSameOriginAilmentV47({
+            target: nb,
+            incoming: {
+              instanceId: `plague_nb_${world.frame}_${world.nextEventSeq++}`,
+              element: 'poison',
+              unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat)
+                * uMult * pools.pqCrossSynergyMult.P * 0.85,
+              remainingFrames: 125,
+              dotMultiplier: 1.55,
+            },
+            originCategory: 'plague_neighbor',
+            maxCap: cfg.maxNeighborStacksPerEnemy,
+            dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, nb, true),
           });
         }
       } else {
+        target.ailments.push(incoming);
         spawnBattlefieldCorpseV4(world.corpses, `art_corpse_P_${world.frame}`, 'artificial', world.frame, { x: target.x, y: target.y });
       }
       return;
     }
 
     if (action.slot === 'Q' && pools.activeBranch === 'L') {
-      const nextAils = [];
-      let totalDetonated = 0;
-      for (const ail of target.ailments) {
-        if (ail.element !== 'poison') {
-          nextAils.push(ail);
-          continue;
-        }
-        const consumed = consumeAilmentRemainingBaseV4(ail, {
-          consumeFractionEta: 0.75,
-          extractionEfficiency: 0.85,
-          consumerIncSum: 0.35 + pools.effectiveSlotLevels.Q * 0.03 + pools.effectiveSlotLevels.U * 0.025,
-        });
-        totalDetonated += consumed.directConsumptionDamage;
-        if (consumed.nextInstance) nextAils.push(consumed.nextInstance);
-      }
-      target.ailments = nextAils;
-      if (totalDetonated > 0) {
-        const scaledDetonate = totalDetonated * pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult * catMult;
-        const effDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, scaledDetonate, 'poison', world.hero.sourcePenetration, true);
-        target.life = Math.max(0, target.life - effDmg);
-        const nbs = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5).slice(0, 2);
-        for (const nb of nbs) {
-          const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, (scaledDetonate * 0.55) / nbs.length, 'poison', world.hero.sourcePenetration, true);
-          nb.life = Math.max(0, nb.life - nbDmg);
-        }
-        events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: action.rootId, parentEventId: null, kind: 'ailment_consumed', actorId: 'hero', targetId: target.id, detail: '2b_lossy_toxin_burst' });
-      }
+      execute2BLCatalysisOnPrimaryHitV47(world, pools, action, target, events);
     } else if (action.slot === 'Q' && pools.activeBranch !== 'L') {
       const poisonInc = 1 + (world.hero.globalIncByElement?.[4] ?? 0) * 0.60;
       const rawCeBonus = (48 + 4.4 * world.build.level + pools.effectiveSlotLevels.Q * 4.5 + poisonSpellFlat)

@@ -1,9 +1,12 @@
 /**
- * PerpetualDusk V4.6 (M06) · Threat Telemetry, HUD 4-Color Stacked DoTs, Defeat DoT Diagnostics
- * & Altar `W11` Dual-Pool Direct Forge UI Renderers
+ * PerpetualDusk V4.4 / V4.7 (`v4.7.0` · M05) · Threat Telemetry, HUD 4-Color Stacked DoTs,
+ * Defeat DoT Diagnostics & Altar `W11` Single-Switcher Direct Forge + Read-Only Material Pathfinding UI
  */
 
 import {
+  ChronicleRuntime,
+  resolveUnlockedActsForSlotV42,
+  evaluateW11MaterialPathfindingV47,
   evaluateWaypointThreatWarningV46,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
@@ -17,8 +20,10 @@ import {
   type EquipmentInstanceV41,
   type V41LiveSession,
   type W11ForgePoolKindV46,
+  type W11PathfindingDiagnosisV47,
   type WaypointCatalogEntryV42,
 } from '../../core-sim';
+import { liveOfflineFingerprintV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 const DOT_BADGE_CLASSES_V46: Readonly<Record<'emerald' | 'rose' | 'orange' | 'sky', string>> = Object.freeze({
@@ -99,7 +104,7 @@ export function renderBattleThreatHudStripHtmlV46(enemyStatusOverride?: any): st
   const emberHtml = proj.pendingEmbers
     .map(
       (em) =>
-        `<span data-v46-hud-ember="${escHtmlV41(em.kind)}" data-v46-ember-frames="${em.remainingFrames}" class="px-2 py-0.5 rounded border-2 border-orange-400 bg-red-950/90 text-amber-100 font-bold animate-pulse">💥 ${escHtmlV41(em.labelZh)} ${em.remainingFrames}F (${em.remainingSec.toFixed(1)}s)</span>`,
+        `<span data-v46-hud-ember="${escHtmlV41(em.kind)}" data-v46-ember-frames="${em.remainingFrames}" class="px-2 py-0.5 rounded border-2 border-orange-400 bg-red-950/90 text-amber-100 font-bold animate-pulse">💥 ${escHtmlV41(em.labelZh)} ${em.remainingSec.toFixed(1)} 秒</span>`,
     )
     .join('');
 
@@ -178,6 +183,66 @@ export function findBestW11DefenseCandidateItemUidV46(v41: V41LiveSession): stri
   return candidates.find((it) => !it.corrupted && ['magic', 'rare', 'crafted', 'monster_infrequent'].includes(it.rarity))?.itemUid ?? '';
 }
 
+function renderW11PathfindingPanelHtmlV47(diag: W11PathfindingDiagnosisV47): string {
+  if (diag.kind === 'ready') return '';
+  if (diag.kind === 'redirect_w01') {
+    return `<div data-v47-w11-pathfinding="redirect_w01" class="p-2.5 rounded bg-[#1a140d] border border-amber-500/75 space-y-1.5 text-xs">
+      <div class="font-bold text-amber-200">↪ ${escHtmlV41(diag.headlineZh)}</div>
+      <div class="text-[11px] text-[#e6d5b8]">${escHtmlV41(diag.guidanceZh)}</div>
+      <div>
+        <button type="button" data-ws-submode="W01" class="px-2.5 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">⚒ 改用「附加/升阶词缀」（从 T1 起铸）</button>
+      </div>
+    </div>`;
+  }
+  if (diag.kind === 'mutex_conflict') {
+    return `<div data-v47-w11-pathfinding="mutex_conflict" data-v47-w11-mutex-conflict="${escHtmlV41(diag.conflictingAffixLabelZh ?? '')}" class="p-2.5 rounded bg-[#1d1111] border border-rose-500/75 space-y-1 text-xs">
+      <div class="font-bold text-rose-200">⛔ ${escHtmlV41(diag.headlineZh)}</div>
+      <div class="text-[11px] text-[#f0d0cb]">${escHtmlV41(diag.guidanceZh)}</div>
+    </div>`;
+  }
+  if (diag.kind === 'other_item_block') {
+    return `<div data-v47-w11-pathfinding="other_item_block" class="p-2 rounded bg-[#18120e] border border-stone-600/75 space-y-0.5 text-xs">
+      <div class="font-semibold text-amber-200">${escHtmlV41(diag.headlineZh)}</div>
+      <div class="text-[11px] text-[#cbb894]">${escHtmlV41(diag.guidanceZh)}</div>
+    </div>`;
+  }
+
+  const rowsHtml = diag.deficits
+    .map((d) => {
+      const srcItems = d.sources
+        .map(
+          (s) =>
+            `<div data-v47-mat-source="${escHtmlV41(s.sourceId)}" data-v47-mat-unlocked="${s.unlockedNow ? '1' : '0'}" class="p-1.5 rounded bg-[#110d0a] border ${s.unlockedNow ? 'border-emerald-700/60' : 'border-amber-700/50'} space-y-0.5">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <span class="font-semibold text-[#e9d8b7]">${escHtmlV41(s.titleZh)}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${s.unlockedNow ? 'bg-emerald-950 text-emerald-200 border border-emerald-500/60' : 'bg-amber-950 text-amber-200 border border-amber-500/60'}">${s.unlockedNow ? '✓ 当前可达' : '🔒 未解锁'}</span>
+              </div>
+              <div class="text-[10px] text-[#cbb894]">难度：${escHtmlV41(s.difficultyZh)} · ${escHtmlV41(s.onlineRuleZh)}</div>
+              ${s.prerequisiteGoalZh ? `<div class="text-[10px] text-amber-300">${escHtmlV41(s.prerequisiteGoalZh)}</div>` : ''}
+            </div>`,
+        )
+        .join('');
+      return `<div data-v47-w11-deficit-key="${escHtmlV41(d.key)}" class="p-2 rounded bg-[#16110d] border border-amber-600/55 space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-1 mono-num">
+          <span class="font-bold text-amber-100">${escHtmlV41(d.labelZh)}：持有 ${d.have} / 所需 ${d.need}（缺 ${d.missing}）</span>
+          <span class="text-[11px] text-amber-300">产出难度：${escHtmlV41(d.minDifficultyZh)}</span>
+        </div>
+        <div class="text-[11px] text-[#cbb894]">在线限制：${escHtmlV41(d.onlineRestrictionZh)}</div>
+        <details data-v47-w11-source-drawer="${escHtmlV41(d.key)}" data-v47-keep-key="w11_src_${escHtmlV41(d.key)}" class="pt-0.5">
+          <summary class="cursor-pointer text-[11px] font-semibold text-amber-200 hover:text-amber-100">查看可达来源与前置目标（只读，不改变当前难度或战斗目标）</summary>
+          <div class="pt-1.5 space-y-1">${srcItems}</div>
+        </details>
+      </div>`;
+    })
+    .join('');
+
+  return `<div data-v47-w11-pathfinding="material_deficit" class="p-2.5 rounded bg-[#1a130e] border border-amber-500/75 space-y-2 text-xs">
+    <div class="font-bold text-amber-200">🧭 材料寻路 · ${escHtmlV41(diag.headlineZh)}</div>
+    <div class="text-[11px] text-[#cbb894]">${escHtmlV41(diag.guidanceZh)}</div>
+    <div class="space-y-1.5">${rowsHtml}</div>
+  </div>`;
+}
+
 export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
   readonly v41: V41LiveSession;
   readonly selectedItem: EquipmentInstanceV41;
@@ -193,6 +258,27 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
   const effAffixId = compatIds.includes(selectedAffixId) ? selectedAffixId : (compatIds[0] ?? '');
   const q11 = quoteW11DirectForgeV46(sess, { itemUid: selectedItem.itemUid, pool: activePool, affixId: effAffixId }, FORMAL_CATALOG_V41);
 
+  const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+  const resolvedActsByDiff = sl
+    ? {
+        normal: resolveUnlockedActsForSlotV42(sl, 'normal'),
+        nightmare: resolveUnlockedActsForSlotV42(sl, 'nightmare'),
+        hell: resolveUnlockedActsForSlotV42(sl, 'hell'),
+      }
+    : undefined;
+  const pathDiag = evaluateW11MaterialPathfindingV47({
+    session: sess,
+    item: selectedItem,
+    pool: activePool,
+    affixId: effAffixId,
+    quote: q11,
+    hostUnlockedDifficulties: Array.isArray(sl?.unlockedDifficulties) ? sl.unlockedDifficulties : undefined,
+    hostUnlockedActsByDiff: resolvedActsByDiff,
+    hostWaypointOfflineQualByKey: sl?.waypointOfflineQualByKey,
+    hostBuildFingerprint: q11.errorCode === 'INSUFFICIENT_WALLET' && sl?.waypointOfflineQualByKey ? liveOfflineFingerprintV42(sess) : undefined,
+    hostHellTormentTier: Number(sl?.hellTormentTier ?? 0),
+  });
+
   const defOn = activePool === 'defense';
   const tierBadges = q11.eligibleTiers.length > 0
     ? q11.eligibleTiers
@@ -201,7 +287,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
             `<span data-v46-w11-tier="T${t.tier}" class="px-2 py-1 rounded border border-amber-500/70 bg-[#1c150e] text-amber-100 text-[11px] mono-num font-semibold">T${t.tier}（权重 ${t.weight} · 概率 ${(t.probability * 100).toFixed(2)}% · 区间 [${t.scalarLo}..${t.scalarHi}] · 需ilvl ${t.reqLevel}）</span>`,
         )
         .join('')
-    : `<span class="text-xs text-rose-300">当前物品等级 (ilvl ${selectedItem.itemLevel}) 或现有词缀不满足该词缀 T3 准入（建议改用 W01 从 T1 起铸或更换词缀）</span>`;
+    : `<span class="text-xs text-rose-300">${escHtmlV41(q11.deficitSummaryZh ?? `当前物品等级 (ilvl ${selectedItem.itemLevel}) 或现有词缀不满足该词缀 T3 准入（建议改用「附加/升阶词缀」从 T1 起铸或更换词缀）`)}</span>`;
 
   const promoBadge = q11.willPromoteMagicToRare
     ? `<span data-v46-w11-magic-promote="1" class="px-2 py-0.5 rounded bg-yellow-950/85 border border-yellow-400/80 text-yellow-200 text-[11px] font-bold">✦ 蓝装直铸第 3 条词缀：完成后自动晋升亮金品质</span>`
@@ -210,25 +296,25 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
     ? `<span data-v46-w11-lock-allowed="1" class="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/70 text-emerald-200 text-[11px]">🔒 已开启防拆锁：允许直接施工（无需解锁）</span>`
     : '';
 
+  // ALT-01: Pool switching uses ONLY the single top `#v41WsSubModeBar` (`[data-ws-submode="W11_DEFENSE" | "W11_MASTERY"]`).
+  // Here we display read-only current pool indicator + special material stocks without duplicate pool-switch buttons.
   return `<div class="space-y-3" data-v46-w11-workbench="${activePool}">
     ${matrixHtml}
     <div class="p-3 rounded-lg bg-[#14100d] border border-amber-600/70 space-y-2.5 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="font-bold text-amber-200">🔮 W11 咒印直铸 · 双池定向空位跳阶（T3/T4/T5 权重 55/35/10，不出 ★T0）</div>
-          <div class="text-[11px] text-[#cbb894]">只填空词位、不覆盖旧词；固定消耗 10 点锻造潜能 + 2×金币/粉尘 + 2 枚铁匠碎块 + 对应专项材料</div>
+          <div class="font-bold text-amber-200">🔮 咒印直铸 · ${defOn ? '防御池' : '专精池'}定向空位跳阶（T3/T4/T5 权重 55/35/10，不出 ★T0）</div>
+          <div class="text-[11px] text-[#cbb894]">只填空词位、不覆盖旧词；上方子模式栏可切换防御池与专精池</div>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-ws-submode="W11_DEFENSE" class="px-2.5 py-1 rounded text-xs font-bold ${defOn ? 'ruin-btn-ember' : 'ruin-btn text-emerald-200'}">
-            🛡 防御池（2×渊瘴凝粹 · 现持×${w.miasmaEssence ?? 0}）
-          </button>
-          <button type="button" data-ws-submode="W11_MASTERY" class="px-2.5 py-1 rounded text-xs font-bold ${!defOn ? 'ruin-btn-ember' : 'ruin-btn text-purple-200'}">
-            ✦ 专精池（1×冥河咒印 · 现持×${w.stygianSigil ?? 0}）
-          </button>
+        <div data-v47-w11-pool-stock="${activePool}" class="flex flex-wrap items-center gap-1.5 mono-num text-[11px]">
+          <span class="px-2 py-0.5 rounded border ${defOn ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200 font-bold' : 'border-stone-700 bg-stone-900 text-stone-300'}">🛡 渊瘴凝粹 ×${w.miasmaEssence ?? 0}（每次 2）</span>
+          <span class="px-2 py-0.5 rounded border ${!defOn ? 'border-purple-400 bg-purple-950/80 text-purple-200 font-bold' : 'border-stone-700 bg-stone-900 text-stone-300'}">✦ 冥河咒印 ×${w.stygianSigil ?? 0}（每次 1）</span>
+          <button id="btnV47W11OpenCodexTerm" type="button" data-v44-open-codex-term="咒印直铸" data-v44-codex-origin="赫拉迪姆祭坛" class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200">📖 圣典</button>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">${tierBadges}</div>
       ${promoBadge || lockSafeBadge ? `<div class="flex flex-wrap items-center gap-1.5">${promoBadge}${lockSafeBadge}</div>` : ''}
+      ${renderW11PathfindingPanelHtmlV47(pathDiag)}
     </div>
   </div>`;
 }
@@ -239,7 +325,7 @@ export function formatW11CommitSuccessBannerHtmlV46(
   pool: W11ForgePoolKindV46,
 ): string {
   if (!afterItem || afterItem.affixes.length === 0) {
-    return '✓ W11 咒印直铸完成，装备与背包已即时生效并自动保存。';
+    return '✓ 咒印直铸完成，装备与背包已即时生效并自动保存。';
   }
   const newest = afterItem.affixes[afterItem.affixes.length - 1];
   const fam = getAffixFamilyByIdV41(newest.affixId);
@@ -247,5 +333,5 @@ export function formatW11CommitSuccessBannerHtmlV46(
   const promoted = prevItem?.rarity === 'magic' && afterItem.rarity === 'rare';
   const poolZh = pool === 'defense' ? '防御池' : '专精池';
   const itemName = formatEquipmentDisplayNameV41(afterItem, FORMAL_CATALOG_V41);
-  return `<span data-v46-w11-result="1" data-v46-w11-rolled-tier="T${newest.tier}">✓ 【W11 咒印直铸·${poolZh}】成功为「${escHtmlV41(itemName)}」铸入 <strong>T${newest.tier} ${escHtmlV41(fam?.label ?? newest.affixId)}</strong>（${escHtmlV41(lines)}）${promoted ? ' · ✦ 蓝装满 3 词已晋升亮金！' : ''} · 剩余潜能 ${afterItem.remainingFp} FP</span>`;
+  return `<span data-v46-w11-result="1" data-v46-w11-rolled-tier="T${newest.tier}">✓ 【咒印直铸·${poolZh}】成功为「${escHtmlV41(itemName)}」铸入 <strong>T${newest.tier} ${escHtmlV41(fam?.label ?? newest.affixId)}</strong>（${escHtmlV41(lines)}）${promoted ? ' · ✦ 蓝装满 3 词已晋升亮金！' : ''} · 剩余潜能 ${afterItem.remainingFp} FP</span>`;
 }

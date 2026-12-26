@@ -260,14 +260,15 @@ export function renderStaticAltarQuoteBoxHtmlV44(params: {
   if (disableRiskSlotsZh && disableRiskCode) {
     return `<div class="space-y-1">
       <div class="flex flex-wrap items-center justify-between gap-1">${riskBadge}</div>
-      <div class="text-amber-200">⚠ 风险提示：升阶后槽位「${escHtmlV41(disableRiskSlotsZh)}」将因属性不足暂时失活，勾选「允许升阶后暂时超出当前角色属性需求」后即可继续。<span class="hidden">${escHtmlV41(disableRiskCode)}</span></div>
+      <div class="text-amber-200">⚠ 风险提示：升阶后槽位「${escHtmlV41(disableRiskSlotsZh)}」将因属性不足暂时失活，勾选「允许升阶后暂时超出当前角色属性需求」后即可继续。<span class="hidden" aria-hidden="true">${escHtmlV41(disableRiskCode)}</span></div>
     </div>`;
   }
 
   if (!quote.ok) {
+    const errText = quote.customErrorZh ?? translateV41ErrorCodeZh(quote.errorCode);
     return `<div class="space-y-1">
       <div class="flex flex-wrap items-center justify-between gap-1">${riskBadge}</div>
-      <div class="text-amber-300">⚠ 当前无法执行：${escHtmlV41(translateV41ErrorCodeZh(quote.errorCode))}（零消耗，未改动原装备）。<span class="hidden">${escHtmlV41(quote.errorCode ?? '')}</span></div>
+      <div class="text-amber-300">⚠ 当前无法执行：${escHtmlV41(errText)}（零消耗，未改动原装备）。<span class="hidden" aria-hidden="true">${escHtmlV41(quote.errorCode ?? '')}</span></div>
     </div>`;
   }
 

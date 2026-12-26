@@ -1,11 +1,12 @@
 /** .15 / V4.3.0.1 departure/resume bridge. Frozen origins block live RNG only until their committed prefix is drained. */
 import { Game } from '../../state.js';
 import { toEnvelopeDraftV41 } from '../itemization/intentPlannerV41.js';
-import { getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, readActiveLootFilterV41,
+import { getAlignedV41SessionV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, readActiveLootFilterV41,
   resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
 import { liveEconomyContextV42, realmRuntimeBusyV42, realmScopeV42, hasLiveRealmV42 } from './realmLiveRuntimeV42.js';
 import { commitOfflineAbortSealV43, commitOfflinePlanV42, sealOfflineDurationV42 } from './offlineTransactionV42.js';
 import { getOfflineQualificationV42, offlineBuildFingerprintV42, invalidateOfflineQualificationV42 } from './offlineQualificationV42.js';
+import { hasMatchingExpeditionSampleV42 } from './offlinePlanV42.js';
 import { buildOnlineWaveInputFromCombatV42 } from './onlineWaveSettlementV42.js';
 import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
 import { enqueueTrackedSettlementV4, getShellLeaseHooksV4 } from './shellLeaseRuntimeHooksV4.js';
@@ -59,26 +60,44 @@ export function readLiveOfflineV42() {
       canClaim: !snapshot.durationPending && !preparing && !away && !hasPendingOnlineWaveSettlementsV42() };
   }
   if (!s || !cr?.hasActiveCharacter?.()) return null;
-  const slot = cr.getActiveSlot();
-  if (slot.battleTrackMode !== 'waypoint') return { qualificationText: '远征使用已提交实测样本', sourceLabel: '远征', settledWaves: 0, pendingWaves: 0, reason: '', canClaim: false };
-  const input = currentInputV42();
-  // Query a clone: rendering must never invalidate or write a save.
-  const q = getOfflineQualificationV42(JSON.parse(JSON.stringify(slot)), input,
-    offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(s, s.rev), payloadSha256: '' }, liveMercenaryIdentityV42()));
-  return { qualificationText: q?.status === 'unlocked' ? '已解锁离线收益' : `首次需连续三轮；已完成 ${q?.completedRounds ?? 0}/3 轮；复验 ${q?.reverifyCompletedWaves ?? 0}/5 波`,
+  const eligibility = readLiveOfflineEligibilityV42();
+  if (!eligibility) return null;
+  const { input, q, unlocked } = eligibility;
+  if (input.sourceKind === 'expedition') return { qualificationText: unlocked ? '远征实测样本已匹配' : '远征尚无匹配的实测样本',
+    sourceLabel: '远征', settledWaves: 0, pendingWaves: 0, reason: '', canClaim: false };
+  return { qualificationText: unlocked ? '已解锁离线收益' : `首次需连续三轮；已完成 ${q?.completedRounds ?? 0}/3 轮；复验 ${q?.reverifyCompletedWaves ?? 0}/5 波`,
     sourceLabel: input.waypointId ?? '远征', settledWaves: 0, pendingWaves: 0,
     reason: q?.status ?? '尚无完整在线样本', canClaim: false };
 }
-function currentInputV42() {
-  const slot = cr.getActiveSlot(), curr = cr.getCurrentDagNode();
+function waveInputV42(slot: any, curr: any) {
   const { zoneLvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(cr, slot, curr);
-  const input = buildOnlineWaveInputFromCombatV42({ sl: slot, curr, combat: Game.combat,
+  return buildOnlineWaveInputFromCombatV42({ sl: slot, curr, combat: Game.combat,
     zoneLevel: zoneLvl, dropLevel: dropLvl, isTz, playersCount: Game.playersCount || 1, rollByte: 0 });
+}
+export function liveOfflineFingerprintV42(env: Parameters<typeof toEnvelopeDraftV41>[0]) {
+  return offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(env, env.rev), payloadSha256: '' }, liveMercenaryIdentityV42());
+}
+export function readLiveOfflineEligibilityV42() {
+  const env = getAlignedV41SessionV4()?.getSession();
+  if (!env || !cr?.hasActiveCharacter?.()) return null;
+  // getCurrentDagNode normalizes the host in place; a view must not alter even the active track.
+  const slot = JSON.parse(JSON.stringify(cr.getActiveSlot()));
+  const node = slot.dagNodes?.find((n: any) => n.nodeId === slot.currentNodeId) ?? slot.dagNodes?.[0];
+  const input = waveInputV42(slot, slot.battleTrackMode === 'waypoint' ? null : node);
+  const q = input.sourceKind === 'waypoint' ? getOfflineQualificationV42(slot, input,
+    liveOfflineFingerprintV42(env)) : null;
+  const unlocked = input.sourceKind === 'waypoint' ? q?.status === 'unlocked' && q.effectiveSamples?.length === 5
+    : hasMatchingExpeditionSampleV42(slot, input);
+  return { input, q, unlocked };
+}
+function currentInputV42() {
+  const slot = cr.getActiveSlot();
+  const input = waveInputV42(slot, cr.getCurrentDagNode());
   if (input.sourceKind === 'waypoint' && Game.combat.enemies?.length && Game.combat.enemies.every((e: any) => e.hp <= 0)) {
     const env = getRegisteredV41SessionForHostV4()?.getSession();
     if (env) {
       const q = getOfflineQualificationV42(JSON.parse(JSON.stringify(slot)), input,
-        offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(env, env.rev), payloadSha256: '' }, liveMercenaryIdentityV42()));
+        liveOfflineFingerprintV42(env));
       const next = q?.effectiveSamples?.find(s => s.input.waveNumber === slot.waypointWaveNumber);
       if (next) return { ...next.input, heroLevel: input.heroLevel, cycleIndex: slot.waypointCycleIndex, rollByte: 0 };
     }

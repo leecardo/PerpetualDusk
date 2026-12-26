@@ -98,6 +98,7 @@ import {
   renderV41IconBoxHtml,
   renderV41InlineMiniIconHtml,
 } from './v41IconRenderer';
+import { openAltarW11ForItemV47 } from './v41MainWorkshopController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
@@ -143,6 +144,7 @@ const uiState = {
   immunityRelicTargetZh: '',
   immunityMercElement: null as ElementV4 | null,
   immunityMercTargetZh: '',
+  staleMissingItemNoticeZhV47: '',
 };
 
 export interface V41InventoryContextSnapshotV44 {
@@ -198,7 +200,7 @@ function syncInventoryMobileViewDomV44(): void {
 
 export function exportV41InventoryUiSnapshotV44(): V41InventoryContextSnapshotV44 {
   const bagEl = typeof document !== 'undefined' ? document.getElementById('inventoryItemsGrid') : null;
-  const inspEl = typeof document !== 'undefined' ? document.getElementById('itemInspectorBox') : null;
+  const inspEl = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('#itemInspectorBox .pd-insp-scroll-body') : null;
   return {
     actor: uiState.actor,
     rightPane: uiState.rightPane,
@@ -238,9 +240,19 @@ export function restoreV41InventoryUiSnapshotV44(snap: V41InventoryContextSnapsh
   uiState.multiSelectedUids = new Set(snap.multiSelectedUids ?? []);
   uiState.onlySelectedFilter = Boolean(snap.onlySelectedFilter);
   uiState.matSubtab = snap.matSubtab ?? 'runes';
-  uiState.selectedItemUid = snap.selectedItemUid;
-  uiState.mobileShowEquip = snap.mobileShowEquip;
-  uiState.mobileInspectorOpen = snap.mobileInspectorOpen;
+  const snapItemExists = !snap.selectedItemUid || (v41 ? Boolean(findItemEverywhere(v41, snap.selectedItemUid)) : true);
+  if (snapItemExists) {
+    uiState.selectedItemUid = snap.selectedItemUid;
+    uiState.mobileShowEquip = snap.mobileShowEquip;
+    uiState.mobileInspectorOpen = snap.mobileInspectorOpen;
+    uiState.staleMissingItemNoticeZhV47 = '';
+  } else {
+    uiState.selectedItemUid = '';
+    uiState.mobileShowEquip = false;
+    uiState.mobileInspectorOpen = false;
+    uiState.staleMissingItemNoticeZhV47 = '原检视装备已拆解或移走，已安全退回当前容器列表，未自动选中其他装备。';
+    showToast('原检视装备已拆解或移走，已返回安全列表。', 'info');
+  }
   uiState.defeatPrepElement = snap.defeatPrepElement ?? null;
   uiState.defeatPrepScope = snap.defeatPrepScope ?? 'all';
   if (typeof document !== 'undefined') {
@@ -254,7 +266,7 @@ export function restoreV41InventoryUiSnapshotV44(snap: V41InventoryContextSnapsh
   if (typeof document !== 'undefined') {
     const bagEl = document.getElementById('inventoryItemsGrid');
     if (bagEl) bagEl.scrollTop = snap.bagGridScrollTop;
-    const inspEl = document.getElementById('itemInspectorBox');
+    const inspEl = document.querySelector<HTMLElement>('#itemInspectorBox .pd-insp-scroll-body');
     if (inspEl) inspEl.scrollTop = snap.inspectorScrollTop;
   }
 }
@@ -305,7 +317,7 @@ export function openV41InventoryFilteredToV44(opts: {
   }
 }
 
-export function openV41InventoryDefeatPrepV44(element: ElementV4): void {
+export function openV41InventoryDefeatPrepV44(element: ElementV4, preferredItemUid?: string | null): void {
   const v41 = getActiveV41LiveSession();
   uiState.rightPane = 'bag';
   uiState.partFilter = 'all';
@@ -317,8 +329,13 @@ export function openV41InventoryDefeatPrepV44(element: ElementV4): void {
   uiState.defeatPrepElement = element;
   uiState.defeatPrepScope = 'all';
   uiState.page = 0;
+  uiState.staleMissingItemNoticeZhV47 = '';
+  const hasPreferred = Boolean(preferredItemUid && v41 && findItemEverywhere(v41, preferredItemUid));
+  if (hasPreferred && preferredItemUid) {
+    uiState.selectedItemUid = preferredItemUid;
+  }
   uiState.mobileShowEquip = false;
-  uiState.mobileInspectorOpen = false;
+  uiState.mobileInspectorOpen = hasPreferred;
   switchMainTab('inventory');
   syncInventoryMobileViewDomV44();
   if (typeof document !== 'undefined') {
@@ -360,6 +377,11 @@ export function getActiveDefeatPrepElementV44(): ElementV4 | null {
   return uiState.defeatPrepElement;
 }
 
+export function clearV41InventoryDefeatPrepModeV47(): void {
+  uiState.defeatPrepElement = null;
+  uiState.defeatPrepScope = 'all';
+}
+
 export function resetV41MainInventoryUiState(): void {
   uiState.actor = 'hero';
   uiState.rightPane = 'bag';
@@ -384,6 +406,7 @@ export function resetV41MainInventoryUiState(): void {
   uiState.immunityRelicTargetZh = '';
   uiState.immunityMercElement = null;
   uiState.immunityMercTargetZh = '';
+  uiState.staleMissingItemNoticeZhV47 = '';
   if (typeof document !== 'undefined') {
     document.getElementById('view-inventory')?.removeAttribute('data-mob-equip-mode');
     document.getElementById('itemInspectorBox')?.removeAttribute('data-mob-sheet-open');
@@ -720,8 +743,8 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   if (!box) return;
   const sess = v41.getSession();
   const snap = v41.getCompiledLoadout();
-  let found = findItemEverywhere(v41, uiState.selectedItemUid);
-  if (!found) {
+  let found = uiState.selectedItemUid ? findItemEverywhere(v41, uiState.selectedItemUid) : null;
+  if (!found && !uiState.staleMissingItemNoticeZhV47) {
     const fallback =
       sess.equippedBySlot.mainHand ??
       sess.inventory[0] ??
@@ -737,9 +760,12 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
     uiState.mobileInspectorOpen = false;
     box.removeAttribute('data-mob-sheet-open');
     backdrop?.classList.add('hidden');
+    const staleHtml = uiState.staleMissingItemNoticeZhV47
+      ? `<div data-v47-stale-item-fallback="1" class="p-2.5 rounded bg-[#1b140e] border border-amber-500/75 text-amber-200 font-semibold">${escHtmlV41(uiState.staleMissingItemNoticeZhV47)}</div>`
+      : `<div>当前尚未选中任何装备。</div>`;
     box.innerHTML = `<div class="my-auto py-6 text-xs text-[#9c8d78] space-y-2">
-      <div>当前尚未选中任何装备。</div>
-      <div>可在右侧背包领取【新手开荒配给】、在铁匠铺购入空白符语底材，或在征战舞台击败魔物获取 V4.1 战利品。</div>
+      ${staleHtml}
+      <div>可在右侧列表重新点击任意目标装备查看详情与三类净变化对比。</div>
     </div>`;
     return;
   }
@@ -792,6 +818,11 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   actions.push(
     `<button type="button" data-v41-focus-ws="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs text-sky-200">⚒ 送往祭坛锻造</button>`,
   );
+  if (!item.corrupted && ['magic', 'rare', 'crafted', 'monster_infrequent'].includes(item.rarity) && item.affixes.length < 4) {
+    actions.push(
+      `<button type="button" data-v47-focus-ws-w11="${escHtmlV41(item.itemUid)}" class="px-2.5 py-1 ruin-btn text-xs text-emerald-200 font-semibold">🔮 直铸词缀</button>`,
+    );
+  }
   const codexKw = item.catalogRefId
     ? formatEquipmentDisplayNameV41(item, FORMAL_CATALOG_V41)
     : (base?.label ?? formatEquipmentDisplayNameV41(item, FORMAL_CATALOG_V41));
@@ -995,7 +1026,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
       triageBar.innerHTML = '';
     } else {
       triageBar.classList.remove('hidden');
-      triageBar.innerHTML = renderPostRunLootTriageBarHtmlV44(triage, uiState.decisionFilter, isStash);
+      triageBar.innerHTML = renderPostRunLootTriageBarHtmlV44(triage, uiState.decisionFilter, isStash, sourceList);
     }
   }
   const decisionBar = document.getElementById('invDecisionFilters');
@@ -1461,13 +1492,13 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
     curBox.setAttribute('data-v41-currencies-mounted', '1');
     curBox.innerHTML = `
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('gold'), 'w-8 h-8', 'w-6 h-6', 'border-amber-600/70')}<div><strong>金币：</strong><span data-v41-cur-val="gold">${w.gold}</span>（底材直购、干净拆孔与工艺基础费用）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong><span data-v41-cur-val="arcaneDust">${w.arcaneDust}</span>（W01 定向词缀、W02 洗数值、W03 橙装与符文合阶）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong><span data-v41-cur-val="forgeShards">${w.forgeShards}</span>（W01 词缀升阶与 W04 定向打孔）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('worldstoneEmbers'), 'w-8 h-8', 'w-6 h-6', 'border-rose-600/75')}<div><strong>世界石余烬：</strong><span data-v41-cur-val="worldstoneEmbers">${w.worldstoneEmbers}</span>（W09 终局瓦尔腐化洗礼）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('miasmaEssence'), 'w-8 h-8', 'w-6 h-6', 'border-emerald-600/75')}<div><strong>渊瘴凝粹：</strong><span data-v41-cur-val="miasmaEssence">${w.miasmaEssence ?? 0}</span>（W11 咒印直铸·防御池，噩梦巴尔/地狱安姐督瑞尔及在线高危精英产出）</div></div>
-      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('stygianSigil'), 'w-8 h-8', 'w-6 h-6', 'border-purple-600/75')}<div><strong>冥河咒印：</strong><span data-v41-cur-val="stygianSigil">${w.stygianSigil ?? 0}</span>（W11 咒印直铸·专精池，地狱后三幕尾王/在线TZ轮换/三魔神秘境产出）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong><span data-v41-cur-val="arcaneDust">${w.arcaneDust}</span>（附加/升阶词缀、重置数值、手工橙装与符文合阶）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong><span data-v41-cur-val="forgeShards">${w.forgeShards}</span>（词缀升阶、定向打孔与咒印直铸）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('worldstoneEmbers'), 'w-8 h-8', 'w-6 h-6', 'border-rose-600/75')}<div><strong>世界石余烬：</strong><span data-v41-cur-val="worldstoneEmbers">${w.worldstoneEmbers}</span>（终局瓦尔腐化洗礼）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('miasmaEssence'), 'w-8 h-8', 'w-6 h-6', 'border-emerald-600/75')}<div><strong>渊瘴凝粹：</strong><span data-v41-cur-val="miasmaEssence">${w.miasmaEssence ?? 0}</span>（咒印直铸·防御池，噩梦巴尔/地狱安达利尔与督瑞尔及在线高危精英产出）</div></div>
+      <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('stygianSigil'), 'w-8 h-8', 'w-6 h-6', 'border-purple-600/75')}<div><strong>冥河咒印：</strong><span data-v41-cur-val="stygianSigil">${w.stygianSigil ?? 0}</span>（咒印直铸·专精池，地狱后三幕尾王/在线恐怖地带轮换/三魔神秘境产出）</div></div>
       <div class="col-span-full p-3 rounded-lg bg-[#17120d] border border-amber-700/50 space-y-2">
-        <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 99 种三阶灰白底材直购（完美衔接 42 符语开荒与 W01..W11 锻造）</div>
+        <div class="text-xs font-bold text-amber-200">⚒ 营地铁匠铺 · 99 种三阶灰白底材直购（完美衔接 42 符语开荒与祭坛 11 项锻造工艺）</div>
         <div class="flex flex-wrap items-center gap-2">
           <select id="selV41VendorBase" aria-label="选择铁匠铺灰白底材" class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-xs text-amber-100">${vendorOpts}</select>
           <button id="btnV41BuyVendorBase" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">购买灰白底材</button>
@@ -2246,6 +2277,14 @@ export function bindV41MainInventoryEvents(): void {
         finish();
         return;
       }
+      const wsW11Jump = target.closest('[data-v47-focus-ws-w11]') as HTMLElement | null;
+      if (wsW11Jump) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = wsW11Jump.getAttribute('data-v47-focus-ws-w11') || '';
+        openAltarW11ForItemV47(uid, 'defense');
+        if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        return;
+      }
       const wsJump = target.closest('[data-v41-focus-ws]') as HTMLElement | null;
       if (wsJump) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
@@ -2263,6 +2302,7 @@ export function bindV41MainInventoryEvents(): void {
           if (uiState.multiSelectedUids.has(uid)) uiState.multiSelectedUids.delete(uid);
           else uiState.multiSelectedUids.add(uid);
         }
+        uiState.staleMissingItemNoticeZhV47 = '';
         uiState.selectedItemUid = uid;
         uiState.mobileInspectorOpen = true;
         renderV41MainInventoryWorkspace(v41);

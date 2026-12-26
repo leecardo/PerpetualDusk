@@ -120,7 +120,7 @@ function test4A4B4CBloodswornTSlots(api) {
   const w4B = api.createInitialBattleWorldV4({
     build: makeBuild('c4_bloodsworn', '4B', { P: 5, Q: 10, T: 15, U: 0 }, 'L'),
     rng: api.createRngStreamsV4(4215),
-    enemies: [makeEnemy('e_exec', 100000, { life: 30000, ailments: [{ instanceId: 'b1', element: 'phys', unamplifiedBasePerSec: 80, remainingFrames: 50, dotMultiplier: 1.25 }] })],
+    enemies: [makeEnemy('e_exec', 100000, { life: 30000, ailments: [{ instanceId: 'bleed_t06_1', element: 'phys', unamplifiedBasePerSec: 80, remainingFrames: 50, dotMultiplier: 1.25 }] })],
   });
   w4B.hero.life = Math.round(w4B.hero.maxLife * 0.5);
   const lifeBeforeT = w4B.hero.life;

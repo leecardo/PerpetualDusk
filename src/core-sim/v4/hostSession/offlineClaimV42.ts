@@ -42,7 +42,7 @@ async function maybeSealTerminalOfflineStopV43(params: {
     try {
       await commitOfflineAbortSealV43({ ...txCtx, sequence: waves + 2000000 }, msg);
       await v41.reloadFromGateway();
-      return { stopReason: 'completed', errorCode: undefined };
+      return { stopReason: 'storage_error', errorCode: msg };
     } catch {
       // Keep storage_error if seal cannot run
     }

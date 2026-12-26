@@ -53,7 +53,7 @@ export const C2_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
       U: makeSlotSpec('2b_blight_aura', 'U', '瘟疫强化', 'S', 'poison', 'active_cooldown', 10, 100, 10, ['spell', 'poison', 'dot']),
     },
     branches: [
-      { branch: 'L', branchId: '2b_L_persistent_toxin', label: '持续瘟毒', summary: '专注毒雾质量、跳速、有界传播与剩余原量有损毒爆' },
+      { branch: 'L', branchId: '2b_L_persistent_toxin', label: '持续瘟毒', summary: '专注毒雾质量、跳速、有界传播与非消耗瘟毒催化' },
       { branch: 'R', branchId: '2b_R_corpse_detonation', label: '独立遗骸爆破', summary: '不绑施毒前置，依靠主人造尸与有界连锁兑现物理/火焰爆破' },
     ],
     awakening: { awakeningId: '2b_awk_blight_crucible', label: '疫源熔炉觉醒', summary: '单首领无自然敌尸时强化人造尸转化率与单体深化毒蚀' },

@@ -46,6 +46,7 @@ import {
 } from './actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import type { createFrameResourceLockTableV4 } from './contentionLock.js';
+import { evaluate4BTacticalStateV47, resolveActiveWorldPostureV47 } from './dotTacticsAndCatalysisV47.js';
 import { availableCorpseV4, needsCorpseV4 } from './frameStepperHelpers.js';
 import { ensure8CPackRosterV43 } from './summonSyncV43.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
@@ -398,6 +399,9 @@ export function isHeroSlotActionReadyV43(params: {
   const isManualSlot = Boolean(params.isManualPreemptCheck || _manualFloorBypassSlotV43 === slot);
   const min4ARage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
   if (slot === 'Q' && pm.masteryId === '4A' && hasHostChooser && !isManualSlot && w.hero.secondaryResource < min4ARage) {
+    return false;
+  }
+  if (slot === 'Q' && pm.masteryId === '4B' && !evaluate4BTacticalStateV47(w, pools, resolveActiveWorldPostureV47(w)).readyToCommitQ) {
     return false;
   }
   if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) {

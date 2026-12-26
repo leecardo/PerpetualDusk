@@ -154,17 +154,19 @@ function measureItemRawResistContributionV44(
   item: EquipmentInstanceV41,
   element: ElementV4,
   catalog: ItemCatalogLookupV41,
-): { readonly rawRes: number; readonly rawArmor: number; readonly rawPhysDr: number } {
+): { readonly rawRes: number; readonly rawMaxRes: number; readonly rawArmor: number; readonly rawPhysDr: number } {
   const idx = ELEMENT_INDEX_V4[element];
   let rawRes = 0;
+  let rawMaxRes = 0;
   let rawArmor = 0;
   let rawPhysDr = 0;
   for (const { payload } of collectItemPayloadsV43(item, catalog)) {
     rawRes += payload.resistances?.[idx] ?? 0;
+    rawMaxRes += payload.maxResBonus?.[idx] ?? 0;
     rawArmor += payload.flatArmor ?? 0;
     rawPhysDr += Math.round((payload.physDrPct ?? 0) * 100);
   }
-  return { rawRes: Math.round(rawRes), rawArmor: Math.round(rawArmor), rawPhysDr };
+  return { rawRes: Math.round(rawRes), rawMaxRes: Math.round(rawMaxRes), rawArmor: Math.round(rawArmor), rawPhysDr };
 }
 
 function evaluateOneDefeatResistItemV44(params: {
@@ -180,7 +182,7 @@ function evaluateOneDefeatResistItemV44(params: {
   const { session, beforeSnap, beforeBenefit, beforeStatus, item, container, element, catalog } = params;
   const raw = measureItemRawResistContributionV44(item, element, catalog);
   const rawPrimary = element === 'phys' ? raw.rawPhysDr : raw.rawRes;
-  if (rawPrimary <= 0 && !(element === 'phys' && raw.rawArmor >= 40)) return null;
+  if (rawPrimary <= 0 && raw.rawMaxRes <= 0 && !(element === 'phys' && raw.rawArmor >= 40)) return null;
 
   const base = catalog.getBaseById(item.baseId);
   const legalSlots = (base?.allowedHeroSlots ?? []).filter((s) =>

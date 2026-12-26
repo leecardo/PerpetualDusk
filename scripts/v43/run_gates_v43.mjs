@@ -98,6 +98,12 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v41/verify_v41_browser_tab_lease.mjs', args: [] },
   { script: 'scripts/v41/test_v41_jewel_relic_lifecycle.mjs', args: [] },
   { script: 'scripts/v45/verify_v45_m04_browser_release.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m01_browser_baseline.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m03_browser_f1_and_cards.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m04_browser_txt_and_codex.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m05_browser_f2_f6_loops.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m07_browser_release_evidence.mjs', args: [] },
 ];
 
 const SHARD_TEST_MAP = Object.freeze({
@@ -130,6 +136,7 @@ function discoverDeterministicSuites() {
     ...discoverSuitesByPrefix('scripts/v44', /^test_v44_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v45', /^test_v45_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v46', /^test_v46_.*\.mjs$/),
+    ...discoverSuitesByPrefix('scripts/v47', /^test_v47_.*\.mjs$/),
   ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
@@ -168,10 +175,12 @@ function resolveFastSuites(shard) {
   const dynamicSuites = discoverDeterministicSuites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    const prefix = new RegExp(`^test_v4[3456]_${shard}_`);
+    const prefix = new RegExp(`^test_v4[34567]_${shard}_`);
     for (const s of dynamicSuites) if (prefix.test(path.basename(s))) set.add(s);
     return [...set];
   }
+  const latestV47 = dynamicSuites.filter((s) => s.startsWith('scripts/v47/')).at(-1);
+  if (latestV47) set.add(latestV47);
   const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/')).at(-1);
   if (latestV46) set.add(latestV46);
   let changed = [];
@@ -366,6 +375,9 @@ async function executeReleasePipeline(opts, workers) {
     for (const b of BROWSER_SUITES) skippedRequiresHostChromium.push(b.script);
     console.log(`[Stage D] --no-browser active: recorded ${skippedRequiresHostChromium.length} suite(s) in skippedRequiresHostChromium (l4ReleaseReady=false).`);
   } else {
+    for (const staleMetric of ['V47_CARD_METRICS.json', 'V47_FLOW_METRICS.json']) {
+      fs.rmSync(reportPath(staleMetric, ROOT), { force: true });
+    }
     console.log('[Stage D] Starting shared read-only static dist/ server & serial Chromium suites...');
     const srv = await startSharedReadOnlyDistServer(path.join(ROOT, 'dist'));
     try {
@@ -399,7 +411,7 @@ async function executeReleasePipeline(opts, workers) {
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
   const auditFiles = opts.writeReports
-    ? [path.join(ROOT, 'docs/v4.3/V43_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.4/V44_RELEASE_AUDIT.json'), path.join(ROOT, 'docs/v4.6/V46_RELEASE_AUDIT.json')]
+    ? [reportPath('RELEASE_AUDIT.json', ROOT), path.join(ROOT, 'docs/v4.7/V47_RELEASE_AUDIT.json')]
     : [reportPath('RELEASE_AUDIT.json', ROOT), reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
   for (const outFile of auditFiles) {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });

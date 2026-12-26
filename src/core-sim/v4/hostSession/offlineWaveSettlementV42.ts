@@ -48,10 +48,21 @@ export function planOfflineWaveV42(env: ChronicleSaveEnvelopeV41, ledger: Pandem
   const nextIndex = (s.nextIndex + 1) % s.templates.length;
   const completed = consumedTicks + s.templates[nextIndex].ticks > budget;
   const elapsed = completed ? plan.seconds : Math.floor(consumedTicks / 25);
+  const countUniques = (arr?: readonly { rarity: string }[]) => (arr ?? []).reduce((n, x) => n + (x.rarity === 'unique' ? 1 : 0), 0);
+  const rareDelta = Math.max(0, (result.next.wallet.miasmaEssence ?? 0) - (current.wallet.miasmaEssence ?? 0))
+    + Math.max(0, (result.next.wallet.stygianSigil ?? 0) - (current.wallet.stygianSigil ?? 0))
+    + Math.max(0, (result.next.wallet.relics?.length ?? 0) - (current.wallet.relics?.length ?? 0))
+    + Math.max(0, countUniques(result.next.inventory) + countUniques(result.next.stash) - countUniques(current.inventory) - countUniques(current.stash));
+  const prevDrops = plan.claimDropsV47 ?? { count: 0, waves: 0, includesFinalWave: false };
+  const claimDropsV47 = {
+    count: prevDrops.count + rareDelta,
+    waves: prevDrops.waves + 1,
+    includesFinalWave: prevDrops.includesFinalWave || Boolean(t.isBossWave),
+  };
   const next = { ...result.next, difficulty: current.difficulty, build: current.build,
     equippedBySlot: current.equippedBySlot, mercEquippedBySlot: current.mercEquippedBySlot, relicSatchel: current.relicSatchel,
     runtime: { ...current.runtime, rng: materials.nextStreams },
-    offlinePlan: { ...plan, done: completed ? 1 : 0, waves: (plan.waves ?? 0) + 1, elapsed,
+    offlinePlan: { ...plan, done: completed ? 1 : 0, waves: (plan.waves ?? 0) + 1, elapsed, claimDropsV47,
       snapshotV42: { ...s, nextRng: materials.nextStreams, heroLevel: hero.level, heroXp: hero.xp, xpGained: s.xpGained + wave.xpGain, consumedTicks, nextIndex } } };
   return { envelope: sealEnvelopeV41(toEnvelopeDraftV41(next, env.rev)), ledger: materials.nextLedger,
     wave, xpGain: wave.xpGain, consumedSec: elapsed - (plan.elapsed ?? 0), completed };
