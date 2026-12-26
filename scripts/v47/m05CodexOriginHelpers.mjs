@@ -28,15 +28,24 @@ export async function verifyThreeCodexOriginsInTab(tab) {
     document.querySelector('[data-v41-select-uid="' + invItem.itemUid + '"]')?.click();
     const invBtnSel = '#itemInspectorBox [data-v44-open-codex-term]';
     document.querySelector(invBtnSel)?.focus({ preventScroll: true });
+    const style = document.createElement('style');
+    style.textContent = '#itemInspectorBox .pd-insp-scroll-body { max-height: 80px !important; }';
+    document.head.append(style);
+    const inspector = () => document.querySelector('#itemInspectorBox .pd-insp-scroll-body');
+    inspector().scrollTop = 46;
+    const innerY = inspector().scrollTop;
     window.scrollTo(0, 120);
     const invY = Math.round(window.scrollY);
     document.querySelector(invBtnSel)?.click();
+    inspector().scrollTop = 0;
     window.scrollTo(0, 0);
     document.getElementById('btnCodexCrossPageReturn')?.click();
     const invOriginReturnOk = window.Game.activeTab === 'inventory'
       && Boolean(document.querySelector('#itemInspectorBox [data-v47-focus-ws-w11="' + invItem.itemUid + '"]'))
       && Boolean(document.activeElement?.matches?.(invBtnSel))
+      && innerY > 0 && inspector().scrollTop === innerY
       && Math.abs(Math.round(window.scrollY) - invY) <= 2;
+    style.remove();
 
     live.getSession().wallet.miasmaEssence = 0;
     document.querySelector('#itemInspectorBox [data-v47-focus-ws-w11="' + invItem.itemUid + '"]')?.click();

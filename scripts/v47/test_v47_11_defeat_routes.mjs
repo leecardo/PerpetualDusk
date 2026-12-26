@@ -170,6 +170,15 @@ function testPerBossWaypointPathfindingAndOfflineQualification(api) {
   assert.ok(srcHellA1 && srcHellA1.unlockedNow === true, 'Hell A1 Andariel must be unlocked when Hell Act 1 is open');
   assert.ok(srcHellA2 && srcHellA2.unlockedNow === false && Boolean(srcHellA2.prerequisiteGoalZh), 'Hell A2 Duriel MUST NOT be reachable when only Hell A1 is unlocked');
   assert.equal(srcHellA1.offlineQualifiedNow, false, 'Unlocked waypoint without 15-wave verification must report offlineQualifiedNow=false');
+  for (const fingerprint of ['old', 'current']) {
+    const result = api.evaluateW11MaterialPathfindingV47({
+      session: poorSess, item: eqArmor, pool: 'defense', affixId: 'v46_aff_dot_mitigation', quote: qDef,
+      hostUnlockedDifficulties: ['hell'], hostUnlockedActsByDiff: { hell: [1] }, hostBuildFingerprint: 'current',
+      hostWaypointOfflineQualByKey: { 'wp_a1_andariel:hell:wt0': { fingerprint, status: 'unlocked', effectiveSamples: Array(5).fill({}) } },
+    });
+    const source = result.deficits.flatMap(d => d.sources).find(s => s.waypointId === 'wp_a1_andariel');
+    assert.equal(source.offlineQualifiedNow, fingerprint === 'current');
+  }
 
   // 2) Only up to Hell Act 3 unlocked (`hell: [1, 2, 3]`): A3 Mephisto reachable, A4 Diablo & A5 Baal & Pandemonium MUST be locked!
   const masAffix = api.listCompatibleW11PoolAffixesV46(weaponBase.category, 'mastery')[0];

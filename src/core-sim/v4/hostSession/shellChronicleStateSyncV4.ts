@@ -304,7 +304,12 @@ export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string
     cr.renderExpeditionAndSlotsUI?.();
     if (afterUiRefresh) afterUiRefresh();
     renderAll();
-    showToast('再次点击【确认删?】将永久移除该角色（随身装备与个人钱包一并移除，需保留请先手动存放至仓库）。', 'warn');
+    const target = cr.slots.find((s: any) => s?.slotId === targetSlotId);
+    const others = cr.slots.filter((s: any) => s && !s.isStandbyPreview && s !== target);
+    const warning = !others.length ? '删除全档最后一个角色将重置全部存档。'
+      : !others.some((s: any) => (s.realm === 'hardcore') === (target?.realm === 'hardcore'))
+        ? '删除同域最后一个角色将清空该域仓库与圣杯。' : '需保留装备请先手动存放至仓库。';
+    showToast(`再次点击【确认删?】将永久移除该角色、随身装备与个人钱包。${warning}`, 'warn');
     return;
   }
   cr.armedDeleteSlotId = null;

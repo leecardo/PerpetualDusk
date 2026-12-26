@@ -432,7 +432,7 @@ async function main() {
         const partB = await replayF3F4AndF5InTab(tab, partA.resArmorUid);
         const ed = vp.width === 1280
           ? { ...(await verifyAltarAndGrailEdgesInTab(tab)), ...(await verifyCodexDefeatAndSalvageEdgesInTab(tab)) }
-          : null;
+          : await verifyThreeCodexOriginsInTab(tab);
         return { flows: { ...partA, ...partB }, edges: ed };
       });
 
@@ -449,7 +449,7 @@ async function main() {
       const newComparableTotal = flows.f1.steps + flows.f2.steps + flows.f3.steps + flows.f4.steps + flows.f5.steps;
       const reductionPct = Number(((1 - newComparableTotal / oldComparableTotal) * 100).toFixed(2));
       assert.ok(reductionPct >= 30, `${vp.label} step reduction ${reductionPct}% < 30% (${oldComparableTotal} -> ${newComparableTotal})`);
-      summaryRows.push({ viewport: vp.label, oldComparableTotal, newComparableTotal, reductionPct, f6EscSteps: flows.f6.steps });
+      summaryRows.push({ viewport: vp.label, oldComparableTotal, newComparableTotal, reductionPct, f6EscSteps: flows.f6.steps, origins: { character: edges.charBtnReturnOk, inventory: edges.invOriginReturnOk, altar: edges.wsEscReturnOk } });
 
       if (edges) {
         for (const [k, v] of Object.entries(edges)) {
@@ -461,7 +461,7 @@ async function main() {
     await verifySameSlotRecreationAndExpertFallen(webUrl);
     const output = reportPath('V47_FLOW_METRICS.json', ROOT);
     fs.mkdirSync(path.dirname(output), { recursive: true });
-    fs.writeFileSync(output, JSON.stringify({ gitHead: getSafeGitHead(ROOT), generatedAtMs: Date.now(), f6ThreeOriginsClosedLoop: true, measurements: summaryRows }, null, 2) + '\n');
+    fs.writeFileSync(output, JSON.stringify({ gitHead: getSafeGitHead(ROOT), generatedAtMs: Date.now(), f6ThreeOriginsClosedLoop: summaryRows.every(r => r.origins.character && r.origins.inventory && r.origins.altar), measurements: summaryRows }, null, 2) + '\n');
     console.log(
       `[V47-M05 Browser F2~F6, ALT-01 & NAV-01 GREEN] ${summaryRows.map((r) => `${r.viewport}: ${r.oldComparableTotal}->${r.newComparableTotal} (-${r.reductionPct}%, F6 Esc=${r.f6EscSteps}步)`).join(' | ')}`,
     );

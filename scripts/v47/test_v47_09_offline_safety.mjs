@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { pairedRealmFixture } from '../v42/realm_encounter_fixture.mjs';
+import { verifyFix05DiagnosisCases } from './offlineDiagnosisCases.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -260,7 +261,6 @@ async function verifyFix03ClaimFailureStatesAndSlotSwitch(api) {
     seconds: 120,
     snapshotV42: { ...coldDep.envelope.offlinePlan.snapshotV42, durationPending: false, characterId: 'corrupt_slot:0' },
   };
-  const badEnv = { ...coldDep.envelope, rev: coldDep.envelope.rev + 1, offlinePlan: corruptedPlan };
   // Bypass client validator by writing directly to underlying slot map or testing resumeOfflineClaimV42 via mock load
   const origLoad = ctxBad.f.adapter.loadSlot.bind(ctxBad.f.adapter);
   let injectOnce = true;
@@ -298,6 +298,13 @@ async function verifyFix03ClaimFailureStatesAndSlotSwitch(api) {
   assert.equal(hfRes.errorCode, 'HOST_FLUSH_FAILED');
   assert.ok(api.Stage8Runtime.lastReportHtml.includes('claim_failed'), 'HOST_FLUSH_FAILED must render claim_failed banner');
   assert.ok(!api.Stage8Runtime.lastReportHtml.includes('claimed_complete'));
+  const committed = (await ctxHostFail.f.cold()).envelope;
+  assert.equal(api.readOfflineClaimDropsV47(committed.offlinePlan)?.waves, committed.offlinePlan.waves);
+  assert.equal(api.readOfflineClaimDropsV47({ ...committed.offlinePlan, claimDropsV47: undefined }), null);
+  await ctxHostFail.live.reloadFromGateway();
+  const retry = await api.claimRealOfflineRewardsUnifiedV4({ chronicle: ctxHostFail.cr, stage8: api.Stage8Runtime, source: 'button' });
+  assert.equal(retry.claimed, false);
+  assert.equal((await ctxHostFail.f.cold()).envelope.claimWatermark, committed.claimWatermark);
 
   // 4. Switching character clears Stage8Runtime.lastReportHtml
   assert.ok(api.Stage8Runtime.lastReportHtml.length > 0);
@@ -344,6 +351,12 @@ function verifyFix04DeleteAndPermadeathCopyConsistency(api) {
   assert.equal(mockCr.slots.length, 2, 'First click only arms delete without removing slot');
   assert.equal(mockCr.armedDeleteSlotId, 's2');
   assert.ok(toasts.some((t) => t.m.includes('手动存放')), 'Armed toast must warn player to stash gear manually');
+  mockCr.slots = [{ slotId: 's1', realm: 'hardcore' }, { slotId: 's2', realm: 'softcore' }];
+  api.executeSafeDeleteSlotOnChronicleV4(mockCr, 's1');
+  assert.match(toasts.at(-1).m, /清空该域仓库与圣杯/);
+  mockCr.slots.shift();
+  api.executeSafeDeleteSlotOnChronicleV4(mockCr, 's2');
+  assert.match(toasts.at(-1).m, /重置全部存档/);
 }
 
 async function verifyFix04IsolatedDeleteLifecycle(api) {
@@ -398,8 +411,12 @@ async function verifyFix04IsolatedDeleteLifecycle(api) {
   let wipedAll = false;
   cr.wipeAllChronicleData = async () => { wipedAll = true; cr.slots = []; };
 
+  assert.equal(await api.deleteSingleHeroEverywhereV41('slot_2', 0), false, 'Stale index must not delete Norm1');
+  const first = api.deleteSingleHeroEverywhereV41('slot_1', 0);
+  const repeated = api.deleteSingleHeroEverywhereV41('slot_1', 0);
+  assert.deepEqual(await Promise.all([first, repeated]), [true, false]);
   // 1. Delete Norm1 while Norm2 exists -> Norm1 deleted (eq_n1 NOT auto-stashed), Norm2 & HC1 survive
-  assert.equal(await api.deleteSingleHeroEverywhereV41('slot_1', 0), true);
+  assert.deepEqual(cr.slots.map(s => s.slotId), ['slot_2', 'slot_hc_1']);
   assert.equal((await adapter.loadSlot({ accountId: 'local_pioneer', domain: 'normal', slotId: 'v41_normal_slot_1' })).envelope, null);
   const n2After = (await adapter.loadSlot({ accountId: 'local_pioneer', domain: 'normal', slotId: 'v41_normal_slot_2' })).envelope;
   assert.ok(n2After && !n2After.stash.some((x) => x.itemUid === 'eq_n1'), 'Deleted hero equipped gear must NOT auto-enter stash');
@@ -418,58 +435,17 @@ async function verifyFix04IsolatedDeleteLifecycle(api) {
   assert.equal(wipedAll, true, 'Deleting final hero across all domains must reset full archive');
   delete globalThis.PerpetualDuskV41; delete globalThis.document; delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
 }
-
-async function verifyFix05DiagnosisCases(api) {
-  const diagUnknown = api.evaluateOfflineFourReasonDiagnosisV47({
-    qualificationStatus: 'unlocked', completedRounds: 3, reverifyCompletedWaves: 0,
-    difficulty: 'hell', isWaypointTrack: true, waypointId: 'wp_a3_mephisto', includesFinalWave: true,
-    isHeroFallenExpert: false, isDefeatHold: false, hasActiveRealmEncounter: false,
-    isStorageFull: false, hasWriteLease: true, lastSettledWaves: 10, lastRareOrUniqueDrops: null,
-  });
-  assert.notEqual(diagUnknown.primaryCategory, 'rng_zero_drop');
-  assert.equal(diagUnknown.cards[3].statusTagZh, '掉落未知');
-
-  const diagRealZero = api.evaluateOfflineFourReasonDiagnosisV47({
-    qualificationStatus: 'unlocked', completedRounds: 3, reverifyCompletedWaves: 0,
-    difficulty: 'hell', isWaypointTrack: true, waypointId: 'wp_a3_mephisto', includesFinalWave: true,
-    isHeroFallenExpert: false, isDefeatHold: false, hasActiveRealmEncounter: false,
-    isStorageFull: false, hasWriteLease: true, lastSettledWaves: 5, lastRareOrUniqueDrops: 0,
-  });
-  assert.equal(diagRealZero.primaryCategory, 'rng_zero_drop');
-  assert.equal(diagRealZero.cards[3].active, true);
-
-  const diagPositive = api.evaluateOfflineFourReasonDiagnosisV47({
-    qualificationStatus: 'unlocked', completedRounds: 3, reverifyCompletedWaves: 0,
-    difficulty: 'hell', isWaypointTrack: true, waypointId: 'wp_a1_andariel', includesFinalWave: true,
-    isHeroFallenExpert: false, isDefeatHold: false, hasActiveRealmEncounter: false,
-    isStorageFull: false, hasWriteLease: true, lastSettledWaves: 5, lastRareOrUniqueDrops: 2,
-  });
-  assert.equal(diagPositive.primaryCategory, 'none');
-  assert.ok(diagPositive.cards[3].detailZh.includes('净增 2'));
-
-  const diagNonBossWp = api.evaluateOfflineFourReasonDiagnosisV47({
-    qualificationStatus: 'unlocked', completedRounds: 3, reverifyCompletedWaves: 0,
-    difficulty: 'hell', isWaypointTrack: true, waypointId: 'wp_a1_crypt', includesFinalWave: true,
-    isHeroFallenExpert: false, isDefeatHold: false, hasActiveRealmEncounter: false,
-    isStorageFull: false, hasWriteLease: true, lastSettledWaves: 5, lastRareOrUniqueDrops: 0,
-  });
-  assert.equal(diagNonBossWp.primaryCategory, 'source_non_producing');
-
-  const diagNoFinalWave = api.evaluateOfflineFourReasonDiagnosisV47({
-    qualificationStatus: 'unlocked', completedRounds: 3, reverifyCompletedWaves: 0,
-    difficulty: 'hell', isWaypointTrack: true, waypointId: 'wp_a3_mephisto', includesFinalWave: false,
-    isHeroFallenExpert: false, isDefeatHold: false, hasActiveRealmEncounter: false,
-    isStorageFull: false, hasWriteLease: true, lastSettledWaves: 2, lastRareOrUniqueDrops: 0,
-  });
-  assert.equal(diagNoFinalWave.primaryCategory, 'source_non_producing');
-}
-
 async function verifyFix05LiveEvidenceAndExpeditionSample(api) {
   const ctxExp = await setupLiveSlotFixture(api, 'wp_a1_crypt', 0);
   ctxExp.slot.battleTrackMode = 'expedition';
   ctxExp.slot.difficulty = 'hell';
   ctxExp.slot.waveSample = { difficulty: 'normal', area: 5, zone: 5, boss: false, players: 1, waves: 8, ticks: 400 };
   const expHtml = api.renderOfflineFourReasonSplitHtmlV47();
+  ctxExp.cr.unclaimedOfflineSeconds = 5;
+  await api.claimRealOfflineRewardsUnifiedV4({ chronicle: ctxExp.cr, stage8: api.Stage8Runtime, source: 'button' });
+  const plan = ctxExp.live.getSession().offlinePlan;
+  assert.equal(plan.waves, 0);
+  assert.equal(api.readOfflineClaimDropsV47(plan), null);
   assert.ok(expHtml.includes('待在线验证'));
 
   // Hell Andariel (`wp_a1_andariel`) guarantees 1-2 miasmaEssence on final boss wave 5

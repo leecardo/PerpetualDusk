@@ -312,7 +312,7 @@ export function restoreCodexOriginContextV44(): boolean {
     restoreOriginDetailsAndFocusV47('inventory', snap.characterOpenDetailKeys, snap.triggerSelector, snap.characterScrollTop);
     const bagEl = document.getElementById('inventoryItemsGrid');
     if (bagEl) bagEl.scrollTop = snap.inventorySnap.bagGridScrollTop;
-    const inspEl = document.getElementById('itemInspectorBox');
+    const inspEl = document.querySelector<HTMLElement>('#itemInspectorBox .pd-insp-scroll-body');
     if (inspEl) inspEl.scrollTop = snap.inventorySnap.inspectorScrollTop;
   } else if (snap.fromTab === 'grail') {
     (Game as any).grailCategoryFilter = snap.grailCategoryFilter;

@@ -15,25 +15,6 @@ export interface OfflineClaimDropsSummaryV47 {
   readonly includesFinalWave: boolean;
 }
 
-const _v41ClaimDropsByKey = new Map<string, OfflineClaimDropsSummaryV47>();
-
-function countSessionRareOrUniqueAssetsV47(sess: ReturnType<V41LiveSession['getSession']> | undefined): number {
-  if (!sess) return 0;
-  const countUniq = (items?: readonly { rarity: string }[]) =>
-    (items ?? []).reduce((n, x) => n + (x.rarity === 'unique' ? 1 : 0), 0);
-  return (sess.wallet.miasmaEssence ?? 0)
-    + (sess.wallet.stygianSigil ?? 0)
-    + (sess.wallet.relics?.length ?? 0)
-    + sess.relicSatchel.equippedRelics.length
-    + countUniq(sess.inventory)
-    + countUniq(sess.stash);
-}
-
-function resolvePlanDropKeyV47(plan: ChronicleSaveEnvelopeV41['offlinePlan']): string | null {
-  if (!plan) return null;
-  if (plan.snapshotV42?.batchId) return `v42:${plan.snapshotV42.batchId}`;
-  return `v41:${plan.firstClaimId}:${plan.seconds}:${plan.areaLevel}`;
-}
 
 export function readOfflineClaimDropsV47(
   plan: ChronicleSaveEnvelopeV41['offlinePlan'],
@@ -42,8 +23,7 @@ export function readOfflineClaimDropsV47(
   if (plan.claimDropsV47 && plan.claimDropsV47.waves > 0) {
     return plan.claimDropsV47;
   }
-  const key = resolvePlanDropKeyV47(plan);
-  return (key && _v41ClaimDropsByKey.get(key)) ?? null;
+  return null;
 }
 
 export interface OfflinePreClaimSnapshotV43 {
@@ -52,7 +32,7 @@ export interface OfflinePreClaimSnapshotV43 {
   readonly gold: number;
   readonly bagCount: number;
   readonly stashCount: number;
-  readonly rareOrUniqueTotal: number;
+  readonly priorPlan: ChronicleSaveEnvelopeV41['offlinePlan'];
 }
 
 export function captureOfflinePreClaimSnapshotV43(
@@ -67,7 +47,7 @@ export function captureOfflinePreClaimSnapshotV43(
     gold: Math.max(0, Number(sess?.wallet.gold ?? 0)),
     bagCount: sess?.inventory.length ?? 0,
     stashCount: (sess?.stash ?? []).length,
-    rareOrUniqueTotal: countSessionRareOrUniqueAssetsV47(sess),
+    priorPlan: sess?.offlinePlan,
   };
 }
 
@@ -101,20 +81,9 @@ export function emitOfflineBattleReportLogV43(params: {
   const plan = sess?.offlinePlan;
   const snap = plan?.snapshotV42;
 
-  const waves = params.settledWavesHint ?? (snap ? receipt.settledBatches : Math.max(1, Math.round(receipt.settledSec / 6.5)));
-  if (plan && !plan.claimDropsV47 && receipt.settledBatches > 0 && waves > 0) {
-    const key = resolvePlanDropKeyV47(plan);
-    if (key) {
-      const rareGain = Math.max(0, countSessionRareOrUniqueAssetsV47(sess) - before.rareOrUniqueTotal);
-      const prev = _v41ClaimDropsByKey.get(key) ?? { count: 0, waves: 0, includesFinalWave: false };
-      if (_v41ClaimDropsByKey.size > 64) _v41ClaimDropsByKey.clear();
-      _v41ClaimDropsByKey.set(key, {
-        count: prev.count + rareGain,
-        waves: prev.waves + waves,
-        includesFinalWave: prev.includesFinalWave || Boolean(plan.done >= plan.batches || plan.pace?.boss),
-      });
-    }
-  }
+  const prior = before.priorPlan;
+  const priorWaves = prior && prior.firstClaimId === plan?.firstClaimId ? prior.waves ?? 0 : 0;
+  const waves = params.settledWavesHint ?? (snap ? receipt.settledBatches : Math.max(0, (plan?.waves ?? 0) - priorWaves));
 
   const afterLvl = Math.max(1, Number(sl?.level ?? sess?.build.level ?? before.level));
   const afterGold = Math.max(0, Number(sess?.wallet.gold ?? before.gold));

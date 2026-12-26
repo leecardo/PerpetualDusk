@@ -23,6 +23,7 @@ import {
   type W11PathfindingDiagnosisV47,
   type WaypointCatalogEntryV42,
 } from '../../core-sim';
+import { liveOfflineFingerprintV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 const DOT_BADGE_CLASSES_V46: Readonly<Record<'emerald' | 'rose' | 'orange' | 'sky', string>> = Object.freeze({
@@ -274,6 +275,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
     hostUnlockedDifficulties: Array.isArray(sl?.unlockedDifficulties) ? sl.unlockedDifficulties : undefined,
     hostUnlockedActsByDiff: resolvedActsByDiff,
     hostWaypointOfflineQualByKey: sl?.waypointOfflineQualByKey,
+    hostBuildFingerprint: q11.errorCode === 'INSUFFICIENT_WALLET' && sl?.waypointOfflineQualByKey ? liveOfflineFingerprintV42(sess) : undefined,
     hostHellTormentTier: Number(sl?.hellTormentTier ?? 0),
   });
 

@@ -200,7 +200,7 @@ function syncInventoryMobileViewDomV44(): void {
 
 export function exportV41InventoryUiSnapshotV44(): V41InventoryContextSnapshotV44 {
   const bagEl = typeof document !== 'undefined' ? document.getElementById('inventoryItemsGrid') : null;
-  const inspEl = typeof document !== 'undefined' ? document.getElementById('itemInspectorBox') : null;
+  const inspEl = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('#itemInspectorBox .pd-insp-scroll-body') : null;
   return {
     actor: uiState.actor,
     rightPane: uiState.rightPane,
@@ -266,7 +266,7 @@ export function restoreV41InventoryUiSnapshotV44(snap: V41InventoryContextSnapsh
   if (typeof document !== 'undefined') {
     const bagEl = document.getElementById('inventoryItemsGrid');
     if (bagEl) bagEl.scrollTop = snap.bagGridScrollTop;
-    const inspEl = document.getElementById('itemInspectorBox');
+    const inspEl = document.querySelector<HTMLElement>('#itemInspectorBox .pd-insp-scroll-body');
     if (inspEl) inspEl.scrollTop = snap.inspectorScrollTop;
   }
 }

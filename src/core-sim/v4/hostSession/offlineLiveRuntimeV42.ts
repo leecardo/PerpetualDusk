@@ -74,6 +74,9 @@ function waveInputV42(slot: any, curr: any) {
   return buildOnlineWaveInputFromCombatV42({ sl: slot, curr, combat: Game.combat,
     zoneLevel: zoneLvl, dropLevel: dropLvl, isTz, playersCount: Game.playersCount || 1, rollByte: 0 });
 }
+export function liveOfflineFingerprintV42(env: Parameters<typeof toEnvelopeDraftV41>[0]) {
+  return offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(env, env.rev), payloadSha256: '' }, liveMercenaryIdentityV42());
+}
 export function readLiveOfflineEligibilityV42() {
   const env = getAlignedV41SessionV4()?.getSession();
   if (!env || !cr?.hasActiveCharacter?.()) return null;
@@ -82,7 +85,7 @@ export function readLiveOfflineEligibilityV42() {
   const node = slot.dagNodes?.find((n: any) => n.nodeId === slot.currentNodeId) ?? slot.dagNodes?.[0];
   const input = waveInputV42(slot, slot.battleTrackMode === 'waypoint' ? null : node);
   const q = input.sourceKind === 'waypoint' ? getOfflineQualificationV42(slot, input,
-    offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(env, env.rev), payloadSha256: '' }, liveMercenaryIdentityV42())) : null;
+    liveOfflineFingerprintV42(env)) : null;
   const unlocked = input.sourceKind === 'waypoint' ? q?.status === 'unlocked' && q.effectiveSamples?.length === 5
     : hasMatchingExpeditionSampleV42(slot, input);
   return { input, q, unlocked };
@@ -94,7 +97,7 @@ function currentInputV42() {
     const env = getRegisteredV41SessionForHostV4()?.getSession();
     if (env) {
       const q = getOfflineQualificationV42(JSON.parse(JSON.stringify(slot)), input,
-        offlineBuildFingerprintV42({ ...toEnvelopeDraftV41(env, env.rev), payloadSha256: '' }, liveMercenaryIdentityV42()));
+        liveOfflineFingerprintV42(env));
       const next = q?.effectiveSamples?.find(s => s.input.waveNumber === slot.waypointWaveNumber);
       if (next) return { ...next.input, heroLevel: input.heroLevel, cycleIndex: slot.waypointCycleIndex, rollByte: 0 };
     }

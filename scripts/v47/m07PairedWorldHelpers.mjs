@@ -50,10 +50,19 @@ export function verifyFreshStageDUiAndFlowMetrics(rootDir) {
     const stepDrop = 1 - row.newComparableTotal / oldComp;
     assert.ok(stepDrop >= 0.30, `${m01Vp.viewport} live step reduction ${(stepDrop * 100).toFixed(2)}% < 30%`);
     assert.equal(row.f6EscSteps, 2, `${m01Vp.viewport} F6 Esc steps must be 2`);
+    assert.deepEqual(row.origins, { character: true, inventory: true, altar: true }, `${m01Vp.viewport} incomplete F6 origins`);
   }
   return { card, flow };
 }
 
+function probeFeedback(sb, stageOff) {
+  let ingested = 0;
+  const feedback = sb.v47Feedback;
+  const ingest = feedback.ingestWorldStep.bind(feedback);
+  feedback.ingestWorldStep = (...args) => { ingested++; return ingest(...args); };
+  if (stageOff) sb.notifyTick = () => {};
+  return () => ingested;
+}
 export async function runOneIndependentReplayVariant(webUrl, readyExpr, seedBundleCode, variant, onAfterReplay) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), `pd-v47-m07-${variant.id}-`));
   let browser = null;
@@ -81,6 +90,7 @@ export async function runOneIndependentReplayVariant(webUrl, readyExpr, seedBund
       if (variant.stageOff) document.querySelector('[data-tab="character"]')?.click();
       else document.querySelector('[data-tab="battle"]')?.click();
 
+      const readIngested = (${probeFeedback.toString()})(sb, variant.stageOff);
       const cr = window.ChronicleRuntime;
       const sl = cr.getActiveSlot();
       cr.v4Session.syncFromShellSlot(sl);
@@ -114,6 +124,7 @@ export async function runOneIndependentReplayVariant(webUrl, readyExpr, seedBund
       const fbAfter = sb.v47Feedback.lastTelemetry.fallbackDrawsCount;
       return {
         id: variant.id,
+        ingested: readIngested(),
         digest: {
           combatTick: window.Game.combat.tick,
           worldFrame: liveW.frame,
@@ -151,15 +162,20 @@ export async function verifyMultiWaveDrainInTab(tab) {
     for (const e of window.Game.combat.enemies) e.hp = 1;
     for (const we of liveW.enemies) we.life = 1;
     let peakPops = 0;
-    for (let i = 0; i < 45; i++) {
+    let nextIds = [];
+    for (let i = 0; i < 300; i++) {
       window.stepSingleTick();
-      sb.paintBattleCanvasNow?.(0.5);
+      window.Game.paused = true;
+      await window.waitForV41SettlementDrainV4();
+      sb.paintBattleCanvasNow(0.5);
       peakPops = Math.max(peakPops, sb.pops.length);
+      const now = window.ChronicleRuntime.v4Session.getLiveWorld();
+      nextIds = now.enemies.filter(e => e.life > 0).map(e => String(e.id));
+      if (nextIds.length && nextIds.every(id => !wave1Ids.includes(id))) break;
+      window.Game.paused = false;
     }
     window.Game.paused = true;
-    await window.waitForV41SettlementDrainV4?.();
-    const staleRings = wave1Ids.filter((id) => sb.v47Feedback.catalysisRingsByTarget.has(id)).length;
-    const staleMiasma = wave1Ids.filter((id) => sb.v47Feedback.miasmaByTarget?.has?.(id)).length;
-    return { wave1Count: wave1Ids.length, staleRings, staleMiasma, peakPops };
+    const staleRings = wave1Ids.filter(id => sb.v47Feedback.catalysisRingsByTarget.has(id)).length;
+    return { wave1Ids, nextIds, staleRings, staleMiasma: sb.v47Feedback.lastTelemetry.activeMistTargets, peakPops };
   })()`);
 }

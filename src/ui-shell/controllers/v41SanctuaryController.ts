@@ -46,7 +46,7 @@ import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { renderAllUi as renderAll, showToast } from './hudAndViewsController';
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
 import { bindV41MainGrailEvents, renderV41MainGrailSanctuary } from './v41MainGrailController';
-import { bindV44BattleTelemetryAndDefeatEvents, renderBattleTelemetryAndDefeatUiV44 } from './v44BattleTelemetryAndDefeatUi';
+import { bindV44BattleTelemetryAndDefeatEvents } from './v44BattleTelemetryAndDefeatUi';
 import { bindV44GrailAndCodexLoopEvents } from './v44GrailAndCodexLoopUi';
 import {
   bindV41MainInventoryEvents,
@@ -868,34 +868,30 @@ export function deleteSingleHeroEverywhereV41(
   targetHostSlotId: string,
   targetRosterIndex?: number,
 ): Promise<boolean> {
-  const op = _pendingDeleteOrWipePromiseV41.then(
-    () => runDeleteSingleHeroEverywhereV41(targetHostSlotId, targetRosterIndex),
-    () => runDeleteSingleHeroEverywhereV41(targetHostSlotId, targetRosterIndex),
-  );
+  const slots = ChronicleRuntime.slots;
+  const target = targetRosterIndex === undefined
+    ? slots?.find((s: any) => s?.slotId === targetHostSlotId)
+    : slots?.[targetRosterIndex];
+  if (!target || target.isStandbyPreview || target.slotId !== targetHostSlotId) return Promise.resolve(false);
+  // A queued deletion must never follow a shifted index or a reused slot ID.
+  const run = () => runDeleteSingleHeroEverywhereV41(targetHostSlotId, target);
+  const op = _pendingDeleteOrWipePromiseV41.then(run, run);
   _pendingDeleteOrWipePromiseV41 = op;
   return op;
 }
 
 async function runDeleteSingleHeroEverywhereV41(
   targetHostSlotId: string,
-  targetRosterIndex?: number,
+  target: (typeof ChronicleRuntime.slots)[number],
 ): Promise<boolean> {
-  if ((!targetHostSlotId && typeof targetRosterIndex !== 'number') || typeof ChronicleRuntime === 'undefined' || !Array.isArray(ChronicleRuntime.slots)) {
-    return false;
-  }
   const adapter = getGlobalV41Storage();
   if (hasDuplicateHostSlotsV43(ChronicleRuntime.slots)) {
     await healDuplicateRosterAndEnvelopesV43(adapter);
   }
-  let targetIdx = -1;
-  if (typeof targetRosterIndex === 'number' && targetRosterIndex >= 0 && targetRosterIndex < ChronicleRuntime.slots.length) {
-    targetIdx = targetRosterIndex;
-  } else {
-    targetIdx = ChronicleRuntime.slots.findIndex((s: any) => s && s.slotId === targetHostSlotId);
-  }
-  if (targetIdx < 0 || !ChronicleRuntime.slots[targetIdx]) return false;
-  const slotObj = ChronicleRuntime.slots[targetIdx];
-  const actualHostSlotId = String(slotObj.slotId || targetHostSlotId);
+  const targetIdx = ChronicleRuntime.slots.indexOf(target);
+  if (targetIdx < 0 || target.slotId !== targetHostSlotId) return false;
+  const slotObj = target;
+  const actualHostSlotId = targetHostSlotId;
 
   _uninterruptibleMutationDepth += 1;
   try {

@@ -188,7 +188,8 @@ export function evaluateW11MaterialPathfindingV47(params: {
   readonly quote: W11DirectForgeQuoteV46;
   readonly hostUnlockedDifficulties?: readonly string[];
   readonly hostUnlockedActsByDiff?: Readonly<Record<string, readonly number[]>>;
-  readonly hostWaypointOfflineQualByKey?: Readonly<Record<string, { readonly status?: string; readonly effectiveSamples?: readonly unknown[] }>>;
+  readonly hostWaypointOfflineQualByKey?: Readonly<Record<string, { readonly fingerprint?: string; readonly status?: string; readonly effectiveSamples?: readonly unknown[] }>>;
+  readonly hostBuildFingerprint?: string;
   readonly hostHellTormentTier?: number;
 }): W11PathfindingDiagnosisV47 {
   const { session, item, pool, affixId, quote } = params;
@@ -250,7 +251,7 @@ export function evaluateW11MaterialPathfindingV47(params: {
   const qualMap = params.hostWaypointOfflineQualByKey ?? {};
   const isWpOfflineQualified = (wpId: string, diff: 'nightmare' | 'hell'): boolean => {
     const q = qualMap[`${wpId}:${diff}:wt${diff === 'hell' ? wt : 0}`];
-    return Boolean(q && q.status === 'unlocked' && Array.isArray(q.effectiveSamples) && q.effectiveSamples.length === 5);
+    return Boolean(q && params.hostBuildFingerprint && q.fingerprint === params.hostBuildFingerprint && q.status === 'unlocked' && Array.isArray(q.effectiveSamples) && q.effectiveSamples.length === 5);
   };
   const deficits: W11MaterialDeficitDetailV47[] = diag.deficits.map((d) => {
     const meta = buildSourcesForMaterialKeyV47({ key: d.key, unlockedDiffs: unlockedSet, unlockedActsByDiff: actsMap, isWpOfflineQualified });

@@ -143,6 +143,8 @@ async function runSixIndependentPairedReplays(webUrl, seedBundleCode) {
         await savePng(tab, '06_stage_fc8_lowfx_and_ember_1280x800.png');
       }
     });
+    if (v.stageOff) assert.deepEqual([r.ingested, r.peakRings, r.peakPops], [0, 0, 0]);
+    else assert.ok(r.ingested > 0, 'Stage feedback probe must observe ticks');
     assert.ok(r.peakPops <= 18, `${v.id} peakPops ${r.peakPops} exceeded cap 18`);
     assert.ok(r.peakRings <= Math.max(1, r.enemyCount), `${v.id} catalysis rings exceeded 1 per target`);
     runs.push(r);
@@ -155,6 +157,8 @@ async function runSixIndependentPairedReplays(webUrl, seedBundleCode) {
   const missRun = runs.find((r) => r.id === 'speed1_fc8_missing_sprite');
   assert.ok(missRun.fallbackDrawsDelta > 0, 'Missing-sprite paired run must execute procedural canvas fallback');
   assert.ok(emberHd >= 1 && emberFc >= 1, `1.0s ember warning must render in HD2D (${emberHd}) & FC8 Low-FX (${emberFc})`);
+  assert.ok(multiWaveDrain.wave1Ids.length && multiWaveDrain.nextIds.length &&
+    multiWaveDrain.nextIds.every(id => !multiWaveDrain.wave1Ids.includes(id)), `No new wave: ${JSON.stringify(multiWaveDrain)}`);
   assert.ok(multiWaveDrain && multiWaveDrain.staleRings === 0 && multiWaveDrain.staleMiasma === 0 && multiWaveDrain.peakPops <= 18,
     `Multi-wave drain retained stale target overlays: ${JSON.stringify(multiWaveDrain)}`);
 
