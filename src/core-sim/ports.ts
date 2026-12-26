@@ -51,7 +51,7 @@ const headlessStageState: any = {
     this.lootBeams.push({ ...info, ttl: 95 });
   },
   pushEnemyProjectileFx(_enemy: any, _targetWho: string, _style: string, _color: string) {},
-  notifyTick() {},
+  notifyTick(_stepped?: unknown) {},
   playNarrativeScroll(_title: string, _line: string) {},
   triggerShockwave(_sx: number, _sy: number, _w: number, _h: number, _str?: number) {},
   triggerImpactShake(_frames?: number, _amp?: number) {},

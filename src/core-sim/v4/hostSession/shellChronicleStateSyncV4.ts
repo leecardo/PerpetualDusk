@@ -1,3 +1,4 @@
+import { restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
 /**
  * PerpetualDusk V4 · Pure Zero-DOM Chronicle Live Game Hydrator, Capture & Roster Mutation Engine
  * Bridges active slot / realm / item ledger snapshots to and from the live Game state.
@@ -203,9 +204,11 @@ export function loadActiveSlotIntoLiveStateV4(
     sl.gambits = buildDefaultGambitsForMastery(sl.primaryMastery, sl.realm === 'hardcore', 'balanced');
   }
   Game.gambits = sl.gambits;
+  Stage7Runtime.activeSpecialEncounter = null;
   Stage7Runtime.initStage7();
   hydrateRealmAndLedgerIntoGameV4(sl, realmObj, itemsLedger);
   onSyncDagAndV4();
+  restoreLiveRealmV42();
   const st = getHeroAggregatedStats();
   const mSt = getMercAggregatedStats();
   Game.combat.hero.maxHp = st.maxHp;

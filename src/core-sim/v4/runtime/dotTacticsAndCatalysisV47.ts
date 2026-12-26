@@ -312,12 +312,14 @@ export function execute2BLCatalysisOnPrimaryHitV47(
     .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
     .slice(0, cfg.splashMaxNeighbors);
 
+  const splashTargets: { readonly targetId: string; readonly amount: number }[] = [];
   if (nbs.length > 0) {
     const perNbShared = (catShared.preMitCatalysisDamage * cfg.splashTotalShareRatio) / nbs.length;
     for (const nb of nbs) {
       const nbVuln = (nb.plagueVulnEndFrame ?? 0) > world.frame ? (nb.plagueVulnPct ?? 0) : 0;
       const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, perNbShared * (1 + nbVuln), 'poison', world.hero.sourcePenetration, true);
       nb.life = Math.max(0, nb.life - nbDmg);
+      if (nbDmg > 0) splashTargets.push({ targetId: nb.id, amount: nbDmg });
     }
   }
 
@@ -330,6 +332,8 @@ export function execute2BLCatalysisOnPrimaryHitV47(
     actorId: 'hero',
     targetId: target.id,
     detail: '2b_plague_catalysis',
+    amount: effPrimary,
+    ...(splashTargets.length > 0 ? { splashTargets } : {}),
   });
 }
 
@@ -349,6 +353,7 @@ export function execute4BBleedRendOnPrimaryHitV47(
   const detMult = pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult;
   const nextAils: AilmentInstanceV4[] = [];
   let rendedCount = 0;
+  let rendDealtSum = 0;
 
   for (const ail of target.ailments) {
     if (is4BRendableBleedAilmentV47(ail) && ail.remainingFrames >= V47_4B_MIN_REND_REMAINING_FRAMES) {
@@ -358,7 +363,7 @@ export function execute4BBleedRendOnPrimaryHitV47(
         consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03,
       });
       if (rend.directConsumptionDamage > 0) {
-        applySecondaryDamageV4(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration);
+        rendDealtSum += applySecondaryDamageV4(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration);
         rendedCount += 1;
       }
       if (rend.nextInstance) nextAils.push(rend.nextInstance);
@@ -378,6 +383,7 @@ export function execute4BBleedRendOnPrimaryHitV47(
       actorId: 'hero',
       targetId: target.id,
       detail: '4b_bleed_rend',
+      amount: rendDealtSum,
     });
   }
   return rendedCount;
@@ -411,7 +417,7 @@ export function execute4B2BSepticCatalysisHitV47(
     skillCatalysisMultK: Math.max(0.5, kScale) * pools.pqCrossSynergyMult.Q,
   });
   if (cat.preMitCatalysisDamage > 0) {
-    applySecondaryDamageV4(w, target, cat.preMitCatalysisDamage, 'poison', w.hero.sourcePenetration);
+    const sepDealt = applySecondaryDamageV4(w, target, cat.preMitCatalysisDamage, 'poison', w.hero.sourcePenetration);
     events.push({
       frame: w.frame,
       eventSeq: w.nextEventSeq++,
@@ -421,6 +427,7 @@ export function execute4B2BSepticCatalysisHitV47(
       actorId: 'hero',
       targetId: target.id,
       detail: 'keystone_4b_2b_septic_catalysis_hit',
+      amount: sepDealt,
     });
   }
 }

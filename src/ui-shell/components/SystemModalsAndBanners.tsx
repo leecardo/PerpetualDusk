@@ -273,6 +273,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           </select>
         </div>
       </div>
+      <div id="newSlotMasteryPlaystyleBox" className="p-2 rounded bg-[#15120E] border border-amber-700/50 text-[11px] leading-snug"></div>
       <p className="text-[11px] text-[#b5a388] leading-relaxed">
         新角色从 Lv.1 罗格营地启程，自动匹配对应推荐副专精；如需细致挑选 21 项专精与跨职双修搭配，可前往篝火选人大厅自定义创建。
       </p>
@@ -344,6 +345,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
           <button id="btnOpenWipeAllFromArchive" type="button" className="hidden" aria-hidden="true">清空</button>
         </div>
       </div>
+      <div id="archiveBoundaryBannerV47"></div>
       <div id="archiveSlotsTable" className="space-y-1.5"></div>
     </div>
     <div className="space-y-1.5 text-xs border-t border-stone-800 pt-2.5">

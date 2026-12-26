@@ -1,3 +1,4 @@
+import { renderLiveEnemyDotStatusHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncBattleThreatHudStripDomV46 } from './v46ThreatAndAltarUi';
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
@@ -727,6 +728,7 @@ export function renderBattleDynamic() {
         </div>
         ${(typeof MonsterEcologyRuntime !== 'undefined') ? MonsterEcologyRuntime.renderEnemyTacticalMetaHtml(e) : ''}
         ${(typeof Stage7Runtime !== 'undefined') ? Stage7Runtime.renderEnemyAffixRowHtml(e) : ''}
+        ${e.hp > 0 ? renderLiveEnemyDotStatusHtmlV47(ChronicleRuntime?.v4Session?.getLiveWorld?.(), String(e.id ?? e.uid ?? '')) : ''}
         <div class="flex items-center gap-2 text-[11px] mono-num">
           <div class="flex-1 h-2.5 rounded bg-stone-950 overflow-hidden">
             <div class="h-full ${e.isBoss ? 'bg-gradient-to-r from-red-800 to-amber-600' : 'bg-red-700'}" style="width:${hpPct}%"></div>

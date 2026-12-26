@@ -11,6 +11,11 @@ import {
   DEPLOY_SPEED_BREAKPOINTS_V4,
   SUMMON_SPEED_BREAKPOINTS_V4,
 } from '../../core-sim/v4/foundation/breakpoints';
+import { V47_TRIAL_CANDIDATES } from '../../core-sim/v4/math/dotAndPersistentContractsV47';
+import {
+  V47_2BL_CATALYSIS_TAU_SEC,
+  V47_4B2B_SEPTIC_CATALYSIS_TAU_SEC,
+} from '../../core-sim/v4/runtime/dotTacticsAndCatalysisV47';
 import type { InheritanceOptionSpecV4, MasteryIdV4, SecondaryMasteryDefinitionV4 } from '../../core-sim/v4/contracts';
 import { escHtmlV41 as esc } from './v41ItemFormatterZh';
 import { V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
@@ -53,9 +58,9 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
   '2B': {
     masteryId: '2B',
     attrZh: '精力（法术增伤）',
-    carrierZh: '法术底伤 + 独立剧毒/尸爆底值',
-    speedZh: '施法速度',
-    noteZh: '直伤、每秒剧毒与尸爆均吃精力法术增伤与凋零乘区；副修碎星投枪可走毒转物理弹片。',
+    carrierZh: '法术底伤 + 独立瘟毒/尸爆底值',
+    speedZh: '施法速度（提高施毒与催化频率，不加快毒素跳伤）',
+    noteZh: `左系单怪最多维持 ${V47_TRIAL_CANDIDATES.plague2BL.maxPrimaryStacksPerEnemy} 层瘟毒，主攻毒雾每次按最多 ${V47_TRIAL_CANDIDATES.plague2BL.maxCatalysisReadStacks} 层、${V47_2BL_CATALYSIS_TAU_SEC.toFixed(1)} 秒等效窗口非消耗催化毒伤（不缩短持续时间）；右系直接引爆遗骸清场，无需先铺毒层。`,
   },
   '2C': {
     masteryId: '2C',
@@ -89,8 +94,8 @@ export const MASTERY_COMBAT_QUICK_REF_V43: Readonly<Record<MasteryIdV4, MasteryC
     masteryId: '4B',
     attrZh: '力量（近战增伤）+ 体力（燃血池）',
     carrierZh: '主手武器底伤 + 流血底值',
-    speedZh: '攻击速度（主手本地 + 全局）',
-    noteZh: '主攻预判命中帧有效流血与付血后安全线，实付当前生命8%换取最高+65%独立乘区并撕裂兑现60%剩余流血，力量与高生命上限并重。',
+    speedZh: '攻击速度（提高渴血猛攻与舍身裂斩频率，不加快流血跳伤）',
+    noteZh: `单目标流血上限 ${V47_TRIAL_CANDIDATES.boilingBlood4B.maxPrimaryBleedStacks} 层；预测命中时仍有至少 ${(V47_TRIAL_CANDIDATES.boilingBlood4B.minPredictedBleedRemainingFrames / 25).toFixed(1)} 秒流血且付血（当前生命 8%，至少 10 点）后严格高于安全线才出手兑现 60% 剩余流血；副修瘟疫遗骸时同步催化最多 ${V47_TRIAL_CANDIDATES.boilingBlood4B.maxSepticPoisonStacks} 层败血毒（${V47_4B2B_SEPTIC_CATALYSIS_TAU_SEC.toFixed(2)} 秒窗口）。`,
   },
   '4C': {
     masteryId: '4C',

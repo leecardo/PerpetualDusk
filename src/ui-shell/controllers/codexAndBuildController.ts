@@ -1,3 +1,4 @@
+import { renderCampfireStep1MasteriesSummaryHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
 import { offlineRuntimeBlockedV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 import { hasPendingV41SettlementsV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
@@ -1360,6 +1361,10 @@ ${v3PriProf.twoLineStory[1]}`
           }">${on ? '★ ' : ''}${dView.name}</button>`;
         })
         .join('');
+    }
+    const st1PlaystyleCard = document.getElementById('campfireStep1MasteryPlaystyleCard');
+    if (st1PlaystyleCard) {
+      st1PlaystyleCard.innerHTML = renderCampfireStep1MasteriesSummaryHtmlV47(this.campfirePri, this.campfireRoute);
     }
     const activeRouteView = priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A;
     const quickStartBtn = document.getElementById('btnCampfireQuickStartLv1');

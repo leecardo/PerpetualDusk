@@ -316,7 +316,7 @@ export class V4LiveRuntimeSession {
         },
       ];
     }
-    const effects: IndependentEffectsV4 | undefined = waveOwner === 'shell' ? { hits: [] } : undefined;
+    const effects: IndependentEffectsV4 | undefined = waveOwner === 'shell' ? { hits: [], dotTicksV47: [] } : undefined;
     const res = stepFrameV4(this.liveWorld, { emitStageProjection: emitStage, shellEffects: effects, choose });
     this.lastStage = res.stage;
     this.lastTelemetry = res.telemetry;

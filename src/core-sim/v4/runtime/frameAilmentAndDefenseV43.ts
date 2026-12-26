@@ -32,6 +32,7 @@ import {
   resolveEnemyHexSummaryV46,
 } from '../masteries/triMasteryStatusHelpersV46.js';
 import { stepAilmentFiveFramesV4, type AilmentInstanceV4 } from '../math/ailments.js';
+import { classifyAilmentOriginV47 } from '../math/dotAndPersistentContractsV47.js';
 import { resolveAbsorptionAndLifeChainV4, resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import {
   evaluateSkillPoolsV4,
@@ -49,6 +50,12 @@ export interface IndependentEffectsV4 {
     source: 'action' | 'instant' | 'dot' | 'secondary' | 'pulse' | 'companion' | 'projectile' | 'trigger';
     baseKind?: BaseKindV4;
     kernelSustainApplied?: boolean;
+    damage: number;
+  }[];
+  dotTicksV47?: {
+    targetId: string;
+    sourceCategory: string;
+    element: ElementV4;
     damage: number;
   }[];
 }
@@ -373,6 +380,7 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
         const magMult = 1 + (gear?.ailmentMagnitudePct ?? 0) / 100 + perCurseMag;
         const septicMult = (enemy.septicDualAilmentEndFrame ?? 0) > w.frame ? 1.22 : 1;
         const gearDualMult = (enemy.gearDualDotAmpEndFrame ?? 0) > w.frame ? 1.18 : 1;
+        const lifeBeforeTick = enemy.life;
         applySecondaryDamageV4(
           w,
           enemy,
@@ -380,6 +388,15 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
           current.element,
           w.hero.sourcePenetration,
         );
+        const tickDmg = lifeBeforeTick - enemy.life;
+        if (tickDmg > 0) {
+          effects?.dotTicksV47?.push({
+            targetId: enemy.id,
+            sourceCategory: classifyAilmentOriginV47(current),
+            element: current.element,
+            damage: tickDmg,
+          });
+        }
         current = step.nextInstance;
         progress -= 5;
       }

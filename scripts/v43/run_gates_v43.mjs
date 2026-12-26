@@ -102,6 +102,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v47/verify_v47_m03_browser_f1_and_cards.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m04_browser_txt_and_codex.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m05_browser_f2_f6_loops.mjs', args: [] },
+  { script: 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs', args: [] },
 ];
 
 const SHARD_TEST_MAP = Object.freeze({

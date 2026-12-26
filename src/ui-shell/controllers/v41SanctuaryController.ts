@@ -1,3 +1,5 @@
+import { RealStageBridge } from '../../render-stage/stageBridge';
+import { restoreLiveRealmV42 } from '../../core-sim/v4/hostSession/realmLiveRuntimeV42';
 /**
  * PerpetualDusk V4.1 · Single-Source Sanctuary Session, Multi-Slot Roster, Shared-Domain Vault, Delete Hero & Pure Archive Manager
  * Guarantees:
@@ -258,6 +260,8 @@ function setGlobalV41Session(next: V41LiveSession): void {
     g.PerpetualDuskV41.session = next;
   }
   registerActiveV41SessionForHostV4(next);
+  RealStageBridge.resetStageFeedbackOnBoundaryV47?.('hero_switch');
+  restoreLiveRealmV42();
 }
 
 function makeGatewayForAdapter(adapter: IV41StorageAdapter) {
@@ -524,7 +528,7 @@ export async function syncV41SessionFromHostHero(
       heroName,
       build,
       seed: generateFreshHeroSeedV41(),
-      createdLogicalMs: Date.now(),
+      createdLogicalMs: nextLogicalClockMsV4(Date.now()),
     });
     let fresh = shared
       ? {
@@ -638,7 +642,7 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
       heroName: String(sl.heroName || '先驱'),
       build: buildFreshSpecForHostMastery(String(sl.primaryMastery || 'zealot_penitent'), String(sl.charBuild?.doctrine || 'A')),
       seed: generateFreshHeroSeedV41(),
-      createdLogicalMs: Date.now(),
+      createdLogicalMs: nextLogicalClockMsV4(Date.now()),
     });
     let targetRev = 0;
 
@@ -799,7 +803,7 @@ export async function healDuplicateRosterAndEnvelopesV43(
         heroName: String(sl.heroName || '先驱'),
         build,
         seed: generateFreshHeroSeedV41(),
-        createdLogicalMs: Date.now(),
+        createdLogicalMs: nextLogicalClockMsV4(Date.now()),
       });
       const isFallenHc = domain === 'expert' && Boolean(sl.isFallenHardcore);
       const seeded = {
@@ -1379,7 +1383,7 @@ async function restoreActiveV41Once(
     heroName: String(activeHostSlot?.heroName || '先驱'),
     build: buildFreshSpecForHostMastery(String(activeHostSlot?.primaryMastery || 'zealot_penitent'), String(activeHostSlot?.charBuild?.doctrine || 'A')),
     seed: generateFreshHeroSeedV41(),
-    createdLogicalMs: Date.now(),
+    createdLogicalMs: nextLogicalClockMsV4(Date.now()),
   });
   const live = createBoundV41LiveSession({ initialSession: fresh, adapter });
   return {
@@ -1515,7 +1519,7 @@ export function bindV41SanctuaryUiEvents(): void {
       heroName,
       build,
       seed: generateFreshHeroSeedV41(),
-      createdLogicalMs: Date.now(),
+      createdLogicalMs: nextLogicalClockMsV4(Date.now()),
     });
     const fresh = shared
       ? {
@@ -1568,6 +1572,16 @@ export function bindV41SanctuaryUiEvents(): void {
       document.getElementById('campfireHallModal')?.classList.add('hidden');
     }
     projectV41LoadoutToHostGameV4(nextLive);
+    if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
+      const activeSl = ChronicleRuntime.getActiveSlot?.();
+      if (activeSl && !activeSl.isFallenHardcore) {
+        activeSl._manualCampHold = false;
+        Game.paused = false;
+        ChronicleRuntime.v4Session?.refreshShellBuild?.(activeSl);
+      }
+      restoreLiveRealmV42();
+      renderAll();
+    }
     refreshAllV41Dom();
   });
 

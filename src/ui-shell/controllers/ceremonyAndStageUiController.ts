@@ -1,3 +1,8 @@
+import {
+  renderArchiveBoundaryAndFiveStatesHtmlV47,
+  renderOfflineFourReasonSplitHtmlV47,
+  syncNewSlotModalMasteryPlaystyleDomV47,
+} from './v47AllPagesAndStageUi';
 import { closeGrailHuntConfirmModalV44, hasPendingCodexContextReturnV44, restoreCodexOriginContextV44 } from './v44GrailAndCodexLoopUi';
 import { closeHarvestTriageModalV44 } from './v44InventoryDecisionUi';
 import { renderBattleTelemetryAndDefeatUiV44, setBattleAdjustExpeditionDrawerOpenV44 } from './v44BattleTelemetryAndDefeatUi';
@@ -873,6 +878,8 @@ export function attachStageAndChronicleUiExtensions(): void {
         : Object.keys(this.itemsLedger).length;
       line.textContent = `保存位置：${adapterLabel} · 当前域与先驱共 ${activeTotalItems} 件装备。清除浏览器数据前请先导出存档。`;
     }
+    const archBound = document.getElementById('archiveBoundaryBannerV47');
+    if (archBound) archBound.innerHTML = renderArchiveBoundaryAndFiveStatesHtmlV47();
     const tbl = document.getElementById('archiveSlotsTable');
     if (tbl) {
       tbl.innerHTML = this.slots.map((s, idx) => {
@@ -1040,6 +1047,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const openNewModal = () => {
       closeTopHeaderDrawers();
       this.renderKeystonePreviewInModal();
+      syncNewSlotModalMasteryPlaystyleDomV47();
       document.getElementById('newSlotModal').classList.remove('hidden');
     };
     document.getElementById('btnOpenNewSlotModal').addEventListener('click', openNewModal);
@@ -1571,6 +1579,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         <div data-v43-off-unclaimed="1" class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs mono-num">
           ${renderUnclaimedInner()}
         </div>
+        <div data-v43-off-4reasons="1">${renderOfflineFourReasonSplitHtmlV47()}</div>
         <div class="space-y-1.5">
           <div class="text-[11px] text-stone-400">🧪 沙盒无损推演（仅预估当前配装效率、收益期望与专家 HC 熔断回城阈值，不写入正式存档）：</div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1597,6 +1606,8 @@ export function attachStageAndChronicleUiExtensions(): void {
       });
       const uncEl = body.querySelector('[data-v43-off-unclaimed]') as HTMLElement | null;
       if (uncEl) uncEl.innerHTML = renderUnclaimedInner();
+      const rsnEl = body.querySelector('[data-v43-off-4reasons]') as HTMLElement | null;
+      if (rsnEl) rsnEl.innerHTML = renderOfflineFourReasonSplitHtmlV47();
       const repEl = body.querySelector('[data-v43-off-report]') as HTMLElement | null;
       if (repEl) repEl.innerHTML = this.lastReportHtml || fallbackReportHtml;
     }

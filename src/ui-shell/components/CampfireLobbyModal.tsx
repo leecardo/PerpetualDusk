@@ -271,6 +271,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
               </p>
               <div id="campfireStep1ClearedSecNotice" className="hidden text-[11px] text-[#FFD18A]"></div>
               <div id="campfireStep1RoutePills" className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"></div>
+              <div id="campfireStep1MasteryPlaystyleCard"></div>
               <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                 <button
                   id="btnCampfireQuickStartLv1"
