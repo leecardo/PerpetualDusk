@@ -14,6 +14,10 @@ import type {
 } from '../contracts/index.js';
 import { rollChanceV4 } from '../foundation/rng.js';
 import { commitActiveResourceSpendV4 } from '../math/resourceLedger.js';
+import {
+  recordWindowTriggerGateOutcomeV48,
+  type TriggerContributionWindowV48,
+} from './triggerContributionWindowV48.js';
 
 export const TRIGGER_ROOT_BUDGET_CAP_V4 = 4;
 export const TRIGGER_WINDOW_FRAMES_V4 = 25;
@@ -115,6 +119,7 @@ function evaluateGates1To8(
   trig: RegisteredTriggerV4,
   ev: TriggerEventCandidateV4,
   book: TriggerRuntimeBookkeepingV4,
+  contribWin?: TriggerContributionWindowV48,
 ): 'skip_silent' | 'rejected_logged' | 'pass_to_cost' {
   // Gate 1: Non-rootable passive/DoT sources never initiate chains; hero:* stops at depth 1 & whitelisted persistent pulses
   if (NON_ROOTABLE_ORIGINS.has(ev.originKind)) return 'skip_silent';
@@ -130,8 +135,10 @@ function evaluateGates1To8(
   if (isGearTrig && ev.carrierValidV48 === false) return 'skip_silent';
   if (trig.requiredTags && !trig.requiredTags.every((t) => ev.tags.includes(t))) return 'skip_silent';
 
+  const effId = trig.effectId ?? (trig.triggerId.split(':').at(-1) || 'generic_proc');
   const ctr = ensureCounter(book, trig.triggerId);
   ctr.theoreticalOpportunities += 1;
+  recordWindowTriggerGateOutcomeV48(contribWin, ev.frame, trig.triggerId, effId, 'opportunity');
 
   // Gate 3: Ancestor chain anti-reentrancy & valid target (explicit kill / self-benefit effects allow 0 living enemies)
   const selfBenefitOk =
@@ -142,11 +149,13 @@ function evaluateGates1To8(
     (trig.effectId === 'proc_frost_nova' ? (ev.targetAliveV48 !== false || ev.hasNeighborIn4m5V48 === true) : ev.targetAliveV48 !== false);
   if (ev.ancestorEffectIds.includes(trig.triggerId) || ((!ev.hasValidTarget || !gearHitTargetOk) && !selfBenefitOk)) {
     ctr.lossByReentrancyOrInvalidTarget += 1;
+    recordWindowTriggerGateOutcomeV48(contribWin, ev.frame, trig.triggerId, effId, 'loss_invalid_target');
     return 'rejected_logged';
   }
   // Gate 4: Depth ceiling
   if (ev.depth + 1 > trig.maxDepth) {
     ctr.lossByBudget += 1;
+    recordWindowTriggerGateOutcomeV48(contribWin, ev.frame, trig.triggerId, effId, 'loss_budget');
     return 'rejected_logged';
   }
   // Gate 5 & 6: Personal & Group Fixed ICD (zero FCR/IAS/CDR scaling)
@@ -154,6 +163,7 @@ function evaluateGates1To8(
   const gEnd = trig.groupIcdId ? (book.groupIcdEnd[trig.groupIcdId] ?? 0) : 0;
   if (ev.frame < pEnd || ev.frame < gEnd) {
     ctr.lossByCooldown += 1;
+    recordWindowTriggerGateOutcomeV48(contribWin, ev.frame, trig.triggerId, effId, 'loss_cooldown');
     return 'rejected_logged';
   }
   // Gate 7 & 8: Single-root budget (<=4) & 25F rolling window budget (<=12)
@@ -163,6 +173,7 @@ function evaluateGates1To8(
   book.ownerRollingFrames[trig.ownerId] = winArr;
   if (usedRoot >= TRIGGER_ROOT_BUDGET_CAP_V4 || winArr.length >= TRIGGER_WINDOW_BUDGET_CAP_V4) {
     ctr.lossByBudget += 1;
+    recordWindowTriggerGateOutcomeV48(contribWin, ev.frame, trig.triggerId, effId, 'loss_budget');
     return 'rejected_logged';
   }
   return 'pass_to_cost';
@@ -182,6 +193,7 @@ export function evaluateTriggerQueueStepV4(params: {
   readonly candidateEvent: TriggerEventCandidateV4;
   readonly triggers: readonly RegisteredTriggerV4[];
   readonly book: TriggerRuntimeBookkeepingV4;
+  readonly contribWindowV48?: TriggerContributionWindowV48;
   readonly currentMana: number;
   readonly usableMaxMana: number;
   readonly manaFloor?: number;
@@ -202,17 +214,20 @@ export function evaluateTriggerQueueStepV4(params: {
   const ev = params.candidateEvent;
 
   for (const trig of sorted) {
-    const g18 = evaluateGates1To8(trig, ev, params.book);
+    const g18 = evaluateGates1To8(trig, ev, params.book, params.contribWindowV48);
     if (g18 !== 'pass_to_cost') continue;
+    const effId = trig.effectId ?? (trig.triggerId.split(':').at(-1) || 'generic_proc');
     const ctr = ensureCounter(params.book, trig.triggerId);
 
     // Gate 9: Independent cost pre-check
     const cost = trig.independentManaCost * Math.max(0, 1 - (params.costReductionPct ?? 0) / 100);
     if (cost > 0 && mana - cost < (params.manaFloor ?? 0)) {
       ctr.lossByInsufficientCost += 1;
+      recordWindowTriggerGateOutcomeV48(params.contribWindowV48, ev.frame, trig.triggerId, effId, 'loss_cost');
       continue;
     }
     ctr.qualifiedCandidates += 1;
+    recordWindowTriggerGateOutcomeV48(params.contribWindowV48, ev.frame, trig.triggerId, effId, 'qualified');
 
     // Gate 10: Effectiveness-weighted proc roll on triggerAndProc stream (0.35 on hero:* persistent pulse)
     const isGearTrig = trig.triggerId.startsWith('hero:');
@@ -255,6 +270,7 @@ export function evaluateTriggerQueueStepV4(params: {
     params.book.rootExecCount[rootKey] = (params.book.rootExecCount[rootKey] ?? 0) + 1;
     params.book.ownerRollingFrames[trig.ownerId].push(ev.frame);
     ctr.actualExecuted += 1;
+    recordWindowTriggerGateOutcomeV48(params.contribWindowV48, ev.frame, trig.triggerId, effId, 'executed', paid);
 
     fired.push({
       trigger: trig,

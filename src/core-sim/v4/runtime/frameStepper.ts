@@ -1,8 +1,4 @@
-/**
- * PerpetualDusk V4.6 (`v4.6.0` · M03) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
- * Supports all 21 primary masteries, `holdForMana` low-mana Q conservation (`2C` / `5C`), `exp_2_2C` corpse-consume T shorten,
- * and 9 `replacesSlot: 'T'` dual-source cooldowns.
- */
+/** PerpetualDusk V4 · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, 25 FPS) */
 
 import {
   ELEMENT_INDEX_V4,
@@ -77,6 +73,7 @@ import { spawnOrMaintainPersistentObjectV4 } from './persistentObjects.js';
 import { computeTriggerCarrierBaseSumV48 } from './triggerEffectsV48.js';
 import { spawnProjectileBatchV4, stepProjectilesOneFrameV4 } from './projectiles.js';
 import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
+import { captureEnemyOpeningLifeV48, settleFrameAllyContribV48 } from './triggerContributionWindowV48.js';
 import { exportTriggerTelemetryV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
 import { spawnBattlefieldCorpseV4 } from './unitsAndCorpses.js';
 
@@ -364,6 +361,7 @@ export function stepFrameV4(
   const triggerQueue: TriggerEventCandidateV4[] = [];
 
   const effects = options.shellEffects;
+  const openLife = captureEnemyOpeningLifeV48(world.enemies);
   const openingLife = effects && new Map(world.enemies.map((e) => [e.id, e.life]));
   runPhase1And2ContinuousAndExpiry(world, events, effects);
   runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
@@ -402,6 +400,7 @@ export function stepFrameV4(
   }
 
   stepCompanionAttacksPhase8V44(world, options.shellEffects);
+  settleFrameAllyContribV48(world.triggerContribWindowV48, world.frame, openLife, world.enemies);
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);
 
   const usableMaxMana = Math.max(0, world.hero.maxMana - world.hero.reservedMana);

@@ -60,6 +60,7 @@ import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { V4_ELEMENTS } from '../contracts/elements.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../runtime/frameCombatResolution.js';
 import { settleEnemyDeathV4 } from '../runtime/frameStepper.js';
+import { recordWindowAllyDamageV48 } from '../runtime/triggerContributionWindowV48.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
@@ -459,7 +460,10 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
   const independentDamage = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
+  const hpPreHost = alive.reduce((s: number, e: any) => s + Math.max(0, e.hp || 0), 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
+  const extraHostDmg = Math.max(0, hpPreHost - alive.reduce((s: number, e: any) => s + Math.max(0, e.hp || 0), 0));
+  if (extraHostDmg > 0) recordWindowAllyDamageV48(w.triggerContribWindowV48, w.frame, extraHostDmg);
   const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, c.enemies.filter((e: any) => e && e.hp > 0), w);
   syncEnemyDamageAffixesAndDeathsV46(c, sl, w);
   Stage7Runtime.heroAmplifyTicks = c.heroAmplifyTicks ?? 0;

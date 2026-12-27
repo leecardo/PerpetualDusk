@@ -81,6 +81,7 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     if (remFrost > 0) w.hero.shield = Math.max(0, w.hero.shield - remFrost);
     w.hero.frostShieldAmountV48 = 0;
     w.hero.frostShieldEndFrameV48 = 0;
+    w.hero.frostShieldSourceTriggerIdV48 = undefined;
   }
   if (w.hero.shadowClonesV46 && w.frame >= w.hero.shadowClonesV46.endFrame) {
     w.hero.shadowClonesV46 = null;

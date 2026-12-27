@@ -10,6 +10,7 @@ import {
   Game,
   getThreePieceSetByIdV41,
   RARITY_LABELS_ZH_V41,
+  resolveSearchAliasTermsV47,
   type UnifiedEndgameCatalogEntryV41,
   type V41LiveSession,
 } from '../../core-sim';
@@ -24,6 +25,10 @@ import {
   rarityTextClassV41,
 } from './v41ItemFormatterZh';
 import { dropText, searchText } from './playerCatalog';
+import {
+  getCatalogEntryTriggerSearchTextV48,
+  renderCatalogEntryTriggerBoxHtmlV48,
+} from './v48TriggerInspectAndContribUi';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
 const DIFF_LABELS_ZH: Readonly<Record<string, string>> = {
@@ -67,6 +72,7 @@ function renderPinnedEntryDetailHtml(entry: UnifiedEndgameCatalogEntryV41, isFou
     <div class="space-y-1 text-xs">
       <div class="text-amber-200 font-semibold">装备效果</div>
       ${mechLines.length > 0 ? `<div class="text-sky-200">${mechLines.map(escHtmlV41).join(' · ')}</div>` : ''}
+      ${renderCatalogEntryTriggerBoxHtmlV48(entry)}
       <div class="text-[#c9b798]">适配专精：${escHtmlV41(masteriesZh)}</div>
       <div class="text-stone-300">获取途径：${escHtmlV41(dropText(entry.acquisitionSource))}</div>
       ${
@@ -240,8 +246,9 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
       const baseLbl = base?.label ?? '';
       const handLbl = formatBaseHandednessTagZhV43(base);
       const masLbl = e.targetMasteries.map((m) => V41_MASTERY_LABELS_ZH[m] ?? m).join(' ');
-      const hay = searchText(`${e.label} ${baseLbl} ${handLbl} ${masLbl} ${e.mechanismLabel} ${formatPayloadLinesZhV41(e.mechanismPayload).join(' ')} ${dropText(e.acquisitionSource)}`);
-      if (!hay.includes(searchText(kw))) return false;
+      const hay = searchText(`${e.label} ${baseLbl} ${handLbl} ${masLbl} ${e.mechanismLabel} ${formatPayloadLinesZhV41(e.mechanismPayload).join(' ')} ${getCatalogEntryTriggerSearchTextV48(e)} ${dropText(e.acquisitionSource)}`);
+      const qTerms = resolveSearchAliasTermsV47(kw).map(searchText).filter(Boolean);
+      if (qTerms.length > 0 && !qTerms.some((t) => hay.includes(t))) return false;
     }
     return true;
   });

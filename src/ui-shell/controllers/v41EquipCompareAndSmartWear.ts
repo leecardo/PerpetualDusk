@@ -33,6 +33,7 @@ import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../c
 import { showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
 import { renderHonestL3ComparisonSectionHtmlV44 } from './v44InventoryDecisionUi';
+import { renderComparisonTriggerDeltaHtmlV48 } from './v48TriggerInspectAndContribUi';
 
 const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBaseCategoryV41[]>> = {
   '1A': ['wand', 'staff', 'caster_focus'],
@@ -320,9 +321,11 @@ export function renderEquippedComparisonHtmlV41(params: {
       formatDeltaBadge('随从护甲', diff.deltaArmor),
       formatDeltaBadge('随从生命', diff.deltaLife),
     ].filter(Boolean);
+    const mercTrigCmp = renderComparisonTriggerDeltaHtmlV48({ v41, candidate: item, targetSlot: ms, actor: 'merc' });
     return `<div class="mt-2 pt-2 border-t border-stone-800 text-left space-y-1 text-[11px]">
       <div class="text-teal-200 font-semibold">对比随从【${escHtmlV41(MERC_SLOT_LABELS_ZH_V41[ms])}】：<span class="${curMercEq ? rarityTextClassV41(curMercEq.rarity) : 'text-stone-400'}">${escHtmlV41(curTitle)}</span></div>
       <div class="flex flex-wrap gap-1">${badges.length > 0 ? badges.join('') : '<span class="text-stone-500">穿戴后随从面板无明显数值变化</span>'}</div>
+      ${mercTrigCmp}
     </div>`;
   }
 
@@ -406,10 +409,11 @@ export function renderEquippedComparisonHtmlV41(params: {
   const topCapBanner = topCapWarnings.length > 0
     ? `<div class="flex flex-wrap gap-1">${renderCapOverflowBadgesHtmlV43(topCapWarnings)}</div>`
     : '';
+  const topTrigCmp = renderComparisonTriggerDeltaHtmlV48({ v41, candidate: item, targetSlot: slotsToShow[0], actor: 'hero' });
   return renderHonestL3ComparisonSectionHtmlV44({
     v41,
     item,
-    capBadgesHtml: topCapBanner,
+    capBadgesHtml: `${topCapBanner}${topTrigCmp}`,
     detailRowsHtml: rowsHtml,
   });
 }

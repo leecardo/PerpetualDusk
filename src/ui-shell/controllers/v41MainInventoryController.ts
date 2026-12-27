@@ -857,7 +857,7 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
   </div>`;
   const styledActions = actions.map((a) => a.replace('class="', 'class="insp-act-btn '));
   const actor = location === 'merc' ? 'merc' : location === 'hero' ? 'hero' : uiState.actor;
-  replaceHtmlPreservingDetails(box, `${mobHeader}<div class="pd-insp-scroll-body text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, actor))}${compareHtml}</div>
+  replaceHtmlPreservingDetails(box, `${mobHeader}<div class="pd-insp-scroll-body text-left">${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, actor), actor)}${compareHtml}</div>
     <div class="pd-insp-sticky-actions pt-2.5 mt-2.5 border-t border-stone-800 flex flex-wrap items-center justify-center gap-1.5">${styledActions.join('')}</div>`);
 }
 

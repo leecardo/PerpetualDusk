@@ -47,6 +47,7 @@ import {
   hasParryRiposteSectorTargetV48,
   hasValidCarrierForBaseKindV48,
 } from './triggerEffectsV48.js';
+import { recordWindowTriggerCombatOutcomeV48 } from './triggerContributionWindowV48.js';
 import { evaluateTriggerQueueStepV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
 import { applyDamageToCompanionV4 } from './unitsAndCorpses.js';
 
@@ -169,7 +170,7 @@ export function drainTriggerQueueV4(
   while (triggerQueue.length > 0) {
     const ev = triggerQueue.shift()!;
     const res = evaluateTriggerQueueStepV4({
-      candidateEvent: ev, triggers: w.triggers, book: w.triggerBook,
+      candidateEvent: ev, triggers: w.triggers, book: w.triggerBook, contribWindowV48: w.triggerContribWindowV48,
       manaFloor: w.hero.manaTacticalFloor, costReductionPct: w.hero.combatEffects?.triggerManaCostReductionPct,
       currentMana: w.hero.mana, usableMaxMana, rngStreams: w.rng, nextEventSeq: () => w.nextEventSeq++,
     });
@@ -391,7 +392,11 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
       remAbsorb -= usedTac;
     }
     if (remAbsorb > 0 && (w.hero.frostShieldAmountV48 ?? 0) > 0) {
-      w.hero.frostShieldAmountV48 = Math.max(0, w.hero.frostShieldAmountV48! - remAbsorb);
+      const usedFrost = Math.min(remAbsorb, w.hero.frostShieldAmountV48!);
+      w.hero.frostShieldAmountV48 = Math.max(0, w.hero.frostShieldAmountV48! - usedFrost);
+      if (usedFrost > 0 && w.hero.frostShieldSourceTriggerIdV48) {
+        recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, w.hero.frostShieldSourceTriggerIdV48, 'uniq_c1_shield_frost', { shieldAbsorbed: usedFrost });
+      }
     }
     w.hero.shield = absorb.nextShield;
     w.hero.mana = absorb.nextMana;

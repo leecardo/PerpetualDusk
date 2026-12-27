@@ -1,4 +1,5 @@
 import { renderLiveEnemyDotStatusHtmlV47 } from './v47AllPagesAndStageUi';
+import { syncV48TriggerContributionPanelsDom } from './v48TriggerInspectAndContribUi';
 import { syncBattleThreatHudStripDomV46 } from './v46ThreatAndAltarUi';
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
@@ -707,6 +708,7 @@ export function renderBattleDynamic() {
     </div>
   `;
 
+  syncV48TriggerContributionPanelsDom();
   if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {
     RuinsUxRuntime.renderExpeditionAutoGuide();
   }

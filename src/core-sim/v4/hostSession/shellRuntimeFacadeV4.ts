@@ -263,6 +263,11 @@ export const ChronicleRuntime: any = {
     this.resetClassCombatResources();
     if (!this.hasActiveCharacter()) {
       this.activeSlotId = '';
+      const cw = ensureLiveV4Session().getLiveWorld().triggerContribWindowV48;
+      cw.buckets.fill(null);
+      cw.runningByTriggerId = {};
+      cw.labelSnapshotsByTriggerId = {};
+      cw.runningTotalAllyDamage = 0;
       applyEmptyLiveGameResetV4();
       this.syncDagToLegacyMapNodes();
       renderAll();

@@ -401,6 +401,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
               去圣典了解战斗属性 →
             </button>
           </div>
+          <div id="v48CharTriggerContribHost"></div>
           {/* V4.4-M02 §5.3.3 六组可展开属性来源树 */}
           <div id="charSixGroupSourceTree" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs"></div>
           <div id="charDerivedMetricsGrid" className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs mono-num"></div>

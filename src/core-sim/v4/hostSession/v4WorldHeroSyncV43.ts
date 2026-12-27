@@ -11,9 +11,13 @@ import {
 } from '../foundation/softCurves.js';
 import {
   extractCarrierLocalSpeedsV43,
+  FORMAL_CATALOG_V41,
+  getThreePieceSetByIdV41,
   type CompiledLoadoutSnapshotV41,
   type V41LiveSession,
+  type V41SessionState,
 } from '../itemization/index.js';
+import { formatEquipmentDisplayNameV41 } from './v41SingleSourceBridgeV4.js';
 import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
 import { computeSkill1AManaShieldTargetV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
 import { inheritanceContinuousFactorV4, refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
@@ -24,6 +28,7 @@ import {
 import { recomputeHeroManaReservationV46 } from '../masteries/triMasteryStatusHelpersV46.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { registerTriggerSourceLabelSnapshotV48 } from '../runtime/triggerContributionWindowV48.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 
 let _v41SessionAccessor: () => V41LiveSession | null = () => null;
@@ -112,6 +117,42 @@ function syncNonDestructiveAvoidanceV43(world: SimBattleWorldV4, snap: CompiledL
   }
 }
 
+const HERO_SLOT_SHORT_ZH_V48: Readonly<Record<string, string>> = Object.freeze({
+  helm: '头盔', amulet: '护符', mainHand: '主手', bodyArmor: '胸甲', offHand: '副手',
+  gloves: '护手', ringLeft: '左戒', belt: '腰带', ringRight: '右戒', boots: '战靴',
+});
+
+export function snapshotSessionTriggerSourceLabelsV48(
+  world: SimBattleWorldV4,
+  sess?: Pick<V41SessionState, 'equippedBySlot' | 'relicSatchel' | 'mercEquippedBySlot'> | null,
+): void {
+  if (!sess || !world.triggerContribWindowV48) return;
+  for (const trig of world.triggers) {
+    const tid = trig.triggerId;
+    if (!tid.startsWith('hero:') || world.triggerContribWindowV48.labelSnapshotsByTriggerId[tid]) continue;
+    const effId = trig.effectId ?? (tid.split(':').at(-1) || 'generic_proc');
+    const parts = tid.split(':');
+    if (tid.startsWith('hero:set3:')) {
+      const setLbl = getThreePieceSetByIdV41(parts[2] ?? '')?.setLabel ?? '职业三件套';
+      registerTriggerSourceLabelSnapshotV48(world.triggerContribWindowV48, { triggerId: tid, effectId: effId, sourceNameZh: setLbl, slotOrOriginZh: '3件套' });
+    } else if (tid.startsWith('hero:satchel:')) {
+      const rel = sess.relicSatchel.equippedRelics.find((r) => r.relicUid === parts[2]);
+      registerTriggerSourceLabelSnapshotV48(world.triggerContribWindowV48, { triggerId: tid, effectId: effId, sourceNameZh: rel?.label ?? '圣物契石', slotOrOriginZh: '圣物匣' });
+    } else if (tid.startsWith('hero:mercAura:')) {
+      const mItem = (sess.mercEquippedBySlot as Record<string, any> | undefined)?.[parts[2] ?? ''];
+      const nm = mItem ? formatEquipmentDisplayNameV41(mItem, FORMAL_CATALOG_V41) : '随从光环装备';
+      registerTriggerSourceLabelSnapshotV48(world.triggerContribWindowV48, { triggerId: tid, effectId: effId, sourceNameZh: nm, slotOrOriginZh: '随从协同' });
+    } else {
+      const uid = parts[1] ?? '';
+      const found = Object.entries(sess.equippedBySlot).find(([, it]) => it?.itemUid === uid);
+      if (found && found[1]) {
+        const nm = formatEquipmentDisplayNameV41(found[1], FORMAL_CATALOG_V41);
+        registerTriggerSourceLabelSnapshotV48(world.triggerContribWindowV48, { triggerId: tid, effectId: effId, sourceNameZh: nm, slotOrOriginZh: HERO_SLOT_SHORT_ZH_V48[found[0]] });
+      }
+    }
+  }
+}
+
 export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = false): void {
   const v41 = _v41SessionAccessor();
   if (!v41) return;
@@ -182,6 +223,7 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   }
   recomputeHeroManaReservationV46(world);
   syncEquipmentEffectsV41(world, snap);
+  snapshotSessionTriggerSourceLabelsV48(world, sess);
   syncActiveCompanionStatsOnLoadoutChangeV43(world);
   _worldSyncMemoV43.set(world, {
     snap, compKey, buildRef: world.build, buildSig, activeAuraId: h.activeAuraId ?? null,

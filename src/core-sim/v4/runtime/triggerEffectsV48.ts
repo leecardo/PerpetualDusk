@@ -6,6 +6,7 @@ import { projectSummaryDotsFromStacksV46 } from '../hostSession/enemyStackedDots
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import type { IndependentEffectsV4 } from './frameAilmentAndDefenseV43.js';
+import { recordWindowTriggerCombatOutcomeV48 } from './triggerContributionWindowV48.js';
 import type { ExecutedTriggerFireV4, TriggerEventCandidateV4 } from './triggerEngine.js';
 import {
   CKILL_CAP_BOSS_V48,
@@ -49,6 +50,10 @@ function recordVitalProjection(
   effectId: string,
   rawAmount: number,
 ): void {
+  if (rawAmount > 0 && sourceId.startsWith('hero:')) {
+    if (outcomeKind === 'effective_heal') recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, sourceId, effectId, { effectiveHeal: rawAmount });
+    else if (outcomeKind === 'shield_grant') recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, sourceId, effectId, { shieldGranted: rawAmount });
+  }
   if (!effects || rawAmount <= 0) return;
   effects.vitalEventsV48 ??= [];
   effects.vitalEventsV48.push({
@@ -88,7 +93,7 @@ export function cleanseOneWeakestHeroAilmentV48(w: SimBattleWorldV4): string | n
   return withMeta[0].id;
 }
 
-export function grantOrRefreshFrostShieldV48(w: SimBattleWorldV4, grantRaw: number, durationFrames = 125): number {
+export function grantOrRefreshFrostShieldV48(w: SimBattleWorldV4, grantRaw: number, durationFrames = 125, sourceTriggerId?: string): number {
   const cap = Math.round(w.hero.maxLife * 0.25);
   const grant = Math.max(0, Math.min(cap, Math.round(grantRaw)));
   if (grant <= 0) return 0;
@@ -99,6 +104,7 @@ export function grantOrRefreshFrostShieldV48(w: SimBattleWorldV4, grantRaw: numb
   const nextFrost = Math.max(remFrost, grant);
   w.hero.frostShieldAmountV48 = nextFrost;
   w.hero.frostShieldEndFrameV48 = w.frame + durationFrames;
+  if (sourceTriggerId) w.hero.frostShieldSourceTriggerIdV48 = sourceTriggerId;
   w.hero.shield = otherShield + nextFrost;
   return nextFrost;
 }
@@ -117,6 +123,9 @@ function applyHitAndRecord(
   const snapPos = { x: tgt.x, y: tgt.y };
   const effDmg = mitigate(w, tgt, preMitRaw, element, w.hero.sourcePenetration, true);
   const actualDealt = Math.max(0, Math.min(tgt.life, effDmg));
+  if (actualDealt > 0 && fired.trigger.triggerId.startsWith('hero:')) {
+    recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, fired.trigger.triggerId, effectId, { postMitDamage: actualDealt });
+  }
   if (effects) {
     const isGear = fired.trigger.triggerId.startsWith('hero:');
     effects.hits.push({
@@ -235,6 +244,7 @@ export function executeFiredTriggerEffectV48(
         if (targets[i].chillProgress! >= 100) {
           targets[i].chillProgress! -= 100;
           targets[i].chilledUntil = Math.max(targets[i].chilledUntil ?? 0, w.frame + 25);
+          recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, trig.triggerId, effectId, { controlCount: 1 });
         }
       }
     }
@@ -280,10 +290,10 @@ export function executeFiredTriggerEffectV48(
     for (let i = 0; i < targets.length; i++) {
       const dealt = applyHitAndRecord(w, targets[i], baseRaw, 'cold', fired, effectId, i, mitigate, effects);
       if (dealt > 0 && targets[i].life > 0) {
-        targets[i].chilledUntil = Math.max(targets[i].chilledUntil ?? 0, w.frame + 50);
+        targets[i].chilledUntil = Math.max(targets[i].chilledUntil ?? 0, w.frame + 50); recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, trig.triggerId, effectId, { controlCount: 1 });
       }
     }
-    const nextFrost = grantOrRefreshFrostShieldV48(w, w.hero.maxLife * 0.12, 125);
+    const nextFrost = grantOrRefreshFrostShieldV48(w, w.hero.maxLife * 0.12, 125, trig.triggerId);
     recordVitalProjection(w, effects, fired.rootId, 'shield_grant', trig.triggerId, effectId, nextFrost);
     return { primaryTargetAfter: targets[0] ?? null, isEquipmentTrigger: true };
   }

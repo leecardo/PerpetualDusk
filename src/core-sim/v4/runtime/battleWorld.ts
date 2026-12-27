@@ -26,6 +26,7 @@ import { createKeystoneRuntimeStateV4, type KeystoneRuntimeConfigV4, type Keysto
 import type { PersistentObjectInstanceV4, PersistentTerminationRecordV4 } from './persistentObjects.js';
 import type { ProjectileBatchTrackerV4, ProjectileEntityV4 } from './projectiles.js';
 import type { TacticsPolicyV4 } from './tacticsEngine.js';
+import { createTriggerContributionWindowV48, type TriggerContributionWindowV48 } from './triggerContributionWindowV48.js';
 import { createTriggerBookkeepingV4, type RegisteredTriggerV4, type TriggerRuntimeBookkeepingV4 } from './triggerEngine.js';
 import type { BattlefieldCorpseV4, CompanionEntityV4 } from './unitsAndCorpses.js';
 
@@ -301,6 +302,7 @@ export interface SimBattleWorldV4 {
     moveSpeedPct?: number;
     frostShieldAmountV48?: number;
     frostShieldEndFrameV48?: number;
+    frostShieldSourceTriggerIdV48?: string;
     tacticalManeuverCdFramesV48?: number;
     cleansableAilmentsV48?: readonly { readonly instanceId: string; readonly remainingEffectiveDamage: number; readonly kind?: string }[];
     lastCatalysisTriggerRootIdV48?: string;
@@ -348,6 +350,7 @@ export interface SimBattleWorldV4 {
   terminationsLog: PersistentTerminationRecordV4[];
   triggers: RegisteredTriggerV4[];
   triggerBook: TriggerRuntimeBookkeepingV4;
+  triggerContribWindowV48: TriggerContributionWindowV48;
   keystoneConfig: KeystoneRuntimeConfigV4 | null;
   keystoneState: KeystoneRuntimeStateV4;
   gambitPreset?: TacticalPostureKeyV47;
@@ -478,6 +481,7 @@ export function createInitialBattleWorldV4(params: CreateInitialBattleWorldParam
     cooldownEndFrames: {}, activeAction: null, companions: [], corpses: [],
     projectiles: [], projectileBatches: {}, persistentObjects: [], terminationsLog: [],
     triggers: [...(params.triggers ?? [])], triggerBook: createTriggerBookkeepingV4(),
+    triggerContribWindowV48: createTriggerContributionWindowV48(),
     keystoneConfig: params.keystoneConfig ?? null, keystoneState: createKeystoneRuntimeStateV4(),
     tacticsPolicy: params.tacticsPolicy, corpseContentionOrder: params.corpseContentionOrder, enemies: params.enemies, resourceLedger: [],
     totalManaDemanded: 0, totalManaSupplied: 0, firstLowManaFrame: null,
