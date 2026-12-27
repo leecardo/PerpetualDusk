@@ -96,7 +96,14 @@ const BASE_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.freeze([
   mkRw('v41_rw_a3_venom_fang', '蚀骨毒牙', 'A_melee_W', ['dagger', 'claw', 'one_hand_sword'], ['R06', 'R11'], 0.48, 0.65, 4,
     (v) => ({ localEd: v, localFlat: [0, 0, 0, 0, 32, 0], stage2Conversions: [{ sourceId: 'rw_a3', from: 'phys', to: 'poison', ratio: 0.30 }] })),
   mkRw('v41_rw_a4_blood_echo', '血誓残响', 'A_melee_W', CATS_MELEE_3SOC, ['R04', 'R10', 'R14'], 0.72, 0.95, 4,
-    (v) => ({ localEd: v, localIasPct: 16, flatMaxLife: 65, ailmentMagnitudePct: 18 })),
+    (v) => ({
+      localEd: v, localIasPct: 16, flatMaxLife: 65, ailmentMagnitudePct: 18,
+      grantedTrigger: {
+        effectId: 'proc_kill_soul_feast', hook: 'on_kill', allowedBases: ['W'],
+        personalIcdFrames: 25, groupIcdId: 'grp_kill_soul_feast', groupIcdFrames: 25,
+        independentManaCost: 0, baseChance: 0.50, damageScalar: 95, element: 'magic',
+      },
+    })),
   mkRw('v41_rw_a5_sanctum_zeal', '圣堂热忱', 'A_melee_W', ['scepter', 'one_hand_sword', 'two_hand_sword'], ['R07', 'R12', 'R16'], 0.70, 0.90, 4,
     (v) => ({ localEd: v, manaReservationEfficiency: 0.08, classPrimarySkills: { c5_paladin: 1 } })),
   mkRw('v41_rw_a6_phoenix_talon', '涅槃裂爪', 'A_melee_W', ['claw'], ['R10', 'R17', 'R21'], 0.85, 1.10, 4,
@@ -171,7 +178,14 @@ const BASE_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.freeze([
   mkRw('v41_rw_f3_phoenix_greaves', '涅槃火胫', 'F_boot_K', CATS_BOOT_ALL, ['R10', 'R16', 'R21'], 1.00, 1.20, 4,
     (v) => ({ localEd: v, localIasPct: 20, localFlat: [0, 28, 0, 28, 0, 0], moveSpeedPct: 20 })),
   mkRw('v41_rw_f4_void_dancer', '踏虚幻影', 'F_boot_K', CATS_BOOT_ALL, ['R13', 'R18', 'R23'], 0.85, 1.05, 4,
-    (v) => ({ localEd: v, dodgeChance: 0.08, moveSpeedPct: 28, resistances: [0, 15, 15, 15, 15, 15] })),
+    (v) => ({
+      localEd: v, dodgeChance: 0.08, moveSpeedPct: 28, resistances: [0, 15, 15, 15, 15, 15],
+      grantedTrigger: {
+        effectId: 'proc_dodge_shadow_dart', hook: 'on_dodge', allowedBases: ['W', 'K', 'C'],
+        personalIcdFrames: 20, groupIcdId: 'grp_dodge_shadow_dart', groupIcdFrames: 20,
+        independentManaCost: 2, baseChance: 0.65, damageScalar: 115, element: 'poison',
+      },
+    })),
 
   // === Group G: Body Armor & Helm / Spirit Crown (5 runewords) ===
   mkRw('v41_rw_g1_stealth_ember', '隐秘余烬', 'G_armor_crown_C', CATS_ARMOR_HELM, ['R03', 'R08'], 12, 16, 2,
@@ -192,7 +206,13 @@ export const V46_RUNEWORDS_6: readonly RunewordDefinitionV41[] = Object.freeze([
   mkRw('v46_rw_sanctuary_aegis', '净域圣盾', 'E_shield_B', CATS_SHIELD_ALL, ['R14', 'R17', 'R19'], 30, 40, 0,
     (v) => ({ resistances: [0, v, v, v, v, v] as const, dotMitigationPct: 15, splashAndGrazeStatusMult: 0.50 })),
   mkRw('v46_rw_exile_vow', '圣誓壁垒', 'E_shield_B', ['round_shield'], ['R16', 'R20', 'R21', 'R22'], 220, 300, 0,
-    (v) => ({ flatArmor: v, maxResBonus: [0, 4, 4, 0, 0, 0] as const, onBlockHealFlat: 40, allyDefenseAuraAuthorized: true })),
+    (v) => ({
+      flatArmor: v, maxResBonus: [0, 4, 4, 0, 0, 0] as const, onBlockHealFlat: 40, allyDefenseAuraAuthorized: true,
+      grantedTrigger: {
+        effectId: 'proc_holy_pulse', hook: 'on_block', allowedBases: ['B', 'W'],
+        personalIcdFrames: 15, independentManaCost: 0, baseChance: 0.75, damageScalar: 135, element: 'magic',
+      },
+    })),
   mkRw('v46_rw_shadow_chaos', '暮影混沌', 'A_melee_W', ['claw'], ['R14', 'R22', 'R17'], 0.80, 1.05, 4,
     (v) => ({ localEd: v, localFlat: [0, 0, 0, 0, 0, 45] as const, shadowCloneDamageInc: 0.20, weaponParryChance: 0.10 })),
   mkRw('v46_rw_hymn_flicker', '摇曳圣焰', 'G_armor_crown_C', ['heavy_helm', 'spirit_crown'], ['R07', 'R16', 'R21'], 25, 35, 0,

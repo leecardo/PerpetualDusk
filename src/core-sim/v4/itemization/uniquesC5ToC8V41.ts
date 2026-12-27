@@ -85,8 +85,15 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c6_bartuc_talon', '幽影裂魂凤爪', 'c6_assassin', ['6A', '6B'], ['W', 'K'],
     'v41_base_04_claw_eli', 'hell', '地狱第3章影宗密室首领与苦痛掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_soft_martial_triad'],
-    '拳爪招架提升并协同强化陷阱/武学循环速度',
-    { weaponParryChance: 0.12, deploySpeedPct: 22, globalIncByElement: [0.18, 0.18, 0, 0.18, 0, 0] as const },
+    '拳爪招架触发裂刃反击并协同强化陷阱与武学循环速度',
+    {
+      weaponParryChance: 0.12, deploySpeedPct: 22, globalIncByElement: [0.18, 0.18, 0, 0.18, 0, 0] as const,
+      grantedTrigger: {
+        effectId: 'proc_parry_riposte', hook: 'on_parry', allowedBases: ['W', 'C'],
+        personalIcdFrames: 15, groupIcdId: 'grp_parry_riposte', groupIcdFrames: 15,
+        independentManaCost: 0, baseChance: 0.60, damageScalar: 115, element: 'phys',
+      },
+    },
     [19, 29], '局部物理点伤严格不串入 K 踢击底材',
   ),
   mkUniqueV41(
@@ -125,8 +132,15 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c6_shadowveil_garb', '夜幕无影轻铠', 'c6_assassin', ['6A', '6B'], ['K', 'W'],
     'v41_base_26_body_armor_exc', 'nightmare', '噩梦第3章暗影神殿首领掉落', 1,
     ['v41_aff_loop_dodge', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem'],
-    '闪避率与闪避动作恢复同步强化并减免触发蓝耗',
-    { dodgeChance: 0.10, dodgeRecoveryPct: 24, triggerManaCostReductionPct: 16 },
+    '闪避与恢复同步强化、减免触发蓝耗，闪避时射出暗影双毒镖并缩减机动冷却',
+    {
+      dodgeChance: 0.10, dodgeRecoveryPct: 24, triggerManaCostReductionPct: 16,
+      grantedTrigger: {
+        effectId: 'proc_dodge_shadow_dart', hook: 'on_dodge', allowedBases: ['W', 'K', 'C'],
+        personalIcdFrames: 20, groupIcdId: 'grp_dodge_shadow_dart', groupIcdFrames: 20,
+        independentManaCost: 2, baseChance: 0.65, damageScalar: 85, element: 'poison',
+      },
+    },
     [15, 24], '无护甲百分比放大，依赖闪避池承伤',
   ),
   mkUniqueV41(
@@ -207,8 +221,15 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c7_windrunner_boots', '踏风巡林轻靴', 'c7_ranger', ['7A', '7B'], ['W', 'K'],
     'v41_base_22_boot_light_norm', 'normal', '普通第1章荒野猎手首领与世界掉落', 1,
     ['v41_aff_loop_dodge', 'v41_aff_core_max_life', 'v41_aff_core_res_cold'],
-    '高移速风筝走位并加快闪避硬直恢复',
-    { moveSpeedPct: 20, dodgeRecoveryPct: 20 },
+    '高移速风筝走位、加快闪避恢复，并在闪避时反掷暗影双毒镖',
+    {
+      moveSpeedPct: 20, dodgeRecoveryPct: 20,
+      grantedTrigger: {
+        effectId: 'proc_dodge_shadow_dart', hook: 'on_dodge', allowedBases: ['W', 'K', 'C'],
+        personalIcdFrames: 20, groupIcdId: 'grp_dodge_shadow_dart', groupIcdFrames: 20,
+        independentManaCost: 2, baseChance: 0.65, damageScalar: 55, element: 'poison',
+      },
+    },
     [10, 18], '普通阶轻靴低护甲',
   ),
   mkUniqueV41(
@@ -241,8 +262,15 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c8_alpha_pelt', '荒原狼王图腾铠', 'c8_druid', ['8B'], ['C'],
     'v41_base_26_body_armor_eli', 'hell', '地狱第5章先祖雪峰首领与苦痛掉落', 1,
     ['v41_aff_body_claw_scale', 'v41_aff_loop_phys_dr', 'v41_aff_core_max_life'],
-    '大幅放大常驻兽形 C 身体基础、赋予物/火穿透并强化狼熊流转增幅',
-    { clawBodyScale: 0.52, clawBodyFlat: [34, 28, 0, 0, 0, 0] as const, sourcePenetration: [8, 8, 0, 0, 0, 0] as const, shapeshiftStanceCyclePct: 12 },
+    '大幅放大兽形身体基础、赋予物火穿透，闪避时按兽爪载体发射暗影毒镖',
+    {
+      clawBodyScale: 0.52, clawBodyFlat: [34, 28, 0, 0, 0, 0] as const, sourcePenetration: [8, 8, 0, 0, 0, 0] as const, shapeshiftStanceCyclePct: 12,
+      grantedTrigger: {
+        effectId: 'proc_dodge_shadow_dart', hook: 'on_dodge', allowedBases: ['W', 'K', 'C'],
+        personalIcdFrames: 20, groupIcdId: 'grp_dodge_shadow_dart', groupIcdFrames: 20,
+        independentManaCost: 2, baseChance: 0.65, damageScalar: 110, element: 'poison',
+      },
+    },
     [21, 31], '仅野性变形狼熊形态可发挥完整兽爪威力',
   ),
   mkUniqueV41(

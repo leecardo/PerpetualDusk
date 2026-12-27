@@ -41,6 +41,7 @@ export * from './loadoutConservationV41.js';
 export * from './loadoutAggregatorV41.js';
 export * from './intentPlannerV41.js';
 export * from './sessionV41.js';
+export * from './v48CatalogManifestAndLegacy.js';
 export * from './equipmentEvalParityV48.js';
 export * from './equipmentEvaluationV41.js';
 export * from './inventoryTiersV44.js';

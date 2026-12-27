@@ -115,8 +115,15 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
     'v41_mi_crimson_cleaver', '特绿·渴血断界斧', 'c4_bloodsworn', '4A',
     'v41_base_02_waraxe_norm', 'normal', '第2章·鲜血沙场屠戮者精英固定高权掉落', [28, 38],
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias'],
-    '定向词条：流血异常强度 +20% 且每秒恢复 8 点生命',
-    { ailmentMagnitudePct: 20, lifeRegenPerSec: 8 },
+    '定向词条：流血异常强度 +20%、每秒恢复 8 点生命，招架成功触发裂刃反击',
+    {
+      ailmentMagnitudePct: 20, lifeRegenPerSec: 8,
+      grantedTrigger: {
+        effectId: 'proc_parry_riposte', hook: 'on_parry', allowedBases: ['W'],
+        personalIcdFrames: 15, groupIcdId: 'grp_parry_riposte', groupIcdFrames: 15,
+        independentManaCost: 0, baseChance: 0.60, damageScalar: 65, element: 'phys',
+      },
+    },
     '开荒近战双持高权特绿，可经 W01 补局部物理平伤并经 W08 升阶',
   ),
   mkMi(

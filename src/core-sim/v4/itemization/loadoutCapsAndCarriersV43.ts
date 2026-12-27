@@ -21,6 +21,7 @@ import { CAST_FCR_BREAKPOINTS_V4, DEPLOY_SPEED_BREAKPOINTS_V4 } from '../foundat
 import { computeSoftCommandPointsV4, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 import { getEndgameCatalogEntryByIdV41 } from './catalogUniquesAndSetsV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { normalizeAndDeduplicateItemPayloadsV48 } from './v48CatalogManifestAndLegacy.js';
 
 export { UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 export const ZERO6_V43: Vec6 = [0, 0, 0, 0, 0, 0];
@@ -192,7 +193,7 @@ export function collectItemPayloadsV43(
       list.push({ sourceTag: `${item.itemUid}:soc${idx}:${soc.jewel.jewelUid}`, payload: soc.jewel.payload });
     }
   });
-  return list;
+  return normalizeAndDeduplicateItemPayloadsV48(item, list);
 }
 
 export function buildHandCarrierV43(
