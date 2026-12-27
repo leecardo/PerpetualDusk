@@ -46,5 +46,5 @@ for (const dir of ['public', 'dist', 'dist-singlefile', 'prototype']) {
   assert.equal(total, manifest.totalBinaryBytes);
   assert.equal(legacy.digest('hex'), 'd7540613be8319817d9f80c8495b5347332a9fa5bee5714762598aa96f0817e5', dir);
   assert.equal(hash.digest('hex'), atlasStage.atlasIntegritySha256, dir);
-  console.log(`M01 ${dir}: ${rows.length} WebP, ${total} B`);
+  console.log(`M02 ${dir}: ${rows.length} WebP, ${total} B`);
 }
