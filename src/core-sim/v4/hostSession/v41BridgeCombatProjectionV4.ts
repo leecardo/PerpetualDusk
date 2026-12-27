@@ -166,6 +166,7 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.faster_run_walk = Math.round(Number(st.faster_run_walk || 0) + snap.moveSpeedPct);
   st.faster_hit_recovery = Math.round(Number(st.faster_hit_recovery || 0) + snap.globalFhrPct);
   st.v41_move_speed_pct = Math.round(snap.moveSpeedPct);
+  st.v41_move_speed_pct_raw = snap.moveSpeedPct;
   st.v41_life_on_hit = Math.round(snap.lifeOnHit);
   st.life_leech_pct = Number((snap.lifeLeechPct > 0 ? snap.lifeLeechPct : Number(st.life_leech_pct || 0)).toFixed(2));
   st.mana_leech_pct = Number((snap.manaLeechPct > 0 ? snap.manaLeechPct : Number(st.mana_leech_pct || 0)).toFixed(2));

@@ -76,9 +76,11 @@ function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any, event: Pa
   if (!enemy) return;
   const prevShield = c.hero.absorbShield ?? 0;
   w.hero.life = c.hero.hp; w.hero.mana = c.hero.mana; w.hero.shield = prevShield;
+  w.hero.tacticalManeuverCdFramesV48 = Math.max(0, Number(c.tacticalManeuverCd || 0));
   const before = w.enemies.reduce((sum, e) => sum + e.life, 0);
   resolveDefenseReactionV4(w, enemy, event, c.defenseEvents);
   c.hero.hp = w.hero.life; c.hero.mp = c.hero.mana = w.hero.mana; c.hero.absorbShield = w.hero.shield;
+  c.tacticalManeuverCd = Math.max(0, Math.round(w.hero.tacticalManeuverCdFramesV48 ?? 0));
   if (w.hero.shield > prevShield + 0.5) c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 150);
   syncEnemiesAfterKernelReaction(c, w, before);
 }
