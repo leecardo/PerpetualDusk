@@ -5,6 +5,7 @@
  */
 
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
 import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
@@ -257,9 +258,13 @@ function resolveLegacyExpertiseKeystoneHitV44(
     return { elem: h.lastCastElement === 'fire' ? 'cold' : 'fire', coeff: 1.08 };
   }
   if (id === 'exp_2_2A') {
-    const undeadCount = w.companions.filter((u) => u.category === 'Undead' && u.state === 'ACTIVE').length;
+    const tuned2A = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves;
+    const activeUndead = w.companions.filter((u) => u.category === 'Undead' && u.state === 'ACTIVE');
+    if (tuned2A) {
+      for (const u of activeUndead) u.nextActionFrame = Math.min(u.nextActionFrame, w.frame + 1);
+    }
     addShield(0.45, 20, 0.7);
-    return { elem: 'phys', coeff: 0.92 + Math.min(0.45, undeadCount * 0.09) };
+    return { elem: 'phys', coeff: (tuned2A ? 1.15 : 0.92) + Math.min(tuned2A ? 0.55 : 0.45, activeUndead.length * (tuned2A ? 0.11 : 0.09)) };
   }
   if (id === 'exp_2_2B') {
     spawnBattlefieldCorpseV4(w.corpses, `exp_2b_f${w.frame}`, 'artificial', w.frame, { x: target.x, y: target.y });
@@ -294,8 +299,18 @@ function resolveLegacyExpertiseKeystoneHitV44(
     }
     return { elem: 'light', coeff: 1.06 };
   }
-  if (id === 'exp_6_6B') { bumpSec(); return { elem: 'fire', coeff: 1.10 }; }
-  if (id === 'exp_7_7A') { bumpSec(); return { elem: 'phys', coeff: 1.06 }; }
+  if (id === 'exp_6_6B') {
+    const tuned6B = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves;
+    h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + (tuned6B ? 2 : 1));
+    if (tuned6B) {
+      const splashRaw = scaledKeystoneRaw(w, 20, 'fire', kScale, 0.85);
+      for (const nb of w.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 4.5).slice(0, 2)) {
+        applySecondaryDamageV4(w, nb, splashRaw, 'fire', h.sourcePenetration);
+      }
+    }
+    return { elem: 'fire', coeff: tuned6B ? 1.32 : 1.10 };
+  }
+  if (id === 'exp_7_7A') { bumpSec(); return { elem: 'phys', coeff: getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves ? 1.38 : 1.06 }; }
   if (id === 'exp_7_7B') { bumpSec(); return { elem: 'phys', coeff: 1.08 }; }
   if (id === 'exp_8_8A') {
     for (const f of w.persistentObjects) {

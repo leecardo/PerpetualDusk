@@ -6,6 +6,7 @@
  */
 
 import type { PrimarySlotIdV4, SkillSlotSpecV4, Vec6 } from '../contracts/index.js';
+import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { createNonPaymentResourceRecordV4 } from '../math/resourceLedger.js';
 import {
   evaluateSkillPoolsV4,
@@ -75,6 +76,9 @@ export function resolveNativeSlotManaCostV44(
   if (slot === 'P' && w.build.primaryMasteryId === '5A' && (w.hero.pending5AFreeForgeCount ?? 0) > 0) {
     return 0;
   }
+  if (slot === 'Q' && w.build.primaryMasteryId === '4A' && getV48BalanceSwitches().withdrawn4AManaCostReduction) {
+    return Math.max(1, Math.round(sk.manaCost * 0.80));
+  }
   if (slot === 'Q' && w.build.primaryMasteryId === '2C') {
     const qRed = Math.min(0.50, Math.max(0, w.hero.v46Stats?.hexQCostRedPct ?? 0));
     return qRed > 0 ? Math.max(1, Math.round(sk.manaCost * (1 - qRed))) : sk.manaCost;
@@ -115,7 +119,7 @@ export function resolveNativeTSlotBaseCooldownFramesV44(
     const cdRed = Math.min(0.40, Math.max(0, w.hero?.v46Stats?.hexTransferenceCdRedPct ?? 0));
     if (cdRed > 0) baseCd = Math.round(baseCd * (1 - cdRed));
   }
-  else if (mId === '3A' && broke3AOverheat && tier >= 15) baseCd += 35;
+  else if (mId === '3A' && broke3AOverheat && (tier >= 15 || getV48BalanceSwitches().r2Astral3AROverheatAndTactics)) baseCd += 35;
   else if (mId === '3B' && tier >= 10) baseCd -= 25;
   else if (mId === '5A' && tier >= 10) baseCd -= 25;
   else if (mId === '5B' && pools.activeBranch === 'R' && tier >= 10) baseCd -= 25;
@@ -131,10 +135,11 @@ export function can3ABreakOverheatWithTacticV44(
   w: Pick<SimBattleWorldV4, 'build' | 'frame' | 'hero'>,
   pools: Pick<EvaluatedSkillPoolsV4, 'slotUnlocked' | 'tacticalMilestoneTier'>,
 ): boolean {
+  const allowRBreak = getV48BalanceSwitches().r2Astral3AROverheatAndTactics && w.build.branchChoice === 'R' && Boolean(w.hero.v41DefenseWired);
   return (
     w.build.primaryMasteryId === '3A' &&
     pools.slotUnlocked.T &&
-    pools.tacticalMilestoneTier >= 15 &&
+    (pools.tacticalMilestoneTier >= 15 || allowRBreak) &&
     w.frame < w.hero.overheatLockoutEndFrame
   );
 }

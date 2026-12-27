@@ -17,7 +17,9 @@ import {
   type RelicSatchelV41,
   type Vec6,
 } from '../contracts/index.js';
+import { isV48GearEffectsEnabled } from '../foundation/v48BalanceSwitches.js';
 import { readCombatEffectsV41, type CombatEffectsV41 } from './combatEffectsV41.js';
+import { V48_SCOPE_B_IDS } from './v48CatalogManifestAndLegacy.js';
 import { absorbV46PayloadIntoAccum, createEmptyV46Accum, finalizeV46LoadoutStats, type CompiledV46LoadoutStats, type MutableV46Accum } from './loadoutV46StatsHelper.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
@@ -197,7 +199,8 @@ function absorbOnePayload(
   acc.sourcePen = addVec6V43(acc.sourcePen, p.sourcePenetration);
   if (p.sunderElement) acc.sunderSet.add(p.sunderElement);
   if (p.grantedSelfBurn) acc.selfBurn = true;
-  if (p.grantedTrigger && triggerKeyPrefix) {
+  const skipV48ScopeB = !isV48GearEffectsEnabled() && Boolean(triggerKeyPrefix && [...V48_SCOPE_B_IDS].some((id) => triggerKeyPrefix.includes(id)));
+  if (p.grantedTrigger && triggerKeyPrefix && !skipV48ScopeB) {
     const gt = p.grantedTrigger;
     acc.triggers.push({
       triggerId: `${triggerKeyPrefix}:${gt.effectId}`, effectId: gt.effectId,

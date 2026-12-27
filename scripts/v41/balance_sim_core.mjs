@@ -129,6 +129,7 @@ function classifyDamageHits(hits, bucket) {
     if (h.source === 'dot') bucket.dot += d;
     else if (h.source === 'companion') bucket.summon += d;
     else if (h.source === 'pulse') bucket.construct += d;
+    else if (h.sourceCategoryV48 === 'inheritance_proc' || h.source === 'secondary') bucket.inheritance += d;
     else if (h.source === 'trigger') bucket.gearProc += d;
     else bucket.direct += d;
   }
@@ -222,9 +223,9 @@ export function createScenarioFixture(m, cfg) {
   };
 }
 
-function summarizeSeedMetrics(mode, frames, wavesCleared, bossKilled, dmg, stats, fx) {
+function summarizeSeedMetrics(mode, frames, wavesCleared, bossKilled, realCleared, dmg, stats, fx) {
   const totalSec = Math.max(0.04, frames / 25);
-  const totalDmg = dmg.direct + dmg.dot + dmg.summon + dmg.construct + dmg.gearProc + dmg.merc;
+  const totalDmg = dmg.direct + dmg.dot + dmg.summon + dmg.construct + dmg.gearProc + dmg.inheritance + dmg.merc;
   const pct = (v) => (totalDmg > 0 ? Number(((v / totalDmg) * 100).toFixed(1)) : 0);
   const waveNorm = Math.max(1, wavesCleared);
   return {
@@ -232,6 +233,7 @@ function summarizeSeedMetrics(mode, frames, wavesCleared, bossKilled, dmg, stats
     seconds: Number(totalSec.toFixed(2)),
     wavesCleared,
     bossKilled: mode === 'solo_boss' ? bossKilled : null,
+    realCleared,
     avgWaveFrames: mode === 'waves' ? Number((frames / waveNorm).toFixed(1)) : null,
     avgWaveSec: mode === 'waves' ? Number((totalSec / waveNorm).toFixed(2)) : null,
     ttkFrames: mode === 'solo_boss' ? frames : null,
@@ -239,10 +241,15 @@ function summarizeSeedMetrics(mode, frames, wavesCleared, bossKilled, dmg, stats
     effectiveDps: Number((totalDmg / totalSec).toFixed(1)),
     totalDamage: Math.round(totalDmg),
     damageSharePct: {
-      direct: pct(dmg.direct), dot: pct(dmg.dot), summon: pct(dmg.summon + dmg.merc),
+      direct: pct(dmg.direct + dmg.inheritance), dot: pct(dmg.dot), summon: pct(dmg.summon + dmg.merc),
       construct: pct(dmg.construct), gearProc: pct(dmg.gearProc),
     },
+    damageLedgerSplitPct: {
+      direct: pct(dmg.direct), dot: pct(dmg.dot), summon: pct(dmg.summon), merc: pct(dmg.merc),
+      construct: pct(dmg.construct), gearProc: pct(dmg.gearProc), inheritance: pct(dmg.inheritance),
+    },
     resourceIdleRatePct: Number(((stats.idleFrames / Math.max(1, frames)) * 100).toFixed(1)),
+    actionIdleRatePct: Number(((stats.idleFrames / Math.max(1, frames)) * 100).toFixed(2)),
     potionsUsed: stats.potionsUsed,
     potionsPer100Sec: Number(((stats.potionsUsed / totalSec) * 100).toFixed(2)),
     heroDeaths: stats.heroDeaths,
@@ -262,10 +269,11 @@ export function runSingleCombatSeed(m, cfg) {
   const { mode = 'waves', targetWaves = 5, maxFrames = 3000 } = cfg;
   const fx = createScenarioFixture(m, cfg);
   const { c, w, chronicle, runtime } = fx;
-  const dmg = { direct: 0, dot: 0, summon: 0, construct: 0, gearProc: 0, merc: 0 };
+  const dmg = { direct: 0, dot: 0, summon: 0, construct: 0, gearProc: 0, inheritance: 0, merc: 0 };
   const stats = { idleFrames: 0, mercAliveFrames: 0, mercDeaths: 0, heroDeaths: 0, potionsUsed: 0 };
   let wavesCleared = 0;
   let bossKilled = false;
+  let unearnedAdvance = false;
   const trace = cfg.traceV48 ? { clears: [], resets: [], outcome: 'timeout' } : null;
   const sampleDecision = trace && cfg.attachDecisionTrace?.(m, w, cfg.pm, trace);
 
@@ -285,7 +293,7 @@ export function runSingleCombatSeed(m, cfg) {
   while (frames < maxFrames) {
     const waveRef = c.enemies;
     const preWaveHp = waveRef.reduce((s, e) => s + Math.max(0, e.hp), 0);
-    const prevDmgTotal = dmg.direct + dmg.dot + dmg.summon + dmg.construct + dmg.gearProc;
+    const prevDmgTotal = dmg.direct + dmg.dot + dmg.summon + dmg.construct + dmg.gearProc + dmg.inheritance;
     const prevTick = c.tick;
     const beltBefore = c.belt;
     const hadAction = Boolean(w.activeAction);
@@ -293,7 +301,7 @@ export function runSingleCombatSeed(m, cfg) {
     frames += 1;
     sampleDecision?.(waveRef !== c.enemies, hadAction);
 
-    const postHeroDmg = (dmg.direct + dmg.dot + dmg.summon + dmg.construct + dmg.gearProc) - prevDmgTotal;
+    const postHeroDmg = (dmg.direct + dmg.dot + dmg.summon + dmg.construct + dmg.gearProc + dmg.inheritance) - prevDmgTotal;
     const mercDelta = Math.max(0, (preWaveHp - waveRef.reduce((s, e) => s + Math.max(0, e.hp), 0)) - postHeroDmg);
     if (mercDelta > 0.01) dmg.merc += mercDelta;
     for (const ev of c.defenseEvents || []) {
@@ -318,18 +326,10 @@ export function runSingleCombatSeed(m, cfg) {
     // Softcore defeat replaces the belt even when the bounded event log is full.
     const revived = trace ? beltBefore !== c.belt : newLogs.some((l) => String(l.msg).includes('营地圣光庇护'));
     if (revived) { stats.heroDeaths += 1; trace?.resets.push(frames); }
-    if (defeated) {
-      stats.heroDeaths += 1;
-      if (trace) trace.outcome = 'defeat';
-      break;
-    }
-    if (c.tick === prevTick && c.enemies.length === 0) {
-      if (trace) trace.outcome = 'stopped';
-      break;
-    }
-
+    if (defeated) { stats.heroDeaths += 1; if (trace) trace.outcome = 'defeat'; break; }
+    if (c.tick === prevTick && c.enemies.length === 0) { if (trace) trace.outcome = 'stopped'; break; }
     if (waveRef !== c.enemies) {
-      if (trace && waveRef.some(e => e.hp > 0)) { trace.outcome = 'retreat'; break; }
+      if (waveRef.some(e => e.hp > 0)) { unearnedAdvance = true; if (trace) trace.outcome = 'retreat'; break; }
       wavesCleared += 1;
       trace?.clears.push(frames);
       if (mode === 'solo_boss' || wavesCleared >= targetWaves) {
@@ -343,13 +343,23 @@ export function runSingleCombatSeed(m, cfg) {
     trace.idleFrames = stats.idleFrames;
     trace.disabledSlots = fx.snap.heroWear.disabledSlots;
   }
-  const result = summarizeSeedMetrics(mode, frames, wavesCleared, bossKilled, dmg, stats, fx);
+  const realCleared = !unearnedAdvance && (mode === 'solo_boss' ? bossKilled : wavesCleared >= targetWaves);
+  const result = summarizeSeedMetrics(mode, frames, wavesCleared, bossKilled, realCleared, dmg, stats, fx);
   return trace ? { ...result, trace } : result;
 }
 
 export function runMultiSeedScenario(m, cfg, seeds = BALANCE_SEEDS) {
-  const runs = seeds.map((seed) => runSingleCombatSeed(m, { ...cfg, seed }));
+  const needTrace = Boolean(cfg.traceV48 || cfg.attachDecisionTrace);
+  const runs = seeds.map((seed) => runSingleCombatSeed(m, { ...cfg, traceV48: needTrace, seed }));
   const avg = (fn) => Number((runs.reduce((s, r) => s + fn(r), 0) / runs.length).toFixed(2));
+  const idleReasons = {};
+  let totalIdleFrames = 0;
+  if (cfg.attachDecisionTrace) {
+    for (const r of runs) {
+      totalIdleFrames += r.trace?.idleFrames ?? 0;
+      for (const f of r.trace?.idle ?? []) idleReasons[f.reason] = (idleReasons[f.reason] ?? 0) + 1;
+    }
+  }
   return {
     masteryId: cfg.pm.masteryId,
     branch: cfg.branch,
@@ -372,7 +382,19 @@ export function runMultiSeedScenario(m, cfg, seeds = BALANCE_SEEDS) {
       construct: avg((r) => r.damageSharePct.construct),
       gearProc: avg((r) => r.damageSharePct.gearProc),
     },
+    damageLedgerSplitPct: {
+      direct: avg((r) => r.damageLedgerSplitPct.direct),
+      dot: avg((r) => r.damageLedgerSplitPct.dot),
+      summon: avg((r) => r.damageLedgerSplitPct.summon),
+      merc: avg((r) => r.damageLedgerSplitPct.merc),
+      construct: avg((r) => r.damageLedgerSplitPct.construct),
+      gearProc: avg((r) => r.damageLedgerSplitPct.gearProc),
+      inheritance: avg((r) => r.damageLedgerSplitPct.inheritance),
+    },
     resourceIdleRatePct: avg((r) => r.resourceIdleRatePct),
+    actionIdleRatePct: avg((r) => r.actionIdleRatePct),
+    realClearRatePct: avg((r) => (r.realCleared ? 100 : 0)),
+    ...(cfg.attachDecisionTrace ? { idleReasonCounts: idleReasons, totalIdleFrames } : {}),
     potionsPer100Sec: avg((r) => r.potionsPer100Sec),
     heroDeathRatePer100Waves: avg((r) => r.heroDeathRatePer100Waves),
     mercDeathsPer100Waves: avg((r) => r.mercDeathsPer100Waves),

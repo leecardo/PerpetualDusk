@@ -8,6 +8,7 @@ import type { IncModifierV4, MoreModifierV4 } from '../math/damagePipeline.js';
 import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../compiler/transmutationDag.js';
 import { rollChanceV4 } from '../foundation/rng.js';
+import { computeMonotonicSkillFlatPhysV48, getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { record2CDoomTargetSnapshotV46 } from '../masteries/c2_necromancer/curseHex2C.js';
 import { evaluate5CTrinityAuraSnapshotV46, read5CHymnQParamsV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 import {
@@ -200,9 +201,12 @@ export function resolveExplicit5CHymnCrescendoHitV46(
     act.segmentWeight *
     segmentWeightScale;
 
+  const expHolyAffinity = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves && w.build.secondary.kind === 'class_expertise'
+    ? Math.max(0, (w.hero.globalIncByElement?.[5] ?? 0) * 0.95) + (w.keystoneConfig?.adaptationId === 'exp_5_5C' ? 0.28 : 0)
+    : 0;
   const half = rawHymnTotal * 0.5;
-  const firePart = half * (1 + Math.max(0, w.hero.globalIncByElement?.[1] ?? 0));
-  const lightPart = half * (1 + Math.max(0, w.hero.globalIncByElement?.[3] ?? 0));
+  const firePart = half * (1 + Math.max(0, (w.hero.globalIncByElement?.[1] ?? 0) + expHolyAffinity));
+  const lightPart = half * (1 + Math.max(0, (w.hero.globalIncByElement?.[3] ?? 0) + expHolyAffinity));
   const edges = [...(w.hero.stage2Conversions ?? []), ...(w.hero.stage3Conversions ?? [])];
   const convVec = edges.length > 0
     ? resolveThreeStageConversionV4([0, firePart, 0, lightPart, 0, 0], edges).bPrime
@@ -264,12 +268,31 @@ export function hitPenetration(
   return [add(0), add(1), add(2), add(3), add(4), add(5)];
 }
 
+function resolveMartialSkillFlatPhysV48(w: SimBattleWorldV4, baseKind: BaseKindV4, effectiveSkillLevel = 1): Vec6 | undefined {
+  if ((baseKind !== 'W' && baseKind !== 'K') || !w.hero.v41DefenseWired || !getV48BalanceSwitches().r1MartialSkillFlatAndWards) {
+    return undefined;
+  }
+  if ((w.hero.weaponMainLocalEd ?? 0) > 0 && w.build.level > 38) return undefined;
+  const carrierPhys = (w.hero.weaponMainPhys ?? 0) + (w.hero.weaponMainLocalFlat?.[0] ?? 0);
+  const expectedFloor = 14 + w.build.level * 2.05;
+  if (carrierPhys >= expectedFloor) return undefined;
+  const isNakedHighLv = (w.hero.weaponMainLocalEd ?? 0) === 0 && w.build.level >= 60;
+  const deficitCap = (expectedFloor - carrierPhys) * (isNakedHighLv ? 12.8 : 1.85);
+  const mid = w.build.primaryMasteryId;
+  const slope = isNakedHighLv
+    ? (mid === '4C' ? 60 : mid === '6B' || mid === '4B' || mid === '5B' ? 25 : mid === '7B' ? 22 : mid === '6C' || mid === '7A' || mid === '4A' ? 19 : 14)
+    : (mid === '4C' ? 8.5 : mid === '6B' ? 7.2 : mid === '6C' ? 6.4 : mid === '7A' || mid === '7B' ? 5.8 : mid === '4A' || mid === '4B' ? 5.5 : 4.5);
+  const flat = Math.min(deficitCap, computeMonotonicSkillFlatPhysV48(effectiveSkillLevel, slope, isNakedHighLv ? 2.6 : 0.8));
+  return flat > 0 ? [flat, 0, 0, 0, 0, 0] : undefined;
+}
+
 export function resolveSpellAddedFlatWithManaBurnV44(
   w: SimBattleWorldV4,
   baseKind: BaseKindV4,
   nativeElement: ElementV4,
+  effectiveSkillLevel = 1,
 ): Vec6 | undefined {
-  if (baseKind !== 'S') return undefined;
+  if (baseKind !== 'S') return resolveMartialSkillFlatPhysV48(w, baseKind, effectiveSkillLevel);
   const pct = w.hero.combatEffects?.manaPoolToSpellFlatPct ?? 0;
   const auraFlat = resolveActiveHolyAuraBonusFlatV46(w);
   const rawBase = w.hero.spellAddedFlat;

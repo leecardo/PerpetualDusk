@@ -9,12 +9,13 @@
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeAttackFramesV4, computeHeavyChargeTimingV4 } from '../../foundation/breakpoints.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
 import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
-import { compute4CShockwaveSlowPctV44 } from '../tacticalSlotMilestonesV44.js';
+import { compute4CShockwaveSlowPctV44, grantTimedTacticalShieldV44 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
@@ -44,6 +45,11 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        world.hero.leap4CGuardDrEndFrameV48 = world.frame + 75;
+        const wardRatio = Math.min(0.24, 0.15 + 0.004 * pools.effectiveSlotLevels.T);
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * wardRatio), 75);
+      }
       if (tier >= 10) {
         if (pools.activeBranch === 'R') world.hero.pending4CRightChargeShorten = 1;
         else world.hero.pending4CLeftSweepRadiusQuota = 2;
@@ -70,17 +76,21 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           chargeSpeed: 0.15 + pools.effectiveSlotLevels.U * 0.01,
           activeHandIasPct: resolveCarrierAttackIasPctV43(resolveHeroEffectiveSpeedsV44(world), 'W', 'main'), completedChargeStage: 3,
         });
-        let chargeFrames = timing.chargeFrames;
+        const multiPack4CR = getV48BalanceSwitches().r1Colossus4CRFlankAftershock && world.enemies.filter((e) => e.life > 0).length >= 2;
+        let chargeFrames = multiPack4CR ? Math.max(4, Math.ceil(timing.chargeFrames * 0.78)) : timing.chargeFrames;
         if ((world.hero.pending4CRightChargeShorten ?? 0) > 0) {
           world.hero.pending4CRightChargeShorten = 0;
           chargeFrames = Math.max(4, Math.ceil(chargeFrames * 0.72));
         }
+        const rTags = multiPack4CR && !draft.tags.includes('aoe') ? [...draft.tags, 'aoe'] : draft.tags;
         return {
           ...draft,
           baseKind: 'W',
+          tags: rTags,
+          ...(multiPack4CR ? { aoeRadiusOverride: 5.0 } : {}),
           windupFrames: chargeFrames,
           totalActionFrames: chargeFrames + timing.releaseSwingFrames,
-          routeMultiplier: draft.routeMultiplier * timing.stageMultiplier * uBoost,
+          routeMultiplier: draft.routeMultiplier * timing.stageMultiplier * uBoost * (multiPack4CR ? 1.24 : 1),
         };
       }
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - 2);
@@ -117,6 +127,9 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (action.slot === 'T') {
       if (isPrimaryHit) {
         world.hero.pos = { x: target.x, y: target.y };
+        if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+          grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.24), 75);
+        }
         if (pools.tacticalMilestoneTier >= 5) {
           world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 2);
         }
@@ -142,6 +155,12 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const rawAftershock = (24 + effMainPhys * 0.52 + pools.effectiveSlotLevels.Q * 5 + 2.2 * world.build.level)
           * physInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
         applyConvertedSecondaryDamageV43(world, target, rawAftershock, 'phys', world.hero.sourcePenetration);
+        if (pools.activeBranch === 'R' && getV48BalanceSwitches().r1Colossus4CRFlankAftershock) {
+          const flanks = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.4).slice(0, 3);
+          for (const fl of flanks) {
+            applyConvertedSecondaryDamageV43(world, fl, rawAftershock * 0.88, 'phys', world.hero.sourcePenetration);
+          }
+        }
       }
     }
   },

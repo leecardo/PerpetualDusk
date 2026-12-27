@@ -10,6 +10,7 @@
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
+import { computeHighLevelPeakFactorV48 } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveHeroEffectiveSpeedsV44 } from '../../runtime/actionTimingRouterV43.js';
@@ -51,7 +52,10 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 {
-    const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
+    const peakMod8B = (world.hero.weaponMainPhys ?? 0) >= 220
+      ? computeHighLevelPeakFactorV48(world.build.level, pools.activeBranch === 'R' ? 0.24 : 0.14)
+      : 1;
+    const uBoost = (1 + pools.effectiveSlotLevels.U * 0.028) * peakMod8B;
     const isBearR = pools.activeBranch === 'R';
     const cyclePct = world.hero.combatEffects?.shapeshiftStanceCyclePct ?? 0;
     const consumeStanceCycle = (): number => {
@@ -101,7 +105,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           baseKind: 'C',
           totalSegments: 1,
           segmentWeight: 1.0,
-          routeMultiplier: draft.routeMultiplier * (1.58 + bearArmorScale) * uBoost * stanceCycleMult,
+          routeMultiplier: draft.routeMultiplier * (1.58 + bearArmorScale) * uBoost * stanceCycleMult * peakMod8B,
           interruptibleFrames: false,
         });
       }
@@ -117,7 +121,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         totalActionFrames: totalF,
         windupFrames: windupF,
         segmentWeight: 0.42,
-        routeMultiplier: draft.routeMultiplier * uBoost * stanceCycleMult,
+        routeMultiplier: draft.routeMultiplier * uBoost * stanceCycleMult * peakMod8B,
         payMode: 'startup',
         interruptibleFrames: !consumeFullSuperArmor,
         allowMidSequenceRetarget: true,
@@ -172,7 +176,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         if (isPrimaryHit) {
           const physInc = 1 + Math.max(0, world.hero.globalIncByElement?.[0] ?? 0);
           const quakeRaw = (20 + world.build.level * 1.85 + pools.effectiveSlotLevels.Q * 3.2 + computeBoundedLiveArmorHitBonusV4(resolveEffectiveHeroLiveArmorV44(world), 0.14, 120))
-            * physInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
+            * physInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q * computeHighLevelPeakFactorV48(world.build.level, 0.22);
           applyConvertedSecondaryDamageV43(world, target, quakeRaw, 'phys', world.hero.sourcePenetration);
         }
       }

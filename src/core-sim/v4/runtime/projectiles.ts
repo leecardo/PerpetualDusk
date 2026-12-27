@@ -50,6 +50,9 @@ export interface ProjectileEntityV4 {
   hasSplit: boolean;
   readonly allowReturnFlight: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
+  readonly chainRetentionOverrideV48?: number;
+  readonly scatterExtraHitScaleV48?: number;
+  readonly pierceFalloffMultV48?: number;
   readonly unusedChainSingleRefract?: boolean;
   readonly extraSingleRefractHops?: number;
   readonly skillId?: string;
@@ -108,6 +111,9 @@ export function spawnProjectileBatchV4(params: {
   readonly returnFlight?: boolean;
   readonly isThrowingAxe?: boolean;
   readonly allowScatterFocusExtraHit?: boolean;
+  readonly chainRetentionOverrideV48?: number;
+  readonly scatterExtraHitScaleV48?: number;
+  readonly pierceFalloffMultV48?: number;
   readonly unusedChainSingleRefract?: boolean;
   readonly extraSingleRefractHops?: number;
   readonly splitReturnRetentionBonus?: number;
@@ -175,6 +181,9 @@ export function spawnProjectileBatchV4(params: {
       hasSplit: false,
       allowReturnFlight: Boolean(params.returnFlight),
       allowScatterFocusExtraHit: params.allowScatterFocusExtraHit,
+      chainRetentionOverrideV48: params.chainRetentionOverrideV48,
+      scatterExtraHitScaleV48: params.scatterExtraHitScaleV48,
+      pierceFalloffMultV48: params.pierceFalloffMultV48,
       unusedChainSingleRefract: params.unusedChainSingleRefract,
       extraSingleRefractHops: params.extraSingleRefractHops,
       skillId: params.skillId,
@@ -209,6 +218,7 @@ function handleDerivationOnCollision(
   if (p.isReturning) return { refractBonus: 0, extraRefractBonus: 0 };
   if (p.remainingPierce > 0) {
     p.remainingPierce -= 1;
+    if (p.pierceFalloffMultV48 !== undefined) p.damageMultiplier *= p.pierceFalloffMultV48;
     return { refractBonus: 0, extraRefractBonus: 0 };
   }
   if (p.remainingChain > 0) {
@@ -221,7 +231,7 @@ function handleDerivationOnCollision(
       const ang = Math.atan2(next.y - p.pos.y, next.x - p.pos.x);
       p.vel = { vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd };
       p.remainingChain -= 1;
-      p.damageMultiplier *= 0.8;
+      p.damageMultiplier *= (p.chainRetentionOverrideV48 ?? 0.8);
       return { refractBonus: 0, extraRefractBonus: 0 };
     }
     const refractBonus = p.unusedChainSingleRefract ? Math.min(0.30, p.remainingChain * 0.12) : 0;
@@ -318,7 +328,7 @@ export function stepProjectilesOneFrameV4(params: {
           const usedExtra = tracker.extraSameTargetHits[enemy.id] ?? 0;
           if (!p.allowScatterFocusExtraHit || usedExtra >= MAX_EXTRA_SAME_TARGET_HITS_V4) continue;
           tracker.extraSameTargetHits[enemy.id] = usedExtra + 1;
-          mult = p.damageMultiplier * 0.25;
+          mult = p.damageMultiplier * 0.25 * (p.scatterExtraHitScaleV48 ?? 1);
         } else {
           tracker.primaryHitEnemyIds.push(enemy.id);
         }

@@ -7,6 +7,7 @@
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
+import { computeHighLevelPeakFactorV48, getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { evaluate4BLifePaymentSafetyV47, V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
 import { commitActiveResourceSpendV4, createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
@@ -24,6 +25,7 @@ import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEnti
 import {
   compute4AParryChanceV44,
   compute4BMissingLifeHealRatioV44,
+  grantTimedTacticalShieldV44,
 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -68,6 +70,9 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.parry4AExtendedOnce = false;
       world.hero.parry4ACanExtendOnce = tier >= 10;
       world.hero.parry4AHardControlImmune = tier >= 15;
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.13), 63);
+      }
       if (tier >= 5) {
         world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 2);
       }
@@ -79,6 +84,9 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const currentHand = world.hero.dualWieldWeapons ? world.hero.activeHandToggle : 'main';
     world.hero.activeHandToggle = world.hero.dualWieldWeapons ? (currentHand === 'main' ? 'off' : 'main') : 'main';
 
+    const highGrad4A = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves &&
+      world.build.level > 52 && (world.hero.weaponMainPhys ?? 0) >= 240;
+    const highGradWave4A = highGrad4A && world.enemies.filter((e) => e.life > 0).length >= 2;
     if (slot === 'Q') {
       const qCost = (world.hero.whirlwind4ARageDiscountEndFrame ?? 0) > world.frame ? 3 : 4;
       world.hero.secondaryResource = Math.max(0, world.hero.secondaryResource - qCost);
@@ -88,6 +96,8 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const totalF = Math.max(segs + 1, computeAttackFramesV4(isProcR ? 14 : 10, handIas));
       const segInt = Math.max(1, Math.floor((totalF - 2) / Math.max(1, segs - 1)));
       const windupF = Math.max(1, totalF - segInt * (segs - 1) - 1);
+      const cleaveMod = highGrad4A ? computeHighLevelPeakFactorV48(world.build.level, isProcR ? 0.12 : 0.26) : 1;
+      const wavePeakMod = highGradWave4A ? (isProcR ? 0.78 : 0.45) : 1;
       return {
         ...draft,
         baseKind: 'W',
@@ -97,14 +107,19 @@ export const TWIN_BLADE_FURY_4A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         totalActionFrames: totalF,
         windupFrames: windupF,
         segmentWeight: isProcR ? 0.34 : 0.68,
-        routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.28 : draft.routeMultiplier) * uBoost,
+        ...(highGradWave4A ? { aoeSplashWeightOverride: isProcR ? 0.34 : 0.18 } : {}),
+        routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.28 : draft.routeMultiplier) * uBoost * cleaveMod * wavePeakMod,
       };
     }
+    const pSingleMod = highGrad4A && pools.activeBranch === 'L' ? 0.72 : 1;
+    const pWaveMod = highGradWave4A ? (pools.activeBranch === 'L' ? 0.54 : 0.80) : 1;
+    const pTotalMod = pSingleMod * pWaveMod;
     return {
       ...draft,
       baseKind: 'W',
       activeHand: currentHand,
-      routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.20 : draft.routeMultiplier) * uBoost,
+      ...(highGradWave4A ? { aoeSplashWeightOverride: 0.32 } : {}),
+      routeMultiplier: (pools.activeBranch === 'L' ? draft.routeMultiplier * 1.20 : draft.routeMultiplier) * uBoost * pTotalMod,
     };
   },
 

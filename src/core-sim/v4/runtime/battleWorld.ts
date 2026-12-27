@@ -195,6 +195,8 @@ export interface SimBattleWorldV4 {
     pending4CRightChargeShorten?: number;
     pending4CLeftSweepRadiusQuota?: number;
     leap4CArmorAndImmuneEndFrame?: number;
+    leap4CGuardDrEndFrameV48?: number;
+    undead2ACommandWindowEndFrameV48?: number;
     pending5AFreeForgeCount?: number;
     bastion5BArmorBonusPct?: number;
     bastion5BArmorEndFrame?: number;

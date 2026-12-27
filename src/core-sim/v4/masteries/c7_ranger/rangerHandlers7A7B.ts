@@ -7,12 +7,14 @@
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import { computeHighLevelPeakFactorV48, getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import {
   apply7APreyMarkToEnemyV44,
   compute7BTetherRetentionBonusV44,
+  grantTimedTacticalShieldV44,
   refundHeroManaWithLedgerV44,
 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
@@ -59,6 +61,9 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
       if (target) apply7APreyMarkToEnemyV44(target, world.frame, pools.effectiveSlotLevels.T, tier);
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.19), 63);
+      }
       if (pools.awakeningUnlocked || tier >= 5) {
         world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
       }
@@ -69,14 +74,18 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     if (slot === 'U') world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
     const activeHand = pickRangerActiveHandV43(world);
+    const sw7A = getV48BalanceSwitches();
+    const highGrad7AL = pools.activeBranch !== 'R' && sw7A.r3HighPeakModeration8B4AFastWaves &&
+      world.build.level > 52 && (world.hero.weaponMainPhys ?? 0) >= 195;
+    const peakMod7AL = highGrad7AL ? computeHighLevelPeakFactorV48(world.build.level, 0.33) : 1;
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(3, world.hero.secondaryResource + 1);
       return {
         ...draft,
         activeHand,
-        routeMultiplier: draft.routeMultiplier * uBoost,
+        routeMultiplier: draft.routeMultiplier * uBoost * peakMod7AL,
         spawnsProjectile: true,
-        projectileConfig: { count: 1, pierce: 2, chain: 0, split: 0, returnFlight: false },
+        projectileConfig: { count: 1, pierce: 2, ...(highGrad7AL ? { pierceFalloffMultV48: 0.45 } : {}), chain: 0, split: 0, returnFlight: false },
       };
     }
     if (slot === 'Q') {
@@ -98,15 +107,18 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           projectileConfig: { count: 1, pierce: 3, chain: 0, split: 0, returnFlight: false },
         };
       }
+      const highGradWave7AL = highGrad7AL && world.enemies.filter((e) => e.life > 0).length >= 2;
       return {
         ...draft,
         ...critPatch,
         activeHand,
-        routeMultiplier: draft.routeMultiplier * (1 + aim * 0.14) * uBoost,
+        routeMultiplier: draft.routeMultiplier * (1 + aim * 0.14) * uBoost * peakMod7AL,
         spawnsProjectile: true,
         projectileConfig: {
           count: 5,
           pierce: 1,
+          ...(highGradWave7AL ? { pierceFalloffMultV48: 0.38 } : {}),
+          ...(sw7A.r3SkyPiercer7ALExtraSameTarget55Pct ? { scatterExtraHitScaleV48: 0.32 } : {}),
           chain: 0,
           split: 0,
           returnFlight: false,
@@ -147,6 +159,9 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const tier = pools.tacticalMilestoneTier;
       world.hero.pending7BTetherActionsQuota = 3;
       world.hero.pending7BTetherRetentionBonus = compute7BTetherRetentionBonusV44(pools.effectiveSlotLevels.T);
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.24), 80);
+      }
       if (tier >= 5) {
         world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
       }
@@ -190,17 +205,20 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (world.hero.pending7BTetherActionsQuota === 0) world.hero.pending7BTetherRetentionBonus = 0;
       return { speedBonusPct: 25, splitReturnRetentionBonus: bonus };
     };
+    const highGradWave7B = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves && world.build.level > 52 &&
+      (world.hero.weaponMainPhys ?? 0) >= 140 && world.enemies.filter((e) => e.life > 0).length >= 2;
+    const waveMod7B = highGradWave7B ? computeHighLevelPeakFactorV48(world.build.level, isReturnR ? 0.50 : 0.28) : 1;
     if (slot === 'P') {
       world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + 1);
       const tether = consumeTetherPatch();
       return {
         ...draft,
         activeHand,
-        routeMultiplier: draft.routeMultiplier * uBoost * catchMult,
+        routeMultiplier: draft.routeMultiplier * uBoost * catchMult * waveMod7B,
         spawnsProjectile: true,
         projectileConfig: isReturnR
           ? { count: 1, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true, ...tether }
-          : { count: 1, pierce: 1, chain: 2, split: 2, returnFlight: false, ...tether },
+          : { count: 1, pierce: 1, ...(highGradWave7B ? { pierceFalloffMultV48: 0.50 } : {}), chain: 2, split: 2, returnFlight: false, ...tether },
       };
     }
     if (slot === 'Q') {
@@ -209,6 +227,9 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const tether = consumeTetherPatch();
       const extraChain = !isReturnR && (world.hero.pending7BLeftQExtraChain ?? 0) > 0 ? 1 : 0;
       world.hero.pending7BLeftQExtraChain = 0;
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.09), 50);
+      }
       let singleFocusMult = 1;
       if ((world.hero.pending7BSingleFocusQQuota ?? 0) > 0) {
         world.hero.pending7BSingleFocusQQuota = 0;
@@ -217,11 +238,11 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return {
         ...draft,
         activeHand,
-        routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2) * uBoost * catchMult * singleFocusMult,
+        routeMultiplier: draft.routeMultiplier * (1 + mom * 0.2) * uBoost * catchMult * singleFocusMult * waveMod7B,
         spawnsProjectile: true,
         projectileConfig: isReturnR
           ? { count: 2, pierce: 0, chain: 0, split: 0, returnFlight: true, isThrowingAxe: true, allowScatterFocusExtraHit: true, ...tether }
-          : { count: 1, pierce: 1, chain: 3 + extraChain, allowBoundedExtraChain: extraChain > 0, split: 3, returnFlight: false, ...tether },
+          : { count: 1, pierce: 1, ...(highGradWave7B ? { pierceFalloffMultV48: 0.50 } : {}), chain: 3 + extraChain, allowBoundedExtraChain: extraChain > 0, split: 3, returnFlight: false, ...tether },
       };
     }
     return { ...draft, activeHand, routeMultiplier: draft.routeMultiplier * uBoost };

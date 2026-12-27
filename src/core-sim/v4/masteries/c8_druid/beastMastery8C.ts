@@ -8,6 +8,7 @@
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import { computeHighLevelPeakFactorV48, getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { computeHunterMarkFocusMultV44, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
@@ -125,7 +126,8 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const activeBeasts = world.companions.filter((u) => u.category === 'Beast' && u.state === 'ACTIVE');
       const distinctSpecies = new Set(activeBeasts.map((b) => b.role)).size;
       const symbiosisMult = (pools.activeBranch === 'R' && distinctSpecies >= 3) ? 1.35 : 1.0;
-      const packMult = (pools.activeBranch === 'L' && activeBeasts.filter((b) => b.role === 'wolf').length >= 3) ? 1.30 : 1.0;
+      const packPeakMod = pools.activeBranch === 'L' ? computeHighLevelPeakFactorV48(world.build.level, 0.12) : 1;
+      const packMult = ((pools.activeBranch === 'L' && activeBeasts.filter((b) => b.role === 'wolf').length >= 3) ? 1.30 : 1.0) * packPeakMod;
       const awkMult = pools.awakeningUnlocked ? 1.20 : 1.0;
       const uBoost = 1 + pools.effectiveSlotLevels.U * 0.03;
       const unitMult = world.hero.unitDamageMult || 1;
@@ -144,6 +146,11 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         b.nextActionFrame = Math.min(b.nextActionFrame, world.frame + 3);
       }
       applySecondaryDamageV4(world, target, stampedeSum, 'phys', world.hero.sourcePenetration);
+      if (getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves) {
+        for (const nb of world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 4.8).slice(0, 2)) {
+          applySecondaryDamageV4(world, nb, stampedeSum * 0.58, 'phys', world.hero.sourcePenetration);
+        }
+      }
       return 'handled_instant';
     }
     return draft;

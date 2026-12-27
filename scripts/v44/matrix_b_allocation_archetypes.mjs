@@ -86,7 +86,7 @@ export function buildArchetypeSpecV44(m, pm, branch, archetype, level = 85) {
   } else if (archetype === 'cycle') {
     str = meta.statFocus === 'str' ? 136 : 98;
     dex = meta.statFocus === 'dex' ? 136 : 98;
-    ene = meta.statFocus === 'ene' ? 205 : 156;
+    ene = meta.statFocus === 'ene' ? 194 : 156;
   } else {
     str = meta.statFocus === 'str' ? 124 : 98;
     dex = meta.statFocus === 'dex' ? 124 : 98;
@@ -222,7 +222,6 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
   const targetWaves = mode === 'waves' ? 3 : 1;
   const maxFrames = mode === 'waves' ? 500 : 420;
   const qSpec = pm.slots.Q;
-  const tSpec = pm.slots.T;
   const qNeedMana = Math.max(10, qSpec.manaCost);
   const dualCore = ['2B', '5A', '6A', '8A'].includes(pm.masteryId);
 
@@ -243,7 +242,6 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     const preMana = w.hero.mana;
     const preOverheated = w.frame < w.hero.overheatLockoutEndFrame;
     const qCdReady = (w.cooldownEndFrames[qSpec.skillId] ?? 0) <= w.frame + 1;
-    const tOnCd = (w.cooldownEndFrames[tSpec.skillId] ?? 0) > w.frame + 1;
 
     const beltBefore = c.belt;
     m.stepLiveCombatTickV4(chronicle, runtime);
@@ -258,16 +256,16 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     }
 
     const act = w.activeAction;
-    if (!act) {
+    if (!act && w.enemies.some((e) => e.life > 0)) {
       decisionPoints += 1;
       resourceWindowDecisions += 1;
-    } else if (act.rootId !== prevRootId) {
+    } else if (act && act.rootId !== prevRootId) {
       prevRootId = act.rootId;
       decisionPoints += 1;
       const isFallback = act.tags.includes('basic_fallback');
       const isForcedBuilder = act.slot === 'P' && !dualCore && qCdReady;
       const manaStressed = preMana < qNeedMana + w.hero.manaTacticalFloor + 6;
-      if (isFallback || preOverheated || (isForcedBuilder && (manaStressed || tOnCd))) {
+      if (isFallback || preOverheated || (isForcedBuilder && manaStressed)) {
         resourceWindowDecisions += 1;
       }
     }

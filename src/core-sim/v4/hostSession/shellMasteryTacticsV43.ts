@@ -5,6 +5,7 @@
 import type { ElementV4, MasteryIdV4 } from '../contracts/index.js';
 import { computeMerged1AManaShieldRatioV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { computeMerged4AParryChanceV43 } from '../masteries/c4_bloodsworn/twinAndBlood4A4B.js';
 import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
@@ -237,8 +238,10 @@ function decideCasterMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, sa
     case '3A': {
       if (s.canBreakOverheat3A && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
       if (s.orbitCount < 2 && legal('light_bolt')) return pick('light_bolt', 3, 1.05);
+      const rTuned = getV48BalanceSwitches().r2Astral3AROverheatAndTactics && s.branch === 'R';
       const trimHeat = s.branch === 'R' ? (s.secRes > 94 && !legal('chain_light')) : s.secRes >= 76;
-      if ((s.hasInheritedT || trimHeat || (s.secRes >= 45 && !s.consecrationReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
+      const wantFillerT = rTuned ? (s.hpRatio < 0.72 && !s.absorbShieldReady) : (s.secRes >= 45 && !s.consecrationReady);
+      if ((s.hasInheritedT || trimHeat || wantFillerT) && legal('curse_lr')) return pick('curse_lr', 3, 1.05);
       const qHeat = s.branch === 'R' ? (fast ? 76 : 85) : (fast ? 42 : 48);
       return (s.secRes >= qHeat && legal('chain_light')) ? pick('chain_light', 4, 1.38) : (legal('static_field') ? pick('static_field', 2, 1.06) : null);
     }

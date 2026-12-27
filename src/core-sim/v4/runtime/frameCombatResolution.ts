@@ -206,7 +206,7 @@ export function executeSingleHitAgainstEnemyV4(
       componentId: act.skillId, baseKind: act.baseKind, activeHand: effActiveHand, nativeSpellElement: act.nativeElement,
       routeMultiplier: act.routeMultiplier * execMult * awk2CMult, effectiveSkillLevel: act.effectiveSkillLevel,
       effectiveness: act.effectiveness, segmentWeight: effSegWeight, tags: act.tags,
-      addedFlatDamage: resolveSpellAddedFlatWithManaBurnV44(w, act.baseKind, act.nativeElement),
+      addedFlatDamage: resolveSpellAddedFlatWithManaBurnV44(w, act.baseKind, act.nativeElement, act.effectiveSkillLevel),
       conversionEdges: mods.conversionEdges,
     }],
     incModifiers: mods.incModifiers,
@@ -253,7 +253,7 @@ export function executeActionHitsOnTargetsV4(
       .filter((e) => e.id !== primaryTarget.id && e.life > 0 && Math.hypot(e.x - primaryTarget.x, e.y - primaryTarget.y) <= splashRadius)
       .sort((a, b) => (Math.hypot(a.x - primaryTarget.x, a.y - primaryTarget.y) - Math.hypot(b.x - primaryTarget.x, b.y - primaryTarget.y)) || (a.id < b.id ? -1 : 1));
     const splashTargets = isFullScreen5C ? allInRadius : allInRadius.slice(0, 4);
-    const splashWeight = isFullScreen5C ? 1.0 : 0.85;
+    const splashWeight = isFullScreen5C ? 1.0 : (act.aoeSplashWeightOverride ?? 0.85);
     for (const splash of splashTargets) {
       executeSingleHitAgainstEnemyV4(w, act, splash, triggerQueue, events, splashWeight, effects);
     }
@@ -297,7 +297,7 @@ export function resolveProjectileHitsV4(
       components: [{
         componentId: skillId, baseKind, activeHand: ph.activeHand, nativeSpellElement: nativeElement,
         routeMultiplier, effectiveSkillLevel, effectiveness, segmentWeight, tags,
-        addedFlatDamage: resolveSpellAddedFlatWithManaBurnV44(w, baseKind, nativeElement),
+        addedFlatDamage: resolveSpellAddedFlatWithManaBurnV44(w, baseKind, nativeElement, effectiveSkillLevel),
         conversionEdges: mods.conversionEdges,
       }],
       incModifiers: mods.incModifiers,

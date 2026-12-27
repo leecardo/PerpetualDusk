@@ -2,6 +2,7 @@
 
 import { ELEMENT_INDEX_V4, type ElementV4 } from '../contracts/index.js';
 import { rollChanceV4 } from '../foundation/rng.js';
+import { isV48GearEffectsEnabled } from '../foundation/v48BalanceSwitches.js';
 import { projectSummaryDotsFromStacksV46 } from '../hostSession/enemyStackedDotsAndAffixesV46.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
@@ -200,13 +201,13 @@ export function executeFiredTriggerEffectV48(
   const anchor = (fired.targetId ? w.enemies.find(e => e.id === fired.targetId) : undefined);
   const aliveAnchor = anchor && anchor.life > 0 ? anchor : undefined;
 
-  if (!isGear) {
+  if (!isGear || !isV48GearEffectsEnabled()) {
     const fallbackTgt = aliveAnchor ?? w.enemies.find(e => e.life > 0);
-    if (!fallbackTgt) return { primaryTargetAfter: null, isEquipmentTrigger: false };
+    if (!fallbackTgt) return { primaryTargetAfter: null, isEquipmentTrigger: isGear };
     const elemIdx = ELEMENT_INDEX_V4[trig.element];
-    const incMult = 1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.65;
+    const incMult = isGear ? 1 : (1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.65);
     applyHitAndRecord(w, fallbackTgt, trig.damageScalar * incMult, trig.element, fired, effectId, 0, mitigate, effects);
-    return { primaryTargetAfter: fallbackTgt, isEquipmentTrigger: false };
+    return { primaryTargetAfter: fallbackTgt, isEquipmentTrigger: isGear };
   }
 
   const baseSumB = computeTriggerCarrierBaseSumV48(w, ev.baseKind, ev.activeHandV48 ?? 'main', ev.carrierBaseSumSnapshotV48);
