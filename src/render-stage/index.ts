@@ -4,5 +4,7 @@ export * from './webgl/hd2dShaders';
 export * from './v4ActionVisualAndAudioMap';
 export * from './v47StageFeedbackAggregator';
 export * from './v47StageCanvasOverlays';
+export * from './v48VisualCadenceGovernor';
+export * from './v48UnifiedPopAggregator';
 export { RealSoundFx } from './audio/soundFx';
 export { RealStageBridge, drawChronicleStageOverlays, drawUberAndAffixOverlays } from './stageBridge';
