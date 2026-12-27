@@ -195,7 +195,12 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (!target) return draft;
 
     if (slot === 'U') {
-      world.hero.shadowClonesV46 = { count: pools.activeBranch === 'L' ? 2 : 1, endFrame: world.frame + 250 };
+      const cnt = pools.activeBranch === 'L' ? 2 : 1;
+      const seq = world.nextRootSeq++;
+      const instanceIds = cnt === 2
+        ? [`shadow_clone_${seq}_1`, `shadow_clone_${seq}_2`]
+        : [`shadow_clone_${seq}_1`];
+      world.hero.shadowClonesV46 = { count: cnt, endFrame: world.frame + 250, instanceIds };
       world.hero.shadowCloneSplashTakenMultV46 = 0.75;
       return 'handled_instant';
     }

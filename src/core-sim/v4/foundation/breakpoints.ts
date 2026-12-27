@@ -153,3 +153,29 @@ export function computeFixedIcdFramesV4(
   if (!Number.isFinite(fixedIcdFrames) || fixedIcdFrames <= 0) return 0;
   return Math.max(1, Math.floor(fixedIcdFrames));
 }
+
+/** V4.8 §5.3: Soft-capped effective equipment move speed e = min(45, m / (1 + m / 80)) */
+export function computeEffectiveMoveSpeedPctV48(moveSpeedPct = 0): number {
+  const m = Math.max(0, Number.isFinite(moveSpeedPct) ? moveSpeedPct : 0);
+  return Math.min(45, m / (1 + m / 80));
+}
+
+/** V4.8 §5.3 Entry 1: Automatic camp departure frames (excludes equipment FRW from baseCampFrames) */
+export function computeCampDepartureFramesV48(baseCampFrames: number, moveSpeedPct = 0): number {
+  const base = Math.max(1, Math.ceil(Number.isFinite(baseCampFrames) ? baseCampFrames : 8));
+  const e = computeEffectiveMoveSpeedPctV48(moveSpeedPct);
+  return Math.ceil(base * Math.max(0.70, 1 / (1 + e / 100)));
+}
+
+/** V4.8 §5.3 Entry 2: Tactical maneuver cooldown frames (base 150F = 6s, floor 0.75 -> 113F) */
+export function computeTacticalManeuverCooldownFramesV48(moveSpeedPct = 0): number {
+  const e = computeEffectiveMoveSpeedPctV48(moveSpeedPct);
+  return Math.ceil(150 * Math.max(0.75, 1 / (1 + (0.75 * e) / 100)));
+}
+
+/** V4.8 §5.3 Entry 3: Dodge recovery frames max(1, ceil(10 / (1 + (dodgeRecoveryPct + 0.5*e)/100))) */
+export function computeDodgeRecoveryFramesV48(dodgeRecoveryPct = 0, moveSpeedPct = 0): number {
+  const rec = Math.max(0, Number.isFinite(dodgeRecoveryPct) ? dodgeRecoveryPct : 0);
+  const e = computeEffectiveMoveSpeedPctV48(moveSpeedPct);
+  return Math.max(1, Math.ceil(10 / (1 + (rec + 0.5 * e) / 100)));
+}

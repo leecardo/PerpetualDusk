@@ -139,6 +139,20 @@ export function activeStageUnits(world: SimBattleWorldV4) {
     units.push({ id: u.uid, summonKey, hp: u.life, maxHp: u.maxLife, isTurret: !!cue?.startsWith('construct_'),
       isFloatingTotem: u.role === 'raven', attacking: untilAttack >= 0 && untilAttack < 3 });
   }
+  const clones = world.hero.shadowClonesV46;
+  if (clones && world.frame < clones.endFrame && clones.count > 0) {
+    const rawIds = clones.instanceIds && clones.instanceIds.length > 0
+      ? clones.instanceIds.slice(0, clones.count)
+      : Array.from({ length: Math.min(2, clones.count) }, (_, i) => `shadow_clone_${clones.endFrame}_${i + 1}`);
+    const heroAttacking = Boolean(world.activeAction && world.activeAction.actorId === 'hero');
+    for (let idx = 0; idx < rawIds.length; idx++) {
+      units.push({
+        id: rawIds[idx], summonKey: 'sum_shadow_clone', hp: 1, maxHp: 1,
+        isTurret: false, isFloatingTotem: false, isShadowClone: true, cloneSlotIndex: idx,
+        attacking: heroAttacking,
+      });
+    }
+  }
   for (const o of world.persistentObjects) {
     const cue = entityCues[o.kind];
     if (!cue || o.terminationReason !== null || o.endFrame <= world.frame) continue;

@@ -55,8 +55,8 @@ const liveCore = new Set(resolveCoreSuites());
 const liveStat = new Set(STATISTICAL_SUITES);
 const liveBrowser = new Set(BROWSER_SUITES.map(b => b.script));
 const detEntries = Object.entries(ledger.deterministic);
-assert.equal(detEntries.filter(([, v]) => v.status === 'retained').length, 113);
-assert.equal(detEntries.filter(([, v]) => v.status === 'migrated').length, 2);
+assert.equal(detEntries.filter(([, v]) => v.status === 'retained').length, 112);
+assert.equal(detEntries.filter(([, v]) => v.status === 'migrated').length, 3);
 assert.ok(ledger.migratedHelpers['scripts/v42/test_v42_p0_atlas_integrity.mjs']);
 for (const [script, meta] of detEntries) {
   assert.ok(liveCore.has(script), `Missing deterministic suite: ${script}`);

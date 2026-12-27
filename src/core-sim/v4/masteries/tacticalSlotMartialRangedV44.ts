@@ -106,13 +106,14 @@ export function resolveEnemyTargetResDebuffVecV44(frame: number, enemy: SimEnemy
   const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > frame);
   const preyDebuff = markActive ? (enemy.preyMarkResDebuffPct ?? 0) : 0;
   const hymnLfStrip = (enemy.hymnLightFireStripEndFrameV46 ?? 0) > frame ? (enemy.hymnLightFireStripPctV46 ?? 0) : 0;
-  if (strip <= 0 && preyDebuff <= 0 && hymnLfStrip <= 0) return undefined;
+  const procLightStrip = (enemy.procLightResDebuffEndFrameV48 ?? 0) > frame ? (enemy.procLightResDebuffPtsV48 ?? 0) : 0;
+  if (strip <= 0 && preyDebuff <= 0 && hymnLfStrip <= 0 && procLightStrip <= 0) return undefined;
   const physElem = strip + preyDebuff;
   return [
     physElem,
     physElem + hymnLfStrip,
     physElem,
-    physElem + hymnLfStrip,
+    physElem + hymnLfStrip + procLightStrip,
     physElem,
     strip,
   ];

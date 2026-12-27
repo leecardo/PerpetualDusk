@@ -50,6 +50,8 @@ import type { createFrameResourceLockTableV4 } from './contentionLock.js';
 import { evaluate4BTacticalStateV47, resolveActiveWorldPostureV47 } from './dotTacticsAndCatalysisV47.js';
 import { availableCorpseV4, needsCorpseV4 } from './frameStepperHelpers.js';
 import { ensure8CPackRosterV43 } from './summonSyncV43.js';
+import type { PersistentObjectInstanceV4 } from './persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48, isWhitelistedPersistentPulseObjectV48 } from './triggerEffectsV48.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 
 export interface HeroActionTimingSpeedsV43 {
@@ -311,15 +313,23 @@ export function commitCustomizedHeroSlotActionV43(params: {
 
 export function enqueueHeroPulseTriggerOnceV43(
   w: SimBattleWorldV4,
-  objUid: string,
+  obj: PersistentObjectInstanceV4,
   enemy: SimEnemyEntityV4,
   triggerQueue: TriggerEventCandidateV4[],
 ): boolean {
-  if (!w.triggers.some((t) => !t.triggerId.startsWith('hero:'))) return false;
+  const whitelistOk = isWhitelistedPersistentPulseObjectV48(obj);
+  const hasEligible = w.triggers.some((t) =>
+    !t.triggerId.startsWith('hero:') ||
+    (whitelistOk && (t.hook === 'on_effective_hit' || Boolean(t.hooks?.includes('on_effective_hit')))),
+  );
+  if (!hasEligible) return false;
+  if (obj.carrierBaseSumSnapshotV48 === undefined) {
+    obj.carrierBaseSumSnapshotV48 = computeTriggerCarrierBaseSumV48(w, 'S', 'main');
+  }
   triggerQueue.push({
     frame: w.frame,
     eventSeq: w.nextEventSeq++,
-    rootId: `pulse_${objUid}_f${w.frame}`,
+    rootId: `pulse_${obj.uid}_f${w.frame}`,
     hook: 'on_effective_hit',
     originKind: 'persistent_pulse',
     baseKind: 'S',
@@ -330,6 +340,9 @@ export function enqueueHeroPulseTriggerOnceV43(
     segmentWeight: 1,
     hasValidTarget: enemy.life > 0 || w.enemies.some((x) => x.life > 0),
     targetId: enemy.id,
+    targetAliveV48: enemy.life > 0,
+    persistentWhitelistOkV48: whitelistOk,
+    carrierBaseSumSnapshotV48: obj.carrierBaseSumSnapshotV48,
   });
   return true;
 }

@@ -49,6 +49,19 @@ export interface TriggerEventCandidateV4 {
   readonly segmentWeight: number;
   readonly hasValidTarget: boolean;
   readonly targetId: string | null;
+  readonly activeHandV48?: 'main' | 'off';
+  readonly carrierBaseSumSnapshotV48?: number;
+  readonly persistentWhitelistOkV48?: boolean;
+  readonly carrierValidV48?: boolean;
+  readonly targetAliveV48?: boolean;
+  readonly hasNeighborIn4m5V48?: boolean;
+  readonly killSnapshotV48?: {
+    readonly deadId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly maxLife: number;
+    readonly tier: 'normal' | 'elite' | 'boss';
+  };
 }
 
 export interface TriggerRuntimeBookkeepingV4 {
@@ -103,19 +116,31 @@ function evaluateGates1To8(
   ev: TriggerEventCandidateV4,
   book: TriggerRuntimeBookkeepingV4,
 ): 'skip_silent' | 'rejected_logged' | 'pass_to_cost' {
-  // Gate 1: Non-rootable passive/DoT sources never initiate trigger chains; persistent pulses fire inheritance triggers only
+  // Gate 1: Non-rootable passive/DoT sources never initiate chains; hero:* stops at depth 1 & whitelisted persistent pulses
   if (NON_ROOTABLE_ORIGINS.has(ev.originKind)) return 'skip_silent';
-  if (ev.originKind === 'persistent_pulse' && trig.triggerId.startsWith('hero:')) return 'skip_silent';
-  // Gate 2: Hook, BaseKind & Tag whitelist -> Theoretical Opportunity
-  if (trig.hook !== ev.hook) return 'skip_silent';
+  const isGearTrig = trig.triggerId.startsWith('hero:');
+  if (isGearTrig && ev.originKind === 'trigger_proc') return 'skip_silent';
+  if (isGearTrig && ev.originKind === 'persistent_pulse' && (!ev.persistentWhitelistOkV48 || ev.hook !== 'on_effective_hit')) {
+    return 'skip_silent';
+  }
+  // Gate 2: Hook (incl. multi-hook), BaseKind, Carrier & Tag whitelist -> Theoretical Opportunity
+  const matchesHook = trig.hook === ev.hook || Boolean(trig.hooks?.includes(ev.hook));
+  if (!matchesHook) return 'skip_silent';
   if (ev.baseKind && trig.allowedBases.length > 0 && !trig.allowedBases.includes(ev.baseKind)) return 'skip_silent';
+  if (isGearTrig && ev.carrierValidV48 === false) return 'skip_silent';
   if (trig.requiredTags && !trig.requiredTags.every((t) => ev.tags.includes(t))) return 'skip_silent';
 
   const ctr = ensureCounter(book, trig.triggerId);
   ctr.theoreticalOpportunities += 1;
 
-  // Gate 3: Ancestor chain anti-reentrancy & valid target
-  if (ev.ancestorEffectIds.includes(trig.triggerId) || !ev.hasValidTarget) {
+  // Gate 3: Ancestor chain anti-reentrancy & valid target (explicit kill / self-benefit effects allow 0 living enemies)
+  const selfBenefitOk =
+    trig.effectId === 'uniq_c1_shield_frost' ||
+    trig.effectId === 'proc_holy_pulse' ||
+    (trig.effectId === 'proc_kill_soul_feast' && ev.hook === 'on_kill');
+  const gearHitTargetOk = !isGearTrig || (ev.hook !== 'on_effective_hit' && ev.hook !== 'on_crit') ||
+    (trig.effectId === 'proc_frost_nova' ? (ev.targetAliveV48 !== false || ev.hasNeighborIn4m5V48 === true) : ev.targetAliveV48 !== false);
+  if (ev.ancestorEffectIds.includes(trig.triggerId) || ((!ev.hasValidTarget || !gearHitTargetOk) && !selfBenefitOk)) {
     ctr.lossByReentrancyOrInvalidTarget += 1;
     return 'rejected_logged';
   }
@@ -189,8 +214,11 @@ export function evaluateTriggerQueueStepV4(params: {
     }
     ctr.qualifiedCandidates += 1;
 
-    // Gate 10: Effectiveness-weighted proc roll on triggerAndProc stream
-    const effScale = Math.min(1, Math.max(0, ev.effectiveness * ev.segmentWeight));
+    // Gate 10: Effectiveness-weighted proc roll on triggerAndProc stream (0.35 on hero:* persistent pulse)
+    const isGearTrig = trig.triggerId.startsWith('hero:');
+    const effScale = (isGearTrig && ev.originKind === 'persistent_pulse')
+      ? 0.35
+      : Math.min(1, Math.max(0, ev.effectiveness * ev.segmentWeight));
     const pProc = Math.min(1, Math.max(0, trig.baseChance) * effScale);
     const rolled = rollChanceV4(rng, 'triggerAndProc', pProc);
     rng = rolled.streams;
@@ -214,8 +242,11 @@ export function evaluateTriggerQueueStepV4(params: {
       ledgerRecord = spend.ledgerRecord;
     }
 
-    if (trig.personalIcdFrames > 0) {
-      params.book.personalIcdEnd[trig.triggerId] = ev.frame + Math.floor(trig.personalIcdFrames);
+    const effPersonalIcd = (isGearTrig && ev.originKind === 'persistent_pulse')
+      ? Math.max(15, Math.floor(trig.personalIcdFrames))
+      : Math.floor(trig.personalIcdFrames);
+    if (effPersonalIcd > 0) {
+      params.book.personalIcdEnd[trig.triggerId] = ev.frame + effPersonalIcd;
     }
     if (trig.groupIcdId && (trig.groupIcdFrames ?? 0) > 0) {
       params.book.groupIcdEnd[trig.groupIcdId] = ev.frame + Math.floor(trig.groupIcdFrames!);

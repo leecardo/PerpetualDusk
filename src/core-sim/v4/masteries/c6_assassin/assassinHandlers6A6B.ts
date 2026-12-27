@@ -16,6 +16,7 @@ import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from '../../runtime/triggerEffectsV48.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
@@ -82,6 +83,7 @@ function spawn6AConstructInstanceV44(
     maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
     element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
     radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
+    carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(world, 'S'),
     sourcePenetration: world.hero.sourcePenetration,
   }, !isMineR, world.terminationsLog);
 }

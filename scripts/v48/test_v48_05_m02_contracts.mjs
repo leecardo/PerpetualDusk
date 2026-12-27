@@ -95,7 +95,7 @@ assertNear(preMit(120, 0.04 * Math.min(80000, 20000), 1.0, 0.80), 1656, 1e-9, 'E
 assertNear(preMit(150, 0, 1.0, 0.85), 277.5, 1e-9, 'EX-09 tie poison');
 assertNear(preMit(150, 0, 1.6, 0.85), 354, 1e-9, 'EX-09 phys higher');
 // EX-10 Sunder + penetration & EX-11 negative resistance cap
-assertNear(459 * (1 - (0.95 - 0.15)), 91.8, 1e-9, 'EX-10 sunder');
+assertNear(459 * (1 - (0.95 - 0.2 * 0.15)), 36.72, 1e-9, 'EX-10 sunder');
 assertNear(333 * (1 - Math.max(-1.0, -0.85 - 0.25)), 666, 1e-9, 'EX-11 neg res cap');
 
 // 3. §5.3 moveSpeedPct 3-entry-point breakpoint calibration

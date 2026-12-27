@@ -172,7 +172,8 @@
       "status": "retained"
     },
     "scripts/v43/test_v43_05_keystones_inheritances.mjs": {
-      "status": "retained"
+      "status": "migrated",
+      "reason": "M03 §9.2：将绝对禁止英雄驻场脉冲装备触发升级为白名单驻场正例（6A-L 哨卫 0.35 效率与 >=15F ICD + on_crit 零机会）与非白名单反例（6A-R 地雷零装备机会但保留传承执行）"
     },
     "scripts/v43/test_v43_06_kernel_panel_parity.mjs": {
       "status": "retained"

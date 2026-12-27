@@ -16,6 +16,7 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from '../../runtime/triggerEffectsV48.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
@@ -128,6 +129,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
             maxCountGroup: '8a_cataclysm_fields', maxGroupInstances: 3,
             element: compElem, basePulseScalar: baseScalar, radius: 4.5,
             remainingCharges: null, boostedPulsesRemaining: 2, boostedPulseMult: pulseMult,
+            carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(world, 'S'),
             terminationReason: null, sourcePenetration: world.hero.sourcePenetration,
           }, false, world.terminationsLog);
         }
@@ -190,6 +192,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           basePulseScalar: baseScalar,
           radius: 4.5,
           remainingCharges: null,
+          carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(world, 'S'),
           terminationReason: null,
           sourcePenetration: world.hero.sourcePenetration,
         },

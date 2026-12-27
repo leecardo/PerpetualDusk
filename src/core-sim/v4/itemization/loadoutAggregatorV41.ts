@@ -200,9 +200,13 @@ function absorbOnePayload(
   if (p.grantedTrigger && triggerKeyPrefix) {
     const gt = p.grantedTrigger;
     acc.triggers.push({
-      triggerId: `${triggerKeyPrefix}:${gt.effectId}`, ownerId: 'hero', sourceSlotOrder: slotOrder,
-      hook: gt.hook, allowedBases: gt.allowedBases, maxDepth: 1,
-      personalIcdFrames: gt.personalIcdFrames, independentManaCost: gt.independentManaCost,
+      triggerId: `${triggerKeyPrefix}:${gt.effectId}`, effectId: gt.effectId,
+      ownerId: 'hero', sourceSlotOrder: slotOrder,
+      hook: gt.hook, ...(gt.hooks ? { hooks: gt.hooks } : {}),
+      allowedBases: gt.allowedBases, maxDepth: 1,
+      personalIcdFrames: gt.personalIcdFrames,
+      ...(gt.groupIcdId ? { groupIcdId: gt.groupIcdId, groupIcdFrames: gt.groupIcdFrames ?? gt.personalIcdFrames } : {}),
+      independentManaCost: gt.independentManaCost,
       baseChance: gt.baseChance, damageScalar: gt.damageScalar, element: gt.element,
     });
   }
@@ -241,17 +245,21 @@ function collectActiveGlobalAccum(params: {
     if (activePieceSet.size >= 3) absorbOnePayload(acc, `setBonus:${setId}:3pc`, setDef.threePieceBonus, 25, `hero:set3:${setId}`);
   }
   for (const r of params.relicSatchel.equippedRelics) {
-    if (params.build.level >= r.reqLevel) absorbOnePayload(acc, `satchel:${r.relicUid}`, r.payload, 20);
+    if (params.build.level >= r.reqLevel) {
+      absorbOnePayload(acc, `satchel:${r.relicUid}`, r.payload, 20, `hero:satchel:${r.relicUid}`);
+    }
   }
   for (const mSlot of params.mercActiveSlots) {
     const mItem = params.mercEquippedBySlot?.[mSlot];
     if (!mItem) continue;
     for (const entry of collectItemPayloadsV43(mItem, params.catalog)) {
-      if (entry.payload.allyAuraAuthorized) absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30);
-      else if (entry.payload.allyDefenseAuraAuthorized) {
+      if (entry.payload.allyAuraAuthorized) {
+        absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30, `hero:mercAura:${mSlot}:${entry.sourceTag}`);
+      } else if (entry.payload.allyDefenseAuraAuthorized) {
         absorbOnePayload(acc, `mercDefAura:${mSlot}:${entry.sourceTag}`, {
           flatArmor: entry.payload.flatArmor, resistances: entry.payload.resistances,
           maxResBonus: entry.payload.maxResBonus, physDrPct: entry.payload.physDrPct,
+          dotMitigationPct: entry.payload.dotMitigationPct, lifeRegenPerSec: entry.payload.lifeRegenPerSec,
           allyDefenseAuraAuthorized: true,
         }, 30);
       }

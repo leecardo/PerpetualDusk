@@ -82,7 +82,9 @@ function assignRawCarriersAndSpeedsV44(world: SimBattleWorldV4, snapshot: Compil
   h.equippedBootLocalEd = snapshot.bootCarrier?.localBootEd ?? 0;
   h.bootFlat = snapshot.bootCarrier?.localBootFlat;
   h.clawBodyOverride = evaluateEffectiveClawBodyPhysV43(lvl, snapshot.clawBodyScale, 0);
+  h.clawBodyScale = snapshot.clawBodyScale;
   h.bodyFlat = snapshot.clawBodyFlat;
+  h.moveSpeedPct = snapshot.moveSpeedPct;
 }
 
 export function applyCompiledLoadoutWithConservationV41(

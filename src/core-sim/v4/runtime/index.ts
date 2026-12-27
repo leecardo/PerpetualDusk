@@ -11,3 +11,4 @@ export * from './tacticsEngine.js';
 export * from './frameStepper.js';
 export * from './offlineRunner.js';
 export * from './dotTacticsAndCatalysisV47.js';
+export * from './triggerEffectsV48.js';

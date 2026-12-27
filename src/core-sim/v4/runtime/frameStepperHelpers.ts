@@ -76,6 +76,12 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     w.hero.tacticalShieldBonus = 0;
     w.hero.tacticalShieldExpireFrame = 0;
   }
+  if ((w.hero.frostShieldEndFrameV48 ?? 0) > 0 && w.frame >= w.hero.frostShieldEndFrameV48!) {
+    const remFrost = Math.max(0, w.hero.frostShieldAmountV48 ?? 0);
+    if (remFrost > 0) w.hero.shield = Math.max(0, w.hero.shield - remFrost);
+    w.hero.frostShieldAmountV48 = 0;
+    w.hero.frostShieldEndFrameV48 = 0;
+  }
   if (w.hero.shadowClonesV46 && w.frame >= w.hero.shadowClonesV46.endFrame) {
     w.hero.shadowClonesV46 = null;
     const hasInhClone = w.build.secondary.kind === 'dual_class' && w.build.secondary.inheritanceChoiceId === '6c_inh_shadow_clone' && w.build.secondaryPoints.inh >= 1;
@@ -99,6 +105,12 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     }
     if (e.wildHunterVulnEndFrame !== undefined && w.frame >= e.wildHunterVulnEndFrame) {
       e.wildHunterVulnPct = 0; e.wildHunterVulnEndFrame = undefined;
+    }
+    if (e.procLightResDebuffEndFrameV48 !== undefined && w.frame >= e.procLightResDebuffEndFrameV48) {
+      e.procLightResDebuffPtsV48 = 0; e.procLightResDebuffEndFrameV48 = undefined;
+    }
+    if (e.procArcShockEndFrameV48 !== undefined && w.frame >= e.procArcShockEndFrameV48) {
+      e.procArcShockVulnPctV48 = 0; e.procArcShockEndFrameV48 = undefined;
     }
     if (e.hexBrandsV46 && e.hexBrandsV46.length > 0) {
       trimEnemyHexBrandsToCapV46(w, e, pools2C ? resolveEnemyHexBrandCapV46(w, pools2C, e) : 1);
@@ -130,7 +142,6 @@ function stepPersistentObjectPulsesV43(
   effects?: IndependentEffectsV4,
 ): void {
   if (w.persistentObjects.length === 0) return;
-  let pulseTrigQueued = false;
   let passives: ReturnType<typeof evaluateWorldSecondaryPassivesV43> | null = null;
   let active8AWind: typeof w.persistentObjects | null = null;
   let active8AFire: typeof w.persistentObjects | null = null;
@@ -150,6 +161,7 @@ function stepPersistentObjectPulsesV43(
       : 1;
     const pulseBoost = (obj.boostedPulsesRemaining ?? 0) > 0 ? (obj.boostedPulseMult ?? 1) : 1;
     let pulsed = false;
+    let pulseTrigQueued = false;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
         const bonus = obj.ownerId === 'hero' ? (w.hero.combatEffects?.fieldAndConstructInc ?? 0) : 0;
@@ -168,7 +180,7 @@ function stepPersistentObjectPulsesV43(
         effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
         if (!pulseTrigQueued && obj.ownerId === 'hero' && effDmg > 0) {
-          pulseTrigQueued = enqueueHeroPulseTriggerOnceV43(w, obj.uid, e, triggerQueue);
+          pulseTrigQueued = enqueueHeroPulseTriggerOnceV43(w, obj, e, triggerQueue);
         }
         pulsed = true;
       }

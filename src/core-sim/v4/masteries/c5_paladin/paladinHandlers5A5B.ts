@@ -14,6 +14,7 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from '../../runtime/triggerEffectsV48.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { on5ATempestPilgrimHammerActionV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
@@ -124,6 +125,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         initialLifetimeFrames: initLife, periodFrames: 12, nextTickFrame: world.frame + 12,
         maxCountGroup: '5a_hammers', maxGroupInstances: cap,
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
+        carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(world, 'S'),
         sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
       on5ATempestPilgrimHammerActionV44(world, pools, 'P', target, hammerBase);

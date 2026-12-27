@@ -958,9 +958,21 @@ export const RealStageBridge: any = {
   resolveUnitAssetKey(u, is8Bit = this.tier === 'fc_8bit') {
     if (!u) return null;
     const assets = is8Bit ? this.nanoBananaRaw.fc8_units : this.nanoBananaRaw.hd2d_units;
-    if (typeof u.spriteKey === 'string' && Object.prototype.hasOwnProperty.call(assets, u.spriteKey)) return u.spriteKey;
+    const hasKey = (k) => Boolean(assets && Object.prototype.hasOwnProperty.call(assets, k));
+    if (typeof u.spriteKey === 'string' && hasKey(u.spriteKey)) return u.spriteKey;
+    if (u.summonKey === 'sum_shadow_clone') {
+      if (hasKey('sum_shadow_clone')) return 'sum_shadow_clone';
+      return hasKey('assassin_shadow_6c') ? 'assassin_shadow_6c' : (hasKey('assassin_martial_6b') ? 'assassin_martial_6b' : 'shadow_assassin');
+    }
     if (u.summonKey) return u.summonKey;
     if (u.kind === 'sorc') {
+      if (u.doctrine === 'C') {
+        if (u.mastery === 'necrotic_artifice') return hasKey('necromancer_hex_2c') ? 'necromancer_hex_2c' : 'necrotic_artifice';
+        if (u.mastery === 'holy_crusader') return hasKey('crusader_hymn_5c') ? 'crusader_hymn_5c' : 'holy_crusader';
+        if (u.mastery === 'shadow_assassin') {
+          return hasKey('assassin_shadow_6c') ? 'assassin_shadow_6c' : (hasKey('assassin_martial_6b') ? 'assassin_martial_6b' : 'shadow_assassin');
+        }
+      }
       if (u.doctrine === 'B') {
         if (u.mastery === 'storm_sorcery') return 'sorceress_icefire_1b';
         if (u.mastery === 'necrotic_artifice') return 'necromancer_plague_2b';
@@ -1807,7 +1819,7 @@ export const RealStageBridge: any = {
     if (mKey === 'zealot_penitent') return true;
     if (mKey === 'primal_druid' && doc === 'B') return true;
     if (mKey === 'holy_crusader' && doc === 'B') return true;
-    if (mKey === 'shadow_assassin' && doc === 'B') return true;
+    if (mKey === 'shadow_assassin' && (doc === 'B' || doc === 'C')) return true;
     return false;
   },
   isHeroMeleeAction(mKey, kit, skillKind, visual = null) {

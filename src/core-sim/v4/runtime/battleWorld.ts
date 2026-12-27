@@ -44,6 +44,7 @@ export interface HexBrandInstanceV46 {
 export interface ShadowCloneStateV46 {
   count: number;
   endFrame: number;
+  readonly instanceIds?: readonly string[];
 }
 
 export interface Active6CQSnapshotV46 {
@@ -71,8 +72,15 @@ export interface SimEnemyEntityV4 {
   life: number;
   readonly maxLife: number;
   readonly isEliteOrBoss?: boolean;
+  readonly isBoss?: boolean;
+  readonly isElite?: boolean;
+  heroKillHookFiredV48?: boolean;
   readonly resistances: readonly [number, number, number, number, number, number];
   ailments: AilmentInstanceV4[];
+  procLightResDebuffPtsV48?: number;
+  procLightResDebuffEndFrameV48?: number;
+  procArcShockVulnPctV48?: number;
+  procArcShockEndFrameV48?: number;
   chillProgress?: number;
   chilledUntil?: number;
   shockStacks?: number;
@@ -289,6 +297,13 @@ export interface SimBattleWorldV4 {
     equippedBootPhys: number;
     equippedBootLocalEd?: number;
     clawBodyOverride?: number;
+    clawBodyScale?: number;
+    moveSpeedPct?: number;
+    frostShieldAmountV48?: number;
+    frostShieldEndFrameV48?: number;
+    tacticalManeuverCdFramesV48?: number;
+    cleansableAilmentsV48?: readonly { readonly instanceId: string; readonly remainingEffectiveDamage: number; readonly kind?: string }[];
+    lastCatalysisTriggerRootIdV48?: string;
     softSkills?: SoftSkillBonusesV4;
     sunderAuthorized?: readonly boolean[];
     sourcePenetration?: Vec6;
@@ -382,6 +397,7 @@ export interface CreateInitialBattleWorldParamsV4 {
   readonly gearParryChance?: number;
   readonly gearManaShieldRatio?: number;
   readonly dodgeChance?: number;
+  readonly moveSpeedPct?: number;
   readonly v46Stats?: CompiledV46LoadoutStats;
   readonly enemyStatusV46?: EnemyStatusRuntimeStateV42;
   readonly desiredSummonCapUsed?: number;
@@ -415,6 +431,7 @@ function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBa
     permGearDodgeChance: params.dodgeChance,
     permGearManaReservationEfficiency: params.manaReservationEfficiency,
     dodgeChance: params.dodgeChance,
+    moveSpeedPct: params.moveSpeedPct,
     v46Stats: params.v46Stats,
     enemyStatusV46: params.enemyStatusV46,
     manaShieldRatio: params.manaShieldRatio ?? params.gearManaShieldRatio ?? 0,

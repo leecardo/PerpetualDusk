@@ -74,6 +74,7 @@ import {
   stepEnemyPressureAttacksV4,
 } from './frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from './persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from './triggerEffectsV48.js';
 import { spawnProjectileBatchV4, stepProjectilesOneFrameV4 } from './projectiles.js';
 import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
 import { exportTriggerTelemetryV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
@@ -152,6 +153,7 @@ function runPhase3And4ActionsAndProjectiles(
           periodFrames: 15, nextTickFrame: w.frame + 15, maxCountGroup: act.spawnsPersistentKind, maxGroupInstances: 3,
           element: act.nativeElement, basePulseScalar: 32 * Math.max(0.1, act.routeMultiplier) * elemInc,
           radius: 4, remainingCharges: null, terminationReason: null,
+          carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(w, 'S'),
           sourcePenetration: w.hero.sourcePenetration,
         }, act.spawnsPersistentKind === 'sentry', w.terminationsLog);
         effHit = true;
