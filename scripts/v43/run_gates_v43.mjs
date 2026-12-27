@@ -80,7 +80,7 @@ const V42_CORE_SUITES = [
   'scripts/v42/test_shield_swap_and_attr_alignment.mjs',
 ];
 
-const STATISTICAL_SUITES = [
+export const STATISTICAL_SUITES = [
   'scripts/v41/test_v41_mf_economy_stats.mjs',
   'scripts/v41/benchmark_v41_balance_matrix.mjs',
   'scripts/v42/test_v42_15_m16_and_crash.mjs',
@@ -142,7 +142,7 @@ function discoverDeterministicSuites() {
   ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
-function resolveCoreSuites() {
+export function resolveCoreSuites() {
   const heavyFirst = [
     'scripts/v43/test_v43_00_playtest_fixes.mjs',
     'scripts/v41/test_v41_full_ui_integrity.mjs',
