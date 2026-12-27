@@ -11,10 +11,10 @@
  *   - ◆15: Branch L next 1 Q recruit within 2.5s (63F) costs 0 Bone Stock; Branch R Golem sacrifice refunds 50% Q mana + 3s (75F) 14% maxLife Bone Shield
  */
 
+import { applyOffenseDamageV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -62,7 +62,7 @@ function execute2ATacticalSlotV44(
       if (tgt) {
         const sacScale = compute2ASacrificeBlastScaleV44(effT);
         const sacDmg = Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale * (world.hero.unitDamageMult || 1) * sacScale);
-        applySecondaryDamageV4(world, tgt, sacDmg, 'phys', world.hero.sourcePenetration);
+        applyOffenseDamageV48(world, tgt, sacDmg, 'phys', world.hero.sourcePenetration);
       }
       if (tier >= 15 && isLoneGolem && sacrificed.role === 'golem') {
         refundHeroManaWithLedgerV44(world, 8, '2a_lone_golem_sac_refund');

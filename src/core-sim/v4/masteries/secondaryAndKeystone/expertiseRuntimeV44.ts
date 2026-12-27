@@ -4,10 +4,11 @@
  *     routing `exp_2_2C`, `exp_5_5C`, and `exp_6_6C` cleanly to their dedicated Spec §5.4 mastery hooks without extra raw hits.
  */
 
+import { applyOffenseDamageV48, settleOffenseV48, setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
-import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
+import { accumulateChill, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import type { KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import {
   extendPersistentObjectLifetimeOnceV44,
@@ -105,13 +106,13 @@ export function onExecutedInheritanceTriggerSideEffectV44(
       }
     }
   } else if (triggerId === 'inh_exp6_inh_evade') {
-    world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(8 + world.build.level * 0.25));
+    setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + Math.round(8 + world.build.level * 0.25)), triggerId, { kind: 'inheritance' });
   } else if (triggerId === 'inh_exp1_inh_discharge' && target && target.life > 0) {
     const hadState = (target.shockStacks ?? 0) > 0 || (target.chilledUntil ?? 0) > world.frame;
     target.shockStacks = Math.min(5, (target.shockStacks ?? 0) + 1);
     target.shockExpireFrame = world.frame + 125;
     if (hadState) {
-      applySecondaryDamageV4(world, target, Math.round((16 + world.build.level * 0.9) * elemIncMult(world, 'light')), 'light', world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, Math.round((16 + world.build.level * 0.9) * elemIncMult(world, 'light')), 'light', world.hero.sourcePenetration, { kind: 'inheritance', sourceId: triggerId });
     }
   } else if (triggerId === 'inh_exp7_inh_return' && world.build.primaryMasteryId === '7B') {
     world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
@@ -123,7 +124,7 @@ function stepExpertiseCadenceC1ToC4(w: SimBattleWorldV4, inhId: string, factor: 
   if (inhId === 'exp1_inh_reserve' && w.frame % 30 === 15) {
     h.mana = Math.min(Math.max(0, h.maxMana - h.reservedMana), h.mana + Math.round(8 * factor));
     const raw = Math.round((18 + w.build.level * 1.0) * factor * elemIncMult(w, 'magic'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true), 'magic', { kind: 'inheritance', sourceId: inhId });
     return true;
   }
   if (inhId === 'exp1_inh_guard' && w.frame % 35 === 15) {
@@ -133,18 +134,18 @@ function stepExpertiseCadenceC1ToC4(w: SimBattleWorldV4, inhId: string, factor: 
   if (inhId === 'exp2_inh_reinforce' && w.frame % 30 === 15) {
     for (const u of w.companions) if (u.state === 'ACTIVE' && u.category === 'Undead') u.life = Math.min(u.maxLife, u.life + Math.round(20 * factor));
     const raw = Math.round((20 + w.build.level * 1.0) * factor * elemIncMult(w, 'phys'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
     return true;
   }
   if (inhId === 'exp2_inh_plague' && w.frame % 30 === 10) {
     const ailMult = evaluateSecondaryResonanceAndTransmuteV4(w.build).resonanceAilmentMult;
-    target.ailments.push({ instanceId: `exp2_plg_${w.frame}_${w.nextEventSeq++}`, element: 'poison', unamplifiedBasePerSec: (18 + w.build.level * 1.25) * factor * ailMult, remainingFrames: 85, dotMultiplier: 1.18 });
+    target.ailments.push({ instanceId: `exp2_plg_${w.frame}_${w.nextEventSeq++}`, sourceKind: 'inheritance', element: 'poison', unamplifiedBasePerSec: (18 + w.build.level * 1.25) * factor * ailMult, remainingFrames: 85, dotMultiplier: 1.18 });
     return true;
   }
   if (inhId === 'exp2_inh_corpse' && w.frame % 40 === 15) {
     spawnBattlefieldCorpseV4(w.corpses, `exp2_corpse_f${w.frame}`, 'artificial', w.frame, { x: target.x, y: target.y });
     const raw = Math.round((22 + w.build.level * 1.1) * factor * elemIncMult(w, 'poison'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'poison', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'poison', h.sourcePenetration, true), 'poison', { kind: 'inheritance', sourceId: inhId });
     return true;
   }
   if (inhId === 'exp3_inh_trim' && w.frame % 25 === 15) {
@@ -152,14 +153,14 @@ function stepExpertiseCadenceC1ToC4(w: SimBattleWorldV4, inhId: string, factor: 
       h.secondaryResource = h.secondaryResource > 72 ? Math.max(42, h.secondaryResource - 12) : Math.min(72, h.secondaryResource + 10);
     }
     const raw = Math.round((18 + w.build.level * 1.05) * factor * elemIncMult(w, 'magic'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true), 'magic', { kind: 'inheritance', sourceId: inhId });
     return true;
   }
   if (inhId === 'exp3_inh_collapse' && w.frame % 35 === 15) {
     target.arcaneVulnPct = Math.max(target.arcaneVulnPct ?? 0, target.isEliteOrBoss ? 0.05 : 0.09);
     target.arcaneVulnEndFrame = w.frame + 65;
     const raw = Math.round((22 + w.build.level * 1.15) * factor * elemIncMult(w, 'magic'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true), 'magic', { kind: 'inheritance', sourceId: inhId });
     return true;
   }
   if (inhId === 'exp3_inh_ward' && w.frame % 35 === 20) {
@@ -201,14 +202,14 @@ export function stepClassExpertiseInheritanceCadenceV44(
     }
   } else if (inhId === 'exp5_inh_verdict' && w.frame % 30 === 15) {
     const raw = Math.round((26 + w.build.level * 1.3 + h.liveArmor * 0.04) * factor * elemIncMult(w, 'magic'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'magic', h.sourcePenetration, true), 'magic', { kind: 'inheritance', sourceId: inhId });
   } else if (inhId === 'exp5_inh_vow' && w.frame % 35 === 15) {
     h.shield = Math.min(Math.round(h.maxLife * 0.50), h.shield + Math.round((16 + w.build.level * 0.7) * factor));
   } else if (inhId === 'exp6_inh_qi' && w.frame % 25 === 15) {
     h.secondaryResource = Math.min(Math.max(1, h.secondaryResourceMax), h.secondaryResource + 1);
     if (w.build.primaryMasteryId === '6A') h.pendingBorrowedResourceQBoost = Math.min(0.36, (h.pendingBorrowedResourceQBoost ?? 0) + 0.10 * factor);
     const raw = Math.round((18 + w.build.level * 0.95) * factor * elemIncMult(w, 'fire'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'fire', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'fire', h.sourcePenetration, true), 'fire', { kind: 'inheritance', sourceId: inhId });
   } else if (inhId === 'exp7_inh_snipe' && w.frame % 25 === 15) {
     h.secondaryResource = Math.min(Math.max(1, h.secondaryResourceMax), h.secondaryResource + 1);
   } else if (inhId === 'exp7_inh_mark' && w.frame % 30 === 15) {
@@ -216,21 +217,21 @@ export function stepClassExpertiseInheritanceCadenceV44(
     target.preyMarkEndFrame = Math.max(target.preyMarkEndFrame ?? 0, w.frame + 100);
     target.preyMarkResDebuffPct = Math.max(target.preyMarkResDebuffPct ?? 0, target.isEliteOrBoss ? 4 : 8);
     const raw = Math.round((20 + w.build.level * 1.05) * factor * elemIncMult(w, 'phys'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
   } else if (inhId === 'exp8_inh_storm' && w.frame % 35 === 15) {
     for (const f of w.persistentObjects) {
       if (f.terminationReason === null && f.maxCountGroup === '8a_cataclysm_fields') f.boostedPulsesRemaining = (f.boostedPulsesRemaining ?? 0) + 2;
     }
     const raw = Math.round((22 + w.build.level * 1.15) * factor * elemIncMult(w, 'cold'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'cold', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'cold', h.sourcePenetration, true), 'cold', { kind: 'inheritance', sourceId: inhId });
   } else if (inhId === 'exp8_inh_alpha' && w.frame % 30 === 15) {
     if (w.build.primaryMasteryId === '8B') h.secondaryResource = Math.min(h.secondaryResourceMax, h.secondaryResource + 1);
     const raw = Math.round((22 + w.build.level * 1.15) * factor * elemIncMult(w, 'phys'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
   } else if (inhId === 'exp8_inh_pack' && w.frame % 25 === 15) {
     for (const u of w.companions) if (u.state === 'ACTIVE') u.life = Math.min(u.maxLife, u.life + Math.round(18 * factor));
     const raw = Math.round((22 + w.build.level * 1.05) * factor * elemIncMult(w, 'phys'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', h.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
   }
 }
 
@@ -277,7 +278,7 @@ function resolveLegacyExpertiseKeystoneHitV44(
   }
   if (id === 'exp_4_4A') { bumpSec(); return { elem: 'phys', coeff: 1.06 }; }
   if (id === 'exp_4_4B') {
-    h.life = Math.min(h.maxLife, h.life + Math.round((18 + w.build.level * 0.55) * kScale * Math.max(0, h.healEfficiencyMult ?? 1)));
+    setHeroLifeV48(w, Math.min(h.maxLife, h.life + Math.round((18 + w.build.level * 0.55) * kScale * Math.max(0, h.healEfficiencyMult ?? 1))), id);
     return { elem: 'phys', coeff: 1.12 };
   }
   if (id === 'exp_4_4C') { target.sunderedArmor = true; return { elem: 'phys', coeff: 1.14 }; }
@@ -306,7 +307,7 @@ function resolveLegacyExpertiseKeystoneHitV44(
   }
   if (id === 'exp_8_8B') {
     bumpSec();
-    h.life = Math.min(h.maxLife, h.life + Math.round((12 + w.build.level * 0.35) * kScale));
+    setHeroLifeV48(w, Math.min(h.maxLife, h.life + Math.round((12 + w.build.level * 0.35) * kScale)), id);
     return { elem: 'phys', coeff: 1.08 };
   }
   if (id === 'exp_8_8C') {
@@ -328,7 +329,7 @@ export function tryExecuteClassExpertiseKeystoneV44(
   const id = cfg.adaptationId;
   if (id === 'exp_2_2C' || id === 'exp_5_5C' || id === 'exp_6_6C') return draft;
   const { elem, coeff } = resolveLegacyExpertiseKeystoneHitV44(w, id, draft.nativeElement, kScale, target);
-  applySecondaryDamageV4(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, elem, kScale, coeff), elem, w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, elem, kScale, coeff), elem, w.hero.sourcePenetration);
   events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: `keystone_${id}` });
   return draft;
 }

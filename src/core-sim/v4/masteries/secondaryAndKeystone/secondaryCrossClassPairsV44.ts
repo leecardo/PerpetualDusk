@@ -4,6 +4,7 @@
  * Dual-Ailment Reactions, and V4.6 Secondary Inheritance Effective-Hit Hooks.
  */
 
+import { applyOffenseDamageV48, settleOffenseV48, setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4, type PrimarySlotIdV4, type Vec6 } from '../../contracts/index.js';
 import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
 import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
@@ -12,7 +13,7 @@ import { commitActiveResourceSpendV4 } from '../../math/resourceLedger.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
-import { accumulateChill, applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
+import { accumulateChill, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -55,7 +56,7 @@ export function tryTriggerGearDualAilmentReactionV44(
   if (!detail) return;
   target.dualReactionIcdEndFrame = w.frame + (detail === 'gear_dual_ailment_bleed_poison' && is6CR ? 16 : 25);
   const raw = scaledRawV44(w, Math.max(1, Math.floor(w.build.level * 0.35)), elem, 1, 1.35 * (pct / 100));
-  applySecondaryDamageV4(w, target, raw, elem, w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, target, raw, elem, w.hero.sourcePenetration);
   events.push({
     frame: w.frame, eventSeq: w.nextEventSeq++, rootId: `dual_rx_${w.frame}`,
     parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail,
@@ -105,7 +106,7 @@ function handleFrostfireMonkHit6B1BV44(
     const nextPol = w.hero.frostfire6BPolarity === 'cold' ? 'fire' : 'cold';
     w.hero.frostfire6BPolarity = nextPol;
     if (nextPol === 'cold') {
-      const dealtCold = applySecondaryDamageV4(w, target, scaledRawV44(w, pools.effectiveSlotLevels.P, 'cold', kScale, 0.38), 'cold', w.hero.sourcePenetration);
+      const dealtCold = applyOffenseDamageV48(w, target, scaledRawV44(w, pools.effectiveSlotLevels.P, 'cold', kScale, 0.38), 'cold', w.hero.sourcePenetration);
       accumulateChill(w, target, Math.max(25, dealtCold));
       target.chillProgress = (target.chillProgress ?? 0) + 25;
       if (target.chillProgress >= 100) {
@@ -113,7 +114,7 @@ function handleFrostfireMonkHit6B1BV44(
         target.chilledUntil = Math.max(target.chilledUntil ?? 0, w.frame + 35);
       }
     } else {
-      applySecondaryDamageV4(w, target, scaledRawV44(w, pools.effectiveSlotLevels.P, 'fire', kScale, 0.34), 'fire', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, scaledRawV44(w, pools.effectiveSlotLevels.P, 'fire', kScale, 0.34), 'fire', w.hero.sourcePenetration);
       target.ailments.push({
         instanceId: `ff_ignite_${w.frame}_${w.nextEventSeq++}`,
         element: 'fire',
@@ -129,13 +130,13 @@ function handleFrostfireMonkHit6B1BV44(
     const orbCoeff = 0.52 + orbs * 0.20;
     const isChilled = (target.chilledUntil ?? 0) > w.frame || (target.chillProgress ?? 0) > 0;
     const isIgnited = target.ailments.some((a) => a.element === 'fire');
-    if (isChilled) applySecondaryDamageV4(w, target, scaledRawV44(w, pools.effectiveSlotLevels.Q, 'cold', kScale, orbCoeff), 'cold', w.hero.sourcePenetration);
+    if (isChilled) applyOffenseDamageV48(w, target, scaledRawV44(w, pools.effectiveSlotLevels.Q, 'cold', kScale, orbCoeff), 'cold', w.hero.sourcePenetration);
     if (isIgnited) {
-      applySecondaryDamageV4(w, target, scaledRawV44(w, pools.effectiveSlotLevels.Q, 'fire', kScale, orbCoeff), 'fire', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, scaledRawV44(w, pools.effectiveSlotLevels.Q, 'fire', kScale, orbCoeff), 'fire', w.hero.sourcePenetration);
       target.inhResistStripPct = Math.max(target.inhResistStripPct ?? 0, 10);
       target.inhResistStripEndFrame = Math.max(target.inhResistStripEndFrame ?? 0, w.frame + 75);
     }
-    if (!isChilled && !isIgnited) applySecondaryDamageV4(w, target, scaledRawV44(w, pools.effectiveSlotLevels.Q, 'fire', kScale, 0.45 + orbs * 0.14), 'fire', w.hero.sourcePenetration);
+    if (!isChilled && !isIgnited) applyOffenseDamageV48(w, target, scaledRawV44(w, pools.effectiveSlotLevels.Q, 'fire', kScale, 0.45 + orbs * 0.14), 'fire', w.hero.sourcePenetration);
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_6b_1b_frostfire_monk' });
   }
 }
@@ -222,7 +223,7 @@ export function on5ATempestPilgrimHammerActionV44(
     const fieldBonus = 1 + (w.hero.combatEffects?.fieldAndConstructInc ?? 0);
     for (const e of w.enemies) {
       if (e.life <= 0 || Math.hypot(e.x - target.x, e.y - target.y) > 4.5) continue;
-      applySecondaryDamageV4(w, e, activeRing.basePulseScalar * 0.85 * fieldBonus, 'phys', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, e, activeRing.basePulseScalar * 0.85 * fieldBonus, 'phys', w.hero.sourcePenetration, { kind: 'resident', sourceId: activeRing.uid });
     }
   }
 }
@@ -242,13 +243,13 @@ export function customize8BBloodclawAlphaQV44(
       requiredToHold: cost + 1, costAfterReduction: cost, cannotPayToDeath: true,
     });
     if (spend.affordable) {
-      w.hero.life = spend.nextPool;
+      setHeroLifeV48(w, spend.nextPool, '8b_4b_bloodclaw_alpha', { eventSeq: spend.ledgerRecord?.eventSeq });
       if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
       return { ...draft, tags: [...draft.tags, 'bloodclaw_high_stance'], committedStartupPaid: draft.committedStartupPaid + spend.actualPaid, routeMultiplier: draft.routeMultiplier * 1.22 };
     }
   }
   const healEff = Math.max(0, w.hero.healEfficiencyMult ?? 1);
-  w.hero.life = Math.min(w.hero.maxLife, w.hero.life + Math.round(w.hero.maxLife * 0.10 * healEff));
+  setHeroLifeV48(w, Math.min(w.hero.maxLife, w.hero.life + Math.round(w.hero.maxLife * 0.10 * healEff)), '8b_4b_bloodclaw_alpha');
   grantTimedTacticalShieldV44(w, Math.round(w.hero.maxLife * 0.12), 75);
   return { ...draft, tags: [...draft.tags, 'bloodclaw_low_stance'], routeMultiplier: draft.routeMultiplier * 1.10 };
 }
@@ -273,11 +274,11 @@ function executeCryoSingularity1B3BV44(
     }
     for (const e of w.enemies) {
       if (e.life <= 0 || Math.hypot(e.x - target.x, e.y - target.y) > 4.5) continue;
-      applySecondaryDamageV4(w, e, scaledRawV44(w, draft.effectiveSkillLevel, 'cold', kScale, 1.06), 'cold', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, e, scaledRawV44(w, draft.effectiveSkillLevel, 'cold', kScale, 1.06), 'cold', w.hero.sourcePenetration);
     }
   } else {
-    applySecondaryDamageV4(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'cold', kScale, 0.82), 'cold', w.hero.sourcePenetration);
-    applySecondaryDamageV4(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'magic', kScale, 0.50), 'magic', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'cold', kScale, 0.82), 'cold', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'magic', kScale, 0.50), 'magic', w.hero.sourcePenetration);
     target.arcaneVulnPct = Math.max(target.arcaneVulnPct ?? 0, 0.14);
     target.arcaneVulnEndFrame = Math.max(target.arcaneVulnEndFrame ?? 0, w.frame + 65);
     target.chillProgress = (target.chillProgress ?? 0) + 35;
@@ -303,7 +304,7 @@ export function tryExecuteSecondaryCrossClassKeystoneV44(
   const sec = w.build.secondary.secondaryMasteryId;
 
   if (pri === '4B' && sec === '2B') {
-    applySecondaryDamageV4(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'poison', kScale, 0.94), 'poison', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'poison', kScale, 0.94), 'poison', w.hero.sourcePenetration);
     if (target.ailments.some((a) => a.element === 'phys') && target.ailments.some((a) => a.element === 'poison')) target.septicDualAilmentEndFrame = w.frame + 125;
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_4b_2b_septic_frenzy' });
     return draft;
@@ -318,10 +319,10 @@ export function tryExecuteSecondaryCrossClassKeystoneV44(
         const elem = u.attackElement ?? 'phys';
         const elemInc = Math.max(0, w.hero.globalIncByElement?.[ELEMENT_INDEX_V4[elem]] ?? 0);
         const slamRaw = Math.round(u.attackScalar * (w.hero.unitDamageMult || 1) * (1 + elemInc) * 0.85 * chargeMult * kScale);
-        target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, slamRaw, elem, u.sourcePenetration ?? w.hero.sourcePenetration, true));
+        settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, slamRaw, elem, u.sourcePenetration ?? w.hero.sourcePenetration, true), elem, { kind: 'summon', sourceId: u.uid });
       }
     } else {
-      applySecondaryDamageV4(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'phys', kScale, 1.05 * chargeMult), 'phys', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'phys', kScale, 1.05 * chargeMult), 'phys', w.hero.sourcePenetration);
     }
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_2a_4c_legion_commander' });
     return { ...draft, routeMultiplier: draft.routeMultiplier * (1.18 * chargeMult) };
@@ -329,18 +330,18 @@ export function tryExecuteSecondaryCrossClassKeystoneV44(
   if (pri === '5A' && sec === '8A') {
     const hasRing = w.persistentObjects.some((o) => o.maxCountGroup === '5a_8a_tempest_ring' && o.terminationReason === null);
     const fieldMult = 1 + (w.hero.combatEffects?.fieldAndConstructInc ?? 0) * 0.5;
-    applySecondaryDamageV4(w, target, Math.round(scaledRawV44(w, draft.effectiveSkillLevel, 'phys', kScale, hasRing ? 1.12 : 0.94) * fieldMult), 'phys', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, Math.round(scaledRawV44(w, draft.effectiveSkillLevel, 'phys', kScale, hasRing ? 1.12 : 0.94) * fieldMult), 'phys', w.hero.sourcePenetration);
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_5a_8a_tempest_pilgrim' });
     return draft;
   }
   if (pri === '6B' && sec === '1B') {
     const elem: ElementV4 = w.hero.frostfire6BPolarity ?? 'cold';
-    applySecondaryDamageV4(w, target, scaledRawV44(w, draft.effectiveSkillLevel, elem, kScale, 0.94), elem, w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, scaledRawV44(w, draft.effectiveSkillLevel, elem, kScale, 0.94), elem, w.hero.sourcePenetration);
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_6b_1b_frostfire_monk' });
     return draft;
   }
   if (pri === '8B' && sec === '4B') {
-    applySecondaryDamageV4(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'phys', kScale, 0.98), 'phys', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, scaledRawV44(w, draft.effectiveSkillLevel, 'phys', kScale, 0.98), 'phys', w.hero.sourcePenetration);
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id, detail: 'keystone_8b_4b_bloodclaw_alpha' });
     return draft;
   }

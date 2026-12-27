@@ -3,13 +3,12 @@
  * PerpetualDusk V4.3.0.0 · Comprehensive Verification Gate for P0 & Issues 1..5
  * Verifies:
  *  - P0: Multi-hour (>128 waves, e.g. 4h = 14,400s) offline return drains completely (unblocks live combat) & emits read-only battle report log
- *  - Issue 1: All 18 masteries (1A..8C) auto-equip 100% of starter weapons & armor on 1-click Smart Wear
+ *  - Issue 1: All 18 masteries (1A..8C) auto-equip nonnegative-benefit starter weapons & armor, preserving rejected assets on 1-click Smart Wear
  *  - Issue 2: 8bit & HD2D timer watchdog ticks & repaints when rAF is throttled without mouse movement, and respawns waves immediately
  *  - Issue 3: 5B Shield Smite Knight (圣盾裁决) auto-casts all 4 skills ([5] T, [6] P, [7] Q, [8] U) instead of only [6]
  *  - Issue 4: Character Sheet removes obsolete "旧版属性觉醒奖励不适用于本版" text
  *  - Issue 5: Character Skill Sheet & Wiki render concrete Current / +1点 / +2点 numbers and allocation guidance across all 18 masteries (including 7A Ranger)
  */
-
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,6 +20,7 @@ import { buildSync } from 'esbuild';
 import { createIsolatedViewportContext, MiniElement } from '../v41/m4_mini_dom_harness.mjs';
 import { installMiniDomParserV42 } from '../v42/mini_dom_parser_v42.mjs';
 import { pairedRealmFixture } from '../v42/realm_encounter_fixture.mjs';
+import { assertRejectedStarterSword } from '../v41/starter_smart_wear_assertions.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -140,7 +140,8 @@ async function createHeroAndTestStarterWear(doc, mod, masteryId, idx) {
   assert.ok(s.equippedBySlot.mainHand, `[Issue 1] Mastery ${masteryId} failed to equip starter mainHand`);
   assert.ok(s.equippedBySlot.bodyArmor, `[Issue 1] Mastery ${masteryId} failed to equip starter bodyArmor`);
   assert.ok(s.equippedBySlot.boots, `[Issue 1] Mastery ${masteryId} failed to equip starter boots`);
-  assert.equal(s.inventory.length, 0, `[Issue 1] Mastery ${masteryId} left ${s.inventory.length} starter items unequipped`);
+  if (masteryId === '4A') assertRejectedStarterSword(mod.CoreSim, s);
+  else assert.equal(s.inventory.length, 0, `[Issue 1] Mastery ${masteryId} left ${s.inventory.length} starter items unequipped`);
 }
 
 async function verifyIssue4AndIssue5CharacterAndWiki(doc, mod) {

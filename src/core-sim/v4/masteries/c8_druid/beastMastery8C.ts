@@ -7,10 +7,10 @@
  *   ◆5 2.5s 22% DR & control immune; ◆10 -25F CD & up to 2 beasts; ◆15 2.5s +12% active beast attack speed.
  */
 
+import { applyOffenseDamageV48, setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeHunterMarkFocusMultV44, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { ensure8CPackRosterV43 } from '../../runtime/summonSyncV43.js';
 import type { CompanionEntityV4 } from '../../runtime/unitsAndCorpses.js';
@@ -136,14 +136,14 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         : 1.0;
 
       if (pools.activeBranch === 'R' && distinctSpecies >= 3) {
-        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(18 * uBoost));
+        setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + Math.round(18 * uBoost)), '8c_stampede');
       }
       let stampedeSum = 0;
       for (const b of activeBeasts) {
         stampedeSum += b.attackScalar * unitMult * routeScale * symbiosisMult * packMult * awkMult * uBoost * markMult;
         b.nextActionFrame = Math.min(b.nextActionFrame, world.frame + 3);
       }
-      applySecondaryDamageV4(world, target, stampedeSum, 'phys', world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, stampedeSum, 'phys', world.hero.sourcePenetration, { kind: 'summon', sourceId: '8c_stampede' });
       return 'handled_instant';
     }
     return draft;

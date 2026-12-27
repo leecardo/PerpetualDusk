@@ -29,7 +29,6 @@ export function estimateHolyAuraCountForEvalV46(
 
 export function computeTriMasteryOffenseMultV46(
   build: CharacterBuildSpecV4,
-  pools: EvaluatedSkillPoolsV4,
   snap: CompiledLoadoutSnapshotV41,
 ): number {
   const v = snap.v46Stats;
@@ -56,8 +55,7 @@ export function computeTriMasteryOffenseMultV46(
       + v.hymnTExtraManaRestorePct * (is5C ? 0.30 : 0.08);
   }
   if (has6C) {
-    const cloneScale = is6C && pools.slotUnlocked.U ? (build.branchChoice === 'L' ? 0.84 : 0.55) : 0.22;
-    mult *= 1 + v.shadowCloneDamageInc * cloneScale + (v.crimsonArteryAutoPoisonOnBleed ? 0.10 : 0);
+    if (v.crimsonArteryAutoPoisonOnBleed) mult *= 1.10;
   } else if (v.crimsonArteryAutoPoisonOnBleed && (mId === '4A' || mId === '2B' || mId === '6A')) {
     mult *= 1.07;
   }

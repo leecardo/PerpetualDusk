@@ -128,7 +128,7 @@ const undead: Record<string, string> = {
   skeleton_warrior: 'sum_bone_warrior', skeleton_guard: 'sum_bone_guard', skeleton_mage: 'sum_bone_mage', golem: 'sum_bone_colossus',
 };
 
-export function activeStageUnits(world: SimBattleWorldV4) {
+export function activeStageUnits(world: SimBattleWorldV4, waveId = world.enemies?.[0]?.id) {
   const units = [];
   for (const u of world.companions) {
     if (u.state !== 'ACTIVE' || u.life <= 0 || u.role === 'mercenary') continue;
@@ -144,6 +144,15 @@ export function activeStageUnits(world: SimBattleWorldV4) {
     if (!cue || o.terminationReason !== null || o.endFrame <= world.frame) continue;
     units.push({ id: o.uid, summonKey: V4_STAGE_VISUAL_AND_AUDIO_SPECS[cue].spriteKey, hp: 1, maxHp: 1,
       isTurret: true, isFloatingTotem: false, attacking: false });
+  }
+  const clones = world.hero?.shadowClonesV46;
+  if (clones && world.build.primaryMasteryId === '6C' && world.frame < clones.endFrame) {
+    // The sim stores one timed group, not companion UIDs. Keep each slot stable within its cast and wave.
+    const attacking = world.activeAction?.slot === 'P' || world.activeAction?.slot === 'Q';
+    for (let i = 0; i < Math.min(2, Math.floor(clones.count)); i++) {
+      units.push({ id: `shadow_clone_6c:${waveId}:${clones.endFrame}:${i}`, summonKey: 'sum_shadow_clone',
+        hp: 1, maxHp: 1, isTurret: false, isFloatingTotem: false, attacking });
+    }
   }
   return units;
 }

@@ -4,6 +4,7 @@
  */
 
 import { ELEMENT_INDEX_V4, V4_ELEMENTS, type BaseKindV4, type ElementV4, type Vec6 } from '../contracts/index.js';
+import { resolveIsolatedActionBaseV4 } from '../math/actionBases.js';
 import type { IncModifierV4, MoreModifierV4 } from '../math/damagePipeline.js';
 import { resolveThreeStageConversionV4 } from '../compiler/conversionStages.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../compiler/transmutationDag.js';
@@ -12,7 +13,7 @@ import { record2CDoomTargetSnapshotV46 } from '../masteries/c2_necromancer/curse
 import { evaluate5CTrinityAuraSnapshotV46, read5CHymnQParamsV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 import {
   resolveEffectiveHeroLiveArmorV44,
-  resolveEnemyTacticalVulnV44,
+  resolveEnemyVulnerabilityVecV48,
   resolveEnemyTargetResDebuffVecV44,
 } from '../masteries/tacticalSlotMilestonesV44.js';
 import {
@@ -37,21 +38,6 @@ export interface ExplicitRawHitOutcomeV46 {
   readonly nextEnemyLife: number;
 }
 
-function buildEnemyVulnerabilityVecV46(w: SimBattleWorldV4, enemy: SimEnemyEntityV4): Vec6 {
-  const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
-  const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
-  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
-  const whVuln = (enemy.wildHunterVulnEndFrame ?? 0) > w.frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
-  return [
-    sunderPhysVuln + whVuln,
-    plagueVuln + whVuln,
-    whVuln,
-    shockVuln + whVuln,
-    plagueVuln + whVuln,
-    arcaneVuln + whVuln,
-  ];
-}
-
 function rollExplicitSpellCritV46(w: SimBattleWorldV4): { readonly isCrit: boolean; readonly critMult: number } {
   const chance = Math.min(0.80, Math.max(0, 0.05 + (w.hero.globalCritChance ?? 0)));
   const r = rollChanceV4(w.rng, 'combatHitAndCrit', chance);
@@ -69,7 +55,7 @@ function resolvePreMitVecToMitigationV46(
   const target = {
     isMonster: true,
     resistances: enemy.resistances,
-    vulnerabilityByElement: buildEnemyVulnerabilityVecV46(w, enemy),
+    vulnerabilityByElement: resolveEnemyVulnerabilityVecV48(w.frame, enemy, 'hero'),
     currentShield: 0,
     currentMana: 0,
     currentLife: enemy.life,
@@ -292,6 +278,25 @@ export function resolveSpellAddedFlatWithManaBurnV44(
     cur[4] + (idx === 4 ? bonus : 0),
     cur[5] + (idx === 5 ? bonus : 0),
   ];
+}
+
+export function resolveHandPhysV46(w: SimBattleWorldV4, hand: 'main' | 'off' | undefined): number {
+  const h = w.hero;
+  return hand === 'off'
+    ? h.weaponOffPhys * (1 + Math.max(0, h.weaponOffLocalEd ?? 0)) + (h.weaponOffLocalFlat?.[0] ?? 0)
+    : h.weaponMainPhys * (1 + Math.max(0, h.weaponMainLocalEd ?? 0)) + (h.weaponMainLocalFlat?.[0] ?? 0);
+}
+
+export function resolveTriggerCarrierBaseV48(
+  w: SimBattleWorldV4,
+  baseKind: BaseKindV4,
+  nativeElement: ElementV4,
+  activeHand?: 'main' | 'off',
+): number {
+  const actor = baseKind === 'S' ? { level: w.build.level } : buildActorContextV4(w);
+  const { baseVector } = resolveIsolatedActionBaseV4(baseKind, actor, { activeHand, nativeSpellElement: nativeElement });
+  const added = resolveSpellAddedFlatWithManaBurnV44(w, baseKind, nativeElement);
+  return baseVector.reduce((sum, n, i) => sum + Math.max(0, n + (added?.[i] ?? 0)), 0);
 }
 
 export function buildActorContextV4(w: SimBattleWorldV4) {

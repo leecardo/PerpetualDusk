@@ -1,4 +1,5 @@
 /** Shared target validation, bottle selection and consumption for live belt actions. */
+import { recordVitalV48 } from '../runtime/settledEffectsV48.js';
 import { SoundFx } from '../../ports.js';
 
 type PotionKind = 'heal' | 'mana' | 'rejuv';
@@ -41,7 +42,9 @@ export function useBeltPotionV4(c: any, who: string, requested: string, automati
         poisonPenalty = 0.65;
       }
     }
+    const before = target.hp;
     target.hp = Math.min(target.maxHp, Math.round(target.hp + target.maxHp * ratio * poisonPenalty));
+    recordVitalV48(c.offenseEffectsV48, target.hp - before, `potion_${kind}`, { targetId: who });
     target.healingPotionTick = tick;
   }
   if (restoresMana) {

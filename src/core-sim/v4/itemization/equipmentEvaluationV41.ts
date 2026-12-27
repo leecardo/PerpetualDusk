@@ -17,6 +17,7 @@ import { resolveIsolatedActionBaseV4, type ActorSourceContextV4 } from '../math/
 import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { computeReplacedTacticalSlotModifiersV44, evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { previewCarrierActionV48 } from './carrierPreviewV48.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import {
   computeAntiDotAndMasteryDefenseMultV46,
@@ -30,7 +31,6 @@ import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import {
   computeMasterySpeedCapProfileV43,
   filterComparisonCapWarningsV43,
-  resolveCarrierIasForBaseKindV43,
   type CapOverflowWarningV43,
 } from './overflowCapWarningsV43.js';
 import { validateLoadoutHardConstraintsV41 } from './wearFixedPointV41.js';
@@ -163,9 +163,9 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
   const targetRes: Vec6 = [resistance, resistance, resistance, resistance, resistance, resistance];
   const pAdd = passives.transmutedAllElemPenPct;
   const effPen: Vec6 = pAdd > 0 ? [snap.sourcePenetration[0], snap.sourcePenetration[1] + pAdd, snap.sourcePenetration[2] + pAdd, snap.sourcePenetration[3] + pAdd, snap.sourcePenetration[4] + pAdd, snap.sourcePenetration[5] + pAdd] : snap.sourcePenetration;
-  const summonOffMult = (isSummoner || snap.commandPerm > 0)
+  const summonOffMult = mId !== '6C' && (isSummoner || snap.commandPerm > 0)
     ? (isSummoner ? pools.pqCrossSynergyMult.Q : 1) * passives.resonanceUnitDamageMult * (1 + (snap.summonDamageInc + (snap.summonIasPct + passives.resonanceUnitIasPct) / 100 * 0.65) * (isSummoner ? 1 : 0.35)) : 1;
-  const triOffMult = computeTriMasteryOffenseMultV46(build, pools, snap);
+  const triOffMult = computeTriMasteryOffenseMultV46(build, snap);
   const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
   const heavyResv = mId === '5C' || mId === '5A' || mId === '5B' || (build.secondary.kind === 'dual_class' && (build.secondary.inheritanceChoiceId === '5c_inh_wrath_aura' || build.secondary.inheritanceChoiceId === '5a_inh_blessing'));
   let damagePerSecond = 0;
@@ -178,18 +178,24 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     const effLv = isInheritedT ? pools.effectiveInheritanceLevel : pools.effectiveSlotLevels[slot];
     const slotMult = (slot === 'P' || slot === 'Q') ? pools.pqCrossSynergyMult[slot] : (isInheritedT ? computeReplacedTacticalSlotModifiersV44(build.primaryPoints.T).tacticalHardMult : 1);
     const kind = (skill.components[0]?.baseKind ?? 'S') as BaseKindV4;
+    // Native buffs, clone summons and tactical utilities are not extra weapon swings.
+    if (!isInheritedT && (kind === 'W' || kind === 'K' || kind === 'C')) {
+      if (slot !== 'U') {
+        const cycle = previewCarrierActionV48(build, snap, slot, targetRes);
+        const effectRate = combatEffectSkillRateV43(build, skill, snap, passives.resonanceProjectileSpeedPct,
+          (passives.resonanceAilmentMult - 1) * 100 + passives.transmutedPoisonBleedMagPct);
+        damagePerSecond += (cycle?.damagePerSecond ?? 0) * (1 + effectRate);
+      }
+      continue;
+    }
     const components = skill.components.map((c) => ({ ...c, nativeSpellElement: c.nativeElement, routeMultiplier: c.routeMultiplier * slotMult * (1 + passives.resonanceIncDamage), effectiveSkillLevel: effLv, addedFlatDamage: c.baseKind === 'S' ? effSpellFlat : undefined, conversionEdges: plan.conversionEdges }));
-    const hasDualW = snap.mainHandCarrier?.actionBaseKind === 'W' && snap.offHandCarrier?.actionBaseKind === 'W';
-    const hands: readonly ('main' | 'off')[] = (mId === '4A' || (hasDualW && (mId === '6B' || mId === '6C' || mId === '7A' || mId === '7B'))) && !isInheritedT && kind === 'W' ? ['main', 'off'] : ['main'];
-    const dualSynergyMult = hasDualW && ((mId === '6B' && kind === 'K') || ((mId === '6C' || mId === '7A' || mId === '7B') && kind === 'W'))
-      ? (1 + Math.min(0.18, (snap.offHandCarrier?.localIasPct ?? 0) * 0.003 + Math.max(0, snap.offHandCarrier?.localEd ?? 0) * 0.08 + 0.06)) : 1;
-    const hit = (crit: boolean) => hands.reduce((sum, activeHand) => sum + (resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor, attributes: snap.heroWear.finalPermStats, components: components.map(c => ({ ...c, activeHand })), forceCritRoll: crit,
+    const hit = (crit: boolean) => resolveDirectHit12StepsV4({ frame: 0, eventSeq: 1, actor, attributes: snap.heroWear.finalPermStats, components, forceCritRoll: crit,
       incModifiers: snap.globalIncByElement.map((value, i) => ({ effectId: `element:${i}`, value: value + passives.resonanceIncByElement[i], elements: [(['phys', 'fire', 'cold', 'light', 'poison', 'magic'] as const)[i]] })),
       sourcePenetration: effPen, sunderAuthorized: snap.sunderAuthorizedMask, target: { isMonster: true, resistances: targetRes, currentLife: 1e12, currentMana: 0, currentShield: 0 },
-    }).mitigation?.totalMitigatedDamage ?? 0), 0) / hands.length;
+    }).mitigation?.totalMitigatedDamage ?? 0;
     const critChance = Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, resolveIsolatedActionBaseV4(kind, actor).baseCritChance + snap.globalCritChance + passives.resonanceCritChanceBonus));
     const critHit = hit(true) * (1 + (snap.globalCritMultiBonus + passives.resonanceCritMultiBonus) * 0.65);
-    const carrierIas = resolveCarrierIasForBaseKindV43(kind, build, snap, 'avg') + passives.resonanceIasPct;
+    const carrierIas = kind === 'B' ? totalIas + (snap.offHandCarrier?.localIasPct ?? 0) : totalIas;
     const frames = skill.timeDomain === 'construct_deploy' ? computeDeployFramesV4(skill.baseFrames, totalDeploy) : kind === 'S' ? computeCastFramesV4(skill.baseFrames, totalFcr) : computeAttackFramesV4(skill.baseFrames, carrierIas);
     const cdFrames = isInheritedT ? computeReplacedTacticalCooldownFramesV44(skill.baseCooldownFrames, passiveCdr, build.primaryPoints.T) : (skill.baseCooldownFrames > 0 ? Math.max(4, Math.round(skill.baseCooldownFrames * (1 - passiveCdr))) : 0);
     const cycle = Math.max(frames, cdFrames, 1);
@@ -197,9 +203,9 @@ export function measureLoadoutBenefitV41(session: V41SessionState, snap: Compile
     const manaRecover = (snap.manaRegenPerSec + passives.resonanceManaRegenFlat + snap.maxMana / 20) * (1 + resEff * (heavyResv ? 0.55 : 0.25)) + (kind !== 'S' ? snap.manaLeechPct * 0.45 : 0);
     const effCost = slot === 'Q' && mId === '2C' ? skill.manaCost * (1 - Math.min(0.50, snap.v46Stats.hexQCostRedPct)) : skill.manaCost;
     const sustain = effCost > 0 ? Math.min(1, manaRecover / (effCost * 25 / cycle)) : 1;
-    const subBpRate = 1 + Math.min(Math.max(0, totalFcr), speedProf.slotFcrCapBySlot[slot]) * 0.002 + Math.min(Math.max(0, carrierIas), speedProf.slotIasCapBySlot[slot]) * 0.002 + Math.min(Math.max(0, totalDeploy), speedProf.slotDeployCapBySlot[slot]) * 0.0025
+    const subBpRate = 1 + Math.min(Math.max(0, totalFcr), speedProf.slotFcrCapBySlot[slot]) * 0.002 + Math.min(Math.max(0, totalDeploy), speedProf.slotDeployCapBySlot[slot]) * 0.0025
       + resEff * (mId === '5C' ? 0.26 : heavyResv ? 0.14 : 0.08) + combatEffectSkillRateV43(build, skill, snap, passives.resonanceProjectileSpeedPct, (passives.resonanceAilmentMult - 1) * 100 + passives.transmutedPoisonBleedMagPct);
-    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * dualSynergyMult * summonOffMult * triOffMult * subBpRate * 25 / cycle * sustain;
+    damagePerSecond += (hit(false) * (1 - critChance) + critHit * critChance) * summonOffMult * triOffMult * subBpRate * 25 / cycle * sustain;
   }
   return { damagePerSecond, effectiveLife: measureLoadoutEffectiveLifeV44(session, snap, passives, damagePerSecond, isSummoner) };
 }
@@ -208,7 +214,7 @@ export function isEquipmentCollectibleV41(item: EquipmentInstanceV41): boolean {
   return Boolean(item.locked || item.catalogRefId || item.isNaturalT0 || item.activeRunewordId);
 }
 
-function buildEquipmentCombatStatKeyV43(item: EquipmentInstanceV41): string {
+export function buildEquipmentCombatStatKeyV43(item: EquipmentInstanceV41): string {
   return JSON.stringify([
     item.baseId, item.tier, item.itemLevel, item.rarity, item.catalogRefId ?? null,
     item.setId ?? null, item.setPieceId ?? null, item.activeRunewordId ?? null,

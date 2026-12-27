@@ -35,6 +35,7 @@ import {
   drawV47GroundPlagueMistLayer,
   drawV47TargetActionEffectsLayer,
 } from './v47StageCanvasOverlays';
+import { GearVisualsV48 } from './gearVisualsV48';
 import { HOTBAR_TO_V4_SLOT } from '../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { createRuntimeNanoBananaBank } from './assets/assetProvider';
 import { resolveHeroMotion } from './heroMotion';
@@ -70,6 +71,24 @@ function roleSprite(role) {
 
 function imageReady(img) {
   return (img?.complete && img.naturalWidth > 0) || (typeof img?.getContext === 'function' && img.width > 0);
+}
+
+const heroSpriteFallbacks = new Map([
+  ['necromancer_hex_2c', 'necrotic_artifice'],
+  ['crusader_hymn_5c', 'holy_crusader'],
+  ['assassin_shadow_6c', 'assassin_martial_6b'],
+]);
+
+function readyUnitSprite(bank, key) {
+  const sprite = bank[key];
+  if (imageReady(sprite?.img)) return sprite;
+  const clone = key === 'sum_shadow_clone';
+  const base = clone ? 'assassin_shadow_6c' : key;
+  const fallbackKey = clone && imageReady(bank[base]?.img) ? base : heroSpriteFallbacks.get(base);
+  if (!fallbackKey) return null;
+  const fallback = bank[fallbackKey];
+  if (!imageReady(fallback?.img)) return null;
+  return clone ? { ...fallback, spectralAlpha: 0.5 } : fallback;
 }
 
 function enemySlot(e, idx, count) {
@@ -195,6 +214,9 @@ export const ChronicleStageOverlayRenderer: any = {
     const hx = RealStageBridge.liveHeroPos?.x || RealStageBridge.getBaseFormationHeroX(sl?.primaryMastery, liveKit);
     const hl = RealStageBridge.liveHeroPos?.lane ?? 1;
     const hPt = RealStageBridge.projectStagePoint(w, h, hx, hl, is8Bit);
+    RealStageBridge.gearVisuals.draw(ctx,
+      (x, lane) => RealStageBridge.projectStagePoint(w, h, x, lane, is8Bit),
+      (key, x, y, alpha) => RealStageBridge.drawVfxSprite(ctx, key, x, y, { is8Bit, size: 48, alpha, additive: true }));
     drawV47TargetActionEffectsLayer({
       ctx,
       bridge: RealStageBridge,
@@ -348,6 +370,7 @@ export const RealStageBridge: any = {
   lowFxMode: false,
   _deferTopDangerOverlaysV47: false,
   v47Feedback: new StageFeedbackAggregatorV47(),
+  gearVisuals: new GearVisualsV48(),
   setLowFxMode(enabled: boolean, showFeedback = false) {
     this.lowFxMode = Boolean(enabled);
     if (this.lowFxMode) {
@@ -356,6 +379,7 @@ export const RealStageBridge: any = {
       this.breakFlashFrames = 0;
       this.ascensionFlashFrames = 0;
       this.vfxParticles = [];
+      this.gearVisuals.reset();
       this.shockwaves = [];
     }
     try {
@@ -380,6 +404,7 @@ export const RealStageBridge: any = {
   },
   resetStageFeedbackOnBoundaryV47(reason: 'wave_change' | 'hero_death' | 'hero_switch' | 'stage_exit' | 'hard_control' = 'stage_exit') {
     this.v47Feedback.resetOnBoundary(reason);
+    this.gearVisuals.reset();
     if (reason !== 'hard_control') {
       this.pops = [];
       this.burstFx = [];
@@ -951,8 +976,8 @@ export const RealStageBridge: any = {
   getUnitSprite(u, is8Bit) {
     const bank = is8Bit ? this.imgCache.fc8_units : this.imgCache.hd2d_units;
     const key = this.resolveUnitAssetKey(u, is8Bit);
-    const sp = key && bank[key];
-    if (imageReady(sp?.img)) return sp;
+    const sp = readyUnitSprite(bank, key);
+    if (sp) return sp;
     return u.team === 'enemy' ? bank[roleSprite(u.combatRole)] : null;
   },
   resolveUnitAssetKey(u, is8Bit = this.tier === 'fc_8bit') {
@@ -961,6 +986,11 @@ export const RealStageBridge: any = {
     if (typeof u.spriteKey === 'string' && Object.prototype.hasOwnProperty.call(assets, u.spriteKey)) return u.spriteKey;
     if (u.summonKey) return u.summonKey;
     if (u.kind === 'sorc') {
+      if (u.doctrine === 'C') {
+        if (u.mastery === 'necrotic_artifice') return 'necromancer_hex_2c';
+        if (u.mastery === 'holy_crusader') return 'crusader_hymn_5c';
+        if (u.mastery === 'shadow_assassin') return 'assassin_shadow_6c';
+      }
       if (u.doctrine === 'B') {
         if (u.mastery === 'storm_sorcery') return 'sorceress_icefire_1b';
         if (u.mastery === 'necrotic_artifice') return 'necromancer_plague_2b';
@@ -1778,6 +1808,10 @@ export const RealStageBridge: any = {
       const m = liveTargets.find((p: any) => p.uid === tid);
       return m ? { x: m.x, lane: m.lane } : { x: liveTargets[0].x, lane: liveTargets[0].lane };
     };
+    if (!this.lowFxMode) {
+      this.gearVisuals.ingest(steppedInfo?.effects?.hits, liveTargets);
+      this.gearVisuals.ingest(Game.combat.defenseEffectsV48?.hits, liveTargets);
+    }
     const v47Emitted = this.v47Feedback.ingestWorldStep({
       world,
       events: steppedInfo?.stage?.events,
@@ -1807,7 +1841,7 @@ export const RealStageBridge: any = {
     if (mKey === 'zealot_penitent') return true;
     if (mKey === 'primal_druid' && doc === 'B') return true;
     if (mKey === 'holy_crusader' && doc === 'B') return true;
-    if (mKey === 'shadow_assassin' && doc === 'B') return true;
+    if (mKey === 'shadow_assassin' && (doc === 'B' || doc === 'C')) return true;
     return false;
   },
   isHeroMeleeAction(mKey, kit, skillKind, visual = null) {
@@ -1941,7 +1975,7 @@ export const RealStageBridge: any = {
       { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, branchChoice, visual, slot, nativeElement: action?.nativeElement, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: mKey === 'primal_druid' && doc === 'B' ? (branchChoice === 'R' ? heroScale * 1.14 : heroScale * 1.03) : (mKey === 'zealot_penitent' && doc === 'C' ? heroScale * 1.10 : heroScale) },
       { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
     ];
-    for (const unit of world ? activeStageUnits(world) : []) {
+    for (const unit of world ? activeStageUnits(world, c.activeWaveV42?.waveId) : []) {
       const pos = reserveAllySlot(unit.isTurret ? 4.1 : 5.55, units.length % 3);
       units.push({ ...unit, ...pos, kind: 'summon', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl,
         phase: unit.attacking && hasEnemy ? 'active' : 'idle', prog: 0, color: heroTint, glow: null,
@@ -2212,7 +2246,7 @@ export const RealStageBridge: any = {
         const floatLift = u.isFloatingTotem ? Math.round(-16 + Math.sin(this.frameSeq * 0.11) * 4) : 0;
         const footY = sy + 2 + bob + floatLift;
         ctx.save();
-        if (u.spectralAlpha) ctx.globalAlpha = u.spectralAlpha;
+        ctx.globalAlpha *= u.spectralAlpha ?? sp.spectralAlpha ?? 1;
         ctx.imageSmoothingEnabled = false;
         ctx.fillStyle = 'rgba(0,0,0,0.48)';
         ctx.fillRect(cx - Math.round(drawW * 0.34), footY - 3, Math.round(drawW * 0.68), 5);
@@ -2242,7 +2276,7 @@ export const RealStageBridge: any = {
             if ((rows[r] >> bit) & 1) ctx.fillRect(sx - 4 * sc + col * sc + lunge, sy - 8 * sc + r * sc + bob, sc, sc);
           }
         }
-        plates.push({ u, cx: sx + lunge, top: sy - 8 * sc + bob });
+        if (!u.hideOverheadBars) plates.push({ u, cx: sx + lunge, top: sy - 8 * sc + bob });
       }
     });
     // Defer overhead HP plates to draw above VFX and floating numbers (Spec §6.4)
@@ -2474,6 +2508,7 @@ export const RealStageBridge: any = {
       const drawW = Math.round(drawH * (sp.w / sp.h));
       const footY = cy + (isColossalBoss ? 7 : 4);
       ctx.save();
+      ctx.globalAlpha *= u.spectralAlpha ?? sp.spectralAlpha ?? 1;
       ctx.imageSmoothingEnabled = !useFc8InCamp;
       // 冷峻接地投影（守关魔神叠加深渊暗血蚀刻压迫法阵与巨型黑雾地影）
       if (isColossalBoss) {
@@ -3885,9 +3920,10 @@ export const RealStageBridge: any = {
         sCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX - Math.round(24 * p.sc), dstY, dirtyW, dirtyH);
         sCtx.restore();
       }
-      if (u.spectralAlpha) {
+      const spectralAlpha = u.spectralAlpha ?? sp.spectralAlpha;
+      if (spectralAlpha) {
         sCtx.save();
-        sCtx.globalAlpha = u.spectralAlpha;
+        sCtx.globalAlpha = spectralAlpha;
         sCtx.drawImage(uCvs, dirtyX, dirtyY, dirtyW, dirtyH, dstX, dstY, dirtyW, dirtyH);
         sCtx.restore();
         if (eCtx) {
@@ -4746,7 +4782,7 @@ export const RealStageBridge: any = {
 
     // ==================== LAYER 3: 原生高精 fc8_units 英雄立绘 + 逐像素轮廓流光与战甲釉彩 ====================
     const sp = (prof.spriteKey && this.imgCache && this.imgCache.fc8_units)
-      ? this.imgCache.fc8_units[prof.spriteKey]
+      ? readyUnitSprite(this.imgCache.fc8_units, prof.spriteKey)
       : null;
     const hasDecodedSprite = Boolean(sp && sp.img && sp.img.complete && sp.img.naturalWidth > 0);
     const heroFootY = 95 + bobY;

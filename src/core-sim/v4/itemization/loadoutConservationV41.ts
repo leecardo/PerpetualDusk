@@ -20,13 +20,14 @@ export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: Compi
   world.equipmentLoadout = snapshot.compilerLoadout;
   const h = world.hero;
   h.combatEffects = snapshot.combatEffects;
+  h.moveSpeedPct = snapshot.moveSpeedPct;
   h.manaTacticalFloor = Math.max(h.skillManaFloor ?? 0, tacticalFloorV41(Math.max(0, h.maxMana - h.reservedMana), h.combatEffects));
   h.selfBurnEnabled = snapshot.selfBurnGranted;
   if (!h.selfBurnEnabled) h.selfBurnState = 'INACTIVE';
   else if (h.selfBurnState === 'INACTIVE') h.selfBurnState = h.life <= h.maxLife * 0.20 ? 'PAUSED' : 'ACTIVE';
   const procBonus = world.build?.secondary ? Math.max(0, evaluateWorldSecondaryPassivesV43(world).transmutedProcChanceBonus) / 100 : 0;
   const scaledEqTriggers = procBonus > 0
-    ? snapshot.equipmentTriggers.map((t) => ({ ...t, baseChance: Math.min(0.95, t.baseChance + procBonus) }))
+    ? snapshot.equipmentTriggers.map((t) => t.baseChance === 1 ? t : { ...t, baseChance: Math.min(0.95, t.baseChance + procBonus) })
     : snapshot.equipmentTriggers;
   world.triggers = [...world.triggers.filter((t) => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...scaledEqTriggers];
 }

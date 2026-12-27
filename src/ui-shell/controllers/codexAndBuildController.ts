@@ -1,3 +1,4 @@
+import { renderMobilityTimingsV48 } from './mobilityUiV48';
 import { renderCampfireStep1MasteriesSummaryHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
 import { offlineRuntimeBlockedV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
@@ -55,7 +56,7 @@ import {
   buildDynamicDualMasteryGuide, buildDualMasteryAllocationPlan, calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames,
   probeNextBp, getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
   getActiveMasteryKit, getActiveDoctrineCode, getActiveDamageProfile,
-  calcMasteryActionFrames, getMobilityProfile, getEffectiveHeroSkillBonus,
+  calcMasteryActionFrames, getRegisteredV41SessionForHostV4, getEffectiveHeroSkillBonus,
   isRealBlockShieldEquipped, getGrailBonuses, Stage6Runtime, Stage7Runtime, ChronicleRuntime, syncV41HeroProgressionFromHostSlotV4,
   ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
   computeHeroBreakpointLadder, getHeroXpProgressSnapshot, calcBowSpeedScore, calcMartialSpeedScore,
@@ -598,13 +599,19 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       </div>
       <div class="p-2.5 rounded-lg bg-[#131210] border ${isFreshAsc('avoid_cap') ? 'border-amber-400' : 'border-stone-800'} space-y-0.5">
         <div class="text-[10px] text-[#a89984] flex justify-between"><span>🔰 ${bp.defAvoidLabel}</span>${ascBadge('avoid_cap')}</div>
-        <div class="text-sm font-extrabold ${bp.defAvoidMaxed ? 'text-emerald-300' : 'text-amber-200'}">${bp.defAvoidVal}% <span class="text-[10px] font-normal text-[#9c8e7a]">/ 上限${bp.defAvoidCap}% · 高跑+${st.faster_run_walk || 0}%</span></div>
+        <div class="text-sm font-extrabold ${bp.defAvoidMaxed ? 'text-emerald-300' : 'text-amber-200'}">${bp.defAvoidVal}% <span class="text-[10px] font-normal text-[#9c8e7a]">/ 上限${bp.defAvoidCap}%</span></div>
       </div>
       <div class="p-2.5 rounded-lg bg-[#14110d] border border-amber-900/50 space-y-0.5">
         <div class="text-[10px] text-[#a89984] flex justify-between"><span>💥 暴击 / 压碎CB / 撕裂OW</span><span class="text-purple-300">-${st.enemy_light_res_pierce || 0}%穿抗</span></div>
         <div class="text-sm font-extrabold text-amber-300">${st.crit_deadly_pct || 0}%暴 · ${st.crushing_blow_pct || 0}%CB · ${st.open_wounds_chance_pct || 0}%撕</div>
       </div>
 
+      <div class="col-span-2 p-2.5 rounded-lg bg-[#121417] border border-sky-900/50 space-y-1">
+        <div class="flex flex-wrap gap-x-3 gap-y-1 text-sky-200">
+          ${renderMobilityTimingsV48(st, getRegisteredV41SessionForHostV4()?.getCompiledLoadout().moveSpeedPct)}
+        </div>
+        <div class="text-[11px] text-[#a89984]">节省时间以装备高跑为 0 时为准。手动停驻和波次间隔不变。机动冷却在施放时确定，闪避成功后才需恢复。</div>
+      </div>
       <!-- Zone 2: 四系抗性与地狱深渊溢出储备可视化矩阵 -->
       <div class="col-span-2 p-2.5 rounded-lg bg-[#111310] border ${isFreshAsc('res_cap') ? 'border-amber-400' : (bp.allResCapped ? 'border-emerald-700/60' : 'border-[#2c251d]')} space-y-1.5">
         <div class="flex items-center justify-between text-[11px]">

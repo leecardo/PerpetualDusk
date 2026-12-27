@@ -67,6 +67,7 @@ export interface ProjectileEntityV4 {
 }
 
 export interface ProjectileHitEventV4 {
+  readonly ownerId?: string;
   readonly projUid: string;
   readonly rootId: string;
   readonly enemyId: string;
@@ -331,6 +332,7 @@ export function stepProjectilesOneFrameV4(params: {
       tracker.rootCollisions += 1;
       const { refractBonus, extraRefractBonus } = handleDerivationOnCollision(p, params.enemies, spawned);
       hits.push({
+        ownerId: p.ownerId,
         projUid: p.projUid,
         rootId: p.rootId,
         enemyId: enemy.id,

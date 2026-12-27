@@ -18,6 +18,7 @@ import {
   type SpeedTrackDiagnosticSummaryV44,
 } from './characterStaticDiagnosticsV44.js';
 import { projectFinalizedCombatCopyV47 } from './allPagesAndOfflineSummaryV47.js';
+import { carrierPreviewRowsV48 } from './carrierComparisonV48.js';
 import { ELEM_ZH_V44 } from './masteryGrowthAndStatusV44.js';
 
 export interface StatSourceTreeGroupV44 {
@@ -56,7 +57,8 @@ function buildOffenseAndDefenseTreeGroupsV44(
         : speed.baseKind === 'S'
           ? Math.round(24 + 4.5 * (build.level - 1) + (snap ? snap.spellAddedFlat.reduce((a, b) => a + b, 0) : 0))
           : Math.round(snap?.mainHandCarrier?.effectivePhys ?? (8 + build.level * 2.2));
-  const critPct = Math.min(75, Math.round((0.05 + (snap?.globalCritChance ?? 0) + passives.resonanceCritChanceBonus) * 1000) / 10);
+  const mainCrit = speed.baseKind === 'W' ? snap?.mainHandCarrier?.localCritChance ?? 0 : 0;
+  const critPct = Math.min(80, Math.round((0.05 + mainCrit + (snap?.globalCritChance ?? 0) + passives.resonanceCritChanceBonus) * 1000) / 10);
   const critMultPct = Math.round((1.5 + (snap?.globalCritMultiBonus ?? 0) + passives.resonanceCritMultiBonus) * 100);
 
   const v47Copy = projectFinalizedCombatCopyV47({ build, speed });
@@ -67,8 +69,9 @@ function buildOffenseAndDefenseTreeGroupsV44(
     { labelZh: '当前主攻载体', valueZh: `${CARRIER_LABELS_ZH_V44[speed.baseKind]}（基数 ${carrierScalar}）`, sourceZh: speed.baseKind === 'C' ? `等级曲线 + 兽爪缩放 ${Math.round(compressClawBodyScaleV43(snap?.clawBodyScale ?? 0) * 100)}%` : '装备对应载体独立结算（五载体严格隔离）' },
     { labelZh: '单次出手耗时与下一档', valueZh: `当前 ${v47Copy.actionDurationSecZh}`, sourceZh: `${v47Copy.nextTierDeltaSecZh}｜${v47Copy.speedVsDotRuleZh}`, technicalDetailZh: v47Copy.technicalFramesDetailZh },
     { labelZh: '三类速度加成面板', valueZh: `施法速度 +${castPct}% / 攻击速度 +${atkPct}% / 机关部署速度 +${depPct}%`, sourceZh: `装备词缀 + 副系共鸣加成（+${Math.round(passives.resonanceFcrPct)}%/+${Math.round(passives.resonanceIasPct)}%/+${Math.round(passives.resonanceDeployPct)}%）` },
-    { labelZh: '暴击与破免穿抗', valueZh: `暴击率 ${critPct}%（上限75%）· 暴伤 ${critMultPct}%`, sourceZh: `破免契石：${(snap?.sunderElements.length ?? 0) > 0 ? snap!.sunderElements.map((e) => ELEM_ZH_V44[e]).join('、') : '未佩'} · 穿抗 ${snap ? snap.sourcePenetration.map((p) => Math.round(p * 100)).filter((p) => p > 0).join('/') || '0' : '0'}%` },
+    { labelZh: '暴击与破免穿抗', valueZh: `暴击率 ${critPct}%（上限80%）· 暴伤 ${critMultPct}%`, sourceZh: `破免契石：${(snap?.sunderElements.length ?? 0) > 0 ? snap!.sunderElements.map((e) => ELEM_ZH_V44[e]).join('、') : '未佩'} · 穿抗 ${snap ? snap.sourcePenetration.map((p) => Math.round(p * 100)).filter((p) => p > 0).join('/') || '0' : '0'}%` },
   ];
+  if (snap) g1Rows.push(...carrierPreviewRowsV48(build, snap));
   if (v47Copy.masteryMechanismNoteZh) {
     g1Rows.push({ labelZh: '持续伤害与兑现机制', valueZh: '终版生效', sourceZh: v47Copy.masteryMechanismNoteZh });
   }

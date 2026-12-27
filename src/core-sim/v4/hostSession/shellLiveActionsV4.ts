@@ -2,6 +2,7 @@
  * PerpetualDusk V4 · Pure Zero-DOM Live Simulation Tick & Hero Action Helpers
  */
 
+import { maneuverFrames } from '../runtime/mobilityV48.js';
 import { sortInventoryContainer } from '../../items/itemFactory.js';
 import { pushLog, renderAll, showToast } from '../../ports.js';
 import { Game } from '../../state.js';
@@ -130,10 +131,10 @@ export function triggerTacticalManeuver(_kind?: string): boolean {
     pushLog(`⏳ 战术机动冷却中（剩余 ${remSec}s）。`, 'text-stone-400');
     return false;
   }
-  c.tacticalManeuverCd = 150;
+  c.tacticalManeuverCd = maneuverFrames(getRegisteredV41SessionForHostV4()?.getCompiledLoadout().moveSpeedPct ?? 0);
   c.tacticalManeuverBuffTicks = 50;
   c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.06));
-  pushLog('💨 发动战术机动：闪避率 +35%（2s），冷却 6s，恢复 6% 生命！', 'text-sky-300');
+  pushLog(`💨 发动战术机动：闪避率 +35%（2s），冷却 ${c.tacticalManeuverCd / 25}s，恢复 6% 生命！`, 'text-sky-300');
   renderAll();
   return true;
 }

@@ -20,6 +20,7 @@ export const TRIGGER_WINDOW_FRAMES_V4 = 25;
 export const TRIGGER_WINDOW_BUDGET_CAP_V4 = 12;
 
 export interface RegisteredTriggerV4 extends TriggerGateSpecV4 {
+  readonly effectId?: string;
   readonly ownerId: string;
   readonly sourceSlotOrder: number;
   readonly requiredTags?: readonly string[];
@@ -28,6 +29,9 @@ export interface RegisteredTriggerV4 extends TriggerGateSpecV4 {
 }
 
 export interface TriggerEventCandidateV4 {
+  readonly carrierBase?: number;
+  readonly gearPulse?: boolean;
+  readonly gearOnly?: boolean;
   readonly frame: number;
   readonly eventSeq: number;
   readonly rootId: string;
@@ -103,9 +107,13 @@ function evaluateGates1To8(
   ev: TriggerEventCandidateV4,
   book: TriggerRuntimeBookkeepingV4,
 ): 'skip_silent' | 'rejected_logged' | 'pass_to_cost' {
-  // Gate 1: Non-rootable passive/DoT sources never initiate trigger chains; persistent pulses fire inheritance triggers only
+  // Gate 1: Non-rootable passive/DoT sources never initiate trigger chains; only registered pulses may also offer equipment hits
   if (NON_ROOTABLE_ORIGINS.has(ev.originKind)) return 'skip_silent';
-  if (ev.originKind === 'persistent_pulse' && trig.triggerId.startsWith('hero:')) return 'skip_silent';
+  const gear = trig.triggerId.startsWith('hero:');
+  if (ev.gearOnly && !gear) return 'skip_silent';
+  if (gear && ev.tags.includes('inherited_tactic')) return 'skip_silent';
+  if (gear && (ev.originKind === 'trigger_proc' || ev.depth > 0)) return 'skip_silent';
+  if (gear && ev.originKind === 'persistent_pulse' && (!trig.effectId || !ev.gearPulse || ev.hook !== 'on_effective_hit')) return 'skip_silent';
   // Gate 2: Hook, BaseKind & Tag whitelist -> Theoretical Opportunity
   if (trig.hook !== ev.hook) return 'skip_silent';
   if (ev.baseKind && trig.allowedBases.length > 0 && !trig.allowedBases.includes(ev.baseKind)) return 'skip_silent';
@@ -153,6 +161,9 @@ export interface ExecutedTriggerFireV4 {
   readonly ledgerRecord: ResourceDeltaRecordV4 | null;
 }
 
+export function compareTriggersV48(a: RegisteredTriggerV4, b: RegisteredTriggerV4): number {
+  return (a.sourceSlotOrder - b.sourceSlotOrder) || compareCodePoint(a.triggerId, b.triggerId);
+}
 export function evaluateTriggerQueueStepV4(params: {
   readonly candidateEvent: TriggerEventCandidateV4;
   readonly triggers: readonly RegisteredTriggerV4[];
@@ -168,9 +179,7 @@ export function evaluateTriggerQueueStepV4(params: {
   readonly nextMana: number;
   readonly nextRng: RngFourStreamsStateV4;
 } {
-  const sorted = [...params.triggers].sort((a, b) =>
-    (a.sourceSlotOrder - b.sourceSlotOrder) || compareCodePoint(a.triggerId, b.triggerId),
-  );
+  const sorted = params.triggers.length <= 1 ? params.triggers : [...params.triggers].sort(compareTriggersV48);
   const fired: ExecutedTriggerFireV4[] = [];
   let mana = params.currentMana;
   let rng = params.rngStreams;
@@ -190,7 +199,8 @@ export function evaluateTriggerQueueStepV4(params: {
     ctr.qualifiedCandidates += 1;
 
     // Gate 10: Effectiveness-weighted proc roll on triggerAndProc stream
-    const effScale = Math.min(1, Math.max(0, ev.effectiveness * ev.segmentWeight));
+    const pulse = ev.originKind === 'persistent_pulse' && trig.triggerId.startsWith('hero:');
+    const effScale = pulse ? 0.35 : Math.min(1, Math.max(0, ev.effectiveness * ev.segmentWeight));
     const pProc = Math.min(1, Math.max(0, trig.baseChance) * effScale);
     const rolled = rollChanceV4(rng, 'triggerAndProc', pProc);
     rng = rolled.streams;
@@ -214,8 +224,9 @@ export function evaluateTriggerQueueStepV4(params: {
       ledgerRecord = spend.ledgerRecord;
     }
 
-    if (trig.personalIcdFrames > 0) {
-      params.book.personalIcdEnd[trig.triggerId] = ev.frame + Math.floor(trig.personalIcdFrames);
+    const personalIcd = Math.max(pulse ? 15 : 0, Math.floor(trig.personalIcdFrames));
+    if (personalIcd > 0) {
+      params.book.personalIcdEnd[trig.triggerId] = ev.frame + personalIcd;
     }
     if (trig.groupIcdId && (trig.groupIcdFrames ?? 0) > 0) {
       params.book.groupIcdEnd[trig.groupIcdId] = ev.frame + Math.floor(trig.groupIcdFrames!);

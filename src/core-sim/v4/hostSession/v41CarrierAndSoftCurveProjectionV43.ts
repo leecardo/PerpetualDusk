@@ -41,7 +41,7 @@ export function computeKernelEffectiveCritChanceV43(
   activeHand?: 'main' | 'off',
 ): number {
   const isNonWeaponPrimary =
-    masteryId === '5B' || masteryId === '8B' ||
+    masteryId === '5B' || masteryId === '8B' || (masteryId === '6B' && !activeHand) ||
     masteryId === '1A' || masteryId === '1B' ||
     masteryId === '2A' || masteryId === '2B' || masteryId === '2C' ||
     masteryId === '3A' || masteryId === '3B' ||
@@ -49,26 +49,16 @@ export function computeKernelEffectiveCritChanceV43(
     masteryId === '8A' || masteryId === '8C';
   let localCrit = 0;
   if (!isNonWeaponPrimary) {
-    const mh = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localCritChance : 0;
-    const hasOffW = snap.offHandCarrier?.actionBaseKind === 'W';
-    const oh = hasOffW ? snap.offHandCarrier!.localCritChance : 0;
-    if (activeHand === 'off' && hasOffW) localCrit = oh;
-    else if (activeHand === 'main' || !hasOffW) localCrit = mh;
-    else localCrit = (mh + oh) * 0.5;
+    const carrier = activeHand === 'off' ? snap.offHandCarrier : snap.mainHandCarrier;
+    if (carrier?.actionBaseKind === 'W') localCrit = carrier.localCritChance;
   }
   return Math.min(UNIFIED_CRIT_CHANCE_CAP_V43, Math.max(0, 0.05 + localCrit + snap.globalCritChance));
 }
 
 export function resolveEffectiveLocalIasV41(snap: CompiledLoadoutSnapshotV41, masteryId: string): number {
   if (masteryId === '5B' || masteryId === '8B') return 0;
-  const mhIas = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localIasPct : 0;
-  const ohIas = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localIasPct : 0;
-  const bootIas = snap.bootCarrier?.localBootIasPct ?? 0;
-  if (masteryId === '6B') {
-    const clawIas = ohIas > 0 ? (mhIas + ohIas) * 0.5 : mhIas;
-    return Math.max(clawIas, bootIas) + Math.min(clawIas, bootIas) * 0.5;
-  }
-  return ohIas > 0 ? (mhIas + ohIas) * 0.5 : mhIas;
+  if (masteryId === '6B') return snap.bootCarrier?.localBootIasPct ?? 0;
+  return snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localIasPct : 0;
 }
 
 export function resolveEffectiveLocalEdV41(snap: CompiledLoadoutSnapshotV41, masteryId: string): number {
@@ -76,16 +66,8 @@ export function resolveEffectiveLocalEdV41(snap: CompiledLoadoutSnapshotV41, mas
     return snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.localEd : 0;
   }
   if (masteryId === '8B') return compressClawBodyScaleV43(snap.clawBodyScale);
-  if (masteryId === '6B') {
-    const mhEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
-    const ohEd = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localEd : 0;
-    const wepEd = ohEd > 0 ? (mhEd + ohEd) * 0.5 : mhEd;
-    const bootEd = snap.bootCarrier?.localBootEd ?? 0;
-    return Math.max(wepEd, bootEd);
-  }
-  const mhEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
-  const ohEd = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localEd : 0;
-  return ohEd > 0 ? (mhEd + ohEd) * 0.5 : mhEd;
+  if (masteryId === '6B') return snap.bootCarrier?.localBootEd ?? 0;
+  return snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
 }
 
 export function projectAttributesAndResistancesV41(
@@ -147,6 +129,7 @@ export function buildIsolatedCarrierVectorV41(
   snap: CompiledLoadoutSnapshotV41,
   { baseKind, nativeElement }: ActionComponentSpecV4,
   lvl: number,
+  activeHand: 'main' | 'off' = 'main',
 ): MutableVec6V43 {
   if (baseKind === 'B') {
     const sh = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : null;
@@ -171,14 +154,8 @@ export function buildIsolatedCarrierVectorV41(
     out[ELEMENT_INDEX_V4[nativeElement]] = 24 + 4.5 * (lvl - 1);
     return out;
   }
-  const mh = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier : null;
-  const oh = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier : null;
-  const mhVec: MutableVec6V43 = mh
-    ? [mh.effectivePhys, mh.localFlat[1], mh.localFlat[2], mh.localFlat[3], mh.localFlat[4], mh.localFlat[5]]
-    : [8 + lvl * 2.2, 0, 0, 0, 0, 0];
-  if (!oh) return mhVec;
-  const ohVec: MutableVec6V43 = [
-    oh.effectivePhys, oh.localFlat[1], oh.localFlat[2], oh.localFlat[3], oh.localFlat[4], oh.localFlat[5],
-  ];
-  return [0, 1, 2, 3, 4, 5].map((i) => (mhVec[i] + ohVec[i]) * 0.58) as MutableVec6V43;
+  const carrier = activeHand === 'off' ? snap.offHandCarrier : snap.mainHandCarrier;
+  if (carrier?.actionBaseKind !== 'W') return [0, 0, 0, 0, 0, 0];
+  const f = carrier.localFlat;
+  return [carrier.effectivePhys, f[1], f[2], f[3], f[4], f[5]];
 }

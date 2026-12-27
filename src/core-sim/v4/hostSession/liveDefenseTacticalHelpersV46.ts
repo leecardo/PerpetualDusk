@@ -3,6 +3,7 @@
  * Keeps `shellLiveDefenseAndPotionsV4.ts` and `shellLiveCombatDriverV4.ts` well below 24 KB.
  */
 
+import { campFrames } from '../runtime/mobilityV48.js';
 import { getMercAggregatedStats } from '../../formulas/statsAndPierce.js';
 import { Stage6Runtime } from '../../items/craftingAndCube.js';
 import { BAG_CAPACITY_V41, getRegisteredV41SessionForHostV4 } from './v41SingleSourceBridgeV4.js';
@@ -84,7 +85,7 @@ export function stepSafeCampTickHelperV46(params: {
   Object.assign(c, { recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0 });
   if (sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual') return params.campMusterTicks;
   const nextTicks = params.campMusterTicks + 1;
-  const musterReq = Math.max(4, 8 - Math.floor(Number(heroStCamp.faster_run_walk || 0) / 20));
+  const musterReq = campFrames(Number(heroStCamp.faster_run_walk || 0), Number(heroStCamp.v41_move_speed_pct || 0));
   const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];
   if (nextTicks >= musterReq && nextIds.length > 0) {
     sl.currentNodeId = nextIds[0];

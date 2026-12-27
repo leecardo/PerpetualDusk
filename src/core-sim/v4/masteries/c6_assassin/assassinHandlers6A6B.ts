@@ -16,6 +16,7 @@ import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import { resolveTriggerCarrierBaseV48 } from '../../runtime/triMasteryCombatHelpersV46.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
@@ -80,10 +81,17 @@ function spawn6AConstructInstanceV44(
     pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
     periodFrames: isMineR ? 20 : 12, nextTickFrame: world.frame + 12,
     maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
+    gearPulseCarrierBase: isMineR ? undefined : resolveTriggerCarrierBaseV48(world, 'S', 'light'),
     element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
     radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
     sourcePenetration: world.hero.sourcePenetration,
   }, !isMineR, world.terminationsLog);
+}
+
+export function dualClawKickMultiplierV48(hero: SimBattleWorldV4['hero']): number {
+  return hero.dualWieldWeapons
+    ? 1 + Math.min(0.18, (hero.offHandLocalIasPct ?? 0) * 0.003 + Math.max(0, hero.weaponOffLocalEd ?? 0) * 0.08 + 0.06)
+    : 1;
 }
 
 export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
@@ -202,7 +210,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const activeTarget = resolve6APreferredTargetV44(world, world.enemies.find((e) => e.life > 0) ?? preferredTarget);
         if (activeTarget.life <= 0) break;
         const detPen = buildFirePenVecV44(world.hero.sourcePenetration, m.bonusDetonatePenetrationPct ?? 0);
-        applyConvertedSecondaryDamageV43(world, activeTarget, rawMineBlast, 'fire', detPen);
+        applyConvertedSecondaryDamageV43(world, activeTarget, rawMineBlast, 'fire', detPen, { kind: 'resident', sourceId: m.uid, result: 'burst', subtype: 'detonate' });
       }
       return 'handled_instant';
     }
@@ -290,9 +298,7 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
       const finisherMult = (world.hero.pending6BKickFinisherMult ?? 1) > 1 ? world.hero.pending6BKickFinisherMult! : 1;
       world.hero.pending6BKickFinisherMult = 1;
-      const dualClawMult = world.hero.dualWieldWeapons
-        ? (1 + Math.min(0.18, (world.hero.offHandLocalIasPct ?? 0) * 0.003 + Math.max(0, world.hero.weaponOffLocalEd ?? 0) * 0.08 + 0.06))
-        : 1;
+      const dualClawMult = dualClawKickMultiplierV48(world.hero);
       const consumedScale = (1 + actualConsumed * (pools.awakeningUnlocked ? 0.28 : 0.20)) * uBoost * finisherMult * dualClawMult;
       return {
         ...draft,

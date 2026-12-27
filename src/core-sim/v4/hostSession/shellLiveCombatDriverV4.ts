@@ -1,5 +1,6 @@
 /** PerpetualDusk V4.4 / V4.6 · Pure Zero-DOM Live Combat, Wave, Loot & Telemetry Driver */
 
+import { collectFrameEffectsV48, projectSettledEffectsV48, recordVitalV48 } from '../runtime/settledEffectsV48.js';
 import {
   getActiveMasteryKit,
   getHeroAggregatedStats,
@@ -271,7 +272,9 @@ export function applyHeroHitSustainV4(
       tormentTier: sl?.hellTormentTier ?? 0,
       healEfficiencyMult: c.heroStatusModifiersV42?.healEfficiencyMult ?? 1,
     });
+    const before = c.hero.hp;
     c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + heal);
+    recordVitalV48(c.offenseEffectsV48, c.hero.hp - before, 'sustain');
   }
   const manaLeech = isSpell ? 0 : Math.max(0, Number(heroSt.mana_leech_pct || 0));
   if (manaLeech > 0) {
@@ -303,7 +306,11 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25) * manaRegenMult;
   const lifePerTick = Math.max(0, Number(heroSt.v41_life_regen_per_sec || 0) / 25);
   c.hero.mana = Math.min(cap, c.hero.mana + manaPerTick);
-  if (lifePerTick > 0 && c.hero.hp > 0) c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
+  if (lifePerTick > 0 && c.hero.hp > 0) {
+    const before = c.hero.hp;
+    c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + lifePerTick);
+    recordVitalV48(cast.stepped.effects, c.hero.hp - before, 'life_regen');
+  }
 
   for (const e of c.enemies) {
     if ((e._hitFlashFrames || 0) > 0) e._hitFlashFrames -= 1;
@@ -360,6 +367,8 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
       if (target && enemy) {
         mercDmgSum = Math.min(enemy.life, resolveSubEntityDamageAgainstEnemyV4(cast.world, enemy, mDmg, 'phys', undefined, false));
         enemy.life -= mercDmgSum;
+        cast.stepped.effects?.hits.push({ targetId: enemy.id, source: 'companion', kind: 'merc',
+          sourceId: c.merc.uid ?? 'merc', ownerId: 'hero', element: 'phys', damage: mercDmgSum });
         target.hp = enemy.life;
         target._hitFlashFrames = 3;
       }
@@ -451,6 +460,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const kit = getActiveMasteryKit();
   const manaBeforeCast = c.hero.mana;
   const cast = stepCommittedActionV4(sess, c, chronicle, sl, heroSt, kit);
+  c.offenseEffectsV48 = cast.stepped.effects;
   const w = sess.getLiveWorld();
   if (c.heroStatusModifiersV42?.bloodManaActive && manaBeforeCast - c.hero.mana > 0.01) {
     applyBloodManaOnHeroSpendV42(c, manaBeforeCast - c.hero.mana);
@@ -460,7 +470,10 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const independentDamage = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
   stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
-  const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, c.enemies.filter((e: any) => e && e.hp > 0), w);
+  let stopped = false;
+  collectFrameEffectsV48(w, cast.stepped.effects, () => {
+    stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, c.enemies.filter((e: any) => e && e.hp > 0), w);
+  }, { kind: 'counter', sourceId: 'defense_keystone' });
   syncEnemyDamageAffixesAndDeathsV46(c, sl, w);
   Stage7Runtime.heroAmplifyTicks = c.heroAmplifyTicks ?? 0;
   Stage7Runtime.arcaneWardTicks = c.arcaneWardTicks ?? 0;
@@ -469,6 +482,12 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);
+  const effects = cast.stepped.effects;
+  if (effects && c.defenseEffectsV48) {
+    effects.hits.push(...c.defenseEffectsV48.hits);
+    (effects.vitalsV48 ??= []).push(...(c.defenseEffectsV48.vitalsV48 ?? []));
+  }
+  projectSettledEffectsV48(w, effects);
   if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(cast.stepped); return; }
   if (stopped) return;
 

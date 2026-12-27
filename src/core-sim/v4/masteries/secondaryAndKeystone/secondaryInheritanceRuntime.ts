@@ -2,11 +2,12 @@
  * PerpetualDusk V4.6 · 21 Secondary Masteries & 8 Class Expertises Inheritance Runtime (1/5/10/15)
  */
 
+import { applyOffenseDamageV48, settleOffenseV48, setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4, type Vec6 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
 import { isResourceLockedInFrameV4, tryAcquireFrameResourceV4, type FrameResourceLockTableV4 } from '../../runtime/contentionLock.js';
-import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4, DEFAULT_MERC_REVIVE_FRAMES_V4, spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
@@ -253,22 +254,22 @@ function stepPeriodicSecondaryObjectsAnd8C(world: SimBattleWorldV4, inhId: strin
       target.markedPrey = true;
       target.preyMarkEndFrame = Math.max(target.preyMarkEndFrame ?? 0, world.frame + 100);
       const rawMark = Math.round((16 + world.build.level * 0.85) * factor * computeInheritanceElemIncMultV43(world, 'phys'));
-      target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawMark, 'phys', world.hero.sourcePenetration, true));
+      settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, rawMark, 'phys', world.hero.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
     }
     if (inhId === '2b_inh_venom') {
       const ailMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceAilmentMult;
-      target.ailments.push({ instanceId: `sec_ven_${world.frame}_${world.nextEventSeq++}`, element: 'poison', unamplifiedBasePerSec: (15 + world.build.level * 1.15) * factor * ailMult, remainingFrames: 80, dotMultiplier: 1.12 });
+      target.ailments.push({ instanceId: `sec_ven_${world.frame}_${world.nextEventSeq++}`, sourceKind: 'inheritance', element: 'poison', unamplifiedBasePerSec: (15 + world.build.level * 1.15) * factor * ailMult, remainingFrames: 80, dotMultiplier: 1.12 });
     }
     if (inhId === '5b_inh_thorns_active') {
       const pSec = evaluateSecondaryResonanceAndTransmuteV4(world.build, 0, Math.max(360, world.hero.liveArmor || 360));
       const raw = (24 + pSec.transmutedThornsBaseFlat + world.hero.liveArmor * 0.08) * pSec.resonanceThornsMult * factor * computeInheritanceElemIncMultV43(world, 'phys');
-      target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, 'phys', world.hero.sourcePenetration, true));
+      settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, raw, 'phys', world.hero.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
     }
     if (inhId === '4b_inh_combat_leech' || inhId === '2a_inh_bone_salvage') {
-      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + Math.round(16 * factor));
+      setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + Math.round(16 * factor)), inhId, { kind: 'inheritance' });
       if (inhId === '4b_inh_combat_leech') {
         const rawLeech = Math.round((18 + world.build.level * 0.9) * factor * computeInheritanceElemIncMultV43(world, 'phys'));
-        target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawLeech, 'phys', world.hero.sourcePenetration, true));
+        settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, rawLeech, 'phys', world.hero.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
       }
     }
   }
@@ -279,7 +280,7 @@ function stepPeriodicSecondaryObjectsAnd8C(world: SimBattleWorldV4, inhId: strin
         for (const a of activeAllies) a.life = Math.min(a.maxLife, a.life + Math.round(18 * factor));
       } else {
         const raw = Math.round((20 + world.build.level * 0.8) * factor * computeInheritanceElemIncMultV43(world, 'phys'));
-        target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, 'phys', world.hero.sourcePenetration, true));
+        settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, raw, 'phys', world.hero.sourcePenetration, true), 'phys', { kind: 'inheritance', sourceId: inhId });
       }
     }
   }
@@ -317,7 +318,7 @@ export function stepSecondaryInheritanceCadenceV4(
     world.cooldownEndFrames['sec_2b_ce'] = world.frame + 25;
     const cbMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceCorpseBlastMult;
     const rawCe = Math.round((56 + world.build.level * 1.6) * cbMult * Math.max(0.8, factor) * computeInheritanceElemIncMultV43(world, 'poison'));
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawCe, 'poison', world.hero.sourcePenetration, true));
+    settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, rawCe, 'poison', world.hero.sourcePenetration, true), 'poison', { kind: 'inheritance', sourceId: inhId, rootId: 'sec_2b_ce', eventSeq: world.nextEventSeq });
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sec_2b_ce', parentEventId: null, kind: 'corpse_locked', actorId: 'hero:corpse_explosion', detail: freeCorpse.corpseUid });
   };
 
@@ -327,13 +328,13 @@ export function stepSecondaryInheritanceCadenceV4(
     if (!freeCorpse) return;
     const sentryId = `${deathSentries[0].uid}:death_sentry`;
     if (!tryAcquireFrameResourceV4(lockTable, freeCorpse.corpseUid, sentryId, world.nextEventSeq, '基础雷火射击').acquired) {
-      applySecondaryDamageV4(world, target, 24 * computeInheritanceElemIncMultV43(world, 'light'), 'light', deathSentries[0].sourcePenetration);
+      applyOffenseDamageV48(world, target, 24 * computeInheritanceElemIncMultV43(world, 'light'), 'light', deathSentries[0].sourcePenetration, { kind: 'resident', sourceId: deathSentries[0].uid });
       return;
     }
     freeCorpse.consumedByEventSeq = world.nextEventSeq++;
     const cbMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceCorpseBlastMult;
     const rawSentryCe = (54 + world.build.level * 1.4) * cbMult * computeInheritanceElemIncMultV43(world, 'fire');
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, rawSentryCe, 'fire', world.hero.sourcePenetration, true));
+    settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, rawSentryCe, 'fire', world.hero.sourcePenetration, true), 'fire', { kind: 'resident', sourceId: deathSentries[0].uid, rootId: 'sentry_ce', eventSeq: world.nextEventSeq });
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: 'sentry_ce', parentEventId: null, kind: 'corpse_locked', actorId: sentryId, detail: freeCorpse.corpseUid });
   };
 

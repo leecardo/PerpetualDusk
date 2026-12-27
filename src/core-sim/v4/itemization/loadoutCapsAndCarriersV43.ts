@@ -177,8 +177,19 @@ export function collectItemPayloadsV43(
   const list: { readonly sourceTag: string; readonly payload: EquipmentStatPayloadV41 }[] = [];
   if (base.implicitPayload) list.push({ sourceTag: `${item.itemUid}:implicit`, payload: base.implicitPayload });
   const catEntry = getEndgameCatalogEntryByIdV41(item.catalogRefId);
-  if (catEntry) list.push({ sourceTag: `${item.itemUid}:catalog:${catEntry.catalogId}`, payload: catEntry.mechanismPayload });
-  for (const aff of item.affixes) list.push({ sourceTag: `${item.itemUid}:affix:${aff.affixId}`, payload: aff.payload });
+  if (catEntry) {
+    const payload = catEntry.mechanismPayload;
+    const effect = payload.grantedTrigger?.effectId;
+    // A saved instance overrides only its catalog grant, never the other stats or a socket's own grant.
+    const overridden = effect && (item.affixes.some(a => a.payload.grantedTrigger?.effectId === effect)
+      || item.runewordPayload?.grantedTrigger?.effectId === effect || item.corruptionPayload?.grantedTrigger?.effectId === effect);
+    list.push({ sourceTag: `${item.itemUid}:catalog:${catEntry.catalogId}`, payload: overridden ? { ...payload, grantedTrigger: undefined } : payload });
+  }
+  item.affixes.forEach((aff, index) => {
+    // Preserve existing ICD keys for the first grant, disambiguate repeated payloads on the same item.
+    const repeat = aff.payload.grantedTrigger && item.affixes.findIndex(a => a.affixId === aff.affixId) !== index;
+    list.push({ sourceTag: `${item.itemUid}:affix:${aff.affixId}${repeat ? `:${index}` : ''}`, payload: aff.payload });
+  });
   if (item.runewordPayload) list.push({ sourceTag: `${item.itemUid}:runeword`, payload: item.runewordPayload });
   if (item.corruptionPayload) list.push({ sourceTag: `${item.itemUid}:corrupt`, payload: item.corruptionPayload });
   item.sockets.forEach((soc, idx) => {

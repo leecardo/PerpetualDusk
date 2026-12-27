@@ -98,6 +98,26 @@ async function check(url, width, height, speed, route = '4A') {
     const poses = baseline ? [] : additions.filter(p => p.category === 'B');
     const failures = await tab.evalJs(`(${decode})(${JSON.stringify(rows)}, ${url.startsWith('file:')}, ${JSON.stringify(poses)})`);
     assert.equal(failures.length, 0, `decode failures: ${failures.length} ${JSON.stringify(failures.slice(0, 3))}`);
+    if (!baseline) {
+      const gearResult = await tab.evalJs(`(() => {
+        const sb = window.StageBridge;
+        if (!sb.gearVisuals) throw new Error('M03 gear mapping missing');
+        const keys = ['proc_arc_bolt','proc_frost_nova','proc_holy_pulse','rw_thunder_sky_arc','uniq_c1_shield_frost','proc_parry_riposte','proc_dodge_shadow_dart','proc_kill_soul_feast','proc_catalysis_spore_bloom'];
+        const fx = sb.gearVisuals;
+        const ctx = document.createElement('canvas').getContext('2d');
+        let drawn = 0;
+        for (const is8Bit of [false, true]) {
+          fx.ingest(keys.map(effectId => ({ effectId, targetId: 'target', damage: 1 })), [{ uid: 'target', x: 5, lane: 1 }]);
+          for (let i = 0; i < 10; i++) fx.draw(ctx, () => ({ sx: 100, sy: 100 }),
+            (key, x, y, alpha) => { sb.drawVfxSprite(ctx, key, x, y, { is8Bit, size: 48, alpha }); drawn++; });
+          if (fx.active.length) throw new Error('gear visuals leaked');
+        }
+        const formation = sb.getBaseFormationHeroX('shadow_assassin', { doctrine: 'C' });
+        sb.setLowFxMode(true); sb.setLowFxMode(false);
+        return { drawn, formation };
+      })()`);
+      assert.deepEqual(gearResult, { drawn: 180, formation: 5.82 });
+    }
     if (!speed) return;
     await tab.evalJs(`(() => {
       document.getElementById('inpV41HeroName').value = '舞台对照';
@@ -111,6 +131,13 @@ async function check(url, width, height, speed, route = '4A') {
       window.SanctuaryBuildAndCodex.closeCampfireHall(true);
       document.getElementById('campfireHallModal').classList.add('hidden');
       document.querySelector('[data-tab="battle"]').click();
+      if (${!baseline}) {
+        window.Game.render?.();
+        const button = document.querySelector('[data-tactical-dash="1"]');
+        if (button && (!button.title.includes('恢复最大生命的 6%') || !button.title.includes('冷却'))) throw new Error('M03 maneuver tooltip missing');
+        const overflow = document.documentElement.scrollWidth - innerWidth;
+        if (overflow > 0) throw new Error('M03 horizontal overflow: ' + overflow);
+      }
     })()`);
     if (stress) {
       const { runStress } = await import('./stageStress.mjs');

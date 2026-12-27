@@ -5,6 +5,7 @@
  *   capped 3-stack primary bleed, and real non-lethal life payment + bleed rend.
  */
 
+import { setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
 import { evaluate4BLifePaymentSafetyV47, V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
@@ -181,7 +182,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         requiredToHold: lifeCost + 1, costAfterReduction: lifeCost, cannotPayToDeath: true,
       });
       if (spendLife.affordable) {
-        world.hero.life = spendLife.nextPool;
+        setHeroLifeV48(world, spendLife.nextPool, '4b_rend', { eventSeq: spendLife.ledgerRecord?.eventSeq });
         if (spendLife.ledgerRecord) world.resourceLedger.push(spendLife.ledgerRecord);
         const refundRatio = world.hero.pending4BQLifeRefundRatio ?? 0;
         if (refundRatio > 0) {
@@ -189,7 +190,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const refundAmt = Math.min(world.hero.maxLife - world.hero.life, Math.round(spendLife.actualPaid * refundRatio));
           if (refundAmt > 0) {
             const beforeLife = world.hero.life;
-            world.hero.life += refundAmt;
+            setHeroLifeV48(world, world.hero.life + refundAmt, '4b_crimson_finisher', { eventSeq: world.nextEventSeq });
             world.resourceLedger.push(createNonPaymentResourceRecordV4({
               frame: world.frame, eventSeq: world.nextEventSeq++, resource: 'life',
               sourceId: '4b_crimson_finisher', kind: 'refund', before: beforeLife, after: world.hero.life,
@@ -219,14 +220,14 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     action: ActiveActionInstanceV4,
     target: SimEnemyEntityV4,
     events: CombatEventV4[],
-  ): void {
+  ): void | 'on_ailment_catalysis' {
     const isPrimaryHit = !action.targetId || action.targetId === target.id;
     if (action.slot === 'T') {
       if (isPrimaryHit) {
         const ratio = compute4BMissingLifeHealRatioV44(pools.effectiveSlotLevels.T);
         const healEff = Math.max(0, world.hero.healEfficiencyMult ?? 1);
         const missingHeal = Math.round(Math.max(0, world.hero.maxLife - world.hero.life) * ratio * healEff);
-        if (missingHeal > 0) world.hero.life = Math.min(world.hero.maxLife, world.hero.life + missingHeal);
+        if (missingHeal > 0) setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + missingHeal), '4b_rend');
       }
       if (pools.tacticalMilestoneTier >= 5) {
         target.ailments = target.ailments.map((ail) =>
@@ -238,7 +239,7 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (action.slot === 'P') {
       if (isPrimaryHit) {
         const heal = Math.round((pools.activeBranch === 'L' ? 22 : 14) * (1 + pools.effectiveSlotLevels.U * 0.03));
-        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
+        setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + heal), '4b_rend');
       }
       const wepPhysFlat = (world.hero.weaponMainPhys + (world.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + (world.hero.weaponMainLocalEd ?? 0)) * 0.18;
       upsertCappedSameOriginAilmentV47({
@@ -256,7 +257,9 @@ export const BOILING_BLOOD_4B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, target, false),
       });
     } else if (action.slot === 'Q') {
+      const lifeBeforeRend = target.life;
       execute4BBleedRendOnPrimaryHitV47(world, pools, action, target, events);
+      if (target.life < lifeBeforeRend) return 'on_ailment_catalysis';
     }
   },
 };

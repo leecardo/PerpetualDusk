@@ -210,7 +210,8 @@ export interface EquipmentStatPayloadV41 {
   readonly crimsonArteryAutoPoisonOnBleed?: boolean;
   readonly grantedTrigger?: {
     readonly effectId: string;
-    readonly hook: 'on_effective_hit' | 'on_crit' | 'on_block' | 'on_shield_broken';
+    readonly hook: 'on_effective_hit' | 'on_crit' | 'on_block' | 'on_shield_broken'
+      | 'on_parry' | 'on_dodge' | 'on_kill' | 'on_ailment_catalysis';
     readonly allowedBases: readonly BaseKindV4[];
     readonly personalIcdFrames: number;
     readonly independentManaCost: number;

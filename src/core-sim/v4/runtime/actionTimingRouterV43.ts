@@ -50,6 +50,7 @@ import type { createFrameResourceLockTableV4 } from './contentionLock.js';
 import { evaluate4BTacticalStateV47, resolveActiveWorldPostureV47 } from './dotTacticsAndCatalysisV47.js';
 import { availableCorpseV4, needsCorpseV4 } from './frameStepperHelpers.js';
 import { ensure8CPackRosterV43 } from './summonSyncV43.js';
+import type { PersistentObjectInstanceV4 } from './persistentObjects.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 
 export interface HeroActionTimingSpeedsV43 {
@@ -311,27 +312,34 @@ export function commitCustomizedHeroSlotActionV43(params: {
 
 export function enqueueHeroPulseTriggerOnceV43(
   w: SimBattleWorldV4,
-  objUid: string,
+  obj: PersistentObjectInstanceV4,
   enemy: SimEnemyEntityV4,
   triggerQueue: TriggerEventCandidateV4[],
+  inheritanceQueued: boolean,
 ): boolean {
-  if (!w.triggers.some((t) => !t.triggerId.startsWith('hero:'))) return false;
+  const inheritance = !inheritanceQueued && w.triggers.some((t) => !t.triggerId.startsWith('hero:'));
+  const gearPulse = obj.gearPulseCarrierBase !== undefined && w.triggers.some((t) => t.triggerId.startsWith('hero:'));
+  if (!inheritance && !gearPulse) return inheritanceQueued;
   triggerQueue.push({
     frame: w.frame,
     eventSeq: w.nextEventSeq++,
-    rootId: `pulse_${objUid}_f${w.frame}`,
+    rootId: `pulse_${obj.uid}_f${w.frame}`,
+    carrierBase: obj.gearPulseCarrierBase,
+    gearPulse,
+    gearOnly: !inheritance,
     hook: 'on_effective_hit',
     originKind: 'persistent_pulse',
     baseKind: 'S',
     tags: ['persistent_field'],
     depth: 0,
     ancestorEffectIds: [],
-    effectiveness: 1,
+    // Mixed offers keep inheritance at full weight; the gear gate applies 0.35 independently.
+    effectiveness: inheritance ? 1 : 0.35,
     segmentWeight: 1,
     hasValidTarget: enemy.life > 0 || w.enemies.some((x) => x.life > 0),
     targetId: enemy.id,
   });
-  return true;
+  return inheritanceQueued || inheritance;
 }
 
 let _manualFloorBypassSlotV43: PrimarySlotIdV4 | null = null;

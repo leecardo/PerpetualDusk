@@ -8,10 +8,10 @@
  *   ◆15: 2.5s (63F) front-loaded Entropy Shield up to 14% maxLife scaled by current heat ratio
  */
 
+import { applyOffenseDamageV48 } from '../../runtime/settledEffectsV48.js';
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
@@ -96,7 +96,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (target && activeOrbits.length > 0) {
         repositionPersistentObjectV4(activeOrbits[0], { x: target.x, y: target.y }, world.frame, world.terminationsLog);
         if (pools.awakeningUnlocked && landedSteady) {
-          applySecondaryDamageV4(world, target, (42 + 2.0 * world.build.level + magicFlat * 0.5) * magicInc, 'magic', world.hero.sourcePenetration);
+          applyOffenseDamageV48(world, target, (42 + 2.0 * world.build.level + magicFlat * 0.5) * magicInc, 'magic', world.hero.sourcePenetration);
         }
       }
       if (tier >= 10 && landedSteady) {

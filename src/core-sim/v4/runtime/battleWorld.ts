@@ -14,6 +14,7 @@ import type {
 } from '../contracts/index.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import type { EnemyStatusRuntimeStateV42 } from '../hostSession/monsterEcologyAndResistV42.js';
+import type { GearStatusDefenseSnapshotV48 } from './gearEffectsV48.js';
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { CompiledV46LoadoutStats } from '../itemization/loadoutV46StatsHelper.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
@@ -71,6 +72,9 @@ export interface SimEnemyEntityV4 {
   life: number;
   readonly maxLife: number;
   readonly isEliteOrBoss?: boolean;
+  readonly isBoss?: boolean;
+  gearArcVulnUntilV48?: Record<string, number>;
+  gearThunderStripUntilV48?: Record<string, number>;
   readonly resistances: readonly [number, number, number, number, number, number];
   ailments: AilmentInstanceV4[];
   chillProgress?: number;
@@ -132,6 +136,8 @@ export interface SimBattleWorldV4 {
     maxMana: number;
     reservedMana: number;
     shield: number;
+    frostShieldV48?: number;
+    frostShieldExpireFrameV48?: number;
     tacticalShieldBonus?: number;
     tacticalShieldExpireFrame?: number;
     liveArmor: number;
@@ -144,8 +150,10 @@ export interface SimBattleWorldV4 {
     v46Stats?: CompiledV46LoadoutStats;
     crimsonArteryLastRootIdV46?: string;
     enemyStatusV46?: EnemyStatusRuntimeStateV42;
+    enemyStatusDefenseV48?: GearStatusDefenseSnapshotV48;
     mercShieldV46?: number;
     mercShieldExpireFrameV46?: number;
+    moveSpeedPct?: number;
     dodgeReadyFrame?: number;
     gearManaShieldRatio?: number;
     gearBlockChance?: number;
@@ -269,6 +277,8 @@ export interface SimBattleWorldV4 {
     lastRetainedOrbs: number;
     selfBurnEnabled: boolean;
     selfBurnState: SelfBurnHysteresisStateV4;
+    hasWeaponCarrierV48?: boolean;
+    maneuverReductionFrames?: number;
     weaponMainPhys: number;
     weaponMainLocalEd?: number;
     globalCritChance?: number;

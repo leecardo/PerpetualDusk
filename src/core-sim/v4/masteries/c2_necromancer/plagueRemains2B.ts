@@ -7,6 +7,7 @@
  *   ◆15: against lone Elite/Boss with zero natural corpses, refunds 45% of next 1 Q mana cost
  */
 
+import { settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
@@ -152,7 +153,7 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     action: ActiveActionInstanceV4,
     target: SimEnemyEntityV4,
     events: CombatEventV4[],
-  ): void {
+  ): void | 'on_ailment_catalysis' {
     const isSingleBoss = world.enemies.filter((e) => e.life > 0).length === 1;
     const uMult = 1 + pools.effectiveSlotLevels.U * 0.025;
     const poisonSpellFlat = (world.hero.spellAddedFlat?.[4] ?? 0) * 0.45;
@@ -206,13 +207,13 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (action.slot === 'Q' && pools.activeBranch === 'L') {
-      execute2BLCatalysisOnPrimaryHitV47(world, pools, action, target, events);
+      if (execute2BLCatalysisOnPrimaryHitV47(world, pools, action, target, events)) return 'on_ailment_catalysis';
     } else if (action.slot === 'Q' && pools.activeBranch !== 'L') {
       const poisonInc = 1 + (world.hero.globalIncByElement?.[4] ?? 0) * 0.60;
       const rawCeBonus = (48 + 4.4 * world.build.level + pools.effectiveSlotLevels.Q * 4.5 + poisonSpellFlat)
         * poisonInc * uMult * pools.pqCrossSynergyMult.Q * passives.resonanceCorpseBlastMult * catMult;
       const effCe = resolveSubEntityDamageAgainstEnemyV4(world, target, rawCeBonus, 'poison', world.hero.sourcePenetration, true);
-      target.life = Math.max(0, target.life - effCe);
+      settleOffenseV48(world, target, effCe, 'poison');
     }
   },
 };

@@ -14,6 +14,8 @@ import {
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { computeHeroStatusModifiersV42 } from './enemyAffixAndCurseRuntimeV42.js';
+import { toLiveEnemyStatusUnitV46 } from './enemyThreatLiveRuntimeV46.js';
 import type { ClassSkillDecisionV4, HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import type { TacticalPostureV43 } from './shellMasteryTacticsV43.js';
 
@@ -128,8 +130,16 @@ export function decideTriMasteryHeroSkillV46(
   return legal('static_field') ? pick('static_field', 2, 1.10) : null;
 }
 
+export function syncGearStatusDefenseV48(w: SimBattleWorldV4, c: any): void {
+  w.hero.enemyStatusDefenseV48 = c?.enemyStatusDefenseV48 && c?.enemyStatusV42 ? {
+    defense: c.enemyStatusDefenseV48.defense,
+    mods: computeHeroStatusModifiersV42(c.enemyStatusV42, c.enemyStatusDefenseV48.defense,
+      c.enemies.filter((e: any) => e.hp > 0).map(toLiveEnemyStatusUnitV46)),
+  } : undefined;
+}
 export function syncHostStatusBeforeStepV46(w: SimBattleWorldV4, c: any): void {
   w.hero.enemyStatusV46 = c?.enemyStatusV42;
+  syncGearStatusDefenseV48(w, c);
   if (!c) return;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const hasCleansingInh =

@@ -8,6 +8,7 @@ import {
   BAG_CAPACITY_V41,
   canClassEquipBaseInHeroSlotV43,
   compareMercSlotCandidateV41,
+  compareCarrierLoadoutsV48,
   computeItemEffectiveReqsAndPermV41,
   createEquipmentEvaluatorV41,
   evaluateEffectiveClawBodyPhysV43,
@@ -19,7 +20,6 @@ import {
   HERO_SLOT_LABELS_ZH_V41,
   isValuableRunewordBaseV41,
   MERC_SLOT_LABELS_ZH_V41,
-  UNIFIED_CRIT_CHANCE_CAP_V43,
   type CapOverflowWarningV43,
   type ClassIdV4,
   type CompiledLoadoutSnapshotV41,
@@ -240,12 +240,6 @@ function collectSnapshotDeltas(
   const incAfter = Math.max(...after.globalIncByElement) * 100;
   const resBefore = sumVec(before.uncappedResistances, 1, 4);
   const resAfter = sumVec(after.uncappedResistances, 1, 4);
-  const iasBefore = before.globalIasPct + (before.mainHandCarrier?.localIasPct ?? 0) + (before.bootCarrier?.localBootIasPct ?? 0);
-  const iasAfter = after.globalIasPct + (after.mainHandCarrier?.localIasPct ?? 0) + (after.bootCarrier?.localBootIasPct ?? 0);
-  const critCapPct = UNIFIED_CRIT_CHANCE_CAP_V43 * 100;
-  const critBefore = Math.min(critCapPct, (0.05 + before.globalCritChance + (before.mainHandCarrier?.actionBaseKind === 'W' ? before.mainHandCarrier.localCritChance : 0)) * 100);
-  const critAfter = Math.min(critCapPct, (0.05 + after.globalCritChance + (after.mainHandCarrier?.actionBaseKind === 'W' ? after.mainHandCarrier.localCritChance : 0)) * 100);
-
   const priSkBefore = (before.softSkills.allSkills ?? 0) + (before.softSkills.classSkills?.[primaryClassId] ?? 0);
   const priSkAfter = (after.softSkills.allSkills ?? 0) + (after.softSkills.classSkills?.[primaryClassId] ?? 0);
   const slotSkSum = (s: CompiledLoadoutSnapshotV41) =>
@@ -257,13 +251,15 @@ function collectSnapshotDeltas(
   const blkAfter = (after.offHandCarrier?.actionBaseKind === 'B' ? after.offHandCarrier.blockChance : 0) * 100;
 
   const pushIf = (b: string) => { if (b) badges.push(b); };
-  pushIf(formatDeltaBadge('兵刃基伤', mhAfter - mhBefore));
+  pushIf(formatDeltaBadge('主手兵刃基伤', mhAfter - mhBefore));
+  const off = (s: CompiledLoadoutSnapshotV41) => s.offHandCarrier?.actionBaseKind === 'W' ? s.offHandCarrier.effectivePhys + sumVec(s.offHandCarrier.localFlat, 1) : 0;
+  pushIf(formatDeltaBadge('副手兵刃基伤', off(after) - off(before)));
   pushIf(formatDeltaBadge('圣盾猛击', shAfter - shBefore));
   pushIf(formatDeltaBadge('战靴踢伤', btAfter - btBefore));
   pushIf(formatDeltaBadge('兽爪基伤', clawAfter - clawBefore));
   pushIf(formatDeltaBadge('法术点伤', spellAfter - spellBefore));
   pushIf(formatDeltaBadge('伤害加成', incAfter - incBefore, '%'));
-  pushIf(formatDeltaBadge('暴击率', critAfter - critBefore, '%', 1));
+  pushIf(formatDeltaBadge('全局暴击率', (after.globalCritChance - before.globalCritChance) * 100, '%', 1));
   pushIf(formatDeltaBadge('暴击伤害', (after.globalCritMultiBonus - before.globalCritMultiBonus) * 100, '%'));
   pushIf(formatDeltaBadge('主修技能', priSkAfter - priSkBefore, '级'));
   pushIf(formatDeltaBadge('专精槽位', slotSkSum(after) - slotSkSum(before), '级'));
@@ -279,7 +275,7 @@ function collectSnapshotDeltas(
   pushIf(formatDeltaBadge('格挡', blkAfter - blkBefore, '%'));
   pushIf(formatDeltaBadge('招架', (after.weaponParryChance - before.weaponParryChance) * 100, '%'));
   pushIf(formatDeltaBadge('法盾', (after.manaShieldRatio - before.manaShieldRatio) * 100, '%'));
-  pushIf(formatDeltaBadge('攻速', iasAfter - iasBefore, '%'));
+  pushIf(formatDeltaBadge('全局攻速词条', after.globalIasPct - before.globalIasPct, '%'));
   pushIf(formatDeltaBadge('施法', after.globalFcrPct - before.globalFcrPct, '%'));
   pushIf(formatDeltaBadge('打击恢复', after.globalFhrPct - before.globalFhrPct, '%'));
   pushIf(formatDeltaBadge('召唤增伤', (after.summonDamageInc - before.summonDamageInc) * 100, '%'));
@@ -377,6 +373,8 @@ export function renderEquippedComparisonHtmlV41(params: {
     }
 
     const deltas = collectSnapshotDeltas(beforeSnap, afterSnap, sess.build.primaryClassId, sess.build.level);
+    const carrierRows = compareCarrierLoadoutsV48(sess.build, beforeSnap, afterSnap)
+      .map(reason => `<div class="text-[11px] text-stone-300">${escHtmlV41(reason)}</div>`).join('');
     const slotCapWarnings = filterComparisonCapWarningsV43({
       beforeSnap, afterSnap, item, build: sess.build, catalog: FORMAL_CATALOG_V41,
     });
@@ -397,6 +395,7 @@ export function renderEquippedComparisonHtmlV41(params: {
     return `<div class="p-2 rounded bg-[#100d0a] border border-[#362c20] space-y-1">
       <div class="text-[11px] text-stone-300 truncate">对比在身【${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[slot])}】：${curLabel}</div>
       <div class="flex flex-wrap gap-1">${deltas.length > 0 ? deltas.join('') : '<span class="text-[10px] text-stone-500">核心攻防面板持平（可留意孔位、锻造潜能或触发词条差异）</span>'}</div>
+      ${carrierRows}
       ${slotCapHtml}
       ${disWarn}
     </div>`;

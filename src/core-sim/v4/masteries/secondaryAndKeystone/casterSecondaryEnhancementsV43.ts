@@ -3,6 +3,7 @@
  * Pure zero-DOM runtime module keeping all V4 core-sim files strictly below the 400-line / 24 KB hygiene limit.
  */
 
+import { recordOffenseV48, applyOffenseDamageV48, setHeroLifeV48, type SettlementV48 } from '../../runtime/settledEffectsV48.js';
 import {
   ELEMENT_INDEX_V4,
   V4_ELEMENTS,
@@ -18,7 +19,6 @@ import { createCommittedActionV4, type CreateActionParamsV4 } from '../../runtim
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
 import {
   accumulateChill,
-  applySecondaryDamageV4,
   resolveSubEntityDamageAgainstEnemyV4,
 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import type { KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
@@ -127,7 +127,7 @@ export function commitCasterInheritedTacticV43(params: {
         stampTimedInhStripV44(e, w.frame, strip);
         accumulateChill(w, e, 35);
         e.ailments.push({
-          instanceId: `inh_1b_bipolar_${w.frame}_${w.nextEventSeq++}`,
+          instanceId: `inh_1b_bipolar_${w.frame}_${w.nextEventSeq++}`, sourceKind: 'inheritance',
           element: 'fire',
           unamplifiedBasePerSec: (16 + w.build.level * 1.2) * factor * tMult,
           remainingFrames: 100,
@@ -144,10 +144,10 @@ export function commitCasterInheritedTacticV43(params: {
       if (bestPoison.selected) {
         const detMult = evaluateSecondaryResonanceAndTransmuteV4(w.build).resonanceDetonateMult;
         const burst = Math.round(bestPoison.remainingUnamplifiedBase * 0.5 * tMult * detMult);
-        if (burst > 0) applySecondaryDamageV4(w, target, burst, 'poison', w.hero.sourcePenetration);
+        if (burst > 0) applyOffenseDamageV48(w, target, burst, 'poison', w.hero.sourcePenetration, { kind: 'inheritance', sourceId: id, result: 'burst', subtype: 'collapse' });
       }
       target.ailments.push({
-        instanceId: `inh_2b_extract_${w.frame}_${w.nextEventSeq++}`,
+        instanceId: `inh_2b_extract_${w.frame}_${w.nextEventSeq++}`, sourceKind: 'inheritance',
         element: 'poison',
         unamplifiedBasePerSec: (15 + w.build.level * 1.15) * factor * tMult,
         remainingFrames: 100,
@@ -212,6 +212,7 @@ export function applyCasterToPhysOnSpellEffectiveHitV43(
   } else if (secMastery === '4B') {
     target.ailments.push({
       instanceId: `sec_4b_spell_bleed_${w.frame}_${w.nextEventSeq++}`,
+      sourceKind: 'inheritance',
       element: 'phys',
       unamplifiedBasePerSec: (18 + w.build.level * 1.6) * clampedRatio,
       remainingFrames: 100,
@@ -220,12 +221,12 @@ export function applyCasterToPhysOnSpellEffectiveHitV43(
     if ((w.cooldownEndFrames['sec_4b_spell_siphon'] ?? 0) <= w.frame && w.hero.life > 0) {
       w.cooldownEndFrames['sec_4b_spell_siphon'] = w.frame + 8;
       const heal = Math.round((10 + w.build.level * 0.35) * Math.min(1, clampedRatio * 1.5)) * Math.max(0, w.hero.healEfficiencyMult ?? 1);
-      w.hero.life = Math.min(w.hero.maxLife, w.hero.life + heal);
+      setHeroLifeV48(w, Math.min(w.hero.maxLife, w.hero.life + heal), '4b_spell_siphon');
     }
   } else if ((secMastery === '7B' || secMastery === '4A' || secMastery === '8B') && (w.cooldownEndFrames['sec_7b_phys_shrapnel'] ?? 0) <= w.frame) {
     w.cooldownEndFrames['sec_7b_phys_shrapnel'] = w.frame + 8;
     const rawShrapnel = Math.round((18 + w.build.level * 1.4) * clampedRatio * (1 + Math.max(0, w.hero.globalIncByElement?.[0] ?? 0)));
-    applySecondaryDamageV4(w, target, rawShrapnel, 'phys', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, rawShrapnel, 'phys', w.hero.sourcePenetration, { kind: 'inheritance', sourceId: `sec_${secMastery}_phys_shrapnel` });
   } else if (secMastery === '5B' && (w.cooldownEndFrames['sec_5b_phys_aegis'] ?? 0) <= w.frame) {
     w.cooldownEndFrames['sec_5b_phys_aegis'] = w.frame + 10;
     const ward = Math.round((16 + w.build.level * 0.75) * clampedRatio);
@@ -283,9 +284,11 @@ export function applyConvertedSecondaryDamageV43(
   rawDamage: number,
   baseElement: ElementV4,
   pen: Vec6 | undefined = w.hero.sourcePenetration,
+  detail?: SettlementV48,
 ): number {
   const lost = Math.min(enemy.life, resolveConvertedPersistentPulseDamageV43(w, enemy, rawDamage, baseElement, pen, true));
   enemy.life -= lost;
+  if (detail?.kind !== 'counter') recordOffenseV48(w, enemy, lost, baseElement, detail);
   return lost;
 }
 
@@ -313,10 +316,10 @@ export function tryExecuteCasterDirectionalKeystoneV43(
     const others = world.enemies.filter((e) => e.id !== target.id && e.life > 0).slice(0, 2);
     if (others.length > 0) {
       const splitRaw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 0.62);
-      for (const o of others) applySecondaryDamageV4(world, o, splitRaw, elem, world.hero.sourcePenetration);
+      for (const o of others) applyOffenseDamageV48(world, o, splitRaw, elem, world.hero.sourcePenetration);
     } else {
       const focusRaw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 1.08);
-      applySecondaryDamageV4(world, target, focusRaw, elem, world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, focusRaw, elem, world.hero.sourcePenetration);
     }
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_caster_7a_prism_refract' });
     return draft;
@@ -324,7 +327,7 @@ export function tryExecuteCasterDirectionalKeystoneV43(
 
   if (secMastery === '5A' || secMastery === '5B') {
     const raw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 0.96);
-    applySecondaryDamageV4(world, target, raw, elem, world.hero.sourcePenetration);
+    applyOffenseDamageV48(world, target, raw, elem, world.hero.sourcePenetration);
     const ward = Math.round((36 + world.build.level * 1.8) * kScale);
     world.hero.shield = Math.min(Math.round(world.hero.maxLife * 0.45), world.hero.shield + ward);
     const allyHeal = Math.round((28 + world.build.level * 1.4) * kScale);
@@ -341,10 +344,10 @@ export function tryExecuteCasterDirectionalKeystoneV43(
       terminatePersistentObjectFixedDetonateV47(existingMine, world.frame, world.terminationsLog);
       const detMult = evaluateSecondaryResonanceAndTransmuteV4(world.build).resonanceDetonateMult;
       const blastRaw = Math.round(computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 1.25) * detMult);
-      applySecondaryDamageV4(world, target, blastRaw, elem, world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, blastRaw, elem, world.hero.sourcePenetration);
     } else {
       const hitRaw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 0.72);
-      applySecondaryDamageV4(world, target, hitRaw, elem, world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, hitRaw, elem, world.hero.sourcePenetration);
       const pulseRaw = Math.round(computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 0.34));
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `ks_6a_mine_f${world.frame}`, kind: 'mine', ownerId: 'hero', carrierId: null,
@@ -360,7 +363,7 @@ export function tryExecuteCasterDirectionalKeystoneV43(
 
   if (secMastery === '2B' && priMastery !== '2B') {
     const raw = computeKeystoneElemRaw(world, draft.effectiveSkillLevel, elem, kScale, 1.12);
-    applySecondaryDamageV4(world, target, raw, elem, world.hero.sourcePenetration);
+    applyOffenseDamageV48(world, target, raw, elem, world.hero.sourcePenetration);
     const usableMax = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
     const manaGain = Math.max(6, Math.round(world.hero.maxMana * 0.05));
     world.hero.mana = Math.min(usableMax, world.hero.mana + manaGain);

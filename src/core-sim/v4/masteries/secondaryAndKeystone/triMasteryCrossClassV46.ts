@@ -6,11 +6,13 @@
  * Strictly <= 380 lines under `masteries/` to satisfy the <= 400-line hygiene rule.
  */
 
+import { resolveHandPhysV46 } from '../../runtime/triMasteryCombatHelpersV46.js';
+import { applyOffenseDamageV48, settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
-import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import { read2CDoomTargetSnapshotV46 } from '../c2_necromancer/curseHex2C.js';
 import { refundHeroManaWithLedgerV44 } from '../tacticalSlotMilestonesV44.js';
 import {
@@ -59,13 +61,6 @@ export function computeBenchmarkRawV46(
 ): number {
   const inc = Math.max(0, w.hero.globalIncByElement?.[ELEMENT_INDEX_V4[elem]] ?? 0);
   return Math.round((22 + 3.0 * w.build.level + 3.2 * effLv) * coeff * (1 + inc) * kScale);
-}
-
-function resolveHandPhysV46(w: SimBattleWorldV4, hand: 'main' | 'off' | undefined): number {
-  if (hand === 'off') {
-    return (w.hero.weaponOffPhys + (w.hero.weaponOffLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.weaponOffLocalEd ?? 0));
-  }
-  return (w.hero.weaponMainPhys + (w.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.weaponMainLocalEd ?? 0));
 }
 
 function resolveShieldPhysV46(w: SimBattleWorldV4): number {
@@ -160,7 +155,7 @@ function handle4B6CHit(
   if (!tryFireSingleRootWithIcdV46(w, act.rootId, 20)) return;
   const paidRatio = Math.max(0, paidLife / Math.max(1, w.hero.maxLife));
   const raw = computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'poison', kScale, 0.95 + 0.25 * paidRatio);
-  applySecondaryDamageV4(w, target, raw, 'poison', w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, target, raw, 'poison', w.hero.sourcePenetration);
   w.hero.temp4B6CDefenseEndFrameV46 = w.frame + 100;
   pushKeystoneEventV46(w, events, act.rootId, target.id, 'keystone_4b_6c_bloodshadow_artery');
 }
@@ -178,7 +173,7 @@ function handle2C8CHit(
   const n = snap ? snap.count : resolveEnemyHexSummaryV46(w.frame, target).count;
   if (n <= 0 || !tryFireSingleRootWithIcdV46(w, act.rootId, 22)) return;
   const raw = computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'poison', kScale, 0.82 + 0.16 * n);
-  applySecondaryDamageV4(w, target, raw, 'poison', w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, target, raw, 'poison', w.hero.sourcePenetration);
   const extIds = target.extendedBy2C8CPoisonIds ?? [];
   const freshPrefix = `2c_doom_poison_${w.frame}_`;
   target.ailments = target.ailments.map((ail) => {
@@ -213,7 +208,7 @@ function handle5C2AOr8CHit(
     for (const u of units) {
       const pen = u.category === 'Mercenary' ? u.sourcePenetration : (u.sourcePenetration ?? w.hero.sourcePenetration);
       const dealt = resolveSubEntityDamageAgainstEnemyV4(w, target, perUnit, 'fire', pen, u.category !== 'Mercenary');
-      target.life = Math.max(0, target.life - dealt);
+      settleOffenseV48(w, target, dealt, 'fire', { kind: u.category === 'Mercenary' ? 'merc' : 'summon', sourceId: u.uid, rootId: act.rootId });
     }
     if (sec === '8C') {
       let lowest = units[0];
@@ -224,7 +219,7 @@ function handle5C2AOr8CHit(
     }
   } else {
     const soloRaw = computeBenchmarkRawV46(w, slvlQ, 'fire', kScale, 0.42);
-    applySecondaryDamageV4(w, target, soloRaw, 'fire', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, target, soloRaw, 'fire', w.hero.sourcePenetration);
   }
   pushKeystoneEventV46(w, events, act.rootId, target.id, sec === '2A' ? 'keystone_5c_2a_hymn_undead' : 'keystone_5c_8c_hymn_pack');
 }
@@ -258,7 +253,7 @@ function handle3B2CHit(
     (e.autoHexInhEndFrame ?? 0) > w.frame || Boolean(e.hexBrandsV46?.some((b) => b.endFrame > w.frame));
   const brandedCount = alive.length === 1 ? (hasHex(target) ? 3 : 0) : Math.min(4, inRadius.filter(hasHex).length);
   const raw = computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'magic', kScale, 0.78 + 0.14 * brandedCount);
-  applySecondaryDamageV4(w, target, raw, 'magic', w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, target, raw, 'magic', w.hero.sourcePenetration);
   refundHeroManaWithLedgerV44(w, 6, 'keystone_3b_2c');
   pushKeystoneEventV46(w, events, act.rootId, target.id, 'keystone_3b_2c_abyssal_singularity');
 }
@@ -280,14 +275,14 @@ function handle8B5CHit(
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .slice(0, 2);
     for (const t of [target, ...bounceOthers]) {
-      applySecondaryDamageV4(w, t, raw, 'light', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, t, raw, 'light', w.hero.sourcePenetration);
     }
     pushKeystoneEventV46(w, events, act.rootId, target.id, 'keystone_8b_5c_sacred_wolf_arc');
     return;
   }
   if (act.slot !== 'Q' || !tryFireSingleRootWithIcdV46(w, act.rootId, 20)) return;
   const raw = computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'fire', kScale, 1.08);
-  applySecondaryDamageV4(w, target, raw, 'fire', w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, target, raw, 'fire', w.hero.sourcePenetration);
   const bleedCleanse = cleanseHeroAndMercDotsEachKindV46(w.hero.enemyStatusV46, 1, false, ['bleed']);
   if (bleedCleanse.heroRemoved > 0) {
     w.hero.enemyStatusV46 = bleedCleanse.nextState;
@@ -321,7 +316,7 @@ export function onTriMasteryCrossClassBlockReactionV46(
   const kScale = computeKScaleV46(pools);
   const effT = Math.max(1, pools.effectiveSlotLevels.T);
   const raw = computeBenchmarkRawV46(w, effT, 'poison', kScale, 0.68) + Math.round(0.45 * resolveShieldPhysV46(w));
-  applySecondaryDamageV4(w, attacker, raw, 'poison', w.hero.sourcePenetration);
+  applyOffenseDamageV48(w, attacker, raw, 'poison', w.hero.sourcePenetration);
   pushKeystoneEventV46(w, events, `def_${w.frame}`, attacker.id, 'keystone_5b_6c_shadow_aegis_block');
   return true;
 }
@@ -347,7 +342,7 @@ export function onTriMasteryCrossClassEffectiveHitV46(
   if ((pri === '1A' || pri === '1B') && sec === '5C') {
     if (act.slot !== 'Q' || !tryAdvanceRootCountAndFireV46(w, act.rootId, 2, 25)) return;
     const elem: ElementV4 = pri === '1A' ? 'light' : act.nativeElement;
-    applySecondaryDamageV4(w, mainTgt, computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), elem, kScale, 1.05), elem, w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, mainTgt, computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), elem, kScale, 1.05), elem, w.hero.sourcePenetration);
     w.hero.enemyStatusV46 = cleanseHeroMostDangerousDotsV46(w.hero.enemyStatusV46, 1).nextState;
     pushKeystoneEventV46(w, events, act.rootId, mainTgt.id, pri === '1A' ? 'keystone_1a_5c_hymn_archmage' : 'keystone_1b_5c_hymn_evoker');
     return;
@@ -356,9 +351,9 @@ export function onTriMasteryCrossClassEffectiveHitV46(
   if (pri === '6C' && sec === '4A') {
     if (act.slot !== 'P' || !tryAdvanceRootCountAndFireV46(w, act.rootId, 4, 18)) return;
     const slvlP = Math.max(1, pools.effectiveSlotLevels.P);
-    applySecondaryDamageV4(w, mainTgt, computeBenchmarkRawV46(w, slvlP, 'phys', kScale, 0.72) + Math.round(0.55 * resolveHandPhysV46(w, 'main')), 'phys', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, mainTgt, computeBenchmarkRawV46(w, slvlP, 'phys', kScale, 0.72) + Math.round(0.55 * resolveHandPhysV46(w, 'main')), 'phys', w.hero.sourcePenetration);
     if (w.hero.dualWieldWeapons) {
-      applySecondaryDamageV4(w, mainTgt, computeBenchmarkRawV46(w, slvlP, 'poison', kScale, 0.72) + Math.round(0.55 * resolveHandPhysV46(w, 'off')), 'poison', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, mainTgt, computeBenchmarkRawV46(w, slvlP, 'poison', kScale, 0.72) + Math.round(0.55 * resolveHandPhysV46(w, 'off')), 'poison', w.hero.sourcePenetration);
     }
     refundHeroManaWithLedgerV44(w, 12, 'keystone_6c_4a');
     w.hero.tempParryBonusPctV46 = 10;
@@ -368,14 +363,14 @@ export function onTriMasteryCrossClassEffectiveHitV46(
   }
   if (pri === '7A' && sec === '2C') {
     if (act.skillId !== '7a_skyfeather_volley' || !tryAdvanceRootCountAndFireV46(w, act.rootId, 3, 20)) return;
-    applySecondaryDamageV4(w, mainTgt, computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'magic', kScale, 0.96), 'magic', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, mainTgt, computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'magic', kScale, 0.96), 'magic', w.hero.sourcePenetration);
     w.hero.enemyStatusV46 = cleanseHeroAndMercDotsEachKindV46(w.hero.enemyStatusV46, 1, false, ['frostbite']).nextState;
     pushKeystoneEventV46(w, events, act.rootId, mainTgt.id, 'keystone_7a_2c_hex_skyfeather');
     return;
   }
   if (pri === '7B' && sec === '2C') {
     if (act.skillId !== '7b_fission_hurl' || !tryAdvanceRootCountAndFireV46(w, act.rootId, 2, 20)) return;
-    applySecondaryDamageV4(w, mainTgt, computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'magic', kScale, 0.96), 'magic', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, mainTgt, computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'magic', kScale, 0.96), 'magic', w.hero.sourcePenetration);
     w.hero.enemyStatusV46 = cleanseHeroAndMercDotsEachKindV46(w.hero.enemyStatusV46, 1, false, ['frostbite']).nextState;
     pushKeystoneEventV46(w, events, act.rootId, mainTgt.id, 'keystone_7b_2c_hex_fission');
     return;
@@ -385,7 +380,7 @@ export function onTriMasteryCrossClassEffectiveHitV46(
     if (act.slot !== 'Q' || !tryAdvanceRootCountAndFireV46(w, act.rootId, 2, 18)) return;
     const effT = Math.max(1, pools.effectiveSlotLevels.T);
     const raw = computeBenchmarkRawV46(w, effT, 'poison', kScale, 0.68) + Math.round(0.45 * resolveShieldPhysV46(w));
-    applySecondaryDamageV4(w, mainTgt, raw, 'poison', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, mainTgt, raw, 'poison', w.hero.sourcePenetration);
     pushKeystoneEventV46(w, events, act.rootId, mainTgt.id, 'keystone_5b_6c_shadow_aegis_verdict');
     return;
   }

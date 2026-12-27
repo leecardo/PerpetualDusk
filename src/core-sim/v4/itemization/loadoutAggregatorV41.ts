@@ -6,6 +6,7 @@
 import {
   HERO_EQUIP_SLOTS_V41,
   MERC_EQUIP_SLOTS_V41,
+  V4_BASE_KINDS,
   type CharacterBuildSpecV4,
   DifficultyTierV4,
   type ConversionEdgeSpecV4,
@@ -146,6 +147,30 @@ function createEmptyGlobalAccum(): GlobalAccumV41 {
   };
 }
 
+type EquipmentGrant = NonNullable<EquipmentStatPayloadV41['grantedTrigger']>;
+
+// M02 fixed grants only. Catalog-to-item mapping is separate from validating an explicit payload.
+const NEW_GRANTS_V48 = new Map<string, Omit<EquipmentGrant, 'effectId' | 'damageScalar'> & { readonly rolls: readonly number[] }>([
+  ['proc_parry_riposte', { hook: 'on_parry', element: 'phys', rolls: [90, 100], allowedBases: ['W'],
+    baseChance: 0.60, independentManaCost: 0, personalIcdFrames: 18 }],
+  ['proc_dodge_shadow_dart', { hook: 'on_dodge', element: 'poison', rolls: [60, 65, 75], allowedBases: ['W', 'C'],
+    baseChance: 0.50, independentManaCost: 0, personalIcdFrames: 20 }],
+  ['proc_kill_soul_feast', { hook: 'on_kill', element: 'magic', rolls: [55, 65], allowedBases: V4_BASE_KINDS,
+    baseChance: 0.40, independentManaCost: 0, personalIcdFrames: 25 }],
+  ['proc_catalysis_spore_bloom', { hook: 'on_ailment_catalysis', element: 'poison', rolls: [80, 90], allowedBases: V4_BASE_KINDS,
+    baseChance: 0.50, independentManaCost: 3, personalIcdFrames: 30 }],
+]);
+
+function validEquipmentGrant(gt: EquipmentGrant): boolean {
+  if (!Number.isFinite(gt.damageScalar) || gt.damageScalar < 0) return false;
+  const spec = NEW_GRANTS_V48.get(gt.effectId);
+  if (!spec) return gt.hook === 'on_effective_hit' || gt.hook === 'on_crit' || gt.hook === 'on_block' || gt.hook === 'on_shield_broken';
+  return spec.rolls.includes(gt.damageScalar) && gt.hook === spec.hook && gt.element === spec.element
+    && gt.personalIcdFrames === spec.personalIcdFrames && gt.independentManaCost === spec.independentManaCost
+    && gt.baseChance === spec.baseChance && Array.isArray(gt.allowedBases) && gt.allowedBases.length === spec.allowedBases.length
+    && spec.allowedBases.every(base => gt.allowedBases.includes(base));
+}
+
 function absorbOnePayload(
   acc: GlobalAccumV41,
   tag: string,
@@ -197,14 +222,18 @@ function absorbOnePayload(
   acc.sourcePen = addVec6V43(acc.sourcePen, p.sourcePenetration);
   if (p.sunderElement) acc.sunderSet.add(p.sunderElement);
   if (p.grantedSelfBurn) acc.selfBurn = true;
-  if (p.grantedTrigger && triggerKeyPrefix) {
-    const gt = p.grantedTrigger;
-    acc.triggers.push({
-      triggerId: `${triggerKeyPrefix}:${gt.effectId}`, ownerId: 'hero', sourceSlotOrder: slotOrder,
+  const gt = p.grantedTrigger;
+  if (gt && triggerKeyPrefix && validEquipmentGrant(gt)) {
+    const trigger = {
+      triggerId: `${triggerKeyPrefix}:${gt.effectId}`, effectId: gt.effectId, ownerId: 'hero', sourceSlotOrder: slotOrder,
       hook: gt.hook, allowedBases: gt.allowedBases, maxDepth: 1,
       personalIcdFrames: gt.personalIcdFrames, independentManaCost: gt.independentManaCost,
       baseChance: gt.baseChance, damageScalar: gt.damageScalar, element: gt.element,
-    });
+    } as const;
+    if (gt.effectId === 'uniq_c1_shield_frost') {
+      const frost = { ...trigger, allowedBases: ['S', 'W', 'B'], personalIcdFrames: 125, independentManaCost: 0, baseChance: 1 } as const;
+      acc.triggers.push({ ...frost, hook: 'on_shield_broken' }, { ...frost, hook: 'on_block' });
+    } else acc.triggers.push(trigger);
   }
   acc.breakdown.push(tag);
 }
@@ -224,6 +253,7 @@ function collectActiveGlobalAccum(params: {
     if (!params.activeSet.has(slot)) return;
     const item = params.equippedBySlot[slot]!;
     const base = params.catalog.getBaseById(item.baseId)!;
+    if (!base.allowedHeroSlots.includes(slot)) return;
     const armorMult = base.actionBaseKind === 'B' ? 1 + (params.ohCarrier?.localEd ?? 0) : 1;
     acc.flatArmor += Math.round(base.baseArmor * armorMult);
     if (item.setId && item.setPieceId) {
@@ -241,14 +271,16 @@ function collectActiveGlobalAccum(params: {
     if (activePieceSet.size >= 3) absorbOnePayload(acc, `setBonus:${setId}:3pc`, setDef.threePieceBonus, 25, `hero:set3:${setId}`);
   }
   for (const r of params.relicSatchel.equippedRelics) {
-    if (params.build.level >= r.reqLevel) absorbOnePayload(acc, `satchel:${r.relicUid}`, r.payload, 20);
+    if (params.build.level >= r.reqLevel) absorbOnePayload(acc, `satchel:${r.relicUid}`, r.payload, 20, `hero:satchel:${r.relicUid}`);
   }
   for (const mSlot of params.mercActiveSlots) {
     const mItem = params.mercEquippedBySlot?.[mSlot];
-    if (!mItem) continue;
+    if (!mItem || !params.catalog.getBaseById(mItem.baseId)?.allowedMercSlots?.includes(mSlot)) continue;
     for (const entry of collectItemPayloadsV43(mItem, params.catalog)) {
-      if (entry.payload.allyAuraAuthorized) absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30);
-      else if (entry.payload.allyDefenseAuraAuthorized) {
+      if (entry.payload.allyAuraAuthorized === true) {
+        const tag = `mercAura:${mSlot}:${entry.sourceTag}`;
+        absorbOnePayload(acc, tag, entry.payload, 30, `hero:${tag}`);
+      } else if (entry.payload.allyDefenseAuraAuthorized === true) {
         absorbOnePayload(acc, `mercDefAura:${mSlot}:${entry.sourceTag}`, {
           flatArmor: entry.payload.flatArmor, resistances: entry.payload.resistances,
           maxResBonus: entry.payload.maxResBonus, physDrPct: entry.payload.physDrPct,

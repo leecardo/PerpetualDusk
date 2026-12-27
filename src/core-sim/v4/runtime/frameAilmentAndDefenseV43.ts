@@ -4,6 +4,8 @@
  * `5C` Fortitude / MaxRes, `6C` Fade / MindVeil `+20%` attack frame delay, and Trigger Drain.
  */
 
+import { recordVitalV48, type SettlementV48 } from './settledEffectsV48.js';
+import type { SettledHitV48 } from '../../../render-stage/v48HitProjection.js';
 import {
   ELEMENT_INDEX_V4,
   type BaseKindV4,
@@ -11,6 +13,9 @@ import {
   type ElementV4,
   type Vec6,
 } from '../contracts/index.js';
+import { dodgeFrames } from './mobilityV48.js';
+import { resolveIsolatedActionBaseV4 } from '../math/actionBases.js';
+import { buildActorContextV4 } from './triMasteryCombatHelpersV46.js';
 import { rollChanceV4 } from '../foundation/rng.js';
 import { applyConvertedSecondaryDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
@@ -24,7 +29,7 @@ import {
   resolveEffectiveHeroMaxResCapsV46,
   resolveEffectiveHeroPhysDrV46,
   resolveEffectiveHeroResistancesV44,
-  resolveEnemyTacticalVulnV44,
+  resolveEnemyVulnerabilityVecV48,
   resolveEnemyTargetResDebuffVecV44,
 } from '../masteries/tacticalSlotMilestonesV44.js';
 import {
@@ -40,19 +45,28 @@ import {
   skillLevelGrowthMultiplierV4,
 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
-import { evaluateTriggerQueueStepV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
+import { compareTriggersV48, evaluateTriggerQueueStepV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
+import { consumeFrostShieldV48, executeGearEffectV48, hasGearEffectTargetV48 } from './gearEffectsV48.js';
 import { applyDamageToCompanionV4 } from './unitsAndCorpses.js';
 
 export interface IndependentEffectsV4 {
-  hits: {
+  hits: ({
     rootId?: string;
+    effectId?: string;
+    triggerId?: string;
     targetId: string;
     source: 'action' | 'instant' | 'dot' | 'secondary' | 'pulse' | 'companion' | 'projectile' | 'trigger';
     baseKind?: BaseKindV4;
     kernelSustainApplied?: boolean;
     damage: number;
-  }[];
+  } & SettlementV48)[];
+  vitalsV48?: IndependentEffectsV4['hits'];
+  settledHitsV48?: SettledHitV48[];
   dotTicksV47?: {
+    sourceId?: string;
+    kind?: AilmentInstanceV4['sourceKind'];
+    triggerId?: string;
+    effectId?: string;
     targetId: string;
     sourceCategory: string;
     element: ElementV4;
@@ -85,12 +99,11 @@ export function resolveSubEntityDamageAgainstEnemyV4(
   element: ElementV4,
   ownPen: Vec6 | undefined,
   inheritsHeroSunder: boolean,
+  source: 'hero' | 'subEntity' = 'subEntity',
 ): number {
   const idx = ELEMENT_INDEX_V4[element];
   const pre: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
   pre[idx] = Math.max(0, rawDamage);
-  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
-  const hasTacVuln = plagueVuln > 0 || arcaneVuln > 0;
   return resolveResistancesAndArmorV4({
     preMitByElement: pre,
     attackerLevel: w.build.level,
@@ -100,7 +113,7 @@ export function resolveSubEntityDamageAgainstEnemyV4(
     target: {
       isMonster: true,
       resistances: enemy.resistances,
-      vulnerabilityByElement: hasTacVuln ? [0, plagueVuln, 0, 0, plagueVuln, arcaneVuln] : undefined,
+      vulnerabilityByElement: resolveEnemyVulnerabilityVecV48(w.frame, enemy, source),
       currentShield: 0,
       currentMana: 0,
       currentLife: enemy.life,
@@ -123,7 +136,11 @@ export function applySecondaryDamageV4(
 export function accumulateChill(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, coldDamage: number): void {
   if (coldDamage <= 0) return;
   const buildUpPct = w.hero.combatEffects?.chillBuildUpPct ?? 0;
-  enemy.chillProgress = (enemy.chillProgress ?? 0) + 20 * (1 + buildUpPct / 100);
+  addChillProgressV48(w, enemy, 20 * (1 + buildUpPct / 100));
+}
+
+export function addChillProgressV48(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, amount: number): void {
+  enemy.chillProgress = (enemy.chillProgress ?? 0) + amount;
   if (enemy.chillProgress >= 100) {
     enemy.chillProgress -= 100;
     enemy.chilledUntil = Math.max(enemy.chilledUntil ?? 0, w.frame + 25);
@@ -137,24 +154,35 @@ export function drainTriggerQueueV4(
 ): void {
   if (triggerQueue.length === 0) return;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
-  while (triggerQueue.length > 0) {
-    const ev = triggerQueue.shift()!;
-    const res = evaluateTriggerQueueStepV4({
-      candidateEvent: ev, triggers: w.triggers, book: w.triggerBook,
-      manaFloor: w.hero.manaTacticalFloor, costReductionPct: w.hero.combatEffects?.triggerManaCostReductionPct,
-      currentMana: w.hero.mana, usableMaxMana, rngStreams: w.rng, nextEventSeq: () => w.nextEventSeq++,
-    });
-    w.hero.mana = res.nextMana;
-    w.rng = res.nextRng;
-    for (const f of res.fired) {
+  const ordered = [...w.triggers].sort(compareTriggersV48);
+  triggerQueue.sort((a, b) => a.eventSeq - b.eventSeq);
+  for (const ev of triggerQueue) {
+    for (const trig of ordered) {
+      if (trig.hook !== ev.hook) continue;
+      // Recheck after every execution: an earlier source can kill the target or return mana.
+      const gear = trig.triggerId.startsWith('hero:') && !!trig.effectId;
+      const candidateEvent = gear ? { ...ev, hasValidTarget: hasGearEffectTargetV48(w, ev, trig) } : ev;
+      const res = evaluateTriggerQueueStepV4({
+        candidateEvent, triggers: [trig], book: w.triggerBook,
+        manaFloor: w.hero.manaTacticalFloor, costReductionPct: w.hero.combatEffects?.triggerManaCostReductionPct,
+        currentMana: w.hero.mana, usableMaxMana, rngStreams: w.rng, nextEventSeq: () => w.nextEventSeq++,
+      });
+      w.hero.mana = res.nextMana;
+      w.rng = res.nextRng;
+      const f = res.fired[0];
+      if (!f) continue;
       if (f.ledgerRecord) w.resourceLedger.push(f.ledgerRecord);
+      if (gear) {
+        executeGearEffectV48(w, ev, trig, effects);
+        continue;
+      }
       const tgt = w.enemies.find((e) => e.id === f.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
       if (tgt) {
         const isInhTrig = !f.trigger.triggerId.startsWith('hero:');
         const elemIdx = ELEMENT_INDEX_V4[f.trigger.element];
         const incMult = isInhTrig ? (1 + Math.max(0, w.hero.globalIncByElement?.[elemIdx] ?? 0) * 0.65) : 1;
         const effDmg = resolveSubEntityDamageAgainstEnemyV4(w, tgt, f.trigger.damageScalar * incMult, f.trigger.element, w.hero.sourcePenetration, true);
-        effects?.hits.push({ targetId: tgt.id, source: 'trigger', damage: Math.min(tgt.life, effDmg) });
+        effects?.hits.push({ rootId: f.rootId, triggerId: trig.triggerId, element: f.trigger.element, targetId: tgt.id, source: 'trigger', damage: Math.min(tgt.life, effDmg) });
         tgt.life = Math.max(0, tgt.life - effDmg);
         if (f.depth < 2 && ev.originKind !== 'persistent_pulse') {
           triggerQueue.push({
@@ -168,26 +196,41 @@ export function drainTriggerQueueV4(
       }
     }
   }
+  triggerQueue.length = 0;
 }
 
 export function resolveGearDefenseEventV41(
   w: SimBattleWorldV4,
   enemy: SimEnemyEntityV4,
-  hook: 'on_block' | 'on_shield_broken' | 'on_dodge',
+  hook: 'on_block' | 'on_shield_broken' | 'on_dodge' | 'on_parry',
+  effects?: IndependentEffectsV4,
 ): void {
   const h = w.hero;
-  if (hook === 'on_dodge') {
-    if (h.combatEffects) h.dodgeReadyFrame = w.frame + Math.ceil(10 / (1 + h.combatEffects.dodgeRecoveryPct / 100));
-    return;
+  if (hook === 'on_dodge' && h.combatEffects) {
+    h.dodgeReadyFrame = w.frame + dodgeFrames(h.moveSpeedPct ?? 0, h.combatEffects.dodgeRecoveryPct);
   }
+  const beforeHeal = h.life;
   if (hook === 'on_block' && h.life > 0) h.life = Math.min(h.maxLife, h.life + (h.combatEffects?.onBlockHealFlat ?? 0));
+  recordVitalV48(effects, h.life - beforeHeal, 'gear_on_block', { kind: 'counter' });
   if (!w.triggers.some((t) => t.hook === hook)) return;
+  let baseKind: BaseKindV4 = hook === 'on_block' ? 'B' : 'S';
+  let carrierBase: number | undefined;
+  if (hook === 'on_parry' || hook === 'on_dodge') {
+    const claw = hook === 'on_dodge' && w.build.primaryMasteryId === '8B';
+    if (!claw && h.hasWeaponCarrierV48 === false) return;
+    baseKind = claw ? 'C' : 'W';
+    const { baseVector } = resolveIsolatedActionBaseV4(baseKind, buildActorContextV4(w));
+    carrierBase = hook === 'on_parry' ? baseVector[0] : baseVector.reduce((sum, n) => sum + Math.max(0, n), 0);
+    if (!(carrierBase > 0)) return;
+  }
   const eventSeq = w.nextEventSeq++;
   drainTriggerQueueV4(w, [{
     frame: w.frame, eventSeq, rootId: `def:${eventSeq}`, hook, originKind: 'direct_action',
-    baseKind: hook === 'on_block' ? 'B' : 'S', tags: [], depth: 0, ancestorEffectIds: [], effectiveness: 1,
+    baseKind, carrierBase, gearOnly: hook === 'on_dodge' || hook === 'on_parry',
+    tags: [], depth: 0, ancestorEffectIds: [], effectiveness: 1,
     segmentWeight: 1, hasValidTarget: enemy.life > 0, targetId: enemy.id,
-  }]);
+  }], effects);
+  delete w.triggerBook.rootExecCount[`hero::def:${eventSeq}`];
 }
 
 function rollHeroAvoidanceEventV4(w: SimBattleWorldV4): 'none' | 'on_block' | 'on_parry' | 'on_dodge' {
@@ -212,6 +255,8 @@ export function resolveDefenseReactionV4(
   enemy: SimEnemyEntityV4,
   event: 'on_block' | 'on_parry' | 'on_dodge' | 'on_shield_broken',
   events: CombatEventV4[],
+  effects?: IndependentEffectsV4,
+  realDefense = true,
 ): void {
   const rootId = `def_${w.nextRootSeq++}`;
   events.push({
@@ -219,7 +264,7 @@ export function resolveDefenseReactionV4(
     kind: event === 'on_shield_broken' ? 'shield_broken' : 'evaded_or_blocked',
     actorId: 'hero', targetId: enemy.id, detail: event,
   });
-  if (event !== 'on_parry') resolveGearDefenseEventV41(w, enemy, event);
+  if (realDefense) resolveGearDefenseEventV41(w, enemy, event, effects);
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   if (event === 'on_parry' && w.build.primaryMasteryId === '4A' && pools.slotUnlocked.T && !isNativeTSlotReplacedByInheritanceV44(w.build)) {
     const effT = pools.effectiveSlotLevels.T;
@@ -229,7 +274,8 @@ export function resolveDefenseReactionV4(
     const physInc = 1 + Math.max(0, w.hero.globalIncByElement?.[0] ?? 0);
     const wepPhys = (w.hero.weaponMainPhys + (w.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.weaponMainLocalEd ?? 0));
     const rawCounter = Math.round(wepPhys * g * (1 + overflowBonus) * uBoost * physInc);
-    const dealt = applyConvertedSecondaryDamageV43(w, enemy, rawCounter, 'phys', w.hero.sourcePenetration);
+    const dealt = applyConvertedSecondaryDamageV43(w, enemy, rawCounter, 'phys', w.hero.sourcePenetration, { kind: 'counter' });
+    if (dealt > 0) effects?.hits.push({ rootId, targetId: enemy.id, source: 'secondary', baseKind: 'W', effectId: 'blade_parry_counter', damage: dealt });
     if ((w.hero.parry4AWindowEndFrame ?? 0) > w.frame && w.hero.parry4ACanExtendOnce && !w.hero.parry4AExtendedOnce) {
       w.hero.parry4AWindowEndFrame = (w.hero.parry4AWindowEndFrame ?? w.frame) + 20;
       w.hero.parry4AExtendedOnce = true;
@@ -250,8 +296,10 @@ export function resolveDefenseReactionV4(
       Math.round((24 + secP.transmutedThornsBaseFlat + shieldPhys * 0.45 + resolveEffectiveHeroLiveArmorV44(w) * 0.06) * physInc * secP.resonanceThornsMult),
       'phys',
     );
+    if (counter > 0) effects?.hits.push({ rootId, targetId: enemy.id, source: 'secondary', baseKind: 'B', effectId: 'shield_counter', damage: counter });
     const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
     w.hero.life += heal;
+    recordVitalV48(effects, heal, 'shield_counter', { kind: 'counter', rootId });
     events.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'hit_resolved',
       actorId: 'hero', targetId: enemy.id, baseKind: 'B', damageByElement: [counter, 0, 0, 0, 0, 0], detail: `shield_counter_heal:${heal}`,
@@ -281,7 +329,7 @@ function isEnemyDebuffedForEnfeebleV46(frame: number, e: SimEnemyEntityV4, hexCo
   return Boolean(e.sunderedArmor || (e.deathMarkEndFrame ?? 0) > frame || (e.mindVeilConfuseEndFrame ?? 0) > frame);
 }
 
-export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEventV4[]): void {
+export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEventV4[], effects?: IndependentEffectsV4): void {
   for (const enemy of w.enemies) {
     if (enemy.life <= 0 || !enemy.attackDamage || !enemy.attackIntervalFrames) continue;
     const due = enemy.nextAttackFrame ?? enemy.attackIntervalFrames;
@@ -308,7 +356,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
 
     const avoided = rollHeroAvoidanceEventV4(w);
     if (avoided !== 'none') {
-      resolveDefenseReactionV4(w, enemy, avoided, events);
+      resolveDefenseReactionV4(w, enemy, avoided, events, effects);
       continue;
     }
 
@@ -341,7 +389,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
       postResByElement: mit.postResByElement, totalMitigatedDamage: mit.totalMitigatedDamage,
       target: heroTarget,
     });
-    const shieldAbsorbed = Math.max(0, prevShield - absorb.nextShield);
+    const shieldAbsorbed = consumeFrostShieldV48(w, Math.max(0, prevShield - absorb.nextShield));
     if (shieldAbsorbed > 0 && (w.hero.tacticalShieldBonus ?? 0) > 0) {
       w.hero.tacticalShieldBonus = Math.max(0, (w.hero.tacticalShieldBonus ?? 0) - shieldAbsorbed);
     }
@@ -350,7 +398,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
     if (absorb.manaShieldLedgerRecord) w.resourceLedger.push(absorb.manaShieldLedgerRecord);
     w.hero.life = Math.max(1, w.hero.life - Math.min(w.hero.life - 1, absorb.actualLifeLost));
     if (prevShield > 0 && w.hero.shield <= 0) {
-      resolveDefenseReactionV4(w, enemy, 'on_shield_broken', events);
+      resolveDefenseReactionV4(w, enemy, 'on_shield_broken', events, effects);
     } else if ((w.hero.shieldBlockChance || 0) < 0.25 && (w.hero.shield > 0 || effArmor > 0 || effPhysDr > 0 || w.hero.manaShieldRatio > 0)) {
       tryRollProxyDefenseKeystoneV43(w, enemy, 0.40, events);
     }
@@ -397,6 +445,10 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
         const tickDmg = lifeBeforeTick - enemy.life;
         if (tickDmg > 0) {
           effects?.dotTicksV47?.push({
+            sourceId: current.instanceId,
+            kind: current.sourceKind,
+            triggerId: current.triggerId,
+            effectId: current.effectId,
             targetId: enemy.id,
             sourceCategory: classifyAilmentOriginV47(current),
             element: current.element,

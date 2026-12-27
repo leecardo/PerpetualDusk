@@ -19,7 +19,7 @@ import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { evaluatePrimarySpeedTrackV44, type SpeedTrackDiagnosticSummaryV44 } from '../uiProjection/characterStaticDiagnosticsV44.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
-import { measureLoadoutBenefitV41, simulateEquipmentSwapV41, type LoadoutBenefitV41 } from './equipmentEvaluationV41.js';
+import { buildEquipmentCombatStatKeyV43, measureLoadoutBenefitV41, simulateEquipmentSwapV41, type LoadoutBenefitV41 } from './equipmentEvaluationV41.js';
 import { canClassEquipBaseInHeroSlotV43, checkDualWieldWeaponPairErrorV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
@@ -458,7 +458,7 @@ export function evaluateInventoryItemL3V44(params: {
 }): HonestComparisonReportV44 {
   const catalog = params.catalog ?? FORMAL_CATALOG_V41;
   const { session, compilationKey, beforeSnap, item } = params;
-  const itemSig = `${item.itemUid}:${item.baseId}:${item.rarity}:${item.corrupted ? 1 : 0}:${item.sockets.length}:${item.affixes.length}:${item.remainingFp}`;
+  const itemSig = `${item.itemUid}:${item.remainingFp}:${buildEquipmentCombatStatKeyV43(item)}`;
   const cacheKey = `${compilationKey}::${itemSig}`;
   const hit = _l3ReportCacheV44.get(cacheKey);
   if (hit) return { ...hit, cacheHit: true };

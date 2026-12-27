@@ -96,6 +96,12 @@ export function compute8CHealInjuredRatioV44(effectiveLevelT: number): number {
   return Math.round((0.20 + 0.007 * (lv - 1)) * 10000) / 10000;
 }
 
+export function countGearSourcesV48(frame: number, until?: Record<string, number>): number {
+  let count = 0;
+  if (until) for (const end of Object.values(until)) if (end > frame) count++;
+  return count;
+}
+
 export function resolveEnemyTargetResDebuffVecV44(frame: number, enemy: SimEnemyEntityV4): Vec6 | undefined {
   const inhActive = (enemy.inhResistStripEndFrame ?? 0) > frame ? (enemy.inhResistStripPct ?? 0) : 0;
   const rawHost = enemy.inhResistStripEndFrame !== undefined && enemy.hostResistStrip === enemy.inhResistStripPct
@@ -106,13 +112,14 @@ export function resolveEnemyTargetResDebuffVecV44(frame: number, enemy: SimEnemy
   const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > frame);
   const preyDebuff = markActive ? (enemy.preyMarkResDebuffPct ?? 0) : 0;
   const hymnLfStrip = (enemy.hymnLightFireStripEndFrameV46 ?? 0) > frame ? (enemy.hymnLightFireStripPctV46 ?? 0) : 0;
-  if (strip <= 0 && preyDebuff <= 0 && hymnLfStrip <= 0) return undefined;
+  const thunderStrip = 12 * countGearSourcesV48(frame, enemy.gearThunderStripUntilV48);
+  if (strip <= 0 && preyDebuff <= 0 && hymnLfStrip <= 0 && thunderStrip <= 0) return undefined;
   const physElem = strip + preyDebuff;
   return [
     physElem,
     physElem + hymnLfStrip,
     physElem,
-    physElem + hymnLfStrip,
+    physElem + hymnLfStrip + thunderStrip,
     physElem,
     strip,
   ];

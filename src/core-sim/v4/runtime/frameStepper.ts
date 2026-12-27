@@ -1,9 +1,6 @@
-/**
- * PerpetualDusk V4.6 (`v4.6.0` · M03) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
- * Supports all 21 primary masteries, `holdForMana` low-mana Q conservation (`2C` / `5C`), `exp_2_2C` corpse-consume T shorten,
- * and 9 `replacesSlot: 'T'` dual-source cooldowns.
- */
+/** Deterministic 8-phase scheduler, F = 40ms / 25 FPS. */
 
+import { collectFrameEffectsV48, markCommitV48, projectSettledEffectsV48 } from './settledEffectsV48.js';
 import {
   ELEMENT_INDEX_V4,
   type CombatEventV4,
@@ -33,6 +30,7 @@ import {
   pickPreferredTargetEnemyIdV44,
   runPhase1And2ContinuousAndExpiry,
   stepCompanionAttacksPhase8V44,
+  releaseFinishedTriggerRootsV48,
   stepPersistentObjectPulsesV43,
 } from './frameStepperHelpers.js';
 import {
@@ -73,6 +71,7 @@ import {
   resolveSubEntityDamageAgainstEnemyV4,
   stepEnemyPressureAttacksV4,
 } from './frameCombatResolution.js';
+import { resolveTriggerCarrierBaseV48 } from './triMasteryCombatHelpersV46.js';
 import { spawnOrMaintainPersistentObjectV4 } from './persistentObjects.js';
 import { spawnProjectileBatchV4, stepProjectilesOneFrameV4 } from './projectiles.js';
 import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
@@ -150,6 +149,8 @@ function runPhase3And4ActionsAndProjectiles(
           uid: `obj_${act.rootId}_${act.currentSegment}`, kind: act.spawnsPersistentKind, ownerId: act.ownerId,
           carrierId: null, pos: { x: target.x, y: target.y }, spawnFrame: w.frame, endFrame: w.frame + 125,
           periodFrames: 15, nextTickFrame: w.frame + 15, maxCountGroup: act.spawnsPersistentKind, maxGroupInstances: 3,
+          gearPulseCarrierBase: act.skillId === '3b_singularity' && act.spawnsPersistentKind === 'field_hit' && !act.tags.includes('inherited_tactic')
+            ? resolveTriggerCarrierBaseV48(w, 'S', act.nativeElement) : undefined,
           element: act.nativeElement, basePulseScalar: 32 * Math.max(0.1, act.routeMultiplier) * elemInc,
           radius: 4, remainingCharges: null, terminationReason: null,
           sourcePenetration: w.hero.sourcePenetration,
@@ -180,7 +181,7 @@ function runPhase3And4ActionsAndProjectiles(
   }
 }
 
-function commitHeroChosenSlotAction(
+export function commitHeroChosenSlotAction(
   w: SimBattleWorldV4,
   chosenSlot: PrimarySlotIdV4,
   targetEnemyId: string | null,
@@ -241,6 +242,7 @@ function commitHeroChosenSlotAction(
   const scaledFrames = resolveActionFramesByDomainV43(sk, heroSpeeds, sk.components[0].baseKind, previewHand);
   const crossMult = resolveSlotCrossSynergyMultV44(w.build, chosenSlot);
   const rootId = `root_${w.nextRootSeq++}`;
+  markCommitV48(w, rootId);
   if (resolvedCorpseUid) tryTriggerExp22CTShortenV46(w, rootId);
   const baseDraft: CreateActionParamsV4 = {
     rootId, actorId: 'hero', skillId: sk.skillId, slot: chosenSlot, baseKind: sk.components[0].baseKind,
@@ -362,42 +364,29 @@ export function stepFrameV4(
   const triggerQueue: TriggerEventCandidateV4[] = [];
 
   const effects = options.shellEffects;
-  const openingLife = effects && new Map(world.enemies.map((e) => [e.id, e.life]));
-  runPhase1And2ContinuousAndExpiry(world, events, effects);
-  runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
-  if (triggerQueue.length > 0) drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
-
-  if (!options.shellEffects) {
-    for (const enemy of world.enemies) settleEnemyDeathV4(world, enemy);
-  } else {
-    for (const enemy of world.enemies) {
-      if (enemy.life <= 0 && enemy.markedPrey && enemy.preyMarkTransferOnDeath) {
-        transfer7APreyMarkOnDeathV44(world, enemy);
-      }
-      if (enemy.life <= 0 && !enemy.deathSettled) {
-        tryExecute2BLDeathContagionOnceV47(world, enemy);
-      }
-    }
-  }
   const lockTable = createFrameResourceLockTableV4(world.frame);
-  if (world.build.secondary.kind !== 'none') {
-    stepSecondaryFrameHooksV4(world, lockTable, events, world.corpseContentionOrder ?? 'hero_first');
-  }
-  if (effects && openingLife) {
-    for (const hit of effects.hits) openingLife.set(hit.targetId, (openingLife.get(hit.targetId) ?? 0) - hit.damage);
-    for (const e of world.enemies) {
-      const damage = (openingLife.get(e.id) ?? e.life) - e.life;
-      if (damage > 1e-8) effects.hits.push({ targetId: e.id, source: 'secondary', damage });
+  collectFrameEffectsV48(world, effects, () => {
+    runPhase1And2ContinuousAndExpiry(world, events, effects);
+    runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
+    if (triggerQueue.length > 0) drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
+
+    if (!options.shellEffects) {
+      for (const enemy of world.enemies) settleEnemyDeathV4(world, enemy);
+    } else {
+      for (const enemy of world.enemies) {
+        if (enemy.life <= 0 && enemy.markedPrey && enemy.preyMarkTransferOnDeath) {
+          transfer7APreyMarkOnDeathV44(world, enemy);
+        }
+        if (enemy.life <= 0 && !enemy.deathSettled) {
+          tryExecute2BLDeathContagionOnceV47(world, enemy);
+        }
+      }
     }
-  }
-  const beforeCommit = options.shellEffects && !world.activeAction ? world.enemies.map((e) => e.life) : null;
-  decideAndCommitPhase7Hero(world, lockTable, events, options.choose);
-  if (beforeCommit && world.activeAction) {
-    world.enemies.forEach((e, i) => {
-      const damage = beforeCommit[i] - e.life;
-      if (damage > 0) options.shellEffects?.hits.push({ targetId: e.id, source: 'instant', damage });
-    });
-  }
+    if (world.build.secondary.kind !== 'none') {
+      stepSecondaryFrameHooksV4(world, lockTable, events, world.corpseContentionOrder ?? 'hero_first');
+    }
+    decideAndCommitPhase7Hero(world, lockTable, events, options.choose);
+  });
 
   stepCompanionAttacksPhase8V44(world, options.shellEffects);
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);
@@ -406,7 +395,9 @@ export function stepFrameV4(
   world.hero.life = Math.max(0, Math.min(world.hero.maxLife, world.hero.life));
   world.hero.mana = Math.max(0, Math.min(usableMaxMana, world.hero.mana));
   if (world.resourceLedger.length > 64) world.resourceLedger = world.resourceLedger.slice(-64);
+  releaseFinishedTriggerRootsV48(world);
 
+  projectSettledEffectsV48(world, effects);
   const ratio = world.totalManaDemanded > 0 ? world.totalManaSupplied / world.totalManaDemanded : 1.0;
   return {
     stage: options.emitStageProjection === false ? null : { frame: world.frame, events },

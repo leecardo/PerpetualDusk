@@ -5,29 +5,27 @@
  * `2c_awk_arch_hexer` (`1 + 0.08*n`), AoE splash, and projectile 12-step hit pipeline.
  */
 
+import { setHeroLifeV48, type EffectsV48 } from './settledEffectsV48.js';
 import {
-  ELEMENT_INDEX_V4,
   V4_ELEMENTS,
   type BaseKindV4,
   type CombatEventV4,
-  type ElementV4,
   type Vec6,
 } from '../contracts/index.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { applyCasterToPhysOnSpellEffectiveHitV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { onPriorityCrossClassEffectiveHitV44, onSecondaryCrossClassEffectiveHitV44 } from '../masteries/secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import {
-  resolveEnemyTacticalVulnV44,
+  resolveEnemyVulnerabilityVecV48,
   resolveEnemyTargetResDebuffVecV44,
 } from '../masteries/tacticalSlotMilestonesV44.js';
-import { resolveActiveHolyAuraBonusFlatV46, resolveEnemyHexSummaryV46 } from '../masteries/triMasteryStatusHelpersV46.js';
-import { resolveDirectHit12StepsV4, type IncModifierV4, type MoreModifierV4 } from '../math/damagePipeline.js';
+import { resolveEnemyHexSummaryV46 } from '../masteries/triMasteryStatusHelpersV46.js';
+import { resolveDirectHit12StepsV4 } from '../math/damagePipeline.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import {
   accumulateChill,
-  type IndependentEffectsV4,
 } from './frameAilmentAndDefenseV43.js';
 import type { ProjectileHitEventV4 } from './projectiles.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
@@ -38,6 +36,7 @@ import {
   resolveExplicit2CDoomRuptureHitV46,
   resolveExplicit5CHymnCrescendoHitV46,
   resolveSpellAddedFlatWithManaBurnV44,
+  resolveTriggerCarrierBaseV48,
 } from './triMasteryCombatHelpersV46.js';
 
 export {
@@ -73,7 +72,7 @@ function applyKernelAttackHitSustainV43(
   if (isSpell && physShare <= 0) return true;
   const healEff = Math.max(0, w.hero.healEfficiencyMult ?? 1);
   if (lifeRecovered > 0) {
-    w.hero.life = Math.min(w.hero.maxLife, w.hero.life + lifeRecovered * healEff);
+    setHeroLifeV48(w, Math.min(w.hero.maxLife, w.hero.life + lifeRecovered * healEff), 'sustain');
   }
   const manaRate = Math.max(0, w.hero.manaLeechRate ?? 0) * (isSpell ? physShare * 0.55 : 1);
   if (actualLifeLost > 0 && manaRate > 0) {
@@ -85,27 +84,30 @@ function applyKernelAttackHitSustainV43(
 
 function enqueueHitTriggersV4(
   w: SimBattleWorldV4,
-  act: Pick<ActiveActionInstanceV4, 'rootId' | 'baseKind' | 'tags' | 'effectiveness' | 'segmentWeight'>,
+  act: ActiveActionInstanceV4,
   originKind: 'direct_action' | 'projectile',
   enemy: SimEnemyEntityV4,
   isCrit: boolean,
+  killedByHit: boolean,
+  carrierBase: number,
+  catalysis: void | 'on_ailment_catalysis',
   triggerQueue: TriggerEventCandidateV4[],
 ): void {
+  if (act.ownerId !== 'hero' || act.actorId !== 'hero') return;
   const hasValidTarget = enemy.life > 0 || w.enemies.some((e) => e.life > 0);
-  triggerQueue.push({
-    frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId,
-    hook: 'on_effective_hit', originKind,
-    baseKind: act.baseKind, tags: act.tags, depth: 0, ancestorEffectIds: [],
-    effectiveness: act.effectiveness, segmentWeight: act.segmentWeight,
-    hasValidTarget, targetId: enemy.id,
-  });
-  if (isCrit) {
+  const native = !act.tags.includes('inherited_tactic');
+  const hooks: TriggerEventCandidateV4['hook'][] = ['on_effective_hit'];
+  if (isCrit) hooks.push('on_crit');
+  if (native && killedByHit) hooks.push('on_kill');
+  if (native && catalysis) hooks.push(catalysis);
+  for (const hook of hooks) {
+    const gearOnly = hook === 'on_kill' || hook === 'on_ailment_catalysis';
     triggerQueue.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId,
-      hook: 'on_crit', originKind,
+      hook, originKind, carrierBase, gearOnly,
       baseKind: act.baseKind, tags: act.tags, depth: 0, ancestorEffectIds: [],
       effectiveness: act.effectiveness, segmentWeight: act.segmentWeight,
-      hasValidTarget, targetId: enemy.id,
+      hasValidTarget: hook === 'on_kill' || hasValidTarget, targetId: enemy.id,
     });
   }
 }
@@ -128,15 +130,19 @@ function finalizeEffectiveDirectHitV46(params: {
   readonly segmentWeightScale: number;
   readonly triggerQueue: TriggerEventCandidateV4[];
   readonly events: CombatEventV4[];
-  readonly effects?: IndependentEffectsV4;
+  readonly effects?: EffectsV48;
 }): boolean {
   const { w, act, enemy, isCrit, preMitByElement, postResByElement, totalMitigatedDamage, actualLifeLost, nextEnemyLife, lifeRecovered, segmentWeightScale, triggerQueue, events, effects } = params;
   const dealt = enemy.life - nextEnemyLife;
+  const killedByHit = enemy.life > 0 && nextEnemyLife <= 0;
+  const carrierBase = resolveTriggerCarrierBaseV48(w, act.baseKind, act.nativeElement, act.activeHand);
   const kernelSustainApplied = applyKernelAttackHitSustainV43(w, act.baseKind, act.tags, actualLifeLost, lifeRecovered, postResByElement, totalMitigatedDamage);
-  effects?.hits.push({ rootId: act.rootId, targetId: enemy.id, source: 'action', baseKind: act.baseKind, kernelSustainApplied, damage: dealt });
   enemy.life = nextEnemyLife;
   accumulateChill(w, enemy, postResByElement[2]);
   applyCasterToPhysOnSpellEffectiveHitV43(w, act.baseKind, act.tags, act.slot, postResByElement, enemy);
+  effects?.hits.push({ rootId: act.rootId, sourceId: act.skillId, ownerId: act.ownerId, targetId: enemy.id, source: 'action', baseKind: act.baseKind, kernelSustainApplied, damage: dealt,
+    eventSeq: w.nextEventSeq, crit: isCrit, element: V4_ELEMENTS[postResByElement.indexOf(Math.max(...postResByElement))],
+    ...(act.skillId === '2c_doom_rupture' ? { result: 'burst', subtype: 'collapse' } : {}) });
   events.push({
     frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId, parentEventId: null,
     kind: 'hit_resolved', actorId: act.actorId, targetId: enemy.id, baseKind: act.baseKind,
@@ -166,40 +172,18 @@ function finalizeEffectiveDirectHitV46(params: {
   }
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
-  if (!act.tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events);
+  const catalysis = !act.tags.includes('inherited_tactic')
+    ? handler?.onEffectiveSegmentHit?.(w, pools, act, enemy, events) : undefined;
   onPriorityCrossClassEffectiveHitV44(w, pools, act.baseKind, enemy, events);
   onSecondaryCrossClassEffectiveHitV44(w, pools, act, enemy, postResByElement, events, hadDualBeforeHit);
-  enqueueHitTriggersV4(w, act, 'direct_action', enemy, isCrit, triggerQueue);
+  enqueueHitTriggersV4(w, act, 'direct_action', enemy, isCrit, killedByHit, carrierBase, catalysis, triggerQueue);
   return true;
 }
 
-export function executeSingleHitAgainstEnemyV4(
-  w: SimBattleWorldV4,
-  act: ActiveActionInstanceV4,
-  enemy: SimEnemyEntityV4,
-  triggerQueue: TriggerEventCandidateV4[],
-  events: CombatEventV4[],
-  segmentWeightScale = 1.0,
-  effects?: IndependentEffectsV4,
-): boolean {
-  if (act.skillId === '2c_doom_rupture' || act.skillId === '5c_hymn_crescendo') {
-    const rawOut = act.skillId === '2c_doom_rupture'
-      ? resolveExplicit2CDoomRuptureHitV46(w, act, enemy, segmentWeightScale)
-      : resolveExplicit5CHymnCrescendoHitV46(w, act, enemy, segmentWeightScale);
-    if (!rawOut.isEffectiveHit) return false;
-    return finalizeEffectiveDirectHitV46({
-      w, act, enemy, isCrit: rawOut.isCrit, preMitByElement: rawOut.preMitByElement,
-      postResByElement: rawOut.postResByElement, totalMitigatedDamage: rawOut.totalMitigatedDamage,
-      actualLifeLost: rawOut.actualLifeLost, nextEnemyLife: rawOut.nextEnemyLife, lifeRecovered: 0,
-      segmentWeightScale, triggerQueue, events, effects,
-    });
-  }
-
+export function directSegmentInputV48(
+  w: SimBattleWorldV4, act: ActiveActionInstanceV4, enemy: SimEnemyEntityV4, segmentWeightScale = 1,
+): Parameters<typeof resolveDirectHit12StepsV4>[0] {
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
-  const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
-  const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
-  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
-  const whVuln = (enemy.wildHunterVulnEndFrame ?? 0) > w.frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
   const mods = buildDirectHitModsForWorldV4(w);
   const is6COffSeg = act.skillId === '6c_phantom_assault' && act.currentSegment === 1;
   const effActiveHand = is6COffSeg ? 'off' : act.activeHand;
@@ -213,9 +197,9 @@ export function executeSingleHitAgainstEnemyV4(
   const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > w.frame);
   const markedCrit = markActive ? (act.bonusCritChanceOnMarkedTarget ?? 0) : 0;
 
-  const hit = resolveDirectHit12StepsV4({
+  return {
     frame: w.frame,
-    eventSeq: w.nextEventSeq++,
+    eventSeq: w.nextEventSeq,
     actor: buildActorContextV4(w),
     attributes: mods.attributes,
     actualPaidResource: act.committedStartupPaid,
@@ -228,7 +212,6 @@ export function executeSingleHitAgainstEnemyV4(
     }],
     incModifiers: mods.incModifiers,
     moreModifiers: mods.moreModifiers,
-    rngStreams: w.rng,
     sunderAuthorized: w.hero.sunderAuthorized,
     critChanceBonus: (w.hero.globalCritChance ?? 0) + markedCrit,
     critDamageBonus: w.hero.globalCritMultiBonus,
@@ -238,14 +221,42 @@ export function executeSingleHitAgainstEnemyV4(
     lifeOnHitFlat: w.hero.lifeOnHitFlat,
     target: {
       isMonster: true, resistances: enemy.resistances,
-      vulnerabilityByElement: [sunderPhysVuln + whVuln, plagueVuln + whVuln, whVuln, shockVuln + whVuln, plagueVuln + whVuln, arcaneVuln + whVuln],
+      vulnerabilityByElement: resolveEnemyVulnerabilityVecV48(w.frame, enemy, 'hero'),
       currentShield: 0, currentMana: 0, currentLife: enemy.life,
     },
-  });
+  };
+}
+
+export function executeSingleHitAgainstEnemyV4(
+  w: SimBattleWorldV4,
+  act: ActiveActionInstanceV4,
+  enemy: SimEnemyEntityV4,
+  triggerQueue: TriggerEventCandidateV4[],
+  events: CombatEventV4[],
+  segmentWeightScale = 1.0,
+  effects?: EffectsV48,
+): boolean {
+  if (enemy.life <= 0) return false;
+  if (act.skillId === '2c_doom_rupture' || act.skillId === '5c_hymn_crescendo') {
+    const rawOut = act.skillId === '2c_doom_rupture'
+      ? resolveExplicit2CDoomRuptureHitV46(w, act, enemy, segmentWeightScale)
+      : resolveExplicit5CHymnCrescendoHitV46(w, act, enemy, segmentWeightScale);
+    if (!rawOut.isEffectiveHit) return false;
+    return finalizeEffectiveDirectHitV46({
+      w, act: { ...act, segmentWeight: act.segmentWeight * segmentWeightScale }, enemy, isCrit: rawOut.isCrit, preMitByElement: rawOut.preMitByElement,
+      postResByElement: rawOut.postResByElement, totalMitigatedDamage: rawOut.totalMitigatedDamage,
+      actualLifeLost: rawOut.actualLifeLost, nextEnemyLife: rawOut.nextEnemyLife, lifeRecovered: 0,
+      segmentWeightScale, triggerQueue, events, effects,
+    });
+  }
+
+  const input = directSegmentInputV48(w, act, enemy, segmentWeightScale);
+  w.nextEventSeq++;
+  const hit = resolveDirectHit12StepsV4({ ...input, rngStreams: w.rng });
   if (hit.nextRngStreams) w.rng = hit.nextRngStreams;
   if (!hit.isEffectiveHit || !hit.mitigation) return false;
 
-  const hitAct = is6COffSeg ? { ...act, activeHand: 'off' as const } : act;
+  const hitAct = { ...act, activeHand: input.components[0].activeHand, segmentWeight: input.components[0].segmentWeight };
   return finalizeEffectiveDirectHitV46({
     w, act: hitAct, enemy, isCrit: hit.isCrit, preMitByElement: hit.preMitigationByElement,
     postResByElement: hit.mitigation.postResByElement, totalMitigatedDamage: hit.mitigation.totalMitigatedDamage,
@@ -260,7 +271,7 @@ export function executeActionHitsOnTargetsV4(
   primaryTarget: SimEnemyEntityV4,
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
-  effects?: IndependentEffectsV4,
+  effects?: EffectsV48,
 ): boolean {
   const hitPrimary = executeSingleHitAgainstEnemyV4(w, act, primaryTarget, triggerQueue, events, 1.0, effects);
   if (act.tags.includes('aoe')) {
@@ -283,7 +294,7 @@ export function resolveProjectileHitsV4(
   hits: readonly ProjectileHitEventV4[],
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
-  effects?: IndependentEffectsV4,
+  effects?: EffectsV48,
 ): void {
   if (hits.length === 0) return;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
@@ -303,10 +314,6 @@ export function resolveProjectileHitsV4(
     const segmentWeight = ph.segmentWeight ?? 1.0;
     const execMult = (ph.executeUnder35Mult ?? 1) > 1 && enemy.life / Math.max(1, enemy.maxLife) < 0.35 ? ph.executeUnder35Mult! : 1;
     const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus) * (1 + (ph.extraSingleEnemyRefractBonus ?? 0)) * execMult;
-    const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
-    const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
-    const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
-    const whVuln = (enemy.wildHunterVulnEndFrame ?? 0) > w.frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
     const markActive = Boolean(enemy.markedPrey) && (enemy.preyMarkEndFrame === undefined || enemy.preyMarkEndFrame > w.frame);
     const markedCrit = markActive ? (ph.bonusCritChanceOnMarkedTarget ?? 0) : 0;
 
@@ -334,7 +341,7 @@ export function resolveProjectileHitsV4(
       lifeOnHitFlat: w.hero.lifeOnHitFlat,
       target: {
         isMonster: true, resistances: enemy.resistances,
-        vulnerabilityByElement: [sunderPhysVuln + whVuln, plagueVuln + whVuln, whVuln, shockVuln + whVuln, plagueVuln + whVuln, arcaneVuln + whVuln],
+        vulnerabilityByElement: resolveEnemyVulnerabilityVecV48(w.frame, enemy, 'hero'),
         currentShield: 0, currentMana: 0, currentLife: enemy.life,
       },
     });
@@ -342,11 +349,14 @@ export function resolveProjectileHitsV4(
     if (!hit.isEffectiveHit || !hit.mitigation) continue;
 
     const dealt = enemy.life - hit.mitigation.nextLife;
+    const killedByHit = enemy.life > 0 && hit.mitigation.nextLife <= 0;
+    const carrierBase = resolveTriggerCarrierBaseV48(w, baseKind, nativeElement, ph.activeHand);
     const kernelSustainApplied = applyKernelAttackHitSustainV43(w, baseKind, tags, hit.mitigation.actualLifeLost, hit.lifeRecoveredByLeechAndLoh, hit.mitigation.postResByElement, hit.mitigation.totalMitigatedDamage);
-    effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', baseKind, kernelSustainApplied, damage: dealt });
     enemy.life = hit.mitigation.nextLife;
     accumulateChill(w, enemy, hit.mitigation.postResByElement[2]);
     applyCasterToPhysOnSpellEffectiveHitV43(w, baseKind, tags, slot, hit.mitigation.postResByElement, enemy);
+    effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', baseKind, kernelSustainApplied, damage: dealt,
+      sourceId: ph.projUid, ownerId: 'hero', eventSeq: w.nextEventSeq, crit: hit.isCrit, element: V4_ELEMENTS[hit.mitigation.postResByElement.indexOf(Math.max(...hit.mitigation.postResByElement))] });
     events.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId: ph.rootId, parentEventId: null,
       kind: 'hit_resolved', actorId: 'hero', targetId: enemy.id, baseKind,
@@ -354,7 +364,7 @@ export function resolveProjectileHitsV4(
       damageByElement: hit.mitigation.postResByElement,
     });
     const projAct: ActiveActionInstanceV4 = {
-      rootId: ph.rootId, parentEventId: null, actorId: 'hero', payerId: 'hero', ownerId: 'hero',
+      rootId: ph.rootId, parentEventId: null, actorId: ph.ownerId ?? 'hero', payerId: ph.ownerId ?? 'hero', ownerId: ph.ownerId ?? 'hero',
       skillId, slot, baseKind, activeHand: ph.activeHand, nativeElement, tags,
       targetId: enemy.id, phase: 'effective_hit', startFrame: w.frame, nextHitFrame: w.frame, endFrame: w.frame,
       currentSegment: 0, totalSegments: 1, segmentIntervalFrames: 1, payMode: 'startup', perSegmentManaCost: 0,
@@ -362,8 +372,9 @@ export function resolveProjectileHitsV4(
       routeMultiplier, effectiveSkillLevel, effectiveness, segmentWeight,
     };
     const projDualBefore = hasDualBleedPoisonV46(enemy);
-    if (!tags.includes('inherited_tactic')) handler?.onEffectiveSegmentHit?.(w, pools, projAct, enemy, events);
+    const catalysis = projAct.ownerId === 'hero' && !tags.includes('inherited_tactic')
+      ? handler?.onEffectiveSegmentHit?.(w, pools, projAct, enemy, events) : undefined;
     onSecondaryCrossClassEffectiveHitV44(w, pools, projAct, enemy, hit.mitigation.postResByElement, events, projDualBefore);
-    enqueueHitTriggersV4(w, projAct, 'projectile', enemy, hit.isCrit, triggerQueue);
+    enqueueHitTriggersV4(w, projAct, 'projectile', enemy, hit.isCrit, killedByHit, carrierBase, catalysis, triggerQueue);
   }
 }

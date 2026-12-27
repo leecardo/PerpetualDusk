@@ -5,6 +5,9 @@
  * + per-second unamplified Catalyst (`D * eta`), Mind Veil Step (`◆5 / ◆10 / ◆15`), and `exp_6_6C`.
  */
 
+import { resolveHandPhysV46 } from '../../runtime/triMasteryCombatHelpersV46.js';
+import { settleOffenseV48, setHeroLifeV48, type SettlementV48 } from '../../runtime/settledEffectsV48.js';
+import { V4_ELEMENTS } from '../../contracts/index.js';
 import type { CombatEventV4, PrimarySlotIdV4, Vec6 } from '../../contracts/index.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
 import { resolveResistancesAndArmorV4 } from '../../math/defenseMitigation.js';
@@ -17,7 +20,7 @@ import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../ru
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
   refundHeroManaWithLedgerV44,
-  resolveEnemyTacticalVulnV44,
+  resolveEnemyVulnerabilityVecV48,
   resolveEnemyTargetResDebuffVecV44,
 } from '../tacticalSlotMilestonesV44.js';
 import { cleanseHeroAndMercDotsEachKindV46, hasHeroCurseOrDotAtLeastV46 } from '../triMasteryStatusHelpersV46.js';
@@ -28,18 +31,7 @@ function isDualClawOrDaggerEquippedV46(w: SimBattleWorldV4): boolean {
   return (mh === 'claw' && oh === 'claw') || (mh === 'dagger' && oh === 'dagger');
 }
 
-function resolveHandWeaponPhysV46(w: SimBattleWorldV4, hand: 'main' | 'off' | undefined): number {
-  if (hand === 'off') {
-    return (w.hero.weaponOffPhys + (w.hero.weaponOffLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.weaponOffLocalEd ?? 0));
-  }
-  return (w.hero.weaponMainPhys + (w.hero.weaponMainLocalFlat?.[0] ?? 0)) * (1 + Math.max(0, w.hero.weaponMainLocalEd ?? 0));
-}
-
-function resolvePreMitVecOnceAgainstEnemyV46(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, scaledPreMit: Vec6): number {
-  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);
-  const shockVuln = (enemy.shockStacks ?? 0) * 0.06;
-  const sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
-  const whVuln = (enemy.wildHunterVulnEndFrame ?? 0) > w.frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
+function resolvePreMitVecOnceAgainstEnemyV46(w: SimBattleWorldV4, enemy: SimEnemyEntityV4, scaledPreMit: Vec6, detail: SettlementV48 = {}): number {
   const mit = resolveResistancesAndArmorV4({
     preMitByElement: scaledPreMit,
     attackerLevel: w.build.level,
@@ -49,18 +41,36 @@ function resolvePreMitVecOnceAgainstEnemyV46(w: SimBattleWorldV4, enemy: SimEnem
     target: {
       isMonster: true,
       resistances: enemy.resistances,
-      vulnerabilityByElement: [
-        sunderPhysVuln + whVuln, plagueVuln + whVuln, whVuln,
-        shockVuln + whVuln, plagueVuln + whVuln, arcaneVuln + whVuln,
-      ],
+      vulnerabilityByElement: resolveEnemyVulnerabilityVecV48(w.frame, enemy, 'hero'),
       currentShield: 0,
       currentMana: 0,
       currentLife: enemy.life,
     },
   });
   const lost = Math.min(enemy.life, mit.totalMitigatedDamage);
-  enemy.life = Math.max(0, enemy.life - lost);
+  settleOffenseV48(w, enemy, lost, V4_ELEMENTS[mit.postResByElement.indexOf(Math.max(...mit.postResByElement))], detail);
   return lost;
+}
+
+export function shadowCloneScaleV48(
+  w: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4, target: SimEnemyEntityV4, count: number,
+): number {
+  const uLv = pools.slotUnlocked.U ? Math.max(1, pools.effectiveSlotLevels.U) : 0;
+  const baseKappa = pools.activeBranch === 'L' ? 0.42 + 0.006 * uLv : 0.55 + 0.008 * uLv;
+  const cloneInc = Math.max(0, w.hero.v46Stats?.shadowCloneDamageInc ?? 0);
+  const isLoneWiredBoss = Boolean(w.hero.v41DefenseWired && w.hero.dualWieldWeapons && target.isEliteOrBoss && w.enemies.length === 1);
+  const isSubGradDual = (w.hero.weaponMainPhys ?? 0) < 180 || !w.hero.v46Stats?.bleedActionAmpImmuneOnFade;
+  const dualGuard = isSubGradDual ? 0.08 : 0.28;
+  const loneBossGuard = isLoneWiredBoss ? dualGuard : 1;
+  return count * baseKappa * (1 + cloneInc) * loneBossGuard;
+}
+
+export function resolveShadowCloneDamageV48(
+  w: SimBattleWorldV4, target: SimEnemyEntityV4, raw: Vec6, scale: number, detail: SettlementV48 = {},
+): number {
+  return resolvePreMitVecOnceAgainstEnemyV46(w, target, [
+    raw[0] * scale, raw[1] * scale, raw[2] * scale, raw[3] * scale, raw[4] * scale, raw[5] * scale,
+  ], detail);
 }
 
 function applyShadowCloneDirectMimicryAndAwkV46(
@@ -76,20 +86,10 @@ function applyShadowCloneDirectMimicryAndAwkV46(
   if (!lastHit || lastHit.rootId !== action.rootId || lastHit.segment !== action.currentSegment) return;
   if (!clonesActive || !clones) return;
 
-  const uLv = pools.slotUnlocked.U ? Math.max(1, pools.effectiveSlotLevels.U) : 0;
-  const baseKappa = pools.activeBranch === 'L' ? 0.42 + 0.006 * uLv : 0.55 + 0.008 * uLv;
-  const cloneInc = Math.max(0, w.hero.v46Stats?.shadowCloneDamageInc ?? 0);
-  const isLoneWiredBoss = Boolean(w.hero.v41DefenseWired && w.hero.dualWieldWeapons && target.isEliteOrBoss && w.enemies.length === 1);
-  const isSubGradDual = (w.hero.weaponMainPhys ?? 0) < 180 || !w.hero.v46Stats?.bleedActionAmpImmuneOnFade;
-  const loneBossGuard = isLoneWiredBoss ? (isSubGradDual ? 0.08 : 0.28) : 1.0;
-  const totalScale = clones.count * baseKappa * (1 + cloneInc) * loneBossGuard;
+  const totalScale = shadowCloneScaleV48(w, pools, target, clones.count);
   if (totalScale > 0 && target.life > 0) {
-    const scaledVec: Vec6 = [
-      lastHit.preMitByElement[0] * totalScale, lastHit.preMitByElement[1] * totalScale,
-      lastHit.preMitByElement[2] * totalScale, lastHit.preMitByElement[3] * totalScale,
-      lastHit.preMitByElement[4] * totalScale, lastHit.preMitByElement[5] * totalScale,
-    ];
-    const dealt = resolvePreMitVecOnceAgainstEnemyV46(w, target, scaledVec);
+    const dealt = resolveShadowCloneDamageV48(w, target, lastHit.preMitByElement, totalScale,
+      { kind: 'clone', sourceId: 'shadow_clone_6c', crit: lastHit.isCrit, eventSeq: w.nextEventSeq, rootId: action.rootId });
     if (dealt > 0) {
       events.push({
         frame: w.frame, eventSeq: w.nextEventSeq++, rootId: action.rootId, parentEventId: null,
@@ -101,7 +101,7 @@ function applyShadowCloneDirectMimicryAndAwkV46(
   if (pools.awakeningUnlocked && lastHit.isCrit && w.frame >= (w.hero.awk6CCritIcdEndFrameV46 ?? 0)) {
     w.hero.awk6CCritIcdEndFrameV46 = w.frame + 12;
     const healEff = Math.max(0, w.hero.healEfficiencyMult ?? 1);
-    w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.maxLife * 0.015 * healEff);
+    setHeroLifeV48(w, Math.min(w.hero.maxLife, w.hero.life + w.hero.maxLife * 0.015 * healEff), '6c_awk');
     refundHeroManaWithLedgerV44(w, 3, '6c_awk_eternal_nightfall_crit');
   }
 }
@@ -135,14 +135,14 @@ function resolve6CPhantomAssaultHitV46(
   const halfCat = sumD * eta * 0.5;
   const dPhys = resolveSubEntityDamageAgainstEnemyV4(world, target, halfCat, 'phys', world.hero.sourcePenetration, true);
   const dPois = resolveSubEntityDamageAgainstEnemyV4(world, target, halfCat, 'poison', world.hero.sourcePenetration, true);
-  target.life = Math.max(0, target.life - (dPhys + dPois));
+  settleOffenseV48(world, target, (dPhys + dPois), dPhys >= dPois ? 'phys' : 'poison', { result: 'burst', subtype: 'catalyst', rootId: action.rootId, eventSeq: world.nextEventSeq });
   const isSubGrad6C = !(world.hero.v46Stats?.bleedActionAmpImmuneOnFade && world.hero.v46Stats?.crimsonArteryAutoPoisonOnBleed);
   if (!world.hero.dualWieldWeapons || (world.hero.v41DefenseWired && isSubGrad6C)) {
     const nbs = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5).slice(0, 2);
     for (const nb of nbs) {
       const nbP = resolveSubEntityDamageAgainstEnemyV4(world, nb, halfCat * 0.85, 'phys', world.hero.sourcePenetration, true);
       const nbV = resolveSubEntityDamageAgainstEnemyV4(world, nb, halfCat * 0.85, 'poison', world.hero.sourcePenetration, true);
-      nb.life = Math.max(0, nb.life - (nbP + nbV));
+      settleOffenseV48(world, nb, (nbP + nbV), nbP >= nbV ? 'phys' : 'poison', { result: 'burst', subtype: 'catalyst', rootId: action.rootId, eventSeq: world.nextEventSeq });
     }
   }
   events.push({
@@ -248,7 +248,7 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     const currentHand = world.hero.dualWieldWeapons ? world.hero.activeHandToggle : 'main';
-    world.hero.activeHandToggle = world.hero.dualWieldWeapons ? (currentHand === 'main' ? 'off' : 'main') : 'main';
+    world.hero.activeHandToggle = world.hero.dualWieldWeapons && currentHand === 'main' ? 'off' : 'main';
     const speeds = resolveHeroEffectiveSpeedsV44(world);
     const baseAtkFrames = computeAttackFramesV4(9, resolveCarrierAttackIasPctV43(speeds, 'W', currentHand));
     const rawFrames = Math.max(4, baseAtkFrames - (isDualClawOrDaggerEquippedV46(world) ? 1 : 0));
@@ -256,7 +256,8 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const finalFrames = slowMult > 1 ? Math.max(1, Math.round(rawFrames * slowMult)) : rawFrames;
     const isLoneSubGradDual = world.hero.v41DefenseWired && world.hero.dualWieldWeapons &&
       ((world.hero.weaponMainPhys ?? 0) < 180 || !world.hero.v46Stats?.bleedActionAmpImmuneOnFade) && world.enemies.length === 1;
-    const pMult = world.hero.v41DefenseWired && !world.hero.dualWieldWeapons ? 1.26 : (isLoneSubGradDual ? 0.80 : 1.0);
+    const dualMult = isLoneSubGradDual ? 0.80 : 1;
+    const pMult = world.hero.v41DefenseWired && !world.hero.dualWieldWeapons ? 1.26 : dualMult;
     return {
       ...draft, baseKind: 'W', activeHand: currentHand, totalActionFrames: finalFrames,
       windupFrames: Math.max(2, Math.floor(finalFrames / 2)), routeMultiplier: draft.routeMultiplier * 0.78 * pMult,
@@ -277,7 +278,7 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     if (action.slot !== 'P') return;
 
-    const wPhys = resolveHandWeaponPhysV46(world, action.activeHand);
+    const wPhys = resolveHandPhysV46(world, action.activeHand);
     const slvlP = Math.max(1, pools.effectiveSlotLevels.P);
     const synP = pools.pqCrossSynergyMult.P;
     const trim6CAil = (pfx: string) => {
@@ -306,7 +307,7 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const nbs = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5).slice(0, 2);
       for (const nb of nbs) {
         const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, (28 + 2.6 * world.build.level + 3.0 * slvlP + 0.55 * wPhys) * synP, 'poison', world.hero.sourcePenetration, true);
-        nb.life = Math.max(0, nb.life - nbDmg);
+        settleOffenseV48(world, nb, nbDmg, 'poison', { rootId: action.rootId });
       }
     }
 
@@ -325,7 +326,7 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         lastHit.preMitByElement[2] * 0.75, lastHit.preMitByElement[3] * 0.75,
         lastHit.preMitByElement[4] * 0.75, lastHit.preMitByElement[5] * 0.75,
       ];
-      resolvePreMitVecOnceAgainstEnemyV46(world, target, kVec);
+      resolvePreMitVecOnceAgainstEnemyV46(world, target, kVec, { sourceId: 'exp_6_6C', crit: lastHit.isCrit, rootId: action.rootId });
     }
     target.deathMarkStacks = Math.min(5, (target.deathMarkStacks ?? 0) + 1);
     target.deathMarkEndFrame = world.frame + 125;

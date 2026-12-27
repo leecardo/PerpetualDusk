@@ -8,6 +8,7 @@
  * - 30-pt Awakening: Shock discharge retains 1 residual shock stack & auto-guards P cast floor
  */
 
+import { settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -151,7 +152,7 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const rawDischarge = curShock * (18 + 2.2 * world.build.level + pools.effectiveSlotLevels.Q * 1.8)
         * lightInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
       const dischargeDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, rawDischarge, 'light', world.hero.sourcePenetration, true);
-      target.life = Math.max(0, target.life - dischargeDmg);
+      settleOffenseV48(world, target, dischargeDmg, 'light');
       if (pools.awakeningUnlocked) {
         target.shockStacks = 1;
         target.shockExpireFrame = Math.max(target.shockExpireFrame ?? 0, world.frame + shockDur);

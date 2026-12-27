@@ -1,3 +1,4 @@
+import { setHeroLifeV48, type EffectsV48 } from './settledEffectsV48.js';
 import type { CombatEventV4 } from '../contracts/index.js';
 import { step5CTrinityAurasFrameV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
@@ -12,9 +13,9 @@ import { stepSelfBurnFiveFramesV4 } from '../math/selfBurnAndReflect.js';
 import { computeHunterMarkFocusMultV44, evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { enqueueHeroPulseTriggerOnceV43 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
+
 import { type createFrameResourceLockTableV4, isResourceLockedInFrameV4 } from './contentionLock.js';
 import {
-  type IndependentEffectsV4,
   accumulateChill,
   applySecondaryDamageV4,
   computeHardControlFramesWithFhrV43,
@@ -25,7 +26,15 @@ import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 import { stepDownedRevivalsAndCorpsesV4 } from './unitsAndCorpses.js';
 
-function stepFiveFrameHeatAndSelfBurnV46(w: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
+export function releaseFinishedTriggerRootsV48(world: SimBattleWorldV4): void {
+  const counts = world.triggerBook.rootExecCount;
+  for (const key of Object.keys(counts)) {
+    const root = key.slice(key.indexOf('::') + 2);
+    if (world.activeAction?.rootId !== root && !world.projectiles.some(p => p.rootId === root)) delete counts[key];
+  }
+}
+
+function stepFiveFrameHeatAndSelfBurnV46(w: SimBattleWorldV4, effects?: EffectsV48): void {
   if (w.frame % 5 !== 0) return;
   if (w.build.primaryMasteryId === '3A' || w.build.primaryMasteryId === '3B') {
     w.hero.secondaryResource = Math.max(0, w.hero.secondaryResource - (w.hero.combatEffects?.heatDissipationPct ?? 0) / 100);
@@ -39,19 +48,19 @@ function stepFiveFrameHeatAndSelfBurnV46(w: SimBattleWorldV4, effects?: Independ
     playerFireResPct: w.hero.effectiveResistances ? effHeroRes[1] : 50,
     baseEnemyFireDotStep: (18 + Math.max(0, w.build.level - 1) * 1.15) * (1 + Math.max(0, w.hero.globalIncByElement?.[1] ?? 0)) * (1 + (w.hero.combatEffects?.ailmentMagnitudePct ?? 0) / 100),
   });
-  w.hero.life = sb.nextLife;
+  setHeroLifeV48(w, sb.nextLife, 'self_burn', { eventSeq: sb.ledgerRecord?.eventSeq });
   w.hero.selfBurnState = sb.nextState;
   if (sb.ledgerRecord) w.resourceLedger.push(sb.ledgerRecord);
   if (sb.enemyAreaFireDamage > 0) {
     for (const e of w.enemies) {
       if (e.life <= 0) continue;
       const damage = applySecondaryDamageV4(w, e, sb.enemyAreaFireDamage, 'fire');
-      effects?.hits.push({ targetId: e.id, source: 'dot', damage });
+      effects?.hits.push({ targetId: e.id, source: 'dot', damage, result: 'dot', sourceId: 'self_burn', element: 'fire', subtype: 'burn', eventSeq: sb.ledgerRecord?.eventSeq });
     }
   }
 }
 
-function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[], effects?: IndependentEffectsV4): void {
+function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEventV4[], effects?: EffectsV48): void {
   if (w.hero.isHardControlled && w.hero.hardControlEndFrame > 0) {
     const fhr = w.hero.globalFhrPct ?? 0;
     if (fhr > 0 && w.hero.lastFhrScaledControlEndFrame !== w.hero.hardControlEndFrame && w.hero.hardControlEndFrame > w.frame - 1) {
@@ -80,6 +89,11 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     w.hero.shadowClonesV46 = null;
     const hasInhClone = w.build.secondary.kind === 'dual_class' && w.build.secondary.inheritanceChoiceId === '6c_inh_shadow_clone' && w.build.secondaryPoints.inh >= 1;
     w.hero.shadowCloneSplashTakenMultV46 = hasInhClone ? 0.85 : 1.0;
+  }
+  if (w.hero.frostShieldExpireFrameV48 !== undefined && w.frame >= w.hero.frostShieldExpireFrameV48) {
+    w.hero.shield = Math.max(0, w.hero.shield - (w.hero.frostShieldV48 ?? 0));
+    w.hero.frostShieldV48 = 0;
+    w.hero.frostShieldExpireFrameV48 = undefined;
   }
   w.hero.bleedActionAmpImmune = w.hero.shield > 0;
 
@@ -127,10 +141,10 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
 function stepPersistentObjectPulsesV43(
   w: SimBattleWorldV4,
   triggerQueue: TriggerEventCandidateV4[],
-  effects?: IndependentEffectsV4,
+  effects?: EffectsV48,
 ): void {
   if (w.persistentObjects.length === 0) return;
-  let pulseTrigQueued = false;
+  let inheritanceQueued = false;
   let passives: ReturnType<typeof evaluateWorldSecondaryPassivesV43> | null = null;
   let active8AWind: typeof w.persistentObjects | null = null;
   let active8AFire: typeof w.persistentObjects | null = null;
@@ -150,6 +164,7 @@ function stepPersistentObjectPulsesV43(
       : 1;
     const pulseBoost = (obj.boostedPulsesRemaining ?? 0) > 0 ? (obj.boostedPulseMult ?? 1) : 1;
     let pulsed = false;
+    let offeredHit = false;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
         const bonus = obj.ownerId === 'hero' ? (w.hero.combatEffects?.fieldAndConstructInc ?? 0) : 0;
@@ -165,10 +180,12 @@ function stepPersistentObjectPulsesV43(
           w, e, obj.basePulseScalar * (1 + bonus) * overlapMult * resPulseMult * pulseBoost, obj.element, obj.sourcePenetration, obj.ownerId === 'hero',
         );
         if (obj.ownerId === 'hero' && obj.element === 'cold' && effDmg > 0) accumulateChill(w, e, effDmg);
-        effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
+        effects?.hits.push({ targetId: e.id, source: 'pulse', sourceId: obj.uid, ownerId: obj.ownerId, element: obj.element,
+          kind: obj.maxCountGroup?.startsWith('sec_') ? 'inheritance' : 'resident', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
-        if (!pulseTrigQueued && obj.ownerId === 'hero' && effDmg > 0) {
-          pulseTrigQueued = enqueueHeroPulseTriggerOnceV43(w, obj.uid, e, triggerQueue);
+        if (!offeredHit && obj.ownerId === 'hero' && effDmg > 0) {
+          offeredHit = true;
+          inheritanceQueued = enqueueHeroPulseTriggerOnceV43(w, obj, e, triggerQueue, inheritanceQueued);
         }
         pulsed = true;
       }
@@ -189,7 +206,7 @@ function pickPreferredTargetEnemyIdV44(w: SimBattleWorldV4): string | null {
   return w.enemies.find((e) => e.life > 0)?.id ?? null;
 }
 
-function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: IndependentEffectsV4): void {
+function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: EffectsV48): void {
   if (world.companions.length === 0) return;
   let cached8CPools: ReturnType<typeof evaluateSkillPoolsV4> | null = null;
   const is2C8CActive =
@@ -232,7 +249,8 @@ function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: Indepe
     const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
       world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unitPen, unit.category !== 'Mercenary',
     );
-    effects?.hits.push({ targetId: tgt.id, source: 'companion', damage: Math.min(tgt.life, effUnitDmg) });
+    effects?.hits.push({ targetId: tgt.id, source: 'companion', sourceId: unit.uid, kind: unit.category === 'Mercenary' ? 'merc' : 'summon',
+      element: unit.attackElement ?? 'phys', damage: Math.min(tgt.life, effUnitDmg) });
     tgt.life = Math.max(0, tgt.life - effUnitDmg);
   }
 }

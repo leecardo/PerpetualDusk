@@ -7,6 +7,7 @@
  *   ◆10 Wolf 2.5s +14% Claw IAS / Bear 2.5s 16% armor Earthshaker Shield (<= 15% maxLife); ◆15 next full-Ferocity Q uninterruptible & FHR immune.
  */
 
+import { setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
@@ -152,7 +153,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + 1);
         const healEff = Math.max(0, world.hero.healEfficiencyMult ?? 1);
         const heal = Math.round(world.hero.maxLife * 0.04 * healEff);
-        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + heal);
+        setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + heal), '8b_feral');
       }
       return;
     }
@@ -165,7 +166,7 @@ export const FERAL_SHAPESHIFT_8B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     } else if (action.slot === 'Q') {
       if (isPrimaryHit) {
-        world.hero.life = Math.min(world.hero.maxLife, world.hero.life + 6 + Math.floor(pools.effectiveSlotLevels.U * 1.2));
+        setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + 6 + Math.floor(pools.effectiveSlotLevels.U * 1.2)), '8b_feral');
       }
       if (pools.activeBranch === 'R' && target) {
         target.sunderedArmor = true;

@@ -2,11 +2,12 @@
  * PerpetualDusk V4.4 (`v4.4.0.14` · Phase 2) · Priority Cross-Class Directed Loops & Adaptive DefenseReaction
  */
 
+import { applyOffenseDamageV48, settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
-import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import type { KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { spawnBattlefieldCorpseV4 } from '../../runtime/unitsAndCorpses.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../registry.js';
@@ -43,7 +44,7 @@ export function onPriorityCrossClassEffectiveHitV44(
       targets.forEach((t, idx) => {
         const falloff = idx === 0 ? 1.0 : idx === 1 ? 0.72 : 0.52;
         const raw = scaledKeystoneRaw(w, pools.effectiveSlotLevels.Q, 'light', kScale, 0.78 * falloff);
-        applySecondaryDamageV4(w, t, raw, 'light', w.hero.sourcePenetration);
+        applyOffenseDamageV48(w, t, raw, 'light', w.hero.sourcePenetration);
         t.shockStacks = Math.min(5, (t.shockStacks ?? 0) + 1);
         t.shockExpireFrame = w.frame + 125;
       });
@@ -61,7 +62,7 @@ export function onPriorityCrossClassEffectiveHitV44(
       w.hero.thunderbladeIcdEndFrame = w.frame + 22;
       const kScale = 1 + pools.effectiveSecondaryColumns.k * 0.025;
       const dischargeRaw = scaledKeystoneRaw(w, pools.effectiveSlotLevels.Q, 'light', kScale, 0.62 + cur * 0.16);
-      applySecondaryDamageV4(w, primaryTarget, dischargeRaw, 'light', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, primaryTarget, dischargeRaw, 'light', w.hero.sourcePenetration);
       primaryTarget.shockStacks = Math.min(5, (primaryTarget.shockStacks ?? 0) + 1);
       primaryTarget.shockExpireFrame = w.frame + 125;
       events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: `sa_${w.frame}`, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: primaryTarget.id, detail: 'keystone_5b_1a_thunder_aegis' });
@@ -93,11 +94,11 @@ export function tryExecutePriorityCrossClassKeystoneV44(
       const constructFirst = w.corpseContentionOrder === 'construct_first' && sentries.length > 0;
       const blastElem: ElementV4 = constructFirst ? 'fire' : 'poison';
       const raw = Math.round(scaledKeystoneRaw(w, draft.effectiveSkillLevel, blastElem, kScale, constructFirst ? 1.18 : 1.08) * resMult);
-      applySecondaryDamageV4(w, target, raw, blastElem, w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, raw, blastElem, w.hero.sourcePenetration);
       if (constructFirst) for (const s of sentries) if (s.remainingCharges !== null) s.remainingCharges = Math.min(18, s.remainingCharges + 1);
     } else {
       spawnBattlefieldCorpseV4(w.corpses, `eng_corpse_f${w.frame}`, 'artificial', w.frame, { x: target.x, y: target.y });
-      applySecondaryDamageV4(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'fire', kScale, 0.88), 'fire', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'fire', kScale, 0.88), 'fire', w.hero.sourcePenetration);
     }
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_2b_6a_corpse_engineer' });
     return draft;
@@ -112,7 +113,7 @@ export function tryExecutePriorityCrossClassKeystoneV44(
     w.hero.secondaryResource = Math.min(w.hero.secondaryResourceMax, w.hero.secondaryResource + 1);
     const wolf = w.companions.find((u) => u.state === 'ACTIVE' && u.category === 'Beast') ?? w.companions.find((u) => u.state === 'ACTIVE');
     const raw = scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'phys', kScale, 0.88) + Math.round((wolf?.attackScalar ?? 40) * (w.hero.unitDamageMult || 1) * 0.45);
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', w.hero.sourcePenetration, true));
+    settleOffenseV48(w, target, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', w.hero.sourcePenetration, true), 'phys');
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: wolf?.uid ?? 'hero', detail: 'keystone_7a_8c_wild_hunter' });
     return draft;
   }
@@ -127,10 +128,10 @@ export function tryExecutePriorityCrossClassKeystoneV44(
         c.boostedPulsesRemaining = (c.boostedPulsesRemaining ?? 0) + 2;
       }
       const bonusCoeff = 0.88 + Math.min(0.30, constructs.length * 0.10);
-      applySecondaryDamageV4(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'light', kScale, bonusCoeff), 'light', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'light', kScale, bonusCoeff), 'light', w.hero.sourcePenetration);
     } else {
       w.hero.secondaryResource = Math.max(45, w.hero.secondaryResource - 8);
-      applySecondaryDamageV4(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'fire', kScale, 1.28), 'fire', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, scaledKeystoneRaw(w, draft.effectiveSkillLevel, 'fire', kScale, 1.28), 'fire', w.hero.sourcePenetration);
     }
     events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_3a_6a_astral_artificer' });
     return draft;
@@ -157,7 +158,7 @@ export function resolveDefenseReactionAdaptivePayoffV44(
     w.hero.shieldArcCharges = Math.min(6, (w.hero.shieldArcCharges ?? 0) + 2);
     const lightInc = Math.max(0, w.hero.globalIncByElement?.[3] ?? 0);
     const raw = Math.round((30 + w.build.level * 4.0 + w.hero.equippedShieldPhys * 0.45) * (1 + lightInc) * kScale);
-    applySecondaryDamageV4(w, attacker, raw, 'light', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, attacker, raw, 'light', w.hero.sourcePenetration);
     attacker.shockStacks = Math.min(5, (attacker.shockStacks ?? 0) + 1);
     attacker.shockExpireFrame = w.frame + 125;
   } else if (priClass === 'c1_elementalist' || priClass === 'c2_necromancer' || priClass === 'c3_astromancer') {
@@ -167,11 +168,11 @@ export function resolveDefenseReactionAdaptivePayoffV44(
     const elemInc = Math.max(0, w.hero.globalIncByElement?.[eIdx] ?? 0);
     const spellFlat = Math.max(0, w.hero.spellAddedFlat?.[eIdx] ?? 0);
     const raw = Math.round((30 + w.build.level * 4.2 + spellFlat * 1.1) * (1 + elemInc) * kScale);
-    applySecondaryDamageV4(w, attacker, raw, castElem, w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, attacker, raw, castElem, w.hero.sourcePenetration);
   } else {
     const physInc = Math.max(0, w.hero.globalIncByElement?.[0] ?? 0);
     const counterBase = Math.max(24, (28 + w.build.level * 4.2 + w.hero.liveArmor * 0.08) * (1 + physInc) * kScale);
-    applySecondaryDamageV4(w, attacker, Math.round(counterBase), 'phys', w.hero.sourcePenetration);
+    applyOffenseDamageV48(w, attacker, Math.round(counterBase), 'phys', w.hero.sourcePenetration);
   }
 
   const shieldGain = Math.round((24 + w.build.level * 1.2 + w.hero.maxLife * 0.025) * kScale);

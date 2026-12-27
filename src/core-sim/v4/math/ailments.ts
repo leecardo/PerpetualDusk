@@ -11,10 +11,14 @@ export const AILMENT_STEP_FRAMES_V4 = 5;
 export interface AilmentInstanceV4 {
   readonly instanceId: string;
   readonly element: ElementV4;
+  readonly sourceKind?: 'inheritance';
+  readonly triggerId?: string;
+  readonly effectId?: string;
   /** Snapshot unamplified B'_e * r_sec per second */
   readonly unamplifiedBasePerSec: number;
   readonly remainingFrames: number;
   readonly tickProgress?: number;
+  readonly sporeExtendedV48?: boolean;
   /** Snapshot DoT multiplier M_dot = max(0, 1 + sumIncDot) * prod(1 + moreDot) */
   readonly dotMultiplier: number;
 }

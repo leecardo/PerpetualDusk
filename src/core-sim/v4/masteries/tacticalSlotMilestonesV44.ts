@@ -14,7 +14,7 @@ import {
 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/battleWorld.js';
 export const ACTIVE_SACRIFICE_REPLACEMENT_ID_2A = 'rep_2a_active_sacrifice';
-import { resolveEffectiveHeroDodgeChanceV44 } from './tacticalSlotMartialRangedV44.js';
+import { countGearSourcesV48, resolveEffectiveHeroDodgeChanceV44 } from './tacticalSlotMartialRangedV44.js';
 import { evaluate6CFadeStateV46 } from './triMasteryStatusHelpersV46.js';
 
 export * from './tacticalSlotMartialRangedV44.js';
@@ -251,4 +251,16 @@ export function resolveEnemyTacticalVulnV44(
   const arcaneVuln = (enemy.arcaneVulnEndFrame ?? 0) > frame ? (enemy.arcaneVulnPct ?? 0) : 0;
   if (plagueVuln === 0 && arcaneVuln === 0) return ZERO_TAC_VULN_V44;
   return { plagueVuln, arcaneVuln };
+}
+
+export function resolveEnemyVulnerabilityVecV48(frame: number, enemy: SimEnemyEntityV4, source: 'hero' | 'subEntity'): Vec6 | undefined {
+  const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(frame, enemy);
+  const arcVuln = 0.10 * countGearSourcesV48(frame, enemy.gearArcVulnUntilV48);
+  if (source === 'subEntity') {
+    return plagueVuln || arcaneVuln || arcVuln ? [0, plagueVuln, 0, arcVuln, plagueVuln, arcaneVuln] : undefined;
+  }
+  const shockVuln = (enemy.shockStacks ?? 0) * 0.06 + arcVuln;
+  const physVuln = enemy.sunderedArmor ? 0.18 : 0;
+  const wh = (enemy.wildHunterVulnEndFrame ?? 0) > frame ? (enemy.wildHunterVulnPct ?? 0) : 0;
+  return [physVuln + wh, plagueVuln + wh, wh, shockVuln + wh, plagueVuln + wh, arcaneVuln + wh];
 }

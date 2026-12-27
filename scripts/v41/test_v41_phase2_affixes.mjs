@@ -336,7 +336,12 @@ function verifyChaseConversionMaxResAndSustain(mod) {
   assert.equal(stChase.faster_hit_recovery, 25);
   assert.equal(stChase.faster_run_walk, 32);
   assert.equal(stChase.magic_find, 90);
-  assert.ok(stChase.crit_deadly_pct >= 16);
+  // Kernel base crit is 5%, not the legacy host panel's unrelated 8% seed.
+  assert.equal(snapChase.mainHandCarrier.localCritChance, 0.015);
+  assert.equal(snapChase.globalCritChance, 0.08);
+  assert.equal(stChase.v41EffectiveCritChance, 0.05 + 0.015 + 0.08);
+  assert.equal(stChase.v41EffectiveCritPct, 15);
+  assert.equal(stChase.crit_deadly_pct, 15);
   assert.equal(stChase.v41_crit_multi_bonus_pct, 20);
 
   const combatMock = { hero: { hp: 200, maxHp: 1000, mana: 40, maxMana: 300, mp: 40 } };

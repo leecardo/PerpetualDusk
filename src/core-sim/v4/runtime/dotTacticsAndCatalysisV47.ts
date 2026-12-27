@@ -5,6 +5,7 @@
  * online tactical snapshot/selector, and UI auto-tactics rejection diagnostics.
  */
 
+import { applyOffenseDamageV48 } from './settledEffectsV48.js';
 import type { CombatEventV4, MasteryDefinitionV4, PrimarySlotIdV4 } from '../contracts/index.js';
 import { consumeAilmentRemainingBaseV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import {
@@ -29,7 +30,6 @@ import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression
 import type { ActiveActionInstanceV4 } from './actionLifecycle.js';
 import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
-import { applySecondaryDamageV4 } from './frameAilmentAndDefenseV43.js';
 import { pickPreferredTargetEnemyIdV44 } from './frameStepperHelpers.js';
 
 export const V47_4B_RENDABLE_BLEED_PREFIXES: readonly string[] = Object.freeze([
@@ -284,9 +284,9 @@ export function execute2BLCatalysisOnPrimaryHitV47(
   action: ActiveActionInstanceV4,
   target: SimEnemyEntityV4,
   events: CombatEventV4[],
-): void {
-  if (action.targetId && target.id !== action.targetId) return;
-  if (world.hero.last2BCatalysisRootIdV47 === action.rootId) return;
+): boolean {
+  if (action.targetId && target.id !== action.targetId) return false;
+  if (world.hero.last2BCatalysisRootIdV47 === action.rootId) return false;
   world.hero.last2BCatalysisRootIdV47 = action.rootId;
 
   const cfg = V47_TRIAL_CANDIDATES.plague2BL;
@@ -294,14 +294,14 @@ export function execute2BLCatalysisOnPrimaryHitV47(
     const cat = classifyAilmentOriginV47(a);
     return (cat === 'plague_primary' || cat === 'plague_neighbor') && a.remainingFrames >= cfg.minPredictedRemainingFrames;
   });
-  if (eligible.length === 0) return;
+  if (eligible.length === 0) return false;
 
   const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, world.hero.commandPerm, world.hero.liveArmor);
   const catMult = 1 + (action.blightCatalystBonus ?? 0);
   const qScale = 1.38 + pools.effectiveSlotLevels.Q * 0.034;
   const skillK = qScale * pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult * catMult;
 
-  // applySecondaryDamageV4 resolves each recipient's own vulnerability after the split.
+  // applyOffenseDamageV48 resolves each recipient's own vulnerability after the split.
   const catShared = computeNonConsumingCatalysisPreMitV47({
     candidates: eligible,
     dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, target, false),
@@ -309,9 +309,9 @@ export function execute2BLCatalysisOnPrimaryHitV47(
     tauEquivalentSec: V47_2BL_CATALYSIS_TAU_SEC,
     skillCatalysisMultK: skillK,
   });
-  if (catShared.preMitCatalysisDamage <= 0) return;
+  if (catShared.preMitCatalysisDamage <= 0) return false;
 
-  const effPrimary = applySecondaryDamageV4(world, target, catShared.preMitCatalysisDamage, 'poison');
+  const effPrimary = applyOffenseDamageV48(world, target, catShared.preMitCatalysisDamage, 'poison', undefined, { result: 'burst', subtype: 'catalyst', rootId: action.rootId, eventSeq: world.nextEventSeq });
   const nbs = world.enemies
     .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= cfg.splashRadius)
     .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
@@ -321,7 +321,7 @@ export function execute2BLCatalysisOnPrimaryHitV47(
   if (nbs.length > 0) {
     const perNbShared = (catShared.preMitCatalysisDamage * cfg.splashTotalShareRatio) / nbs.length;
     for (const nb of nbs) {
-      const nbDmg = applySecondaryDamageV4(world, nb, perNbShared, 'poison');
+      const nbDmg = applyOffenseDamageV48(world, nb, perNbShared, 'poison', undefined, { result: 'burst', subtype: 'catalyst', rootId: action.rootId, eventSeq: world.nextEventSeq });
       if (nbDmg > 0) splashTargets.push({ targetId: nb.id, amount: nbDmg });
     }
   }
@@ -338,6 +338,7 @@ export function execute2BLCatalysisOnPrimaryHitV47(
     amount: effPrimary,
     ...(splashTargets.length > 0 ? { splashTargets } : {}),
   });
+  return effPrimary > 0;
 }
 
 export function execute4BBleedRendOnPrimaryHitV47(
@@ -366,7 +367,7 @@ export function execute4BBleedRendOnPrimaryHitV47(
         consumerIncSum: 0.35 + pools.effectiveSlotLevels.U * 0.03,
       });
       if (rend.directConsumptionDamage > 0) {
-        rendDealtSum += applySecondaryDamageV4(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration);
+        rendDealtSum += applyOffenseDamageV48(world, target, rend.directConsumptionDamage * detMult, 'phys', world.hero.sourcePenetration, { result: 'burst', subtype: 'rend', rootId: action.rootId, eventSeq: world.nextEventSeq });
         rendedCount += 1;
       }
       if (rend.nextInstance) nextAils.push(rend.nextInstance);
@@ -420,7 +421,7 @@ export function execute4B2BSepticCatalysisHitV47(
     skillCatalysisMultK: pools.pqCrossSynergyMult.Q,
   });
   if (cat.preMitCatalysisDamage > 0) {
-    const sepDealt = applySecondaryDamageV4(w, target, cat.preMitCatalysisDamage, 'poison', w.hero.sourcePenetration);
+    const sepDealt = applyOffenseDamageV48(w, target, cat.preMitCatalysisDamage, 'poison', w.hero.sourcePenetration, { result: 'burst', subtype: 'catalyst', rootId: act.rootId, eventSeq: w.nextEventSeq });
     events.push({
       frame: w.frame,
       eventSeq: w.nextEventSeq++,

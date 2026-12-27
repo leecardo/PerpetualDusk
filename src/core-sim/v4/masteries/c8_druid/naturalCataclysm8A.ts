@@ -6,6 +6,7 @@
  *   ◆5 +25F lifetime once per field (capped at 150F); ◆10 -20F CD & free 3s complementary breeze/ember field on L; ◆15 14% DR inside own field.
  */
 
+import { settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -16,18 +17,19 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { resolveTriggerCarrierBaseV48 } from '../../runtime/triMasteryCombatHelpersV46.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { compute8AStormPulseBonusV44 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
-function applyCalderaDetonationSplash(world: SimBattleWorldV4, origin: { x: number; y: number }, rawDmg: number): void {
+function applyCalderaDetonationSplash(world: SimBattleWorldV4, origin: { x: number; y: number }, rawDmg: number, sourceId: string): void {
   if (rawDmg <= 0) return;
   for (const e of world.enemies) {
     if (e.life <= 0 || Math.hypot(e.x - origin.x, e.y - origin.y) > 4.5) continue;
     const eff = resolveConvertedPersistentPulseDamageV43(world, e, rawDmg, 'fire', world.hero.sourcePenetration, true);
-    e.life = Math.max(0, e.life - eff);
+    settleOffenseV48(world, e, eff, 'fire', { kind: 'resident', sourceId, result: 'burst', subtype: 'detonate' });
   }
 }
 
@@ -126,6 +128,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
             spawnFrame: world.frame, endFrame: world.frame + 75, initialLifetimeFrames: 75,
             periodFrames: fieldPeriod, nextTickFrame: world.frame + fieldPeriod,
             maxCountGroup: '8a_cataclysm_fields', maxGroupInstances: 3,
+            gearPulseCarrierBase: resolveTriggerCarrierBaseV48(world, 'S', compElem),
             element: compElem, basePulseScalar: baseScalar, radius: 4.5,
             remainingCharges: null, boostedPulsesRemaining: 2, boostedPulseMult: pulseMult,
             terminationReason: null, sourcePenetration: world.hero.sourcePenetration,
@@ -159,7 +162,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const fieldInc = 1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0);
         const detDmg = detonatePersistentObjectLossyV4(activeFields[0], world.frame, true, 0.70, world.terminationsLog)
           * fieldInc * uBoost * routeScale * fieldResMult * passives.resonanceDetonateMult;
-        applyCalderaDetonationSplash(world, target, detDmg);
+        applyCalderaDetonationSplash(world, target, detDmg, activeFields[0].uid);
       }
       const maxGroup = isCalderaR ? 1 : 3;
       const elem = slot === 'Q' ? 'fire' : 'phys';
@@ -186,6 +189,7 @@ export const NATURAL_CATACLYSM_8A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           nextTickFrame: world.frame + fieldPeriod,
           maxCountGroup: '8a_cataclysm_fields',
           maxGroupInstances: maxGroup,
+          gearPulseCarrierBase: resolveTriggerCarrierBaseV48(world, 'S', elem),
           element: elem,
           basePulseScalar: baseScalar,
           radius: 4.5,

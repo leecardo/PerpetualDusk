@@ -9,6 +9,7 @@ import type { DifficultyTierV4, RngFourStreamsStateV4, Vec6 } from '../contracts
 import { rollChanceV4 } from '../foundation/rng.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { consumeFrostShieldV48 } from '../runtime/gearEffectsV48.js';
 import { cleanseUniversalMostDangerousDotsV46, projectSummaryDotsFromStacksV46 } from './enemyStackedDotsAndAffixesV46.js';
 import {
   clearStatusStateOnWaveChangeV42,
@@ -378,6 +379,7 @@ export function applyHeroHitLightningEnchantedBoltsV46(params: {
     }
     if (res.triggered) {
       c.hero.hp = res.nextHeroHp;
+      if (w) consumeFrostShieldV48(w, (c.hero.absorbShield ?? 0) - res.nextHeroShield);
       c.hero.absorbShield = res.nextHeroShield;
       c.hero.mana = c.hero.mp = res.nextHeroMana;
       if (w) {
@@ -441,6 +443,7 @@ export function stepFramePendingDeathBurstsLiveV46(
     runningHp = nextHp;
   }
   c.hero.hp = stepped.heroHp;
+  if (w) consumeFrostShieldV48(w, (c.hero.absorbShield ?? 0) - stepped.heroShield);
   c.hero.absorbShield = stepped.heroShield;
   c.hero.mana = c.hero.mp = stepped.heroMana;
   if (w) {
@@ -451,6 +454,7 @@ export function stepFramePendingDeathBurstsLiveV46(
   const nextMods = computeHeroStatusModifiersV42(stepped.state, heroDefense, liveUnits);
   c.enemyStatusV42 = stepped.state;
   c.heroStatusModifiersV42 = nextMods;
+  c.enemyStatusDefenseV48 = { defense: heroDefense, mods: nextMods };
   c.arcaneWardTicks = stepped.state.arcaneWardTicks;
   c.heroAmplifyTicks = stepped.state.curses.amplify;
 }

@@ -1,5 +1,7 @@
 /** V4.6 · Live Combat Defense, Splash, Graze, Stacked DoTs & Potion Helpers (Zero-DOM) */
 
+import { recordAbsorptionV48 } from '../runtime/settledEffectsV48.js';
+import { syncGearStatusDefenseV48 } from './shellTriMasteryTacticsV46.js';
 import type { Vec6 } from '../contracts/index.js';
 import { createRngStreamsV4, drawCombatUint32V4, rollChanceV4 } from '../foundation/rng.js';
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
@@ -45,22 +47,12 @@ import {
 } from './enemyThreatLiveRuntimeV46.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { resolveDefenseReactionV4 } from '../runtime/frameCombatResolution.js';
+import { consumeFrostShieldV48 } from '../runtime/gearEffectsV48.js';
 import { applyDamageToCompanionV4 } from '../runtime/unitsAndCorpses.js';
 import { stepMercLeashV4 } from './shellMercRescueV4.js';
 import { captureOnlineDefeatPostMortemHostV44, recordCombatHeroHitAndLethalHostV44 } from './liveSessionTelemetryHostV44.js';
-
-export function updateLiveDpsWindowV4(c: any, heroDmgSum: number, mercDmgSum: number): void {
-  const tickDmgSum = heroDmgSum + mercDmgSum;
-  if (tickDmgSum > 0) c.recentDmgWindow.push({ tick: c.tick, dmg: tickDmgSum, heroDmg: heroDmgSum, mercDmg: mercDmgSum });
-  c.recentDmgWindow = c.recentDmgWindow.filter((x: any) => c.tick - x.tick <= 125);
-  const winTotal = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.dmg || 0), 0);
-  const winHero = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.heroDmg ?? x.dmg ?? 0), 0);
-  const winMerc = c.recentDmgWindow.reduce((s: number, x: any) => s + (x.mercDmg || 0), 0);
-  const elapsedSec = Math.max(0.5, Math.min(5, ((c.tick - (c.recentDmgWindow[0]?.tick ?? c.tick)) + 1) / 25));
-  c.liveTotalDps = winTotal > 0 ? Math.round(winTotal / elapsedSec) : 0;
-  c.liveHeroDps = winTotal > 0 ? Math.round(winHero / elapsedSec) : 0;
-  c.liveMercDps = winTotal > 0 ? Math.round(winMerc / elapsedSec) : 0;
-}
+import { updateLiveDpsWindowV4 } from './liveDpsWindowV4.js';
+export { updateLiveDpsWindowV4 };
 
 function syncEnemiesAfterKernelReaction(c: any, w: SimBattleWorldV4, beforeLifeSum: number): void {
   for (const target of c.enemies) {
@@ -71,13 +63,20 @@ function syncEnemiesAfterKernelReaction(c: any, w: SimBattleWorldV4, beforeLifeS
   if (damage > 0) updateLiveDpsWindowV4(c, damage, 0);
 }
 
-function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any, event: Parameters<typeof resolveDefenseReactionV4>[2]): void {
+function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any, event: Parameters<typeof resolveDefenseReactionV4>[2], realDefense = true): void {
   const enemy = w.enemies.find((e) => e.id === attacker.id);
   if (!enemy) return;
   const prevShield = c.hero.absorbShield ?? 0;
   w.hero.life = c.hero.hp; w.hero.mana = c.hero.mana; w.hero.shield = prevShield;
   const before = w.enemies.reduce((sum, e) => sum + e.life, 0);
-  resolveDefenseReactionV4(w, enemy, event, c.defenseEvents);
+  w.hero.enemyStatusV46 = c.enemyStatusV42;
+  syncGearStatusDefenseV48(w, c);
+  resolveDefenseReactionV4(w, enemy, event, c.defenseEvents, c.defenseEffectsV48, realDefense);
+  c.enemyStatusV42 = w.hero.enemyStatusV46;
+  if (w.hero.maneuverReductionFrames) {
+    c.tacticalManeuverCd = Math.max(0, (c.tacticalManeuverCd ?? 0) - w.hero.maneuverReductionFrames);
+    w.hero.maneuverReductionFrames = 0;
+  }
   c.hero.hp = w.hero.life; c.hero.mp = c.hero.mana = w.hero.mana; c.hero.absorbShield = w.hero.shield;
   if (w.hero.shield > prevShield + 0.5) c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 150);
   syncEnemiesAfterKernelReaction(c, w, before);
@@ -129,6 +128,7 @@ function readAntiAffixGambitV42(): AntiAffixGambitConfigV42 | undefined {
 function syncStatusMirrorFieldsV42(c: any, state: EnemyStatusRuntimeStateV42, mods: HeroStatusModifiersV42, heroDefense?: HeroStatusDefenseInputV42): void {
   c.enemyStatusV42 = state;
   c.heroStatusModifiersV42 = mods;
+  c.enemyStatusDefenseV48 = heroDefense ? { defense: heroDefense, mods } : undefined;
   c.arcaneWardTicks = state.arcaneWardTicks;
   c.heroAmplifyTicks = state.curses.amplify;
   if (heroDefense?.potionPoisonPenaltyMult !== undefined) c._v46PotionPoisonPenaltyMult = heroDefense.potionPoisonPenaltyMult;
@@ -217,7 +217,11 @@ function initCounterStatusCtxV42(c: any, sl: any, heroSt: any, mercSt: any, aliv
     isHeroAttacking: c.hero?.state === 'casting' || Boolean(w?.activeAction),
     heroDefense, aliveEnemies: liveUnits, antiAffixGambit: readAntiAffixGambitV42(),
   });
-  if (stepRes.heroShield !== undefined) c.hero.absorbShield = stepRes.heroShield;
+  recordAbsorptionV48(c.offenseEffectsV48, c.hero.absorbShield ?? 0, stepRes.heroShield ?? c.hero.absorbShield ?? 0, 'enemy_dot');
+  if (stepRes.heroShield !== undefined) {
+    if (w) consumeFrostShieldV48(w, (c.hero.absorbShield ?? 0) - stepRes.heroShield);
+    c.hero.absorbShield = stepRes.heroShield;
+  }
   if (stepRes.heroMana !== undefined) c.hero.mana = c.hero.mp = stepRes.heroMana;
   if (stepRes.mercHp !== undefined && c.merc && c.merc.hp > 0) {
     c.merc.hp = stepRes.mercHp;
@@ -244,7 +248,10 @@ function applyEnemyHitToHeroV42(
     ? computeElementalEnchantedBonusDirectV46(e, statusCtx.heroDefense, statusCtx.heroMods, directScale * Number(e._v46HexElemEnchantMult ?? 1)).bonusMitigated : 0;
   const dmg = Math.max(1, Math.round(baseDmg + bonusElem));
   const hpBeforeHit = c.hero.hp;
+  const shieldBeforeHit = c.hero.absorbShield ?? 0;
   const hit = applyV41HeroIncomingHitDefenseV4(c, defense, dmg, w?.hero.manaTacticalFloor, !w || w.frame >= (w.hero.dodgeReadyFrame ?? 0), w ?? c);
+  if (w) consumeFrostShieldV48(w, shieldBeforeHit - (c.hero.absorbShield ?? 0));
+  recordAbsorptionV48(c.offenseEffectsV48, shieldBeforeHit, c.hero.absorbShield ?? 0, 'enemy_hit');
   if (!hit.avoided && hpBeforeHit > c.hero.hp) {
     const elRaw = String(e?.attackElement || 'phys');
     const el = (['phys', 'fire', 'cold', 'light', 'poison', 'magic'].includes(elRaw) ? elRaw : 'phys') as any;
@@ -253,7 +260,7 @@ function applyEnemyHitToHeroV42(
   }
   if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
   else if (w && !hit.avoided && w.keystoneConfig?.template === 'DefenseReaction' && w.frame >= w.keystoneState.icdEndFrame && (drawCombatUint32V4(w) % 100) < 40) {
-    applyLiveReaction(c, w, e, 'on_block');
+    applyLiveReaction(c, w, e, 'on_block', false);
   }
   if (!statusCtx.enabled || hit.event === 'on_dodge') return;
   const isGraze = hit.avoided && (hit.event === 'on_block' || hit.event === 'on_parry');
@@ -346,6 +353,7 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
   const { heroStEff, brDrEffPct: brDr } = overlayLiveHostTacticalDefenseV44(heroSt, getActiveSlotBranchProfileV4(sl)?.combatFeel.drBonusPct ?? 0, w);
   heroSt = heroStEff;
   c.defenseEvents = [];
+  c.defenseEffectsV48 = { hits: [] };
   const defense = overlayKernelAvoidanceOnDefenseV43(c, heroSt, w, (c.tacticalManeuverBuffTicks || 0) > 0 ? 35 : 0);
   const statusCtx = initCounterStatusCtxV42(c, sl, heroSt, mercSt, alive, brDr, w);
   if (statusCtx.enabled) stepEnemyRegenV42(c, w);

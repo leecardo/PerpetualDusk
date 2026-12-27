@@ -14,6 +14,7 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { resolveTriggerCarrierBaseV48 } from '../../runtime/triMasteryCombatHelpersV46.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { on5ATempestPilgrimHammerActionV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
@@ -123,6 +124,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + initLife,
         initialLifetimeFrames: initLife, periodFrames: 12, nextTickFrame: world.frame + 12,
         maxCountGroup: '5a_hammers', maxGroupInstances: cap,
+        gearPulseCarrierBase: resolveTriggerCarrierBaseV48(world, 'S', 'magic'),
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
         sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
@@ -141,7 +143,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         : 1;
       const fieldInc = 1 + (world.hero.combatEffects?.fieldAndConstructInc ?? 0);
       const scaledRecall = recallSum * fieldInc * pools.pqCrossSynergyMult.Q * hammerResMult * passives.resonanceDetonateMult;
-      applyConvertedSecondaryDamageV43(world, target, scaledRecall, 'magic', world.hero.sourcePenetration);
+      applyConvertedSecondaryDamageV43(world, target, scaledRecall, 'magic', world.hero.sourcePenetration, { kind: 'resident', sourceId: '5a_recall', result: 'burst', subtype: 'detonate' });
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * auraMult * awkMult };
   },

@@ -107,6 +107,7 @@ export interface SpawnedSimEnemyV42 {
   life: number;
   maxLife: number;
   readonly isEliteOrBoss: boolean;
+  readonly isBoss?: boolean;
   readonly resistances: Vec6;
   ailments: unknown[];
   readonly attackDamage: number;

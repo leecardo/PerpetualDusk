@@ -20,6 +20,7 @@ import {
 } from '../foundation/breakpoints.js';
 import { evaluateEffectiveClawBodyPhysV43 } from '../foundation/softCurves.js';
 import type { CompileBuildInputV4 } from '../compiler/buildCompiler.js';
+import { previewCarrierActionV48 } from '../itemization/carrierPreviewV48.js';
 import type { CompiledLoadoutSnapshotV41 } from '../itemization/loadoutAggregatorV41.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
@@ -103,7 +104,8 @@ export function evaluatePrimarySpeedTrackV44(
 ): SpeedTrackDiagnosticSummaryV44 {
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === build.primaryMasteryId)
     ?? V4_STATIC_REGISTRY_BUNDLE.primaryMasteries[0];
-  const slot: PrimarySlotIdV4 = build.primaryMasteryId === '6A' || build.primaryMasteryId === '5A' ? 'P' : 'Q';
+  const useP = build.primaryMasteryId === '6A' || build.primaryMasteryId === '5A' || !evaluateSkillPoolsV4(build, snap?.softSkills).slotUnlocked.Q;
+  const slot: PrimarySlotIdV4 = useP ? 'P' : 'Q';
   const sk = pm.slots[slot];
   const baseKind = sk.components[0]?.baseKind ?? 'W';
   const passives = evaluateSecondaryResonanceAndTransmuteV4(build);
@@ -141,10 +143,10 @@ export function evaluatePrimarySpeedTrackV44(
       deltaToNextPct: next !== null ? next - fcr : null, mismatchedHighTrackWarningZh: mismatch,
     };
   }
-  const effIas = Math.round(
-    baseKind === 'B' ? globalIas + shIas : baseKind === 'K' ? globalIas + btIas : baseKind === 'C' ? globalIas : globalIas + mhIas,
-  );
-  const curFrames = computeAttackFramesV4(sk.baseFrames, effIas);
+  const action = snap && previewCarrierActionV48(build, snap, slot)?.actions[0];
+  const localIas = { B: shIas, K: btIas, C: 0, W: mhIas, S: 0 }[baseKind];
+  const effIas = action?.ias ?? globalIas + localIas;
+  const curFrames = action?.frames ?? computeAttackFramesV4(sk.baseFrames, effIas);
   const next = findNextSpeedStepV44(effIas, ATTACK_IAS_BREAKPOINTS_V4, curFrames, 4);
   const trackLbl = baseKind === 'B' ? '圣盾攻击速度轨 (全局+盾局部IAS)'
     : baseKind === 'K' ? '战靴踢击攻速轨 (全局+靴局部IAS)'
@@ -157,7 +159,7 @@ export function evaluatePrimarySpeedTrackV44(
   return {
     primarySlot: slot, timeDomain: sk.timeDomain, baseKind, trackLabelZh: trackLbl,
     currentSpeedPct: effIas, currentFrames: curFrames, nextBreakpointPct: next,
-    deltaToNextPct: next !== null ? next - effIas : null, mismatchedHighTrackWarningZh: mismatch,
+    deltaToNextPct: next !== null ? Number((next - effIas).toFixed(6)) : null, mismatchedHighTrackWarningZh: mismatch,
   };
 }
 

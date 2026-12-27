@@ -39,6 +39,8 @@ export interface PersistentObjectInstanceV4 {
   readonly maxGroupInstances: number;
   readonly element: ElementV4;
   readonly basePulseScalar: number;
+  /** Only native, registered deployments snapshot a gear carrier. */
+  readonly gearPulseCarrierBase?: number;
   sourcePenetration?: Vec6;
   bonusDetonatePenetrationPct?: number;
   readonly radius: number;

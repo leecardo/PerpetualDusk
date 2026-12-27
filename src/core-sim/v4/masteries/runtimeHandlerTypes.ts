@@ -37,5 +37,5 @@ export interface PrimaryMasteryRuntimeHandlerV4 {
     action: ActiveActionInstanceV4,
     target: SimEnemyEntityV4,
     events: CombatEventV4[],
-  ): void;
+  ): void | 'on_ailment_catalysis';
 }

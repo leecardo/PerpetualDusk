@@ -249,7 +249,7 @@ function buildSingleWaveUnitV42(params: {
   };
   const v4Enemy: SpawnedSimEnemyV42 = {
     id: uid, x: Number((3.3 + i * 0.45 + roleOffset).toFixed(2)), y: i % 3,
-    life: hp, maxLife: hp, isEliteOrBoss: bp.isBoss || bp.isElite,
+    life: hp, maxLife: hp, isBoss: bp.isBoss, isEliteOrBoss: bp.isBoss || bp.isElite,
     resistances: resOut.resistances, ailments: [], attackDamage: atk,
     attackIntervalFrames: totalF, deathSettled: false,
   };

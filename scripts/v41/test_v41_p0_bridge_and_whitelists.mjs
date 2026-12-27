@@ -256,8 +256,13 @@ async function verifyElementMatrix(url) {
   for (const m of base.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries) {
     const build = { ...mkTestBuild(m.classId, m.masteryId, 70), primaryPoints: { P:10, Q:10, T:10, U:10 },
       secondary: { kind:'none', transmutationChannels:[] }, secondaryPoints: { r:0, t:0, inh:0, k:0 } };
-    const snap = base.compileLoadoutToBattleWorldV4({ build, equippedBySlot: {},
+    const actionLoadout = withActionTestLoadout({}, m.masteryId).compilerLoadout;
+    const carrierBase = base.ALL_90_ITEM_BASES_V41.find(b => b.category === actionLoadout.mainHand.category && b.tier === 'normal');
+    assert.ok(carrierBase, `${m.masteryId}: explicit carrier base`);
+    const snap = base.compileLoadoutToBattleWorldV4({ build,
+      equippedBySlot: { mainHand: mkEquip(base, `matrix-${m.masteryId}`, carrierBase.baseId) },
       relicSatchel: { capacity:9, unlockedCapacity:6, equippedRelics:[] }, catalog:base.FORMAL_CATALOG_V41 });
+    assert.equal(snap.heroWear.disabledSlots.length, 0);
     for (const [slot, skKey] of Object.entries({ P:'static_field', Q:'chain_light', T:'curse_lr', U:'light_bolt' })) {
       const { components, skillId } = m.slots[slot];
       const isSpell = components[0].baseKind === 'S';

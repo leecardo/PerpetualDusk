@@ -5,13 +5,13 @@
  * Cleansing Vow (`◆5 / ◆10 / ◆15`), R-branch 75% ally Fortitude sharing, and `exp_5_5C` / `5c_awk_seraphic_symphony`.
  */
 
+import { recordOffenseV48, setHeroLifeV48, type EffectsV48 } from '../../runtime/settledEffectsV48.js';
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
 import {
-  type IndependentEffectsV4,
   resolveSubEntityDamageAgainstEnemyV4,
 } from '../../runtime/frameCombatResolution.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
@@ -109,6 +109,7 @@ function resolve5CMixedHolyDamageAgainstEnemyV46(
   enemy: SimEnemyEntityV4,
   totalRaw: number,
   critMult = 1.0,
+  effects?: EffectsV48,
 ): number {
   const half = totalRaw * 0.5 * critMult;
   const lightRaw = half * (1 + Math.max(0, w.hero.globalIncByElement?.[3] ?? 0));
@@ -116,13 +117,16 @@ function resolve5CMixedHolyDamageAgainstEnemyV46(
   const dLight = resolveSubEntityDamageAgainstEnemyV4(w, enemy, lightRaw, 'light', w.hero.sourcePenetration, true);
   const dFire = resolveSubEntityDamageAgainstEnemyV4(w, enemy, fireRaw, 'fire', w.hero.sourcePenetration, true);
   const lost = Math.min(enemy.life, dLight + dFire);
+  const element = dLight >= dFire ? 'light' : 'fire';
+  if (effects && lost > 0) effects.hits.push({ targetId: enemy.id, source: 'pulse', damage: lost, element, sourceId: '5c_aura', kind: 'resident', crit: critMult > 1 });
+  else recordOffenseV48(w, enemy, lost, element, { sourceId: '5c_aura', kind: 'resident', crit: critMult > 1 });
   enemy.life = Math.max(0, enemy.life - lost);
   return lost;
 }
 
 export function step5CTrinityAurasFrameV46(
   w: SimBattleWorldV4,
-  effects?: IndependentEffectsV4,
+  effects?: EffectsV48,
 ): void {
   if ((w.hero.hymnHeroShieldExpireFrameV46 ?? 0) > 0 && w.frame >= w.hero.hymnHeroShieldExpireFrameV46!) {
     const rem = Math.max(0, w.hero.hymnHeroShieldBonusV46 ?? 0);
@@ -146,7 +150,7 @@ export function step5CTrinityAurasFrameV46(
   }
 
   if (!effects) {
-    w.hero.life = Math.min(w.hero.maxLife, w.hero.life + snap.fortLifeRegenPerSec / 25);
+    setHeroLifeV48(w, Math.min(w.hero.maxLife, w.hero.life + snap.fortLifeRegenPerSec / 25), '5c_hymn');
   }
   if (pools.activeBranch === 'R') {
     const allyAura = Object.freeze({
@@ -186,8 +190,7 @@ export function step5CTrinityAurasFrameV46(
         if (r.hit) critMult = 1.5;
       }
       const packScale = w.enemies.filter((x) => x.life > 0).length > 1 ? 0.16 : 1.0;
-      const dealt = resolve5CMixedHolyDamageAgainstEnemyV46(w, e, snap.auraPulseTotal * overMult * packScale, critMult);
-      if (dealt > 0) effects?.hits.push({ targetId: e.id, source: 'pulse', damage: dealt });
+      resolve5CMixedHolyDamageAgainstEnemyV46(w, e, snap.auraPulseTotal * overMult * packScale, critMult, effects);
     }
   }
 
@@ -287,7 +290,7 @@ export const HYMN_AURA_5C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
 
       const healRatio = Math.min(0.22, 0.10 + 0.004 * effT);
       const healEff = Math.max(0, world.hero.healEfficiencyMult ?? 1);
-      world.hero.life = Math.min(world.hero.maxLife, world.hero.life + world.hero.maxLife * healRatio * healEff);
+      setHeroLifeV48(world, Math.min(world.hero.maxLife, world.hero.life + world.hero.maxLife * healRatio * healEff), '5c_hymn');
       const extraManaPct = Math.max(0, world.hero.v46Stats?.hymnTExtraManaRestorePct ?? 0);
       if (extraManaPct > 0) {
         refundHeroManaWithLedgerV44(world, Math.round(world.hero.maxMana * extraManaPct), '5c_seraph_psalm_T_mana');

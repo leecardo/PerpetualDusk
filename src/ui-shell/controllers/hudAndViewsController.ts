@@ -1,3 +1,4 @@
+import { renderMobilityTimingsV48, syncManeuverButtonV48 } from './mobilityUiV48';
 import { renderLiveEnemyDotStatusHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncBattleThreatHudStripDomV46 } from './v46ThreatAndAltarUi';
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
@@ -31,7 +32,7 @@ import {
   getActiveDoctrineCode, getActiveDamageProfile, calcMonsterHitChance,
   getEffectiveHeroSkillBonus, getHeroAggregatedStats, getMercAggregatedStats,
   getActiveMasteryKit, getDynamicGambitLabel, calcMasteryActionFrames,
-  getMobilityProfile, isItemIndestructible, getUsedSocketCount,
+  isItemIndestructible, getUsedSocketCount,
   resolveSocketedJewelLabel, formatAllowedClassesLabel, getItemAllowedClasses,
   CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, checkWeaponOffhandPairCompat, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
   Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
@@ -156,25 +157,22 @@ export function renderHud() {
   const kitHud = getActiveMasteryKit();
   const mDefHud = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mKeyHud]) ? MASTERY_DEFS[mKeyHud] : { short: '法师', name: '元素法师' };
   const mainActF = calcMasteryActionFrames('chain_light', st);
-  const mobHud = getMobilityProfile(st);
   const primaryBpPill = mKeyHud === 'storm_sorcery'
     ? (kitHud.doctrine === 'B'
-      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="凛冬陨火标准冰火FCR档位：9/20/37/63/105/200">冰火施法 ${castBp.curF}帧 (${st.faster_cast_rate}%${castBp.nextVal ? ` · 差${castBp.diff}%升档` : ' · 200满档'})</span>
-         <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="法系天生心灵传送飞图档位">传送机动 ${mobHud.transitFrames}帧</span>`
-      : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="雷暴闪电系独立FCR档位：7/15/23/35/52/78/117/194">闪电 ${lightBp.curF}帧 (${st.faster_cast_rate}%${lightBp.nextVal ? ` · 下档${lightBp.nextVal}%` : ' · 满档'})</span>
-         <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="传送飞图标准FCR档位：9/20/37/63/105/200">传送 ${castBp.curF}帧</span>`)
+      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="凛冬陨火标准冰火FCR档位：9/20/37/63/105/200">冰火施法 ${castBp.curF}帧 (${st.faster_cast_rate}%${castBp.nextVal ? ` · 差${castBp.diff}%升档` : ' · 200满档'})</span>`
+      : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="雷暴闪电系独立FCR档位：7/15/23/35/52/78/117/194">闪电 ${lightBp.curF}帧 (${st.faster_cast_rate}%${lightBp.nextVal ? ` · 下档${lightBp.nextVal}%` : ' · 满档'})</span>`)
     : (kitHud.isTrapRanged
-      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="古修会正统：机关哨卫与爆震投掷帧率以 IAS 攻速为主轴（兼受 FCR 协同）">机关布设 ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>
-         <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="后排风筝跨波机动帧数">机动 ${mobHud.transitFrames}帧 (${mobHud.hasTeleport ? '传送' : `风筝FRW ${mobHud.frw}%`})</span>`
+      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="古修会正统：机关哨卫与爆震投掷帧率以 IAS 攻速为主轴（兼受 FCR 协同）">机关布设 ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
       : (kitHud.isMartial
-        ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>
-           <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="跨波冲锋/折跃帧数">机动 ${mobHud.transitFrames}帧 (${mobHud.hasTeleport ? '传送' : `FRW ${mobHud.frw}%`})</span>`
-        : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${mainActF}帧 (FCR ${st.faster_cast_rate || 0}%)</span>
-           <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200" title="跨波寻敌/传送折跃帧数">机动 ${mobHud.transitFrames}帧 (${mobHud.hasTeleport ? '传送' : `FRW ${mobHud.frw}%`})</span>`));
+        ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
+        : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${mainActF}帧 (FCR ${st.faster_cast_rate || 0}%)</span>`));
   const bpEl = document.getElementById('hudBreakpoints');
   if (bpEl) {
     bpEl.innerHTML = `
       ${primaryBpPill}
+      <span class="flex flex-wrap gap-x-3 gap-y-1 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200">
+        ${renderMobilityTimingsV48(st, v41Hud?.getCompiledLoadout().moveSpeedPct)}
+      </span>
       <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-emerald-200" title="快速打击恢复档位：5/9/14/20/30/42/60/86/142">
         FHR ${fhrBp.curF}帧 (${st.faster_hit_recovery}%)
       </span>
@@ -265,7 +263,6 @@ export function renderBattleDynamic() {
     const mountedOskTac = heroStTac.mounted_oskill_v2 || null;
     const availOskTac = Array.isArray(heroStTac.available_oskills_v2) ? heroStTac.available_oskills_v2 : [];
     const blockedOskTac = !mountedOskTac ? availOskTac.find((x: any) => !x.eligibleToActivate) : null;
-    const isMeleeTac = Boolean(kitNow.isMartial && !kitNow.isTrapRanged && !kitNow.isRangedBow);
     const skOrder: Array<[string, string]> = [
       ['curse_lr', '5'],
       ['static_field', '6'],
@@ -302,7 +299,7 @@ export function renderBattleDynamic() {
           ${btnsHtml}
           <button type="button" data-manual-oskill="1" class="px-2 py-0.5 rounded border transition cursor-pointer select-none" title="${oskTitle}"></button>
         </div>
-        <button type="button" data-tactical-dash="1" class="px-2.5 py-0.5 rounded border transition cursor-pointer select-none" title="快捷键 F / Q：取消攻击前后摇、挣脱冰缓并锁定首领，近战获 +25% 致命暴击突袭，远程获 +35% 闪避与 14% 护盾滑步"></button>
+        <button type="button" data-tactical-dash="1" aria-keyshortcuts="F Q"></button>
       `;
     }
     for (const [k, hk] of skOrder) {
@@ -357,22 +354,7 @@ export function renderBattleDynamic() {
       if (oskBtnEl.className !== oskCls) oskBtnEl.className = oskCls;
     }
     const dashBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-tactical-dash="1"]');
-    if (dashBtnEl) {
-      const cdTicks = c.tacticalDashCdTicks || 0;
-      const buffTicks = c.tacticalBuffTicks || 0;
-      const dashLabel = buffTicks > 0
-        ? (isMeleeTac ? `⚡突袭爆发(${(buffTicks / 25).toFixed(1)}s)` : `💨滑步闪避(${(buffTicks / 25).toFixed(1)}s)`)
-        : (cdTicks > 0
-          ? `[F] 冷却 ${(cdTicks / 25).toFixed(1)}s`
-          : (isMeleeTac ? '[F] ⚡破阵突袭' : '[F] 💨幻影滑步'));
-      const dashCls = `px-2.5 py-0.5 rounded border transition cursor-pointer select-none ${buffTicks > 0
-        ? 'bg-cyan-900/90 border-cyan-300 text-cyan-100 font-bold'
-        : (cdTicks > 0
-          ? 'bg-stone-950 border-stone-800 text-stone-500'
-          : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/75 text-sky-100 font-semibold')}`;
-      if (dashBtnEl.textContent !== dashLabel) dashBtnEl.textContent = dashLabel;
-      if (dashBtnEl.className !== dashCls) dashBtnEl.className = dashCls;
-    }
+    if (dashBtnEl) syncManeuverButtonV48(dashBtnEl, c, v41Bat?.getCompiledLoadout().moveSpeedPct ?? 0);
   }
 
   const chpBar = document.getElementById('compactHeroHpBar');
@@ -517,7 +499,7 @@ export function renderBattleDynamic() {
         const shortCls = v2Plug?.shortName || MASTERY_DEFS[priKey]?.short || priKey;
         const shortDoc = v2Doc?.name || v2Plug?.name || priKey;
         return `${slNow.heroName} [${shortCls}·${shortDoc}]`;
-      })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${getMobilityProfile(heroStats).badgeHtml}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()?.ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
+      })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()?.ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
       <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? 'text-red-400 font-bold' : 'text-sky-300'}">
         ${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${c.hero.skillName} [${clampedHeroElapsed}/${c.hero.totalF}帧]`}
       </span>

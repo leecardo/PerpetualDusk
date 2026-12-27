@@ -4,6 +4,7 @@
  * Abyssal Dominion (`C_max` & `FasterTick_U`), Malediction Transfer (`◆5 / ◆10 / ◆15`), and `exp_2_2C`.
  */
 
+import { settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
 import { consumeAilmentRemainingBaseV4 } from '../../math/ailments.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
@@ -338,7 +339,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const awkMult = pools.awakeningUnlocked && n > 0 ? 1 + 0.08 * n : 1.0;
         const detRaw = totalDetonated * passives.resonanceDetonateMult * awkMult;
         const effDmg = resolveSubEntityDamageAgainstEnemyV4(world, target, detRaw, 'poison', world.hero.sourcePenetration, true);
-        target.life = Math.max(0, target.life - effDmg);
+        settleOffenseV48(world, target, effDmg, 'poison', { result: 'burst', subtype: 'collapse', rootId: action.rootId, eventSeq: world.nextEventSeq });
         const neighbors = world.enemies
           .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 4.5)
           .slice(0, 3);
@@ -346,7 +347,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const perNb = (detRaw * 0.60) / neighbors.length;
           for (const nb of neighbors) {
             const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, perNb, 'poison', world.hero.sourcePenetration, true);
-            nb.life = Math.max(0, nb.life - nbDmg);
+            settleOffenseV48(world, nb, nbDmg, 'poison', { result: 'burst', subtype: 'collapse', rootId: action.rootId, eventSeq: world.nextEventSeq });
           }
         }
         events.push({

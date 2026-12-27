@@ -3,6 +3,7 @@
  * Strictly <= 320 lines under `masteries/` to satisfy the <= 400-line hygiene rule.
  */
 
+import { applyOffenseDamageV48, settleOffenseV48, setHeroLifeV48 } from '../../runtime/settledEffectsV48.js';
 import {
   ELEMENT_INDEX_V4,
   type CharacterBuildSpecV4,
@@ -21,7 +22,7 @@ import {
 } from '../../progression/skillPools.js';
 import { createInstantRecoveryActionV4, type ActiveActionInstanceV4, type CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
-import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameAilmentAndDefenseV43.js';
 import { grantTimedTacticalShieldV44 } from '../tacticalSlotMilestonesV44.js';
 import {
   cleanseHeroAndMercDotsEachKindV46,
@@ -155,7 +156,7 @@ export function stepTriMasteryInheritanceCadenceV46(
     const anchorX = w.hero.pos.x === 0 && lead && lead.x <= 6.5 ? Math.min(lead.x, 2.0) : w.hero.pos.x;
     for (const e of w.enemies) {
       if (e.life <= 0 || Math.hypot(e.x - anchorX, e.y - w.hero.pos.y) > 5.0) continue;
-      applySecondaryDamageV4(w, e, raw, 'light', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, e, raw, 'light', w.hero.sourcePenetration, { kind: 'inheritance', sourceId: inhId });
     }
   }
 }
@@ -203,7 +204,7 @@ export function onTriMasteryInheritanceEffectiveHitV46(
       w.cooldownEndFrames['inh_2c_doom_pulse'] = w.frame + 25;
       const tierIdx = tier === 15 ? 3 : tier === 10 ? 2 : tier === 5 ? 1 : 0;
       const raw = scaledRawInhV46(w, effInhLv, 'magic', 0.55 + 0.08 * tierIdx);
-      applySecondaryDamageV4(w, target, raw, 'magic', w.hero.sourcePenetration);
+      applyOffenseDamageV48(w, target, raw, 'magic', w.hero.sourcePenetration, { kind: 'inheritance', sourceId: inhId, rootId: act.rootId, eventSeq: w.nextEventSeq });
       events.push({
         frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId,
         parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', targetId: target.id,
@@ -218,7 +219,7 @@ export function onTriMasteryInheritanceEffectiveHitV46(
       w.cooldownEndFrames['inh_6c_shadow_clone'] = w.frame + 25;
       const raw = scaledRawInhV46(w, effInhLv, 'phys', 0.48 + 0.01 * effInhLv);
       const dealt = Math.min(target.life, resolveSubEntityDamageAgainstEnemyV4(w, target, raw, 'phys', w.hero.sourcePenetration, true));
-      target.life = Math.max(0, target.life - dealt);
+      settleOffenseV48(w, target, dealt, 'phys', { kind: 'clone', sourceId: inhId, rootId: act.rootId, eventSeq: w.nextEventSeq });
       events.push({
         frame: w.frame, eventSeq: w.nextEventSeq++, rootId: act.rootId,
         parentEventId: null, kind: 'hit_resolved', actorId: 'inh_shadow_clone', targetId: target.id,
@@ -238,6 +239,7 @@ export function onTriMasteryInheritanceEffectiveHitV46(
       const elem: 'phys' | 'poison' = !hasBleed ? 'phys' : !hasPoison ? 'poison' : 'phys';
       target.ailments.push({
         instanceId: `inh_6c_artery_${elem}_${w.frame}_${w.nextEventSeq++}`,
+        sourceKind: 'inheritance',
         element: elem,
         unamplifiedBasePerSec: 15 + 1.45 * w.build.level + 1.8 * effInhLv,
         remainingFrames: 100,
@@ -278,6 +280,7 @@ export function commitTriMasteryInheritedTacticV46(params: {
     if (target) {
       target.ailments.push({
         instanceId: `inh_2c_transfer_${w.frame}_${w.nextEventSeq++}`,
+        sourceKind: 'inheritance',
         element: 'poison',
         unamplifiedBasePerSec: (26 + 2.4 * w.build.level + 3.4 * effInhLv) * (1 + 0.22 * Math.max(0, m - 1)) * tMult * hostMult,
         remainingFrames: 125,
@@ -292,7 +295,7 @@ export function commitTriMasteryInheritedTacticV46(params: {
     const dotOut = cleanseHeroAndMercDotsEachKindV46(w.hero.enemyStatusV46, 2, livingMerc);
     w.hero.enemyStatusV46 = dotOut.nextState;
     const healEff = Math.max(0, w.hero.healEfficiencyMult ?? 1);
-    w.hero.life = Math.min(w.hero.maxLife, w.hero.life + w.hero.maxLife * 0.12 * tMult * healEff);
+    setHeroLifeV48(w, Math.min(w.hero.maxLife, w.hero.life + w.hero.maxLife * 0.12 * tMult * healEff), id, { kind: 'inheritance' });
     if (livingMerc) {
       for (const u of w.companions) {
         if (u.category === 'Mercenary' && u.state === 'ACTIVE' && u.life > 0) {

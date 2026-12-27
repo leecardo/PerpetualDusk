@@ -47,6 +47,7 @@ function syncWorldHeroCarriersFromV41Snapshot(world: SimBattleWorldV4, snap: Com
   h.globalCritMultiBonus = snap.globalCritMultiBonus;
   h.weaponMainCrit = 0.05 + (main?.localCritChance ?? 0);
   h.weaponOffCrit = 0.05 + (off?.localCritChance ?? 0);
+  h.hasWeaponCarrierV48 = !!main;
   h.weaponMainPhys = main?.basePhys ?? 8 + lvl * 2.2;
   h.weaponMainLocalEd = main?.localEd ?? 0;
   h.weaponMainLocalFlat = main?.localFlat;

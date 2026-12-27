@@ -202,12 +202,10 @@ export function applyV41FullOverlayToHeroStatsV4(
     snap.summonDamageInc * 100 + snap.summonIasPct * 0.8 + snap.summonLifeInc * 35,
   );
 
-  const mhCrit = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localCritChance : 0;
-  const ohCrit = snap.offHandCarrier?.actionBaseKind === 'W' ? snap.offHandCarrier.localCritChance * 0.5 : 0;
   const kernelCrit = computeKernelEffectiveCritChanceV43(snap, mCode);
   st.v41EffectiveCritChance = kernelCrit;
   st.v41EffectiveCritPct = Math.round(kernelCrit * 100);
-  st.crit_deadly_pct = Math.min(80, Math.round(Number(st.crit_deadly_pct || 8) + (mhCrit + ohCrit + snap.globalCritChance) * 100));
+  st.crit_deadly_pct = st.v41EffectiveCritPct;
   st.v41_crit_multi_bonus_pct = Math.round(snap.globalCritMultiBonus * 100);
   st.magic_find = Math.round(50 + snap.magicFindPct);
   st.v41DisabledSlotCount = snap.heroWear.disabledSlots.length;
@@ -284,13 +282,13 @@ export function computeV41AwareHeroSkillHitV4(params: {
 
   if (mitigatedTotal <= 0) return 0;
   let domainMult = 1.0;
-  if (mCode === '2A' || mCode === '8C' || snap.commandPerm > 0 || snap.summonDamageInc > 0) {
+  if (mCode !== '6C' && (mCode === '2A' || mCode === '8C' || snap.commandPerm > 0 || snap.summonDamageInc > 0)) {
     const isPureSummon = mCode === '2A' || mCode === '8C';
     const sumFerocity = 1 + (snap.summonDamageInc + (snap.summonIasPct / 100) * 0.65) * (isPureSummon ? 1.0 : 0.35);
     domainMult *= (1 + snap.commandPerm * (isPureSummon ? 0.0065 : 0.0025) +
       Math.max(0, snap.summonCap - 4) * (isPureSummon ? 0.09 : 0.03)) * sumFerocity;
   }
-  if (mCode === '6A' || snap.constructCap > 6 || snap.deploySpeedPct > 0) {
+  if (mCode !== '6C' && (mCode === '6A' || snap.constructCap > 6 || snap.deploySpeedPct > 0)) {
     const isConstruct = mCode === '6A';
     domainMult *= 1 + Math.max(0, snap.constructCap - 6) * (isConstruct ? 0.12 : 0.03) +
       snap.deploySpeedPct * (isConstruct ? 0.0035 : 0.001);

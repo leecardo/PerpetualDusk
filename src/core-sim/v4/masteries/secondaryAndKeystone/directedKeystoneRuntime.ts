@@ -3,11 +3,12 @@
  * Guarantees directional behavioral asymmetry (A+B !== B+A) and zero-defect 300-card contracts.
  */
 
+import { applyOffenseDamageV48, settleOffenseV48 } from '../../runtime/settledEffectsV48.js';
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
-import { applySecondaryDamageV4, resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
+import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import { stepKeystoneTemplateV4, type KeystoneRuntimeConfigV4 } from '../../runtime/keystoneTemplates.js';
 import { repositionPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
@@ -157,12 +158,12 @@ function executeNonWeapon4CKeystoneV43(
       const elem = u.attackElement ?? 'phys';
       const elemInc = Math.max(0, world.hero.globalIncByElement?.[ELEMENT_INDEX_V4[elem]] ?? 0);
       const eliteDmg = Math.round(u.attackScalar * (world.hero.unitDamageMult || 1) * (1 + elemInc) * 0.85 * kScale);
-      applySecondaryDamageV4(world, target, eliteDmg, elem, u.sourcePenetration ?? world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, eliteDmg, elem, u.sourcePenetration ?? world.hero.sourcePenetration, { kind: 'summon', sourceId: u.uid });
     }
     return { ...draft, windupFrames: draft.windupFrames + 5, totalActionFrames: draft.totalActionFrames + 5, routeMultiplier: draft.routeMultiplier * (1.24 * kScale) };
   }
   const shockRaw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.95);
-  applySecondaryDamageV4(world, target, shockRaw, draft.nativeElement, world.hero.sourcePenetration);
+  applyOffenseDamageV48(world, target, shockRaw, draft.nativeElement, world.hero.sourcePenetration);
   const heavyCastMult = 1 + Math.min(0.36, 0.18 + (kScale - 1) * 0.48);
   return { ...draft, windupFrames: draft.windupFrames + 1, totalActionFrames: draft.totalActionFrames + 1, routeMultiplier: draft.routeMultiplier * heavyCastMult };
 }
@@ -185,7 +186,7 @@ function executeDruidBeastElemCarrierV44(
   const arcTargets = [target, ...world.enemies.filter((e) => e.id !== target.id && e.life > 0).slice(0, Math.min(2, packCount - 1))];
   arcTargets.forEach((t, idx) => {
     const scaled = idx === 0 ? raw : Math.round(raw * 0.58);
-    t.life = Math.max(0, t.life - resolveSubEntityDamageAgainstEnemyV4(world, t, scaled, imbueElem, lead.sourcePenetration ?? world.hero.sourcePenetration, lead.category !== 'Mercenary'));
+    settleOffenseV48(world, t, resolveSubEntityDamageAgainstEnemyV4(world, t, scaled, imbueElem, lead.sourcePenetration ?? world.hero.sourcePenetration, lead.category !== 'Mercenary'), imbueElem, { kind: lead.category === 'Mercenary' ? 'merc' : 'summon', sourceId: lead.uid });
     if (secMastery === '1A') {
       t.shockStacks = Math.min(5, (t.shockStacks ?? 0) + 1);
       t.shockExpireFrame = world.frame + 125;
@@ -221,7 +222,7 @@ function executeDirectionalKeystonePayoff(
   if (priClass === 'c4_bloodsworn' && secMastery === '2A') {
     const wardGain = Math.round((45 + world.build.level * 2.2 + world.hero.maxLife * 0.04) * kScale);
     world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + wardGain);
-    applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 0.75), 'phys', world.hero.sourcePenetration);
+    applyOffenseDamageV48(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 0.75), 'phys', world.hero.sourcePenetration);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_4_2a_bone_ward' });
     return draft;
   }
@@ -235,7 +236,7 @@ function executeDirectionalKeystonePayoff(
     }
     if (!activeField || movedDist <= 0.5) {
       const bladeElem: ElementV4 = priClass === 'c8_druid' ? 'phys' : draft.nativeElement;
-      applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, bladeElem, kScale, 0.95), bladeElem, world.hero.sourcePenetration);
+      applyOffenseDamageV48(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, bladeElem, kScale, 0.95), bladeElem, world.hero.sourcePenetration);
       if (!activeField) {
         const detail = priClass === 'c8_druid' ? 'keystone_8c_7b_pack_redirect' : 'keystone_7b_fission_return';
         events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail });
@@ -245,7 +246,7 @@ function executeDirectionalKeystonePayoff(
   }
 
   if (priClass === 'c7_ranger' && secMastery === '8A') {
-    applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 1.05), 'phys', world.hero.sourcePenetration);
+    applyOffenseDamageV48(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 1.05), 'phys', world.hero.sourcePenetration);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_7_8a_impact_nature_burst' });
     return draft;
   }
@@ -260,7 +261,7 @@ function executeDirectionalKeystonePayoff(
     const allyElem: ElementV4 = leadAlly.attackElement ?? 'phys';
     const raw = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, allyElem, kScale, 0.85) +
       Math.round(leadAlly.attackScalar * (world.hero.unitDamageMult || 1) * 0.45);
-    target.life = Math.max(0, target.life - resolveSubEntityDamageAgainstEnemyV4(world, target, raw, allyElem, leadAlly.sourcePenetration ?? world.hero.sourcePenetration, leadAlly.category !== 'Mercenary'));
+    settleOffenseV48(world, target, resolveSubEntityDamageAgainstEnemyV4(world, target, raw, allyElem, leadAlly.sourcePenetration ?? world.hero.sourcePenetration, leadAlly.category !== 'Mercenary'), allyElem, { kind: leadAlly.category === 'Mercenary' ? 'merc' : 'summon', sourceId: leadAlly.uid });
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: leadAlly.uid, detail: detailTag });
     return draft;
   }
@@ -269,7 +270,7 @@ function executeDirectionalKeystonePayoff(
   if (casterHandled) return casterHandled;
 
   const scaledPayoff = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.92);
-  applySecondaryDamageV4(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration);
+  applyOffenseDamageV48(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration);
   if (cfg.template === 'ActualPaid' || cfg.template === 'Upkeep') {
     world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round((16 + world.build.level * 0.6) * kScale));
   }
