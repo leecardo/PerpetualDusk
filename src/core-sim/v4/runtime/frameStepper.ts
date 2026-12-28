@@ -74,7 +74,7 @@ import { computeTriggerCarrierBaseSumV48 } from './triggerEffectsV48.js';
 import { spawnProjectileBatchV4, stepProjectilesOneFrameV4 } from './projectiles.js';
 import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
 import { captureEnemyOpeningLifeV48, settleFrameAllyContribV48 } from './triggerContributionWindowV48.js';
-import { exportTriggerTelemetryV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
+import { exportTriggerTelemetryV4, releaseCompletedTriggerRootsV48, type TriggerEventCandidateV4 } from './triggerEngine.js';
 import { spawnBattlefieldCorpseV4 } from './unitsAndCorpses.js';
 
 export * from './battleWorld.js';
@@ -403,12 +403,7 @@ export function stepFrameV4(
   world.hero.life = Math.max(0, Math.min(world.hero.maxLife, world.hero.life));
   world.hero.mana = Math.max(0, Math.min(usableMaxMana, world.hero.mana));
   if (world.resourceLedger.length > 64) world.resourceLedger = world.resourceLedger.slice(-64);
-  // Only unfinished actions and projectiles can reuse a root on a later frame.
-  const counts = world.triggerBook.rootExecCount;
-  for (const key in counts) {
-    const root = key.slice(key.indexOf('::') + 2);
-    if (world.activeAction?.rootId !== root && !world.projectiles.some(p => p.rootId === root)) delete counts[key];
-  }
+  releaseCompletedTriggerRootsV48(world);
 
   const ratio = world.totalManaDemanded > 0 ? world.totalManaSupplied / world.totalManaDemanded : 1.0;
   return {

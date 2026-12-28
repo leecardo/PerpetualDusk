@@ -189,6 +189,15 @@ export interface ExecutedTriggerFireV4 {
   readonly ledgerRecord: ResourceDeltaRecordV4 | null;
 }
 
+export function releaseCompletedTriggerRootsV48(world: import('./battleWorld.js').SimBattleWorldV4): void {
+  // Only unfinished actions and projectiles can reuse a root on a later frame.
+  const counts = world.triggerBook.rootExecCount;
+  for (const key in counts) {
+    const root = key.slice(key.indexOf('::') + 2);
+    if (world.activeAction?.rootId !== root && !world.projectiles.some(p => p.rootId === root)) delete counts[key];
+  }
+}
+
 export function orderedTriggersV48(triggers: readonly RegisteredTriggerV4[]): readonly RegisteredTriggerV4[] {
   return triggers.length < 2 ? triggers : [...triggers].sort((a, b) =>
     (a.sourceSlotOrder - b.sourceSlotOrder) || compareCodePoint(a.triggerId, b.triggerId),
