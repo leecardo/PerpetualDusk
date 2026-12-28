@@ -60,6 +60,7 @@ import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { V4_ELEMENTS } from '../contracts/elements.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../runtime/frameCombatResolution.js';
 import { settleEnemyDeathV4 } from '../runtime/frameStepper.js';
+import { recordWindowAllyDamageV48 } from '../runtime/triggerContributionWindowV48.js';
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
@@ -255,12 +256,13 @@ export function applyHeroHitSustainV4(
   heroDmgSum: number,
   sl?: any,
   baseKind?: string,
-): void {
-  if (heroDmgSum <= 0) return;
+): number {
+  if (heroDmgSum <= 0) return 0;
   const isSpell = baseKind === 'S';
   const atkLeech = isSpell ? 0 : Math.max(0, Number(heroSt.life_leech_pct || 0) + (brFeel?.leechBonusPct ?? 0));
   const lifeLeech = atkLeech + Math.max(0, Number(heroSt.spell_vamp_pct || 0));
   const loh = isSpell ? 0 : Math.max(0, Number(heroSt.v41_life_on_hit || 0));
+  let actualHealed = 0;
   if (lifeLeech > 0 || loh > 0) {
     const heal = calcHeroEffectiveLeechHealV42({
       damageDealt: heroDmgSum,
@@ -271,17 +273,21 @@ export function applyHeroHitSustainV4(
       tormentTier: sl?.hellTormentTier ?? 0,
       healEfficiencyMult: c.heroStatusModifiersV42?.healEfficiencyMult ?? 1,
     });
+    const beforeHp = c.hero.hp;
     c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + heal);
+    actualHealed = Math.max(0, c.hero.hp - beforeHp);
   }
   const manaLeech = isSpell ? 0 : Math.max(0, Number(heroSt.mana_leech_pct || 0));
   if (manaLeech > 0) {
     c.hero.mana = Math.min(c.hero.maxMana, c.hero.mana + heroDmgSum * (manaLeech / 100) * 0.22);
     c.hero.mp = c.hero.mana;
   }
+  return actualHealed;
 }
 
-function projectHeroHits(c: any, sl: any, heroSt: any, brFeel: any, world: ReturnType<V4LiveRuntimeSession['getLiveWorld']>, effects?: IndependentEffectsV4): number {
+function projectHeroHits(c: any, sl: any, heroSt: any, brFeel: any, world: ReturnType<V4LiveRuntimeSession['getLiveWorld']>, effects?: IndependentEffectsV4): { total: number; hostLeechHeal: number } {
   let total = 0;
+  let hostLeechHeal = 0;
   for (const enemy of world.enemies) {
     const host = c.enemies.find((e: { id: string }) => e.id === enemy.id);
     if (!host) continue;
@@ -291,13 +297,13 @@ function projectHeroHits(c: any, sl: any, heroSt: any, brFeel: any, world: Retur
   }
   for (const hit of effects?.hits ?? []) {
     if (c.hero.hp > 0 && hit.source === 'action' && hit.damage > 0 && !hit.kernelSustainApplied) {
-      applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage, sl, hit.baseKind);
+      hostLeechHeal += applyHeroHitSustainV4(c, heroSt, brFeel, 1, hit.damage, sl, hit.baseKind);
     }
   }
-  return total;
+  return { total, hostLeechHeal };
 }
 
-function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], independentDamage: number, cast: ReturnType<typeof stepCommittedActionV4>): void {
+function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, mercSt: any, alive: any[], independentDamage: number, cast: ReturnType<typeof stepCommittedActionV4>): { targetId: string; damage: number } | null {
   const { decision, targetId, cap, doctrine, brFeel } = cast;
   const manaRegenMult = c.heroStatusModifiersV42?.manaRegenMult ?? 1;
   const manaPerTick = Math.max(0.35, Number(heroSt.v41_mana_regen_per_sec || c.hero.maxMana * 0.3) / 25) * manaRegenMult;
@@ -311,6 +317,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   }
 
   let mercDmgSum = 0;
+  let mercHitTargetId = '';
   const primary = c.enemies.find((e: any) => e.id === targetId);
   if (decision && primary) {
     const { skKey } = decision;
@@ -362,12 +369,14 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
         enemy.life -= mercDmgSum;
         target.hp = enemy.life;
         target._hitFlashFrames = 3;
+        mercHitTargetId = enemy.id;
       }
     }
   }
   syncEnemyDamageAffixesAndDeathsV46(c, sl, cast.world);
   stepMercRevivalV4(c);
   updateLiveDpsWindowV4(c, independentDamage, mercDmgSum);
+  return mercDmgSum > 0 && mercHitTargetId ? { targetId: mercHitTargetId, damage: mercDmgSum } : null;
 }
 
 function projectClassResources(c: any, chronicle: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
@@ -457,10 +466,15 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   }
   projectClassResources(c, chronicle, w);
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
-  const independentDamage = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
+  const { total: independentDamage, hostLeechHeal } = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
-  stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
+  const hpPreHost = alive.reduce((s: number, e: any) => s + Math.max(0, e.hp || 0), 0);
+  const hostMercHit = stepHeroAndMercOffense(c, chronicle, sl, heroSt, mercSt, alive, independentDamage, cast);
+  const extraHostDmg = Math.max(0, hpPreHost - alive.reduce((s: number, e: any) => s + Math.max(0, e.hp || 0), 0));
+  if (extraHostDmg > 0) recordWindowAllyDamageV48(w.triggerContribWindowV48, w.frame, extraHostDmg);
+  const hpBeforeDef = c.hero.hp;
   const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, c.enemies.filter((e: any) => e && e.hp > 0), w);
+  const hostEffectiveHeal = hostLeechHeal + Math.max(0, c.hero.hp - hpBeforeDef);
   syncEnemyDamageAffixesAndDeathsV46(c, sl, w);
   Stage7Runtime.heroAmplifyTicks = c.heroAmplifyTicks ?? 0;
   Stage7Runtime.arcaneWardTicks = c.arcaneWardTicks ?? 0;
@@ -469,10 +483,11 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);
-  if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(cast.stepped); return; }
+  const notifyPayload = { ...cast.stepped, hostMercHit, hostEffectiveHeal };
+  if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(notifyPayload); return; }
   if (stopped) return;
 
-  StageBridge.notifyTick(cast.stepped);
+  StageBridge.notifyTick(notifyPayload);
   if (!c.enemies.some((e: any) => e.hp > 0) && !hasPendingWaveDeathEventsV46(c) && c.hero.hp > 0) {
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
     getUiHooks().renderBattleDynamic();

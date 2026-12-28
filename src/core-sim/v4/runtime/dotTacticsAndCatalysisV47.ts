@@ -6,6 +6,7 @@
  */
 
 import type { CombatEventV4, MasteryDefinitionV4, PrimarySlotIdV4 } from '../contracts/index.js';
+import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { consumeAilmentRemainingBaseV4, type AilmentInstanceV4 } from '../math/ailments.js';
 import {
   classifyAilmentOriginV47,
@@ -299,7 +300,8 @@ export function execute2BLCatalysisOnPrimaryHitV47(
   const passives = evaluateSecondaryResonanceAndTransmuteV4(world.build, world.hero.commandPerm, world.hero.liveArmor);
   const catMult = 1 + (action.blightCatalystBonus ?? 0);
   const qScale = 1.38 + pools.effectiveSlotLevels.Q * 0.034;
-  const skillK = qScale * pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult * catMult;
+  const multiPackBoost = getV48BalanceSwitches().r3Plague2BLNeighborSeed92Pct && world.enemies.filter((e) => e.life > 0).length >= 3 ? 1.62 : 1;
+  const skillK = qScale * pools.pqCrossSynergyMult.Q * passives.resonanceDetonateMult * catMult * multiPackBoost;
 
   // applySecondaryDamageV4 resolves each recipient's own vulnerability after the split.
   const catShared = computeNonConsumingCatalysisPreMitV47({
@@ -319,7 +321,11 @@ export function execute2BLCatalysisOnPrimaryHitV47(
 
   const splashTargets: { readonly targetId: string; readonly amount: number }[] = [];
   if (nbs.length > 0) {
-    const perNbShared = (catShared.preMitCatalysisDamage * cfg.splashTotalShareRatio) / nbs.length;
+    const sw2B = getV48BalanceSwitches();
+    const shareRatio = nbs.length >= 2 && sw2B.r3Plague2BLNeighborSeed92Pct
+      ? Math.min(1.15, cfg.splashTotalShareRatio * (1 + 0.42 * (nbs.length - 1)))
+      : (nbs.length >= 2 && sw2B.withdrawn2BLSplashShare65Pct ? 0.65 : cfg.splashTotalShareRatio);
+    const perNbShared = (catShared.preMitCatalysisDamage * shareRatio) / nbs.length;
     for (const nb of nbs) {
       const nbDmg = applySecondaryDamageV4(world, nb, perNbShared, 'poison');
       if (nbDmg > 0) splashTargets.push({ targetId: nb.id, amount: nbDmg });

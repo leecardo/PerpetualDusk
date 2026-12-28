@@ -12,8 +12,11 @@ import {
   BuildSynergyCore,
   ChronicleRuntime,
   evaluateLoadoutCapWarningsV43,
+  resolveTriggerInstanceDisplayTitleZhV48,
+  snapshotSessionTriggerSourceLabelsV48,
   type V41LiveSession,
 } from '../../core-sim';
+import { syncV48TriggerContributionPanelsDom } from './v48TriggerInspectAndContribUi';
 import type { PrimarySlotIdV4 } from '../../core-sim/v4';
 import { switchMainTab } from './eventRouter';
 import { showToast } from './hudAndViewsController';
@@ -123,19 +126,36 @@ export function renderV4BuildTelemetryDom(): void {
       .join('');
   }
 
+  syncV48TriggerContributionPanelsDom();
   const trigBox = document.getElementById('v4TriggerCountersGrid');
   if (trigBox) {
-    trigBox.innerHTML =
-      model.triggerLossRows.length === 0
-        ? '<div class="text-stone-400">当前尚未挂载装备触发型法术或新星特效</div>'
-        : model.triggerLossRows
-            .map(
-              (t) => `<div class="flex flex-wrap items-center justify-between gap-1 border-b border-[#27211A] pb-0.5">
-                <span class="text-amber-200">${t.triggerId}</span>
-                <span>释放 ${t.firedCount} 次 · 冷却拦截 ${t.missedCooldownCount} · 缺蓝拦截 ${t.missedManaCount} · 无目标 ${t.missedTargetCount}</span>
-              </div>`,
-            )
-            .join('');
+    const gearRows = model.triggerLossRows.filter((t) => t.triggerId.startsWith('hero:'));
+    let nextTrigHtml = '<div class="text-stone-400">当前尚未挂载装备触发特效</div>';
+    if (gearRows.length > 0) {
+      const world = session.getLiveWorld();
+      const v41Now = getGlobalV41Session();
+      if (v41Now) snapshotSessionTriggerSourceLabelsV48(world, v41Now.getSession());
+      const activeSet = new Set(world.triggers.map((x) => x.triggerId));
+      nextTrigHtml = gearRows
+        .map((t) => {
+          const effId = t.triggerId.split(':').at(-1) || 'generic_proc';
+          const lbl = resolveTriggerInstanceDisplayTitleZhV48({
+            triggerId: t.triggerId,
+            effectId: effId,
+            currentlyEquipped: activeSet.has(t.triggerId),
+            labelSnapshot: world.triggerContribWindowV48.labelSnapshotsByTriggerId[t.triggerId],
+          });
+          return `<div class="flex flex-wrap items-center justify-between gap-1 border-b border-[#27211A] pb-0.5">
+                <span class="text-amber-200">${lbl}</span>
+                <span>累计释放 ${t.firedCount} 次 · 冷却拦截 ${t.missedCooldownCount} · 魔力不足 ${t.missedManaCount} · 无效目标 ${t.missedTargetCount}</span>
+              </div>`;
+        })
+        .join('');
+    }
+    if ((trigBox as any).__v48LastTrigHtml !== nextTrigHtml) {
+      (trigBox as any).__v48LastTrigHtml = nextTrigHtml;
+      trigBox.innerHTML = nextTrigHtml;
+    }
   }
 
   const margBox = document.getElementById('v4PlusOneMarginalTable');

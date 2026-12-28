@@ -39,6 +39,7 @@ export interface PersistentObjectInstanceV4 {
   readonly maxGroupInstances: number;
   readonly element: ElementV4;
   readonly basePulseScalar: number;
+  carrierBaseSumSnapshotV48?: number;
   sourcePenetration?: Vec6;
   bonusDetonatePenetrationPct?: number;
   readonly radius: number;

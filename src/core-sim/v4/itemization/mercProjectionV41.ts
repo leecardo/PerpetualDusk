@@ -152,7 +152,7 @@ export function projectMercenaryStatsV41(params: {
       maxRes = addV6(maxRes, p.maxResBonus);
       physVuln += p.physVuln ?? 0;
       onBlockHealFlat += p.onBlockHealFlat ?? 0;
-      if (p.allyAuraAuthorized || p.allyDefenseAuraAuthorized) allyAuraCount += 1;
+      if (p.allyAuraAuthorized === true || p.allyDefenseAuraAuthorized === true) allyAuraCount += 1;
     }
     armor += Math.round(base.baseArmor * (base.actionBaseKind === 'B' ? 1 + localEd : 1));
     if (slot === 'mercOffHand' && base.actionBaseKind === 'B') {

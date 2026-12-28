@@ -305,8 +305,16 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
 }): FixedPointWearResultV41<TSlot> {
   const presentSlots = params.canonicalSlotOrder.filter((s) => Boolean(params.equippedBySlot[s]));
   const metaMap = new Map<TSlot, ReturnType<typeof computeItemEffectiveReqsAndPermV41>>();
+  const disabledReasons = new Map<TSlot, string>();
   for (const s of presentSlots) {
-    metaMap.set(s, computeItemEffectiveReqsAndPermV41(params.equippedBySlot[s]!, params.catalog));
+    const item = params.equippedBySlot[s]!;
+    const base = params.catalog.getBaseById(item.baseId);
+    const forced = params.forceDisabledReasons?.[s];
+    if (forced) disabledReasons.set(s, forced);
+    else if (base && !base.allowedHeroSlots.some(slot => slot === s) && !base.allowedMercSlots?.some(slot => slot === s)) {
+      disabledReasons.set(s, `${base.label} 不可穿戴于槽位 ${s}`);
+    }
+    metaMap.set(s, computeItemEffectiveReqsAndPermV41(item, params.catalog));
   }
 
   const activeSet = new Set<TSlot>();
@@ -318,7 +326,7 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
     rounds += 1;
     const newlyActivated: TSlot[] = [];
     for (const s of presentSlots) {
-      if (activeSet.has(s) || params.forceDisabledReasons?.[s]) continue;
+      if (activeSet.has(s) || disabledReasons.has(s)) continue;
       const m = metaMap.get(s)!;
       const meetsLvl = params.level >= m.effectiveReqLevel;
       const meetsStats =
@@ -343,7 +351,7 @@ export function solveWearLeastFixedPointV41<TSlot extends string>(params: {
     const item = params.equippedBySlot[s]!;
     const m = metaMap.get(s)!;
     const isAct = activeSet.has(s);
-    const forcedReason = params.forceDisabledReasons?.[s];
+    const forcedReason = disabledReasons.get(s);
     bySlot[s] = {
       slot: s,
       itemUid: item.itemUid,

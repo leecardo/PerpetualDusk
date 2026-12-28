@@ -17,7 +17,9 @@ import {
   type RelicSatchelV41,
   type Vec6,
 } from '../contracts/index.js';
+import { isV48GearEffectsEnabled } from '../foundation/v48BalanceSwitches.js';
 import { readCombatEffectsV41, type CombatEffectsV41 } from './combatEffectsV41.js';
+import { V48_SCOPE_B_IDS } from './v48CatalogManifestAndLegacy.js';
 import { absorbV46PayloadIntoAccum, createEmptyV46Accum, finalizeV46LoadoutStats, type CompiledV46LoadoutStats, type MutableV46Accum } from './loadoutV46StatsHelper.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
 import { deriveAttributesAndPoolsV4, deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
@@ -197,12 +199,17 @@ function absorbOnePayload(
   acc.sourcePen = addVec6V43(acc.sourcePen, p.sourcePenetration);
   if (p.sunderElement) acc.sunderSet.add(p.sunderElement);
   if (p.grantedSelfBurn) acc.selfBurn = true;
-  if (p.grantedTrigger && triggerKeyPrefix) {
+  const skipV48ScopeB = !isV48GearEffectsEnabled() && Boolean(triggerKeyPrefix && [...V48_SCOPE_B_IDS].some((id) => triggerKeyPrefix.includes(id)));
+  if (p.grantedTrigger && triggerKeyPrefix && !skipV48ScopeB) {
     const gt = p.grantedTrigger;
     acc.triggers.push({
-      triggerId: `${triggerKeyPrefix}:${gt.effectId}`, ownerId: 'hero', sourceSlotOrder: slotOrder,
-      hook: gt.hook, allowedBases: gt.allowedBases, maxDepth: 1,
-      personalIcdFrames: gt.personalIcdFrames, independentManaCost: gt.independentManaCost,
+      triggerId: `${triggerKeyPrefix}:${gt.effectId}`, effectId: gt.effectId,
+      ownerId: 'hero', sourceSlotOrder: slotOrder,
+      hook: gt.hook, ...(gt.hooks ? { hooks: gt.hooks } : {}),
+      allowedBases: gt.allowedBases, maxDepth: 1,
+      personalIcdFrames: gt.personalIcdFrames,
+      ...(gt.groupIcdId ? { groupIcdId: gt.groupIcdId, groupIcdFrames: gt.groupIcdFrames ?? gt.personalIcdFrames } : {}),
+      independentManaCost: gt.independentManaCost,
       baseChance: gt.baseChance, damageScalar: gt.damageScalar, element: gt.element,
     });
   }
@@ -241,17 +248,21 @@ function collectActiveGlobalAccum(params: {
     if (activePieceSet.size >= 3) absorbOnePayload(acc, `setBonus:${setId}:3pc`, setDef.threePieceBonus, 25, `hero:set3:${setId}`);
   }
   for (const r of params.relicSatchel.equippedRelics) {
-    if (params.build.level >= r.reqLevel) absorbOnePayload(acc, `satchel:${r.relicUid}`, r.payload, 20);
+    if (params.build.level >= r.reqLevel) {
+      absorbOnePayload(acc, `satchel:${r.relicUid}`, r.payload, 20, `hero:satchel:${r.relicUid}`);
+    }
   }
   for (const mSlot of params.mercActiveSlots) {
     const mItem = params.mercEquippedBySlot?.[mSlot];
     if (!mItem) continue;
     for (const entry of collectItemPayloadsV43(mItem, params.catalog)) {
-      if (entry.payload.allyAuraAuthorized) absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30);
-      else if (entry.payload.allyDefenseAuraAuthorized) {
+      if (entry.payload.allyAuraAuthorized === true) {
+        absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30, `hero:mercAura:${mSlot}:${entry.sourceTag}`);
+      } else if (entry.payload.allyDefenseAuraAuthorized === true) {
         absorbOnePayload(acc, `mercDefAura:${mSlot}:${entry.sourceTag}`, {
           flatArmor: entry.payload.flatArmor, resistances: entry.payload.resistances,
           maxResBonus: entry.payload.maxResBonus, physDrPct: entry.payload.physDrPct,
+          dotMitigationPct: entry.payload.dotMitigationPct, lifeRegenPerSec: entry.payload.lifeRegenPerSec,
           allyDefenseAuraAuthorized: true,
         }, 30);
       }

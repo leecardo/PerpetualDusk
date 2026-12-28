@@ -501,6 +501,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               </span>
             </div>
             <div id="heroBattleCard" className="p-2.5 bg-[#1C1713] border border-[#403427] space-y-2 text-xs"></div>
+            <div id="v48BattleTriggerContribHost"></div>
             <div id="mercBattleCard" className="p-2.5 bg-[#1C1713] border border-[#403427] space-y-2 text-xs"></div>
           </div>
 

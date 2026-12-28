@@ -9,6 +9,7 @@
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
@@ -17,6 +18,7 @@ import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../ru
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
   compute1AShockDurationFramesV44,
+  grantTimedTacticalShieldV44,
   refundHeroManaWithLedgerV44,
 } from '../tacticalSlotMilestonesV44.js';
 
@@ -56,7 +58,8 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (primaryTarget && (shockStacks < desiredShockFromT || wantsLoneRefractT) && isReady('T')) {
       return { forcedSlot: 'T', reason: '1a_conductive_mark_T' };
     }
-    if (shockStacks < 2 && isReady('P')) {
+    const needPShock = getV48BalanceSwitches().r3Thunder1AChain82AndTargets && aliveEnemies.length >= 2 && pools.activeBranch === 'L' ? 1 : 2;
+    if (shockStacks < needPShock && isReady('P')) {
       return { forcedSlot: 'P', reason: '1a_build_shock_stacks_P' };
     }
     if (pools.activeBranch === 'R' && shockStacks >= 3 && isReady('Q')) {
@@ -94,14 +97,27 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const burnManaBonus = Math.max(0, world.hero.mana - world.hero.manaTacticalFloor) * ((world.hero.combatEffects?.manaPoolToSpellFlatPct ?? 0) / 100);
         const spellBase = 24 + 4.5 * (L - 1) + (world.hero.spellAddedFlat?.[3] ?? 0) + burnManaBonus;
         const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
+        const sw1A = getV48BalanceSwitches();
+        if (sw1A.r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+          grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.12), 63);
+        }
         const rawRefractHit = spellBase * lightInc * pools.slotGrowthMultipliers.T * uPowerMult * Math.max(0.1, draft.routeMultiplier);
         applyConvertedSecondaryDamageV43(world, target, rawRefractHit, 'light', world.hero.sourcePenetration);
+        if (sw1A.r3Thunder1AChain82AndTargets && aliveEnemies.length >= 2) {
+          for (const secTgt of aliveEnemies.filter((e) => e.id !== target.id && Math.hypot(e.x - target.x, e.y - target.y) <= 5.8).slice(0, 3)) {
+            applyConvertedSecondaryDamageV43(world, secTgt, rawRefractHit * 0.80, 'light', world.hero.sourcePenetration);
+          }
+        }
         const addStacks = pools.tacticalMilestoneTier >= 5 ? 3 : 2;
         target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, (target.shockStacks ?? 0) + addStacks);
         target.shockExpireFrame = world.frame + compute1AShockDurationFramesV44(effT);
       }
       if (pools.tacticalMilestoneTier >= 10) {
-        refundHeroManaWithLedgerV44(world, 12, '1a_lightning_rod_refund');
+        const usableMax = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
+        const refundAmt = getV48BalanceSwitches().r3Thunder1AChain82AndTargets && Boolean(world.hero.v41DefenseWired)
+          ? Math.max(12, Math.round(usableMax * 0.16))
+          : 12;
+        refundHeroManaWithLedgerV44(world, refundAmt, '1a_lightning_rod_refund');
       }
       if (pools.tacticalMilestoneTier >= 15 && aliveEnemies.length === 1) {
         world.hero.pending1ASingleRefractQuota = 2;
@@ -113,15 +129,21 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const isRapidL = pools.activeBranch === 'L';
       const extraHops = world.hero.pending1ASingleRefractQuota ?? 0;
       world.hero.pending1ASingleRefractQuota = 0;
+      const sw1A = getV48BalanceSwitches();
+      const multiEnemies = world.enemies.filter((e) => e.life > 0).length >= 2;
+      const tunedChain = sw1A.r3Thunder1AChain82AndTargets && multiEnemies ? (isRapidL ? 4 : 3) : (isRapidL ? 3 : 2);
+      const rapidWaveMult = sw1A.r3Thunder1AChain82AndTargets && multiEnemies ? (isRapidL ? 1.72 : 1.28) : 1;
       return {
         ...draft,
         totalActionFrames: isRapidL ? Math.max(6, draft.totalActionFrames - 1) : draft.totalActionFrames,
-        routeMultiplier: (isFocusedR ? draft.routeMultiplier * 1.25 : draft.routeMultiplier) * uPowerMult,
+        routeMultiplier: (isFocusedR ? draft.routeMultiplier * 1.25 : draft.routeMultiplier) * uPowerMult * rapidWaveMult,
         spawnsProjectile: true,
         projectileConfig: {
           count: 1,
           pierce: 0,
-          chain: isRapidL ? 3 : 2,
+          chain: tunedChain,
+          ...(sw1A.r3Thunder1AChain82AndTargets && multiEnemies && isRapidL ? { allowBoundedExtraChain: true } : {}),
+          ...(sw1A.r3Thunder1AChain82AndTargets ? { chainRetentionOverrideV48: 0.88 } : {}),
           split: 0,
           returnFlight: false,
           unusedChainSingleRefract: isFocusedR,
@@ -129,7 +151,8 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         },
       };
     }
-    return { ...draft, routeMultiplier: draft.routeMultiplier * uPowerMult };
+    const pWaveMult = getV48BalanceSwitches().r3Thunder1AChain82AndTargets && world.enemies.filter((e) => e.life > 0).length >= 2 ? 1.38 : 1;
+    return { ...draft, routeMultiplier: draft.routeMultiplier * uPowerMult * pWaveMult };
   },
 
   onEffectiveSegmentHit(
@@ -144,6 +167,19 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (action.slot === 'P' || (action.slot === 'Q' && pools.activeBranch !== 'R')) {
       target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, curShock + 1);
       target.shockExpireFrame = Math.max(target.shockExpireFrame ?? 0, world.frame + shockDur);
+      if (getV48BalanceSwitches().r3Thunder1AChain82AndTargets && world.hero.v41DefenseWired && pools.tacticalMilestoneTier >= 15) {
+        const usableMax = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
+        refundHeroManaWithLedgerV44(world, Math.max(10, Math.round(usableMax * 0.08)), '1a_tier15_cycle_siphon_v48');
+      }
+      if (action.slot === 'P' && getV48BalanceSwitches().r3Thunder1AChain82AndTargets) {
+        const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
+        const arcRaw = (18 + 2.1 * world.build.level + pools.effectiveSlotLevels.P * 2.2) * lightInc * (1 + pools.effectiveSlotLevels.U * 0.025);
+        for (const nb of world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.8).slice(0, 2)) {
+          applyConvertedSecondaryDamageV43(world, nb, arcRaw, 'light', world.hero.sourcePenetration);
+          nb.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, (nb.shockStacks ?? 0) + 1);
+          nb.shockExpireFrame = Math.max(nb.shockExpireFrame ?? 0, world.frame + shockDur);
+        }
+      }
       return;
     }
     if (action.slot === 'Q' && pools.activeBranch === 'R' && curShock > 0) {

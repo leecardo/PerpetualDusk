@@ -11,7 +11,7 @@
  *     - `exp4_inh_bloodline`, `exp5_inh_vow`, `exp6_inh_evade` fixed IDs.
  *     - `1a_inh_enchant` & `1b_inh_enchant` bypass `weaponMainLocalFlat ??` short-circuit on 1H & 2H `W` weapons
  *       and stay idempotent across repeated `refreshInheritanceGearBonusesV4` calls.
- *     - `6A` sentry/mine persistent pulses fire `exp6_inh_upkeep` while skipping `hero:*` equipment triggers.
+ *     - `6A` whitelisted sentry pulses fire `exp6_inh_upkeep` + `hero:*` `on_effective_hit` (0.35 eff, >=15F ICD), while non-whitelisted mines/orbits & `on_crit` have 0 `hero:*` opportunities (V4.8 §5.2/§9.2/T14).
  *     - All 7 `grantsSecondResource` inheritances recover secondary resource (and empower `Q` on non-resource hosts).
  *     - `6b/7a/7b` `T`-slot replacements register zero duplicate `inh_*` triggers and scale for wand casters.
  *     - All 77 inheritances (53 secondary + 24 expertise) produce observable combat/state gains & scale with `0.65 * %inc`.
@@ -115,19 +115,40 @@ function verifyM08ExpertiseIdsAndWeaponEnchantAnd6APulse(api) {
   assert.ok(run2HWeaponHit('1a_inh_enchant') > base2HDmg + 150, '1a_inh_enchant must boost W damage even when weaponMainLocalFlat array is present');
   assert.ok(run2HWeaponHit('1b_inh_enchant') > base2HDmg + 150, '1b_inh_enchant must boost 2H mainHand W damage without offHand weapon');
 
-  // 3) 6A sentry pulses fire exp6_inh_upkeep while NEVER firing hero:* equipment triggers
+  // 3) V4.8 §5.2 / §9.2 / T14: Whitelisted 6A-L sentry pulses fire exp6_inh_upkeep + bounded hero:* on_effective_hit (0.35 eff, >=15F ICD), while non-whitelisted 6A-R mine & on_crit yield 0 hero:* opportunities
   const w6A = mkExpWorld('c6_assassin', '6A', 'exp6_inh_upkeep');
-  w6A.triggers.push({
-    triggerId: 'hero:gear_test_proc', ownerId: 'hero', sourceSlotOrder: 1, hook: 'on_effective_hit',
-    allowedBases: ['W', 'S', 'B', 'K', 'C'], maxDepth: 1, personalIcdFrames: 5, independentManaCost: 0,
-    baseChance: 1.0, damageScalar: 50, element: 'light',
-  });
+  w6A.triggers.push(
+    {
+      triggerId: 'hero:gear_test_proc', ownerId: 'hero', sourceSlotOrder: 1, hook: 'on_effective_hit',
+      allowedBases: ['W', 'S', 'B', 'K', 'C'], maxDepth: 1, personalIcdFrames: 5, independentManaCost: 0,
+      baseChance: 1.0, damageScalar: 50, element: 'light',
+    },
+    {
+      triggerId: 'hero:gear_crit_proc', ownerId: 'hero', sourceSlotOrder: 2, hook: 'on_crit',
+      allowedBases: ['W', 'S', 'B', 'K', 'C'], maxDepth: 1, personalIcdFrames: 5, independentManaCost: 0,
+      baseChance: 1.0, damageScalar: 50, element: 'cold',
+    },
+  );
   for (let f = 0; f < 140; f++) api.stepFrameV4(w6A, { emitStageProjection: false, choose: (r) => (r('P') ? { slot: 'P', multiplier: 1 } : null) });
   const telemetry = api.exportTriggerTelemetryV4(w6A.triggerBook);
   const inhCnt = telemetry.find((t) => t.sourceId === 'inh_exp6_inh_upkeep');
   const gearCnt = telemetry.find((t) => t.sourceId === 'hero:gear_test_proc');
+  const critCnt = telemetry.find((t) => t.sourceId === 'hero:gear_crit_proc');
   assert.ok((inhCnt?.actualExecuted ?? 0) >= 1, '6A sentry pulses must trigger inh_exp6_inh_upkeep');
-  assert.equal(gearCnt, undefined, 'Persistent pulses must NOT trigger hero:* equipment procs');
+  assert.ok((gearCnt?.actualExecuted ?? 0) >= 1 && (gearCnt?.actualExecuted ?? 0) <= 10, 'Whitelisted 6A sentry pulses must trigger hero:* with >=15F ICD bound');
+  assert.equal(critCnt, undefined, 'Persistent pulses must NOT open on_crit opportunities for hero:*');
+
+  const w6AMine = mkExpWorld('c6_assassin', '6A', 'exp6_inh_upkeep');
+  w6AMine.build = { ...w6AMine.build, branchChoice: 'R' };
+  w6AMine.triggers.push({
+    triggerId: 'hero:gear_mine_block', ownerId: 'hero', sourceSlotOrder: 1, hook: 'on_effective_hit',
+    allowedBases: ['W', 'S', 'B', 'K', 'C'], maxDepth: 1, personalIcdFrames: 5, independentManaCost: 0,
+    baseChance: 1.0, damageScalar: 50, element: 'fire',
+  });
+  for (let f = 0; f < 80; f++) api.stepFrameV4(w6AMine, { emitStageProjection: false, choose: (r) => (r('P') ? { slot: 'P', multiplier: 1 } : null) });
+  const mineTelem = api.exportTriggerTelemetryV4(w6AMine.triggerBook);
+  assert.ok((mineTelem.find((t) => t.sourceId === 'inh_exp6_inh_upkeep')?.actualExecuted ?? 0) >= 1, '6A-R mine pulses still trigger inh_exp6_inh_upkeep');
+  assert.equal(mineTelem.find((t) => t.sourceId === 'hero:gear_mine_block'), undefined, 'Non-whitelisted 6A-R mine pulses must have 0 hero:* theoreticalOpportunities');
 }
 
 function verifyM08SecondResourcesTSlotAndAll77Inheritances(api) {

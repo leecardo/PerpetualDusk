@@ -102,12 +102,13 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c1_frostfire_mantle', '霜烬交织秘铠', 'c1_elementalist', ['1B'], ['S', 'armor'],
     'v41_base_26_body_armor_exc', 'nightmare', '噩梦第4章灰烬议会与世界掉落', 1,
     ['v41_aff_loop_mana_shield', 'v41_aff_core_max_life', 'v41_aff_max_fire_res'],
-    '火冰抗上限同步抬升并赋能破盾寒霜反震',
+    '火冰抗上限同步抬升，破盾或格挡释放寒霜反震并刷新寒冰护盾',
     {
       maxResBonus: [0, 3, 3, 0, 0, 0] as const,
       grantedTrigger: {
-        effectId: 'uniq_c1_shield_frost', hook: 'on_shield_broken', allowedBases: ['S', 'W'],
-        personalIcdFrames: 50, independentManaCost: 0, baseChance: 1.0, damageScalar: 120, element: 'cold',
+        effectId: 'uniq_c1_shield_frost', hook: 'on_shield_broken', hooks: ['on_shield_broken', 'on_block'],
+        allowedBases: ['S', 'W', 'B'], personalIcdFrames: 125, groupIcdId: 'grp_shield_frost', groupIcdFrames: 125,
+        independentManaCost: 0, baseChance: 1.0, damageScalar: 120, element: 'cold',
       },
     },
     [14, 24], '需维持护盾破灭循环方可兑现反震伤害',
@@ -116,8 +117,14 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c1_surge_gloves', '感电脉搏护手', 'c1_elementalist', ['1A'], ['S', 'W'],
     'v41_base_27_gloves_norm', 'normal', '普通第4章秘法工坊首领与世界掉落', 1,
     ['v41_aff_loop_global_fcr', 'v41_aff_conv_s2_phys_light', 'v41_aff_core_res_light'],
-    '阶段2物理转电与命中电弧协同',
-    { globalIncByElement: [0, 0, 0, 0.16, 0, 0] as const, ailmentMagnitudePct: 15 },
+    '阶段2物理转电与有效命中连锁电弧协同',
+    {
+      globalIncByElement: [0, 0, 0, 0.16, 0, 0] as const, ailmentMagnitudePct: 15,
+      grantedTrigger: {
+        effectId: 'proc_arc_bolt', hook: 'on_effective_hit', allowedBases: ['S', 'W'],
+        personalIcdFrames: 12, independentManaCost: 3, baseChance: 0.35, damageScalar: 90, element: 'light',
+      },
+    },
     [10, 18], '普通阶低护甲，终局需靠 W08 升阶补防',
   ),
   mkUniqueV41(
@@ -158,8 +165,15 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c2_plague_fang', '腐疫凋零骨匕', 'c2_necromancer', ['2B'], ['W', 'S'],
     'v41_base_05_dagger_exc', 'nightmare', '噩梦第3章沼泽祭坛首领与世界掉落', 1,
     ['v41_aff_conv_s2_phys_poison', 'v41_aff_pen_magic_poison', 'v41_aff_local_wep_ias'],
-    '大幅加快毒素异常跳伤频率并强化毒伤增幅',
-    { poisonFasterTickPct: 28, globalIncByElement: [0, 0, 0, 0, 0.26, 0] as const },
+    '大幅加快毒素跳伤并强化毒伤，瘟疫催化成功触发剧毒孢爆',
+    {
+      poisonFasterTickPct: 28, globalIncByElement: [0, 0, 0, 0, 0.26, 0] as const,
+      grantedTrigger: {
+        effectId: 'proc_catalysis_spore_bloom', hook: 'on_ailment_catalysis', allowedBases: ['W', 'S'],
+        personalIcdFrames: 30, groupIcdId: 'grp_catalysis_spore_bloom', groupIcdFrames: 30,
+        independentManaCost: 3, baseChance: 0.70, damageScalar: 135, element: 'poison',
+      },
+    },
     [16, 26], '匕首最高仅 2 孔，孔位扩展性低于 3 孔剑杖',
   ),
   mkUniqueV41(
@@ -190,8 +204,15 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c2_shroud_of_ash', '裹尸布冥铠', 'c2_necromancer', ['2A', '2B'], ['armor'],
     'v41_base_26_body_armor_exc', 'nightmare', '噩梦第5章冰封荒原首领与世界掉落', 1,
     ['v41_aff_loop_phys_dr', 'v41_aff_core_max_life', 'v41_aff_core_res_magic'],
-    '提升毒抗与魔抗最大上限',
-    { maxResBonus: [0, 0, 0, 0, 4, 4] as const, lifeRegenPerSec: 18 },
+    '提升毒抗与魔抗上限，英雄直击击败敌人触发噬魂盛宴震波与双回',
+    {
+      maxResBonus: [0, 0, 0, 0, 4, 4] as const, lifeRegenPerSec: 18,
+      grantedTrigger: {
+        effectId: 'proc_kill_soul_feast', hook: 'on_kill', allowedBases: ['W', 'S', 'B', 'K', 'C'],
+        personalIcdFrames: 25, groupIcdId: 'grp_kill_soul_feast', groupIcdFrames: 25,
+        independentManaCost: 0, baseChance: 0.50, damageScalar: 120, element: 'magic',
+      },
+    },
     [14, 22], '无施法速度加成，偏重生存稳定度',
   ),
   mkUniqueV41(
@@ -322,8 +343,15 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c4_ragnarok_blade', '血誓诸神巨剑', 'c4_bloodsworn', ['4A', '4C'], ['W'],
     'v41_base_06_greatsword_eli', 'hell', '地狱第4章深渊竞技场首领掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_crit', 'v41_aff_loop_parry'],
-    '双手剑招架反击强化并抬升全局物理增伤',
-    { weaponParryChance: 0.12, globalIncByElement: [0.26, 0, 0, 0, 0, 0] as const },
+    '双手剑招架成功触发裂刃反击流血并抬升全局物理增伤',
+    {
+      weaponParryChance: 0.12, globalIncByElement: [0.26, 0, 0, 0, 0, 0] as const,
+      grantedTrigger: {
+        effectId: 'proc_parry_riposte', hook: 'on_parry', allowedBases: ['W', 'C'],
+        personalIcdFrames: 15, groupIcdId: 'grp_parry_riposte', groupIcdFrames: 15,
+        independentManaCost: 0, baseChance: 0.60, damageScalar: 130, element: 'phys',
+      },
+    },
     [20, 30], '双手占地禁带副手盾牌',
   ),
   mkUniqueV41(
@@ -346,8 +374,15 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     'v41_uniq_c4_crimson_gauntlets', '沸血断筋战手', 'c4_bloodsworn', ['4A', '4B'], ['W', 'B'],
     'v41_base_27_gloves_norm', 'normal', '普通第2章角斗场首领与世界掉落', 1,
     ['v41_aff_soft_martial_triad', 'v41_aff_conv_s2_phys_fire', 'v41_aff_core_max_life'],
-    '提供稳定攻速、流血/灼烧幅度加成与双异常催化反应',
-    { globalIasPct: 10, ailmentMagnitudePct: 16, dualAilmentReactionPct: 20 },
+    '提供攻速、流血幅度与异常催化孢爆反应，延长在途主异常',
+    {
+      globalIasPct: 10, ailmentMagnitudePct: 16, dualAilmentReactionPct: 20,
+      grantedTrigger: {
+        effectId: 'proc_catalysis_spore_bloom', hook: 'on_ailment_catalysis', allowedBases: ['W', 'S', 'C'],
+        personalIcdFrames: 30, groupIcdId: 'grp_catalysis_spore_bloom', groupIcdFrames: 30,
+        independentManaCost: 3, baseChance: 0.70, damageScalar: 95, element: 'poison',
+      },
+    },
     [10, 18], '普通阶低护甲手套',
   ),
   mkUniqueV41(

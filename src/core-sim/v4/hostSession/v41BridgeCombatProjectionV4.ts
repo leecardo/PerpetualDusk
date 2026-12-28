@@ -23,6 +23,8 @@ import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { effectiveMonsterResistanceV4 } from '../math/defenseMitigation.js';
 import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
+import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { recordWindowTriggerCombatOutcomeV48 } from '../runtime/triggerContributionWindowV48.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 import {
   buildIsolatedCarrierVectorV41,
@@ -166,6 +168,7 @@ export function applyV41FullOverlayToHeroStatsV4(
   st.faster_run_walk = Math.round(Number(st.faster_run_walk || 0) + snap.moveSpeedPct);
   st.faster_hit_recovery = Math.round(Number(st.faster_hit_recovery || 0) + snap.globalFhrPct);
   st.v41_move_speed_pct = Math.round(snap.moveSpeedPct);
+  st.v41_move_speed_pct_raw = snap.moveSpeedPct;
   st.v41_life_on_hit = Math.round(snap.lifeOnHit);
   st.life_leech_pct = Number((snap.lifeLeechPct > 0 ? snap.lifeLeechPct : Number(st.life_leech_pct || 0)).toFixed(2));
   st.mana_leech_pct = Number((snap.manaLeechPct > 0 ? snap.manaLeechPct : Number(st.mana_leech_pct || 0)).toFixed(2));
@@ -336,6 +339,14 @@ export function applyV41HeroIncomingHitDefenseV4(
     const shAbs = Math.min(c.hero.absorbShield, remDmg);
     c.hero.absorbShield -= shAbs;
     remDmg -= shAbs;
+    const wRef = (rngState as unknown as SimBattleWorldV4)?.triggerContribWindowV48 ? (rngState as unknown as SimBattleWorldV4) : undefined;
+    if (wRef && shAbs > 0 && (wRef.hero.frostShieldAmountV48 ?? 0) > 0 && (wRef.hero.frostShieldEndFrameV48 ?? 0) > wRef.frame) {
+      const usedFrost = Math.min(shAbs, wRef.hero.frostShieldAmountV48!);
+      wRef.hero.frostShieldAmountV48 = Math.max(0, wRef.hero.frostShieldAmountV48! - usedFrost);
+      if (usedFrost > 0 && wRef.hero.frostShieldSourceTriggerIdV48) {
+        recordWindowTriggerCombatOutcomeV48(wRef.triggerContribWindowV48, wRef.frame, wRef.hero.frostShieldSourceTriggerIdV48, 'uniq_c1_shield_frost', { shieldAbsorbed: usedFrost });
+      }
+    }
   }
   const msRatio = Math.min(0.75, Math.max(0, Number(heroSt.v41_mana_shield_ratio ?? heroSt.meditation_es_ratio ?? 0)));
   if (remDmg > 0 && msRatio > 0 && (c.hero.mana || 0) > 0) {

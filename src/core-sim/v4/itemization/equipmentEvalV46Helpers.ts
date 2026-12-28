@@ -31,6 +31,7 @@ export function computeTriMasteryOffenseMultV46(
   build: CharacterBuildSpecV4,
   pools: EvaluatedSkillPoolsV4,
   snap: CompiledLoadoutSnapshotV41,
+  shadowCloneCountOverride?: number,
 ): number {
   const v = snap.v46Stats;
   const mId = build.primaryMasteryId;
@@ -56,8 +57,16 @@ export function computeTriMasteryOffenseMultV46(
       + v.hymnTExtraManaRestorePct * (is5C ? 0.30 : 0.08);
   }
   if (has6C) {
-    const cloneScale = is6C && pools.slotUnlocked.U ? (build.branchChoice === 'L' ? 0.84 : 0.55) : 0.22;
-    mult *= 1 + v.shadowCloneDamageInc * cloneScale + (v.crimsonArteryAutoPoisonOnBleed ? 0.10 : 0);
+    const hasInhClone = build.secondary.kind === 'dual_class'
+      && build.secondary.inheritanceChoiceId === '6c_inh_shadow_clone'
+      && pools.inheritanceMilestoneTier >= 1;
+    const left = pools.activeBranch === 'L';
+    const count = is6C && pools.slotUnlocked.U ? Math.max(0, Math.min(left ? 2 : 1, shadowCloneCountOverride ?? 2)) : 0;
+    const uLv = Math.max(1, pools.effectiveSlotLevels.U);
+    const kappa = left ? 0.42 + 0.006 * uLv : 0.55 + 0.008 * uLv;
+    const cloneBonus = is6C ? count * kappa * (1 + Math.max(0, v.shadowCloneDamageInc))
+      : (hasInhClone ? 0.22 * v.shadowCloneDamageInc : 0);
+    mult *= 1 + cloneBonus + (v.crimsonArteryAutoPoisonOnBleed ? 0.10 : 0);
   } else if (v.crimsonArteryAutoPoisonOnBleed && (mId === '4A' || mId === '2B' || mId === '6A')) {
     mult *= 1.07;
   }

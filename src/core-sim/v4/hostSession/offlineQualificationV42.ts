@@ -96,6 +96,7 @@ export function recordCommittedWaypointWaveV42(slot: any, sample: WaypointWaveSa
     q.reverifyCompletedWaves = q.completedRounds === 3 ? 5 : 0;
     q.effectiveSamples = q.samples.slice(-5);
     slot.waveSampleV42 = { key, fingerprint, samples: q.samples.slice(-5) };
+    if (q.status === 'unlocked') slot.v48RuleReverifyAppliedSchema = 'v4.8.0';
     q.samples = [];
   }
   return true;

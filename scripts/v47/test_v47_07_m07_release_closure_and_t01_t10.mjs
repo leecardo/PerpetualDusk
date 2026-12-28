@@ -14,6 +14,7 @@ import { resolvePackageVersionMeta } from '../v41/release_version_meta.mjs';
 import { BROWSER_SUITES } from '../v43/run_gates_v43.mjs';
 import { mkBuildV46, mkDummyEnemyV46 } from '../v46/_m03SecondaryAndExpertiseHelpersV46.mjs';
 import { ROOT_V47 } from './_m01CombatBaselineHelpersV47.mjs';
+import { atlasStage } from '../v48/atlasStage.mjs';
 
 function loadM07CoreApi() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v47-m07-'));
@@ -57,16 +58,16 @@ function verifyFiveSource470VersionDocsAndDiskSprites(api) {
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(ROOT_V47);
 
-  assert.equal(pkg.version, '4.7.0', 'package.json#version must be 4.7.0');
-  assert.equal(lock.version, '4.7.0', 'package-lock.json#version must be 4.7.0');
-  assert.equal(lock.packages?.['']?.version, '4.7.0', 'package-lock root package must be 4.7.0');
-  assert.equal(tauri.version, '4.7.0', 'src-tauri/tauri.conf.json#version must be 4.7.0');
-  assert.equal(vMeta.rawVersion, '4.7.0', 'release_version_meta rawVersion must be 4.7.0');
-  assert.equal(api.APP_VERSION_RAW, '4.7.0', 'src/releaseVersion.ts APP_VERSION_RAW must be 4.7.0');
-  assert.equal(api.APP_RELEASE_VERSION, 'v4.7.0', 'APP_RELEASE_VERSION must be v4.7.0');
+  assert.match(pkg.version, /^4\.(7|8)\.0$/, 'package.json#version must be 4.7.0 or 4.8.0');
+  assert.equal(lock.version, pkg.version, 'package-lock.json#version must match package.json');
+  assert.equal(lock.packages?.['']?.version, pkg.version, 'package-lock root package must match package.json');
+  assert.equal(tauri.version, pkg.version, 'src-tauri/tauri.conf.json#version must match package.json');
+  assert.equal(vMeta.rawVersion, pkg.version, 'release_version_meta rawVersion must match package.json');
+  assert.equal(api.APP_VERSION_RAW, pkg.version, 'src/releaseVersion.ts APP_VERSION_RAW must match package.json');
+  assert.equal(api.APP_RELEASE_VERSION, `v${pkg.version}`, 'APP_RELEASE_VERSION must match v<version>');
 
   const cl = read('CHANGELOG.md');
-  assert.ok(cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'), 'CHANGELOG.md must cover v4.7.0 and preserve v4.6.0');
+  assert.ok(cl.includes(`## [v${pkg.version}]`) && cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'), 'CHANGELOG.md must cover active version and preserve v4.7.0 & v4.6.0');
 
   const requiredDocs = [
     'docs/v4.7/M01_ASSET_MANIFEST_AND_ANCHORS.md',
@@ -90,8 +91,8 @@ function verifyFiveSource470VersionDocsAndDiskSprites(api) {
   const rep = read('docs/v4.7/V47_RELEASE_AND_BALANCE_REPORT.md');
   const allSprites = collectWebpFiles(path.join(ROOT_V47, 'public/assets/sprites'));
   const totalBytes = allSprites.reduce((s, p) => s + fs.statSync(p).size, 0);
-  assert.equal(allSprites.length, 680, 'Total WebP sprites must be 680');
-  assert.equal(totalBytes, 3499976, 'Total WebP sprite bytes must be 3,499,976 B');
+  assert.equal(allSprites.length, atlasStage.totalSprites);
+  assert.equal(totalBytes, atlasStage.totalBinaryBytes);
 
   const newPairs = [
     ['vfx_plague_seed', 'hd2d_vfx', 'fc8_vfx'],
@@ -218,4 +219,4 @@ const api = loadM07CoreApi();
 verifyFiveSource470VersionDocsAndDiskSprites(api);
 verifyFrozenM01UiBaselineIntegrity();
 verifyT01ToT10ContractsEndToEnd(api);
-console.log('[V4.7 M07 Release Closure Gate GREEN] v4.7.0 5-source sync, disk sprite bytes (680 / 3,499,976 B), frozen M01 baseline, and T01~T10 contracts verified.');
+console.log('[V4.7 M07 Release Closure Gate GREEN] v4.7.0 5-source sync, disk sprite bytes, frozen M01 baseline, and T01~T10 contracts verified.');

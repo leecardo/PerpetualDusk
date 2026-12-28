@@ -11,6 +11,7 @@ import { restoreLiveRealmV42 } from '../../core-sim/v4/hostSession/realmLiveRunt
  */
 
 import {
+  applyV48RuleUpgradeReverifyOnce,
   ChronicleRuntime,
   createFreshPioneerSessionV41,
   FORMAL_CATALOG_V41,
@@ -24,6 +25,7 @@ import {
   syncV41HeroProgressionFromHostSlotV4,
   toEnvelopeDraftV41,
   V41LiveSession,
+  V48_RULE_REVERIFY_SCHEMA_TAG,
   type CharacterBuildSpecV4,
   type ClassIdV4,
   type EquipmentInstanceV41,
@@ -654,6 +656,8 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
       if (loaded.envelope) {
         hydratedSession = sessionFromEnvelopeV41(loaded.envelope);
         targetRev = loaded.envelope.rev;
+        const migV48 = applyV48RuleUpgradeReverifyOnce(sl, loaded.envelope);
+        if (migV48.applied && typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) void ChronicleRuntime.flushToIdb?.(true);
       } else {
         const seeded = shared
           ? {
@@ -674,7 +678,7 @@ export async function switchOrSyncActiveHostSlotToV41(): Promise<void> {
           return;
         }
         hydratedSession = seeded;
-        Object.assign(sl, { _v41SlotId: targetSlotId, _v41CreatedLogicalMs: seeded.heroMeta.createdLogicalMs });
+        Object.assign(sl, { _v41SlotId: targetSlotId, _v41CreatedLogicalMs: seeded.heroMeta.createdLogicalMs, v48RuleReverifyAppliedSchema: V48_RULE_REVERIFY_SCHEMA_TAG });
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) void ChronicleRuntime.flushToIdb?.(true);
         targetRev = cas.committedRev ?? 1;
       }

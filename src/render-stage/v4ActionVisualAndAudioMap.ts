@@ -112,7 +112,7 @@ export function mapActionBaseToV4Cue(baseKind: BaseKindV4, primaryMasteryId: str
 export function playV4ActionAudioCue(soundFx: any, cueId: V4ActionVisualCueId): boolean {
   const spec = V4_STAGE_VISUAL_AND_AUDIO_SPECS[cueId];
   if (!spec || !soundFx || typeof soundFx.canTriggerCue !== 'function') return false;
-  if (!soundFx.canTriggerCue(`v4_${cueId}`, 75)) return false;
+  if (!soundFx.canTriggerCue(`v4_${cueId}`, 95)) return false;
   soundFx.playTone(spec.audioFreqHz, spec.audioDurationSec, spec.audioWave, 0.09, spec.audioSlideHz);
   if (cueId === 'shield_bash_B' || cueId === 'boot_kick_K' || cueId === 'feral_burst_C') {
     soundFx.playNoiseBurst(0.06, 0.05, 1900, 620);
@@ -138,6 +138,20 @@ export function activeStageUnits(world: SimBattleWorldV4) {
     const untilAttack = u.nextActionFrame - world.frame;
     units.push({ id: u.uid, summonKey, hp: u.life, maxHp: u.maxLife, isTurret: !!cue?.startsWith('construct_'),
       isFloatingTotem: u.role === 'raven', attacking: untilAttack >= 0 && untilAttack < 3 });
+  }
+  const clones = world.hero.shadowClonesV46;
+  if (clones && world.frame < clones.endFrame && clones.count > 0) {
+    const rawIds = clones.instanceIds && clones.instanceIds.length > 0
+      ? clones.instanceIds.slice(0, clones.count)
+      : Array.from({ length: Math.min(2, clones.count) }, (_, i) => `shadow_clone_${clones.endFrame}_${i + 1}`);
+    const heroAttacking = Boolean(world.activeAction && world.activeAction.actorId === 'hero');
+    for (let idx = 0; idx < rawIds.length; idx++) {
+      units.push({
+        id: rawIds[idx], summonKey: 'sum_shadow_clone', hp: 1, maxHp: 1,
+        isTurret: false, isFloatingTotem: false, isShadowClone: true, cloneSlotIndex: idx,
+        attacking: heroAttacking,
+      });
+    }
   }
   for (const o of world.persistentObjects) {
     const cue = entityCues[o.kind];

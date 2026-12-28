@@ -46,7 +46,14 @@ export const setsC5ToC8V41 = Object.freeze([
       mkPiece('v41_set_6B_belt', 'v41_set_6B_p3', '涅槃璇玑腰带', 'belt', 'v41_base_28_belt_eli', ['v41_aff_loop_dodge', 'v41_aff_core_res_fire'], { moveSpeedPct: 12 }),
     ],
     '2件：+10% 闪避率与 +20% 闪避恢复速度', { dodgeChance: 0.10, dodgeRecoveryPct: 20 },
-    '3件：火/电/物理增伤 +20%、全局攻速 +12% 与火/电穿透 +6%', { globalIncByElement: [0.20, 0.20, 0, 0.20, 0, 0] as const, globalIasPct: 12, sourcePenetration: [0, 6, 0, 6, 0, 0] as const },
+    '3件：火/电/物理增伤 +20%、全局攻速 +12%、火/电穿透 +6%，闪避成功发射暗影双毒镖', {
+      globalIncByElement: [0.20, 0.20, 0, 0.20, 0, 0] as const, globalIasPct: 12, sourcePenetration: [0, 6, 0, 6, 0, 0] as const,
+      grantedTrigger: {
+        effectId: 'proc_dodge_shadow_dart', hook: 'on_dodge', allowedBases: ['W', 'K', 'C'],
+        personalIcdFrames: 20, groupIcdId: 'grp_dodge_shadow_dart', groupIcdFrames: 20,
+        independentManaCost: 2, baseChance: 0.65, damageScalar: 105, element: 'poison',
+      },
+    },
     '特意留空战靴 K 槽位供玩家穿戴精华暗金靴或特绿靴，套装自身不加格挡',
   ),
   // 14. 7A Bow & Dual Crossbow (helm / gloves / belt)

@@ -21,6 +21,7 @@ import { CAST_FCR_BREAKPOINTS_V4, DEPLOY_SPEED_BREAKPOINTS_V4 } from '../foundat
 import { computeSoftCommandPointsV4, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 import { getEndgameCatalogEntryByIdV41 } from './catalogUniquesAndSetsV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
+import { normalizeAndDeduplicateItemPayloadsV48 } from './v48CatalogManifestAndLegacy.js';
 
 export { UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 export const ZERO6_V43: Vec6 = [0, 0, 0, 0, 0, 0];
@@ -178,7 +179,12 @@ export function collectItemPayloadsV43(
   if (base.implicitPayload) list.push({ sourceTag: `${item.itemUid}:implicit`, payload: base.implicitPayload });
   const catEntry = getEndgameCatalogEntryByIdV41(item.catalogRefId);
   if (catEntry) list.push({ sourceTag: `${item.itemUid}:catalog:${catEntry.catalogId}`, payload: catEntry.mechanismPayload });
-  for (const aff of item.affixes) list.push({ sourceTag: `${item.itemUid}:affix:${aff.affixId}`, payload: aff.payload });
+  item.affixes.forEach((aff, index) => {
+    const tag = `${item.itemUid}:affix:${aff.affixId}`;
+    // Keep existing ICD keys stable; only disambiguate repeated affixes on the same item.
+    const duplicate = aff.payload.grantedTrigger && list.some(entry => entry.sourceTag === tag && entry.payload.grantedTrigger);
+    list.push({ sourceTag: duplicate ? `${tag}:${index}` : tag, payload: aff.payload });
+  });
   if (item.runewordPayload) list.push({ sourceTag: `${item.itemUid}:runeword`, payload: item.runewordPayload });
   if (item.corruptionPayload) list.push({ sourceTag: `${item.itemUid}:corrupt`, payload: item.corruptionPayload });
   item.sockets.forEach((soc, idx) => {
@@ -192,7 +198,7 @@ export function collectItemPayloadsV43(
       list.push({ sourceTag: `${item.itemUid}:soc${idx}:${soc.jewel.jewelUid}`, payload: soc.jewel.payload });
     }
   });
-  return list;
+  return normalizeAndDeduplicateItemPayloadsV48(item, list);
 }
 
 export function buildHandCarrierV43(

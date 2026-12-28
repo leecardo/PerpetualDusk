@@ -69,6 +69,21 @@ export const V47_LEGACY_SEARCH_ALIASES: readonly LegacyTermAliasEntryV47[] = Obj
   { legacyTerm: '异职双专精', canonicalTerm: '跨职双修', domain: 'secondary_mode' },
   { legacyTerm: '双职兼修', canonicalTerm: '跨职双修', domain: 'secondary_mode' },
   { legacyTerm: 'W11', canonicalTerm: '咒印直铸', domain: 'craft' },
+  { legacyTerm: '电弧', canonicalTerm: '跳跃电弧', domain: 'mechanic' },
+  { legacyTerm: '闪电新星', canonicalTerm: '跳跃电弧', domain: 'mechanic' },
+  { legacyTerm: '霜环', canonicalTerm: '寒霜新星', domain: 'mechanic' },
+  { legacyTerm: '冰霜新星', canonicalTerm: '寒霜新星', domain: 'mechanic' },
+  { legacyTerm: '圣光新星', canonicalTerm: '圣光脉冲', domain: 'mechanic' },
+  { legacyTerm: '雷穹', canonicalTerm: '雷穹裂弧', domain: 'mechanic' },
+  { legacyTerm: '霜盾', canonicalTerm: '凛霜护盾新星', domain: 'mechanic' },
+  { legacyTerm: '反击斩', canonicalTerm: '招架反击斩', domain: 'mechanic' },
+  { legacyTerm: '影毒镖', canonicalTerm: '影遁双毒镖', domain: 'mechanic' },
+  { legacyTerm: '毒镖', canonicalTerm: '影遁双毒镖', domain: 'mechanic' },
+  { legacyTerm: '噬魂', canonicalTerm: '噬魂盛宴', domain: 'mechanic' },
+  { legacyTerm: '孢爆', canonicalTerm: '双色催化孢爆', domain: 'mechanic' },
+  { legacyTerm: 'ICD', canonicalTerm: '触发冷却', domain: 'mechanic' },
+  { legacyTerm: '内置冷却', canonicalTerm: '触发冷却', domain: 'mechanic' },
+  { legacyTerm: '装备触发', canonicalTerm: '装备特效', domain: 'mechanic' },
 ]);
 
 /**

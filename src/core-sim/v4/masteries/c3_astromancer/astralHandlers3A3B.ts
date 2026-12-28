@@ -9,6 +9,7 @@
  */
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
+import { computeHighLevelPeakFactorV48, getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
@@ -31,7 +32,8 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
     if (world.frame < world.hero.overheatLockoutEndFrame) {
-      return (pools.tacticalMilestoneTier >= 15 && isReady('T'))
+      const canBreak = pools.tacticalMilestoneTier >= 15 || (getV48BalanceSwitches().r2Astral3AROverheatAndTactics && pools.activeBranch === 'R' && Boolean(world.hero.v41DefenseWired));
+      return (canBreak && isReady('T'))
         ? { forcedSlot: 'T', reason: '3a_emergency_overheat_break_T' }
         : null;
     }
@@ -79,8 +81,12 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'T') {
       const effT = Math.max(1, pools.effectiveSlotLevels.T);
       const tier = pools.tacticalMilestoneTier;
-      if (tier >= 15 && world.frame < world.hero.overheatLockoutEndFrame) {
+      const sw = getV48BalanceSwitches();
+      if ((tier >= 15 || (sw.r2Astral3AROverheatAndTactics && pools.activeBranch === 'R' && Boolean(world.hero.v41DefenseWired))) && world.frame < world.hero.overheatLockoutEndFrame) {
         world.hero.overheatLockoutEndFrame = world.frame;
+      }
+      if (sw.r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.18), 75);
       }
       const baseDiss = compute3AThermalTrimBaseV44(effT);
       world.hero.secondaryResource = Math.max(
@@ -109,7 +115,8 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'P') {
-      world.hero.secondaryResource = Math.min(100, heat + 22 * generation);
+      const pHeat = 22 * generation * (getV48BalanceSwitches().withdrawn3ARHeatGen25Pct && pools.activeBranch === 'R' ? 1.25 : 1);
+      world.hero.secondaryResource = Math.min(100, heat + pHeat);
       return draft;
     }
 
@@ -117,8 +124,15 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.02;
     const inSteady = heat >= 35 && heat <= 75;
     if (pools.activeBranch === 'R' && heat >= 85) {
+      const sw = getV48BalanceSwitches();
       world.hero.secondaryResource = 20;
-      world.hero.overheatLockoutEndFrame = world.frame + 35;
+      world.hero.overheatLockoutEndFrame = world.frame + (sw.r2Astral3AROverheatAndTactics ? (world.hero.v41DefenseWired ? draft.totalActionFrames + 1 : 18) : 35);
+      if (sw.r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.16), 63);
+      }
+      if (sw.withdrawn3ARHighHeatManaRefund22Pct && draft.committedStartupPaid > 0) {
+        refundHeroManaWithLedgerV44(world, draft.committedStartupPaid * 0.22, '3a_overclock_refund_trial');
+      }
       const awkOverclock = pools.awakeningUnlocked ? 1.22 : 1.0;
       return { ...draft, routeMultiplier: draft.routeMultiplier * 2.35 * awkOverclock * uBoost };
     }
@@ -213,8 +227,14 @@ export const GRAVITY_COLLAPSE_3B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.shield = Math.min(world.hero.maxLife, world.hero.shield + shieldGain);
       const tgt = world.enemies.find((e) => e.id === draft.targetId && e.life > 0) ?? world.enemies.find((e) => e.life > 0);
       const horizonMult = (pools.awakeningUnlocked && tgt?.isEliteOrBoss) ? 1.25 : 1.0;
+      const multiWave3BL = !isFullR && getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves && world.build.level > 52 && world.enemies.filter((e) => e.life > 0).length >= 2;
+      const waveMod = multiWave3BL ? computeHighLevelPeakFactorV48(world.build.level, 0.20) : 1;
       const heatScale = 1 + (spentHeat / 100) * (isFullR ? 1.45 : 0.75);
-      return { ...draft, routeMultiplier: draft.routeMultiplier * heatScale * horizonMult * uBoost };
+      return {
+        ...draft,
+        ...(multiWave3BL ? { aoeSplashWeightOverride: 0.38 } : {}),
+        routeMultiplier: draft.routeMultiplier * heatScale * horizonMult * uBoost * waveMod,
+      };
     }
     return { ...draft, routeMultiplier: draft.routeMultiplier * uBoost };
   },

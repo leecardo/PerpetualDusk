@@ -9,6 +9,7 @@
  */
 
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4, type PrimarySlotIdV4, type Vec6 } from '../../contracts/index.js';
+import { computeHighLevelPeakFactorV48, getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { createNonPaymentResourceRecordV4 } from '../../math/resourceLedger.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -139,10 +140,14 @@ export const ICE_FIRE_EVOCATION_1B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
     }
 
+    const highWave1BR = isPolarizedR && getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves &&
+      world.build.level > 52 && world.enemies.filter((e) => e.life > 0).length >= 2;
+    const waveMod1BR = highWave1BR ? computeHighLevelPeakFactorV48(world.build.level, 0.24) : 1;
     return {
       ...draft,
       nativeElement: castElem,
-      routeMultiplier: draft.routeMultiplier * (isPolarizedR ? 1.38 : 1.0) * uBoost,
+      ...(highWave1BR ? { aoeSplashWeightOverride: 0.34 } : {}),
+      routeMultiplier: draft.routeMultiplier * (isPolarizedR ? 1.38 : 1.0) * uBoost * waveMod1BR,
       ...(bonusPen ? { bonusElementPenetration: bonusPen, bonusPenetrationElement: castElem } : {}),
       ...(subSegmentBoostMult ? { subSegmentBoostMult } : {}),
     };

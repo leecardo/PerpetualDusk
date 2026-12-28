@@ -13,7 +13,7 @@ import type {
   Vec6,
 } from '../contracts/index.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
-import type { EnemyStatusRuntimeStateV42 } from '../hostSession/monsterEcologyAndResistV42.js';
+import type { EnemyStatusRuntimeStateV42, HeroStatusDefenseInputV42, HeroStatusModifiersV42 } from '../hostSession/monsterEcologyAndResistV42.js';
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { CompiledV46LoadoutStats } from '../itemization/loadoutV46StatsHelper.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
@@ -26,6 +26,7 @@ import { createKeystoneRuntimeStateV4, type KeystoneRuntimeConfigV4, type Keysto
 import type { PersistentObjectInstanceV4, PersistentTerminationRecordV4 } from './persistentObjects.js';
 import type { ProjectileBatchTrackerV4, ProjectileEntityV4 } from './projectiles.js';
 import type { TacticsPolicyV4 } from './tacticsEngine.js';
+import { createTriggerContributionWindowV48, type TriggerContributionWindowV48 } from './triggerContributionWindowV48.js';
 import { createTriggerBookkeepingV4, type RegisteredTriggerV4, type TriggerRuntimeBookkeepingV4 } from './triggerEngine.js';
 import type { BattlefieldCorpseV4, CompanionEntityV4 } from './unitsAndCorpses.js';
 
@@ -44,6 +45,7 @@ export interface HexBrandInstanceV46 {
 export interface ShadowCloneStateV46 {
   count: number;
   endFrame: number;
+  readonly instanceIds?: readonly string[];
 }
 
 export interface Active6CQSnapshotV46 {
@@ -71,8 +73,15 @@ export interface SimEnemyEntityV4 {
   life: number;
   readonly maxLife: number;
   readonly isEliteOrBoss?: boolean;
+  readonly isBoss?: boolean;
+  readonly isElite?: boolean;
+  heroKillHookFiredV48?: boolean;
   readonly resistances: readonly [number, number, number, number, number, number];
   ailments: AilmentInstanceV4[];
+  procLightResDebuffPtsV48?: number;
+  procLightResDebuffEndFrameV48?: number;
+  procArcShockVulnPctV48?: number;
+  procArcShockEndFrameV48?: number;
   chillProgress?: number;
   chilledUntil?: number;
   shockStacks?: number;
@@ -144,6 +153,11 @@ export interface SimBattleWorldV4 {
     v46Stats?: CompiledV46LoadoutStats;
     crimsonArteryLastRootIdV46?: string;
     enemyStatusV46?: EnemyStatusRuntimeStateV42;
+    enemyStatusDefenseV48?: {
+      readonly defense: HeroStatusDefenseInputV42;
+      readonly mods: HeroStatusModifiersV42;
+      readonly isHeroAttacking?: boolean;
+    };
     mercShieldV46?: number;
     mercShieldExpireFrameV46?: number;
     dodgeReadyFrame?: number;
@@ -186,6 +200,8 @@ export interface SimBattleWorldV4 {
     pending4CRightChargeShorten?: number;
     pending4CLeftSweepRadiusQuota?: number;
     leap4CArmorAndImmuneEndFrame?: number;
+    leap4CGuardDrEndFrameV48?: number;
+    undead2ACommandWindowEndFrameV48?: number;
     pending5AFreeForgeCount?: number;
     bastion5BArmorBonusPct?: number;
     bastion5BArmorEndFrame?: number;
@@ -289,6 +305,14 @@ export interface SimBattleWorldV4 {
     equippedBootPhys: number;
     equippedBootLocalEd?: number;
     clawBodyOverride?: number;
+    clawBodyScale?: number;
+    moveSpeedPct?: number;
+    frostShieldAmountV48?: number;
+    frostShieldEndFrameV48?: number;
+    frostShieldSourceTriggerIdV48?: string;
+    tacticalManeuverCdFramesV48?: number;
+    cleansableAilmentsV48?: readonly { readonly instanceId: string; readonly remainingEffectiveDamage: number; readonly kind?: string }[];
+    lastCatalysisTriggerRootIdV48?: string;
     softSkills?: SoftSkillBonusesV4;
     sunderAuthorized?: readonly boolean[];
     sourcePenetration?: Vec6;
@@ -333,6 +357,7 @@ export interface SimBattleWorldV4 {
   terminationsLog: PersistentTerminationRecordV4[];
   triggers: RegisteredTriggerV4[];
   triggerBook: TriggerRuntimeBookkeepingV4;
+  triggerContribWindowV48: TriggerContributionWindowV48;
   keystoneConfig: KeystoneRuntimeConfigV4 | null;
   keystoneState: KeystoneRuntimeStateV4;
   gambitPreset?: TacticalPostureKeyV47;
@@ -382,6 +407,7 @@ export interface CreateInitialBattleWorldParamsV4 {
   readonly gearParryChance?: number;
   readonly gearManaShieldRatio?: number;
   readonly dodgeChance?: number;
+  readonly moveSpeedPct?: number;
   readonly v46Stats?: CompiledV46LoadoutStats;
   readonly enemyStatusV46?: EnemyStatusRuntimeStateV42;
   readonly desiredSummonCapUsed?: number;
@@ -415,6 +441,7 @@ function createInitialHeroState(params: CreateInitialBattleWorldParamsV4): SimBa
     permGearDodgeChance: params.dodgeChance,
     permGearManaReservationEfficiency: params.manaReservationEfficiency,
     dodgeChance: params.dodgeChance,
+    moveSpeedPct: params.moveSpeedPct,
     v46Stats: params.v46Stats,
     enemyStatusV46: params.enemyStatusV46,
     manaShieldRatio: params.manaShieldRatio ?? params.gearManaShieldRatio ?? 0,
@@ -461,6 +488,7 @@ export function createInitialBattleWorldV4(params: CreateInitialBattleWorldParam
     cooldownEndFrames: {}, activeAction: null, companions: [], corpses: [],
     projectiles: [], projectileBatches: {}, persistentObjects: [], terminationsLog: [],
     triggers: [...(params.triggers ?? [])], triggerBook: createTriggerBookkeepingV4(),
+    triggerContribWindowV48: createTriggerContributionWindowV48(),
     keystoneConfig: params.keystoneConfig ?? null, keystoneState: createKeystoneRuntimeStateV4(),
     tacticsPolicy: params.tacticsPolicy, corpseContentionOrder: params.corpseContentionOrder, enemies: params.enemies, resourceLedger: [],
     totalManaDemanded: 0, totalManaSupplied: 0, firstLowManaFrame: null,

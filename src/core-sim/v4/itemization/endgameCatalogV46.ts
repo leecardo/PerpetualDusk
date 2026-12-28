@@ -229,6 +229,11 @@ export const V46_UNIQUES_15: readonly EndgameUniqueDefinitionV41[] = Object.free
       localEd: 0.65,
       localFlat: [48, 0, 0, 0, 0, 0] as const,
       crimsonArteryAutoPoisonOnBleed: true,
+      grantedTrigger: {
+        effectId: 'proc_catalysis_spore_bloom', hook: 'on_ailment_catalysis', allowedBases: ['W', 'C'],
+        personalIcdFrames: 30, groupIcdId: 'grp_catalysis_spore_bloom', groupIcdFrames: 30,
+        independentManaCost: 3, baseChance: 0.70, damageScalar: 160, element: 'poison',
+      },
     },
     [17, 27], '不提供暴击伤害加成，专精裂脉流血联动双异常催化',
   ),
@@ -254,6 +259,11 @@ export const V46_UNIQUES_15: readonly EndgameUniqueDefinitionV41[] = Object.free
       resistances: [0, 30, 30, 30, 30, 30] as const,
       physDrPct: 0.08,
       fadePhysDrCapBonusPct: 0.05,
+      grantedTrigger: {
+        effectId: 'proc_kill_soul_feast', hook: 'on_kill', allowedBases: ['W', 'S', 'B', 'K', 'C'],
+        personalIcdFrames: 25, groupIcdId: 'grp_kill_soul_feast', groupIcdFrames: 25,
+        independentManaCost: 0, baseChance: 0.50, damageScalar: 140, element: 'magic',
+      },
     },
     [18, 28], '局部攻速低于纯输出暗金爪，提供终局副手全抗与影散硬减伤上限',
   ),
@@ -308,8 +318,15 @@ export const V46_MONSTER_INFREQUENTS_3: readonly MonsterInfrequentDefinitionV41[
     '第4章·混沌圣殿遗忘骑士督军固定高权掉落',
     [32, 42],
     ['v46_aff_hex_potency', 'v46_aff_hex_linger'],
-    '定向词条：毒与秘法本源穿透 +8% 且厄咒强度 +10%',
-    { sourcePenetration: [0, 0, 0, 0, 8, 8] as const, cursePotencyPct: 0.10 },
+    '定向词条：毒与秘法本源穿透 +8%、厄咒强度 +10%，直击击败敌人触发噬魂盛宴',
+    {
+      sourcePenetration: [0, 0, 0, 0, 8, 8] as const, cursePotencyPct: 0.10,
+      grantedTrigger: {
+        effectId: 'proc_kill_soul_feast', hook: 'on_kill', allowedBases: ['S', 'W'],
+        personalIcdFrames: 25, groupIcdId: 'grp_kill_soul_feast', groupIcdFrames: 25,
+        independentManaCost: 0, baseChance: 0.50, damageScalar: 85, element: 'magic',
+      },
+    },
     '保留 2 个空词缀位与充沛 FP，可经 W11 直铸补齐抗性或法术平伤',
   ),
   mkMiV46(

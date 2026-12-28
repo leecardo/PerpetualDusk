@@ -12,6 +12,7 @@
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { applySecondaryDamageV4 } from '../../runtime/frameCombatResolution.js';
@@ -83,6 +84,9 @@ function execute2ATacticalSlotV44(
     }
   }
 
+  if (getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct) {
+    world.hero.undead2ACommandWindowEndFrameV48 = world.frame + 125;
+  }
   on2ALegionCommanderTacticalReforgeV44(world, pools, unitScale, isLoneGolem);
   const healAmt = compute2ABoneRecastHealV44(effT, world.build.level);
   for (const u of undeadUnits) {
@@ -193,25 +197,36 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const remCap = targetCap - usedCap;
           const hasGuard = undeadUnits.some((u) => u.role === 'skeleton_guard');
           const hasMage = undeadUnits.some((u) => u.role === 'skeleton_mage');
-          const role = (!hasGuard && remCap >= 2) ? 'skeleton_guard'
-            : (!hasMage && remCap >= 2) ? 'skeleton_mage'
-            : 'skeleton_warrior';
-          const cost = role === 'skeleton_warrior' ? 1 : 2;
-          const baseHp = role === 'skeleton_guard' ? 190 : 105;
-          const baseAtk = role === 'skeleton_mage' ? 38 : 27;
-          const spawnCount = role === 'skeleton_warrior' && remCap >= 2 ? 2 : 1;
-          for (let sIdx = 0; sIdx < spawnCount; sIdx++) {
+          const loneBossFastRecruit = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct && Boolean(world.hero.v41DefenseWired) &&
+            world.enemies.filter((e) => e.life > 0).length === 1 && Boolean(world.enemies.find((e) => e.life > 0)?.isEliteOrBoss);
+          const plan: Array<'skeleton_guard' | 'skeleton_mage' | 'skeleton_warrior'> = [];
+          let leftCap = remCap;
+          if (loneBossFastRecruit) {
+            if (!hasGuard && leftCap >= 2) { plan.push('skeleton_guard'); leftCap -= 2; }
+            if (!hasMage && leftCap >= 2) { plan.push('skeleton_mage'); leftCap -= 2; }
+            while (leftCap >= 1 && plan.length < 4) { plan.push('skeleton_warrior'); leftCap -= 1; }
+            world.hero.undead2ACommandWindowEndFrameV48 = world.frame + 125;
+          } else {
+            const r0 = (!hasGuard && leftCap >= 2) ? 'skeleton_guard' : (!hasMage && leftCap >= 2) ? 'skeleton_mage' : 'skeleton_warrior';
+            plan.push(r0);
+            if (r0 === 'skeleton_warrior' && leftCap >= 2) plan.push('skeleton_warrior');
+          }
+          for (let sIdx = 0; sIdx < plan.length; sIdx++) {
+            const role = plan[sIdx];
+            const cost = role === 'skeleton_warrior' ? 1 : 2;
+            const baseHp = role === 'skeleton_guard' ? 190 : 105;
+            const baseAtk = role === 'skeleton_mage' ? 38 : 27;
             world.companions.push(
               buildHeroSummonUnitV43(world, {
-                uid: sIdx === 0 ? `${role}_f${world.frame}` : `${role}_b_f${world.frame}`,
+                uid: sIdx === 0 ? `${role}_f${world.frame}` : `${role}_${sIdx}_f${world.frame}`,
                 category: 'Undead',
                 role,
                 summonCapCost: cost,
                 unscaledMaxLife: Math.round(baseHp * unitScale),
                 unscaledAttackScalar: Math.round(baseAtk * unitScale),
                 attackElement: role === 'skeleton_mage' ? 'cold' : 'phys',
-                baseActionIntervalFrames: 12,
-                nextActionDelayFrames: 6,
+                baseActionIntervalFrames: getV48BalanceSwitches().withdrawn2ALSkeletonInterval11F ? 11 : 12,
+                nextActionDelayFrames: loneBossFastRecruit ? 3 : 6,
                 pos: { x: 1, y: 0.5 + sIdx * 0.25 },
               }),
             );
@@ -219,10 +234,15 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           return 'handled_instant';
         }
       }
-      for (const u of undeadUnits) {
-        u.nextActionFrame = Math.min(u.nextActionFrame, world.frame + 2);
+      const sw2ABoss = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct && Boolean(world.hero.v41DefenseWired) &&
+        !isLoneGolem && world.enemies.filter((e) => e.life > 0).length === 1 && Boolean(world.enemies.find((e) => e.life > 0)?.isEliteOrBoss);
+      if (getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct) {
+        world.hero.undead2ACommandWindowEndFrameV48 = world.frame + 125;
       }
-      return { ...draft, routeMultiplier: draft.routeMultiplier * (pools.awakeningUnlocked ? 1.55 : 1.25) * (1 + pools.effectiveSlotLevels.U * 0.025) };
+      for (const u of undeadUnits) {
+        u.nextActionFrame = Math.min(u.nextActionFrame, world.frame + (sw2ABoss ? 1 : 2));
+      }
+      return { ...draft, routeMultiplier: draft.routeMultiplier * (pools.awakeningUnlocked ? 1.55 : 1.25) * (1 + pools.effectiveSlotLevels.U * 0.025) * (sw2ABoss ? 1.38 : 1) };
     }
 
     if (slot === 'T') {

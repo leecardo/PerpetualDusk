@@ -19,6 +19,8 @@ import {
   computeItemEffectiveReqsAndPermV41,
   FORMAL_CATALOG_V41,
   formatEquipmentDisplayNameV41,
+  formatGrantedTriggerSummaryLineZhV48,
+  normalizeLegacyGrantedTriggerV48,
   getAffixFamilyByIdV41,
   getEndgameCatalogEntryByIdV41,
   getFormalGemByIdV41,
@@ -36,6 +38,8 @@ import {
   type PrimarySlotIdV4,
   type SocketSlotStateV41,
 } from '../../core-sim';
+
+import { renderItemTriggerIndependentBoxHtmlV48 } from './v48TriggerInspectAndContribUi';
 
 export function formatAffixTierLabelZhV43(internalTier: number, isT0 = false): string {
   if (isT0) return '★T0太古';
@@ -96,7 +100,7 @@ export function rarityTextClassV41(rarity: string): string {
   return 'text-stone-200';
 }
 
-export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): string[] {
+export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null, opts?: { readonly omitGrantedTriggerLine?: boolean }): string[] {
   if (!p) return [];
   const lines: string[] = [];
   if (p.localEd) lines.push(`该装备物理伤害提高 +${Math.round(p.localEd * 100)}%`);
@@ -236,10 +240,8 @@ export function formatPayloadLinesZhV41(p?: EquipmentStatPayloadV41 | null): str
   }
   if (p.allyAuraAuthorized) lines.push(`契约光环：赋予全队协同圣环`);
   if (p.grantedSelfBurn) lines.push(`灰烬苦修：激活自燃增伤领域`);
-  if (p.grantedTrigger) {
-    lines.push(
-      `触发特效：${Math.round(p.grantedTrigger.baseChance * 100)}% 概率释放【${ELEMENT_LABELS_ZH_V41[p.grantedTrigger.element]}新星】(冷却 ${p.grantedTrigger.personalIcdFrames}帧)`,
-    );
+  if (p.grantedTrigger && !opts?.omitGrantedTriggerLine) {
+    lines.push(formatGrantedTriggerSummaryLineZhV48(normalizeLegacyGrantedTriggerV48(p.grantedTrigger)));
   }
   return lines;
 }
@@ -317,6 +319,7 @@ export function renderFullItemTooltipHtmlV41(
   it: EquipmentInstanceV41,
   activeSetCounts: Readonly<Record<string, number>> = {},
   wear?: import('../../core-sim').SlotWearDiagnosticV41<string>,
+  actor: 'hero' | 'merc' = 'hero',
 ): string {
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const catEntry = getEndgameCatalogEntryByIdV41(it.catalogRefId);
@@ -345,18 +348,19 @@ export function renderFullItemTooltipHtmlV41(
   if (base && base.baseArmor > 0) baseCarrierLines.push(`基础护甲：${base.baseArmor}`);
   if (base && base.baseBlockChance > 0) baseCarrierLines.push(`基础格挡率：${Math.round(base.baseBlockChance * 100)}%`);
 
-  const implicitLines = formatPayloadLinesZhV41(base?.implicitPayload);
-  const mechLines = catEntry ? formatPayloadLinesZhV41(catEntry.mechanismPayload) : [];
+  const implicitLines = formatPayloadLinesZhV41(base?.implicitPayload, { omitGrantedTriggerLine: true });
+  const mechLines = catEntry ? formatPayloadLinesZhV41(catEntry.mechanismPayload, { omitGrantedTriggerLine: true }) : [];
   const rwDef = it.activeRunewordId ? ALL_36_RUNEWORDS_V41.find((r) => r.runewordId === it.activeRunewordId) : null;
-  const rwLines = it.runewordPayload ? formatPayloadLinesZhV41(it.runewordPayload) : [];
-  const corruptLines = it.corruptionPayload ? formatPayloadLinesZhV41(it.corruptionPayload) : [];
+  const rwLines = it.runewordPayload ? formatPayloadLinesZhV41(it.runewordPayload, { omitGrantedTriggerLine: true }) : [];
+  const corruptLines = it.corruptionPayload ? formatPayloadLinesZhV41(it.corruptionPayload, { omitGrantedTriggerLine: true }) : [];
+  const triggerBoxHtml = renderItemTriggerIndependentBoxHtmlV48(it, activeSetCounts, wear, actor);
 
   const affixHtml = it.affixes
     .map((a) => {
       const fam = getAffixFamilyByIdV41(a.affixId);
       const isT0 = it.isNaturalT0 && it.naturalT0AffixId === a.affixId;
       const tierBadge = formatAffixTierLabelZhV43(a.tier, isT0);
-      const pText = formatPayloadLinesZhV41(a.payload).join('，') || fam?.label || a.affixId;
+      const pText = formatPayloadLinesZhV41(a.payload, { omitGrantedTriggerLine: true }).join('，') || fam?.label || a.affixId;
       return `<div class="${isT0 ? 'text-amber-300 font-bold' : 'text-sky-200'}">[${tierBadge}] ${escHtmlV41(pText)}</div>`;
     })
     .join('');
@@ -412,6 +416,7 @@ export function renderFullItemTooltipHtmlV41(
     ${rwLines.length > 0 ? `<div class="pt-1 border-t border-stone-800/80 text-amber-300 space-y-0.5">${rwLines.map((l) => `<div>◈ ${escHtmlV41(l)}</div>`).join('')}</div>` : ''}
     ${affixHtml ? `<div class="pt-1 border-t border-stone-800/80 space-y-0.5">${affixHtml}</div>` : ''}
     ${corruptLines.length > 0 ? `<div class="text-rose-300 font-semibold">☣ 瓦尔异变：${corruptLines.map(escHtmlV41).join(' · ')}</div>` : ''}
+    ${triggerBoxHtml}
     ${setHtml}
   </div>`;
 }

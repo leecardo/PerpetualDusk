@@ -31,10 +31,11 @@ import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 import {
   bindV41SessionAccessorForLiveWorldV4,
   getBoundV41SessionV43,
+  snapshotSessionTriggerSourceLabelsV48,
   syncWorldHeroFromV41Snapshot,
 } from './v4WorldHeroSyncV43.js';
 
-export { bindV41SessionAccessorForLiveWorldV4 };
+export { bindV41SessionAccessorForLiveWorldV4, snapshotSessionTriggerSourceLabelsV48 };
 
 export interface IV4SessionPersistencePort {
   readonly backendName: string;

@@ -75,9 +75,22 @@ export const V4_KEYSTONE_TEMPLATES = [
 
 export type KeystoneTemplateKindV4 = (typeof V4_KEYSTONE_TEMPLATES)[number];
 
+export type TriggerHookV4 =
+  | 'on_effective_hit'
+  | 'on_crit'
+  | 'on_cast'
+  | 'on_dodge'
+  | 'on_parry'
+  | 'on_block'
+  | 'on_shield_broken'
+  | 'on_kill'
+  | 'on_ailment_catalysis';
+
 export interface TriggerGateSpecV4 {
   readonly triggerId: string;
-  readonly hook: 'on_effective_hit' | 'on_crit' | 'on_cast' | 'on_dodge' | 'on_parry' | 'on_block' | 'on_shield_broken';
+  readonly effectId?: string;
+  readonly hook: TriggerHookV4;
+  readonly hooks?: readonly TriggerHookV4[];
   readonly allowedBases: readonly BaseKindV4[];
   readonly maxDepth: 1 | 2;
   readonly personalIcdFrames: number;

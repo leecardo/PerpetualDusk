@@ -4,6 +4,7 @@
  */
 
 import { ELEMENT_INDEX_V4, type CombatEventV4, type ElementV4 } from '../../contracts/index.js';
+import { computeHighLevelPeakFactorV48 } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/battleWorld.js';
@@ -77,11 +78,12 @@ export function sync7Plus8SingleWolfEntityV4(world: SimBattleWorldV4, pools: Eva
   const hK = pools.effectiveSecondaryColumns.k;
   const lvlScale = 1 + Math.max(0, world.build.level - 1) * 0.042;
   const secBoost = (1 + (hK - 5) * 0.04 + pools.effectiveSecondaryColumns.r * 0.02) * lvlScale;
+  const loneWolfMod = world.hero.v41DefenseWired ? computeHighLevelPeakFactorV48(world.build.level, 0.58) : 1;
   world.companions.push(
     buildHeroSummonUnitV43(world, {
       uid: SINGLE_WOLF_UID_78, category: 'Beast', role: 'wolf', summonCapCost: 2,
-      unscaledMaxLife: Math.round(220 * secBoost), unscaledAttackScalar: Math.round(36 * secBoost),
-      baseActionIntervalFrames: 13, nextActionDelayFrames: 4, pos: { x: 2.0, y: 0.2 },
+      unscaledMaxLife: Math.round(220 * secBoost), unscaledAttackScalar: Math.round(36 * secBoost * loneWolfMod),
+      baseActionIntervalFrames: 13, nextActionDelayFrames: loneWolfMod < 1 ? 8 : 4, pos: { x: 2.0, y: 0.2 },
     }),
   );
 }
@@ -244,8 +246,9 @@ function executeDirectionalKeystonePayoff(
     return draft;
   }
 
+  const singleWolfShareMod = pools.singleWolfEntityActive ? computeHighLevelPeakFactorV48(world.build.level, 0.55) : 1;
   if (priClass === 'c7_ranger' && secMastery === '8A') {
-    applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 1.05), 'phys', world.hero.sourcePenetration);
+    applySecondaryDamageV4(world, target, computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, 'phys', kScale, 1.05 * singleWolfShareMod), 'phys', world.hero.sourcePenetration);
     events.push({ frame: world.frame, eventSeq: world.nextEventSeq++, rootId: draft.rootId, parentEventId: null, kind: 'trigger_evaluated', actorId: 'hero', detail: 'keystone_7_8a_impact_nature_burst' });
     return draft;
   }
@@ -268,7 +271,7 @@ function executeDirectionalKeystonePayoff(
   const casterHandled = tryExecuteCasterDirectionalKeystoneV43(world, cfg, draft, events, kScale, target);
   if (casterHandled) return casterHandled;
 
-  const scaledPayoff = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.92);
+  const scaledPayoff = computeScaledKeystoneRawDamageV43(world, draft.effectiveSkillLevel, draft.nativeElement, kScale, 0.92 * singleWolfShareMod);
   applySecondaryDamageV4(world, target, scaledPayoff, draft.nativeElement, world.hero.sourcePenetration);
   if (cfg.template === 'ActualPaid' || cfg.template === 'Upkeep') {
     world.hero.shield = Math.min(world.hero.maxLife * 0.45, world.hero.shield + Math.round((16 + world.build.level * 0.6) * kScale));

@@ -26,7 +26,7 @@ export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: Compi
   else if (h.selfBurnState === 'INACTIVE') h.selfBurnState = h.life <= h.maxLife * 0.20 ? 'PAUSED' : 'ACTIVE';
   const procBonus = world.build?.secondary ? Math.max(0, evaluateWorldSecondaryPassivesV43(world).transmutedProcChanceBonus) / 100 : 0;
   const scaledEqTriggers = procBonus > 0
-    ? snapshot.equipmentTriggers.map((t) => ({ ...t, baseChance: Math.min(0.95, t.baseChance + procBonus) }))
+    ? snapshot.equipmentTriggers.map((t) => t.baseChance >= 0.95 ? t : ({ ...t, baseChance: Math.min(0.95, t.baseChance + procBonus) }))
     : snapshot.equipmentTriggers;
   world.triggers = [...world.triggers.filter((t) => t.triggerId !== 'v4_starter_arc_proc' && !t.triggerId.startsWith('hero:')), ...scaledEqTriggers];
 }
@@ -82,7 +82,9 @@ function assignRawCarriersAndSpeedsV44(world: SimBattleWorldV4, snapshot: Compil
   h.equippedBootLocalEd = snapshot.bootCarrier?.localBootEd ?? 0;
   h.bootFlat = snapshot.bootCarrier?.localBootFlat;
   h.clawBodyOverride = evaluateEffectiveClawBodyPhysV43(lvl, snapshot.clawBodyScale, 0);
+  h.clawBodyScale = snapshot.clawBodyScale;
   h.bodyFlat = snapshot.clawBodyFlat;
+  h.moveSpeedPct = snapshot.moveSpeedPct;
 }
 
 export function applyCompiledLoadoutWithConservationV41(

@@ -5,6 +5,7 @@
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationDag.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
@@ -14,6 +15,7 @@ import {
   repositionPersistentObjectV4,
   spawnOrMaintainPersistentObjectV4,
 } from '../../runtime/persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from '../../runtime/triggerEffectsV48.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { on5ATempestPilgrimHammerActionV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
@@ -117,13 +119,18 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
       const magicFlat = world.hero.spellAddedFlat?.[5] ?? 0;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
-      const hammerBase = (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult;
+      const sw5A = getV48BalanceSwitches().r3BlessedHammer5ASoloBoss24Pct;
+      const loneBoss = sw5A && world.enemies.filter((e) => e.life > 0).length === 1 && Boolean(target.isEliteOrBoss);
+      const hammerBase = sw5A
+        ? (24 + 1.56 * world.build.level + pools.effectiveSlotLevels.P * 4.3 + magicFlat * 2.30) * magicInc * routeScale * auraMult * awkMult
+        : (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + initLife,
-        initialLifetimeFrames: initLife, periodFrames: 12, nextTickFrame: world.frame + 12,
+        initialLifetimeFrames: initLife, periodFrames: 12, nextTickFrame: world.frame + (loneBoss ? 6 : 12),
         maxCountGroup: '5a_hammers', maxGroupInstances: cap,
         element: 'magic', basePulseScalar: hammerBase, radius: 4, remainingCharges: null, terminationReason: null,
+        carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(world, 'S'),
         sourcePenetration: world.hero.sourcePenetration,
       }, false, world.terminationsLog);
       on5ATempestPilgrimHammerActionV44(world, pools, 'P', target, hammerBase);

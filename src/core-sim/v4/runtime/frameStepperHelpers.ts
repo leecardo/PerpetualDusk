@@ -1,4 +1,5 @@
 import type { CombatEventV4 } from '../contracts/index.js';
+import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { step5CTrinityAurasFrameV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 import { resolveConvertedPersistentPulseDamageV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
@@ -76,6 +77,13 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     w.hero.tacticalShieldBonus = 0;
     w.hero.tacticalShieldExpireFrame = 0;
   }
+  if ((w.hero.frostShieldEndFrameV48 ?? 0) > 0 && w.frame >= w.hero.frostShieldEndFrameV48!) {
+    const remFrost = Math.max(0, w.hero.frostShieldAmountV48 ?? 0);
+    if (remFrost > 0) w.hero.shield = Math.max(0, w.hero.shield - remFrost);
+    w.hero.frostShieldAmountV48 = 0;
+    w.hero.frostShieldEndFrameV48 = 0;
+    w.hero.frostShieldSourceTriggerIdV48 = undefined;
+  }
   if (w.hero.shadowClonesV46 && w.frame >= w.hero.shadowClonesV46.endFrame) {
     w.hero.shadowClonesV46 = null;
     const hasInhClone = w.build.secondary.kind === 'dual_class' && w.build.secondary.inheritanceChoiceId === '6c_inh_shadow_clone' && w.build.secondaryPoints.inh >= 1;
@@ -99,6 +107,12 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     }
     if (e.wildHunterVulnEndFrame !== undefined && w.frame >= e.wildHunterVulnEndFrame) {
       e.wildHunterVulnPct = 0; e.wildHunterVulnEndFrame = undefined;
+    }
+    if (e.procLightResDebuffEndFrameV48 !== undefined && w.frame >= e.procLightResDebuffEndFrameV48) {
+      e.procLightResDebuffPtsV48 = 0; e.procLightResDebuffEndFrameV48 = undefined;
+    }
+    if (e.procArcShockEndFrameV48 !== undefined && w.frame >= e.procArcShockEndFrameV48) {
+      e.procArcShockVulnPctV48 = 0; e.procArcShockEndFrameV48 = undefined;
     }
     if (e.hexBrandsV46 && e.hexBrandsV46.length > 0) {
       trimEnemyHexBrandsToCapV46(w, e, pools2C ? resolveEnemyHexBrandCapV46(w, pools2C, e) : 1);
@@ -124,17 +138,50 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
   }
 }
 
+function computePersistentPulseBalanceMultV48(
+  w: SimBattleWorldV4,
+  obj: SimBattleWorldV4['persistentObjects'][number],
+  e: SimBattleWorldV4['enemies'][number],
+  aliveCount: number,
+  inRangeCount: number,
+  resonated8ATargets: Set<string>,
+): number {
+  const sw = getV48BalanceSwitches();
+  const singleBoss = aliveCount === 1 && Boolean(e.isEliteOrBoss);
+  if (obj.kind === 'hammer' && obj.ownerId === 'hero' && sw.r3BlessedHammer5ASoloBoss24Pct) {
+    if (singleBoss) {
+      const inRangeHammers = w.build.primaryMasteryId === '5A' && w.build.branchChoice === 'R'
+        ? w.persistentObjects.filter((h) => h.kind === 'hammer' && h.terminationReason === null && Math.hypot(e.x - h.pos.x, e.y - h.pos.y) <= h.radius).length
+        : 0;
+      return 2.08 * (1 + Math.min(0.20, inRangeHammers * 0.04));
+    }
+    if (aliveCount >= 2 && w.build.level > 52) return w.build.branchChoice === 'R' ? 0.54 : 0.64;
+  }
+  if (obj.kind === 'sentry' && obj.ownerId === 'hero' && sw.r3Mechanist6ASoloSentry22AndMineRadius) {
+    if (inRangeCount === 1 && singleBoss) return 1.22;
+    if (aliveCount >= 2 && w.build.level > 52) return 0.23;
+  }
+  if (obj.maxCountGroup === '8a_cataclysm_fields') {
+    const wind = w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'phys' && Math.hypot(e.x - o.pos.x, e.y - o.pos.y) <= o.radius);
+    const fire = w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'fire' && Math.hypot(e.x - o.pos.x, e.y - o.pos.y) <= o.radius);
+    if (wind && fire && singleBoss && sw.r3Cataclysm8ALSoloBossResonance && w.build.primaryMasteryId === '8A' && w.build.branchChoice === 'L' && !resonated8ATargets.has(e.id)) {
+      resonated8ATargets.add(e.id);
+      return 1.46;
+    }
+    if ((wind && fire) || (aliveCount === 1 && w.build.primaryMasteryId === '8A' && w.build.level >= 30)) return 1.18;
+  }
+  return 1.0;
+}
+
 function stepPersistentObjectPulsesV43(
   w: SimBattleWorldV4,
   triggerQueue: TriggerEventCandidateV4[],
   effects?: IndependentEffectsV4,
 ): void {
   if (w.persistentObjects.length === 0) return;
-  let pulseTrigQueued = false;
   let passives: ReturnType<typeof evaluateWorldSecondaryPassivesV43> | null = null;
-  let active8AWind: typeof w.persistentObjects | null = null;
-  let active8AFire: typeof w.persistentObjects | null = null;
-  const singleEnemy = w.enemies.filter((e) => e.life > 0).length === 1;
+  const resonated8ATargets = new Set<string>();
+  const aliveCount = w.enemies.filter((e) => e.life > 0).length;
   for (const obj of w.persistentObjects) {
     if (obj.terminationReason !== null || w.frame < obj.nextTickFrame || obj.basePulseScalar <= 0) continue;
     if (obj.remainingCharges !== null && obj.remainingCharges <= 0) continue;
@@ -149,18 +196,13 @@ function stepPersistentObjectPulsesV43(
       ? passives.resonanceFieldPulseMult
       : 1;
     const pulseBoost = (obj.boostedPulsesRemaining ?? 0) > 0 ? (obj.boostedPulseMult ?? 1) : 1;
+    const inRangeCount = w.enemies.filter((x) => x.life > 0 && Math.hypot(x.x - obj.pos.x, x.y - obj.pos.y) <= obj.radius).length;
     let pulsed = false;
+    let pulseTrigQueued = false;
     for (const e of w.enemies) {
       if (e.life > 0 && Math.hypot(e.x - obj.pos.x, e.y - obj.pos.y) <= obj.radius) {
         const bonus = obj.ownerId === 'hero' ? (w.hero.combatEffects?.fieldAndConstructInc ?? 0) : 0;
-        let overlapMult = 1.0;
-        if (obj.maxCountGroup === '8a_cataclysm_fields') {
-          active8AWind ??= w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'phys');
-          active8AFire ??= w.persistentObjects.filter((o) => o.maxCountGroup === '8a_cataclysm_fields' && o.terminationReason === null && o.element === 'fire');
-          const inWind = active8AWind.some((c) => Math.hypot(e.x - c.pos.x, e.y - c.pos.y) <= c.radius);
-          const inFire = active8AFire.some((f) => Math.hypot(e.x - f.pos.x, e.y - f.pos.y) <= f.radius);
-          if ((inWind && inFire) || (singleEnemy && w.build.primaryMasteryId === '8A' && w.build.level >= 30)) overlapMult = 1.18;
-        }
+        const overlapMult = computePersistentPulseBalanceMultV48(w, obj, e, aliveCount, inRangeCount, resonated8ATargets);
         const effDmg = resolveConvertedPersistentPulseDamageV43(
           w, e, obj.basePulseScalar * (1 + bonus) * overlapMult * resPulseMult * pulseBoost, obj.element, obj.sourcePenetration, obj.ownerId === 'hero',
         );
@@ -168,7 +210,7 @@ function stepPersistentObjectPulsesV43(
         effects?.hits.push({ targetId: e.id, source: 'pulse', damage: Math.min(e.life, effDmg) });
         e.life = Math.max(0, e.life - effDmg);
         if (!pulseTrigQueued && obj.ownerId === 'hero' && effDmg > 0) {
-          pulseTrigQueued = enqueueHeroPulseTriggerOnceV43(w, obj.uid, e, triggerQueue);
+          pulseTrigQueued = enqueueHeroPulseTriggerOnceV43(w, obj, e, triggerQueue);
         }
         pulsed = true;
       }
@@ -227,7 +269,12 @@ function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: Indepe
       const nHex = tgt.hexBrandsV46.filter((b) => b.endFrame > world.frame).length;
       if (nHex > 0) markBonus *= 1 + 0.14 * nHex;
     }
-    const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus;
+    const loneBoss2ACmd = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct &&
+      unit.category === 'Undead' && unit.role !== 'golem' &&
+      world.build.primaryMasteryId === '2A' && world.build.branchChoice === 'L' &&
+      (world.hero.undead2ACommandWindowEndFrameV48 ?? 0) > world.frame &&
+      Boolean(tgt.isEliteOrBoss) && world.enemies.filter((x) => x.life > 0).length === 1;
+    const rawUnitDmg = unit.attackScalar * (world.hero.unitDamageMult || 1) * markBonus * (loneBoss2ACmd ? 1.28 : 1);
     const unitPen = unit.category === 'Mercenary' ? unit.sourcePenetration : (unit.sourcePenetration ?? world.hero.sourcePenetration);
     const effUnitDmg = resolveSubEntityDamageAgainstEnemyV4(
       world, tgt, rawUnitDmg, unit.attackElement ?? 'phys', unitPen, unit.category !== 'Mercenary',

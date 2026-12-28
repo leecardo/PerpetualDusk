@@ -31,6 +31,7 @@ function loadStageHudApi() {
           export { stepEnemyAilmentsV4 } from './src/core-sim/v4/runtime/frameAilmentAndDefenseV43';
           export * from './src/render-stage/v47StageFeedbackAggregator';
           export * from './src/render-stage/v47StageCanvasOverlays';
+          export * from './src/render-stage/v48UnifiedPopAggregator';
           export { renderLiveEnemyDotStatusHtmlV47 } from './src/ui-shell/controllers/v47AllPagesAndStageUi';
         `,
       },
@@ -88,6 +89,22 @@ function testFix12SameFrameFlushBeforeNewTickConservation(api) {
   const deathSum = deathPops.reduce((s, p) => s + p.roundedAmount, 0);
   assert.equal(deathSum, 80, 'Target death must flush both pending source buckets (33 + 47 = 80)');
   assert.equal(agg2.lastTelemetry.pendingDotBuckets, 0);
+
+  // V4.8 §9.2: preserve 1x 200ms expiry, add 2x (240ms) / 5x (300ms) wall-clock boundaries & 12/8 caps
+  assert.equal(api.resolvePopWindowMsV48(1), 200);
+  assert.equal(api.resolvePopWindowMsV48(2), 240);
+  assert.equal(api.resolvePopWindowMsV48(5), 300);
+  for (const [spd, winMs] of [[1, 200], [2, 240], [5, 300]]) {
+    const uAgg = new api.UnifiedCombatPopAggregatorV48();
+    uAgg.configure({ speed: spd, viewportWidthPx: 1280 });
+    uAgg.ingest({ battleId: 'b', waveSeq: 1, frame: 1, targetId: 'e1', category: 'dot_natural', subtype: 'poison', rawAmount: 50 }, 1000);
+    uAgg.advanceClock(1000 + winMs - 1);
+    assert.equal(uAgg.getVisiblePops().length, 0, `${spd}x must stay pending before ${winMs}ms`);
+    uAgg.advanceClock(1000 + winMs);
+    assert.equal(uAgg.getVisiblePops().length, 1, `${spd}x must flush at ${winMs}ms wall-clock deadline`);
+  }
+  assert.equal(api.resolveGlobalVisibleCapV48(1280), 12);
+  assert.equal(api.resolveGlobalVisibleCapV48(390), 8);
 }
 
 function testFix09StageHammerRecallOnlyOnLossyDetonate(api) {

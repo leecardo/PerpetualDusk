@@ -1,5 +1,6 @@
-import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_AFFIX_FAMILIES_V43, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41, resolveSearchAliasTermsV47 } from '../../core-sim';
+import { ALL_18_UNIQUE_FACET_JEWELS_V41, ALL_24_GEMS_V41, ALL_24_RUNES_V41, ALL_RELIC_DEFINITIONS_V41, ALL_36_RUNEWORDS_V41, ALL_AFFIX_FAMILIES_V43, formatGrantedTriggerSummaryLineZhV48, getEndgameCatalogEntryByIdV41, queryCodexEntriesV41, resolveSearchAliasTermsV47 } from '../../core-sim';
 import { formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
+import { extractCatalogEntryTriggersV48 } from './v48TriggerInspectAndContribUi';
 
 export function dropText(source: string) {
   return source.replace(/第([1-5](?:-[1-5])?)章/g, '第 $1 幕').replace(/固定高权掉落|高权/g, '（较易获得）')
@@ -23,7 +24,11 @@ export function playerCatalog(filter: Parameters<typeof queryCodexEntriesV41>[0]
   return queryCodexEntriesV41({ ...filter, keyword: '' }).flatMap(row => {
     const item = getEndgameCatalogEntryByIdV41(row.entryId);
     let summaryText = row.summaryText;
-    if (item) summaryText = `${formatPayloadLinesZhV41(item.mechanismPayload).join(' · ')}｜获取：${dropText(item.acquisitionSource)}`;
+    if (item) {
+      const baseLines = formatPayloadLinesZhV41(item.mechanismPayload, { omitGrantedTriggerLine: true });
+      const trigLines = extractCatalogEntryTriggersV48(item).map((x) => formatGrantedTriggerSummaryLineZhV48(x.spec));
+      summaryText = `${[...baseLines, ...trigLines].join(' · ')}｜获取：${dropText(item.acquisitionSource)}`;
+    }
     if (row.section === 'affix') {
       const affix = ALL_AFFIX_FAMILIES_V43.find(a => a.affixId === row.entryId)!;
       const t1Preview = formatPayloadLinesZhV41(affix.buildPayload(affix.tierRanges[0][0])).join(' · ');

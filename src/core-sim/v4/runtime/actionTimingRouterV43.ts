@@ -45,10 +45,13 @@ import {
   type CreateActionParamsV4,
 } from './actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
+import { decisionObserversV48 } from './decisionProbeV48.js';
 import type { createFrameResourceLockTableV4 } from './contentionLock.js';
 import { evaluate4BTacticalStateV47, resolveActiveWorldPostureV47 } from './dotTacticsAndCatalysisV47.js';
 import { availableCorpseV4, needsCorpseV4 } from './frameStepperHelpers.js';
 import { ensure8CPackRosterV43 } from './summonSyncV43.js';
+import type { PersistentObjectInstanceV4 } from './persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48, isWhitelistedPersistentPulseObjectV48 } from './triggerEffectsV48.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 
 export interface HeroActionTimingSpeedsV43 {
@@ -310,15 +313,23 @@ export function commitCustomizedHeroSlotActionV43(params: {
 
 export function enqueueHeroPulseTriggerOnceV43(
   w: SimBattleWorldV4,
-  objUid: string,
+  obj: PersistentObjectInstanceV4,
   enemy: SimEnemyEntityV4,
   triggerQueue: TriggerEventCandidateV4[],
 ): boolean {
-  if (!w.triggers.some((t) => !t.triggerId.startsWith('hero:'))) return false;
+  const whitelistOk = isWhitelistedPersistentPulseObjectV48(obj);
+  const hasEligible = w.triggers.some((t) =>
+    !t.triggerId.startsWith('hero:') ||
+    (whitelistOk && (t.hook === 'on_effective_hit' || Boolean(t.hooks?.includes('on_effective_hit')))),
+  );
+  if (!hasEligible) return false;
+  if (obj.carrierBaseSumSnapshotV48 === undefined) {
+    obj.carrierBaseSumSnapshotV48 = computeTriggerCarrierBaseSumV48(w, 'S', 'main');
+  }
   triggerQueue.push({
     frame: w.frame,
     eventSeq: w.nextEventSeq++,
-    rootId: `pulse_${objUid}_f${w.frame}`,
+    rootId: `pulse_${obj.uid}_f${w.frame}`,
     hook: 'on_effective_hit',
     originKind: 'persistent_pulse',
     baseKind: 'S',
@@ -329,6 +340,9 @@ export function enqueueHeroPulseTriggerOnceV43(
     segmentWeight: 1,
     hasValidTarget: enemy.life > 0 || w.enemies.some((x) => x.life > 0),
     targetId: enemy.id,
+    targetAliveV48: enemy.life > 0,
+    persistentWhitelistOkV48: whitelistOk,
+    carrierBaseSumSnapshotV48: obj.carrierBaseSumSnapshotV48,
   });
   return true;
 }
@@ -385,7 +399,12 @@ export function isHeroSlotActionReadyV43(params: {
   readonly isManualPreemptCheck?: boolean;
 }): boolean {
   const { w, pm, pools, slot, lockTable, hasHostChooser } = params;
-  if (!pools.slotUnlocked[slot]) return false;
+  const observe = decisionObserversV48.get(w);
+  const reject = (reason: string) => {
+    observe?.(reason, slot);
+    return false;
+  };
+  if (!pools.slotUnlocked[slot]) return reject('lockedSlot');
   const sk = pm.slots[slot];
   const tReplacement = slot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
   const hasTReplacement = Boolean(tReplacement);
@@ -393,31 +412,38 @@ export function isHeroSlotActionReadyV43(params: {
     const blocked = tReplacement
       ? Boolean(checkActionBaseLoadoutReadyV4(tReplacement.baseKind, tReplacement.tags, w.equipmentLoadout))
       : sk.components.some((c) => Boolean(checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!)));
-    if (blocked) return false;
+    if (blocked) return reject('loadout');
   }
-  if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return false;
+  if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return reject('cooldownBlocked');
   const isManualSlot = Boolean(params.isManualPreemptCheck || _manualFloorBypassSlotV43 === slot);
   const min4ARage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
   if (slot === 'Q' && pm.masteryId === '4A' && hasHostChooser && !isManualSlot && w.hero.secondaryResource < min4ARage) {
-    return false;
+    return reject('secondaryBlocked');
   }
   if (slot === 'Q' && pm.masteryId === '4B' && !evaluate4BTacticalStateV47(w, pools, resolveActiveWorldPostureV47(w)).readyToCommitQ) {
-    return false;
+    return reject('secondaryBlocked');
   }
   if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) {
-    return false;
+    return reject('secondaryBlocked');
   }
   if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) {
-    return false;
+    return reject('secondaryBlocked');
   }
-  if (hasHostChooser && !hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return false;
+  if (hasHostChooser && !hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return reject('corpse');
   if (slot === 'T' && !hasTReplacement && !isNativeTacticalFieldReadyV44(w, sk.skillId, pools)) {
-    return false;
+    return reject('field');
   }
   const bypassFloor = Boolean(params.ignoreManaTacticalFloor || isManualSlot);
   const floor = slot === 'P' || bypassFloor ? 0 : w.hero.manaTacticalFloor;
   const manaCost = tReplacement
     ? tReplacement.manaCost
     : resolveNativeSlotManaCostV44(w, slot, sk, pools);
-  return w.hero.mana >= manaCost && (w.hero.mana - manaCost) >= floor;
+  const ready = w.hero.mana >= manaCost && (w.hero.mana - manaCost) >= floor;
+  if (observe) {
+    let code = 'ready';
+    if (w.hero.mana < manaCost) code = w.hero.maxMana - w.hero.reservedMana < manaCost ? 'reserved' : 'mana';
+    else if (!ready) code = 'floor';
+    observe(code, slot, manaCost, floor);
+  }
+  return ready;
 }

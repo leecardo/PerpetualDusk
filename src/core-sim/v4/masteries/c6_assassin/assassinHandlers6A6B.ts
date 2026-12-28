@@ -11,11 +11,13 @@
 
 import type { PrimarySlotIdV4, Vec6 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { computeGenericAttributeIncV4 } from '../../foundation/softCurves.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import { detonatePersistentObjectLossyV4, repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from '../../runtime/triggerEffectsV48.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
@@ -24,6 +26,7 @@ import {
   compute6AReloadAmmoV44,
   compute6ASentryVolleyBonusV44,
   compute6BDodgeBonusV44,
+  grantTimedTacticalShieldV44,
 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
@@ -75,13 +78,15 @@ function spawn6AConstructInstanceV44(
     : 0;
   const baseScalar = (30 + world.build.level * 1.75 + pools.effectiveSlotLevels.P * 5.0 + (isMineR ? 10 : 0) + elemFlat * 0.72)
     * elemInc * (1 + attrBonus) * routeScale * awkMult * uBoost;
+  const fastMineV48 = isMineR && getV48BalanceSwitches().r3Mechanist6ASoloSentry22AndMineRadius;
   spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
     uid: `${kind}_f${world.frame}_${world.nextEventSeq++}`, kind, ownerId: 'hero', carrierId: null,
     pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + (isMineR ? 160 : 180),
-    periodFrames: isMineR ? 20 : 12, nextTickFrame: world.frame + 12,
+    periodFrames: isMineR ? (fastMineV48 ? 13 : 20) : 12, nextTickFrame: world.frame + (fastMineV48 ? 8 : 12),
     maxCountGroup: `6a_${kind}`, maxGroupInstances: capLimit,
     element: isMineR ? 'fire' : 'light', basePulseScalar: baseScalar,
-    radius: 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
+    radius: isMineR && getV48BalanceSwitches().r3Mechanist6ASoloSentry22AndMineRadius ? 5.8 : 5, remainingCharges: isMineR ? 4 : 10, terminationReason: null,
+    carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(world, 'S'),
     sourcePenetration: world.hero.sourcePenetration,
   }, !isMineR, world.terminationsLog);
 }
@@ -148,6 +153,9 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
       const effT = pools.effectiveSlotLevels.T;
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.24), 80);
+      }
       const focusTarget = (tier >= 10 ? world.enemies.find((e) => e.life > 0 && e.isEliteOrBoss) : undefined) ?? preferredTarget;
       if (tier >= 10) world.hero.retargeted6ATargetId = focusTarget.id;
       if (tier >= 15) {
@@ -183,6 +191,9 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'Q' && isMineR) {
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.12), 55);
+      }
       const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
       const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.45) / 1.45);
@@ -211,10 +222,12 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       for (const s of sentries) {
         s.nextTickFrame = Math.min(s.nextTickFrame, world.frame + 1);
       }
+      const waveMod6AL = getV48BalanceSwitches().r3Mechanist6ASoloSentry22AndMineRadius &&
+        world.build.level > 52 && world.enemies.filter((e) => e.life > 0).length >= 2 ? 0.64 : 1;
       return {
         ...draft,
         targetId: preferredTarget.id,
-        routeMultiplier: draft.routeMultiplier * (1 + sentries.length * 0.12) * uBoost,
+        routeMultiplier: draft.routeMultiplier * (1 + sentries.length * 0.12) * uBoost * waveMod6AL,
       };
     }
     return { ...draft, targetId: preferredTarget.id, routeMultiplier: draft.routeMultiplier * uBoost };
@@ -251,7 +264,10 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
       world.hero.poise6BDodgeBonus = compute6BDodgeBonusV44(pools.effectiveSlotLevels.T);
-      world.hero.poise6BDodgeEndFrame = world.frame + 63;
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.22), 80);
+      }
+      world.hero.poise6BDodgeEndFrame = world.frame + 75;
       if (tier >= 5) {
         world.hero.secondaryResource = Math.min(6, world.hero.secondaryResource + 1);
       }
@@ -288,6 +304,9 @@ export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.lastConsumedOrbs = actualConsumed;
       world.hero.lastRetainedOrbs = retained;
 
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.08), 50);
+      }
       const finisherMult = (world.hero.pending6BKickFinisherMult ?? 1) > 1 ? world.hero.pending6BKickFinisherMult! : 1;
       world.hero.pending6BKickFinisherMult = 1;
       const dualClawMult = world.hero.dualWieldWeapons

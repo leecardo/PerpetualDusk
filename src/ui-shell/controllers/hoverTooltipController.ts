@@ -591,10 +591,12 @@ function buildV41OwnedItemTooltipHtml(itemUid: string): string {
             ? `随从已穿戴 (${MERC_SLOT_LABELS_ZH_V41[mercSlot]})`
             : '已穿戴';
 
+  const effActor = location === 'merc' ? 'merc' : 'hero';
   const cmpHtml = renderEquippedComparisonHtmlV41({
     v41,
     item,
     location,
+    actor: effActor,
     compact: false,
   });
 
@@ -603,7 +605,7 @@ function buildV41OwnedItemTooltipHtml(itemUid: string): string {
       <span>位置：${escHtmlV41(locBadge)}</span>
       <span>物等 Lv.${item.itemLevel} · 点击卡片可在左侧操作</span>
     </div>
-    ${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, location === 'merc' ? 'merc' : 'hero'))}
+    ${renderFullItemTooltipHtmlV41(item, snap.activeSetCounts, getItemWearDiagnosticV41(v41, item, effActor), effActor)}
     ${cmpHtml}
   </div>`;
   if (_v41TooltipHtmlCacheV43.size >= 256) {

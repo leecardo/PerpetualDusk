@@ -1,8 +1,4 @@
-/**
- * PerpetualDusk V4.6 (`v4.6.0` · M03) · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, F = 40ms / 25 FPS)
- * Supports all 21 primary masteries, `holdForMana` low-mana Q conservation (`2C` / `5C`), `exp_2_2C` corpse-consume T shorten,
- * and 9 `replacesSlot: 'T'` dual-source cooldowns.
- */
+/** PerpetualDusk V4 · Deterministic 8-Phase Single-Frame Scheduler (stepFrameV4, 25 FPS) */
 
 import {
   ELEMENT_INDEX_V4,
@@ -59,6 +55,7 @@ import {
   resolveSkillCooldownFramesV43,
 } from './actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from './battleWorld.js';
+import { decisionObserversV48 } from './decisionProbeV48.js';
 import { tryExecute2BLDeathContagionOnceV47 } from './dotTacticsAndCatalysisV47.js';
 import { createFrameResourceLockTableV4, tryAcquireFrameResourceV4 } from './contentionLock.js';
 import {
@@ -73,9 +70,11 @@ import {
   stepEnemyPressureAttacksV4,
 } from './frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from './persistentObjects.js';
+import { computeTriggerCarrierBaseSumV48 } from './triggerEffectsV48.js';
 import { spawnProjectileBatchV4, stepProjectilesOneFrameV4 } from './projectiles.js';
 import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
-import { exportTriggerTelemetryV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
+import { captureEnemyOpeningLifeV48, settleFrameAllyContribV48 } from './triggerContributionWindowV48.js';
+import { exportTriggerTelemetryV4, releaseCompletedTriggerRootsV48, type TriggerEventCandidateV4 } from './triggerEngine.js';
 import { spawnBattlefieldCorpseV4 } from './unitsAndCorpses.js';
 
 export * from './battleWorld.js';
@@ -112,22 +111,18 @@ function runPhase3And4ActionsAndProjectiles(
       if (act.spawnsProjectile && target) {
         const pierceBonus = evaluateWorldSecondaryPassivesV43(w).resonancePierceBonus;
         const batchId = `${act.rootId}_b${act.currentSegment}`;
-        const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (act.projectileConfig?.speedBonusPct ?? 0);
+        const pc = act.projectileConfig;
+        const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (pc?.speedBonusPct ?? 0);
         const spawned = spawnProjectileBatchV4({
           batchId, rootId: act.rootId, ownerId: act.ownerId,
           origin: w.hero.pos, targetPos: { x: target.x, y: target.y },
-          speedPerFrame: 2.5 * (1 + projSpdPct / 100),
-          count: act.projectileConfig?.count ?? 1,
-          routeMultiplier: act.routeMultiplier,
-          pierce: (act.projectileConfig?.pierce ?? 0) + pierceBonus,
-          chain: (act.projectileConfig?.chain ?? 0) + (act.limitedChainBonus ?? 0),
-          allowBoundedExtraChain: act.projectileConfig?.allowBoundedExtraChain,
-          split: act.projectileConfig?.split, returnFlight: act.projectileConfig?.returnFlight,
-          isThrowingAxe: act.projectileConfig?.isThrowingAxe,
-          allowScatterFocusExtraHit: act.projectileConfig?.allowScatterFocusExtraHit,
-          unusedChainSingleRefract: act.projectileConfig?.unusedChainSingleRefract,
-          extraSingleRefractHops: act.projectileConfig?.extraSingleRefractHops,
-          splitReturnRetentionBonus: act.projectileConfig?.splitReturnRetentionBonus,
+          speedPerFrame: 2.5 * (1 + projSpdPct / 100), count: pc?.count ?? 1, routeMultiplier: act.routeMultiplier,
+          pierce: (pc?.pierce ?? 0) + pierceBonus, chain: (pc?.chain ?? 0) + (act.limitedChainBonus ?? 0),
+          allowBoundedExtraChain: pc?.allowBoundedExtraChain, split: pc?.split, returnFlight: pc?.returnFlight,
+          isThrowingAxe: pc?.isThrowingAxe, allowScatterFocusExtraHit: pc?.allowScatterFocusExtraHit,
+          chainRetentionOverrideV48: pc?.chainRetentionOverrideV48, scatterExtraHitScaleV48: pc?.scatterExtraHitScaleV48,
+          pierceFalloffMultV48: pc?.pierceFalloffMultV48, unusedChainSingleRefract: pc?.unusedChainSingleRefract,
+          extraSingleRefractHops: pc?.extraSingleRefractHops, splitReturnRetentionBonus: pc?.splitReturnRetentionBonus,
           bonusCritChanceOnMarkedTarget: act.bonusCritChanceOnMarkedTarget,
           bonusElementPenetration: act.bonusElementPenetration,
           bonusPenetrationElement: act.bonusPenetrationElement,
@@ -151,6 +146,7 @@ function runPhase3And4ActionsAndProjectiles(
           periodFrames: 15, nextTickFrame: w.frame + 15, maxCountGroup: act.spawnsPersistentKind, maxGroupInstances: 3,
           element: act.nativeElement, basePulseScalar: 32 * Math.max(0.1, act.routeMultiplier) * elemInc,
           radius: 4, remainingCharges: null, terminationReason: null,
+          carrierBaseSumSnapshotV48: computeTriggerCarrierBaseSumV48(w, 'S'),
           sourcePenetration: w.hero.sourcePenetration,
         }, act.spawnsPersistentKind === 'sentry', w.terminationsLog);
         effHit = true;
@@ -265,10 +261,15 @@ function decideAndCommitPhase7Hero(
   events: CombatEventV4[],
   choose?: HostSkillChoiceV4,
 ): void {
+  const observe = decisionObserversV48.get(w);
+  observe?.('phase7');
   if (w.activeAction || w.hero.isHardControlled || !w.enemies.some((e) => e.life > 0)) return;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const overheated = w.frame < w.hero.overheatLockoutEndFrame;
-  if (overheated && !can3ABreakOverheatWithTacticV44(w, pools)) return;
+  if (overheated && !can3ABreakOverheatWithTacticV44(w, pools)) {
+    observe?.('overheatLocked');
+    return;
+  }
 
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
@@ -356,6 +357,7 @@ export function stepFrameV4(
   const triggerQueue: TriggerEventCandidateV4[] = [];
 
   const effects = options.shellEffects;
+  const openLife = captureEnemyOpeningLifeV48(world.enemies);
   const openingLife = effects && new Map(world.enemies.map((e) => [e.id, e.life]));
   runPhase1And2ContinuousAndExpiry(world, events, effects);
   runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
@@ -394,12 +396,14 @@ export function stepFrameV4(
   }
 
   stepCompanionAttacksPhase8V44(world, options.shellEffects);
+  settleFrameAllyContribV48(world.triggerContribWindowV48, world.frame, openLife, world.enemies);
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);
 
   const usableMaxMana = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
   world.hero.life = Math.max(0, Math.min(world.hero.maxLife, world.hero.life));
   world.hero.mana = Math.max(0, Math.min(usableMaxMana, world.hero.mana));
   if (world.resourceLedger.length > 64) world.resourceLedger = world.resourceLedger.slice(-64);
+  releaseCompletedTriggerRootsV48(world);
 
   const ratio = world.totalManaDemanded > 0 ? world.totalManaSupplied / world.totalManaDemanded : 1.0;
   return {

@@ -27,10 +27,28 @@ import {
   type EnemyStatusCheckpointV42,
   type EnemyStatusRuntimeStateV42,
   type HeroStatusDefenseInputV42,
+  type HeroStatusModifiersV42,
+  type ActiveEnemyAurasV42,
   type LiveEnemyStatusUnitV42,
   type ThreatPressureConfigV46,
 } from './enemyAffixAndCurseRuntimeV42.js';
 import { recordCombatHeroHitAndLethalHostV44 } from './liveSessionTelemetryHostV44.js';
+
+export interface CounterStatusCtxV42 {
+  readonly enabled: boolean;
+  readonly heroDefense: HeroStatusDefenseInputV42;
+  readonly liveUnits: readonly LiveEnemyStatusUnitV42[];
+  readonly auras?: ActiveEnemyAurasV42;
+  heroMods?: HeroStatusModifiersV42;
+}
+
+export function syncStatusMirrorFieldsV42(c: any, state: EnemyStatusRuntimeStateV42, mods: HeroStatusModifiersV42, heroDefense?: HeroStatusDefenseInputV42): void {
+  c.enemyStatusV42 = state;
+  c.heroStatusModifiersV42 = mods;
+  c.arcaneWardTicks = state.arcaneWardTicks;
+  c.heroAmplifyTicks = state.curses.amplify;
+  if (heroDefense?.potionPoisonPenaltyMult !== undefined) c._v46PotionPoisonPenaltyMult = heroDefense.potionPoisonPenaltyMult;
+}
 
 export interface FrozenWaveStatusSnapshotV46 {
   readonly sourceKey: string | null;

@@ -7,6 +7,7 @@
 
 import type { PrimarySlotIdV4 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
@@ -110,9 +111,12 @@ function resolve5CMixedHolyDamageAgainstEnemyV46(
   totalRaw: number,
   critMult = 1.0,
 ): number {
+  const expHoly = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves && w.build.secondary.kind === 'class_expertise'
+    ? Math.max(0, (w.hero.globalIncByElement?.[5] ?? 0) * 0.95) + (w.keystoneConfig?.adaptationId === 'exp_5_5C' ? 0.28 : 0)
+    : 0;
   const half = totalRaw * 0.5 * critMult;
-  const lightRaw = half * (1 + Math.max(0, w.hero.globalIncByElement?.[3] ?? 0));
-  const fireRaw = half * (1 + Math.max(0, w.hero.globalIncByElement?.[1] ?? 0));
+  const lightRaw = half * (1 + Math.max(0, (w.hero.globalIncByElement?.[3] ?? 0) + expHoly));
+  const fireRaw = half * (1 + Math.max(0, (w.hero.globalIncByElement?.[1] ?? 0) + expHoly));
   const dLight = resolveSubEntityDamageAgainstEnemyV4(w, enemy, lightRaw, 'light', w.hero.sourcePenetration, true);
   const dFire = resolveSubEntityDamageAgainstEnemyV4(w, enemy, fireRaw, 'fire', w.hero.sourcePenetration, true);
   const lost = Math.min(enemy.life, dLight + dFire);
@@ -325,7 +329,8 @@ export const HYMN_AURA_5C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return { ...draft, baseKind: 'S', aoeRadiusOverride: 25 };
     }
 
-    return { ...draft, baseKind: 'S', routeMultiplier: draft.routeMultiplier * 0.90 };
+    const expP5C = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves && world.build.secondary.kind === 'class_expertise' && world.keystoneConfig?.adaptationId === 'exp_5_5C' ? 1.24 : 1;
+    return { ...draft, baseKind: 'S', routeMultiplier: draft.routeMultiplier * 0.90 * expP5C };
   },
 
   onEffectiveSegmentHit(

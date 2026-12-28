@@ -55,7 +55,14 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
       mkPiece('v41_set_2B_amulet', 'v41_set_2B_p3', '腐骨冥契项链', 'amulet', 'v41_base_29_amulet_exc', ['v41_aff_pen_magic_poison', 'v41_aff_soft_caster_triad'], { globalFcrPct: 10 }),
     ],
     '2件：毒与秘法抗性 +24% 且回蓝 +3.2/s', { resistances: [0, 0, 0, 0, 24, 24] as const, manaRegenPerSec: 3.2 },
-    '3件：毒素跳伤提速 +22%，毒/魔穿透 +8%、毒/魔增伤 +20% 与 +18% 双异常催化反应', { poisonFasterTickPct: 22, sourcePenetration: [0, 0, 0, 0, 8, 8] as const, globalIncByElement: [0, 0, 0, 0, 0.20, 0.20] as const, dualAilmentReactionPct: 18 },
+    '3件：毒素跳伤提速 +22%，毒/魔穿透 +8%、毒/魔增伤 +20%、+18% 双异常催化，催化成功触发剧毒孢爆', {
+      poisonFasterTickPct: 22, sourcePenetration: [0, 0, 0, 0, 8, 8] as const, globalIncByElement: [0, 0, 0, 0, 0.20, 0.20] as const, dualAilmentReactionPct: 18,
+      grantedTrigger: {
+        effectId: 'proc_catalysis_spore_bloom', hook: 'on_ailment_catalysis', allowedBases: ['W', 'S'],
+        personalIcdFrames: 30, groupIcdId: 'grp_catalysis_spore_bloom', groupIcdFrames: 30,
+        independentManaCost: 3, baseChance: 0.70, damageScalar: 150, element: 'poison',
+      },
+    },
     '占用副手，无法搭配高格挡圆盾',
   ),
   // 5. 3A Astral Heat (helm / bodyArmor / belt)
@@ -91,7 +98,14 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
       mkPiece('v41_set_4A_belt', 'v41_set_4A_p3', '赤潮饮血重带', 'belt', 'v41_base_28_belt_exc', ['v41_aff_core_max_life', 'v41_aff_core_life_regen'], { lifeRegenPerSec: 10 }),
     ],
     '2件：+12% 全局攻速与 +8% 武器招架率', { globalIasPct: 12, weaponParryChance: 0.08 },
-    '3件：+22% 流血异常强度、+20% 物理增伤与 +7% 物理穿透', { ailmentMagnitudePct: 22, globalIncByElement: [0.20, 0, 0, 0, 0, 0] as const, sourcePenetration: [7, 0, 0, 0, 0, 0] as const },
+    '3件：+22% 流血异常强度、+20% 物理增伤、+7% 物理穿透，招架成功触发裂刃反击', {
+      ailmentMagnitudePct: 22, globalIncByElement: [0.20, 0, 0, 0, 0, 0] as const, sourcePenetration: [7, 0, 0, 0, 0, 0] as const,
+      grantedTrigger: {
+        effectId: 'proc_parry_riposte', hook: 'on_parry', allowedBases: ['W', 'C'],
+        personalIcdFrames: 15, groupIcdId: 'grp_parry_riposte', groupIcdFrames: 15,
+        independentManaCost: 0, baseChance: 0.60, damageScalar: 90, element: 'phys',
+      },
+    },
     '完全解放双持武器与胸甲槽，但抗性补足需依赖首饰或圣物',
   ),
   // 8. 4B Martyr Self-Burn (helm / bodyArmor / amulet)

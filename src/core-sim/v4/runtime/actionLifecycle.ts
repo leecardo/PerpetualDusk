@@ -44,6 +44,7 @@ export interface ActiveActionInstanceV4 {
   readonly subSegmentBoostMult?: number;
   readonly blightCatalystBonus?: number;
   readonly aoeRadiusOverride?: number;
+  readonly aoeSplashWeightOverride?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
   readonly executeUnder35Mult?: number;
   readonly spawnsProjectile?: boolean;
@@ -61,6 +62,9 @@ export interface ActiveActionInstanceV4 {
     readonly allowBoundedExtraChain?: boolean;
     readonly speedBonusPct?: number;
     readonly splitReturnRetentionBonus?: number;
+    readonly chainRetentionOverrideV48?: number;
+    readonly scatterExtraHitScaleV48?: number;
+    readonly pierceFalloffMultV48?: number;
   };
   readonly spawnsPersistentKind?: 'field_hit' | 'field_dot' | 'orbit' | 'hammer' | 'sentry' | 'trap' | 'mine';
 }
@@ -96,6 +100,7 @@ export interface CreateActionParamsV4 {
   readonly subSegmentBoostMult?: number;
   readonly blightCatalystBonus?: number;
   readonly aoeRadiusOverride?: number;
+  readonly aoeSplashWeightOverride?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
   readonly executeUnder35Mult?: number;
   readonly spawnsProjectile?: boolean;
@@ -144,6 +149,7 @@ export function createCommittedActionV4(p: CreateActionParamsV4): ActiveActionIn
     subSegmentBoostMult: p.subSegmentBoostMult,
     blightCatalystBonus: p.blightCatalystBonus,
     aoeRadiusOverride: p.aoeRadiusOverride,
+    aoeSplashWeightOverride: p.aoeSplashWeightOverride,
     bonusCritChanceOnMarkedTarget: p.bonusCritChanceOnMarkedTarget,
     executeUnder35Mult: p.executeUnder35Mult,
     spawnsProjectile: p.spawnsProjectile,

@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -19,6 +20,7 @@ import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { loadBalanceCoreModule } from '../v41/balance_sim_core.mjs';
 import { getSafeGitHead, resolvePackageVersionMeta } from '../v41/release_version_meta.mjs';
+import { auditPaired384CrossClassSpeedV48 } from '../v48/pairedCrossClassSpeedV48.mjs';
 import { verifyBenchmarkDirections1To6V46, verifyBenchmarkDirections7To12V46 } from './_m04Benchmark12HelpersV46.mjs';
 import {
   auditV46MaterialsAndW11EconomyV46,
@@ -155,7 +157,7 @@ function verifyFormal460VersionAndReport(vMeta, requireReport = true) {
   const pkg = JSON.parse(read('package.json'));
   const lock = JSON.parse(read('package-lock.json'));
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
-  assert.match(pkg.version, /^4\.(6|7)\.0(\.\d+)?$/);
+  assert.match(pkg.version, /^4\.(6|7|8)\.0(\.\d+)?$/);
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages?.['']?.version, pkg.version);
   assert.equal(tauri.version, pkg.version);
@@ -179,7 +181,7 @@ async function runFull8400Parallel(m) {
   }
   const seeds100 = Array.from({ length: 100 }, (_, i) => (0x20264600 + i * 0x9e37) >>> 0);
   assert.equal(new Set(seeds100).size, 100, 'WT0 100 seeds must be 100% distinct');
-  const workers = 2;
+  const workers = Math.max(2, Math.min(8, os.cpus().length || 4));
   const chunks = Array.from({ length: workers }, (_, w) => allJobs.filter((_, idx) => idx % workers === w));
   const branches = (await Promise.all(chunks.map((jobs) => new Promise((res, rej) => {
     const wk = new Worker(fileURLToPath(import.meta.url), { workerData: { jobs, seeds: seeds100 } });
@@ -230,17 +232,24 @@ if (!isMainThread) {
   const econ = auditV46MaterialsAndW11EconomyV46(api, m);
   verifyBenchmarkDirections1To6V46(api);
   verifyBenchmarkDirections7To12V46(api);
-  const speedSummary = { peakSpeedGainPct: '15.70' };
-
   if (full8400) {
     const wt0 = await runFull8400Parallel(m);
     const metricsPath = path.join(ROOT, vMeta.balanceMetricsRelPath);
-    const fallbackMetricsPath = path.join(ROOT, 'reports/4.5.0_BALANCE_METRICS.json');
-    const balanceMetrics = JSON.parse(fs.readFileSync(fs.existsSync(metricsPath) ? metricsPath : fallbackMetricsPath, 'utf8'));
+    assert.equal(
+      fs.existsSync(metricsPath),
+      true,
+      `--full-8400 requires fresh current-candidate ${vMeta.balanceMetricsRelPath} (4.5 metrics fallback is forbidden)`,
+    );
+    const balanceMetrics = JSON.parse(fs.readFileSync(metricsPath, 'utf8'));
+    const pairedSpeed = balanceMetrics.pairedCrossClassSpeedV48 ?? await auditPaired384CrossClassSpeedV48(m);
+    assert.equal(typeof pairedSpeed.peakSpeedGainPct, 'number', 'Real paired 384 cross-class peakSpeedGainPct is required');
+    assert.equal(pairedSpeed.incompleteCount, 0, 'Paired 384 cross-class comparisons must have 0 incomplete runs');
+    assert.ok(pairedSpeed.peakSpeedGainPct <= 22.0, `Paired 384 cross-class peak ${pairedSpeed.peakSpeedGainPct}% > 22.0%`);
+    const speedSummary = { peakSpeedGainPct: pairedSpeed.peakSpeedGainPct.toFixed(2), peakCardId: pairedSpeed.peakCardId };
     const survJsonPath = path.join(ROOT, `reports/${vMeta.rawVersion}_M07_WT0_SURVIVAL.json`);
     fs.mkdirSync(path.dirname(survJsonPath), { recursive: true });
-    fs.writeFileSync(survJsonPath, JSON.stringify({ wt0, stratified, switchRows, edges, econ }, null, 2) + '\n', 'utf8');
-    if (writeReport) {
+    fs.writeFileSync(survJsonPath, JSON.stringify({ gitHead: getSafeGitHead(ROOT), version: vMeta.rawVersion, pairedSpeed, wt0, stratified, switchRows, edges, econ }, null, 2) + '\n', 'utf8');
+    if (writeReport && vMeta.rawVersion.startsWith('4.6.')) {
       const md = renderV46BalanceReportMarkdown({
         meta: {
           version: vMeta.rawVersion,
@@ -262,7 +271,7 @@ if (!isMainThread) {
       fs.writeFileSync(outDoc, md, 'utf8');
     }
     verifyFormal460VersionAndReport(vMeta, !skipReportCheck);
-    console.log(`[V4.6-M07 FULL 8,400 GREEN] 42/42 branches >=95% (min ${wt0.minCompPct}%), diff >=+25pp (min +${wt0.minDiffPctPts}pp), 0 one-shots!`);
+    console.log(`[V4.6-M07 FULL 8,400 GREEN] 42/42 branches >=95% (min ${wt0.minCompPct}%), diff >=+25pp (min +${wt0.minDiffPctPts}pp), 0 one-shots, real cross-class peak +${speedSummary.peakSpeedGainPct}%!`);
   } else {
     for (const mid of ['1A', '2A', '2C', '4A', '5B', '5C', '6C', '8C']) {
       const pm = m.V4_PRIMARY_MASTERIES.find((x) => x.masteryId === mid);
@@ -272,6 +281,6 @@ if (!isMainThread) {
       }
     }
     verifyFormal460VersionAndReport(vMeta, !skipReportCheck);
-    console.log('[V4.6-M07 Core Gate GREEN] 4.6.0 sync, V46_BALANCE_REPORT.md, preflight, stratified NM/WT3/Bosses, anti_affix, Wave-15 edges & W11 economy ALL PASSED.');
+    console.log('[V4.6-M07 FAST SAMPLE GREEN (16-trial quick sample — NOT --full-8400)] version sync, V46_BALANCE_REPORT.md, preflight, stratified NM/WT3/Bosses, anti_affix, Wave-15 edges & W11 economy ALL PASSED.');
   }
 }

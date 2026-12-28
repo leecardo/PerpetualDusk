@@ -7,6 +7,7 @@
 
 import type { CombatEventV4, PrimarySlotIdV4, Vec6 } from '../../contracts/index.js';
 import { computeAttackFramesV4 } from '../../foundation/breakpoints.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { resolveResistancesAndArmorV4 } from '../../math/defenseMitigation.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -16,6 +17,7 @@ import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatR
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
+  grantTimedTacticalShieldV44,
   refundHeroManaWithLedgerV44,
   resolveEnemyTacticalVulnV44,
   resolveEnemyTargetResDebuffVecV44,
@@ -195,7 +197,12 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (!target) return draft;
 
     if (slot === 'U') {
-      world.hero.shadowClonesV46 = { count: pools.activeBranch === 'L' ? 2 : 1, endFrame: world.frame + 250 };
+      const cnt = pools.activeBranch === 'L' ? 2 : 1;
+      const seq = world.nextRootSeq++;
+      const instanceIds = cnt === 2
+        ? [`shadow_clone_${seq}_1`, `shadow_clone_${seq}_2`]
+        : [`shadow_clone_${seq}_1`];
+      world.hero.shadowClonesV46 = { count: cnt, endFrame: world.frame + 250, instanceIds };
       world.hero.shadowCloneSplashTakenMultV46 = 0.75;
       return 'handled_instant';
     }
@@ -204,6 +211,9 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const tier = pools.tacticalMilestoneTier;
       const effT = Math.max(1, pools.effectiveSlotLevels.T);
       world.hero.fade6CEndFrameV46 = world.frame + 150;
+      if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
+        grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.14), 75);
+      }
       if (tier >= 5) {
         const cleaned = cleanseHeroAndMercDotsEachKindV46(world.hero.enemyStatusV46, 2, false, ['bleed', 'poison']);
         world.hero.enemyStatusV46 = cleaned.nextState;

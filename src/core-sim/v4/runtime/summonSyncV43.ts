@@ -7,6 +7,7 @@
 
 import type { ElementV4 } from '../contracts/index.js';
 import { computeSummonActionFramesV4 } from '../foundation/breakpoints.js';
+import { computeHighLevelPeakFactorV48 } from '../foundation/v48BalanceSwitches.js';
 import { deriveCommandModelV4 } from '../progression/attributesAndCommand.js';
 import {
   evaluateSkillPoolsV4,
@@ -124,7 +125,8 @@ function recomputeSummonUnscaledBaseV43(
     const hK = pools.effectiveSecondaryColumns.k;
     const lvlScale = 1 + Math.max(0, world.build.level - 1) * 0.042;
     const secBoost = (1 + (hK - 5) * 0.06 + pools.effectiveSecondaryColumns.r * 0.03) * lvlScale;
-    return { hp: Math.round(240 * secBoost), atk: Math.round(38 * secBoost) };
+    const loneWolfMod = world.hero.v41DefenseWired ? computeHighLevelPeakFactorV48(world.build.level, 0.58) : 1;
+    return { hp: Math.round(240 * secBoost), atk: Math.round(38 * secBoost * loneWolfMod) };
   }
   if (uid.startsWith('sec_undead_')) {
     const factor = inheritanceFactorLocal(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
@@ -151,7 +153,8 @@ function recomputeSummonUnscaledBaseV43(
   }
   if (world.build.primaryMasteryId === '8C' && unit.category === 'Beast') {
     if (uid.startsWith('wolf_pack_')) {
-      return { hp: Math.round(155 * unitScale), atk: Math.round(27 * unitScale) };
+      const packMod = computeHighLevelPeakFactorV48(world.build.level, 0.22);
+      return { hp: Math.round(155 * unitScale), atk: Math.round(27 * unitScale * packMod) };
     }
     const symTable: Readonly<Record<string, readonly [number, number]>> = {
       wolf_sym_1: [145, 25],
@@ -205,6 +208,7 @@ export function ensure8CPackRosterV43(world: SimBattleWorldV4, pools: EvaluatedS
     world.build.level < 10 && pools.effectiveSlotLevels.Q < 3
       ? Math.max(1, 1 + Math.floor(pools.effectiveSlotLevels.Q / 2))
       : 6;
+  const packPeakMod = computeHighLevelPeakFactorV48(world.build.level, 0.20);
   for (let wolfIdx = 1; wolfIdx <= maxWolvesByInvest; wolfIdx++) {
     const uid = `wolf_pack_${wolfIdx}`;
     if (world.companions.some((u) => u.uid === uid)) continue;
@@ -212,7 +216,7 @@ export function ensure8CPackRosterV43(world: SimBattleWorldV4, pools: EvaluatedS
     world.companions.push(
       buildHeroSummonUnitV43(world, {
         uid, category: 'Beast', role: 'wolf', summonCapCost: 2,
-        unscaledMaxLife: Math.round(155 * unitScale), unscaledAttackScalar: Math.round(27 * unitScale),
+        unscaledMaxLife: Math.round(155 * unitScale), unscaledAttackScalar: Math.round(27 * unitScale * packPeakMod),
         baseActionIntervalFrames: 13, nextActionDelayFrames: 4, pos: { x: 1.5, y: 0.5 },
       }),
     );
@@ -239,6 +243,9 @@ export function syncActiveCompanionStatsOnLoadoutChangeV43(world: SimBattleWorld
     }
     unit.attackScalar = Math.max(1, Math.round(base.atk));
     unit.actionIntervalFrames = computeSummonActionFramesV4(baseFrames, mults.totalSummonIas);
+    if (world.frame === 0 && unit.uid === KEYSTONE_SINGLE_WOLF_UID_V43 && world.hero.v41DefenseWired && computeHighLevelPeakFactorV48(world.build.level, 0.58) < 1) {
+      unit.nextActionFrame = Math.max(unit.nextActionFrame, 8);
+    }
     unit.nextActionFrame = Math.min(unit.nextActionFrame, world.frame + unit.actionIntervalFrames);
     unit.sourcePenetration = world.hero.sourcePenetration;
   }

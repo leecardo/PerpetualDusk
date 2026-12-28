@@ -1,14 +1,5 @@
 #!/usr/bin/env node
-/**
- * PerpetualDusk V4.3–V4.5 · 3-Tier Concurrent Gate Orchestrator (`scripts/v43/run_gates_v43.mjs`)
- * Tiers:
- *   - L1 `npm run verify:fast` (supports `-- --shard=01..12`): hygiene + parallel (tsc --noEmit || targeted memory tests) (<= 15s)
- *   - L2 `npm run verify:core`: L1 + multi-core worker pool running all deterministic V4/V4.1/V4.2/V4.3/V4.4/V4.5 Node suites (0 tracked-file writes)
- *   - L3 `npm run verify:release` (supports `-- --no-browser` & `-- --write-reports`):
- *       Stage A (single dual build + dist SHA-256 snapshot) -> Stage B (L2 pool) -> Stage C (statistical & economy pool)
- *       -> Stage D (shared read-only static HTTP server serial Chromium suites, or honest --no-browser degradation)
- *       -> Stage E (dist SHA-256 anti-clobber check + V43_RELEASE_AUDIT.json)
- */
+/** PerpetualDusk V4.3–V4.8 · 3-Tier Gate Orchestrator (`fast` | `core` | `release` Stages A..E) */
 
 import assert from 'node:assert/strict';
 import { execFileSync, execSync, spawn } from 'node:child_process';
@@ -80,7 +71,7 @@ const V42_CORE_SUITES = [
   'scripts/v42/test_shield_swap_and_attr_alignment.mjs',
 ];
 
-const STATISTICAL_SUITES = [
+export const STATISTICAL_SUITES = [
   'scripts/v41/test_v41_mf_economy_stats.mjs',
   'scripts/v41/benchmark_v41_balance_matrix.mjs',
   'scripts/v42/test_v42_15_m16_and_crash.mjs',
@@ -104,6 +95,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v47/verify_v47_m05_browser_f2_f6_loops.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m07_browser_release_evidence.mjs', args: [] },
+  ...discoverSuitesByPrefix('scripts/v48', /^verify_v48_.*_browser_.*\.mjs$/).map(script => ({ script, args: [] })),
 ];
 
 const SHARD_TEST_MAP = Object.freeze({
@@ -137,24 +129,29 @@ function discoverDeterministicSuites() {
     ...discoverSuitesByPrefix('scripts/v45', /^test_v45_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v46', /^test_v46_.*\.mjs$/),
     ...discoverSuitesByPrefix('scripts/v47', /^test_v47_.*\.mjs$/),
+    ...discoverSuitesByPrefix('scripts/v48', /^test_v48_.*\.mjs$/),
   ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
-function resolveCoreSuites() {
+export function resolveCoreSuites() {
   const heavyFirst = [
     'scripts/v43/test_v43_00_playtest_fixes.mjs',
     'scripts/v41/test_v41_full_ui_integrity.mjs',
     'scripts/v41/test_v41_live_rescue_regression.mjs',
   ];
   const all = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverDeterministicSuites()];
+  const scripts = [...all, ...STATISTICAL_SUITES, ...BROWSER_SUITES.map(b => b.script)];
+  assert.equal(new Set(scripts).size, scripts.length, 'Duplicate suite registration');
+  assert.ok(all.some(s => s.startsWith('scripts/v48/')), 'No V4.8 deterministic suites');
+  assert.ok(BROWSER_SUITES.some(b => b.script.startsWith('scripts/v48/')), 'No V4.8 browser suites');
   return [...heavyFirst.filter((s) => all.includes(s)), ...all.filter((s) => !heavyFirst.includes(s))];
 }
 
 async function runCorePool(suites, workers, env) {
-  // M4 measures single-core FPS by wall time; don't race the other suites for CPU.
-  const benchmark = 'scripts/v41/test_v41_m4_release_gate.mjs';
-  const isolated = await runPool(suites.filter((s) => s === benchmark), 1, env);
-  const parallel = await runPool(suites.filter((s) => s !== benchmark), workers, env);
+  // Both FPS gates use wall time; run them separately before the worker pool.
+  const benchmarks = new Set(['scripts/v41/test_v41_m4_release_gate.mjs', 'scripts/v4/audit_v4_p5_release.mjs']);
+  const isolated = await runPool(suites.filter(s => benchmarks.has(s)), 1, env);
+  const parallel = await runPool(suites.filter(s => !benchmarks.has(s)), workers, env);
   return [...isolated, ...parallel];
 }
 
@@ -175,10 +172,12 @@ function resolveFastSuites(shard) {
   const dynamicSuites = discoverDeterministicSuites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    const prefix = new RegExp(`^test_v4[34567]_${shard}_`);
+    const prefix = new RegExp(`^test_v4[345678]_${shard}_`);
     for (const s of dynamicSuites) if (prefix.test(path.basename(s))) set.add(s);
     return [...set];
   }
+  const latestV48 = dynamicSuites.filter(s => s.startsWith('scripts/v48/')).at(-1);
+  if (latestV48) set.add(latestV48);
   const latestV47 = dynamicSuites.filter((s) => s.startsWith('scripts/v47/')).at(-1);
   if (latestV47) set.add(latestV47);
   const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/')).at(-1);
@@ -342,9 +341,34 @@ export function startSharedReadOnlyDistServer(distDir) {
   });
 }
 
+function verifyFiveSourcesAndHeavyReceiptsV48(stage, vMeta, gitHead) {
+  if (stage === 'A') {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+    const tauri = JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri/tauri.conf.json'), 'utf8'));
+    const relTs = fs.readFileSync(path.join(ROOT, 'src/releaseVersion.ts'), 'utf8');
+    const cl = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+    assert.equal(lock.version, pkg.version); assert.equal(lock.packages?.['']?.version, pkg.version);
+    assert.equal(tauri.version, pkg.version); assert.ok(relTs.includes(`'${pkg.version}'`) && cl.includes(`## [v${pkg.version}]`));
+    return;
+  }
+  for (const rel of [vMeta.balanceMetricsRelPath, `reports/${vMeta.rawVersion}_M07_WT0_SURVIVAL.json`, 'reports/v48/m07/m07_stage_c_receipt.json']) {
+    const abs = path.join(ROOT, rel);
+    assert.equal(fs.existsSync(abs), true, `Missing Stage C receipt: ${rel}`);
+    const data = JSON.parse(fs.readFileSync(abs, 'utf8'));
+    const head = data.gitHead ?? data.meta?.gitHead;
+    const ver = data.version ?? data.meta?.version;
+    assert.equal(head, gitHead, `Receipt ${rel} gitHead ${head} !== ${gitHead}`);
+    assert.equal(ver, vMeta.rawVersion, `Receipt ${rel} version ${ver} !== ${vMeta.rawVersion}`);
+  }
+}
+
 async function executeReleasePipeline(opts, workers) {
   const t0 = performance.now();
-  console.log('[Stage A] Running static hygiene, typecheck & single clean dual build...');
+  const vMeta = resolvePackageVersionMeta(ROOT);
+  const gitHead = getSafeGitHead(ROOT);
+  console.log('[Stage A] Running 5-source version check, hygiene, typecheck & single clean dual build...');
+  verifyFiveSourcesAndHeavyReceiptsV48('A', vMeta, gitHead);
   runHygieneSync();
   await runTscNoEmitAsync();
   const smokeTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v43-smoke-'));
@@ -356,18 +380,19 @@ async function executeReleasePipeline(opts, workers) {
   execSync('npm run build && npm run build:singlefile', { cwd: ROOT, stdio: 'inherit' });
   await runPool(['scripts/v42/test_v42_p0_atlas_integrity.mjs'], 1);
   const distHashBefore = hashDirectoryTree(path.join(ROOT, 'dist'));
+  const sfBefore = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'dist-singlefile/index.html'))).digest('hex');
 
   console.log(`[Stage B] Running deterministic suites across ${workers} worker(s)...`);
   const coreSuites = resolveCoreSuites();
-  const stageB = await runCorePool(coreSuites, workers, opts.writeReports ? {} : { PD_NO_TRACKED_REPORT_WRITE: '1' });
+  const stageB = await runCorePool(coreSuites, workers, { PD_NO_TRACKED_REPORT_WRITE: '1' });
 
-  console.log('[Stage C] Running heavy statistical & economy benchmarks...');
-  const stageCItems = STATISTICAL_SUITES.map((s) => (
-    opts.writeReports && s.includes('benchmark_v41_balance_matrix.mjs')
-      ? { script: s, args: ['--write-reports'] }
-      : { script: s, args: [] }
-  ));
-  const stageC = await runPool(stageCItems, Math.min(3, workers));
+  console.log('[Stage C] Running heavy statistical, WT0-8400 & Matrix-C/Naked/Economy benchmarks...');
+  const stageC1 = await runPool(STATISTICAL_SUITES.map((s) => ({ script: s, args: [] })), Math.min(3, workers));
+  const stageC2 = await runPool([
+    { script: 'scripts/v46/test_v46_07_dual_balance_and_wt0_survival.mjs', args: ['--full-8400'] },
+    { script: 'scripts/v48/collect_v48_m05_experiments.mjs', args: ['--candidate-only', '--m07-receipt'] },
+  ], 1);
+  const stageC = [...stageC1, ...stageC2];
 
   const skippedRequiresHostChromium = [];
   let stageD = [];
@@ -387,21 +412,23 @@ async function executeReleasePipeline(opts, workers) {
     }
   }
 
-  console.log('[Stage E] Verifying dist/ snapshot hash anti-clobber invariant...');
+  console.log('[Stage E] Verifying dist/ & singlefile SHA-256 anti-clobber + Stage C receipts...');
   const distHashAfter = hashDirectoryTree(path.join(ROOT, 'dist'));
-  assert.equal(distHashAfter, distHashBefore, 'Stage E FAILED: dist/ snapshot hash was mutated by test/audit scripts!');
-
-  const vMeta = resolvePackageVersionMeta(ROOT);
+  const sfAfter = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'dist-singlefile/index.html'))).digest('hex');
+  assert.equal(distHashAfter, distHashBefore, 'Stage E FAILED: dist/ snapshot hash was mutated!');
+  assert.equal(sfAfter, sfBefore, 'Stage E FAILED: dist-singlefile/index.html hash was mutated!');
+  verifyFiveSourcesAndHeavyReceiptsV48('E', vMeta, gitHead);
   const auditPayload = {
     version: vMeta.rawVersion,
     displayVersion: vMeta.displayVersion,
     generatedAt: new Date().toISOString(),
-    gitHead: getSafeGitHead(ROOT),
+    gitHead,
     workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
     nodeVersion: process.version,
     platform: `${process.platform}-${process.arch}`,
     elapsedSec: Number(((performance.now() - t0) / 1000).toFixed(2)),
     distSha256: distHashAfter,
+    singlefileSha256: sfAfter,
     distZeroClobberVerified: true,
     deterministicPassed: stageB.length,
     statisticalPassed: stageC.length,
@@ -410,8 +437,9 @@ async function executeReleasePipeline(opts, workers) {
     hostL4Command: 'npm run verify:release -- --write-reports',
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
+  const trackedAudit = vMeta.rawVersion.startsWith('4.8.') ? 'docs/v4.8/V48_RELEASE_AUDIT.json' : 'docs/v4.7/V47_RELEASE_AUDIT.json';
   const auditFiles = opts.writeReports
-    ? [reportPath('RELEASE_AUDIT.json', ROOT), path.join(ROOT, 'docs/v4.7/V47_RELEASE_AUDIT.json')]
+    ? [reportPath('RELEASE_AUDIT.json', ROOT), path.join(ROOT, trackedAudit)]
     : [reportPath('RELEASE_AUDIT.json', ROOT), reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];
   for (const outFile of auditFiles) {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });

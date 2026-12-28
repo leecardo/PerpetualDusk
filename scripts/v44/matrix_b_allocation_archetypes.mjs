@@ -86,7 +86,7 @@ export function buildArchetypeSpecV44(m, pm, branch, archetype, level = 85) {
   } else if (archetype === 'cycle') {
     str = meta.statFocus === 'str' ? 136 : 98;
     dex = meta.statFocus === 'dex' ? 136 : 98;
-    ene = meta.statFocus === 'ene' ? 205 : 156;
+    ene = meta.statFocus === 'ene' ? 194 : 156;
   } else {
     str = meta.statFocus === 'str' ? 124 : 98;
     dex = meta.statFocus === 'dex' ? 124 : 98;
@@ -214,7 +214,7 @@ function applyPressureToWaveV44(c, w) {
   }
 }
 
-export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed }) {
+export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed, trace }) {
   const spec = buildArchetypeSpecV44(m, pm, branch, archetype, 85);
   const { c, w, chronicle, runtime } = wireArchetypeFixtureV44(m, pm, branch, spec, mode, seed);
   applyPressureToWaveV44(c, w);
@@ -222,18 +222,11 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
   const targetWaves = mode === 'waves' ? 3 : 1;
   const maxFrames = mode === 'waves' ? 500 : 420;
   const qSpec = pm.slots.Q;
-  const tSpec = pm.slots.T;
   const qNeedMana = Math.max(10, qSpec.manaCost);
   const dualCore = ['2B', '5A', '6A', '8A'].includes(pm.masteryId);
 
-  let frames = 0;
-  let wavesCleared = 0;
-  let totalDealt = 0;
-  let totalIncomingHeroDmg = 0;
-  let potionsUsed = 0;
-  let decisionPoints = 0;
-  let resourceWindowDecisions = 0;
-  let prevRootId = '';
+  let frames = 0, wavesCleared = 0, totalDealt = 0, totalIncomingHeroDmg = 0;
+  let potionsUsed = 0, decisionPoints = 0, resourceWindowDecisions = 0, prevRootId = '';
   let prevBelt = c.belt.heal + c.belt.rejuv + c.belt.mana;
 
   while (frames < maxFrames) {
@@ -243,22 +236,35 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     const preMana = w.hero.mana;
     const preOverheated = w.frame < w.hero.overheatLockoutEndFrame;
     const qCdReady = (w.cooldownEndFrames[qSpec.skillId] ?? 0) <= w.frame + 1;
-    const tOnCd = (w.cooldownEndFrames[tSpec.skillId] ?? 0) > w.frame + 1;
+    const preTCd = w.cooldownEndFrames[pm.slots.T.skillId] ?? 0;
+    const preUCd = w.cooldownEndFrames[pm.slots.U.skillId] ?? 0;
 
+    const beltBefore = c.belt;
     m.stepLiveCombatTickV4(chronicle, runtime);
+    const firedInstantTU = (w.cooldownEndFrames[pm.slots.T.skillId] ?? 0) > preTCd || (w.cooldownEndFrames[pm.slots.U.skillId] ?? 0) > preUCd;
     frames += 1;
+    if (trace) {
+      if (beltBefore !== c.belt) trace.resets.push(frames);
+      if (!w.activeAction) trace.idleFrames++;
+      if (waveRef !== c.enemies) {
+        if (waveRef.some(e => e.hp > 0)) trace.outcome = 'retreat';
+        else trace.clears.push(frames);
+      }
+    }
 
     const act = w.activeAction;
-    if (!act) {
+    if (!act && !firedInstantTU && w.enemies.some((e) => e.life > 0)) {
       decisionPoints += 1;
       resourceWindowDecisions += 1;
-    } else if (act.rootId !== prevRootId) {
+    } else if (!act && firedInstantTU) {
+      decisionPoints += 1;
+    } else if (act && act.rootId !== prevRootId) {
       prevRootId = act.rootId;
       decisionPoints += 1;
       const isFallback = act.tags.includes('basic_fallback');
       const isForcedBuilder = act.slot === 'P' && !dualCore && qCdReady;
       const manaStressed = preMana < qNeedMana + w.hero.manaTacticalFloor + 6;
-      if (isFallback || preOverheated || (isForcedBuilder && (manaStressed || tOnCd))) {
+      if (isFallback || preOverheated || (isForcedBuilder && manaStressed)) {
         resourceWindowDecisions += 1;
       }
     }
@@ -281,6 +287,7 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     }
   }
 
+  if (trace) trace.outcome ??= trace.clears.length === targetWaves ? 'cleared' : 'timeout';
   const sec = Math.max(0.04, frames / 25);
   const resourceWindowPct = Number(((resourceWindowDecisions / Math.max(1, decisionPoints)) * 100).toFixed(2));
   return {
@@ -381,7 +388,10 @@ export function runMatrixB648BenchmarkV44(m, options = {}) {
         for (const mode of modes) {
           const runs = seeds.map((seed) => {
             totalSimulations += 1;
-            return runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed });
+            const trace = options.onBattle ? { clears: [], resets: [], idleFrames: 0 } : null;
+            const result = runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed, trace });
+            options.onBattle?.({ masteryId: pm.masteryId, branch, archetype, mode, seed, trace, ...result });
+            return result;
           });
           const avg = (fn) => Number((runs.reduce((s, r) => s + fn(r), 0) / runs.length).toFixed(2));
           cellResults.push({

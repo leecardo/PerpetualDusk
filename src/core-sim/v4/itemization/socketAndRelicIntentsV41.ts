@@ -246,6 +246,8 @@ export function applyStarterProvisionIntentV41(
     : mastery === '6C' ? shadowClawId
     : mastery === '6B' ? 'v41_base_04_claw_norm'
     : (mastery === '5B' || mastery === '5C') ? 'v41_base_03_scepter_norm'
+    // A weaker alternating off-hand lowers DPS and gets rejected by smart wear.
+    : mastery === '4A' ? 'v41_base_02_waraxe_norm'
     : mastery === '4C' ? 'v41_base_06_greatsword_norm'
     : isCaster ? 'v41_base_16_wand_norm' : 'v41_base_01_broadsword_norm';
   const extraOff =

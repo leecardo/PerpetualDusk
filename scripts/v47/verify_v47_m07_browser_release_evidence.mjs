@@ -145,7 +145,7 @@ async function runSixIndependentPairedReplays(webUrl, seedBundleCode) {
     });
     if (v.stageOff) assert.deepEqual([r.ingested, r.peakRings, r.peakPops], [0, 0, 0]);
     else assert.ok(r.ingested > 0, 'Stage feedback probe must observe ticks');
-    assert.ok(r.peakPops <= 18, `${v.id} peakPops ${r.peakPops} exceeded cap 18`);
+    assert.ok(r.peakPops <= 12, `${v.id} desktop peakPops ${r.peakPops} exceeded V4.8 cap 12`);
     assert.ok(r.peakRings <= Math.max(1, r.enemyCount), `${v.id} catalysis rings exceeded 1 per target`);
     runs.push(r);
   }
@@ -159,7 +159,7 @@ async function runSixIndependentPairedReplays(webUrl, seedBundleCode) {
   assert.ok(emberHd >= 1 && emberFc >= 1, `1.0s ember warning must render in HD2D (${emberHd}) & FC8 Low-FX (${emberFc})`);
   assert.ok(multiWaveDrain.wave1Ids.length && multiWaveDrain.nextIds.length &&
     multiWaveDrain.nextIds.every(id => !multiWaveDrain.wave1Ids.includes(id)), `No new wave: ${JSON.stringify(multiWaveDrain)}`);
-  assert.ok(multiWaveDrain && multiWaveDrain.staleRings === 0 && multiWaveDrain.staleMiasma === 0 && multiWaveDrain.peakPops <= 18,
+  assert.ok(multiWaveDrain && multiWaveDrain.staleRings === 0 && multiWaveDrain.staleMiasma === 0 && multiWaveDrain.peakPops <= 12,
     `Multi-wave drain retained stale target overlays: ${JSON.stringify(multiWaveDrain)}`);
 
   return { pairedVariants: runs, emberHd, emberFc, multiWaveDrain };
@@ -184,6 +184,7 @@ async function captureNarrowMobileEvidence(webUrl) {
       for (let i = 0; i < 3; i++) document.querySelector('[data-v44-pri-slot-card="U"] button[data-alloc-amt="1"]')?.click();
     })()`);
     await savePng(tab390, '02_character_5c_compact_cards_390x844.png');
+    assert.ok(await tab390.evalJs(`(window.StageBridge?.pops?.length ?? 0) <= 8`), '390x844 narrow pops <= 8');
     assert.equal(await tab390.evalJs(`Math.max(0, document.documentElement.scrollWidth - window.innerWidth)`), 0);
     assert.equal(tab390.pageErrors.length, 0);
     await tab390.close();

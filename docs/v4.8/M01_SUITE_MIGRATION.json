@@ -1,0 +1,463 @@
+{
+  "stage": "M01",
+  "baselineCommit": "5a9543a7350d169c16c89d96c440dd8ad8a98a7e",
+  "m00Counts": {
+    "deterministic": 115,
+    "statistical": 3,
+    "browser": 17
+  },
+  "m01Counts": {
+    "deterministic": 119,
+    "statistical": 3,
+    "browser": 18
+  },
+  "migratedHelpers": {
+    "scripts/v42/test_v42_p0_atlas_integrity.mjs": "由 test_v42_p0_baseline 调用；升级当前图集总量/字节断言至 scripts/v48/atlasStage.mjs（M01 708 张 / 3,589,366 B），完整保留旧 680 张精灵逐键 SHA-256 校验"
+  },
+  "deterministic": {
+    "scripts/v4/audit_v4_p5_release.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p0_contracts_and_hygiene.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p1a_foundation_progression_storage.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p1b_compiler_and_math.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p2a_runtime_engine.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p2b_vertical_prototypes_and_15000f.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p3a_all_18_primary_masteries.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p3b_economy_and_normal_campaign.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p4a_secondary_expertise_and_6_high_risk_pairs.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_p4b_full_300_card_matrix.mjs": {
+      "status": "retained"
+    },
+    "scripts/v4/test_v4_roadmap_05_regression.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/live_build_regression.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_equipment_quality_and_capacity.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_e2e_flow_mastery_ui_regression.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_full_ui_integrity.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_gear_effects.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_live_loot.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_live_rescue_regression.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_m0_foundation.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_m1_bases_affixes_loot.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_m2_gems_jewels_sunder.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_m3_runes_runewords_workshop.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_m4_release_gate.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_mastery_numbers.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_offline_claim_safety.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_p0_bridge_and_whitelists.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_phase2_affixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_phase3_uniques_relics_merc.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_starter_smart_wear.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_tab_lease_preemption.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_archery_equipment_fixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_inventory_capacity_fixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_shield_swap_and_attr_alignment.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_04_waypoint_catalog.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_07_targeted_loot.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_08_material_economy_and_payment.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_0_5_monsters_and_status.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_0_6_waves_and_combat.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_11_endgame_realms.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_11_recovery.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_12_offline.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_12_recovery.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_13_bundle_archive.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_15_live_integration.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_16_release_candidate.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_p0_baseline.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_p0_storage.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_00_playtest_fixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_01_hygiene_and_gates.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_02_carriers_and_auras.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_03_summons_fields_8a.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_04_transmute_42.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_05_keystones_inheritances.mjs": {
+      "status": "migrated",
+      "reason": "M03 §9.2：将绝对禁止英雄驻场脉冲装备触发升级为白名单驻场正例（6A-L 哨卫 0.35 效率与 >=15F ICD + on_crit 零机会）与非白名单反例（6A-R 地雷零装备机会但保留传承执行）"
+    },
+    "scripts/v43/test_v43_06_kernel_panel_parity.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_07_affix_catalog_94.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_08_overflow_curves.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_09_set_unique_alignment.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_10_ui_overflow_and_marginal.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_11_balance_and_m16.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_12_release_candidate.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_13_playtest_toast_campfire_8a.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_14_caster_secondary_and_to_phys.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_15_campfire_roster_and_codex_wiki.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_16_loot_rebalance_and_offline_stash_stop.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_17_multisource_transmute_and_cross_affixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_18_performance_vault_and_preempt.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_19_stash_deposit_hotfix.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_20_affix_pyramid_naming_and_purge.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_21_item_conservation_regression.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_22_full_ui_and_map_integrity.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_23_combat_loops_summons_conversions.mjs": {
+      "status": "retained"
+    },
+    "scripts/v43/test_v43_24_hd2d_map_and_waypoint_navigation.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_01_synergy_resonance_and_t_replace.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_02_mastery_cards_and_char_diagnostics.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_03_inventory_tiers_and_altar_readiness.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_04_battle_telemetry_and_cross_page_loops.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_05_t_slot_casters_and_summoners.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_06_t_slot_martial_ranged_and_druid.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_07_dual_balance_matrix_and_saves.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_08_playtest_fixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_09_battle_stage_and_loot_rarity.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_10_code_review_fixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_11_crimson_cross_page_reload.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_12_loot_and_affix_economy.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_13_p0_sync_combat_and_wear_fixes.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_14_expertise_priority_pairs_and_sec_cleanup.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_15_phase3_pairs_gear_and_sets.mjs": {
+      "status": "retained"
+    },
+    "scripts/v44/test_v44_16_wave1_wave2_ui_loops.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_01_save_reopen.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_02_save_boundary.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_03_online_wave_matrix.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_04_identity_and_storage.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_05_combat_clock_and_endgame.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_06_build_and_economy.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_07_interaction_and_stage.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_08_m03_01_tx_and_recovery.mjs": {
+      "status": "retained"
+    },
+    "scripts/v45/test_v45_09_m03_02_ownership_and_clock.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_01_threat_curve_and_stacked_dots.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_02_affixes_materials_and_altar_w11.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_03_three_new_masteries_runtime.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_04_dual_matrix_405_cards.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_05_endgame_catalog_and_eval_parity.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_06_ui_telemetry_and_codex_projection.mjs": {
+      "status": "retained"
+    },
+    "scripts/v46/test_v46_07_dual_balance_and_wt0_survival.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_01_m01_baseline_and_gates.mjs": {
+      "status": "migrated",
+      "reason": "将 manifest.totalSprites 断言对齐 atlasStage.totalSprites，保留 V4.7 12 张精灵与 25F 余烬契约校验"
+    },
+    "scripts/v47/test_v47_02_m02_terminology_and_combat_contracts.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_03_m03_mastery_ui_and_dot_loops.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_04_m04_audit_txt_and_d04_persistent.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_05_m05_speed_sweep_d06_and_flow_rules.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_06_m06_stage_aggregator_offline_and_pages.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_07_m07_release_closure_and_t01_t10.mjs": {
+      "status": "migrated",
+      "reason": "将磁盘精灵张数与字节数断言迁移至 atlasStage，保留 V4.7 历史报告与 T01~T10 回归断言"
+    },
+    "scripts/v47/test_v47_08_combat_correctness.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_09_offline_safety.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_10_stage_hud.mjs": {
+      "status": "retained"
+    },
+    "scripts/v47/test_v47_11_defeat_routes.mjs": {
+      "status": "retained"
+    }
+  },
+  "statistical": {
+    "scripts/v41/benchmark_v41_balance_matrix.mjs": {
+      "status": "retained"
+    },
+    "scripts/v41/test_v41_mf_economy_stats.mjs": {
+      "status": "retained"
+    },
+    "scripts/v42/test_v42_15_m16_and_crash.mjs": {
+      "status": "retained"
+    }
+  },
+  "browser": {
+    "scripts/v42/test_v42_p1_stage.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v42/test_v42_p2_waypoints_and_ecology.mjs": {
+      "status": "retained",
+      "args": [
+        "--browser-only"
+      ]
+    },
+    "scripts/v42/test_v42_p3_targeted_loot.mjs": {
+      "status": "retained",
+      "args": [
+        "--browser-only"
+      ]
+    },
+    "scripts/v42/test_v42_13_bundle_browser.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v42/test_v42_14_endgame_ui.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v42/test_v42_15_live_browser.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v42/test_v42_15_offline_browser.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v41/test_v41_browser_e2e_journey.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v41/verify_v41_browser_tab_lease.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v41/test_v41_jewel_relic_lifecycle.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v45/verify_v45_m04_browser_release.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v47/verify_v47_m01_browser_baseline.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v47/verify_v47_m03_browser_f1_and_cards.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v47/verify_v47_m04_browser_txt_and_codex.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v47/verify_v47_m05_browser_f2_f6_loops.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs": {
+      "status": "retained",
+      "args": []
+    },
+    "scripts/v47/verify_v47_m07_browser_release_evidence.mjs": {
+      "status": "retained",
+      "args": []
+    }
+  },
+  "addedV48": {
+    "deterministic": [
+      "scripts/v48/test_v48_01_atlas.mjs",
+      "scripts/v48/test_v48_02_wave_trace.mjs",
+      "scripts/v48/test_v48_03_probe_replay.mjs",
+      "scripts/v48/test_v48_04_m01_baseline_and_suites.mjs"
+    ],
+    "browser": [
+      "scripts/v48/verify_v48_m01_browser_stage.mjs"
+    ]
+  }
+}

@@ -8,6 +8,7 @@
  */
 
 import type { CombatEventV4, PrimarySlotIdV4 } from '../../contracts/index.js';
+import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { V47_TRIAL_CANDIDATES } from '../../math/dotAndPersistentContractsV47.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -127,10 +128,11 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         world.hero.blightCatalystMult = 0;
         world.hero.blightCatalystEndFrame = 0;
       }
+      const multiWave2BL = pools.activeBranch === 'L' && getV48BalanceSwitches().r3Plague2BLNeighborSeed92Pct && aliveEnemies.length >= 2;
       return {
         ...draft,
         aoeRadiusOverride: 5.5,
-        routeMultiplier: draft.routeMultiplier * uMult * (1 + catBonus),
+        routeMultiplier: draft.routeMultiplier * uMult * (1 + catBonus) * (multiWave2BL ? 1.34 : 1),
         tags: pools.activeBranch === 'L' ? draft.tags.filter((t) => t !== 'corpse_consume') : draft.tags,
         ...(catBonus > 0 ? { blightCatalystBonus: catBonus } : {}),
       };
@@ -160,12 +162,15 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const catMult = 1 + (action.blightCatalystBonus ?? 0);
 
     if (action.slot === 'P') {
+      const aliveCount = world.enemies.filter((e) => e.life > 0).length;
+      const tuned2BL = pools.activeBranch === 'L' && getV48BalanceSwitches().r3Plague2BLNeighborSeed92Pct;
+      const packWaveMult = tuned2BL && aliveCount >= 3 ? 1.68 : 1.0;
       const awkBoost = (pools.awakeningUnlocked && isSingleBoss) ? 1.25 : 1.0;
       const incoming = {
         instanceId: `plague_${world.frame}_${world.nextEventSeq++}`,
         element: 'poison' as const,
         unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat)
-          * awkBoost * uMult * pools.pqCrossSynergyMult.P,
+          * awkBoost * uMult * pools.pqCrossSynergyMult.P * packWaveMult,
         remainingFrames: 125,
         dotMultiplier: pools.activeBranch === 'L' ? 1.55 : 1.15,
       };
@@ -179,17 +184,19 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           maxCap: cfg.maxPrimaryStacksPerEnemy,
           dpsContext: buildWorldSharedDoTDpsContextV47(world, pools, target, true),
         });
-        const nb = world.enemies
+        const nbRatio = tuned2BL ? (aliveCount >= 3 ? 0.96 : 0.92) : 0.85;
+        const nbs = world.enemies
           .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= cfg.splashRadius)
-          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))[0];
-        if (nb) {
+          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+          .slice(0, tuned2BL ? 2 : 1);
+        for (const nb of nbs) {
           upsertCappedSameOriginAilmentV47({
             target: nb,
             incoming: {
               instanceId: `plague_nb_${world.frame}_${world.nextEventSeq++}`,
               element: 'poison',
               unamplifiedBasePerSec: (22 + 2.2 * world.build.level + pools.effectiveSlotLevels.P * 2.4 + poisonSpellFlat)
-                * uMult * pools.pqCrossSynergyMult.P * 0.85,
+                * uMult * pools.pqCrossSynergyMult.P * nbRatio * packWaveMult,
               remainingFrames: 125,
               dotMultiplier: 1.55,
             },
