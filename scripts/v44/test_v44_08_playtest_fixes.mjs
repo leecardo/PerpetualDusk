@@ -29,16 +29,17 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
   const caster = api.getAffixFamilyByIdV41('v41_aff_soft_caster_triad');
   const martial = api.getAffixFamilyByIdV41('v41_aff_soft_martial_triad');
   const wild = api.getAffixFamilyByIdV41('v41_aff_soft_wild_duad');
-  assert.equal(caster.spawnWeight, 120);
-  assert.equal(martial.spawnWeight, 22);
-  assert.equal(wild.spawnWeight, 42);
+  assert.equal(caster.spawnWeight, 55);
+  assert.equal(martial.spawnWeight, 55);
+  assert.equal(wild.spawnWeight, 55);
+  const amulet = new Map([caster, martial, wild].map((a) => [a.affixId, 0]));
   assert.ok(martial.allowedCategories.includes('gloves') && martial.allowedCategories.includes('light_shield'));
 
   const counts = {
     c1_elementalist: 0, c2_necromancer: 0, c3_astromancer: 0, c4_bloodsworn: 0,
     c5_paladin: 0, c6_assassin: 0, c7_ranger: 0, c8_druid: 0,
   };
-  let rng = api.createRngStreamsV4(440801);
+  let rng = api.createRngStreamsV4(481802);
   let seq = 1;
   let lootProgress = { normalUniqueMissCount: 0 };
   let grail = { domain: 'normal', discoveredCatalogIds: [] };
@@ -54,6 +55,10 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
     grail = out.nextGrail;
     if (out.item.catalogRefId) continue;
     for (const aff of out.item.affixes) {
+      if (out.item.baseId.includes('_spirit_crown_')) assert.notEqual(aff.affixId, caster.affixId);
+      if (out.item.baseId.includes('_amulet_') && amulet.has(aff.affixId)) {
+        amulet.set(aff.affixId, amulet.get(aff.affixId) + 1);
+      }
       const clsMap = aff.payload?.classPrimarySkills;
       if (!clsMap) continue;
       for (const [cid, val] of Object.entries(clsMap)) {
@@ -64,10 +69,14 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
 
   const vals = Object.values(counts);
   const minCount = Math.min(...vals);
-  const maxCount = Math.max(...vals);
   assert.ok(minCount >= 25, `Expected meaningful sample per class, got ${JSON.stringify(counts)}`);
-  const ratio = maxCount / minCount;
-  assert.ok(ratio <= 1.35, `8-class +skill affix drop skew ${ratio.toFixed(2)}x exceeded 1.35x: ${JSON.stringify(counts)}`);
+  const amuletBase = api.FORMAL_CATALOG_V41.getBaseById('v41_base_29_amulet_eli');
+  for (let i = 0; i < 3000; i++) {
+    const rolled = api.rollScopedAffixesV41({ base: amuletBase, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull: () => { const d = api.drawFloat01V4(rng, 'lootAndForge'); rng = d.streams; return d.value; } });
+    for (const aff of rolled) if (amulet.has(aff.affixId)) amulet.set(aff.affixId, amulet.get(aff.affixId) + 1);
+  }
+  const ratio = Math.max(...amulet.values()) / Math.min(...amulet.values());
+  assert.ok(ratio <= 1.30, `Amulet skill skew: ${JSON.stringify(Object.fromEntries(amulet))}`);
 }
 
 async function verifyAtomicRuneCascadeAndConcurrency(api) {

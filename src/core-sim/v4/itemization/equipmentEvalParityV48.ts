@@ -278,7 +278,7 @@ export function explainEquipmentComparisonV48(params: {
   }
   if (targetSlot === 'offHand' && afterSnap.offHandCarrier?.actionBaseKind === 'W' && (mId === '6C' || !['4A', '6B', '7A', '7B'].includes(mId))) {
     reasons.push({ code: 'offhand_ignored_by_mainhand_skill', messageZh: mId === '6C'
-      ? '6C.Q 仅按主手攻速计帧，第二段读取副手伤害与暴击（0.65 倍）' : '当前主手技能不读取副手局部伤害/攻速' });
+      ? '6C 双持爪/匕首：影毒裂刃(P)加快 -1F 且主副交替出击；幽影突袭(Q)按主手攻速计帧并追加第 2 段 65% 副手伤害与暴击（分身同步双段复刻）' : '当前主手技能不读取副手局部伤害/攻速' });
   }
   if (mId === '6C') {
     if (afterSnap.summonDamageInc > beforeSnap.summonDamageInc || afterSnap.summonIasPct > beforeSnap.summonIasPct || afterSnap.summonLifeInc > beforeSnap.summonLifeInc) {

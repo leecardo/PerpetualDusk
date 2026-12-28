@@ -60,12 +60,12 @@ export interface TacticsDecisionTelemetrySnapshotV44 {
   readonly slots: readonly SlotDecisionCounterV44[];
 }
 
-const SLOT_ORDER_V44: readonly PrimarySlotIdV4[] = ['T', 'U', 'Q', 'P'];
+const SLOT_ORDER_V44: readonly PrimarySlotIdV4[] = ['T', 'P', 'Q', 'U'];
 const SLOT_HOTKEY_ZH_V44: Readonly<Record<PrimarySlotIdV4, string>> = Object.freeze({
   T: '[5]',
-  U: '[6]',
+  P: '[6]',
   Q: '[7]',
-  P: '[8]',
+  U: '[8]',
 });
 const RECENT_DECISION_RING_CAP_V44 = 160;
 

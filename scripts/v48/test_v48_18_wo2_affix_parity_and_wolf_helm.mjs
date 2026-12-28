@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+/**
+ * PerpetualDusk V4.8 · WO-2 Regression Gate: Symmetric 55/55/55 Class-Skill Triads & Druid Beast-Helm Isolation
+ */
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const bundle = await build({
+  stdin: {
+    resolveDir: fileURLToPath(new URL('../..', import.meta.url)),
+    contents: `export * from './src/core-sim/index.ts';
+      export { isDruidBeastHelmBaseV48, DRUID_PELT_AFFINITY_MULT_V48 } from './src/core-sim/v4/itemization/lootBalancePolicyV44.ts';`,
+  },
+  bundle: true, write: false, format: 'esm', platform: 'node',
+});
+const api = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
+const caster = api.getAffixFamilyByIdV41('v41_aff_soft_caster_triad');
+const martial = api.getAffixFamilyByIdV41('v41_aff_soft_martial_triad');
+const wild = api.getAffixFamilyByIdV41('v41_aff_soft_wild_duad');
+assert.equal(caster.spawnWeight, 55);
+assert.equal(martial.spawnWeight, 55);
+assert.equal(wild.spawnWeight, 55);
+
+let rng = api.createRngStreamsV4(4818001);
+const pull = () => {
+  const d = api.drawFloat01V4(rng, 'lootAndForge');
+  rng = d.streams;
+  return d.value;
+};
+
+// 1. 10,000 Monte Carlo rolls on shared jewelry (amulet): symmetric 3-triad parity
+const amuletBase = api.FORMAL_CATALOG_V41.getBaseById('v41_base_29_amulet_eli');
+const amuCounts = { caster: 0, martial: 0, wild: 0 };
+for (let i = 0; i < 10000; i++) {
+  const affs = api.rollScopedAffixesV41({
+    base: amuletBase, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull,
+  });
+  for (const a of affs) {
+    if (a.affixId === caster.affixId) amuCounts.caster++;
+    if (a.affixId === martial.affixId) amuCounts.martial++;
+    if (a.affixId === wild.affixId) amuCounts.wild++;
+  }
+}
+const amuVals = Object.values(amuCounts);
+assert.ok(Math.min(...amuVals) >= 380, `Expected >=380 hits per triad on 10k amulets: ${JSON.stringify(amuCounts)}`);
+assert.ok(Math.max(...amuVals) / Math.min(...amuVals) <= 1.18, `Amulet triad skew > 1.18: ${JSON.stringify(amuCounts)}`);
+
+// 2. 10,000 Monte Carlo rolls across Druid beast/wolf spirit_crown bases: 0% caster triad & 2.2x wild/claw affinity
+const helmBases = ['v41_base_25_spirit_crown_norm', 'v41_base_25_spirit_crown_exc', 'v41_base_25_spirit_crown_eli']
+  .map((id) => api.FORMAL_CATALOG_V41.getBaseById(id));
+let helmCaster = 0, helmWild = 0, helmClaw = 0, helmAllPri = 0;
+for (let i = 0; i < 10000; i++) {
+  const base = helmBases[i % helmBases.length];
+  assert.equal(api.isDruidBeastHelmBaseV48(base), true);
+  const affs = api.rollScopedAffixesV41({
+    base, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull,
+  });
+  for (const a of affs) {
+    if (a.affixId === caster.affixId) helmCaster++;
+    if (a.affixId === wild.affixId) helmWild++;
+    if (a.scope === 'claw_body_special') helmClaw++;
+    if (a.affixId === 'v41_aff_soft_all_primary') helmAllPri++;
+  }
+}
+assert.equal(helmCaster, 0, `Druid beast helm must roll 0% caster triad, got ${helmCaster}`);
+assert.ok(helmWild > helmAllPri * 2.0, `Expected 2.2x wild affinity (${helmWild}) vs 45-weight all_primary (${helmAllPri})`);
+assert.ok(helmClaw >= 3500, `Expected boosted claw_body_special rolls on beast helm, got ${helmClaw}`);
+
+// 3. 100% backward save compatibility for pre-existing saved spirit_crown with caster triad
+const initSess = api.createFreshPioneerSessionV41({
+  accountId: 'wo2', domain: 'normal', slotId: 'wo2_legacy', heroName: '遗产兼容', seed: 48,
+  build: {
+    level: 70, normalMilestonesCleared: 5, primaryClassId: 'c1_elementalist', primaryMasteryId: '1A',
+    primaryPoints: { P: 12, Q: 12, T: 4, U: 4 }, branchChoice: 'L',
+    secondary: { kind: 'none', transmutationChannels: [] }, secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
+    allocatedAttributes: { str: 40, dex: 40, vit: 80, ene: 60 }, activeSlotReplacements: [],
+  },
+});
+const legacyCrown = {
+  ...api.createVendorBaseItemV41({ itemUid: 'legacy_cr', baseId: 'v41_base_25_spirit_crown_eli', itemLevel: 75 }),
+  rarity: 'rare',
+  affixes: [{ affixId: 'v41_aff_soft_caster_triad', scope: 'soft_skill_bonus', tier: 4, reqLevel: 58, payload: caster.buildPayload(2) }],
+};
+const snap = api.compileLoadoutToBattleWorldV4({
+  ...initSess, equippedBySlot: { ...initSess.equippedBySlot, helm: legacyCrown }, catalog: api.FORMAL_CATALOG_V41,
+});
+assert.equal(snap.softSkills.classSkills?.c1_elementalist, 2, 'Legacy saved spirit_crown caster triad must stay 100% active');
+console.log('[PASS] test_v48_18 10k amulet 55/55/55 parity, 10k wolf-helm 0% caster & 2.2x wild/claw affinity, legacy save 100% compatible');

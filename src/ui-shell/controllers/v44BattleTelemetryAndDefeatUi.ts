@@ -357,9 +357,9 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
   const kit = getActiveMasteryKit();
   const snap = getLiveTacticsTelemetrySnapshotHostV44(ChronicleRuntime, {
     T: kit?.skills?.curse_lr?.name,
-    U: kit?.skills?.static_field?.name,
+    P: kit?.skills?.static_field?.name,
     Q: kit?.skills?.chain_light?.name,
-    P: kit?.skills?.light_bolt?.name,
+    U: kit?.skills?.light_bolt?.name,
   });
   if (!snap) {
     panel.innerHTML = '';

@@ -19,6 +19,7 @@ import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { evaluatePrimarySpeedTrackV44, type SpeedTrackDiagnosticSummaryV44 } from '../uiProjection/characterStaticDiagnosticsV44.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
+import { computeMasteryWeightedCompositeGainPctV48 } from './equipmentEvalV46Helpers.js';
 import { measureLoadoutBenefitV41, simulateEquipmentSwapV41, type LoadoutBenefitV41 } from './equipmentEvaluationV41.js';
 import { canClassEquipBaseInHeroSlotV43, checkDualWieldWeaponPairErrorV43 } from './handOccupancyRulesV43.js';
 import type { V41SessionState } from './intentPlannerV41.js';
@@ -418,7 +419,7 @@ function evaluateSingleSlotL3CandidateV44(params: {
   const offPct = wearable ? ((afterBenefit.damagePerSecond - beforeBenefit.damagePerSecond) / Math.max(1, beforeBenefit.damagePerSecond)) * 100 : 0;
   const ehpPct = wearable ? (afterBenefit.effectiveLife / Math.max(1, beforeBenefit.effectiveLife) - 1) * 100 : 0;
   const compGain = wearable
-    ? (Math.sqrt((Math.max(1, afterBenefit.damagePerSecond) / Math.max(1, beforeBenefit.damagePerSecond)) * (afterBenefit.effectiveLife / Math.max(1, beforeBenefit.effectiveLife))) - 1) * 100
+    ? computeMasteryWeightedCompositeGainPctV48(session.build.primaryMasteryId, beforeBenefit.damagePerSecond, afterBenefit.damagePerSecond, beforeBenefit.effectiveLife, afterBenefit.effectiveLife, slot === 'offHand' && afterSnap.offHandCarrier?.actionBaseKind === 'B')
     : -999;
 
   return {

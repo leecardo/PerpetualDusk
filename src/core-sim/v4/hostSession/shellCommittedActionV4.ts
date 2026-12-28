@@ -1,3 +1,5 @@
+import { pushLog, StageBridge } from '../../ports.js';
+import type { PrimarySlotIdV4 } from '../contracts/index.js';
 import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
@@ -14,10 +16,7 @@ import { capturePreDecisionWorldSnapshotV44 } from '../uiProjection/tacticsDecis
 
 const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
 
-export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chronicle: any, sl: any, heroSt: any, kit: any) {
-  const w = sess.getLiveWorld();
-  const doctrine = w.build.primaryMasteryId.slice(1);
-  const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
+function syncWorldInputsBeforeStepV4(w: SimBattleWorldV4, c: any, sl: any, heroSt: any, brFeel: any) {
   for (const u of w.companions) {
     if (u.category === 'Mercenary' && c.merc) {
       u.state = (c.merc.hp ?? 0) > 0 ? 'ACTIVE' : 'DOWNED_IN_PLACE';
@@ -48,15 +47,25 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   w.hero.healEfficiencyMult = c.heroStatusModifiersV42?.healEfficiencyMult ?? 1;
   w.hero.statusActionFrameMult = c.heroStatusModifiersV42?.actionFrameMult ?? 1;
   w.hero.statusManaRegenMult = c.heroStatusModifiersV42?.manaRegenMult ?? 1;
+  return { cap, prevShield };
+}
+
+export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chronicle: any, sl: any, heroSt: any, kit: any) {
+  const w = sess.getLiveWorld();
+  const doctrine = w.build.primaryMasteryId.slice(1);
+  const brFeel = getActiveSlotBranchProfileV4(sl)?.combatFeel;
+  const { cap, prevShield } = syncWorldInputsBeforeStepV4(w, c, sl, heroSt, brFeel);
 
   const previous = w.activeAction;
-  const wasIdleDecisionPoint = !previous && !w.hero.isHardControlled && w.frame >= w.hero.overheatLockoutEndFrame &&
-    c.enemies.some((e: any) => e && e.hp > 0);
+  const prevCloneId = w.hero.shadowClonesV46?.instanceIds?.[0] ?? null;
+  const prevFadeEnd = w.hero.fade6CEndFrameV46 ?? 0;
   const preset = resolveActiveTacticalPostureV4(sl);
   w.gambitPreset = preset;
   const manualSlot = prepareManualSkillPreemptionBeforeStepV43(w, c);
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
   let preDecisionWorldSnap: SimBattleWorldV4 | null = null;
+  let chosenCallbackSlot: PrimarySlotIdV4 | null = null;
+  const prevLedgerLen = w.resourceLedger.length;
   const stepped = withManualFloorBypassSlotV43(manualSlot, () =>
     sess.stepLiveFrame(true, 'shell', ready => {
       const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
@@ -67,19 +76,37 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
         key => Object.hasOwn(HOTBAR_TO_V4_SLOT, key) && ready(HOTBAR_TO_V4_SLOT[key]));
       if (!selected.decision) return null;
       const posture = preset === 'speed' ? 1.12 : preset === 'survival' ? 0.92 : 1;
-      return { slot: HOTBAR_TO_V4_SLOT[selected.decision.skKey],
+      chosenCallbackSlot = HOTBAR_TO_V4_SLOT[selected.decision.skKey];
+      return { slot: chosenCallbackSlot,
         multiplier: selected.decision.damageMult * posture * (brFeel?.damageMult ?? 1) };
     }),
   );
   syncHostStatusAndHexAfterStepV46(w, c, chronicle);
   const act = w.activeAction;
-  if (wasIdleDecisionPoint && preDecisionWorldSnap) {
-    const chosenSlot = act && act !== previous
-      ? (act.tags.includes('basic_fallback') ? 'basic_fallback' : (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U' ? act.slot : null))
-      : null;
+  // Phase 3 can finish the previous action before Phase 7 chooses again.
+  const newAction = Boolean(act && act !== previous);
+  const committed = newAction || Boolean(chosenCallbackSlot && (w.resourceLedger.length > prevLedgerLen || w.hero.shadowClonesV46?.instanceIds?.[0] !== prevCloneId || (w.hero.fade6CEndFrameV46 ?? 0) > prevFadeEnd));
+  if (preDecisionWorldSnap !== null) {
+    const chosenSlot = newAction && act
+      ? (act.tags.includes('basic_fallback') ? 'basic_fallback' : (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U' ? act.slot : chosenCallbackSlot))
+      : committed ? chosenCallbackSlot : null;
     recordOnlineDecisionPointHostV44(chronicle, preDecisionWorldSnap, true, chosenSlot);
   }
-  if (act && act !== previous && selected.decision) decisions.set(act, selected.decision);
+  if (newAction && act && selected.decision) decisions.set(act, selected.decision);
+  if (committed && selected.decision?.skKey && (!act || act.phase === 'derive' || act.endFrame - act.startFrame < 10)) {
+    const { skKey } = selected.decision;
+    c.instantSkillPulseV48 = { skKey, skillName: kit?.skills?.[skKey]?.name || act?.skillId || skKey, untilFrame: w.frame + 10 };
+  }
+  if (w.build.primaryMasteryId === '6C') {
+    const clones = w.hero.shadowClonesV46;
+    if (clones && clones.instanceIds?.[0] !== prevCloneId) {
+      pushLog(`🌑 【${kit?.skills?.light_bolt?.name || '暮影双生'}】暗影烟幕弥漫，瞬发召出 ${clones.count} 具暗影分身协同作战（持续 10.0s）！`, 'text-violet-300 font-semibold');
+      StageBridge.pushBurstFx?.('vfx_necrotic_curse', StageBridge.liveHeroPos?.x ?? 5.82, StageBridge.liveHeroPos?.lane ?? 1, { exactCoord: true, maxAge: 18, size: 64 });
+    }
+    if ((w.hero.fade6CEndFrameV46 ?? 0) > prevFadeEnd && chosenCallbackSlot === 'T') {
+      StageBridge.pushBurstFx?.('vfx_parry_counter_flash', StageBridge.liveHeroPos?.x ?? 5.82, StageBridge.liveHeroPos?.lane ?? 1, { exactCoord: true, maxAge: 14, size: 52 });
+    }
+  }
   c.hero.hp = w.hero.life;
   c.hero.absorbShield = w.hero.shield;
   if (w.hero.shield > prevShield + 0.5) {

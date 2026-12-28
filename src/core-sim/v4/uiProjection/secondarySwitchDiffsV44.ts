@@ -116,6 +116,7 @@ export function evaluateResonanceSwitchDiffV44(
   };
 }
 
+import { INHERITED_T_REPLACEMENT_METAS_V44, computeReplacedTacticalCooldownFramesV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 export function describeTransmutationChannelLineV44(
   ch: TransmutationChannelSpecV4,
   points: number,
@@ -129,7 +130,7 @@ export function describeTransmutationChannelLineV44(
       : ((ch.maxConversionAt15 ?? 0.6) * pts) / 15;
     const fromZh = (ch.fromElements ?? []).map((e) => ELEM_ZH_V44[e]).join('/');
     const toZh = (ch.toElements ?? []).map((e) => ELEM_ZH_V44[e]).join('+');
-    return `阶段3转伤：${fromZh} → ${toZh}（转化率 ${pct1(ratioSum)}，与阶段2同源合计上限 100%）`;
+    return `伤害转元素：${fromZh} → ${toZh}（转化率 ${pct1(ratioSum)}，与装备转伤合计上限 100%）`;
   }
   const dag = evaluateSingleHopTransmutationsV4([{ channel: ch, allocatedPoints: pts }], permMap);
   const inKey = ch.inputStat ?? '';
@@ -143,7 +144,7 @@ export function describeTransmutationChannelLineV44(
     : outKey === 'limited_chain_bonus'
       ? `（连锁 +${Math.min(2, Math.floor(rawOut))} 次）`
       : `（有效转化 +${pct1(Math.min(0.35, rawOut / 100))}）`;
-  return `跨界转化：${inZh} ${xVal} → ${outZh} ${rawOut}${effNote}`;
+  return `属性折算：${inZh} ${xVal} → ${outZh} ${rawOut}${effNote}`;
 }
 
 export function evaluateTransmutationSwitchDiffV44(
@@ -165,11 +166,51 @@ export function evaluateTransmutationSwitchDiffV44(
 }
 
 export function classifyInheritanceFormLabelZhV44(spec: InheritanceOptionSpecV4): string {
-  if (spec.replacesSlot === 'T') return '替换 [5] 槽主动技';
-  if (spec.choiceId === '2a_inh_undead') return '召唤伙伴';
-  if (spec.grantsSecondResource) return '常驻借用第二资源';
+  if (spec.replacesSlot === 'T') return '主动·替换 [5] 号技能';
+  if (spec.choiceId === '2a_inh_undead') return '常驻·自动召唤伙伴';
+  if (spec.grantsSecondResource) return '常驻·自动蓄能增伤';
   const passiveIds = ['1a_inh_enchant', '1b_inh_enchant', '1a_inh_mana_shield', '5a_inh_blessing', '2a_inh_bone_ward', '3b_inh_entropy_shield', '5b_inh_bastion', '8b_inh_stout_hide', '4b_inh_last_stand', 'exp5_inh_bastion', 'exp4_inh_oath'];
-  return passiveIds.includes(spec.choiceId) ? '常驻增益 / 护盾' : '战斗自动触发';
+  return passiveIds.includes(spec.choiceId) || ['5c_inh_cleansing_aura', '5c_inh_wrath_aura', '6c_inh_fade_ward'].includes(spec.choiceId)
+    ? '常驻·自动维持' : '被动·攻击自动触发';
+}
+
+const inheritanceActionsZh: Readonly<Record<string, string>> = {
+  '1b_inh_bipolar': '切换冰火极性', '2b_inh_toxin_extract': '提取毒素造成爆发伤害',
+  '2c_inh_hex_transfer': '转移诅咒', '3b_inh_gravity': '用引力聚拢敌人',
+  '5b_inh_shield_art': '发动盾击', '5c_inh_sanctuary_vow': '展开守护圣域',
+  '6b_inh_boot_art': '踢击敌人', '7a_inh_skirmish_step': '发动游击步法', '7b_inh_throw_skill': '投掷武器攻击敌人',
+  '1a_inh_mana_shield': '受击时消耗魔力，抵消部分伤害',
+  '2a_inh_undead': '自动召唤亡灵伙伴，协助你攻击敌人',
+  '5b_inh_bastion': '开战时获得护盾并提高格挡率',
+  '5c_inh_cleansing_aura': '自动维持净世光环，持续保护队伍',
+  '5c_inh_wrath_aura': '自动维持冲击光环，周期性伤害周围敌人',
+  '6c_inh_fade_ward': '自动维持影散护体，减轻受到的伤害',
+  '6c_inh_shadow_clone': '影分身模仿你的直接命中，追加一次攻击',
+  '2b_inh_corpse_explosion': '自动引爆遗骸，对周围敌人造成伤害',
+  '2b_inh_venom': '定期给敌人施毒，持续造成伤害',
+  '2c_inh_auto_hex': '定期对敌人施加诅咒', '7a_inh_prey_mark': '定期标记猎物，强化后续攻击',
+  '8c_inh_pack_mend': '定期为兽群恢复生命', '8c_inh_focus_order': '定期指挥伙伴集中攻击同一目标',
+};
+
+export function describeInheritancePlainMechanismZhV48(
+  spec: InheritanceOptionSpecV4, effLv = 1, tier: 1 | 5 | 10 | 15 = 1, hardT = 0, cdFramesOverride?: number | null,
+): string {
+  const id = spec.choiceId;
+  const action = inheritanceActionsZh[id];
+  const meta = spec.replacesSlot === 'T' ? INHERITED_T_REPLACEMENT_METAS_V44[id] : undefined;
+  if (meta) {
+    const seconds = ((cdFramesOverride ?? computeReplacedTacticalCooldownFramesV44(meta.baseCooldownFrames, 0, hardT)) / 25).toFixed(1);
+    const bonus = computeReplacedTacticalSlotModifiersV44(hardT).tacticalHardMult;
+    return `按 [5] ${action ?? spec.label}，消耗 ${meta.manaCost} 点魔力，冷却 ${seconds} 秒${bonus > 1 ? `，原技能投入使威力提高 ${pct1(bonus - 1)}` : ''}`;
+  }
+  if (spec.grantsSecondResource) return '借用副职业的资源，每秒自动蓄能，最多额外造成 42% 伤害';
+  if (action) return action;
+  if (id.endsWith('_enchant')) return `自动为武器或法术附加${id.startsWith('1a') ? '雷电' : '元素'}伤害`;
+  if (classifyInheritanceFormLabelZhV44(spec) === '常驻·自动维持') return `开战时自动获得「${spec.label}」的护盾保护`;
+  if (['3a_inh_orbit_body', '5a_inh_hammers', '5a_inh_sanctum', '6a_inh_sentry', '6a_inh_ambush_mine', '6a_inh_blade_trap', '8a_inh_cataclysm', '8a_inh_carrier_field', 'exp5_inh_array', 'exp8_inh_storm'].includes(id)) {
+    return `自动维持「${spec.label}」，持续攻击范围内的敌人`;
+  }
+  return `攻击命中时自动触发「${spec.label}」，按 ${effLv} 级、${tier} 点档位追加打击`;
 }
 
 export function describeInheritanceEffectLineV44(
@@ -183,11 +224,8 @@ export function describeInheritanceEffectLineV44(
   const effLv = Math.min(40, pts + Math.max(0, Math.floor(inhSoft)));
   const factor = Number(inheritanceContinuousFactorV4(tier, effLv).toFixed(3));
   const form = classifyInheritanceFormLabelZhV44(spec);
-  if (spec.replacesSlot === 'T') {
-    const mod = computeReplacedTacticalSlotModifiersV44(hardT);
-    return `${form}：${spec.label}（实际 Lv.${effLv} · 阶梯 ◆${tier} · 系数 ${factor}× · 主系[5]硬点额外 ×${Number(mod.tacticalHardMult.toFixed(2))} / 冷却 -${Math.round(mod.tacticalCdr * 100)}%）`;
-  }
-  return `${form}：${spec.label}（实际 Lv.${effLv} · 阶梯 ◆${tier} · 强度系数 ${factor}×）`;
+  const plainMech = describeInheritancePlainMechanismZhV48(spec, effLv, tier, hardT);
+  return `${form}：${spec.label} · ${plainMech}（当前 ${effLv} 级 · ${tier}点档位 · 强度 ${factor}×）`;
 }
 
 export function evaluateInheritanceSwitchDiffV44(
@@ -201,8 +239,8 @@ export function evaluateInheritanceSwitchDiffV44(
   const previewPts = pts > 0 ? pts : 5;
   const fromLine = fromSpec ? describeInheritanceEffectLineV44(fromSpec, previewPts, inhSoft, hardT) : null;
   const toLine = describeInheritanceEffectLineV44(toSpec, previewPts, inhSoft, hardT);
-  const extraLost = fromSpec?.replacesSlot === 'T' && toSpec.replacesSlot !== 'T' ? ['解除对主系 [5] 战术槽的替换接管，恢复原主系战术技'] : [];
-  const extraGain = toSpec.replacesSlot === 'T' && fromSpec?.replacesSlot !== 'T' ? ['接管主系 [5] 战术槽（原主系 [5] 技能效果将停用）'] : [];
+  const extraLost = fromSpec?.replacesSlot === 'T' && toSpec.replacesSlot !== 'T' ? ['恢复原来的 [5] 号技能'] : [];
+  const extraGain = toSpec.replacesSlot === 'T' && fromSpec?.replacesSlot !== 'T' ? ['替换 [5] 号技能，原技能暂时停用'] : [];
   return {
     kind: 'inheritance', fromId: fromSpec?.choiceId ?? null, toId: toSpec.choiceId,
     preservedHardPoints: pts, previewAtPoints: previewPts, isZeroPointPreview: pts === 0,

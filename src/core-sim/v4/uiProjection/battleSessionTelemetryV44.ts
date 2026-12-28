@@ -78,8 +78,9 @@ export function computeBuildFingerprintV44(
   session: Pick<V41SessionState, 'build' | 'equippedBySlot' | 'mercEquippedBySlot' | 'relicSatchel'>,
   gambitPreset = 'balanced',
 ): string {
+  const { level: _l, normalMilestonesCleared: _m, ...buildCore } = session.build;
   const canonical = {
-    build: session.build,
+    build: buildCore,
     eq: summarizeEquipMapV44(session.equippedBySlot),
     merc: summarizeEquipMapV44(session.mercEquippedBySlot),
     relics: session.relicSatchel.equippedRelics.map((r) => r.relicDefId).sort(),

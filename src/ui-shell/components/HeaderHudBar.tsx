@@ -1,5 +1,6 @@
 import { h, Fragment } from '../jsx-runtime';
 import type { SimSnapshot } from '../../core-sim/types';
+import { APP_RELEASE_VERSION } from '../../releaseVersion';
 
 export interface HeaderHudBarProps {
   snapshot?: SimSnapshot;
@@ -19,6 +20,9 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <div className="hidden 2xl:flex w-6 h-6 bg-[#1c1713] border border-[#6e5638] items-center justify-center text-[#c9a86a] font-bold gothic-title text-xs shadow-inner shrink-0">
         ☬
       </div>
+      <span id="hudTopReleaseVersionBadge" data-release-version={APP_RELEASE_VERSION} className="hidden xl:inline-block pd-tb-badge px-1.5 py-0.5 rounded bg-[#1b150e] border border-amber-500/65 text-amber-200 font-bold mono-num shrink-0" title={`当前运行版本 ${APP_RELEASE_VERSION}（新版折叠技能卡 · F1~F6 快捷闭环 · 触发遥测已启用）`}>
+        {APP_RELEASE_VERSION}
+      </span>
       <button id="btnToggleRosterDrawer" type="button" className="ruin-btn px-2 py-1 flex items-center gap-1.5 text-left min-w-0" title="切换先驱存档槽、多槽驻守派遣或导入导出存档">
         <span id="hudHeroLevelBadge" className="pd-tb-badge px-1.5 py-0.2 bg-amber-950/90 border border-amber-500/70 text-amber-200 font-bold mono-num shrink-0">Lv.1 · 0%</span>
         <div className="flex flex-col min-w-0">

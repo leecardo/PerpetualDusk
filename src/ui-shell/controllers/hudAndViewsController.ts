@@ -5,7 +5,8 @@ import { syncBattleThreatHudStripDomV46 } from './v46ThreatAndAltarUi';
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41MainGrailSanctuary } from './v41MainGrailController';
-import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, resolveActiveInheritedTSlotMetaV44 } from '../../core-sim';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActiveInheritedTSlotMetaV44, V4_POINT_BUDGET } from '../../core-sim';
+import { HOTBAR_TO_V4_SLOT } from '../../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { renderBattleTelemetryAndDefeatUiV44, renderTacticsDecisionTelemetryPanelV44 } from './v44BattleTelemetryAndDefeatUi';
 import {
   ensureGlobalFocusGuardFlushBoundV43,
@@ -273,6 +274,8 @@ export function renderBattleDynamic() {
       ['light_bolt', '8']
     ];
     const v41BuildNow = v41Bat?.getSession().build;
+    const poolsTac = v41BuildNow ? evaluateSkillPoolsV4(v41BuildNow) : null;
+    const liveFrameNow = ChronicleRuntime?.v4Session?.getLiveWorld?.()?.frame ?? c.tick ?? 0;
     const has2ASac = Boolean(v41BuildNow?.activeSlotReplacements?.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A));
     const inhTMeta = !has2ASac && v41BuildNow ? resolveActiveInheritedTSlotMetaV44(v41BuildNow) : undefined;
     const tReplaceDisplay = has2ASac
@@ -312,13 +315,30 @@ export function renderBattleDynamic() {
       const isCastingThis = c.hero.state === 'casting' && c.hero.skillKind === k;
       const isQueuedThis = c.queuedManualSkill === k;
       const isReplaced5 = hk === '5' && tReplaceDisplay !== null;
-      const nextCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${(isCastingThis || isQueuedThis)
+      const v4Slot = HOTBAR_TO_V4_SLOT[k as keyof typeof HOTBAR_TO_V4_SLOT];
+      const locked = poolsTac && !isReplaced5 && !poolsTac.slotUnlocked[v4Slot];
+      const reqPts = V4_POINT_BUDGET.slotUnlockHardPoints[v4Slot];
+      const pulse = c.instantSkillPulseV48;
+      const isInstantPulsing = Boolean(pulse && pulse.skKey === k && liveFrameNow < pulse.untilFrame);
+      if (isInstantPulsing) btnEl.setAttribute('data-instant-pulse', '1');
+      else btnEl.removeAttribute('data-instant-pulse');
+      if (locked) btnEl.setAttribute('data-slot-locked', '1');
+      else btnEl.removeAttribute('data-slot-locked');
+      const title = locked
+        ? `【${skObj.name}】需手动投入 ${reqPts} 点主修技能点解锁，还差 ${reqPts - poolsTac.totalPrimaryHard} 点`
+        : `快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${isReplaced5 ? tReplaceDisplay.nameZh : skObj.name}】(蓝耗 ${skObj.mana || 0})`;
+      if (btnEl.title !== title) btnEl.title = title;
+      const nextCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${locked
+        ? 'bg-[#12100d] border-dashed border-[#3a3024] text-[#7c7060] opacity-80'
+        : (isCastingThis || isQueuedThis || isInstantPulsing)
         ? 'bg-amber-900/90 border-amber-300 text-amber-100 font-bold'
         : isReplaced5
           ? 'bg-sky-950/75 hover:bg-sky-900/80 border-sky-500/75 text-sky-100 font-semibold'
           : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]'}`;
       if (btnEl.className !== nextCls) btnEl.className = nextCls;
-      const nextLbl = isReplaced5
+      const nextLbl = locked
+        ? `[${hk}] ${skObj.name} 🔒(${poolsTac.totalPrimaryHard}/${reqPts}点)`
+        : isReplaced5
         ? `[5] ✦${tReplaceDisplay!.nameZh}·${tReplaceDisplay!.tagZh}`
         : `[${hk}] ${skObj.name}`;
       if (btnEl.textContent !== nextLbl) btnEl.textContent = nextLbl;

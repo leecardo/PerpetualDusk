@@ -266,7 +266,7 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     const finalFrames = slowMult > 1 ? Math.max(1, Math.round(rawFrames * slowMult)) : rawFrames;
     const isLoneSubGradDual = world.hero.v41DefenseWired && world.hero.dualWieldWeapons &&
       ((world.hero.weaponMainPhys ?? 0) < 180 || !world.hero.v46Stats?.bleedActionAmpImmuneOnFade) && world.enemies.length === 1;
-    const pMult = world.hero.v41DefenseWired && !world.hero.dualWieldWeapons ? 1.26 : (isLoneSubGradDual ? 0.80 : 1.0);
+    const pMult = world.hero.v41DefenseWired && !world.hero.dualWieldWeapons ? 1.06 : (isLoneSubGradDual ? 0.96 : 1.0);
     return {
       ...draft, baseKind: 'W', activeHand: currentHand, totalActionFrames: finalFrames,
       windupFrames: Math.max(2, Math.floor(finalFrames / 2)), routeMultiplier: draft.routeMultiplier * 0.78 * pMult,

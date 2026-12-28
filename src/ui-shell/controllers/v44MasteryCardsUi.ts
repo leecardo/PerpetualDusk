@@ -429,7 +429,7 @@ export function renderSecondaryFourCardsDomV44(params: {
     const showWolf = params.sl?.primaryMastery === 'valkyrie_ranger' && params.sl?.secondaryMastery === 'primal_druid' && !params.isExpertiseMode;
     statusCard.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[#D8C7AB]">副专精能力：<strong>共鸣 · 转化 · 传承 · 基石</strong>（切换能力自动保留已投入点数，无需重置）</span>
+        <div class="space-y-0.5"><div class="text-[#D8C7AB]">副专精能力：<strong>共鸣 · 转化 · 传承 · 基石</strong>（栏内更换自动保留已投点数，无需重置）</div><div class="text-[11px] text-[#B8A992]">路线指引：<strong class="text-amber-200">本职精研</strong> = 强化自身循环与本职韧性 ｜ <strong class="text-sky-200">跨职双修</strong> = 借用副职业招牌能力并解锁双职业联动终极被动</div></div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${showSac ? `<button type="button" class="ruin-btn px-2.5 py-1 text-xs" data-sec-choice="sacrifice" aria-pressed="${!!params.b.sacrifice}">战术槽替换：${params.b.sacrifice ? '● 主动骸骨献祭' : '○ 白骨重铸'}</button>` : ''}
           ${showWolf ? `<button type="button" class="ruin-btn px-2.5 py-1 text-xs" data-sec-choice="singleWolf" aria-pressed="${!!params.b.singleWolf}">孤狼契约（基石≥5点）：${params.b.singleWolf ? '● 已启用' : '○ 未启用'}</button>` : ''}
@@ -459,7 +459,7 @@ export function renderSecondaryFourCardsDomV44(params: {
     <div data-v44-sec-card="resonance" class="p-3 bg-[#13100D] border border-[#59462F] flex flex-col justify-between space-y-2">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <div class="text-sm font-bold text-[#F3DFB9]">◆ 共鸣 · 被动强化</div>
+          <div class="text-sm font-bold text-[#F3DFB9]">◆ 共鸣 · 常驻属性加成（3 选 1）</div>
           <div class="flex items-center gap-1.5">
             <span class="mono-num text-xs text-[#D6AC61]">已投入 ${rc.hardPoints}/15</span>
             ${renderStatusBadgeHtmlV44(rc.badge)}
@@ -470,8 +470,8 @@ export function renderSecondaryFourCardsDomV44(params: {
             <span class="font-semibold text-amber-200">${SELECTION_MARKERS_V44.current}：${esc(rc.selected?.label ?? '未选择共鸣')}</span>
             <button type="button" data-v44-open-sec-diff="resonance" class="px-2.5 py-1 ruin-btn text-xs text-[#D6AC61]">更换 ▾</button>
           </div>
-          <div class="text-[#D8C7AB]">${rc.activeBenefitLines.length > 0 ? rc.activeBenefitLines.map(esc).join(' · ') : '已选未生效（投入 ≥1 点立即生效）。'}</div>
-          ${rc.nextPointGainLines.length > 0 ? `<div class="text-[11px] text-emerald-300/90 pt-1 border-t border-[#221B14]">下一级（${rc.hardPoints + 1}点）：${rc.nextPointGainLines.slice(0, 3).map(esc).join(' · ')}</div>` : ''}
+          <div class="text-[#D8C7AB]">${rc.activeBenefitLines.length > 0 ? rc.activeBenefitLines.map(esc).join(' · ') : (rc.nextPointGainLines.length > 0 ? `当前 0 点未激活 · 投 1 点即获：${rc.nextPointGainLines.slice(0, 3).map(esc).join(' · ')}` : '当前 0 点未激活（投入 1 点立即生效）')}</div>
+          ${rc.hardPoints > 0 && rc.nextPointGainLines.length > 0 ? `<div class="text-[11px] text-emerald-300/90 pt-1 border-t border-[#221B14]">下一级（${rc.hardPoints + 1}点）：${rc.nextPointGainLines.slice(0, 3).map(esc).join(' · ')}</div>` : ''}
         </div>
       </div>
       <div class="flex items-center justify-between pt-1.5 border-t border-[#241E18]">
@@ -489,7 +489,7 @@ export function renderSecondaryFourCardsDomV44(params: {
     <div data-v44-sec-card="transmutation" class="p-3 bg-[#13100D] border border-[#59462F] flex flex-col justify-between space-y-2">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <div class="text-sm font-bold text-[#F3DFB9]">◆ 转化 · 伤害与属性转换</div>
+          <div class="text-sm font-bold text-[#F3DFB9]">◆ 转化 · 伤害转元素与属性折算</div>
           <div class="flex items-center gap-1.5">
             <span class="mono-num text-xs text-[#D6AC61]">已投入 ${tc.hardPoints}/15</span>
             ${renderStatusBadgeHtmlV44(tc.badge)}
@@ -538,7 +538,7 @@ export function renderSecondaryFourCardsDomV44(params: {
     <div data-v44-sec-card="inheritance" class="p-3 bg-[#13100D] border border-[#59462F] flex flex-col justify-between space-y-2">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <div class="text-sm font-bold text-[#F3DFB9]">◆ 传承 · 跨系额外能力</div>
+          <div class="text-sm font-bold text-[#F3DFB9]">◆ 传承 · 向副职业借一招招牌能力</div>
           <div class="flex items-center gap-1.5">
             <span class="mono-num text-xs text-[#D6AC61]">已投入 ${ic.hardPoints}/15${ic.softBonus > 0 ? ` · 额外 +${ic.softBonus} → 当前 ${ic.effectiveLevel}级` : ''}</span>
             ${renderStatusBadgeHtmlV44(ic.badge)}
@@ -546,17 +546,19 @@ export function renderSecondaryFourCardsDomV44(params: {
         </div>
         <div class="p-2.5 bg-[#0E0C0A] border border-[#32271B] space-y-2 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="px-1.5 py-0.5 rounded bg-sky-950/70 border border-sky-600/60 text-sky-200 text-[11px] font-semibold">${esc(ic.formLabelZh)}</span>
-              <span class="ml-1.5 font-semibold text-amber-200">当前传承：${esc(ic.selected?.label ?? '未选择')}</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded border text-[11px] font-semibold ${ic.formLabelZh.startsWith('主动') ? 'bg-sky-950/85 border-sky-400/80 text-sky-100' : ic.formLabelZh.startsWith('被动') ? 'bg-violet-950/80 border-violet-400/75 text-violet-100' : 'bg-emerald-950/80 border-emerald-500/75 text-emerald-100'}">${esc(ic.formLabelZh)}</span>
+              <span class="font-semibold text-amber-200">当前传承：${esc(ic.selected?.label ?? '未选择')}</span>
+              ${ic.previewCooldownSec !== null ? `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-600/60 text-amber-200 mono-num text-[11px]">⏱ 冷却 ${ic.previewCooldownSec}s</span>` : ''}
             </div>
             <button type="button" data-v44-open-sec-diff="inheritance" class="px-2.5 py-1 ruin-btn text-xs text-[#D6AC61]">对比更换 ▾</button>
           </div>
           <div class="text-[#D8C7AB]">${esc(ic.summaryLineZh)}</div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#221B14]">
             <div class="inline-flex items-center gap-1">${lampsHtml}</div>
-            <span class="text-[11px] text-[#B8A992]">${ic.pointsToNextTier !== null ? `再投 ${ic.pointsToNextTier} 点解锁下一阶梯` : '四阶里程碑已满'}</span>
+            <span class="text-[11px] text-[#B8A992]">${ic.pointsToNextTier !== null ? `再投 ${ic.pointsToNextTier} 点升至下一档` : '四档强化已满'}</span>
           </div>
+          <div class="text-[11px] text-[#9C907E]">${esc(ic.milestoneGuideZh)}</div>
           ${inhPills ? `<div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#221B14]">${inhPills}</div>` : ''}
         </div>
       </div>
@@ -572,7 +574,7 @@ export function renderSecondaryFourCardsDomV44(params: {
     <div data-v44-sec-card="keystone" class="p-3 bg-[#13100D] border border-[#59462F] flex flex-col justify-between space-y-2">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <div class="text-sm font-bold text-[#F3DFB9]">◆ 基石 · 专精组合特效</div>
+          <div class="text-sm font-bold text-[#F3DFB9]">◆ 基石 · 主副职业联动终极被动</div>
           <div class="flex items-center gap-1.5">
             <span class="mono-num text-xs text-[#D6AC61]">已投入 ${kc.hardPoints}/15</span>
             ${renderStatusBadgeHtmlV44(kc.badge)}

@@ -31,6 +31,7 @@ import {
   resolveSnapshotManaTacticalFloorV48,
 } from './equipmentEvalParityV48.js';
 import {
+  computeMasteryWeightedCompositeGainPctV48,
   computeTriMasteryOffenseMultV46,
   estimateHolyAuraCountForEvalV46,
 } from './equipmentEvalV46Helpers.js';
@@ -160,7 +161,7 @@ function evaluateSlotCycleInternalV48(ctx: ReturnType<typeof buildEvalContextV48
   } else if (skill.skillId === '6c_venom_lacerate') {
     // A single ordinary target, without pre-existing marks or ailments.
     const subGrad = (ctx.actor.mainHand?.basePhys ?? 0) < 180 || !snap.v46Stats.bleedActionAmpImmuneOnFade;
-    routeBranchMult = 0.78 * (!hasDualW ? 1.26 : subGrad ? 0.80 : 1);
+    routeBranchMult = 0.78 * (!hasDualW ? 1.06 : subGrad ? 0.96 : 1);
   } else if (skill.skillId === '6c_phantom_assault') {
     routeBranchMult = 1.18 / 1.45;
   }
@@ -287,8 +288,10 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
       const after = measureLoadoutBenefitV41(session, snap);
       const damageGainPct = (after.damagePerSecond - before.damagePerSecond) / Math.max(1, before.damagePerSecond) * 100;
       const survivalGainPct = (after.effectiveLife / Math.max(1, before.effectiveLife) - 1) * 100;
-      const rawGain = (Math.sqrt(Math.max(1, after.damagePerSecond) / Math.max(1, before.damagePerSecond)
-        * after.effectiveLife / Math.max(1, before.effectiveLife)) - 1) * 100;
+      const rawGain = computeMasteryWeightedCompositeGainPctV48(
+        session.build.primaryMasteryId, before.damagePerSecond, after.damagePerSecond, before.effectiveLife, after.effectiveLife,
+        slot === 'offHand' && snap.offHandCarrier?.actionBaseKind === 'B',
+      );
       const isEmptySlotFill = !session.equippedBySlot[slot] && !displacedExtraSlot
         && rawGain >= -0.01 && damageGainPct >= -0.01 && survivalGainPct >= -0.01;
       const gain = isEmptySlotFill ? Math.max(0.6, rawGain + 0.6) : rawGain;

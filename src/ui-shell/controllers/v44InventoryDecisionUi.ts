@@ -455,6 +455,22 @@ export function renderHonestL3ComparisonSectionHtmlV44(params: {
     ? `<div class="flex flex-wrap items-center gap-1 pt-0.5"><span class="text-[11px] text-[#a89880]">用途去向：</span>${rep.roleTagsZh.map((t) => `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-700/50 text-amber-200 text-[11px] font-semibold">${escHtmlV41(t)}</span>`).join('')}</div>`
     : '';
 
+  const mastery = sess.build.primaryMasteryId;
+  let dualNote = '';
+  if ((mastery === '6C' || mastery === '6B') && (rep.targetSlot === 'mainHand' || rep.targetSlot === 'offHand')) {
+    const base = FORMAL_CATALOG_V41.getBaseById(item.baseId);
+    const shield = base?.actionBaseKind === 'B';
+    if (shield || base?.category === 'claw' || base?.category === 'dagger') {
+      if (mastery === '6B') {
+        dualNote = `${shield ? '持盾将失去双持收益：' : '双持：'}[6] 主副手交替出击，[7] 双爪踢击倍率最高 +18%。`;
+      } else {
+        dualNote = shield
+          ? '持盾以格挡提高有效生命，但失去双持 [6] 影毒裂刃 -1F 加速和 Q [7] 幽影突袭第 2 段 65% 副手攻击。'
+          : '双爪或双匕首：[6] 影毒裂刃加快 -1F，主副手交替施毒、流血；Q [7] 幽影突袭追加第 2 段 65% 副手攻击，分身同步复刻双段。';
+      }
+    }
+  }
+
   const offVal = rep.marginalEstimate.estimatedOffensePct;
   const ehpVal = rep.marginalEstimate.estimatedEffectiveLifePct;
   const offCls = offVal > 0.05 ? 'text-emerald-300 border-emerald-600/60 bg-emerald-950/50'
@@ -491,6 +507,7 @@ export function renderHonestL3ComparisonSectionHtmlV44(params: {
     <div data-v44-exact-panel="1" class="p-2 rounded-lg bg-[#100d0a] border border-emerald-800/45 space-y-1">
       <div class="text-[11px] font-bold text-emerald-300">精确面板计算（实心直显）</div>
       ${renderExactPanelRowsHtmlV44(rep)}
+      ${dualNote ? `<div data-v48-dual-claw-note="1" class="text-xs text-amber-200">· ${dualNote}</div>` : ''}
     </div>
     ${marginalBlock}
     ${roleHtml}

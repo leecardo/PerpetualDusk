@@ -25,6 +25,7 @@ import { ALL_64_AFFIX_FAMILIES_V41, areAffixFamiliesMutexConflictingV46, getAffi
 import { rollW03MasterAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
 import { getFormalGemByIdV41 } from './gemsAndJewelsV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
+import { isDruidBeastHelmBaseV48 } from './lootBalancePolicyV44.js';
 import { computeAllowedMaxSocketsV41, quantizeAffixScalarV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { getFormalRuneByIdV41 } from './runesV41.js';
@@ -283,7 +284,8 @@ export function applyCraftW03OrangeV41(
     },
   ];
   const eligiblePool = ALL_64_AFFIX_FAMILIES_V41.filter(
-    (a) => a.allowedCategories.includes(base.category) && a.tierReqLevels[0] <= Math.max(18, item.itemLevel),
+    (a) => a.allowedCategories.includes(base.category) && a.tierReqLevels[0] <= Math.max(18, item.itemLevel)
+      && !(a.affixId === 'v41_aff_soft_caster_triad' && isDruidBeastHelmBaseV48(base)),
   );
   for (let i = 0; i < extraCount; i++) {
     const cands = eligiblePool.filter((a) => !chosenW03Fams.some((ex) => areAffixFamiliesMutexConflictingV46(ex, a)));

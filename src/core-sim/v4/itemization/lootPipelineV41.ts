@@ -159,12 +159,13 @@ function pickWeightedAffix(
   pool: readonly AffixFamilyDefinitionV41[],
   sample01: number,
   difficulty?: DifficultyTierV4,
+  base?: ItemBaseDefinitionV41,
 ): AffixFamilyDefinitionV41 | null {
-  const totalWeight = pool.reduce((sum, a) => sum + resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty), 0);
+  const totalWeight = pool.reduce((sum, a) => sum + resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty, base), 0);
   if (totalWeight <= 0) return null;
   let cursor = sample01 * totalWeight;
   for (const a of pool) {
-    cursor -= resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty);
+    cursor -= resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty, base);
     if (cursor <= 0) return a;
   }
   return pool[pool.length - 1] ?? null;
@@ -206,9 +207,9 @@ export function rollScopedAffixesV41(params: {
       if (highestEligibleAffixTier(a, params.alvl) === 0) return false;
       if (a.slotType === 'prefix' && prefCount >= params.maxPrefixes) return false;
       if (a.slotType === 'suffix' && suffCount >= params.maxSuffixes) return false;
-      return true;
+      return resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, params.difficulty, params.base) > 0;
     });
-    const chosen = pickWeightedAffix(candidates, params.pull(), params.difficulty);
+    const chosen = pickWeightedAffix(candidates, params.pull(), params.difficulty, params.base);
     if (!chosen) break;
     const maxTier = highestEligibleAffixTier(chosen, params.alvl) as 1 | 2 | 3 | 4 | 5;
     const tier = rollWeightedAffixTierV43(maxTier, params.pull(), Boolean(params.isBossTierBias));

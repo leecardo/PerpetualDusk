@@ -18,6 +18,7 @@ import { compileBuildV4, type CompileBuildInputV4 } from '../compiler/buildCompi
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import {
+  INHERITED_T_REPLACEMENT_METAS_V44,
   computeReplacedTacticalCooldownFramesV44,
   evaluateDifferentiatedResonanceV44,
   resolveActiveInheritedTSlotMetaV44,
@@ -38,6 +39,7 @@ import {
 import {
   classifyInheritanceFormLabelZhV44,
   describeInheritanceEffectLineV44,
+  describeInheritancePlainMechanismZhV48,
   describeResonanceMetricLinesV44,
   describeTransmutationChannelLineV44,
 } from './secondarySwitchDiffsV44.js';
@@ -90,6 +92,9 @@ export interface SecondaryFourCardsProjectionV44 {
     readonly milestoneLamps: readonly { readonly tier: 1 | 5 | 10 | 15; readonly lit: boolean }[];
     readonly pointsToNextTier: number | null;
     readonly replacedTCooldownFrames: number | null;
+    readonly isZeroPointPreview: boolean;
+    readonly previewCooldownSec: number | null;
+    readonly milestoneGuideZh: string;
   };
   readonly keystoneCard: {
     readonly hardPoints: number;
@@ -114,7 +119,7 @@ function evalSingleTransmuteChannelV44(
     return { slotIndex, channel: ch ?? null, allocatedPoints: 0, badge: ACTIVATION_BADGES_V44.locked, summaryLineZh: '角色 Lv.10 开放副专精能力', noSourceIntersection: false, stage2Plus3OverflowPct: 0 };
   }
   if (!ch || pts <= 0) {
-    const lbl = ch ? `已选择「${ch.label}」· 当前分配 0 点（不产生转化效果）` : '尚未选择转化通道';
+    const lbl = ch ? `已选「${ch.label}」· 暂未投点（投 1 点即获：${describeTransmutationChannelLineV44(ch, 1, permMap)}）` : '尚未选择转化通道';
     return { slotIndex, channel: ch ?? null, allocatedPoints: 0, badge: ACTIVATION_BADGES_V44.selected_uninvested, summaryLineZh: lbl, noSourceIntersection: false, stage2Plus3OverflowPct: 0 };
   }
   let noIntersection = false;
@@ -131,8 +136,8 @@ function evalSingleTransmuteChannelV44(
   }
   const badge = noIntersection ? ACTIVATION_BADGES_V44.condition_unmet : ACTIVATION_BADGES_V44.passive_active;
   const warnTail = noIntersection
-    ? ' · ⚠ 对当前主攻无匹配源元素（无实际转伤收益）'
-    : overflowPct > 0 ? ` · ⚠ 同源阶段2+阶段3超出 +${overflowPct}%（按比例折算至 100%）` : '';
+    ? ' · ⚠ 当前主技能不含该源伤害类型，选此项暂不生效'
+    : overflowPct > 0 ? ` · ⚠ 与装备转伤合计超出 +${overflowPct}%（自动按比例压缩至 100%）` : '';
   return {
     slotIndex, channel: ch, allocatedPoints: pts, badge,
     summaryLineZh: `${describeTransmutationChannelLineV44(ch, pts, permMap)}${warnTail}`,
@@ -180,7 +185,7 @@ function buildTransmutationCardV44(
     dualUnlocked: pools.dualTransmuteUnlocked,
     pointsSumValid: (allocs[0]?.points ?? 0) + (allocs[1]?.points ?? 0) <= sp.t || sp.t === 0,
     badge: tBadge,
-    ruleTagZh: '仅计手动投入（不吃装备 +技能）',
+    ruleTagZh: '仅计亲手投入点数（不受装备 +技能影响）',
     choices: chList,
     channel1: c1Eval,
     channel2: c2Eval,
@@ -223,22 +228,16 @@ export function evaluateSecondaryFourCardsV44(params: {
   const selInh = (build.secondary.inheritanceChoiceId ? inhChoices.find((c) => c.choiceId === build.secondary.inheritanceChoiceId) : undefined) ?? inhChoices[0] ?? null;
   const inhSoft = Math.max(0, Math.floor(softSkills?.inheritanceSpecificSoft ?? 0));
   const sacConflict = selInh?.replacesSlot === 'T' && (build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
-  const inhBadge = !unlocked
-    ? ACTIVATION_BADGES_V44.locked
-    : sp.inh <= 0 || !selInh
-      ? ACTIVATION_BADGES_V44.selected_uninvested
-      : sacConflict
-        ? ACTIVATION_BADGES_V44.condition_unmet
-        : selInh.replacesSlot === 'T' || classifyInheritanceFormLabelZhV44(selInh) === '战斗自动触发'
-          ? ACTIVATION_BADGES_V44.equipped_ready
-          : ACTIVATION_BADGES_V44.passive_active;
+  const inhBadge = !unlocked ? ACTIVATION_BADGES_V44.locked : sp.inh <= 0 || !selInh ? ACTIVATION_BADGES_V44.selected_uninvested
+    : sacConflict ? ACTIVATION_BADGES_V44.condition_unmet
+    : selInh.replacesSlot === 'T' || classifyInheritanceFormLabelZhV44(selInh) === '被动·攻击自动触发' ? ACTIVATION_BADGES_V44.equipped_ready : ACTIVATION_BADGES_V44.passive_active;
   const nextInhTier = ([1, 5, 10, 15] as const).find((tier) => sp.inh < tier) ?? null;
   const repMeta = resolveActiveInheritedTSlotMetaV44(build);
   const passives = evaluateSecondaryResonanceAndTransmuteV4(build, params.commandPerm ?? 0, params.armorPerm ?? 360, params.permSpeeds);
   const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
-  const repCdFrames = repMeta && !sacConflict
-    ? computeReplacedTacticalCooldownFramesV44(repMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T)
-    : null;
+  const repCdFrames = repMeta && !sacConflict ? computeReplacedTacticalCooldownFramesV44(repMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T) : null;
+  const tMeta = selInh?.replacesSlot === 'T' ? INHERITED_T_REPLACEMENT_METAS_V44[selInh.choiceId] : undefined;
+  const previewCdF = tMeta && !sacConflict ? computeReplacedTacticalCooldownFramesV44(tMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T) : null;
 
   const deficit = evaluateJointKeystoneDeficitV44(priSum, secSum, sp.k);
   const kBadge = !unlocked ? ACTIVATION_BADGES_V44.locked : sp.k <= 0 ? ACTIVATION_BADGES_V44.selected_uninvested : !deficit.active ? ACTIVATION_BADGES_V44.condition_unmet : ACTIVATION_BADGES_V44.passive_active;
@@ -250,18 +249,21 @@ export function evaluateSecondaryFourCardsV44(params: {
     spentSecondaryHard: secSum,
     resonanceCard: {
       hardPoints: sp.r, selected: selRes, choices: resChoices, badge: resBadge,
-      ruleTagZh: '仅计手动投入（不吃装备 +技能）', activeBenefitLines: curResLines, nextPointGainLines: nextResLines,
+      ruleTagZh: '仅计亲手投入点数（不受装备 +技能影响）', activeBenefitLines: curResLines, nextPointGainLines: nextResLines,
     },
     transmutationCard: buildTransmutationCardV44(params, pools, unlocked, secContainer?.transmutationChannels ?? []),
     inheritanceCard: {
       hardPoints: sp.inh, softBonus: sp.inh > 0 ? inhSoft : 0,
       effectiveLevel: sp.inh > 0 ? pools.effectiveInheritanceLevel : 0,
       selected: selInh, choices: inhChoices, badge: inhBadge,
-      ruleTagZh: '满 1 手动点激活后吃传承软点放大等级；1/5/10/15 阶梯仅认手动硬点',
+      ruleTagZh: '投 1 点激活后吃装备 +传承等级放大；1/5/10/15 四档仅计亲手投入点数',
+      isZeroPointPreview: sp.inh <= 0,
+      previewCooldownSec: previewCdF !== null ? Number((previewCdF / 25).toFixed(1)) : null,
+      milestoneGuideZh: '投满 1 / 5 / 10 / 15 点分四档跃升效果（0.60×→0.85×→1.15×→1.45×）；装备 +传承等级可额外放大数值',
       formLabelZh: selInh ? classifyInheritanceFormLabelZhV44(selInh) : '未选择',
       summaryLineZh: selInh && sp.inh > 0
         ? describeInheritanceEffectLineV44(selInh, sp.inh, inhSoft, build.primaryPoints.T)
-        : selInh ? `已选择「${selInh.label}」· 需至少投入 1 点手动点激活` : '尚未选择传承能力',
+        : selInh ? `投 1 点即享 1 级效果：${describeInheritancePlainMechanismZhV48(selInh, 1, 1, build.primaryPoints.T, previewCdF)}` : '尚未选择传承能力',
       milestoneLamps: ([1, 5, 10, 15] as const).map((tier) => ({ tier, lit: sp.inh >= tier })),
       pointsToNextTier: nextInhTier !== null ? nextInhTier - sp.inh : null,
       replacedTCooldownFrames: repCdFrames,
@@ -271,7 +273,7 @@ export function evaluateSecondaryFourCardsV44(params: {
       titleZh: params.keystoneTitleZh ?? '专精组合基石',
       effectSummaryZh: params.keystoneEffectZh ?? '满足主副专精联合门槛后触发职业组合特效',
       badge: kBadge,
-      ruleTagZh: '仅计手动投入（不吃装备 +技能）',
+      ruleTagZh: '仅计亲手投入点数（不受装备 +技能影响）',
       deficit,
     },
   };

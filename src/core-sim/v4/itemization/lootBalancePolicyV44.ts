@@ -128,11 +128,25 @@ export function maybePromoteSingleTormentNaturalT0V44(
   return { isNaturalT0: true, naturalT0AffixId: target.affixId, affixes: nextAffixes };
 }
 
+export const DRUID_PELT_AFFINITY_MULT_V48 = 2.2 as const;
+const DRUID_PELT_AFFIX_IDS_V48 = new Set([
+  'v41_aff_soft_wild_duad', 'v41_aff_body_claw_scale', 'v41_aff_body_claw_flat_phys', 'v41_aff_body_claw_flat_fire',
+]);
+
+export function isDruidBeastHelmBaseV48(base?: Pick<ItemBaseDefinitionV41, 'category' | 'implicitPayload'> | null): boolean {
+  return Boolean(base && base.category === 'spirit_crown' && (base.implicitPayload?.clawBodyScale ?? 0) > 0);
+}
+
 export function resolveDynamicAffixSpawnWeightV44(
   affixId: string,
   baseSpawnWeight: number,
   difficulty?: DifficultyTierV4,
+  base?: Pick<ItemBaseDefinitionV41, 'category' | 'implicitPayload'> | null,
 ): number {
+  if (isDruidBeastHelmBaseV48(base)) {
+    if (affixId === 'v41_aff_soft_caster_triad') return 0;
+    if (DRUID_PELT_AFFIX_IDS_V48.has(affixId)) return baseSpawnWeight * DRUID_PELT_AFFINITY_MULT_V48;
+  }
   if ((difficulty === 'hell' || difficulty === 'torment') && ENDGAME_DAMPENED_BASIC_AFFIX_IDS_V44.has(affixId)) {
     return baseSpawnWeight * HELL_BASIC_ATTR_WEIGHT_MULT_V44;
   }
