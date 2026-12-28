@@ -344,8 +344,12 @@ export function renderBattleDynamic() {
       const sig = `${hk}|${bodyTxt}`;
       if (btnEl.getAttribute('data-lbl-sig') !== sig) {
         btnEl.setAttribute('data-lbl-sig', sig);
-        btnEl.innerHTML = `<span class="pd-kb-hint">[${hk}] </span>`;
-        btnEl.append(document.createTextNode(bodyTxt));
+        const hintEl = document.createElement('span');
+        hintEl.className = 'pd-kb-hint';
+        hintEl.textContent = `[${hk}] `;
+        const lblEl = document.createElement('span');
+        lblEl.textContent = bodyTxt;
+        btnEl.replaceChildren(hintEl, lblEl);
       }
     }
     const oskBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-manual-oskill="1"]');
