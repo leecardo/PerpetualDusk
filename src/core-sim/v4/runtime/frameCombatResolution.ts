@@ -63,6 +63,8 @@ function applyKernelAttackHitSustainV43(
   lifeRecovered: number,
   postResByElement?: Vec6,
   totalMitigatedDamage?: number,
+  effects?: IndependentEffectsV4,
+  rootId = 'hit',
 ): boolean {
   if (w.hero.life <= 0) return true;
   const isSpell = baseKind === 'S' || tags.includes('spell');
@@ -74,7 +76,17 @@ function applyKernelAttackHitSustainV43(
   if (isSpell && physShare <= 0) return true;
   const healEff = Math.max(0, w.hero.healEfficiencyMult ?? 1);
   if (lifeRecovered > 0) {
+    const prevHeroLife = w.hero.life;
     w.hero.life = Math.min(w.hero.maxLife, w.hero.life + lifeRecovered * healEff);
+    const actualHeal = w.hero.life - prevHeroLife;
+    if (actualHeal > 0 && effects) {
+      const seq = (effects.localProjSeqV48 = (effects.localProjSeqV48 ?? 0) + 1);
+      effects.vitalEventsV48 ??= [];
+      effects.vitalEventsV48.push({
+        eventKey: `${w.frame}:p${seq}:0`, frame: w.frame, rootId, ownerRole: 'hero',
+        outcomeKind: 'effective_heal', sourceId: 'attack_leech_loh', rawAmount: actualHeal,
+      });
+    }
   }
   const manaRate = Math.max(0, w.hero.manaLeechRate ?? 0) * (isSpell ? physShare * 0.55 : 1);
   if (actualLifeLost > 0 && manaRate > 0) {
@@ -109,7 +121,7 @@ function finalizeEffectiveDirectHitV46(params: {
   const { w, act, enemy, isCrit, preMitByElement, postResByElement, totalMitigatedDamage, actualLifeLost, nextEnemyLife, lifeRecovered, segmentWeightScale, triggerQueue, events, effects } = params;
   const prevLife = enemy.life;
   const dealt = prevLife - nextEnemyLife;
-  const kernelSustainApplied = applyKernelAttackHitSustainV43(w, act.baseKind, act.tags, actualLifeLost, lifeRecovered, postResByElement, totalMitigatedDamage);
+  const kernelSustainApplied = applyKernelAttackHitSustainV43(w, act.baseKind, act.tags, actualLifeLost, lifeRecovered, postResByElement, totalMitigatedDamage, effects, act.rootId);
   effects?.hits.push({
     rootId: act.rootId, targetId: enemy.id, source: 'action', baseKind: act.baseKind, kernelSustainApplied, damage: dealt,
     ownerRoleV48: 'hero', sourceUnitIdV48: 'hero', sourceCategoryV48: 'hero_direct',
@@ -320,7 +332,7 @@ export function resolveProjectileHitsV4(
     if (!hit.isEffectiveHit || !hit.mitigation) continue;
 
     const prevLife = enemy.life, dealt = prevLife - hit.mitigation.nextLife;
-    const kernelSustainApplied = applyKernelAttackHitSustainV43(w, baseKind, tags, hit.mitigation.actualLifeLost, hit.lifeRecoveredByLeechAndLoh, hit.mitigation.postResByElement, hit.mitigation.totalMitigatedDamage);
+    const kernelSustainApplied = applyKernelAttackHitSustainV43(w, baseKind, tags, hit.mitigation.actualLifeLost, hit.lifeRecoveredByLeechAndLoh, hit.mitigation.postResByElement, hit.mitigation.totalMitigatedDamage, effects, ph.rootId);
     effects?.hits.push({ rootId: ph.rootId, targetId: enemy.id, source: ph.heroActionBatch ? 'action' : 'projectile', baseKind, kernelSustainApplied, damage: dealt, ownerRoleV48: 'hero', sourceUnitIdV48: 'hero', sourceCategoryV48: 'hero_direct', elementV48: nativeElement, isCritV48: hit.isCrit, subtypeV48: 'direct', lastKnownPosV48: { x: enemy.x, y: enemy.y } });
     enemy.life = hit.mitigation.nextLife;
     accumulateChill(w, enemy, hit.mitigation.postResByElement[2]);

@@ -225,14 +225,8 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
   const qNeedMana = Math.max(10, qSpec.manaCost);
   const dualCore = ['2B', '5A', '6A', '8A'].includes(pm.masteryId);
 
-  let frames = 0;
-  let wavesCleared = 0;
-  let totalDealt = 0;
-  let totalIncomingHeroDmg = 0;
-  let potionsUsed = 0;
-  let decisionPoints = 0;
-  let resourceWindowDecisions = 0;
-  let prevRootId = '';
+  let frames = 0, wavesCleared = 0, totalDealt = 0, totalIncomingHeroDmg = 0;
+  let potionsUsed = 0, decisionPoints = 0, resourceWindowDecisions = 0, prevRootId = '';
   let prevBelt = c.belt.heal + c.belt.rejuv + c.belt.mana;
 
   while (frames < maxFrames) {
@@ -242,9 +236,12 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     const preMana = w.hero.mana;
     const preOverheated = w.frame < w.hero.overheatLockoutEndFrame;
     const qCdReady = (w.cooldownEndFrames[qSpec.skillId] ?? 0) <= w.frame + 1;
+    const preTCd = w.cooldownEndFrames[pm.slots.T.skillId] ?? 0;
+    const preUCd = w.cooldownEndFrames[pm.slots.U.skillId] ?? 0;
 
     const beltBefore = c.belt;
     m.stepLiveCombatTickV4(chronicle, runtime);
+    const firedInstantTU = (w.cooldownEndFrames[pm.slots.T.skillId] ?? 0) > preTCd || (w.cooldownEndFrames[pm.slots.U.skillId] ?? 0) > preUCd;
     frames += 1;
     if (trace) {
       if (beltBefore !== c.belt) trace.resets.push(frames);
@@ -256,9 +253,11 @@ export function runSingleMatrixBBattleV44(m, { pm, branch, archetype, mode, seed
     }
 
     const act = w.activeAction;
-    if (!act && w.enemies.some((e) => e.life > 0)) {
+    if (!act && !firedInstantTU && w.enemies.some((e) => e.life > 0)) {
       decisionPoints += 1;
       resourceWindowDecisions += 1;
+    } else if (!act && firedInstantTU) {
+      decisionPoints += 1;
     } else if (act && act.rootId !== prevRootId) {
       prevRootId = act.rootId;
       decisionPoints += 1;

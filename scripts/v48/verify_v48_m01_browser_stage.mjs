@@ -37,7 +37,7 @@ async function decode(rows, inline) {
 }
 
 // Controlled host inputs isolate 6F melee movement from encounter RNG and live AI.
-function measure(speed) {
+function measure(speed, isBaseline) {
   const { Game: game, StageBridge: sb, ChronicleRuntime: cr } = window;
   const slot = cr.getActiveSlot();
   cr.v4Session.syncFromShellSlot(slot);
@@ -47,8 +47,10 @@ function measure(speed) {
   game.paused = true;
   game.speedMult = speed;
   const c = game.combat;
-  cr.v4Session.getLiveWorld().activeAction = null;
-  c.enemies = [{ ...c.enemies[0], uid: 'fixture', hp: 10000, elapsed: 0, _hitFlashFrames: 0, isBoss: false, isElite: false }];
+  const world = cr.v4Session.getLiveWorld();
+  world.activeAction = null;
+  c.enemies = [{ ...c.enemies[0], uid: 'fixture', id: 'fixture', hp: 100000, life: 100000, maxLife: 100000, elapsed: 0, _hitFlashFrames: 0, isBoss: false, isElite: false }];
+  world.enemies = [{ ...(world.enemies[0] || {}), id: 'fixture', life: 100000, maxLife: 100000 }];
   Object.assign(c.hero, { state: 'casting', fhrLeft: 0, totalF: 6, actionF: 3, skillKind: 'static_field' });
   const hero = sb.buildSnapshot(0)[0];
   if (hero.mastery !== 'zealot_penitent' || hero.doctrine !== 'A' || !hero.isMeleeAct) throw new Error('Expected 4A melee P');
@@ -56,26 +58,55 @@ function measure(speed) {
   sb.frameDtSec = 0.04;
   sb.pops = [];
   sb.lastDmgPopTick = -1;
+  let legacyBypassPops = 0;
+  if (!isBaseline && sb.v48Stage) {
+    sb.v48Stage.onBoundaryReset('stage_exit');
+    c.tick = 1;
+    c.recentDmgWindow = [{ tick: 1, dmg: 99 }];
+    sb.notifyTick();
+    legacyBypassPops = sb.pops.length;
+  }
   const x = [], cost = [];
-  let created = 0, evicted = 0;
+  let created = 0, evicted = 0, peakPops = 0;
+  const baseNow = performance.now();
   for (let tick = 1; tick <= 300; tick++) {
     c.tick = tick;
     c.hero.elapsed = tick % 6;
     c.recentDmgWindow = [{ tick, dmg: tick }];
-    const old = sb.pops.slice();
-    sb.notifyTick();
-    created += sb.pops.filter(p => !old.includes(p)).length;
-    evicted += old.filter(p => !sb.pops.includes(p)).length;
+    const oldIds = new Set(sb.pops.map(p => p.popId ?? p));
+    if (isBaseline) {
+      sb.notifyTick();
+    } else {
+      world.frame = tick;
+      if ((tick - 1) % 6 === 0) {
+        world.activeAction = { actorId: 'hero', rootId: `m01_cand_${tick}`, slot: 'P', skillId: '4a_p_zeal', tags: ['melee'], startFrame: tick, endFrame: tick + 6, targetId: 'fixture' };
+      }
+      const simNow = baseNow + tick * (40 / speed);
+      sb.lastTickTimeMs = simNow;
+      sb.notifyTick({ world, stage: { events: [] }, effects: { hits: [{ targetId: 'fixture', damage: tick, element: 'phys', source: 'direct' }] } });
+      sb.v48Stage.popAgg.advanceClock(simNow);
+      sb.pops = [...sb.v48Stage.popAgg.getVisiblePops()];
+    }
+    const curIds = new Set(sb.pops.map(p => p.popId ?? p));
+    for (const id of curIds) if (!oldIds.has(id)) created++;
+    for (const id of oldIds) if (!curIds.has(id)) evicted++;
+    peakPops = Math.max(peakPops, sb.pops.length);
     if (tick % speed) continue;
+    if (!isBaseline) { sb._lastSnapWallMs = 0; game.paused = false; }
     const start = performance.now();
     sb.paintBattleCanvasNow(0.5);
+    if (!isBaseline) game.paused = true;
     cost.push(performance.now() - start);
     x.push(sb.liveHeroPos.x);
   }
   const seconds = 12 / speed;
   const peaks = x.filter((v, i) => x[i - 1] < v && v >= x[i + 1]).length;
-  return { speed, x, peaks, peaksPerSec: peaks / seconds, created, evicted, createdPerSec: created / seconds,
-    evictedPerSec: evicted / seconds, paintP95Ms: cost.sort((a, b) => a - b)[Math.ceil(cost.length * 0.95) - 1] };
+  const snap = sb.v48Stage?.heroSnap ?? null;
+  const returnsToFormation = snap ? snap.retreatToFormationCount : -1;
+  const cadenceMode = snap ? snap.mode : 'none';
+  return { speed, x, peaks, peaksPerSec: peaks / seconds, cadenceMode, returnsToFormation, legacyBypassPops, peakPops,
+    created, evicted, createdPerSec: created / seconds, evictedPerSec: evicted / seconds,
+    paintP95Ms: cost.sort((a, b) => a - b)[Math.ceil(cost.length * 0.95) - 1] };
 }
 
 async function check(url, width, height, speed) {
@@ -101,9 +132,17 @@ async function check(url, width, height, speed) {
       document.getElementById('campfireHallModal').classList.add('hidden');
       document.querySelector('[data-tab="battle"]').click();
     })()`);
-    const result = await tab.evalJs(`(${measure})(${speed})`);
+    const result = await tab.evalJs(`(${measure})(${speed}, ${baseline})`);
     assert.equal(result.x.length, 300 / speed);
-    assert.ok(result.peaks > 0 && result.created === 300, JSON.stringify(result).slice(-250));
+    if (baseline) {
+      assert.ok(result.peaks > 0 && result.created === 300, JSON.stringify(result).slice(-250));
+    } else {
+      const popCap = width < 768 ? 8 : 12;
+      assert.equal(result.legacyBypassPops, 0, 'recentDmgWindow legacy diff path must be retired');
+      assert.ok(result.cadenceMode !== 'Idle' && result.cadenceMode !== 'none', `Expected active cadence mode: ${result.cadenceMode}`);
+      assert.equal(result.returnsToFormation, 0, `6F melee must hold engagement without returning to formation: ${JSON.stringify(result).slice(-250)}`);
+      assert.ok(result.created > 0 && result.created < 300 && result.peakPops <= popCap, JSON.stringify(result).slice(-250));
+    }
     assert.deepEqual(tab.pageErrors, []);
     return { width, height, ...result };
   } finally {

@@ -170,7 +170,7 @@ async function verifyViewportStageRendering(tab, vp) {
 
     return {
       hdLoaded, fcLoaded, iconsLoaded, emberHd, emberFc, fallbackTriggered: afterFb > beforeFb,
-      maxPopsBounded: sb.pops.length <= 18,
+      maxPopsBounded: sb.pops.length <= (window.innerWidth < 768 ? 8 : 12),
       maxRingsPerTargetOk: sb.v47Feedback.catalysisRingsByTarget.size <= Math.max(1, window.Game.combat.enemies?.length || 1),
       lowFxAttr, shakeUnderLowFx, hasEnemyDotHud: sawEnemyDotHud,
     };

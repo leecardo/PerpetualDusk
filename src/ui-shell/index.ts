@@ -296,7 +296,9 @@ async function runLockedBrowserGameBootOnce(
     initAndBindLowFxPreferenceV47();
   }
 
-  await RealStageBridge.preloadNanoBananaAssets();
+  if (RealStageBridge.tier !== 'text_gothic') {
+    await RealStageBridge.preloadNanoBananaAssets();
+  }
   const hostInit = await ChronicleRuntime.init(undefined, {
     allowEmptyInitWrite: !handoffSummary || !handoffSummary.hasActiveCharacter,
   });

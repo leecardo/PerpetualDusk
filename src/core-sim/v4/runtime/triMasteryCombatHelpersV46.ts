@@ -272,7 +272,9 @@ function resolveMartialSkillFlatPhysV48(w: SimBattleWorldV4, baseKind: BaseKindV
   if ((baseKind !== 'W' && baseKind !== 'K') || !w.hero.v41DefenseWired || !getV48BalanceSwitches().r1MartialSkillFlatAndWards) {
     return undefined;
   }
-  if ((w.hero.weaponMainLocalEd ?? 0) > 0 && w.build.level > 38) return undefined;
+  const mh = w.equipmentLoadout?.mainHand;
+  const isHighLvNonBare = Boolean(mh && !mh.itemId.startsWith('bare_')) && w.build.level >= 60;
+  if (((w.hero.weaponMainLocalEd ?? 0) > 0 || isHighLvNonBare) && w.build.level > 38) return undefined;
   const carrierPhys = (w.hero.weaponMainPhys ?? 0) + (w.hero.weaponMainLocalFlat?.[0] ?? 0);
   const expectedFloor = 14 + w.build.level * 2.05;
   if (carrierPhys >= expectedFloor) return undefined;

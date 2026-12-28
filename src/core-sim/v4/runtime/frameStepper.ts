@@ -111,22 +111,18 @@ function runPhase3And4ActionsAndProjectiles(
       if (act.spawnsProjectile && target) {
         const pierceBonus = evaluateWorldSecondaryPassivesV43(w).resonancePierceBonus;
         const batchId = `${act.rootId}_b${act.currentSegment}`;
-        const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (act.projectileConfig?.speedBonusPct ?? 0);
+        const pc = act.projectileConfig;
+        const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (pc?.speedBonusPct ?? 0);
         const spawned = spawnProjectileBatchV4({
           batchId, rootId: act.rootId, ownerId: act.ownerId,
           origin: w.hero.pos, targetPos: { x: target.x, y: target.y },
-          speedPerFrame: 2.5 * (1 + projSpdPct / 100),
-          count: act.projectileConfig?.count ?? 1,
-          routeMultiplier: act.routeMultiplier,
-          pierce: (act.projectileConfig?.pierce ?? 0) + pierceBonus,
-          chain: (act.projectileConfig?.chain ?? 0) + (act.limitedChainBonus ?? 0),
-          allowBoundedExtraChain: act.projectileConfig?.allowBoundedExtraChain,
-          split: act.projectileConfig?.split, returnFlight: act.projectileConfig?.returnFlight,
-          isThrowingAxe: act.projectileConfig?.isThrowingAxe,
-          allowScatterFocusExtraHit: act.projectileConfig?.allowScatterFocusExtraHit, chainRetentionOverrideV48: act.projectileConfig?.chainRetentionOverrideV48,
-          scatterExtraHitScaleV48: act.projectileConfig?.scatterExtraHitScaleV48, pierceFalloffMultV48: act.projectileConfig?.pierceFalloffMultV48,
-          unusedChainSingleRefract: act.projectileConfig?.unusedChainSingleRefract, extraSingleRefractHops: act.projectileConfig?.extraSingleRefractHops,
-          splitReturnRetentionBonus: act.projectileConfig?.splitReturnRetentionBonus,
+          speedPerFrame: 2.5 * (1 + projSpdPct / 100), count: pc?.count ?? 1, routeMultiplier: act.routeMultiplier,
+          pierce: (pc?.pierce ?? 0) + pierceBonus, chain: (pc?.chain ?? 0) + (act.limitedChainBonus ?? 0),
+          allowBoundedExtraChain: pc?.allowBoundedExtraChain, split: pc?.split, returnFlight: pc?.returnFlight,
+          isThrowingAxe: pc?.isThrowingAxe, allowScatterFocusExtraHit: pc?.allowScatterFocusExtraHit,
+          chainRetentionOverrideV48: pc?.chainRetentionOverrideV48, scatterExtraHitScaleV48: pc?.scatterExtraHitScaleV48,
+          pierceFalloffMultV48: pc?.pierceFalloffMultV48, unusedChainSingleRefract: pc?.unusedChainSingleRefract,
+          extraSingleRefractHops: pc?.extraSingleRefractHops, splitReturnRetentionBonus: pc?.splitReturnRetentionBonus,
           bonusCritChanceOnMarkedTarget: act.bonusCritChanceOnMarkedTarget,
           bonusElementPenetration: act.bonusElementPenetration,
           bonusPenetrationElement: act.bonusPenetrationElement,

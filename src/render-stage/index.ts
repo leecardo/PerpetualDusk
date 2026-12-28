@@ -6,5 +6,7 @@ export * from './v47StageFeedbackAggregator';
 export * from './v47StageCanvasOverlays';
 export * from './v48VisualCadenceGovernor';
 export * from './v48UnifiedPopAggregator';
+export * from './v48StageRuntimeController';
+export * from './v48StageVfxAndOverlays';
 export { RealSoundFx } from './audio/soundFx';
 export { RealStageBridge, drawChronicleStageOverlays, drawUberAndAffixOverlays } from './stageBridge';

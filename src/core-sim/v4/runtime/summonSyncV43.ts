@@ -125,7 +125,7 @@ function recomputeSummonUnscaledBaseV43(
     const hK = pools.effectiveSecondaryColumns.k;
     const lvlScale = 1 + Math.max(0, world.build.level - 1) * 0.042;
     const secBoost = (1 + (hK - 5) * 0.06 + pools.effectiveSecondaryColumns.r * 0.03) * lvlScale;
-    const loneWolfMod = computeHighLevelPeakFactorV48(world.build.level, 0.58);
+    const loneWolfMod = world.hero.v41DefenseWired ? computeHighLevelPeakFactorV48(world.build.level, 0.58) : 1;
     return { hp: Math.round(240 * secBoost), atk: Math.round(38 * secBoost * loneWolfMod) };
   }
   if (uid.startsWith('sec_undead_')) {

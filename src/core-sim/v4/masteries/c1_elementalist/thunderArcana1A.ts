@@ -167,6 +167,10 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (action.slot === 'P' || (action.slot === 'Q' && pools.activeBranch !== 'R')) {
       target.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, curShock + 1);
       target.shockExpireFrame = Math.max(target.shockExpireFrame ?? 0, world.frame + shockDur);
+      if (getV48BalanceSwitches().r3Thunder1AChain82AndTargets && world.hero.v41DefenseWired && pools.tacticalMilestoneTier >= 15) {
+        const usableMax = Math.max(0, world.hero.maxMana - world.hero.reservedMana);
+        refundHeroManaWithLedgerV44(world, Math.max(10, Math.round(usableMax * 0.08)), '1a_tier15_cycle_siphon_v48');
+      }
       if (action.slot === 'P' && getV48BalanceSwitches().r3Thunder1AChain82AndTargets) {
         const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
         const arcRaw = (18 + 2.1 * world.build.level + pools.effectiveSlotLevels.P * 2.2) * lightInc * (1 + pools.effectiveSlotLevels.U * 0.025);

@@ -288,6 +288,11 @@ export class UnifiedCombatPopAggregatorV48 {
     const bucketKey = `${ev.battleId}::${ev.waveSeq}::${ev.targetId}::${ev.category}::${subtype}`;
     let bucket = this.pendingBuckets.get(bucketKey);
     if (!bucket) {
+      const maxPendingCap = this.viewportWidthPx < NARROW_VIEWPORT_BREAKPOINT_PX_V48 ? 32 : 48;
+      if (this.pendingBuckets.size >= maxPendingCap) {
+        this.recordOmitted(ev.category, subtype, amt);
+        return;
+      }
       const winMs = resolvePopWindowMsV48(this.speed);
       bucket = {
         bucketKey, battleId: ev.battleId, waveSeq: ev.waveSeq, targetId: ev.targetId,

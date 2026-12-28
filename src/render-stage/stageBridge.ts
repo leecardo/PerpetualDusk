@@ -24,20 +24,25 @@ import { offlineRuntimeBlockedV42 } from '../core-sim/v4/hostSession/offlineLive
 import { hasPendingV41SettlementsV4 } from '../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { activeStageUnits, renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
 import { skillVisual, inheritedTactics } from './skillVisuals';
-import {
-  appendPopsBoundedV47,
-  MAX_ACTIVE_POPS_V47,
-  StageFeedbackAggregatorV47,
-} from './v47StageFeedbackAggregator';
+import { StageFeedbackAggregatorV47 } from './v47StageFeedbackAggregator';
 import {
   drawPlagueSeedWithFallbackV47,
   drawV47EnemyAilmentPlateChips,
   drawV47GroundPlagueMistLayer,
   drawV47TargetActionEffectsLayer,
 } from './v47StageCanvasOverlays';
+import {
+  resolveStageTierBudgetV48,
+  resolveUnitPoseAssetKeyV48,
+  StageRuntimeControllerV48,
+} from './v48StageRuntimeController';
+import {
+  drawV48EmphasisRingsAndFlurryOverlay,
+  drawV48UnifiedCombatPopsAndAlerts,
+  drawVfxWithProceduralFallbackV48,
+} from './v48StageVfxAndOverlays';
 import { HOTBAR_TO_V4_SLOT } from '../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { createRuntimeNanoBananaBank } from './assets/assetProvider';
-import { resolveHeroMotion } from './heroMotion';
 import { HD2D_QUAD_VERT_GLSL, HD2D_COMPOSITE_FRAG_GLSL } from './webgl/hd2dShaders';
 import { RealSoundFx as SoundFx } from './audio/soundFx';
 
@@ -195,16 +200,16 @@ export const ChronicleStageOverlayRenderer: any = {
     const hx = RealStageBridge.liveHeroPos?.x || RealStageBridge.getBaseFormationHeroX(sl?.primaryMastery, liveKit);
     const hl = RealStageBridge.liveHeroPos?.lane ?? 1;
     const hPt = RealStageBridge.projectStagePoint(w, h, hx, hl, is8Bit);
+    const projFn = (x, ln) => RealStageBridge.projectStagePoint(w, h, x, ln, is8Bit);
     drawV47TargetActionEffectsLayer({
-      ctx,
-      bridge: RealStageBridge,
-      world,
-      agg: RealStageBridge.v47Feedback,
-      projPt: (x, ln) => RealStageBridge.projectStagePoint(w, h, x, ln, is8Bit),
-      heroX: hPt.sx,
-      heroY: hPt.sy,
-      is8Bit,
-      advanceAge: true,
+      ctx, bridge: RealStageBridge, world, agg: RealStageBridge.v47Feedback,
+      projPt: projFn, heroX: hPt.sx, heroY: hPt.sy, is8Bit, advanceAge: true,
+    });
+    drawV48EmphasisRingsAndFlurryOverlay({
+      ctx, bridge: RealStageBridge,
+      rings: RealStageBridge.v48Stage.cadence.getActiveEmphasisRings(),
+      heroSnap: RealStageBridge.v48Stage.heroSnap,
+      heroPt: hPt, projPt: projFn, is8Bit, lowFxMode: Boolean(RealStageBridge.lowFxMode),
     });
     if (!RealStageBridge._deferTopDangerOverlaysV47 && typeof Stage7Runtime !== 'undefined') {
       drawUberAndAffixOverlays(ctx, w, h, mode);
@@ -348,15 +353,49 @@ export const RealStageBridge: any = {
   lowFxMode: false,
   _deferTopDangerOverlaysV47: false,
   v47Feedback: new StageFeedbackAggregatorV47(),
+  v48Stage: new StageRuntimeControllerV48(),
+  getViewportWidthPxV48() {
+    return typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : (this.logicalW || 1280);
+  },
+  syncStageBudgetsV48() {
+    const b = resolveStageTierBudgetV48(this.getViewportWidthPxV48(), Boolean(this.lowFxMode), this.tier);
+    SoundFx.configureV48AudioBudget?.(b.maxAudioNodes);
+    if (!b.allowDecorative) {
+      this.vfxParticles = [];
+      this.shockwaves = [];
+      this.dashGhostFrames = 0;
+    }
+    const slashes = this.v47Feedback?.bleedRendSlashes;
+    while ((this.vfxParticles?.length || 0) + (this.burstFx?.length || 0) + (this.shockwaves?.length || 0) + (slashes?.length || 0) > b.maxTotalVfx) {
+      if (this.vfxParticles?.length) this.vfxParticles.shift();
+      else if (this.shockwaves?.length) this.shockwaves.shift();
+      else if (slashes?.length) slashes.shift();
+      else if (this.burstFx?.length) this.burstFx.shift();
+      else break;
+    }
+    return b;
+  },
+  setStageFeedbackEnabledV48(enabled: boolean) {
+    this.v48Stage.setFeedbackEnabled(enabled);
+    if (!enabled) {
+      this.pops = [];
+      this.vfxParticles = [];
+      this.burstFx = [];
+      this.shockwaves = [];
+      SoundFx.drainTransientStageAudioV48?.();
+    }
+  },
+  setCadenceMergeEnabledV48(enabled: boolean) {
+    this.v48Stage.setMergeEnabled(enabled);
+  },
   setLowFxMode(enabled: boolean, showFeedback = false) {
     this.lowFxMode = Boolean(enabled);
+    this.syncStageBudgetsV48();
     if (this.lowFxMode) {
       this.impactShakeFrames = 0;
       this.impactShakeAmp = 0;
       this.breakFlashFrames = 0;
       this.ascensionFlashFrames = 0;
-      this.vfxParticles = [];
-      this.shockwaves = [];
     }
     try {
       if (typeof localStorage !== 'undefined' && localStorage) {
@@ -380,10 +419,16 @@ export const RealStageBridge: any = {
   },
   resetStageFeedbackOnBoundaryV47(reason: 'wave_change' | 'hero_death' | 'hero_switch' | 'stage_exit' | 'hard_control' = 'stage_exit') {
     this.v47Feedback.resetOnBoundary(reason);
+    this.v48Stage.onBoundaryReset(reason);
     if (reason !== 'hard_control') {
-      this.pops = [];
+      this.pops = [...this.v48Stage.popAgg.getVisiblePops()];
       this.burstFx = [];
       this.enemyProjectiles = [];
+      if (reason === 'stage_exit' || reason === 'hero_switch') {
+        this.vfxParticles = [];
+        this.shockwaves = [];
+        SoundFx.drainTransientStageAudioV48?.();
+      }
     }
   },
   lastTickTimeMs: nowMonotonicMs(),
@@ -447,19 +492,20 @@ export const RealStageBridge: any = {
     }
     this.assetsPreloaded = true;
     const tasks = [];
-    const loadOne = (uri, assignFn) => new Promise<void>(resolve => {
+    const loadOne = (uri, failId, assignFn) => new Promise<void>(resolve => {
       try {
+        this.v48Stage.textureDecodeRequests += 1;
         const im = new Image();
         im.onload = () => { assignFn(im); resolve(); };
-        im.onerror = () => resolve();
+        im.onerror = () => { if (failId) this.v48Stage.markSpriteFailedOnce(failId); resolve(); };
         im.src = uri;
-      } catch (_) { resolve(); }
+      } catch (_) { if (failId) this.v48Stage.markSpriteFailedOnce(failId); resolve(); }
     });
     for (const grp of ['hd2d_units', 'fc8_units', 'hd2d_vfx', 'fc8_vfx']) {
       const srcMap = this.nanoBananaRaw[grp] || {};
       for (const [k, meta] of Object.entries<any>(srcMap)) {
-        if (meta && meta.uri) {
-          tasks.push(loadOne(meta.uri, im => {
+        if (meta && meta.uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${k}`)) {
+          tasks.push(loadOne(meta.uri, `${grp}:${k}`, im => {
             let img: HTMLImageElement | HTMLCanvasElement = im;
             // HD 德鲁伊人形原图朝左；加载时统一为朝右，不改战斗与特效方向。
             if (grp === 'hd2d_units' && k === 'primal_druid') {
@@ -482,24 +528,24 @@ export const RealStageBridge: any = {
     for (const grp of ['hd2d_stages', 'fc8_stages']) {
       const srcMap = this.nanoBananaRaw[grp] || {};
       for (const [actK, uri] of Object.entries(srcMap)) {
-        if (uri) {
-          tasks.push(loadOne(uri, im => { this.imgCache[grp][actK] = im; }));
+        if (uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
+          tasks.push(loadOne(uri, `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }));
         }
       }
     }
     const fc8IconMap = this.nanoBananaRaw.fc8_icons || {};
     for (const [ik, rawVal] of Object.entries(fc8IconMap)) {
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
-      if (uri) {
-        tasks.push(loadOne(uri, im => { this.imgCache.fc8_icons[ik] = im; }));
+      if (uri && !this.v48Stage.failedSpriteKeys.has(`fc8_icons:${ik}`)) {
+        tasks.push(loadOne(uri, `fc8_icons:${ik}`, im => { this.imgCache.fc8_icons[ik] = im; }));
       }
     }
     const hd2dIconMap = this.nanoBananaRaw.hd2d_icons || {};
     for (const ik of ['status_plague_stack', 'status_bleed_stack']) {
       const rawVal = hd2dIconMap[ik];
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
-      if (uri) {
-        tasks.push(loadOne(uri, im => { this.imgCache.hd2d_icons[ik] = im; }));
+      if (uri && !this.v48Stage.failedSpriteKeys.has(`hd2d_icons:${ik}`)) {
+        tasks.push(loadOne(uri, `hd2d_icons:${ik}`, im => { this.imgCache.hd2d_icons[ik] = im; }));
       }
     }
     const timeout = new Promise(resolve => setTimeout(resolve, 220));
@@ -949,16 +995,39 @@ export const RealStageBridge: any = {
   },
 
   getUnitSprite(u, is8Bit) {
-    const bank = is8Bit ? this.imgCache.fc8_units : this.imgCache.hd2d_units;
+    const bankName = is8Bit ? 'fc8_units' : 'hd2d_units';
+    const bank = this.imgCache[bankName];
     const key = this.resolveUnitAssetKey(u, is8Bit);
     const sp = key && bank[key];
     if (imageReady(sp?.img)) return sp;
+    if (key && this.assetsPreloaded && this.v48Stage.markSpriteFailedOnce(`${bankName}:${key}`)) {
+      this.v48Stage.fallbackDrawsCount += 1;
+      this.v47Feedback.lastTelemetry.fallbackDrawsCount += 1;
+    }
     return u.team === 'enemy' ? bank[roleSprite(u.combatRole)] : null;
   },
   resolveUnitAssetKey(u, is8Bit = this.tier === 'fc_8bit') {
     if (!u) return null;
-    const assets = is8Bit ? this.nanoBananaRaw.fc8_units : this.nanoBananaRaw.hd2d_units;
-    const hasKey = (k) => Boolean(assets && Object.prototype.hasOwnProperty.call(assets, k));
+    const bankName = is8Bit ? 'fc8_units' : 'hd2d_units';
+    const assets = this.nanoBananaRaw?.[bankName];
+    const cacheBank = this.imgCache?.[bankName];
+    const hasKey = (k) => {
+      if (!assets || !Object.prototype.hasOwnProperty.call(assets, k)) return false;
+      if (this.v48Stage?.failedSpriteKeys?.has(`${bankName}:${k}`)) return false;
+      if (this.assetsPreloaded && cacheBank && !imageReady(cacheBank[k]?.img)) {
+        if (this.v48Stage?.markSpriteFailedOnce(`${bankName}:${k}`)) {
+          this.v48Stage.fallbackDrawsCount += 1;
+          if (this.v47Feedback?.lastTelemetry) this.v47Feedback.lastTelemetry.fallbackDrawsCount += 1;
+        }
+        return false;
+      }
+      return true;
+    };
+    const baseFn = this._resolveUnitBaseAssetKeyV48 ?? RealStageBridge._resolveUnitBaseAssetKeyV48;
+    const baseKey = baseFn.call(this, u, assets, hasKey);
+    return resolveUnitPoseAssetKeyV48(baseKey, u, this.v48Stage?.heroSnap ?? null, hasKey);
+  },
+  _resolveUnitBaseAssetKeyV48(u, assets, hasKey) {
     if (typeof u.spriteKey === 'string' && hasKey(u.spriteKey)) return u.spriteKey;
     if (u.summonKey === 'sum_shadow_clone') {
       if (hasKey('sum_shadow_clone')) return 'sum_shadow_clone';
@@ -1414,8 +1483,10 @@ export const RealStageBridge: any = {
       yOff: opts.yOff ?? -38,
       squashY: opts.squashY || 1
     });
-    if (this.burstFx.length > 14) this.burstFx.shift();
-    if (this.tier === 'hd2d_diorama' && !this.lowFxMode) {
+    const budget = this.syncStageBudgetsV48();
+    const maxBurst = Math.max(2, Math.min(14, budget.maxTotalVfx));
+    while (this.burstFx.length > maxBurst) this.burstFx.shift();
+    if (this.tier === 'hd2d_diorama' && budget.allowDecorative) {
       const cw = this.logicalW || 960;
       const ch = this.logicalH || 272;
       const pt = this.projectStagePoint(cw, ch, snapped.x, snapped.lane, false);
@@ -1434,6 +1505,7 @@ export const RealStageBridge: any = {
           streak: true
         });
       }
+      this.syncStageBudgetsV48();
     }
   },
 
@@ -1581,6 +1653,12 @@ export const RealStageBridge: any = {
     const pill = document.getElementById('activeThemePillBadge');
     if (pill) pill.textContent = `主题: ${names[this.tier]}`;
 
+    this.syncStageBudgetsV48();
+    if (isPureText) {
+      this.resetStageFeedbackOnBoundaryV47('stage_exit');
+    } else if (!this.assetsPreloaded) {
+      void this.preloadNanoBananaAssets().then(() => { this.paintBattleCanvasNow(0); });
+    }
     this.resizeCanvas();
     if (!isPureText && !this.rafId && !this.pausedByTabLease) {
       this.startLoopOnce();
@@ -1779,9 +1857,14 @@ export const RealStageBridge: any = {
         const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.uid ?? e.id)) ?? this.resolveLiveTargetCoord(7.5, 1);
         this.lastBrokenEnemyPos = bCoord;
         SoundFx.breakShatter();
-        this.pops.push({ text: '✦ 破免 BREAK!', x: bCoord.x, lane: bCoord.lane, color: '#f0abfc', ttl: 34, maxTtl: 34, big: true });
+        this.v48Stage.popAgg.ingestNonDamageAlert({
+          alertId: `sunder_${e.uid ?? e.id}`, kind: 'sunder_notice',
+          targetId: String(e.uid ?? e.id ?? ''), label: '✦ 破免 BREAK!',
+        }, this.lastTickTimeMs);
       }
     }
+    if (!this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
+    this.syncStageBudgetsV48();
     const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
     const liveTargets = (this.liveEnemyPositions && this.liveEnemyPositions.length > 0)
       ? this.liveEnemyPositions
@@ -1790,29 +1873,46 @@ export const RealStageBridge: any = {
       const m = liveTargets.find((p: any) => p.uid === tid);
       return m ? { x: m.x, lane: m.lane } : { x: liveTargets[0].x, lane: liveTargets[0].lane };
     };
-    const v47Emitted = this.v47Feedback.ingestWorldStep({
+    this.v47Feedback.ingestWorldStep({
       world,
       events: steppedInfo?.stage?.events,
       effects: steppedInfo?.effects,
       heroCoord: this.liveHeroPos || { x: 2.15, lane: 1 },
       resolveTargetCoord,
     });
-    if (v47Emitted.length > 0) {
-      appendPopsBoundedV47(this.pops, v47Emitted);
-    }
-    const dotOnlySum = (steppedInfo?.effects?.dotTicksV47 ?? []).reduce((s: number, d: any) => s + (d.damage || 0), 0);
-    const hasSpecialHitPop = v47Emitted.some((p: any) => p.kind === 'catalysis' || p.kind === 'bleed_rend');
-    const latestDmg = Game.combat.recentDmgWindow[Game.combat.recentDmgWindow.length - 1];
-    if (latestDmg && latestDmg.tick === Game.combat.tick && this.lastDmgPopTick !== Game.combat.tick) {
-      this.lastDmgPopTick = Game.combat.tick;
-      const nonDotDirect = Math.round(latestDmg.dmg - dotOnlySum);
-      if (!hasSpecialHitPop && nonDotDirect > 0) {
-        const hit = Game.combat.enemies.find(e => e._hitFlashFrames > 0);
-        const pick = liveTargets.find(p => p.uid === (hit?.uid ?? hit?.id)) ?? liveTargets[0];
-        this.pops.push({ text: `-${nonDotDirect.toLocaleString()}`, x: pick.x, lane: pick.lane, color: kit.fxColor, ttl: 26, maxTtl: 26 });
-      }
-    }
-    while (this.pops.length > MAX_ACTIVE_POPS_V47) this.pops.shift();
+    const mKey = getActiveMasteryKey();
+    const doc = kit.doctrine || 'A';
+    const curSk = Game.combat.hero.skillKind || 'light_bolt';
+    const routeKey = `${world?.build?.primaryMasteryId ?? (doc ? `1${doc}` : '1A')}`;
+    const mercAlive = Boolean(Game.combat.merc && Game.combat.merc.hp > 0);
+    const mercIsMelee = Game.mercType !== 'act1_rogue' && Game.mercType !== 'act3_ironwolf';
+    const mercCycleNum = mercAlive ? Math.floor((Game.combat.tick || 0) / Math.max(1, Game.combat.merc.totalF || 12)) : 0;
+    this.v48Stage.ingestWorldTick({
+      world,
+      events: steppedInfo?.stage?.events,
+      effects: steppedInfo?.effects,
+      nowMs: this.lastTickTimeMs,
+      speed: Game.speedMult || 1,
+      viewportWidthPx: this.getViewportWidthPxV48(),
+      lowFxMode: Boolean(this.lowFxMode),
+      tier: this.tier,
+      activeTab: Game.activeTab || 'battle',
+      routeKey,
+      heroIsMeleeAction: this.isHeroMeleeAction(mKey, kit, curSk),
+      heroCoord: this.liveHeroPos || { x: 2.15, lane: 1 },
+      mercState: mercAlive ? {
+        alive: true, isMelee: mercIsMelee, cycleId: `merc_${mercCycleNum}`,
+        totalF: Game.combat.merc.totalF || 12, lane: this.liveMercPos?.lane ?? 1,
+      } : undefined,
+      hostMercHit: steppedInfo?.hostMercHit ?? null,
+      hostEffectiveHeal: steppedInfo?.hostEffectiveHeal ?? 0,
+      resolveTargetCoord,
+      onGearProcVfx: (vfxKey, coord) => {
+        this.pushBurstFx(vfxKey, coord.x, coord.lane, { exactCoord: true, maxAge: 14, size: 54 });
+      },
+    });
+    this.syncStageBudgetsV48();
+    this.pops = [...this.v48Stage.popAgg.getVisiblePops()];
   },
   isHeroMeleeVanguard(mKey, kit) {
     const doc = kit?.doctrine || 'A';
@@ -1879,30 +1979,40 @@ export const RealStageBridge: any = {
     const isVanguard = this.isHeroMeleeVanguard(mKey, kit);
     const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk, visual);
     const baseX = this.getBaseFormationHeroX(mKey, kit);
-    const { targetHeroX, targetHeroLane, isMeleeDash, dashOriginX } = resolveHeroMotion({
-      baseX, isVanguard, isMeleeAct, hasEnemy, leadEnemy, heroProg,
-      casting: c.hero.state === 'casting', fhrLeft: c.hero.fhrLeft,
+    const mercSpec = getActiveMercSpec();
+    const mercIsMelee = (Game.mercType !== 'act1_rogue' && Game.mercType !== 'act3_ironwolf');
+    const prelimHeroLane = hasEnemy && isVanguard ? leadEnemy.lane : 1;
+    const rawMercLane = Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : (isVanguard ? (prelimHeroLane === 0 ? 1 : 0) : 1));
+    const baseMercX = (isVanguard && mercIsMelee) ? 5.35 : mercSpec.stageX;
+    const nowSnapMs = nowMonotonicMs();
+    const dtSnapMs = this._lastSnapWallMs && nowSnapMs >= this._lastSnapWallMs ? Math.min(250, nowSnapMs - this._lastSnapWallMs) : Math.round((this.frameDtSec || 0.0167) * 1000);
+    this._lastSnapWallMs = nowSnapMs;
+    const routeKey = world?.build?.primaryMasteryId ?? (
+      mKey === 'necrotic_artifice' ? `2${doc}` : mKey === 'horadric_arcanist' ? `3${doc}`
+      : mKey === 'zealot_penitent' ? `4${doc}` : mKey === 'holy_crusader' ? `5${doc}`
+      : mKey === 'shadow_assassin' ? `6${doc}` : mKey === 'valkyrie_ranger' ? `7${doc}`
+      : mKey === 'primal_druid' ? `8${doc}` : `1${doc}`
+    );
+    const { heroSnap, mercSnap } = this.v48Stage.stepVisualFrame({
+      nowMs: nowSnapMs, dtMs: dtSnapMs, speed: Game.speedMult || 1, paused: Boolean(Game.paused),
+      documentHidden: typeof document !== 'undefined' && Boolean(document.hidden),
+      viewportWidthPx: this.getViewportWidthPxV48(), tier: this.tier, routeKey,
+      heroFormationX: baseX, heroFormationLane: 1,
+      mercFormation: c.merc.hp > 0 ? { alive: true, isMelee: mercIsMelee, x: baseMercX, lane: rawMercLane } : null,
+      hasLivingEnemies: hasEnemy, leadEnemy: hasEnemy ? { x: leadEnemy.x, lane: leadEnemy.lane } : null,
     });
+    this.pops = [...this.v48Stage.popAgg.getVisiblePops()];
     const formSig = `${slotMeta ? slotMeta.slotId : 'default'}:${mKey}:${doc}`;
-    if (this.lastFormationSig !== formSig || this.smoothHeroX == null || !Number.isFinite(this.smoothHeroX)) {
-      this.lastFormationSig = formSig;
-      this.smoothHeroX = targetHeroX;
-      this.smoothHeroLane = targetHeroLane;
-    } else {
-      const dtScale = Math.max(0.25, Math.min(3.0, (this.frameDtSec || 0.0167) * 60));
-      const followAlpha = 1 - Math.pow(1 - 0.36, dtScale);
-      this.smoothHeroX += (targetHeroX - this.smoothHeroX) * followAlpha;
-      if (Math.abs(targetHeroX - this.smoothHeroX) < 0.008) this.smoothHeroX = targetHeroX;
-      const curSL = typeof this.smoothHeroLane === 'number' ? this.smoothHeroLane : targetHeroLane;
-      const nextSL = curSL + (targetHeroLane - curSL) * followAlpha;
-      this.smoothHeroLane = Math.abs(targetHeroLane - nextSL) < 0.015 ? targetHeroLane : nextSL;
-    }
-    const heroX = this.smoothHeroX;
-    const heroLane = this.smoothHeroLane;
+    if (this.lastFormationSig !== formSig) this.lastFormationSig = formSig;
+    const heroX = heroSnap ? heroSnap.smoothX : baseX;
+    const heroLane = heroSnap ? heroSnap.smoothLane : 1;
+    const isMeleeDash = Boolean(!this.lowFxMode && heroSnap?.mode === 'Engaging');
+    const dashOriginX = baseX;
+    this.smoothHeroX = heroX;
+    this.smoothHeroLane = heroLane;
     this.liveHeroPos = { x: heroX, lane: heroLane };
 
-    // v59 零重叠三战道友军编队解算器（896 种主副专精×随从×召唤物组合 100% 保证同战道间距 ≥ 0.46！）
-    const occupiedAllySlots = [{ x: targetHeroX, lane: targetHeroLane }];
+    const occupiedAllySlots = [{ x: heroX, lane: Math.round(heroLane) }];
     const reserveAllySlot = (prefX, prefLane, minGap = 0.46) => {
       const laneOrder = [prefLane, 0, 2, 1].filter((ln, idx, arr) => arr.indexOf(ln) === idx);
       const xOffsets = [0, -0.52, 0.48, -1.02, -1.52, 0.92, -2.02];
@@ -1920,42 +2030,36 @@ export const RealStageBridge: any = {
       return fb;
     };
 
-    // 近战随从动态分列至主角相邻空侧翼（即使首怪切去上战道 lane 0，随从也自动切向 lane 1，绝不叠人！）
-    const mercSpec = getActiveMercSpec();
-    const mercIsMelee = (Game.mercType !== 'act1_rogue' && Game.mercType !== 'act3_ironwolf');
-    const rawMercLane = Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : (isVanguard ? (targetHeroLane === 0 ? 1 : 0) : 1));
     const mercProg = c.merc.totalF > 0 ? Math.max(0, Math.min(1, (c.merc.elapsed + alpha) / c.merc.totalF)) : 0;
-    let mercLungeOffset = 0;
-    if (hasEnemy && c.merc.hp > 0 && c.merc.fhrLeft <= 0) {
-      if (mercIsMelee) {
-        const peak = 0.45;
-        const thrustAmp = (c.merc.isSignatureCast ? 1.05 : 0.72) * (Game.mercType === 'act5_barbarian' ? 1.15 : 1.0);
-        mercLungeOffset = mercProg <= peak
-          ? Math.sin((mercProg / peak) * (Math.PI * 0.5)) * thrustAmp
-          : Math.max(0, Math.cos(((mercProg - peak) / (1 - peak)) * (Math.PI * 0.5)) * thrustAmp);
-      } else if (mercProg >= 0.40 && mercProg <= 0.72) {
-        mercLungeOffset = -0.14 * Math.sin(((mercProg - 0.40) / 0.32) * Math.PI);
-      }
-    }
-    const baseMercX = (isVanguard && mercIsMelee) ? 5.35 : mercSpec.stageX;
-    const mercSlot = c.merc.hp > 0 ? reserveAllySlot(baseMercX, rawMercLane) : { x: baseMercX, lane: rawMercLane };
-    const mercX = Math.min(6.85, mercSlot.x + mercLungeOffset);
-    const mercLane = mercSlot.lane;
+    const mercFallbackSlot = c.merc.hp > 0 ? reserveAllySlot(baseMercX, rawMercLane) : { x: baseMercX, lane: rawMercLane };
+    const mercX = mercSnap ? mercSnap.smoothX : mercFallbackSlot.x;
+    const mercLane = mercSnap ? mercSnap.smoothLane : mercFallbackSlot.lane;
+    this.smoothMercX = mercX;
+    this.smoothMercLane = mercLane;
     this.liveMercPos = { x: mercX, lane: mercLane };
     const heroScale = (mKey === 'primal_druid' && doc === 'B') ? ((curSk === 'light_bolt' || curSk === 'static_field') ? 1.24 : 1.16) : 1.08;
     const heroPhase = c.hero.fhrLeft > 0
       ? 'hit_stun'
-      : ((c.hero.state === 'casting' && hasEnemy) ? (c.hero.elapsed < c.hero.actionF ? 'windup' : 'active') : 'idle');
+      : (heroSnap?.discreteSubphase === 'windup' ? 'windup' : ((heroSnap?.showAttackPose || (c.hero.state === 'casting' && hasEnemy)) ? 'active' : 'idle'));
     const mercPhase = c.merc.hp <= 0
       ? 'dead'
       : (c.merc.fhrLeft > 0 ? 'hit_stun' : (!hasEnemy ? 'idle' : (c.merc.elapsed >= Math.max(1, c.merc.actionF - 1) && c.merc.elapsed <= c.merc.actionF + 3 ? 'active' : 'windup')));
+    const wepBaseId = String(Game.equipped?.weapon?.baseId || '');
+    const isNonBowWeapon = mKey === 'valkyrie_ranger' && /jav|spear|sword|axe|mace|dagger|claw/.test(wepBaseId);
     const units: any[] = [
-      { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, branchChoice, visual, slot, nativeElement: action?.nativeElement, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : heroProg, color: heroTint, glow: kit.fxColor, scale: mKey === 'primal_druid' && doc === 'B' ? (branchChoice === 'R' ? heroScale * 1.14 : heroScale * 1.03) : (mKey === 'zealot_penitent' && doc === 'C' ? heroScale * 1.10 : heroScale) },
+      { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, branchChoice, visual, slot, nativeElement: action?.nativeElement, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, isNonBowWeapon, torsoMicroPx: heroSnap?.torsoMicroOffsetPx ?? 0, arcPolarity: heroSnap?.arcPolarity ?? 0, isHitFlashingV48: this.v48Stage.isUnitHitFlashing('hero', nowSnapMs, Boolean(this.lowFxMode), this.tier), team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : (heroSnap?.actionProgress01 || heroProg), color: heroTint, glow: kit.fxColor, scale: mKey === 'primal_druid' && doc === 'B' ? (branchChoice === 'R' ? heroScale * 1.14 : heroScale * 1.03) : (mKey === 'zealot_penitent' && doc === 'C' ? heroScale * 1.10 : heroScale) },
       { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
     ];
-    for (const unit of world ? activeStageUnits(world) : []) {
-      const pos = reserveAllySlot(unit.isTurret ? 4.1 : 5.55, units.length % 3);
+    const stageExtras = world ? activeStageUnits(world) : [];
+    const cloneUnits = stageExtras.filter((u: any) => u.isShadowClone);
+    const cloneCoords = this.v48Stage.resolveShadowClonePlacements(cloneUnits.map((u: any) => String(u.id)), heroX, heroLane);
+    for (const unit of stageExtras) {
+      const pos = (unit as any).isShadowClone
+        ? (cloneCoords.get(String(unit.id)) ?? reserveAllySlot(5.3, units.length % 3))
+        : reserveAllySlot(unit.isTurret ? 4.1 : 5.55, units.length % 3);
+      const isFallbackClone = (unit as any).isShadowClone && !imageReady((this.tier === 'fc_8bit' ? this.imgCache.fc8_units : this.imgCache.hd2d_units)?.sum_shadow_clone?.img);
       units.push({ ...unit, ...pos, kind: 'summon', isSummon: true, hideOverheadBars: true, team: 'ally', lvl: heroLvl,
+        spectralAlpha: isFallbackClone ? 0.62 : ((unit as any).isShadowClone ? 0.86 : undefined),
         phase: unit.attacking && hasEnemy ? 'active' : 'idle', prog: 0, color: heroTint, glow: null,
         scale: unit.summonKey === 'sum_bone_colossus' ? 1.24 : 0.92 });
     }
@@ -1978,7 +2082,9 @@ export const RealStageBridge: any = {
         combatRole: e.combatRole || 'melee_bruiser', actBossId: e.actBossId || null, bossId: e.bossId || null,
         isCow: Boolean(e.isCow), isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber),
         isWt3Pinnacle: Boolean(e.isWt3Pinnacle), reaperPhase2: Boolean(e._reaperPhase2Triggered),
-        hitFlashFrames: e._hitFlashFrames || 0, isCursed: (e.lowerResistTicks || 0) > 0,
+        hitFlashFrames: e._hitFlashFrames || 0,
+        isHitFlashingV48: this.v48Stage.isUnitHitFlashing(String(e.uid ?? e.id), nowSnapMs, Boolean(this.lowFxMode), this.tier),
+        isCursed: (e.lowerResistTicks || 0) > 0,
         dotColor: (e.poisonDotTicks || 0) > 0 ? '#84cc16' : ((e.bleedDotTicks || 0) > 0 ? '#ef4444' : null),
         lvl: e.lvl || 1, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1,
         phase: e.elapsed + 1 >= e.totalF ? 'active' : 'idle', prog: eEnergy, color: isMalthael ? '#22d3ee' : roleColor,
@@ -2044,6 +2150,7 @@ export const RealStageBridge: any = {
       const telEl = document.getElementById('stageTelemetry');
       if (telEl) telEl.textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
     }
+    this.syncStageBudgetsV48();
     const units = this.buildSnapshot(alpha);
     if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
     else this.drawHd2dDiorama(ctx, w, h, units);
@@ -2235,12 +2342,17 @@ export const RealStageBridge: any = {
         }
         const stepTick8 = Math.floor(((this.smoothTimeSec || 0) * 7.5) + Math.round(u.x * 3)) % 2;
         const wholeStepY = u.isTurret ? 0 : (u.phase === 'windup' ? -1 : (stepTick8 === 1 ? -1 : 0));
-        const wholeStepX = u.isTurret ? 0 : (u.phase === 'active' ? 2 : (u.phase === 'windup' ? -1 : (u.phase === 'hit_stun' ? -2 : 0)));
+        const microDx8 = u.id === 'sorc' ? Math.round(u.torsoMicroPx || 0) : 0;
+        const wholeStepX = u.isTurret ? 0 : (microDx8 || (u.phase === 'active' ? 2 : (u.phase === 'windup' ? -1 : (u.phase === 'hit_stun' ? -2 : 0))));
         ctx.translate(cx, footY);
         if (u.team !== 'ally') ctx.scale(-1, 1);
         const halfW8 = Math.round(drawW / 2);
-        // 8-Bit 整图整数像素步进（废除腰部切开平移，彻底消除像素角色腰部断裂，同时零 ctx.filter 软件滤镜阻塞！）
         ctx.drawImage(sp.img, -halfW8 + wholeStepX, -drawH + wholeStepY, drawW, drawH);
+        if (u.isHitFlashingV48 && !this.lowFxMode) {
+          ctx.globalAlpha = 0.36;
+          ctx.fillStyle = '#fff8e1';
+          ctx.fillRect(-halfW8 + wholeStepX + 4, -drawH + wholeStepY + 4, Math.max(4, drawW - 8), Math.max(4, drawH - 6));
+        }
         // v76 移除 8-Bit 单位身旁悬空的黄色/灰白小方块配饰（攻击动作由武器特效精灵完整呈现）
         ctx.restore();
         if (!u.hideOverheadBars) plates.push({ u, cx, top: footY - drawH + 2 });
@@ -3178,8 +3290,8 @@ export const RealStageBridge: any = {
       return;
     }
     const drawSkillSprite = (vfxKey, x, y, opts: Record<string, any> = {}, hdrEcho = 0.38) => {
-      this.drawVfxSprite(ctx, vfxKey, x, y, opts);
-      if (!is8Bit && eCtx && hdrEcho > 0) {
+      drawVfxWithProceduralFallbackV48(ctx, this, vfxKey, x, y, { ...opts, arcPolarity: sorc.arcPolarity ?? 0 });
+      if (!is8Bit && !this.lowFxMode && eCtx && hdrEcho > 0) {
         const baseA = opts.alpha != null ? opts.alpha : 0.92;
         this.drawVfxSprite(eCtx, vfxKey, x, y, Object.assign({}, opts, {
           alpha: Math.min(0.62, baseA * hdrEcho),
@@ -3394,7 +3506,8 @@ export const RealStageBridge: any = {
   },
 
   triggerShockwave(sx, sy, w, h, strength = 0.85) {
-    if (!w || !h) return;
+    if (!w || !h || this.lowFxMode || this.tier === 'text_gothic') return;
+    this.syncStageBudgetsV48();
     this.shockwaves.push({
       ux: Math.max(0.05, Math.min(0.95, sx / w)),
       uy: Math.max(0.10, Math.min(0.90, sy / h)),
@@ -3406,8 +3519,12 @@ export const RealStageBridge: any = {
   },
 
   spawnHd2dParticle(opts) {
-    if (this.lowFxMode) return;
-    if (this.vfxParticles.length > 380) this.vfxParticles.shift();
+    if (this.lowFxMode || this.tier === 'text_gothic') return;
+    const budget = resolveStageTierBudgetV48(this.getViewportWidthPxV48(), false, this.tier);
+    const usedOther = (this.burstFx?.length || 0) + (this.shockwaves?.length || 0);
+    const maxParticles = Math.max(0, budget.maxTotalVfx - usedOther);
+    if (maxParticles <= 0) return;
+    while (this.vfxParticles.length >= maxParticles) this.vfxParticles.shift();
     this.vfxParticles.push({
       x: opts.x || 0,
       y: opts.y || 0,
@@ -3870,8 +3987,8 @@ export const RealStageBridge: any = {
       // 3c. 对本体叠加硬件加速 source-atop 受击闪白或三维圆柱背光暗面与靴底接地暗化
       uCtx.save();
       uCtx.globalCompositeOperation = 'source-atop';
-      if (u.phase === 'hit_stun' || (u.hitFlashFrames || 0) > 0) {
-        uCtx.fillStyle = (u.hitFlashFrames || 0) > 0 ? 'rgba(255, 248, 225, 0.42)' : 'rgba(255, 244, 222, 0.56)';
+      if (!this.lowFxMode && (u.phase === 'hit_stun' || Boolean(u.isHitFlashingV48))) {
+        uCtx.fillStyle = u.isHitFlashingV48 ? 'rgba(255, 248, 225, 0.42)' : 'rgba(255, 244, 222, 0.56)';
         uCtx.fillRect(dirtyX, dirtyY, dirtyW, dirtyH);
       } else {
         const sideG = uCtx.createLinearGradient(ox - lightDirX * drawW * 0.55, oy - drawH * 0.5, ox + lightDirX * drawW * 0.55, oy - drawH * 0.5);
@@ -5011,6 +5128,17 @@ export const RealStageBridge: any = {
   },
 
   drawFloatingPops(ctx, w, h) {
+    const is8Bit = (this.tier === 'fc_8bit');
+    const nowMs = nowMonotonicMs();
+    this.v48Stage.popAgg.advanceClock(nowMs);
+    const v48Pops = this.v48Stage.popAgg.getVisiblePops();
+    const v48Alerts = this.v48Stage.popAgg.getNonDamageAlerts();
+    this.pops = [...v48Pops];
+    drawV48UnifiedCombatPopsAndAlerts({
+      ctx, bridge: this, w, h, pops: v48Pops, alerts: v48Alerts, nowMs, is8Bit,
+    });
+  },
+  _legacyDrawFloatingPopsUnused(ctx, w, h) {
     const is8Bit = (this.tier === 'fc_8bit');
     const slotBuckets = new Map();
     ctx.save();

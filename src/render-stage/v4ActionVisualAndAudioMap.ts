@@ -112,7 +112,7 @@ export function mapActionBaseToV4Cue(baseKind: BaseKindV4, primaryMasteryId: str
 export function playV4ActionAudioCue(soundFx: any, cueId: V4ActionVisualCueId): boolean {
   const spec = V4_STAGE_VISUAL_AND_AUDIO_SPECS[cueId];
   if (!spec || !soundFx || typeof soundFx.canTriggerCue !== 'function') return false;
-  if (!soundFx.canTriggerCue(`v4_${cueId}`, 75)) return false;
+  if (!soundFx.canTriggerCue(`v4_${cueId}`, 95)) return false;
   soundFx.playTone(spec.audioFreqHz, spec.audioDurationSec, spec.audioWave, 0.09, spec.audioSlideHz);
   if (cueId === 'shield_bash_B' || cueId === 'boot_kick_K' || cueId === 'feral_burst_C') {
     soundFx.playNoiseBurst(0.06, 0.05, 1900, 620);

@@ -50,6 +50,8 @@ import { InventoryWorkspace, hasInventoryUiDeps, registerInventoryUiDeps } from 
 import { WorkshopWorkspace, hasWorkshopUiDeps, registerWorkshopUiDeps } from './workshopWorkspaceController';
 import { switchMainTabUi, syncWorkshopTabStyles } from './eventRouter';
 import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
+import { GOTHIC_LOG_RING_CAP_V48 } from '../../render-stage/v48StageRuntimeController';
+import { formatGothicTextDangerBannerHtmlV48 } from '../../render-stage/v48StageVfxAndOverlays';
 import {
   formatCompactWaveSummaryV42,
   formatEnemyResistanceStatusBadgeV42,
@@ -59,7 +61,7 @@ import {
 export function pushLog(msg, cls = 'text-stone-300') {
   const sec = (Game.combat.tick / 25).toFixed(1);
   Game.combat.logs.unshift({ sec, msg, cls });
-  if (Game.combat.logs.length > 45) Game.combat.logs.pop();
+  while (Game.combat.logs.length > GOTHIC_LOG_RING_CAP_V48) Game.combat.logs.pop();
   renderCombatLogs();
 }
 
@@ -712,8 +714,9 @@ export function renderBattleDynamic() {
   if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {
     RuinsUxRuntime.renderExpeditionAutoGuide();
   }
-  // 怪物列表与实时破免抗性计算展示
-  document.getElementById('enemiesContainer').innerHTML = c.enemies.map(e => {
+  // 怪物列表与实时破免抗性计算展示（含纯文字哥特 25F 熔火余烬等价目标/危险/剩余逻辑帧预警）
+  const dangerBannerHtml = formatGothicTextDangerBannerHtmlV48(c.enemyStatusV42?.pendingDeathEventsV46, c.tick || 0);
+  document.getElementById('enemiesContainer').innerHTML = dangerBannerHtml + c.enemies.map(e => {
     const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / e.maxHp) * 100)));
     const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
     const resBadge = formatEnemyResistanceStatusBadgeV42({

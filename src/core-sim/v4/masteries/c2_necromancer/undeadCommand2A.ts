@@ -197,7 +197,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           const remCap = targetCap - usedCap;
           const hasGuard = undeadUnits.some((u) => u.role === 'skeleton_guard');
           const hasMage = undeadUnits.some((u) => u.role === 'skeleton_mage');
-          const loneBossFastRecruit = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct &&
+          const loneBossFastRecruit = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct && Boolean(world.hero.v41DefenseWired) &&
             world.enemies.filter((e) => e.life > 0).length === 1 && Boolean(world.enemies.find((e) => e.life > 0)?.isEliteOrBoss);
           const plan: Array<'skeleton_guard' | 'skeleton_mage' | 'skeleton_warrior'> = [];
           let leftCap = remCap;
@@ -234,7 +234,7 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           return 'handled_instant';
         }
       }
-      const sw2ABoss = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct &&
+      const sw2ABoss = getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct && Boolean(world.hero.v41DefenseWired) &&
         !isLoneGolem && world.enemies.filter((e) => e.life > 0).length === 1 && Boolean(world.enemies.find((e) => e.life > 0)?.isEliteOrBoss);
       if (getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct) {
         world.hero.undead2ACommandWindowEndFrameV48 = world.frame + 125;

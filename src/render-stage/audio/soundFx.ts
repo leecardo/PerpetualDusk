@@ -23,6 +23,19 @@ export const RealSoundFx: any = {
   campfireCrackleTimer: null,
   suspendedByTabLease: false,
   userGestureUnlocked: false,
+  maxActiveAudioNodesV48: 24,
+  activeTransientSourcesV48: new Set<any>(),
+  activeTransientNodeCountV48: 0,
+  configureV48AudioBudget(maxNodes: number) {
+    this.maxActiveAudioNodesV48 = Math.max(4, Math.trunc(Number(maxNodes) || 24));
+  },
+  drainTransientStageAudioV48() {
+    for (const src of [...this.activeTransientSourcesV48]) {
+      try { src.stop?.(); src.disconnect?.(); } catch (_) {}
+    }
+    this.activeTransientSourcesV48.clear();
+    this.activeTransientNodeCountV48 = 0;
+  },
 
   suspendForTabLease() {
     this.suspendedByTabLease = true;
@@ -100,8 +113,9 @@ export const RealSoundFx: any = {
 
   canTriggerCue(key: string, cooldownMs: number) {
     if (!this.enabled || this.masterVol <= 0.001) return false;
+    const minCooldownMs = Math.max(95, Number(cooldownMs) || 95);
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (this.lastCueMs[key] && now - this.lastCueMs[key] < cooldownMs) return false;
+    if (this.lastCueMs[key] && now - this.lastCueMs[key] < minCooldownMs) return false;
     this.lastCueMs[key] = now;
     return true;
   },
@@ -116,6 +130,8 @@ export const RealSoundFx: any = {
     if (!this.enabled || this.masterVol <= 0.001) return;
     this.init();
     if (!this.ctx || !this.masterBus) return;
+    const neededNodes = filterSpec ? 3 : 2;
+    if (this.activeTransientNodeCountV48 + neededNodes > this.maxActiveAudioNodesV48) return;
     const start = this.ctx.currentTime + delayMs / 1000;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -138,6 +154,15 @@ export const RealSoundFx: any = {
       osc.connect(gain);
     }
     gain.connect(this.masterBus);
+    this.activeTransientNodeCountV48 += neededNodes;
+    this.activeTransientSourcesV48.add(osc);
+    const cleanup = () => {
+      if (!this.activeTransientSourcesV48.delete(osc)) return;
+      this.activeTransientNodeCountV48 = Math.max(0, this.activeTransientNodeCountV48 - neededNodes);
+      try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+    };
+    if (typeof osc.addEventListener === 'function') osc.addEventListener('ended', cleanup, { once: true });
+    else setTimeout(cleanup, Math.ceil(delayMs + duration * 1000 + 40));
     osc.start(start);
     osc.stop(start + duration + 0.02);
   },
@@ -146,6 +171,7 @@ export const RealSoundFx: any = {
     if (!this.enabled || this.masterVol <= 0.001) return;
     this.init();
     if (!this.ctx || !this.noiseBuffer || !this.masterBus) return;
+    if (this.activeTransientNodeCountV48 + 3 > this.maxActiveAudioNodesV48) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
@@ -160,6 +186,15 @@ export const RealSoundFx: any = {
     src.connect(flt);
     flt.connect(gain);
     gain.connect(this.masterBus);
+    this.activeTransientNodeCountV48 += 3;
+    this.activeTransientSourcesV48.add(src);
+    const cleanup = () => {
+      if (!this.activeTransientSourcesV48.delete(src)) return;
+      this.activeTransientNodeCountV48 = Math.max(0, this.activeTransientNodeCountV48 - 3);
+      try { src.disconnect(); flt.disconnect(); gain.disconnect(); } catch (_) {}
+    };
+    if (typeof src.addEventListener === 'function') src.addEventListener('ended', cleanup, { once: true });
+    else setTimeout(cleanup, Math.ceil(duration * 1000 + 40));
     src.start(now);
     src.stop(now + duration);
   },
