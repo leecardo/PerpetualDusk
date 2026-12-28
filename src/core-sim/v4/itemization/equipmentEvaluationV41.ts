@@ -3,6 +3,7 @@ import type { BaseKindV4, CharacterBuildSpecV4, EquipmentInstanceV41, HeroEquipS
 import { compileBuildV4 } from '../compiler/buildCompiler.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import type { PrimarySlotIdV4 } from '../contracts/index.js';
+import { computeHighLevelPeakFactorV48 } from '../foundation/v48BalanceSwitches.js';
 import { evaluateEffectiveClawBodyPhysV43, UNIFIED_CRIT_CHANCE_CAP_V43 } from '../foundation/softCurves.js';
 import {
   computeReplacedTacticalCooldownFramesV44,
@@ -127,11 +128,11 @@ function buildEvalContextV48(session: V41SessionState, snap: CompiledLoadoutSnap
   ];
   const summonOffMult = hasRealSummons
     ? (isSummoner ? pools.pqCrossSynergyMult.Q : 1) * passives.resonanceUnitDamageMult * (1 + (snap.summonDamageInc + (snap.summonIasPct + passives.resonanceUnitIasPct) / 100 * 0.65) * (isSummoner ? 1 : 0.35)) : 1;
-  const triOffMult = computeTriMasteryOffenseMultV46(build, pools, snap);
+  const triOffMult = computeTriMasteryOffenseMultV46(build, pools, snap, options?.shadowCloneCountOverride);
   const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
   const heavyResv = mId === '5C' || mId === '5A' || mId === '5B' || (build.secondary.kind === 'dual_class' && (build.secondary.inheritanceChoiceId === '5c_inh_wrath_aura' || build.secondary.inheritanceChoiceId === '5a_inh_blessing'));
   const resEff = Math.min(0.60, snap.manaReservationEfficiency + passives.resonanceAuraReserveBonus);
-  const dualClawOrDagger = isDualClawOrDaggerSnapshotV48(snap, session.equippedBySlot);
+  const dualClawOrDagger = isDualClawOrDaggerSnapshotV48(snap);
   return { build, mId, isSummoner, hasRealSummons, passives, plan, pools, effSpellFlat, totalFcr, totalIas, totalDeploy, actor, targetRes, includeImmuneSlice, effPen, effIncVec, summonOffMult, triOffMult, passiveCdr, heavyResv, resEff, dualClawOrDagger };
 }
 
@@ -139,16 +140,30 @@ function evaluateSlotCycleInternalV48(ctx: ReturnType<typeof buildEvalContextV48
   const resolved = ctx.plan.resolvedSlots?.[slot];
   if (!resolved || !ctx.pools.slotUnlocked[slot]) return null;
   const skill = resolved.skill;
+  // Instant veil/clone casts and passive beast form have no direct carrier cycle.
+  if (skill.skillId === '6c_mind_veil_step' || skill.skillId === '6c_shadow_master' || skill.skillId === '8b_beast_heart') return null;
   if (skill.components.some(c => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, snap.compilerLoadout))) return null;
   const isInheritedT = slot === 'T' && Boolean(resolved.isReplaced && INHERITED_T_REPLACEMENT_METAS_V44[resolved.replacementId ?? '']);
   const effLv = isInheritedT ? ctx.pools.effectiveInheritanceLevel : ctx.pools.effectiveSlotLevels[slot];
   const slotMult = (slot === 'P' || slot === 'Q') ? ctx.pools.pqCrossSynergyMult[slot] : (isInheritedT ? computeReplacedTacticalSlotModifiersV44(ctx.build.primaryPoints.T).tacticalHardMult : 1);
   const kind = (skill.components[0]?.baseKind ?? 'S') as BaseKindV4;
+  const hasDualW = snap.mainHandCarrier?.actionBaseKind === 'W' && snap.offHandCarrier?.actionBaseKind === 'W';
   const is8BQ = ctx.mId === '8B' && slot === 'Q';
   const effLiveArmor = Math.round(snap.liveArmor * (1 + ctx.passives.resonanceArmorPct));
-  const bearAdj = (is8BQ && ctx.build.branchChoice === 'R') ? compute8BBearBranchAdjustV48(ctx.build, ctx.pools, effLiveArmor, ctx.effIncVec[0]) : null;
-  const is8BWolfQ = is8BQ && ctx.build.branchChoice !== 'R';
-  const routeBranchMult = bearAdj ? bearAdj.routeScale : is8BWolfQ ? (1 + ctx.pools.effectiveSlotLevels.U * 0.025) : 1;
+  const bearAdj = (is8BQ && ctx.pools.activeBranch === 'R') ? compute8BBearBranchAdjustV48(ctx.build, ctx.pools, effLiveArmor, ctx.effIncVec[0]) : null;
+  const is8BWolfQ = is8BQ && ctx.pools.activeBranch !== 'R';
+  let routeBranchMult = 1;
+  if (ctx.mId === '8B' && !isInheritedT) {
+    const peak = (ctx.actor.mainHand?.basePhys ?? 0) >= 220
+      ? computeHighLevelPeakFactorV48(ctx.build.level, ctx.pools.activeBranch === 'R' ? 0.24 : 0.14) : 1;
+    routeBranchMult = (1 + ctx.pools.effectiveSlotLevels.U * 0.028) * peak * (is8BQ ? peak : 1) * (bearAdj?.routeScale ?? 1);
+  } else if (skill.skillId === '6c_venom_lacerate') {
+    // A single ordinary target, without pre-existing marks or ailments.
+    const subGrad = (ctx.actor.mainHand?.basePhys ?? 0) < 180 || !snap.v46Stats.bleedActionAmpImmuneOnFade;
+    routeBranchMult = 0.78 * (!hasDualW ? 1.26 : subGrad ? 0.80 : 1);
+  } else if (skill.skillId === '6c_phantom_assault') {
+    routeBranchMult = 1.18 / 1.45;
+  }
   const baseSegWeight = is8BWolfQ ? (4 * 0.42) : 1.0;
   const components = skill.components.map((c) => ({ ...c, nativeSpellElement: c.nativeElement, routeMultiplier: c.routeMultiplier * slotMult * routeBranchMult * (1 + ctx.passives.resonanceIncDamage), effectiveSkillLevel: effLv, segmentWeight: c.segmentWeight * baseSegWeight, addedFlatDamage: c.baseKind === 'S' ? ctx.effSpellFlat : undefined, conversionEdges: ctx.plan.conversionEdges }));
   const incModifiers = ctx.effIncVec.map((value, i) => ({ effectId: `element:${i}`, value, elements: [(['phys', 'fire', 'cold', 'light', 'poison', 'magic'] as const)[i]] }));
@@ -172,8 +187,7 @@ function evaluateSlotCycleInternalV48(ctx: ReturnType<typeof buildEvalContextV48
 
   const cdFrames = isInheritedT ? computeReplacedTacticalCooldownFramesV44(skill.baseCooldownFrames, ctx.passiveCdr, ctx.build.primaryPoints.T) : (skill.baseCooldownFrames > 0 ? Math.max(4, Math.round(skill.baseCooldownFrames * (1 - ctx.passiveCdr))) : 0);
   const cycleOf = (activeHand: 'main' | 'off') => Math.max(resolveSlotHandFramesV48({ build: ctx.build, snap, skill, slot, kind, activeHand, totalFcr: ctx.totalFcr, totalIas: ctx.totalIas, totalDeploy: ctx.totalDeploy, dualClawOrDagger: ctx.dualClawOrDagger }), cdFrames, 1);
-  const hasDualW = snap.mainHandCarrier?.actionBaseKind === 'W' && snap.offHandCarrier?.actionBaseKind === 'W';
-  const alternatesHands = isAlternatingDualWieldSlotV48(ctx.mId, slot, kind, hasDualW, isInheritedT, snap);
+  const alternatesHands = isAlternatingDualWieldSlotV48(ctx.mId, slot, kind, hasDualW, isInheritedT);
   const fMain = cycleOf('main');
   const fOff = alternatesHands ? cycleOf('off') : fMain;
   const eMain = expectedHandHit('main', 1.0);
@@ -289,7 +303,11 @@ export function createEquipmentEvaluatorV41(session: V41SessionState, catalog: I
           const a = measureAnalyticalSlotCycleV48(afterSess, snap, sl);
           return Boolean(b && a && (b.fMain !== a.fMain || b.fOff !== a.fOff));
         });
-        const speedStatChanged = snap.globalIasPct !== beforeSnap.globalIasPct || snap.globalFcrPct !== beforeSnap.globalFcrPct || snap.deploySpeedPct !== beforeSnap.deploySpeedPct;
+        const speedStatChanged = snap.globalIasPct !== beforeSnap.globalIasPct || snap.globalFcrPct !== beforeSnap.globalFcrPct
+          || snap.deploySpeedPct !== beforeSnap.deploySpeedPct
+          || (snap.mainHandCarrier?.localIasPct ?? 0) !== (beforeSnap.mainHandCarrier?.localIasPct ?? 0)
+          || (snap.offHandCarrier?.localIasPct ?? 0) !== (beforeSnap.offHandCarrier?.localIasPct ?? 0)
+          || (snap.bootCarrier?.localBootIasPct ?? 0) !== (beforeSnap.bootCarrier?.localBootIasPct ?? 0);
         const floorAfter = resolveSnapshotManaTacticalFloorV48(session.build, snap);
         const unpayableTriggerIds = snap.equipmentTriggers.filter((t) => {
           const c = t.independentManaCost * Math.max(0, 1 - snap.combatEffects.triggerManaCostReductionPct / 100);

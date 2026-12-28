@@ -16,17 +16,16 @@ import {
 } from '../contracts/index.js';
 import { computeBoundedLiveArmorHitBonusV4 } from '../compiler/transmutationDag.js';
 import { computeAttackFramesV4, computeCastFramesV4, computeDeployFramesV4 } from '../foundation/breakpoints.js';
+import { computeHighLevelPeakFactorV48 } from '../foundation/v48BalanceSwitches.js';
 import type { ActorSourceContextV4 } from '../math/actionBases.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import type { EvaluatedSecondaryPassiveBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
 import { ALL_AFFIX_FAMILIES_V41 } from './affixesMasteryAndConvV41.js';
 import { computeAntiDotAndMasteryDefenseMultV46 } from './equipmentEvalV46Helpers.js';
-import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { extractCarrierLocalSpeedsV43 } from './loadoutCapsAndCarriersV43.js';
-import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 
 export type ComparisonReasonCodeV48 =
   | 'offhand_ignored_by_mainhand_skill'
@@ -46,6 +45,7 @@ export interface ComparisonReasonV48 {
 
 export interface EvalLoadoutOptionsV48 {
   readonly currentManaOverride?: number;
+  readonly shadowCloneCountOverride?: number;
   readonly manaTacticalFloorOverride?: number;
   readonly targetResOverride?: Vec6;
   readonly includeImmuneEncounterSlice?: boolean;
@@ -82,39 +82,18 @@ export function isAlternatingDualWieldSlotV48(
   kind: BaseKindV4,
   hasDualW: boolean,
   isInheritedT: boolean,
-  snap?: CompiledLoadoutSnapshotV41,
 ): boolean {
-  if (isInheritedT || kind !== 'W') return false;
-  if (mId === '4A' && (slot === 'P' || slot === 'Q')) {
-    const is2H = Boolean(snap?.compilerLoadout.mainHand?.twoHanded);
-    const hasShield = snap?.offHandCarrier?.actionBaseKind === 'B';
-    return hasDualW || (!is2H && !hasShield);
-  }
-  if (!hasDualW) return false;
+  if (isInheritedT || kind !== 'W' || !hasDualW) return false;
+  if (mId === '4A') return slot === 'P' || slot === 'Q';
   if (mId === '6B' || mId === '6C') return slot === 'P';
   if (mId === '7A' || mId === '7B') return slot === 'P' || slot === 'Q';
   return false;
 }
 
-function isClawOrDaggerBaseId(baseId: string | undefined, catalog: ItemCatalogLookupV41): boolean {
-  if (!baseId) return false;
-  const cat = catalog.getBaseById(baseId)?.category;
-  return cat === 'claw' || cat === 'dagger';
-}
-
-export function isDualClawOrDaggerSnapshotV48(
-  snap: CompiledLoadoutSnapshotV41,
-  equippedBySlot?: V41SessionState['equippedBySlot'],
-  catalog: ItemCatalogLookupV41 = FORMAL_CATALOG_V41,
-): boolean {
-  if (snap.mainHandCarrier?.actionBaseKind !== 'W' || snap.offHandCarrier?.actionBaseKind !== 'W') return false;
-  if (equippedBySlot?.mainHand && equippedBySlot?.offHand) {
-    return isClawOrDaggerBaseId(equippedBySlot.mainHand.baseId, catalog)
-      && isClawOrDaggerBaseId(equippedBySlot.offHand.baseId, catalog);
-  }
-  const mhCat = snap.compilerLoadout.mainHand?.category;
-  const ohCat = snap.compilerLoadout.offHand?.category;
-  return (mhCat === 'claw' || mhCat === 'dagger') && (ohCat === 'claw' || ohCat === 'dagger');
+export function isDualClawOrDaggerSnapshotV48(snap: CompiledLoadoutSnapshotV41): boolean {
+  const main = snap.mainHandCarrier, off = snap.offHandCarrier;
+  return main?.actionBaseKind === 'W' && off?.actionBaseKind === 'W'
+    && (main.category === 'claw' || main.category === 'dagger') && main.category === off.category;
 }
 
 export function resolveSlotHandFramesV48(params: {
@@ -139,7 +118,7 @@ export function resolveSlotHandFramesV48(params: {
         ? totalIas + sp.bootLocalIasPct
         : totalIas;
 
-  if (skill.skillId === '6c_shadow_fang') {
+  if (skill.skillId === '6c_venom_lacerate') {
     return Math.max(4, computeAttackFramesV4(9, handIas) - (dualClawOrDagger ? 1 : 0));
   }
   if (build.primaryMasteryId === '4A' && slot === 'Q') {
@@ -164,8 +143,8 @@ export function compute8BBearBranchAdjustV48(
   const uBoost = 1 + pools.effectiveSlotLevels.U * 0.025;
   const quakeRaw = (20 + build.level * 1.85 + pools.effectiveSlotLevels.Q * 3.2 +
     computeBoundedLiveArmorHitBonusV4(effLiveArmor, 0.14, 120)) *
-    (1 + Math.max(0, physGlobalInc)) * uBoost * pools.pqCrossSynergyMult.Q;
-  return { routeScale: (1.58 + bearArmorScale) * uBoost, extraQuakePreMitPhys: quakeRaw };
+    (1 + Math.max(0, physGlobalInc)) * uBoost * pools.pqCrossSynergyMult.Q * computeHighLevelPeakFactorV48(build.level, 0.22);
+  return { routeScale: 1.58 + bearArmorScale, extraQuakePreMitPhys: quakeRaw };
 }
 
 export function mitigatePreMitWithImmuneSliceV48(
@@ -211,11 +190,13 @@ export function evaluateExpectedTriggerDpsV48(params: {
 }): { readonly triggerDps: number; readonly unpayableTriggerIds: readonly string[] } {
   const { build, snap, actor, effIncByElement, effPen, standardRes, includeImmuneSlice, hitRatePerSec, availMana, manaTacticalFloor } = params;
   if (snap.equipmentTriggers.length === 0) return { triggerDps: 0, unpayableTriggerIds: [] };
-  const B = actorCarrierBaseSum(actor, snap);
+  const mainBase = actorCarrierBaseSum(actor, snap);
   const hasW = snap.mainHandCarrier?.actionBaseKind === 'W';
   const hasB = snap.offHandCarrier?.actionBaseKind === 'B';
   const hasK = Boolean(snap.bootCarrier);
   const hasC = build.primaryMasteryId === '8B';
+  const bodyPhys = (actor.clawBody?.bodyBaseOverride ?? 0) + Math.max(0, snap.clawBodyFlat[0]);
+  const bodyBase = snap.clawBodyFlat.slice(1).reduce((sum, x) => sum + Math.max(0, x), bodyPhys);
   const unpayable: string[] = [];
   let triggerDps = 0;
 
@@ -225,12 +206,15 @@ export function evaluateExpectedTriggerDpsV48(params: {
       unpayable.push(trig.triggerId);
       continue;
     }
+    // Native 8B hits, parries and dodges use C even when a W claw occupies the main hand.
+    const usesBody = hasC && (trig.hook === 'on_effective_hit' || trig.hook === 'on_parry' || trig.hook === 'on_dodge');
     if (trig.allowedBases.length > 0) {
-      const ok = trig.allowedBases.some((b) =>
+      const ok = usesBody ? trig.allowedBases.includes('C') : trig.allowedBases.some((b) =>
         b === 'S' || (b === 'W' && hasW) || (b === 'B' && hasB) || (b === 'K' && hasK) || (b === 'C' && hasC),
       );
       if (!ok) continue;
     }
+    const B = usesBody ? (trig.hook === 'on_parry' ? bodyPhys : bodyBase) : mainBase;
     const eid = trig.effectId ?? (trig.triggerId.split(':').at(-1) || 'generic_proc');
     const D = Math.max(0, trig.damageScalar);
     let elem: ElementV4 = trig.element;
@@ -293,7 +277,8 @@ export function explainEquipmentComparisonV48(params: {
     reasons.push({ code: 'chain_requirement_disabled', messageZh: '属性需求连锁失活：卸下属性词缀导致关联已穿戴装备失效' });
   }
   if (targetSlot === 'offHand' && afterSnap.offHandCarrier?.actionBaseKind === 'W' && (mId === '6C' || !['4A', '6B', '7A', '7B'].includes(mId))) {
-    reasons.push({ code: 'offhand_ignored_by_mainhand_skill', messageZh: '当前主手技能不读取副手局部伤害/攻速' });
+    reasons.push({ code: 'offhand_ignored_by_mainhand_skill', messageZh: mId === '6C'
+      ? '6C.Q 仅按主手攻速计帧，第二段读取副手伤害与暴击（0.65 倍）' : '当前主手技能不读取副手局部伤害/攻速' });
   }
   if (mId === '6C') {
     if (afterSnap.summonDamageInc > beforeSnap.summonDamageInc || afterSnap.summonIasPct > beforeSnap.summonIasPct || afterSnap.summonLifeInc > beforeSnap.summonLifeInc) {

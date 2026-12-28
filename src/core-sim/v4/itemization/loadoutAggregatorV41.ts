@@ -256,9 +256,9 @@ function collectActiveGlobalAccum(params: {
     const mItem = params.mercEquippedBySlot?.[mSlot];
     if (!mItem) continue;
     for (const entry of collectItemPayloadsV43(mItem, params.catalog)) {
-      if (entry.payload.allyAuraAuthorized) {
+      if (entry.payload.allyAuraAuthorized === true) {
         absorbOnePayload(acc, `mercAura:${mSlot}:${entry.sourceTag}`, entry.payload, 30, `hero:mercAura:${mSlot}:${entry.sourceTag}`);
-      } else if (entry.payload.allyDefenseAuraAuthorized) {
+      } else if (entry.payload.allyDefenseAuraAuthorized === true) {
         absorbOnePayload(acc, `mercDefAura:${mSlot}:${entry.sourceTag}`, {
           flatArmor: entry.payload.flatArmor, resistances: entry.payload.resistances,
           maxResBonus: entry.payload.maxResBonus, physDrPct: entry.payload.physDrPct,

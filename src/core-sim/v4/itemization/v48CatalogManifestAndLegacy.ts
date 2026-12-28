@@ -341,7 +341,7 @@ export function needsV48RuleUpgradeReverify(params: {
   if (hasHeroScopeB || hasSet3ScopeB || hasMercScopeB) reasons.push('scope_b_catalog_item');
   const hasMercAura = snap.mercWear.activeSlots.some((mSlot) => {
     const mItem = envelope.mercEquippedBySlot?.[mSlot];
-    return mItem ? collectItemPayloadsV43(mItem, cat).some((e) => Boolean(e.payload.allyAuraAuthorized || e.payload.allyDefenseAuraAuthorized)) : false;
+    return mItem ? collectItemPayloadsV43(mItem, cat).some((e) => e.payload.allyAuraAuthorized === true || e.payload.allyDefenseAuraAuthorized === true) : false;
   });
   if (hasMercAura) reasons.push('merc_authorized_aura');
   const effDodge = Math.max(snap.dodgeChance, params.effectiveDodgeChance ?? 0);

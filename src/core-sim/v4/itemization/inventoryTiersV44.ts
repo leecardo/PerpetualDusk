@@ -458,8 +458,7 @@ export function evaluateInventoryItemL3V44(params: {
 }): HonestComparisonReportV44 {
   const catalog = params.catalog ?? FORMAL_CATALOG_V41;
   const { session, compilationKey, beforeSnap, item } = params;
-  const itemSig = `${item.itemUid}:${item.baseId}:${item.rarity}:${item.corrupted ? 1 : 0}:${item.sockets.length}:${item.affixes.length}:${item.remainingFp}`;
-  const cacheKey = `${compilationKey}::${itemSig}`;
+  const cacheKey = `${compilationKey}::${JSON.stringify(item)}`;
   const hit = _l3ReportCacheV44.get(cacheKey);
   if (hit) return { ...hit, cacheHit: true };
 
