@@ -58,16 +58,16 @@ function verifyFiveSource470VersionDocsAndDiskSprites(api) {
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(ROOT_V47);
 
-  assert.equal(pkg.version, '4.7.0', 'package.json#version must be 4.7.0');
-  assert.equal(lock.version, '4.7.0', 'package-lock.json#version must be 4.7.0');
-  assert.equal(lock.packages?.['']?.version, '4.7.0', 'package-lock root package must be 4.7.0');
-  assert.equal(tauri.version, '4.7.0', 'src-tauri/tauri.conf.json#version must be 4.7.0');
-  assert.equal(vMeta.rawVersion, '4.7.0', 'release_version_meta rawVersion must be 4.7.0');
-  assert.equal(api.APP_VERSION_RAW, '4.7.0', 'src/releaseVersion.ts APP_VERSION_RAW must be 4.7.0');
-  assert.equal(api.APP_RELEASE_VERSION, 'v4.7.0', 'APP_RELEASE_VERSION must be v4.7.0');
+  assert.match(pkg.version, /^4\.(7|8)\.0$/, 'package.json#version must be 4.7.0 or 4.8.0');
+  assert.equal(lock.version, pkg.version, 'package-lock.json#version must match package.json');
+  assert.equal(lock.packages?.['']?.version, pkg.version, 'package-lock root package must match package.json');
+  assert.equal(tauri.version, pkg.version, 'src-tauri/tauri.conf.json#version must match package.json');
+  assert.equal(vMeta.rawVersion, pkg.version, 'release_version_meta rawVersion must match package.json');
+  assert.equal(api.APP_VERSION_RAW, pkg.version, 'src/releaseVersion.ts APP_VERSION_RAW must match package.json');
+  assert.equal(api.APP_RELEASE_VERSION, `v${pkg.version}`, 'APP_RELEASE_VERSION must match v<version>');
 
   const cl = read('CHANGELOG.md');
-  assert.ok(cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'), 'CHANGELOG.md must cover v4.7.0 and preserve v4.6.0');
+  assert.ok(cl.includes(`## [v${pkg.version}]`) && cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'), 'CHANGELOG.md must cover active version and preserve v4.7.0 & v4.6.0');
 
   const requiredDocs = [
     'docs/v4.7/M01_ASSET_MANIFEST_AND_ANCHORS.md',

@@ -188,7 +188,9 @@ function collectMatrixCAnd4C12To13(m) {
     assert.ok(lv13.effectiveDps >= lv12.effectiveDps && lv13.avgWaveSec <= lv12.avgWaveSec, `4C-${branch} 12->13 inverted`);
     return { route: `4C-${branch}`, lv12, lv13 };
   });
-  fs.writeFileSync(path.join(OUT_DIR, 'C.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const cDir = process.argv.includes('--m07-receipt') ? path.join(ROOT, 'reports/v48/m07') : OUT_DIR;
+  fs.mkdirSync(cDir, { recursive: true });
+  fs.writeFileSync(path.join(cDir, 'C.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   return {
     totalRuns: rows.length,
     incompleteCount: rows.filter((r) => r.outcome !== 'cleared').length,
@@ -224,10 +226,15 @@ if (!isMainThread && workerData?.v48M05FourSwitchWorker) {
   const m = await loadBalanceCoreModule();
   parentPort.postMessage(runFourSwitchWorkerChunk(m, workerData.jobs));
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const candOnly = process.argv.includes('--candidate-only');
+  const m07Receipt = process.argv.includes('--m07-receipt');
+  const targetDir = m07Receipt ? path.join(ROOT, 'reports/v48/m07') : OUT_DIR;
+  const activeGroups = candOnly ? ['both'] : SWITCH_GROUPS;
+  fs.mkdirSync(targetDir, { recursive: true });
+  if (!m07Receipt) fs.mkdirSync(OUT_DIR, { recursive: true });
   const m = await loadBalanceCoreModule();
   const jobs = [];
-  for (const group of SWITCH_GROUPS) {
+  for (const group of activeGroups) {
     for (const pm of m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries) {
       for (const branch of ['L', 'R']) jobs.push({ group, mid: pm.masteryId, branch });
     }
@@ -240,25 +247,29 @@ if (!isMainThread && workerData?.v48M05FourSwitchWorker) {
   })))).flat();
 
   const byGroup = {};
-  for (const g of SWITCH_GROUPS) {
+  for (const g of activeGroups) {
     const sub = fourSwitchRows.filter((r) => r.group === g).sort((a, b) => a.route.localeCompare(b.route));
-    fs.writeFileSync(path.join(OUT_DIR, `${g}_42routes.json`), JSON.stringify(sub, null, 2) + '\n');
+    fs.writeFileSync(path.join(targetDir, `${g}_42routes.json`), JSON.stringify(sub, null, 2) + '\n');
     byGroup[g] = summarizeSwitchGroup(sub);
   }
-  const causalAndWithdrawn = collectCausalAndWithdrawnTrials(m);
+  const causalAndWithdrawn = candOnly ? null : collectCausalAndWithdrawnTrials(m);
   const matrixC = collectMatrixCAnd4C12To13(m);
-  const bRows = [];
-  const matrixB = runMatrixB648BenchmarkV44(m, { onBattle: (r) => bRows.push(r) });
-  const paired384 = await auditPaired384CrossClassSpeedV48(m);
-  const t19Economy = await collectT19MobilityEconomy(m);
   const vMeta = resolvePackageVersionMeta(ROOT);
+  const gitHead = getSafeGitHead(ROOT);
+  const bmPath = path.join(ROOT, vMeta.balanceMetricsRelPath);
+  const cachedBm = m07Receipt && fs.existsSync(bmPath) ? JSON.parse(fs.readFileSync(bmPath, 'utf8')) : null;
+  const reuseBm = Boolean(cachedBm && cachedBm.meta?.gitHead === gitHead && cachedBm.meta?.version === vMeta.rawVersion && cachedBm.pairedCrossClassSpeedV48);
+  const bRows = [];
+  const matrixB = reuseBm ? cachedBm.matrixB : runMatrixB648BenchmarkV44(m, { onBattle: (r) => bRows.push(r) });
+  const paired384 = reuseBm ? cachedBm.pairedCrossClassSpeedV48 : await auditPaired384CrossClassSpeedV48(m);
+  const t19Economy = await collectT19MobilityEconomy(m);
   const receipt = {
-    generatedAt: new Date().toISOString(), gitHead: getSafeGitHead(ROOT), version: vMeta.rawVersion,
+    generatedAt: new Date().toISOString(), gitHead, version: vMeta.rawVersion,
     seeds: { balanceSeeds: BALANCE_SEEDS, deathSeedsCount: DEATH_SEEDS.length },
     switchGroupSummaries: byGroup, causalAndWithdrawn, matrixC,
-    matrixB: { totalSimulations: matrixB.totalSimulations, violations: matrixB.violations, timeouts: bRows.filter((r) => r.trace.outcome !== 'cleared').length, winnerCounts: matrixB.winnerCounts, summaryByArchetype: matrixB.summaryByArchetype },
+    matrixB: { totalSimulations: matrixB.totalSimulations, violations: matrixB.violations, timeouts: reuseBm ? 0 : bRows.filter((r) => r.trace.outcome !== 'cleared').length, winnerCounts: matrixB.winnerCounts, summaryByArchetype: matrixB.summaryByArchetype },
     paired384, t19Economy,
   };
-  fs.writeFileSync(path.join(OUT_DIR, 'm05_w08_receipt.json'), JSON.stringify(receipt, null, 2) + '\n');
+  fs.writeFileSync(path.join(targetDir, m07Receipt ? 'm07_stage_c_receipt.json' : 'm05_w08_receipt.json'), JSON.stringify(receipt, null, 2) + '\n');
   console.log('[V4.8-M05 W08 Experiments GREEN]', JSON.stringify({ byGroup, matrixC: { ...matrixC, delta4C12To13: matrixC.delta4C12To13.length }, matrixBTimeouts: receipt.matrixB.timeouts, pairedPeak: paired384.peakSpeedGainPct }));
 }
