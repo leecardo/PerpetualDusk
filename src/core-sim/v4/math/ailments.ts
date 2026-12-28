@@ -16,6 +16,8 @@ export interface AilmentInstanceV4 {
   readonly remainingFrames: number;
   readonly initialDurationFramesV48?: number;
   readonly sporeExtendedOnceV48?: boolean;
+  readonly triggerId?: string;
+  readonly effectId?: string;
   readonly tickProgress?: number;
   /** Snapshot DoT multiplier M_dot = max(0, 1 + sumIncDot) * prod(1 + moreDot) */
   readonly dotMultiplier: number;

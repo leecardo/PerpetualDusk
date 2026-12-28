@@ -13,7 +13,7 @@ import type {
   Vec6,
 } from '../contracts/index.js';
 import type { EquipmentLoadoutV4 } from '../compiler/equipmentEligibility.js';
-import type { EnemyStatusRuntimeStateV42 } from '../hostSession/monsterEcologyAndResistV42.js';
+import type { EnemyStatusRuntimeStateV42, HeroStatusDefenseInputV42, HeroStatusModifiersV42 } from '../hostSession/monsterEcologyAndResistV42.js';
 import type { CombatEffectsV41 } from '../itemization/combatEffectsV41.js';
 import type { CompiledV46LoadoutStats } from '../itemization/loadoutV46StatsHelper.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
@@ -153,6 +153,11 @@ export interface SimBattleWorldV4 {
     v46Stats?: CompiledV46LoadoutStats;
     crimsonArteryLastRootIdV46?: string;
     enemyStatusV46?: EnemyStatusRuntimeStateV42;
+    enemyStatusDefenseV48?: {
+      readonly defense: HeroStatusDefenseInputV42;
+      readonly mods: HeroStatusModifiersV42;
+      readonly isHeroAttacking?: boolean;
+    };
     mercShieldV46?: number;
     mercShieldExpireFrameV46?: number;
     dodgeReadyFrame?: number;

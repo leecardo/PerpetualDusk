@@ -3,7 +3,14 @@
 import { ELEMENT_INDEX_V4, type ElementV4 } from '../contracts/index.js';
 import { rollChanceV4 } from '../foundation/rng.js';
 import { isV48GearEffectsEnabled } from '../foundation/v48BalanceSwitches.js';
-import { projectSummaryDotsFromStacksV46 } from '../hostSession/enemyStackedDotsAndAffixesV46.js';
+import {
+  computeHeroStatusModifiersV42, computeSameKindStackScaleMapV46, DOT_SPECS_V46, mitigateHeroHitOrDotElementV46,
+  projectSummaryDotsFromStacksV46, STATUS_CONSTANTS_V42, THREAT_CONSTANTS_V46,
+} from '../hostSession/enemyAffixAndCurseRuntimeV42.js';
+import {
+  resolveEffectiveHeroDotMitigationPctV46, resolveEffectiveHeroLiveArmorV44, resolveEffectiveHeroMaxResCapsV46,
+  resolveEffectiveHeroPhysDrV46, resolveEffectiveHeroResistancesV44,
+} from '../masteries/tacticalSlotMilestonesV44.js';
 import type { AilmentInstanceV4 } from '../math/ailments.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import type { IndependentEffectsV4 } from './frameAilmentAndDefenseV43.js';
@@ -79,19 +86,52 @@ export function cleanseOneWeakestHeroAilmentV48(w: SimBattleWorldV4): string | n
     w.hero.cleansableAilmentsV48 = customList.filter(x => x.instanceId !== picked.instanceId);
     return picked.instanceId;
   }
-  const st = w.hero.enemyStatusV46;
-  if (!st || !st.stackedModeV46 || !st.dotStacksV46 || st.dotStacksV46.length === 0) return null;
-  const withMeta = st.dotStacksV46.filter(s => s.remainingFrames > 0).map(s => ({
-    entry: s,
-    remDmg: s.rawTickDamage * (s.remainingFrames / 5),
-    id: `${s.kind}:${s.sourceEnemyId}:${s.mountSeq}`,
-  }));
-  if (withMeta.length === 0) return null;
-  withMeta.sort((a, b) => (a.remDmg - b.remDmg) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const rm = withMeta[0].entry;
-  const nextStacks = st.dotStacksV46.filter(s => s !== rm);
-  w.hero.enemyStatusV46 = Object.freeze({ ...st, dotStacksV46: nextStacks, dots: projectSummaryDotsFromStacksV46(nextStacks) });
-  return withMeta[0].id;
+  const h = w.hero;
+  const st = h.enemyStatusV46;
+  if (!st) return null;
+  const stacked = Boolean(st.stackedModeV46);
+  const stacks = st.dotStacksV46 ?? [];
+  // Legacy has one instance per kind; stacked instances use their numeric mount order.
+  const dots = stacked ? stacks : Object.values(st.dots)
+    .sort((a, b) => a.kind < b.kind ? -1 : 1).map((dot, mountSeq) => ({ ...dot, mountSeq }));
+  if (!dots.length) return null;
+  const scales = stacked ? computeSameKindStackScaleMapV46(stacks) : undefined;
+  const snapshot = h.enemyStatusDefenseV48;
+  const defense = snapshot?.defense ?? {
+    uncappedResistances: resolveEffectiveHeroResistancesV44(w), maxResCaps: resolveEffectiveHeroMaxResCapsV46(w),
+    armor: resolveEffectiveHeroLiveArmorV44(w), physDr: resolveEffectiveHeroPhysDrV46(w), basePhysVuln: h.physVuln,
+    dotMitigationPct: resolveEffectiveHeroDotMitigationPctV46(w) / 100, bleedActionAmpImmune: h.bleedActionAmpImmune,
+  };
+  const mods = snapshot?.mods ?? computeHeroStatusModifiersV42(st, defense);
+  const attacking = snapshot?.isHeroAttacking ?? Boolean(w.activeAction);
+  let weakest: typeof dots[number] | undefined;
+  let minDamage = Infinity;
+  for (const dot of dots) {
+    if (dot.remainingFrames <= 0) continue;
+    const spec = DOT_SPECS_V46[dot.kind];
+    const interval = stacked ? spec.intervalFrames : STATUS_CONSTANTS_V42.dotTickIntervalFrames;
+    const ticks = Math.max(0, 1 + Math.floor((dot.remainingFrames - dot.nextTickInFrames) / interval));
+    const amp = stacked && dot.kind === 'bleed' && attacking && h.shield <= 0 && !defense.bleedActionAmpImmune
+      ? THREAT_CONSTANTS_V46.bleedActionStateAmpMult : 1;
+    const damage = ticks * mitigateHeroHitOrDotElementV46({
+      element: spec.element, rawDamage: dot.rawTickDamage * (scales?.get(dot.mountSeq) ?? 1) * amp,
+      attackerLevel: dot.attackerLevel, defense, mods, bypassArmor: stacked, applyDotMitigation: stacked,
+    });
+    if (!weakest || damage < minDamage || (damage === minDamage && dot.mountSeq < weakest.mountSeq)) {
+      weakest = dot;
+      minDamage = damage;
+    }
+  }
+  if (!weakest) return null;
+  if (stacked) {
+    const nextStacks = Object.freeze(stacks.filter(s => s !== weakest));
+    h.enemyStatusV46 = Object.freeze({ ...st, dotStacksV46: nextStacks, dots: projectSummaryDotsFromStacksV46(nextStacks) });
+    return `${weakest.kind}:${weakest.sourceEnemyId}:${weakest.mountSeq}`;
+  }
+  const remaining = { ...st.dots };
+  delete remaining[weakest.kind];
+  h.enemyStatusV46 = Object.freeze({ ...st, dots: Object.freeze(remaining) });
+  return weakest.kind;
 }
 
 export function grantOrRefreshFrostShieldV48(w: SimBattleWorldV4, grantRaw: number, durationFrames = 125, sourceTriggerId?: string): number {
@@ -167,11 +207,13 @@ function extendSporeAilmentOnce(tgt: SimEnemyEntityV4, preferredElem: 'poison' |
     : a);
 }
 
-function mountRiposteBleedStack(w: SimBattleWorldV4, tgt: SimEnemyEntityV4, preMitHit: number): void {
+function mountRiposteBleedStack(w: SimBattleWorldV4, tgt: SimEnemyEntityV4, preMitHit: number, triggerId: string): void {
   const bleedTotalRaw = Math.min(2500, Math.max(0, 0.50 * preMitHit));
   if (bleedTotalRaw <= 0) return;
   const stack: AilmentInstanceV4 = {
     instanceId: `riposte_bleed_${tgt.id}_${w.frame}_${tgt.ailments.length}`,
+    triggerId,
+    effectId: 'proc_parry_riposte',
     element: 'phys',
     unamplifiedBasePerSec: bleedTotalRaw / 4,
     remainingFrames: 100,
@@ -306,7 +348,7 @@ export function executeFiredTriggerEffectV48(
     const targets = selectFrontSectorTargets(w, aliveAnchor, 50, 3.6, 2);
     for (let i = 0; i < targets.length; i++) {
       const dealt = applyHitAndRecord(w, targets[i], baseRaw, 'phys', fired, effectId, i, mitigate, effects);
-      if (dealt > 0 && targets[i].life > 0) mountRiposteBleedStack(w, targets[i], baseRaw);
+      if (dealt > 0 && targets[i].life > 0) mountRiposteBleedStack(w, targets[i], baseRaw, trig.triggerId);
     }
     return { primaryTargetAfter: targets[0] ?? null, isEquipmentTrigger: true };
   }

@@ -28,12 +28,12 @@ import {
   type ActiveEnemyAurasV42,
   type AntiAffixGambitConfigV42,
   type EnemyStatusRuntimeStateV42,
-  type HeroStatusDefenseInputV42,
   type HeroStatusModifiersV42,
-  type LiveEnemyStatusUnitV42,
 } from './enemyAffixAndCurseRuntimeV42.js';
 import {
   buildHeroDefenseInputV46,
+  type CounterStatusCtxV42,
+  syncStatusMirrorFieldsV42,
   ensureCombatStatusRuntimeModeV46,
   getActiveThreatPressureV46,
   hasPendingWaveDeathEventsV46,
@@ -71,14 +71,24 @@ function syncEnemiesAfterKernelReaction(c: any, w: SimBattleWorldV4, beforeLifeS
   if (damage > 0) updateLiveDpsWindowV4(c, damage, 0);
 }
 
-function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any, event: Parameters<typeof resolveDefenseReactionV4>[2]): void {
+function applyLiveReaction(c: any, w: SimBattleWorldV4, attacker: any, event: Parameters<typeof resolveDefenseReactionV4>[2], ctx: CounterStatusCtxV42): void {
   const enemy = w.enemies.find((e) => e.id === attacker.id);
   if (!enemy) return;
   const prevShield = c.hero.absorbShield ?? 0;
   w.hero.life = c.hero.hp; w.hero.mana = c.hero.mana; w.hero.shield = prevShield;
   w.hero.tacticalManeuverCdFramesV48 = Math.max(0, Number(c.tacticalManeuverCd || 0));
   const before = w.enemies.reduce((sum, e) => sum + e.life, 0);
+  w.hero.enemyStatusV46 = c.enemyStatusV42;
+  w.hero.enemyStatusDefenseV48 = ctx.heroMods && {
+    defense: ctx.heroDefense, mods: ctx.heroMods, isHeroAttacking: c.hero.state === 'casting' || Boolean(w.activeAction),
+  };
   resolveDefenseReactionV4(w, enemy, event, c.defenseEvents);
+  w.hero.enemyStatusDefenseV48 = undefined;
+  const state = w.hero.enemyStatusV46;
+  if (state && state !== c.enemyStatusV42) {
+    ctx.heroMods = computeHeroStatusModifiersV42(state, ctx.heroDefense, ctx.liveUnits);
+    syncStatusMirrorFieldsV42(c, state, ctx.heroMods, ctx.heroDefense);
+  }
   c.hero.hp = w.hero.life; c.hero.mp = c.hero.mana = w.hero.mana; c.hero.absorbShield = w.hero.shield;
   c.tacticalManeuverCd = Math.max(0, Math.round(w.hero.tacticalManeuverCdFramesV48 ?? 0));
   if (w.hero.shield > prevShield + 0.5) c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 150);
@@ -126,14 +136,6 @@ function hasV42StatusContext(c: any, alive: any[]): boolean {
 function readAntiAffixGambitV42(): AntiAffixGambitConfigV42 | undefined {
   const rule = (Array.isArray(Game.gambits) ? Game.gambits : []).find((g: any) => g && g.kind === 'anti_affix_ward');
   return rule ? { enabled: rule.enabled !== false, thresholdPct: Number(rule.threshold ?? 72) } : undefined;
-}
-
-function syncStatusMirrorFieldsV42(c: any, state: EnemyStatusRuntimeStateV42, mods: HeroStatusModifiersV42, heroDefense?: HeroStatusDefenseInputV42): void {
-  c.enemyStatusV42 = state;
-  c.heroStatusModifiersV42 = mods;
-  c.arcaneWardTicks = state.arcaneWardTicks;
-  c.heroAmplifyTicks = state.curses.amplify;
-  if (heroDefense?.potionPoisonPenaltyMult !== undefined) c._v46PotionPoisonPenaltyMult = heroDefense.potionPoisonPenaltyMult;
 }
 
 function stepEnemyRegenV42(c: any, w?: SimBattleWorldV4): void {
@@ -200,14 +202,6 @@ export function incomingDamage(e: any, st: any, posture = 1, branchDr = 0, statu
   return Math.max(1, Math.round(result.totalMitigatedDamage));
 }
 
-interface CounterStatusCtxV42 {
-  readonly enabled: boolean;
-  readonly heroDefense: HeroStatusDefenseInputV42;
-  readonly liveUnits: readonly LiveEnemyStatusUnitV42[];
-  readonly auras?: ActiveEnemyAurasV42;
-  heroMods?: HeroStatusModifiersV42;
-}
-
 function initCounterStatusCtxV42(c: any, sl: any, heroSt: any, mercSt: any, alive: any[], brDr: number, w?: SimBattleWorldV4): CounterStatusCtxV42 {
   const heroDefense = buildHeroDefenseInputV46(heroSt, brDr, w);
   if (!hasV42StatusContext(c, alive)) return { enabled: false, heroDefense, liveUnits: [] };
@@ -253,9 +247,9 @@ function applyEnemyHitToHeroV42(
     const affs = Array.isArray(e?.affixIds) ? e.affixIds : Array.isArray(e?.affixes) ? e.affixes : undefined;
     recordCombatHeroHitAndLethalHostV44(c, hpBeforeHit, c.hero.hp, el, options?.isSplash ? `${String(e?.name || '深渊敌群')}·穿排余波` : String(e?.name || '深渊敌群'), e, affs);
   }
-  if (w && hit.event) applyLiveReaction(c, w, e, hit.event);
+  if (w && hit.event) applyLiveReaction(c, w, e, hit.event, statusCtx);
   else if (w && !hit.avoided && w.keystoneConfig?.template === 'DefenseReaction' && w.frame >= w.keystoneState.icdEndFrame && (drawCombatUint32V4(w) % 100) < 40) {
-    applyLiveReaction(c, w, e, 'on_block');
+    applyLiveReaction(c, w, e, 'on_block', statusCtx);
   }
   if (!statusCtx.enabled || hit.event === 'on_dodge') return;
   const isGraze = hit.avoided && (hit.event === 'on_block' || hit.event === 'on_parry');

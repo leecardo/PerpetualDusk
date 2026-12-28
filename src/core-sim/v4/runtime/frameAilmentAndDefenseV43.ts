@@ -83,6 +83,9 @@ export interface IndependentEffectsV4 {
     readonly rawAmount: number;
   }[];
   dotTicksV47?: {
+    sourceId?: string;
+    triggerId?: string;
+    effectId?: string;
     targetId: string;
     sourceCategory: string;
     element: ElementV4;
@@ -454,8 +457,14 @@ export function stepEnemyAilmentsV4(w: SimBattleWorldV4, effects?: IndependentEf
           w.hero.sourcePenetration,
         );
         const tickDmg = lifeBeforeTick - enemy.life;
+        if (tickDmg > 0 && current.triggerId && current.effectId) {
+          recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, current.triggerId, current.effectId, { postMitDamage: tickDmg });
+        }
         if (tickDmg > 0) {
           effects?.dotTicksV47?.push({
+            sourceId: current.instanceId,
+            triggerId: current.triggerId,
+            effectId: current.effectId,
             targetId: enemy.id,
             sourceCategory: classifyAilmentOriginV47(current),
             element: current.element,
