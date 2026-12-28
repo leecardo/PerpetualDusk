@@ -48,7 +48,8 @@ import {
   hasValidCarrierForBaseKindV48,
 } from './triggerEffectsV48.js';
 import { recordWindowTriggerCombatOutcomeV48 } from './triggerContributionWindowV48.js';
-import { evaluateTriggerQueueStepV4, type TriggerEventCandidateV4 } from './triggerEngine.js';
+import { evaluateTriggerQueueStepV4, orderedTriggersV48, type TriggerEventCandidateV4 } from './triggerEngine.js';
+import { recheckGearTargetV48 } from './triggerSpatialAndCarrierV48.js';
 import { applyDamageToCompanionV4 } from './unitsAndCorpses.js';
 
 export interface IndependentEffectsV4 {
@@ -167,16 +168,21 @@ export function drainTriggerQueueV4(
 ): void {
   if (triggerQueue.length === 0) return;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
+  const ordered = orderedTriggersV48(w.triggers);
   while (triggerQueue.length > 0) {
     const ev = triggerQueue.shift()!;
-    const res = evaluateTriggerQueueStepV4({
-      candidateEvent: ev, triggers: w.triggers, book: w.triggerBook, contribWindowV48: w.triggerContribWindowV48,
-      manaFloor: w.hero.manaTacticalFloor, costReductionPct: w.hero.combatEffects?.triggerManaCostReductionPct,
-      currentMana: w.hero.mana, usableMaxMana, rngStreams: w.rng, nextEventSeq: () => w.nextEventSeq++,
-    });
-    w.hero.mana = res.nextMana;
-    w.rng = res.nextRng;
-    for (const f of res.fired) {
+    for (const trig of ordered) {
+      if (trig.hook !== ev.hook && !trig.hooks?.includes(ev.hook)) continue;
+      const res = evaluateTriggerQueueStepV4({
+        candidateEvent: trig.triggerId.startsWith('hero:') ? recheckGearTargetV48(w, ev, trig.effectId) : ev,
+        triggers: [trig], book: w.triggerBook, contribWindowV48: w.triggerContribWindowV48,
+        manaFloor: w.hero.manaTacticalFloor, costReductionPct: w.hero.combatEffects?.triggerManaCostReductionPct,
+        currentMana: w.hero.mana, usableMaxMana, rngStreams: w.rng, nextEventSeq: () => w.nextEventSeq++,
+      });
+      w.hero.mana = res.nextMana;
+      w.rng = res.nextRng;
+      const f = res.fired[0];
+      if (!f) continue;
       if (f.ledgerRecord) w.resourceLedger.push(f.ledgerRecord);
       const out = executeFiredTriggerEffectV48(w, f, ev, resolveSubEntityDamageAgainstEnemyV4, effects);
       if (!out.isEquipmentTrigger && out.primaryTargetAfter && f.depth < 2 && ev.originKind !== 'persistent_pulse') {

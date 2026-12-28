@@ -309,6 +309,19 @@ function verifyPersistentWhitelistAndRollingBudgets(m) {
   m.drainTriggerQueueV4(wb, [{ frame: 10, eventSeq: 1, rootId: 'same_root', hook: 'on_effective_hit', originKind: 'direct_action', baseKind: 'S', tags: [], depth: 0, ancestorEffectIds: [], effectiveness: 1, segmentWeight: 1, hasValidTarget: true, targetId: 'b1' }]);
   const execRoot = Object.values(wb.triggerBook.counters).reduce((s, c) => s + c.actualExecuted, 0);
   assert.equal(execRoot, 4, 'Per-root budget capped at 4');
+  const stale = mkWorld(m, 'c1_elementalist', '1A', [mkEnemy('fragile', 2, 0, 1)]);
+  stale.triggers = wb.triggers.slice(0, 2).reverse().map(t => ({ ...t, independentManaCost: 3 }));
+  const candidate = { frame: 1, eventSeq: 1, rootId: 'fragile_hit', hook: 'on_effective_hit', originKind: 'direct_action',
+    baseKind: 'S', tags: [], depth: 0, ancestorEffectIds: [], effectiveness: 1, segmentWeight: 1, hasValidTarget: true, targetId: 'fragile' };
+  m.drainTriggerQueueV4(stale, [candidate]);
+  assert.equal(stale.hero.mana, 497, 'The second arc must not pay after the first kills the anchor');
+  assert.equal(stale.triggerBook.counters[wb.triggers[1].triggerId].lossByReentrancyOrInvalidTarget, 1);
+  assert.equal(stale.triggerBook.personalIcdEnd[wb.triggers[1].triggerId], undefined);
+  assert.equal(stale.triggerBook.rootExecCount['hero::fragile_hit'], 1);
+  const distant = mkWorld(m, 'c1_elementalist', '1A', [mkEnemy('fragile', 6.51)]);
+  distant.triggers = stale.triggers;
+  m.drainTriggerQueueV4(distant, [candidate]);
+  assert.equal(distant.hero.mana, 500, 'An out-of-range anchor must not consume resources');
   for (let r = 1; r <= 5; r++) {
     wb.frame = 10 + r * 2;
     m.drainTriggerQueueV4(wb, [{ frame: wb.frame, eventSeq: r + 1, rootId: `root_${r}`, hook: 'on_effective_hit', originKind: 'direct_action', baseKind: 'S', tags: [], depth: 0, ancestorEffectIds: [], effectiveness: 1, segmentWeight: 1, hasValidTarget: true, targetId: 'b1' }]);
@@ -344,6 +357,18 @@ function verifyPersistentWhitelistAndRollingBudgets(m) {
   assert.equal(wp.triggerBook.personalIcdEnd['hero:eq:p0:proc_arc_bolt'], 16, 'Persistent pulse enforces >=15F personal ICD (1 + 15)');
   const procHit = pFx.hits.find(h => h.source === 'trigger');
   assertNear(procHit.damage, 170, 1e-6, 'Persistent pulse preserved deployment snapshot B=200 (100 + 0.35*200 = 170)');
+  assert.deepEqual(wp.triggerBook.rootExecCount, {}, 'Completed pulse must not retain its per-root budget');
+  assert.deepEqual(wp.triggerBook.ownerRollingFrames.hero, [1], 'Releasing roots must preserve the rolling budget');
+
+  const flight = mkWorld(m, 'c1_elementalist', '1A');
+  flight.triggerBook.rootExecCount['hero::shot:1'] = 4;
+  flight.projectileBatches.shot = { rootCollisions: 0 };
+  flight.projectiles.push({ batchId: 'shot', rootId: 'shot:1', pos: { x: 0, y: 10 }, vel: { vx: 1, vy: 0 },
+    travelDist: 0, maxRange: 2, visitedEnemyIds: [] });
+  m.stepFrameV4(flight, { choose: () => null });
+  assert.equal(flight.triggerBook.rootExecCount['hero::shot:1'], 4, 'In-flight projectiles retain the shared cap');
+  m.stepFrameV4(flight, { choose: () => null });
+  assert.deepEqual(flight.triggerBook.rootExecCount, {}, 'Release after the last projectile expires');
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v48-07-'));

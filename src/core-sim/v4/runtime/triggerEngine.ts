@@ -189,6 +189,11 @@ export interface ExecutedTriggerFireV4 {
   readonly ledgerRecord: ResourceDeltaRecordV4 | null;
 }
 
+export function orderedTriggersV48(triggers: readonly RegisteredTriggerV4[]): readonly RegisteredTriggerV4[] {
+  return triggers.length < 2 ? triggers : [...triggers].sort((a, b) =>
+    (a.sourceSlotOrder - b.sourceSlotOrder) || compareCodePoint(a.triggerId, b.triggerId),
+  );
+}
 export function evaluateTriggerQueueStepV4(params: {
   readonly candidateEvent: TriggerEventCandidateV4;
   readonly triggers: readonly RegisteredTriggerV4[];
@@ -205,9 +210,7 @@ export function evaluateTriggerQueueStepV4(params: {
   readonly nextMana: number;
   readonly nextRng: RngFourStreamsStateV4;
 } {
-  const sorted = [...params.triggers].sort((a, b) =>
-    (a.sourceSlotOrder - b.sourceSlotOrder) || compareCodePoint(a.triggerId, b.triggerId),
-  );
+  const sorted = orderedTriggersV48(params.triggers);
   const fired: ExecutedTriggerFireV4[] = [];
   let mana = params.currentMana;
   let rng = params.rngStreams;

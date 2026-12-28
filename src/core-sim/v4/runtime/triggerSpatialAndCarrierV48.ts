@@ -226,6 +226,28 @@ export function hasDodgeDartTargetV48(w: SimBattleWorldV4, anchor?: SimEnemyEnti
   return selectNovaTargetsV48(w, w.hero.pos.x, w.hero.pos.y, 6.5, 1).length > 0;
 }
 
+// Earlier effects in the same queue can kill the anchor before the next cost check.
+export function recheckGearTargetV48(w: SimBattleWorldV4, ev: TriggerEventCandidateV4, effectId?: string): TriggerEventCandidateV4 {
+  if (!ev.hasValidTarget) return ev;
+  const anchor = w.enemies.find(e => e.id === ev.targetId);
+  let valid: boolean;
+  switch (effectId) {
+    case 'proc_arc_bolt':
+    case 'rw_thunder_sky_arc': {
+      const range = effectId === 'proc_arc_bolt' ? 6.5 : 7;
+      valid = !!anchor && anchor.life > 0 && distSqV48(w.hero.pos.x, w.hero.pos.y, anchor.x, anchor.y) <= range * range + 1e-9;
+      break;
+    }
+    case 'proc_frost_nova':
+      valid = !!anchor && w.enemies.some(e => e.life > 0 && distSqV48(anchor.x, anchor.y, e.x, e.y) <= 4.5 ** 2 + 1e-9);
+      break;
+    case 'proc_parry_riposte': valid = hasParryRiposteSectorTargetV48(w, anchor); break;
+    case 'proc_dodge_shadow_dart': valid = hasDodgeDartTargetV48(w, anchor); break;
+    default: return ev;
+  }
+  return valid ? ev : { ...ev, hasValidTarget: false };
+}
+
 export function enqueueHitTriggersV48(
   w: SimBattleWorldV4,
   act: Pick<ActiveActionInstanceV4, 'rootId' | 'baseKind' | 'activeHand' | 'tags' | 'effectiveness' | 'segmentWeight'>,
