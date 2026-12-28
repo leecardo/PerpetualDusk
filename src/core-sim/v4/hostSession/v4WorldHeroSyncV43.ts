@@ -191,6 +191,7 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.shieldLocalIasPct = speeds.shieldLocalIasPct;
   h.bootLocalIasPct = speeds.bootLocalIasPct;
   h.deploySpeedPct = snap.deploySpeedPct;
+  h.moveSpeedPct = snap.moveSpeedPct;
   h.globalFcrPct = snap.globalFcrPct;
   h.globalFhrPct = snap.globalFhrPct;
   h.manaReservationEfficiency = Math.max(0, Math.min(0.60, snap.manaReservationEfficiency ?? 0));

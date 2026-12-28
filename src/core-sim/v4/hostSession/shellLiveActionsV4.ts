@@ -7,6 +7,7 @@ import { pushLog, renderAll, showToast } from '../../ports.js';
 import { Game } from '../../state.js';
 import { computeTacticalManeuverCooldownFramesV48 } from '../foundation/breakpoints.js';
 import { getMercBuybackCostV41 } from '../itemization/stashAndCombatIntentsV41.js';
+import { MANEUVER_BUFF_FRAMES_V48, equipmentMoveSpeedPctV48, formatMobilityDurationV48 } from './mobilityV48.js';
 import { armManualHeroSkillPreemptV43 } from './manualSkillPreemptV43.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
@@ -127,25 +128,25 @@ export function triggerTacticalManeuver(_kind?: string): boolean {
   const c: any = Game.combat;
   if (!c?.hero) return false;
   if ((c.tacticalManeuverCd || 0) > 0) {
-    const remSec = ((c.tacticalManeuverCd || 0) / 25).toFixed(1);
-    pushLog(`⏳ 战术机动冷却中（剩余 ${remSec}s）。`, 'text-stone-400');
+    pushLog(`⏳ 战术机动冷却中（剩余 ${formatMobilityDurationV48(c.tacticalManeuverCd)}）。`, 'text-stone-400');
     return false;
   }
-  let liveMovePct = Number((Game as any).heroStats?.v41_move_speed_pct_raw ?? (Game as any).heroStats?.v41_move_speed_pct ?? 0);
-  let liveWorld: ReturnType<V4LiveRuntimeSession['getLiveWorld']> | null = null;
+  let session: V4LiveRuntimeSession | null;
   try {
-    liveWorld = _getLiveSession().getLiveWorld();
-    if (liveWorld?.hero?.moveSpeedPct !== undefined) liveMovePct = liveWorld.hero.moveSpeedPct;
+    session = _getLiveSession();
   } catch {
-    liveWorld = null;
+    session = null;
   }
+  // Equipment may change between the last combat tick and this cast.
+  session?.syncLoadoutToLiveWorld();
+  const liveWorld = session?.getLiveWorld();
+  const liveMovePct = liveWorld?.hero?.moveSpeedPct ?? equipmentMoveSpeedPctV48(Game.heroStats ?? {});
   const cdF = computeTacticalManeuverCooldownFramesV48(liveMovePct);
   c.tacticalManeuverCd = cdF;
   if (liveWorld) liveWorld.hero.tacticalManeuverCdFramesV48 = cdF;
-  c.tacticalManeuverBuffTicks = 50;
+  c.tacticalManeuverBuffTicks = MANEUVER_BUFF_FRAMES_V48;
   c.hero.hp = Math.min(c.hero.maxHp, Math.round(c.hero.hp + c.hero.maxHp * 0.06));
-  const cdSec = Number((cdF / 25).toFixed(2));
-  pushLog(`💨 发动战术机动：闪避率 +35%（2s），冷却 ${cdSec}s（${cdF}帧），恢复 6% 生命！`, 'text-sky-300');
+  pushLog(`💨 发动战术机动：闪避率 +35% ${formatMobilityDurationV48(c.tacticalManeuverBuffTicks)}，冷却 ${formatMobilityDurationV48(cdF)}，恢复最大生命的 6%！`, 'text-sky-300');
   renderAll();
   return true;
 }

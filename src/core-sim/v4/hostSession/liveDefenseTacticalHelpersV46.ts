@@ -8,6 +8,7 @@ import { Stage6Runtime } from '../../items/craftingAndCube.js';
 import { BAG_CAPACITY_V41, getRegisteredV41SessionForHostV4 } from './v41SingleSourceBridgeV4.js';
 import { pushLog, renderAll } from '../../ports.js';
 import { Game } from '../../state.js';
+import { baseCampFramesV48, equipmentMoveSpeedPctV48 } from './mobilityV48.js';
 import { computeCampDepartureFramesV48 } from '../foundation/breakpoints.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { createEnemyStatusRuntimeStateV42 } from './enemyStatusCheckpointV42.js';
@@ -85,10 +86,7 @@ export function stepSafeCampTickHelperV46(params: {
   Object.assign(c, { recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0 });
   if (sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual') return params.campMusterTicks;
   const nextTicks = params.campMusterTicks + 1;
-  const equipMovePct = Math.max(0, Number(heroStCamp.v41_move_speed_pct_raw ?? heroStCamp.v41_move_speed_pct ?? 0));
-  const nonEquipFrw = Math.max(0, Number(heroStCamp.faster_run_walk || 0) - Number(heroStCamp.v41_move_speed_pct || 0));
-  const baseCampF = Math.max(4, 8 - Math.floor(nonEquipFrw / 20));
-  const musterReq = computeCampDepartureFramesV48(baseCampF, equipMovePct);
+  const musterReq = computeCampDepartureFramesV48(baseCampFramesV48(heroStCamp), equipmentMoveSpeedPctV48(heroStCamp));
   const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];
   if (nextTicks >= musterReq && nextIds.length > 0) {
     sl.currentNodeId = nextIds[0];
