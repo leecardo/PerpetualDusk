@@ -243,6 +243,9 @@ export function syncActiveCompanionStatsOnLoadoutChangeV43(world: SimBattleWorld
     }
     unit.attackScalar = Math.max(1, Math.round(base.atk));
     unit.actionIntervalFrames = computeSummonActionFramesV4(baseFrames, mults.totalSummonIas);
+    if (world.frame === 0 && unit.uid === KEYSTONE_SINGLE_WOLF_UID_V43 && world.hero.v41DefenseWired && computeHighLevelPeakFactorV48(world.build.level, 0.58) < 1) {
+      unit.nextActionFrame = Math.max(unit.nextActionFrame, 8);
+    }
     unit.nextActionFrame = Math.min(unit.nextActionFrame, world.frame + unit.actionIntervalFrames);
     unit.sourcePenetration = world.hero.sourcePenetration;
   }
