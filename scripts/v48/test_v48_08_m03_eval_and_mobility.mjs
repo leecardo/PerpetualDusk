@@ -158,7 +158,10 @@ function verifyBug05DualWieldAndShadowCloneParity(m) {
   const s6CFastOh = { ...s6C, equippedBySlot: { ...s6C.equippedBySlot, offHand: ohClawIas } };
   const qAfter = m.measureAnalyticalSlotCycleV48(s6CFastOh, m.compileLoadoutToBattleWorldV4({ ...s6CFastOh, catalog: m.FORMAL_CATALOG_V41 }), 'Q');
   assert.equal(qAfter.fMain, qBefore.fMain, '6C.Q mainhand-timed skill must NOT read offHand local IAS');
-  const ohEval6C = m.createEquipmentEvaluatorV41(s6C, m.FORMAL_CATALOG_V41)(ohClawIas);
+  const s6CSym = { ...s6C, equippedBySlot: { ...s6C.equippedBySlot, offHand: { ...structuredClone(s6C.equippedBySlot.mainHand), itemUid: 'sym_6c_oh' } } };
+  const symClawIas = { ...structuredClone(s6CSym.equippedBySlot.offHand), itemUid: 'sym_6c_ias' };
+  symClawIas.affixes = [...symClawIas.affixes.filter(a => a.affixId !== 'v41_aff_local_wep_ias'), { affixId: 'v41_aff_local_wep_ias', scope: 'local', tier: 5, reqLevel: 1, payload: { localIasPct: 45 } }];
+  const ohEval6C = m.createEquipmentEvaluatorV41(s6CSym, m.FORMAL_CATALOG_V41)(symClawIas);
   assert.equal(ohEval6C.bestSlot, 'mainHand', 'Evaluator prefers mainHand for +45% local IAS claw because 6C.Q ignores offHand IAS');
   const ohReasons = m.explainEquipmentComparisonV48({
     session: s6C,

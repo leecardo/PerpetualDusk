@@ -293,7 +293,8 @@ export function resolveProjectileHitsV4(
     const effectiveSkillLevel = ph.effectiveSkillLevel ?? pools.effectiveSlotLevels[slot];
     const effectiveness = ph.effectiveness ?? 1.0, segmentWeight = ph.segmentWeight ?? 1.0;
     const execMult = (ph.executeUnder35Mult ?? 1) > 1 && enemy.life / Math.max(1, enemy.maxLife) < 0.35 ? ph.executeUnder35Mult! : 1;
-    const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus) * (1 + (ph.extraSingleEnemyRefractBonus ?? 0)) * execMult;
+    const awk2CMult = w.build.primaryMasteryId === '2C' && pools.awakeningUnlocked ? 1 + 0.08 * resolveEnemyHexSummaryV46(w.frame, enemy).count : 1;
+    const routeMultiplier = ph.damageMultiplier * (1 + ph.singleEnemyRefractBonus) * (1 + (ph.extraSingleEnemyRefractBonus ?? 0)) * execMult * awk2CMult;
     const arcShock = (enemy.procArcShockEndFrameV48 ?? 0) > w.frame ? (enemy.procArcShockVulnPctV48 ?? 0) : 0;
     const shockVuln = (enemy.shockStacks ?? 0) * 0.06 + arcShock, sunderPhysVuln = enemy.sunderedArmor ? 0.18 : 0;
     const { plagueVuln, arcaneVuln } = resolveEnemyTacticalVulnV44(w.frame, enemy);

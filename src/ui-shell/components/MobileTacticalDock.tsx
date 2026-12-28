@@ -15,7 +15,7 @@ export function MobileTacticalDock(_props: MobileTacticalDockProps) {
     <Fragment>
       <div
         id="tacticalQuickDrawer"
-        className="hidden fixed inset-x-0 bottom-12 z-40 border-t border-amber-600/60 bg-stone-950/95 backdrop-blur-md shadow-2xl"
+        className="hidden fixed inset-x-0 bottom-12 z-40 max-h-[75dvh] overflow-y-auto border-t border-amber-600/60 bg-stone-950/95 backdrop-blur-md shadow-2xl"
       >
         <div className="max-w-7xl mx-auto p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
           <div className="lg:col-span-4 p-3 bg-stone-900/90 border border-stone-800 space-y-2">

@@ -336,12 +336,17 @@ export function renderBattleDynamic() {
           ? 'bg-sky-950/75 hover:bg-sky-900/80 border-sky-500/75 text-sky-100 font-semibold'
           : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]'}`;
       if (btnEl.className !== nextCls) btnEl.className = nextCls;
-      const nextLbl = locked
-        ? `[${hk}] ${skObj.name} 🔒(${poolsTac.totalPrimaryHard}/${reqPts}点)`
+      const bodyTxt = locked
+        ? `${skObj.name} 🔒(${poolsTac.totalPrimaryHard}/${reqPts}点)`
         : isReplaced5
-        ? `[5] ✦${tReplaceDisplay!.nameZh}·${tReplaceDisplay!.tagZh}`
-        : `[${hk}] ${skObj.name}`;
-      if (btnEl.textContent !== nextLbl) btnEl.textContent = nextLbl;
+        ? `✦${tReplaceDisplay!.nameZh}·${tReplaceDisplay!.tagZh}`
+        : `${skObj.name}`;
+      const sig = `${hk}|${bodyTxt}`;
+      if (btnEl.getAttribute('data-lbl-sig') !== sig) {
+        btnEl.setAttribute('data-lbl-sig', sig);
+        btnEl.innerHTML = `<span class="pd-kb-hint">[${hk}] </span>`;
+        btnEl.append(document.createTextNode(bodyTxt));
+      }
     }
     const oskBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-manual-oskill="1"]');
     if (oskBtnEl) {

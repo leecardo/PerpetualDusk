@@ -288,10 +288,11 @@ export function rollSingleRuneDropV42(params: {
     typeof params.maxOrdCap === 'number' && params.maxOrdCap >= 1
       ? Math.min(alvlCap, Math.floor(params.maxOrdCap))
       : alvlCap;
-  const forceHighPity = params.allowHighPity && maxRuneOrd >= 17 && params.highRuneMissCount + 1 >= 120;
-  const pickedIdx = forceHighPity
-    ? 16 + Math.floor(params.sample01 * (maxRuneOrd - 16))
-    : Math.floor(Math.pow(params.sample01, 1.85) * maxRuneOrd);
+  const forceHighPity = params.allowHighPity && maxRuneOrd >= 17 && params.highRuneMissCount + 1 >= 45;
+  const u = Math.pow(params.sample01, 3.1), split = 16 / maxRuneOrd;
+  const pickedIdx = maxRuneOrd > 16 && (forceHighPity || u >= split)
+    ? 16 + Math.floor(Math.pow(forceHighPity ? params.sample01 : (u - split) / (1 - split), 2.3) * (maxRuneOrd - 16))
+    : Math.floor(u * maxRuneOrd);
   const clampedIdx = Math.min(RUNE_IDS_V41.length - 1, Math.max(0, pickedIdx));
   const nextHighRuneMissCount =
     clampedIdx >= 16 ? 0 : params.allowHighPity ? params.highRuneMissCount + 1 : params.highRuneMissCount;

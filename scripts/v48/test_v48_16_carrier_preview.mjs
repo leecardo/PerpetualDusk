@@ -63,7 +63,7 @@ function checkDual(s, snap) {
     const raw = phys + carrier.localFlat[1];
     const chance = 0.05 + carrier.localCritChance;
     const frames = 8 - [10, 25, 45, 75].filter(bp => 13.16 + carrier.localIasPct >= bp).length;
-    const normal = raw * common * 0.78 * 0.8;
+    const normal = raw * common * 0.78 * 0.96;
     const expectedCrit = 1 + chance * 0.5;
     expected.push(normal * expectedCrit * 0.8);
     const actual = fight(s, snap, 'P', 1, hand);
@@ -102,7 +102,7 @@ const evaluated = m.createEquipmentEvaluatorV41(dual)({ ...slow.equippedBySlot.o
 assert.equal(evaluated.bestSlot, 'offHand');
 assert.equal(evaluated.damageGainPct, 0);
 assert.ok(evaluated.reasonsV48.some(r => r.code === 'sub_breakpoint_zero_frame_delta'));
-assert.ok(evaluated.reasonsV48.some(r => r.messageZh.includes('0.65')));
+assert.ok(evaluated.reasonsV48.some(r => r.messageZh.includes('65%')));
 const below = add(structuredClone(dual), 'helm', { globalIasPct: 14.8 }, 'global_character');
 const track = m.evaluatePrimarySpeedTrackV44(dual.build, below);
 assert.equal(track.currentFrames, q0.fMain);

@@ -339,8 +339,8 @@ export function applyCraftW04AddSocketsV41(
   const effectiveCap = isUniqOrSet ? Math.min(qualityCap, item.sockets.length + 1) : qualityCap;
   if (item.sockets.length >= effectiveCap) return { errorCode: 'ALREADY_AT_MAX_SOCKETS' };
 
-  const goldCost = mode === 'deterministic_target' ? 100 : 60;
-  const shardCost = mode === 'deterministic_target' ? 2 : 1;
+  const goldCost = mode === 'deterministic_target' && !isUniqOrSet ? 100 : 60;
+  const shardCost = mode === 'deterministic_target' && !isUniqOrSet ? 2 : 1;
   const emberCost = isUniqOrSet ? 1 : 0;
   if (cur.wallet.gold < goldCost || cur.wallet.forgeShards < shardCost || cur.wallet.worldstoneEmbers < emberCost) {
     return { errorCode: 'INSUFFICIENT_WALLET' };

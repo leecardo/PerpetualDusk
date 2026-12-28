@@ -261,11 +261,11 @@ function quoteSocketsW04ToW06V44(
     if (item.sockets.length >= cap) return fail('ALREADY_AT_MAX_SOCKETS');
     const want = params.targetSockets ?? 2;
     if (!Number.isSafeInteger(want) || want <= item.sockets.length || want > cap) return fail('INVALID_TARGET_SOCKETS');
-    const ember = isUniqSet ? 1 : 0;
-    if (w.gold < 100 || w.forgeShards < 2 || w.worldstoneEmbers < ember) return fail('INSUFFICIENT_WALLET');
+    const goldCost = isUniqSet ? 60 : 100, shardCost = isUniqSet ? 1 : 2, ember = isUniqSet ? 1 : 0;
+    if (w.gold < goldCost || w.forgeShards < shardCost || w.worldstoneEmbers < ember) return fail('INSUFFICIENT_WALLET');
     return {
       previewToken, craftMode, itemUid, riskTier, riskLabelZh, ok: true,
-      costSummaryZh: `消耗 100 金币 + 2 铁匠碎块${ember ? ' + 1 世界石余烬' : ''}`,
+      costSummaryZh: `消耗 ${goldCost} 金币 + ${shardCost} 铁匠碎块${ember ? ' + 1 世界石余烬' : ''}`,
       rollBoundsZh: `确定性开启至 ${want} 孔（零随机）`, mayLowerCurrentStats: false, varianceWarningZh: null,
       requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
     };

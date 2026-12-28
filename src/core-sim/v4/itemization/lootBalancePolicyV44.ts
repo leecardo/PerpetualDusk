@@ -129,24 +129,38 @@ export function maybePromoteSingleTormentNaturalT0V44(
 }
 
 export const DRUID_PELT_AFFINITY_MULT_V48 = 2.2 as const;
+export const CASTER_CROWN_AFFINITY_MULT_V48 = 1.8 as const;
+const CASTER_CROWN_CLASSES_V48: ReadonlySet<ClassIdV4> = new Set(['c1_elementalist', 'c2_necromancer', 'c3_astromancer']);
 const DRUID_PELT_AFFIX_IDS_V48 = new Set([
   'v41_aff_soft_wild_duad', 'v41_aff_body_claw_scale', 'v41_aff_body_claw_flat_phys', 'v41_aff_body_claw_flat_fire',
 ]);
 
-export function isDruidBeastHelmBaseV48(base?: Pick<ItemBaseDefinitionV41, 'category' | 'implicitPayload'> | null): boolean {
-  return Boolean(base && base.category === 'spirit_crown' && (base.implicitPayload?.clawBodyScale ?? 0) > 0);
+export function isDruidBeastHelmBaseV48(
+  base?: Pick<ItemBaseDefinitionV41, 'baseId' | 'category' | 'implicitPayload'> | null,
+  heroClassId?: ClassIdV4,
+): boolean {
+  if (!base || base.category !== 'spirit_crown' || (base.implicitPayload?.clawBodyScale ?? 0) <= 0) return false;
+  if (heroClassId === 'c8_druid' || heroClassId === 'c7_ranger') return true;
+  if (heroClassId && CASTER_CROWN_CLASSES_V48.has(heroClassId)) return false;
+  return !base.baseId || base.baseId === 'v41_base_25_spirit_crown_norm';
 }
 
 export function resolveDynamicAffixSpawnWeightV44(
   affixId: string,
   baseSpawnWeight: number,
   difficulty?: DifficultyTierV4,
-  base?: Pick<ItemBaseDefinitionV41, 'category' | 'implicitPayload'> | null,
+  base?: Pick<ItemBaseDefinitionV41, 'baseId' | 'category' | 'implicitPayload'> | null,
+  heroClassId?: ClassIdV4,
 ): number {
-  if (isDruidBeastHelmBaseV48(base)) {
+  const isWildOrClawAff = DRUID_PELT_AFFIX_IDS_V48.has(affixId) || getAffixFamilyByIdV41(affixId)?.scope === 'claw_body_special';
+  if (isDruidBeastHelmBaseV48(base, heroClassId)) {
     if (affixId === 'v41_aff_soft_caster_triad') return 0;
-    if (DRUID_PELT_AFFIX_IDS_V48.has(affixId)) return baseSpawnWeight * DRUID_PELT_AFFINITY_MULT_V48;
+    if (isWildOrClawAff) return baseSpawnWeight * DRUID_PELT_AFFINITY_MULT_V48;
+  } else if (base?.category === 'spirit_crown' && heroClassId && CASTER_CROWN_CLASSES_V48.has(heroClassId)) {
+    if (isWildOrClawAff) return 0;
+    if (affixId === 'v41_aff_soft_caster_triad') return baseSpawnWeight * CASTER_CROWN_AFFINITY_MULT_V48;
   }
+  if (base?.category === 'wand' && affixId === 'v41_aff_soft_wild_duad' && heroClassId !== 'c8_druid') return 0;
   if ((difficulty === 'hell' || difficulty === 'torment') && ENDGAME_DAMPENED_BASIC_AFFIX_IDS_V44.has(affixId)) {
     return baseSpawnWeight * HELL_BASIC_ATTR_WEIGHT_MULT_V44;
   }

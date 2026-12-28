@@ -31,7 +31,7 @@ export function waveRewardsV41(level: number, boss: boolean, players: number, ro
     shardGain: boss ? 2 : roll % 5 === 0 ? 1 : 0,
     emberGain: boss && level >= 45 ? 1 : 0,
     rollEquipmentDrop: roll % 100 < (boss ? 42 : 20),
-    rollMaterialDrop: boss ? roll % 100 < 55 : roll % 100 >= 92,
+    rollMaterialDrop: boss ? roll % 100 < 55 : ((Math.abs(Math.trunc(roll)) * 37 + Math.max(1, Math.trunc(level)) * 13) % 100) >= 92,
   };
 }
 
@@ -47,12 +47,13 @@ export function waveRewardsForContextV42(params: SingleWaveRewardParamsV42): Wav
   const fixedGuarantee = Math.max(0, Math.floor(Number(params.guaranteedFixedEmbers) || 0));
   const emberGain = fixedGuarantee > 0 ? Math.max(base.emberGain, fixedGuarantee) : base.emberGain;
   if (ctx.sourceKind === 'expedition' && params.isBoss) {
+    const hi = level >= 40;
     return {
       ...base,
-      dustGain: params.rollByte % 2 === 0 ? 1 : 0,
-      shardGain: params.rollByte % 5 === 0 ? 1 : 0,
+      dustGain: (hi ? 1 : 0) + (params.rollByte % 2 === 0 ? 1 : 0),
+      shardGain: params.rollByte % (hi ? 3 : 5) === 0 ? 1 : 0,
       emberGain,
-      rollEquipmentDrop: params.rollByte % 100 < 22,
+      rollEquipmentDrop: params.rollByte % 100 < (hi ? 30 : 22),
     };
   }
   return { ...base, emberGain };

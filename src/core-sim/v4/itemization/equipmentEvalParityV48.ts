@@ -225,11 +225,11 @@ export function evaluateExpectedTriggerDpsV48(params: {
 
     if (eid === 'proc_arc_bolt') { elem = 'light'; addTerm = 0.35 * B; targetMult = 1.80; }
     else if (eid === 'proc_frost_nova') { elem = 'cold'; addTerm = 0.40 * B; targetMult = 2.0; eventRate *= 0.35; }
-    else if (eid === 'proc_holy_pulse') { elem = 'magic'; addTerm = 0.25 * Math.pow(Math.min(50000, Math.max(0, snap.liveArmor)), 0.65); targetMult = 1.8; eventRate = Math.max(0.25, (snap.offHandCarrier?.blockChance ?? 0) * 1.4); }
+    else if (eid === 'proc_holy_pulse') { const bc = snap.offHandCarrier?.blockChance ?? 0; elem = 'magic'; addTerm = 0.25 * Math.pow(Math.min(50000, Math.max(0, snap.liveArmor)), 0.65); targetMult = 1.8; eventRate = bc > 0 ? Math.max(0.15, bc * 1.4) : 0; }
     else if (eid === 'rw_thunder_sky_arc') { elem = 'light'; k = 0.90; addTerm = 0.50 * B; targetMult = 2.40; }
     else if (eid === 'uniq_c1_shield_frost') { elem = 'cold'; addTerm = 0.30 * Math.min(20000, Math.max(0, snap.maxMana)); targetMult = 2.5; eventRate = 0.35; }
-    else if (eid === 'proc_parry_riposte') { elem = 'phys'; addTerm = 0.65 * Math.min(1200, B); targetMult = 1.5; eventRate = Math.max(0.2, snap.weaponParryChance * 1.4); }
-    else if (eid === 'proc_dodge_shadow_dart') { elem = 'poison'; addTerm = 0.45 * B; targetMult = 1.4; eventRate = Math.max(0.2, snap.dodgeChance * 1.4); }
+    else if (eid === 'proc_parry_riposte') { elem = 'phys'; addTerm = 0.65 * Math.min(1200, B); targetMult = 1.5; eventRate = (snap.weaponParryChance > 0 || usesBody || build.primaryMasteryId === '4A') ? Math.max(0.12, snap.weaponParryChance * 1.4) : 0; }
+    else if (eid === 'proc_dodge_shadow_dart') { elem = 'poison'; addTerm = 0.45 * B; targetMult = 1.4; eventRate = (snap.dodgeChance > 0 || usesBody) ? Math.max(0.12, snap.dodgeChance * 1.4) : 0; }
     else if (eid === 'proc_kill_soul_feast') { elem = 'magic'; k = 0.80; addTerm = 160; targetMult = 1.6; eventRate = 0.35; }
     else if (eid === 'proc_catalysis_spore_bloom') {
       elem = effIncByElement[0] > effIncByElement[4] ? 'phys' : 'poison';
@@ -347,14 +347,18 @@ export function measureLoadoutEffectiveLifeV48(
       currentLife: maxLife, currentMana: snap.maxMana, currentShield: passives.resonanceShieldBonus,
     },
   }).totalMitigatedDamage;
-  const avoidance = (1 - dodge) * (1 - parry) * (1 - block);
-  const sustainPool = (snap.lifeOnHit + passives.resonanceLifeOnHitFlat) * 3.2
-    + damagePerSecond * ((snap.lifeLeechPct / 100) * 0.12 + passives.resonanceLeechRateBonus * 0.35)
+  const mId = session.build.primaryMasteryId;
+  const effDodge = dodge <= 0.30 ? dodge : 0.30 + (dodge - 0.30) * (0.55 + Math.min(0.25, snap.combatEffects.dodgeRecoveryPct * 0.004));
+  const avoidance = (1 - effDodge) * (1 - parry) * (1 - block);
+  const canPhysSustain = ['4A', '4B', '4C', '5B', '6B', '6C', '7A', '7B', '8A', '8B'].includes(mId);
+  const sustainPool = ((canPhysSustain ? snap.lifeOnHit : 0) + passives.resonanceLifeOnHitFlat) * 3.2
+    + damagePerSecond * (((canPhysSustain ? snap.lifeLeechPct : 0) / 100) * 0.12 + passives.resonanceLeechRateBonus * 0.35)
     + (hasRealSummons ? maxLife * (snap.summonLifeInc + passives.unitLifeSurvivalBonus / 100) * 0.2 : 0)
     + snap.combatEffects.onBlockHealFlat * block * 3.5;
   const fhrFactor = 1 + Math.min(0.25, snap.globalFhrPct * 0.004) + Math.min(0.10, snap.combatEffects.dodgeRecoveryPct * 0.002 * dodge);
   const msRatio = Math.min(0.75, snap.manaShieldRatio + passives.resonanceManaShieldBonus);
-  const pool = maxLife + passives.resonanceShieldBonus + Math.min(maxLife * msRatio, snap.maxMana)
+  const unresvMana = snap.maxMana * (['5C', '2A', '8C'].includes(mId) ? Math.min(0.92, 0.58 + snap.manaReservationEfficiency * 0.35) : 0.88);
+  const pool = maxLife + passives.resonanceShieldBonus + Math.min(maxLife * msRatio, unresvMana)
     + (snap.lifeRegenPerSec + passives.resonanceLifeRegenFlat) * 5 + sustainPool;
   const antiDotMult = computeAntiDotAndMasteryDefenseMultV46(session, snap, passives, dodge, parry, block);
   return pool * fhrFactor * antiDotMult * 100 / Math.max(1, mitigated * avoidance);

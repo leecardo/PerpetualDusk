@@ -420,6 +420,10 @@ export function bindAllEvents() {
         e.preventDefault();
       }
       if (skBtn) {
+        if (skBtn.getAttribute('data-slot-locked') === '1') {
+          showToast(skBtn.getAttribute('title') || '该主修技能槽尚未满足解锁点数', 'warn');
+          return;
+        }
         const skKind = skBtn.getAttribute('data-manual-skill');
         if (skKind) {
           queueManualHeroSkill(skKind);
@@ -455,6 +459,11 @@ export function bindAllEvents() {
     btnQuickBuyMercEl.addEventListener('click', () => { reviveMercenaryWithGold(); });
   }
   document.getElementById('btnRefillBelt').addEventListener('click', () => {
+    const c = Game.combat;
+    if ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime as any)?.activeRealmEncounter) || (c && !c.inRestPhase && Array.isArray(c.enemies) && c.enemies.some((en: any) => en && en.hp > 0))) {
+      showToast('交战中无法免费补药，请清波整备或回城补给', 'warn');
+      return;
+    }
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     showToast('腰带药水已补满', 'info');
     renderBattleDynamic();

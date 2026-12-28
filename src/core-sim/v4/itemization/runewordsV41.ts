@@ -89,8 +89,8 @@ export function quantizeRunewordRollV41(sample01: number, rw: RunewordDefinition
 
 const BASE_36_RUNEWORDS_V41: readonly RunewordDefinitionV41[] = Object.freeze([
   // === Group A: Melee 1H/2H Weapons W (7 runewords) ===
-  mkRw('v41_rw_a1_oath_edge', '誓约锋芒', 'A_melee_W', CATS_MELEE_ALL, ['R01', 'R05'], 0.32, 0.45, 4,
-    (v) => ({ localEd: v, localIasPct: 12, lifeRegenPerSec: 4 })),
+  mkRw('v41_rw_a1_oath_edge', '誓约锋芒', 'A_melee_W', CATS_MELEE_ALL, ['R01', 'R05'], 0.42, 0.56, 4,
+    (v) => ({ localEd: v, localFlat: [5, 0, 0, 0, 0, 0], localIasPct: 15, lifeRegenPerSec: 7 })),
   mkRw('v41_rw_a2_steel_tempo', '钢铁节拍', 'A_melee_W', CATS_MELEE_ALL, ['R03', 'R02'], 0.35, 0.50, 4,
     (v) => ({ localEd: v, localIasPct: 18, weaponParryChance: 0.06 })),
   mkRw('v41_rw_a3_venom_fang', '蚀骨毒牙', 'A_melee_W', ['dagger', 'claw', 'one_hand_sword'], ['R06', 'R11'], 0.48, 0.65, 4,

@@ -49,23 +49,34 @@ assert.ok(Math.max(...amuVals) / Math.min(...amuVals) <= 1.18, `Amulet triad ske
 // 2. 10,000 Monte Carlo rolls across Druid beast/wolf spirit_crown bases: 0% caster triad & 2.2x wild/claw affinity
 const helmBases = ['v41_base_25_spirit_crown_norm', 'v41_base_25_spirit_crown_exc', 'v41_base_25_spirit_crown_eli']
   .map((id) => api.FORMAL_CATALOG_V41.getBaseById(id));
-let helmCaster = 0, helmWild = 0, helmClaw = 0, helmAllPri = 0;
-for (let i = 0; i < 10000; i++) {
-  const base = helmBases[i % helmBases.length];
-  assert.equal(api.isDruidBeastHelmBaseV48(base), true);
-  const affs = api.rollScopedAffixesV41({
-    base, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull,
-  });
-  for (const a of affs) {
-    if (a.affixId === caster.affixId) helmCaster++;
-    if (a.affixId === wild.affixId) helmWild++;
-    if (a.scope === 'claw_body_special') helmClaw++;
-    if (a.affixId === 'v41_aff_soft_all_primary') helmAllPri++;
+function sample(base, heroClassId) {
+  const hits = { caster: 0, wild: 0, claw: 0, primary: 0 };
+  for (let i = 0; i < 10000; i++) {
+    const affs = api.rollScopedAffixesV41({
+      base, heroClassId, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull,
+    });
+    for (const a of affs) {
+      if (a.affixId === caster.affixId) hits.caster++;
+      if (a.affixId === wild.affixId) hits.wild++;
+      if (a.scope === 'claw_body_special') hits.claw++;
+      if (a.affixId === 'v41_aff_soft_all_primary') hits.primary++;
+    }
   }
+  return hits;
 }
-assert.equal(helmCaster, 0, `Druid beast helm must roll 0% caster triad, got ${helmCaster}`);
-assert.ok(helmWild > helmAllPri * 2.0, `Expected 2.2x wild affinity (${helmWild}) vs 45-weight all_primary (${helmAllPri})`);
-assert.ok(helmClaw >= 3500, `Expected boosted claw_body_special rolls on beast helm, got ${helmClaw}`);
+assert.equal(api.DRUID_PELT_AFFINITY_MULT_V48, 2.2);
+for (const base of helmBases) {
+  assert.equal(api.isDruidBeastHelmBaseV48(base, 'c8_druid'), true);
+  const d = sample(base, 'c8_druid');
+  assert.equal(d.caster, 0);
+  assert.ok(d.wild > d.primary * 2 && d.claw >= 3500, JSON.stringify(d));
+  assert.equal(api.isDruidBeastHelmBaseV48(base, 'c1_elementalist'), false);
+  const e = sample(base, 'c1_elementalist');
+  assert.equal(e.wild + e.claw, 0);
+  assert.ok(e.caster > e.primary * 1.4, JSON.stringify(e));
+}
+const wand = api.FORMAL_CATALOG_V41.getBaseById('v41_base_16_wand_eli');
+assert.equal(sample(wand, 'c1_elementalist').wild, 0);
 
 // 3. 100% backward save compatibility for pre-existing saved spirit_crown with caster triad
 const initSess = api.createFreshPioneerSessionV41({

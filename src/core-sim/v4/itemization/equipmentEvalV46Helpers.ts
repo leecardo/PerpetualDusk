@@ -11,7 +11,8 @@ import type { V41SessionState } from './intentPlannerV41.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 
 export const OFFENSE_WEIGHTED_EVAL_MASTERIES_V48: ReadonlySet<string> = new Set(['4A', '6B', '6C', '7A', '7B']);
-const DUAL_WIELD_SHIELD_DAMPED_MASTERIES_V48: ReadonlySet<string> = new Set(['4A', '6B', '6C', '7A']);
+const DUAL_WIELD_SHIELD_DAMPED_MASTERIES_V48: ReadonlySet<string> = new Set(['4A', '6B', '6C', '7A', '7B']);
+const CASTER_SHIELD_DAMPED_MASTERIES_V48: ReadonlySet<string> = new Set(['1A', '1B', '2B', '2C', '3A', '3B', '8A']);
 
 export function computeMasteryWeightedCompositeGainPctV48(
   primaryMasteryId: string, beforeDps: number, afterDps: number, beforeEhp: number, afterEhp: number, offHandShield = false,
@@ -20,7 +21,9 @@ export function computeMasteryWeightedCompositeGainPctV48(
   const eRatio = Math.max(1, afterEhp) / Math.max(1, beforeEhp);
   const [wOff, wDef] = offHandShield && DUAL_WIELD_SHIELD_DAMPED_MASTERIES_V48.has(primaryMasteryId)
     ? [0.82, 0.18]
-    : OFFENSE_WEIGHTED_EVAL_MASTERIES_V48.has(primaryMasteryId) ? [0.68, 0.32] : [0.5, 0.5];
+    : offHandShield && CASTER_SHIELD_DAMPED_MASTERIES_V48.has(primaryMasteryId)
+      ? [0.72, 0.28]
+      : OFFENSE_WEIGHTED_EVAL_MASTERIES_V48.has(primaryMasteryId) ? [0.68, 0.32] : [0.5, 0.5];
   return (Math.pow(dRatio, wOff) * Math.pow(eRatio, wDef) - 1) * 100;
 }
 

@@ -160,12 +160,13 @@ function pickWeightedAffix(
   sample01: number,
   difficulty?: DifficultyTierV4,
   base?: ItemBaseDefinitionV41,
+  heroClassId?: ClassIdV4,
 ): AffixFamilyDefinitionV41 | null {
-  const totalWeight = pool.reduce((sum, a) => sum + resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty, base), 0);
+  const totalWeight = pool.reduce((sum, a) => sum + resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty, base, heroClassId), 0);
   if (totalWeight <= 0) return null;
   let cursor = sample01 * totalWeight;
   for (const a of pool) {
-    cursor -= resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty, base);
+    cursor -= resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, difficulty, base, heroClassId);
     if (cursor <= 0) return a;
   }
   return pool[pool.length - 1] ?? null;
@@ -180,6 +181,7 @@ export function rollScopedAffixesV41(params: {
   readonly seededAffixIds?: readonly string[];
   readonly isBossTierBias?: boolean;
   readonly difficulty?: DifficultyTierV4;
+  readonly heroClassId?: ClassIdV4;
   readonly pull: () => number;
 }): RolledAffixInstanceV41[] {
   const chosenFams: AffixFamilyDefinitionV41[] = [];
@@ -207,9 +209,9 @@ export function rollScopedAffixesV41(params: {
       if (highestEligibleAffixTier(a, params.alvl) === 0) return false;
       if (a.slotType === 'prefix' && prefCount >= params.maxPrefixes) return false;
       if (a.slotType === 'suffix' && suffCount >= params.maxSuffixes) return false;
-      return resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, params.difficulty, params.base) > 0;
+      return resolveDynamicAffixSpawnWeightV44(a.affixId, a.spawnWeight, params.difficulty, params.base, params.heroClassId) > 0;
     });
-    const chosen = pickWeightedAffix(candidates, params.pull(), params.difficulty, params.base);
+    const chosen = pickWeightedAffix(candidates, params.pull(), params.difficulty, params.base, params.heroClassId);
     if (!chosen) break;
     const maxTier = highestEligibleAffixTier(chosen, params.alvl) as 1 | 2 | 3 | 4 | 5;
     const tier = rollWeightedAffixTierV43(maxTier, params.pull(), Boolean(params.isBossTierBias));
@@ -322,8 +324,9 @@ export function instantiateEquipmentDropV41(params: {
   readonly isEliteTierBias?: boolean;
   readonly tormentTier?: 0 | 1 | 2 | 3;
   readonly miDropMult?: number;
+  readonly heroClassId?: ClassIdV4;
 }): EquipmentInstanceV41 {
-  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult, isBossEncounter, isEliteTierBias, tormentTier, miDropMult } = params;
+  const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult, isBossEncounter, isEliteTierBias, tormentTier, miDropMult, heroClassId } = params;
   const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
   const openSocketCount = rollOpenSocketCountV41(allowedSockets, rarity, catalogEntry, pull, socketBiasMult);
   const tierBias = Boolean(isBossEncounter || isEliteTierBias);
@@ -332,22 +335,22 @@ export function instantiateEquipmentDropV41(params: {
   if (rarity === 'unique' || rarity === 'set') {
     rawAffixes = rollScopedAffixesV41({
       base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 3, maxSuffixes: 3,
-      targetTotal: catalogEntry?.fixedAffixIds.length ?? 2, seededAffixIds: catalogEntry?.fixedAffixIds, difficulty, pull,
+      targetTotal: catalogEntry?.fixedAffixIds.length ?? 2, seededAffixIds: catalogEntry?.fixedAffixIds, difficulty, heroClassId, pull,
     });
   } else if (rarity === 'monster_infrequent') {
     rawAffixes = rollScopedAffixesV41({
       base, alvl: Math.max(alvl, base.reqLevel), maxPrefixes: 2, maxSuffixes: 2,
       targetTotal: Math.max(2, catalogEntry?.fixedAffixIds.length ?? 2), seededAffixIds: catalogEntry?.fixedAffixIds,
-      isBossTierBias: true, difficulty, pull,
+      isBossTierBias: true, difficulty, heroClassId, pull,
     });
   } else if (rarity === 'rare') {
     const fourAffixChance = difficulty === 'torment' ? 0.28 : difficulty === 'hell' ? 0.24 : difficulty === 'nightmare' ? 0.20 : 0.16;
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, isBossTierBias: tierBias, difficulty, pull,
+      base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: pull() < fourAffixChance ? 4 : 3, isBossTierBias: tierBias, difficulty, heroClassId, pull,
     });
   } else if (rarity === 'magic') {
     rawAffixes = rollScopedAffixesV41({
-      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), isBossTierBias: tierBias, difficulty, pull,
+      base, alvl, maxPrefixes: 1, maxSuffixes: 1, targetTotal: 1 + Math.floor(pull() * 2), isBossTierBias: tierBias, difficulty, heroClassId, pull,
     });
   }
 
@@ -438,7 +441,7 @@ export function rollExpeditionLootV41(params: {
   const rawUMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
   const srcKind = params.lootContextV42?.sourceKind;
   const isWpTrash = srcKind === 'waypoint' && !isBoss;
-  const expBossScale = isBoss && srcKind === 'expedition' ? 0.36 : 1.0;
+  const expBossScale = isBoss && srcKind === 'expedition' ? (rank >= 2 ? 0.85 : 0.36) : 1.0;
   const effUniqueZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.15 : rawUMult;
   const effSetZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.18 : rawUMult;
   const uBossZoneMult = Math.min(3.2, (isBoss ? 1.85 : 1.0) * effUniqueZoneMult) * expBossScale;
@@ -490,7 +493,7 @@ export function rollExpeditionLootV41(params: {
   const item = instantiateEquipmentDropV41({
     difficulty: params.difficulty, alvl, seq, rarity, base, catalogEntry, pull,
     socketBiasMult: bias?.baseSocketedWeightMult, isBossEncounter: isBoss, isEliteTierBias: hasEliteTierBias,
-    tormentTier: params.lootContextV42?.tormentTier, miDropMult: params.lootContextV42?.miDropMult,
+    tormentTier: params.lootContextV42?.tormentTier, miDropMult: params.lootContextV42?.miDropMult, heroClassId: params.heroClassId,
   });
 
   const prevMiMiss = params.lootProgress.miMissCounts;

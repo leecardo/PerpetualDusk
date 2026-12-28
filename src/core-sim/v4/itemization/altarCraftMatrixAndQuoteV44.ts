@@ -5,7 +5,7 @@
  */
 
 import type { EquipmentInstanceV41, ItemRarityV41, RuneIdV41 } from '../contracts/index.js';
-import { ALL_64_AFFIX_FAMILIES_V41, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
+import { ALL_64_AFFIX_FAMILIES_V41, areAffixFamiliesMutexConflictingV46, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { FORMAL_CATALOG_V41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import { computeAllowedMaxSocketsV41 } from './lootPipelineV41.js';
@@ -144,6 +144,26 @@ export function isAltarPreviewTokenFreshV44(renderedToken: string, expectedToken
   return Boolean(renderedToken) && renderedToken === expectedToken;
 }
 
+function resolveW01MatrixReasonV44(
+  item: EquipmentInstanceV41,
+  compatAffixes: typeof ALL_64_AFFIX_FAMILIES_V41,
+  isCorruptedReason: string | null,
+): string | null {
+  if (isCorruptedReason) return isCorruptedReason;
+  if (!FORGEABLE_RARITY_SET_V44.has(item.rarity)) return '暗金/套装/符文之语不可定向洗词缀';
+  if (compatAffixes.length === 0) return '当前底材无可用词缀';
+  const craftable = compatAffixes.filter((fam) => {
+    const ex = item.affixes.find((a) => a.affixId === fam.affixId);
+    if (ex) return ex.tier < 5 && ex.affixId !== item.naturalT0AffixId && item.itemLevel >= fam.tierReqLevels[ex.tier as 1 | 2 | 3 | 4];
+    if (item.affixes.length >= 4 || item.itemLevel < fam.tierReqLevels[0]) return false;
+    if (item.affixes.some((a) => { const f = getAffixFamilyByIdV41(a.affixId); return f ? areAffixFamiliesMutexConflictingV46(f, fam) : false; })) return false;
+    return item.affixes.filter((a) => getAffixFamilyByIdV41(a.affixId)?.slotType === fam.slotType).length < 2;
+  });
+  if (craftable.length === 0) return '当前无可附加或可升阶词缀';
+  const minFp = Math.min(...craftable.map((f) => f.fpCostRange[1]));
+  return item.remainingFp < minFp ? `需至少 ${minFp} 点锻造潜能 (当前 ${item.remainingFp})` : null;
+}
+
 function formatW06MatrixSummaryV44(w06Pol: W06CleanSocketsPolicyV44): { titleZh: string; costZh: string } {
   if (w06Pol.isRunewordWipe) return { titleZh: '洗白符语底材（销毁符文）', costZh: '120 金币 + 1×R08' };
   if (w06Pol.destroysRunes) {
@@ -189,10 +209,7 @@ export function evaluateAltarItemCraftMatrixV44(
     };
   };
 
-  const w01Reason = isCorruptedReason
-    ?? (!FORGEABLE_RARITY_SET_V44.has(item.rarity) ? '暗金/套装/符文之语不可定向洗词缀' : null)
-    ?? (compatAffixes.length === 0 ? '当前底材无可用词缀' : null)
-    ?? (item.remainingFp < 5 ? `剩余潜能不足 (${item.remainingFp})` : null);
+  const w01Reason = resolveW01MatrixReasonV44(item, compatAffixes, isCorruptedReason);
   const w02HasReroll = (item.rarity === 'runeword' && Boolean(item.activeRunewordId))
     || item.affixes.some((a) => a.affixId !== item.naturalT0AffixId && Boolean(getAffixFamilyByIdV41(a.affixId)));
   const w02Reason = isCorruptedReason
@@ -224,7 +241,7 @@ export function evaluateAltarItemCraftMatrixV44(
   return [
     mkRow('W06', '清空镶孔', w06TitleZh, w06Reason, w06CostZh),
     mkRow('W04', '装备打孔', '铁匠定向开启镶孔', w04Reason,
-      item.rarity === 'unique' || item.rarity === 'set' ? '100 金币 + 2 碎块 + 1 余烬' : '100 金币 + 2 铁匠碎块'),
+      item.rarity === 'unique' || item.rarity === 'set' ? '60 金币 + 1 碎块 + 1 余烬' : '100 金币 + 2 铁匠碎块'),
     mkRow('W05_RUNE', '镶嵌材料', '符文 / 宝石 / 宝珠镶嵌', w05Reason, '消耗 1 枚所选符文/宝石/宝珠'),
     mkRow('W01', '强化词缀', '定向附加或升阶词缀', w01Reason, '消耗潜能 + 金币 + 粉尘 + 1 碎块'),
     mkRow('W11', '咒印直铸', '空位直铸 T3~T5 防御/专精词缀',

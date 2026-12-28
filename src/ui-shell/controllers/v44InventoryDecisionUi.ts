@@ -233,6 +233,7 @@ function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#3A2F22] shrink-0">
         <div class="flex flex-wrap items-center gap-1.5">
           ${targetSlot && l1.staticWearable ? `<button id="btnV44TriageEquip" type="button" data-v44-triage-act="equip" data-v44-triage-slot="${escHtmlV41(targetSlot)}" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold pd-touch-target">⚔ 穿戴至${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[targetSlot])}</button>` : ''}
+          ${l1.isMercUsable && base?.allowedMercSlots?.[0] && !st.isStash ? `<button id="btnV44TriageEquipMerc" type="button" data-v44-triage-act="equip_merc" data-v44-merc-slot="${escHtmlV41(base.allowedMercSlots[0])}" class="px-3 py-1.5 ruin-btn text-xs text-teal-200 border-teal-600/60 font-semibold pd-touch-target">🛡 随从穿戴</button>` : ''}
           <button id="btnV44TriageLock" type="button" data-v44-triage-act="lock_keep" class="px-3 py-1.5 ruin-btn text-xs text-amber-200 font-semibold pd-touch-target">🔒 锁定保留</button>
           ${!st.isStash ? `<button id="btnV44TriageStash" type="button" data-v44-triage-act="deposit" class="px-3 py-1.5 ruin-btn text-xs text-sky-200 font-semibold pd-touch-target">📦 存入仓库</button>` : ''}
         </div>
@@ -326,26 +327,32 @@ export function openHarvestContinuousTriageModalV44(params: {
         return;
       }
 
-      if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-      if (act === 'equip' && curUid) {
-        const slot = (btn.getAttribute('data-v44-triage-slot') || 'mainHand') as HeroEquipSlotV41;
-        const ok = await executeSmartHeroEquipV41(liveV41, curUid, slot);
-        if (ok) {
-          stNow.keptCount.equipped += 1;
+      if ((stNow as any)._busy) return;
+      (stNow as any)._busy = true;
+      try {
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        if ((stNow.queueUids[stNow.cursor] ?? '') !== curUid) { renderHarvestTriageModalDomV44(liveV41); return; }
+        if (act === 'equip' && curUid) {
+          const slot = (btn.getAttribute('data-v44-triage-slot') || 'mainHand') as HeroEquipSlotV41;
+          const ok = await executeSmartHeroEquipV41(liveV41, curUid, slot);
+          if (ok) { stNow.keptCount.equipped += 1; stNow.cursor += 1; stNow.onUpdated(); }
+        } else if (act === 'equip_merc' && curUid) {
+          const mercSlot = (btn.getAttribute('data-v44-merc-slot') || 'mercWeapon') as any;
+          const r = await liveV41.commitIntent({ kind: 'equip_merc_item', expectedRev: liveV41.getSession().rev, itemUid: curUid, targetSlot: mercSlot });
+          if (r.ok) { stNow.keptCount.equipped += 1; stNow.cursor += 1; stNow.onUpdated(); }
+          else showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
+        } else if (act === 'lock_keep' && curUid) {
+          const curList = stNow.isStash ? (liveV41.getSession().stash ?? []) : liveV41.getSession().inventory;
+          const it = curList.find((x) => x.itemUid === curUid);
+          if (!it) { showToast('当前待审装备已变更，请重新核对', 'warn'); renderHarvestTriageModalDomV44(liveV41); return; }
+          if (!it.locked) {
+            const r = await liveV41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: liveV41.getSession().rev, itemUid: curUid });
+            if (!r.ok) { showToast(translateV41ErrorCodeZh(r.errorCode), 'warn'); renderHarvestTriageModalDomV44(liveV41); return; }
+          }
+          stNow.keptCount.locked += 1;
           stNow.cursor += 1;
           stNow.onUpdated();
-        }
-      } else if (act === 'lock_keep' && curUid) {
-        const curList = stNow.isStash ? (liveV41.getSession().stash ?? []) : liveV41.getSession().inventory;
-        const it = curList.find((x) => x.itemUid === curUid);
-        if (it && !it.locked) {
-          const r = await liveV41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: liveV41.getSession().rev, itemUid: curUid });
-          if (!r.ok) showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
-        }
-        stNow.keptCount.locked += 1;
-        stNow.cursor += 1;
-        stNow.onUpdated();
-      } else if (act === 'deposit' && curUid) {
+        } else if (act === 'deposit' && curUid) {
         const r = await liveV41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: liveV41.getSession().rev, itemUids: [curUid] });
         if (r.ok) {
           stNow.keptCount.stashed += 1;
@@ -357,11 +364,14 @@ export function openHarvestContinuousTriageModalV44(params: {
       } else if (act === 'mark_salvage' && curUid) {
         stNow.markedSalvageUids.add(curUid);
         stNow.cursor += 1;
-      } else if (act === 'next') {
-        stNow.keptCount.skipped += 1;
-        stNow.cursor += 1;
+        } else if (act === 'next') {
+          stNow.keptCount.skipped += 1;
+          stNow.cursor += 1;
+        }
+        renderHarvestTriageModalDomV44(liveV41);
+      } finally {
+        (stNow as any)._busy = false;
       }
-      renderHarvestTriageModalDomV44(liveV41);
     });
   }
 
@@ -488,10 +498,10 @@ export function renderHonestL3ComparisonSectionHtmlV44(params: {
          </div>
          <div class="flex flex-wrap items-center gap-1.5">
            <span data-v44-est="offense" class="px-2 py-0.5 rounded border text-xs mono-num font-bold ${offCls}">
-             预计主攻输出 ${offVal >= 0 ? '▲' : '▼'} ${formatSignedPctV44(offVal)}
+             预计主攻输出 ${offVal > 0.05 ? '▲' : offVal < -0.05 ? '▼' : '—'} ${formatSignedPctV44(offVal)}
            </span>
            <span data-v44-est="ehp" class="px-2 py-0.5 rounded border text-xs mono-num font-bold ${ehpCls}">
-             预计有效生命 ${ehpVal >= 0 ? '▲' : '▼'} ${formatSignedPctV44(ehpVal)}
+             预计有效生命 ${ehpVal > 0.05 ? '▲' : ehpVal < -0.05 ? '▼' : '—'} ${formatSignedPctV44(ehpVal)}
            </span>
          </div>
        </div>`

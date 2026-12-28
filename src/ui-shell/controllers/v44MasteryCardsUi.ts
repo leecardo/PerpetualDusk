@@ -427,12 +427,13 @@ export function renderSecondaryFourCardsDomV44(params: {
   if (statusCard) {
     const showSac = params.sl?.primaryMastery === 'necrotic_artifice' && params.b?.doctrine === 'A';
     const showWolf = params.sl?.primaryMastery === 'valkyrie_ranger' && params.sl?.secondaryMastery === 'primal_druid' && !params.isExpertiseMode;
+    const wolfReady = proj.keystoneCard.hardPoints >= 5 && params.pools.totalPrimaryHard >= 10;
     statusCard.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="space-y-0.5"><div class="text-[#D8C7AB]">副专精能力：<strong>共鸣 · 转化 · 传承 · 基石</strong>（栏内更换自动保留已投点数，无需重置）</div><div class="text-[11px] text-[#B8A992]">路线指引：<strong class="text-amber-200">本职精研</strong> = 强化自身循环与本职韧性 ｜ <strong class="text-sky-200">跨职双修</strong> = 借用副职业招牌能力并解锁双职业联动终极被动</div></div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${showSac ? `<button type="button" class="ruin-btn px-2.5 py-1 text-xs" data-sec-choice="sacrifice" aria-pressed="${!!params.b.sacrifice}">战术槽替换：${params.b.sacrifice ? '● 主动骸骨献祭' : '○ 白骨重铸'}</button>` : ''}
-          ${showWolf ? `<button type="button" class="ruin-btn px-2.5 py-1 text-xs" data-sec-choice="singleWolf" aria-pressed="${!!params.b.singleWolf}">孤狼契约（基石≥5点）：${params.b.singleWolf ? '● 已启用' : '○ 未启用'}</button>` : ''}
+          ${showWolf ? (wolfReady ? `<button type="button" class="ruin-btn px-2.5 py-1 text-xs" data-sec-choice="singleWolf" aria-pressed="${!!params.b.singleWolf}">孤狼契约（基石≥5点）：${params.b.singleWolf ? '● 已启用' : '○ 未启用'}</button>` : `<button type="button" disabled class="ruin-btn px-2.5 py-1 text-xs opacity-50 cursor-not-allowed" title="需主专精≥10点且基石投入≥5点解锁">🔒 孤狼契约（基石 ${proj.keystoneCard.hardPoints}/5点）</button>`) : ''}
           <button type="button" data-goto-codex-tab="masteries" class="ruin-btn px-2.5 py-1 text-xs text-[#D6AC61]">查阅圣典双专精规则 →</button>
         </div>
       </div>
@@ -444,7 +445,7 @@ export function renderSecondaryFourCardsDomV44(params: {
 
   const lv = Number(params.sl?.level || 1);
   const canAllocBase = !params.sl?.allocationReview && lv >= 10 && params.pools.unspentSecondary >= 1;
-  const secReason = lv < 10 ? `角色 ${lv}/10 级开放` : params.pools.unspentSecondary < 1 ? '可用副专精点 0' : '';
+  const secReason = params.sl?.allocationReview ? '路线复核锁定中（请在上方确认或取消复核）' : lv < 10 ? `角色 ${lv}/10 级开放` : params.pools.unspentSecondary < 1 ? '可用副专精点 0' : '';
   const allocBtns = (idx: number, rk: number) => {
     const dis1 = !canAllocBase || rk >= 15;
     const dis5 = dis1 || params.pools.unspentSecondary < 5 || rk > 10;

@@ -1877,6 +1877,11 @@ export const Stage9Runtime: any = {
         return;
       }
       if ((e.target as HTMLElement).closest('#btnDrawerRefill')) {
+        const c = Game.combat;
+        if ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime as any)?.activeRealmEncounter) || (c && !c.inRestPhase && Array.isArray(c.enemies) && c.enemies.some((en: any) => en && en.hp > 0))) {
+          showToast('交战中无法免费补药，请清波整备或回城补给', 'warn');
+          return;
+        }
         Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
         SoundFx.potionGulp();
         showToast('腰带药水已补满', 'info');

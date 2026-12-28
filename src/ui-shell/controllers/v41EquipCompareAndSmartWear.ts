@@ -334,6 +334,8 @@ export function renderEquippedComparisonHtmlV41(params: {
   const classLegalSlots = base.allowedHeroSlots.filter((s) => canClassEquipBaseInHeroSlotV43(base, s, sess.build));
   const candidateSlots = classLegalSlots.length > 0 ? classLegalSlots : [base.allowedHeroSlots[0]];
   const slotsToShow = compact ? [candidateSlots[0]] : candidateSlots;
+  const evalSlot = createEquipmentEvaluatorV41(sess, FORMAL_CATALOG_V41)(item).bestSlot;
+  const primarySlot = evalSlot && slotsToShow.includes(evalSlot) ? evalSlot : slotsToShow[0];
 
   let firstBlockReason: string | null = null;
   const topCapWarningByDomain = new Map<string, CapOverflowWarningV43>();
@@ -383,8 +385,10 @@ export function renderEquippedComparisonHtmlV41(params: {
     const slotCapWarnings = filterComparisonCapWarningsV43({
       beforeSnap, afterSnap, item, build: sess.build, catalog: FORMAL_CATALOG_V41,
     });
-    for (const w of slotCapWarnings) {
-      if (!topCapWarningByDomain.has(w.domain)) topCapWarningByDomain.set(w.domain, w);
+    if (slot === primarySlot) {
+      for (const w of slotCapWarnings) {
+        if (!topCapWarningByDomain.has(w.domain)) topCapWarningByDomain.set(w.domain, w);
+      }
     }
     const slotCapHtml = slotCapWarnings.length > 0
       ? `<div class="flex flex-wrap gap-1 pt-0.5">${renderCapOverflowBadgesHtmlV43(slotCapWarnings)}</div>`
@@ -409,7 +413,7 @@ export function renderEquippedComparisonHtmlV41(params: {
   const topCapBanner = topCapWarnings.length > 0
     ? `<div class="flex flex-wrap gap-1">${renderCapOverflowBadgesHtmlV43(topCapWarnings)}</div>`
     : '';
-  const topTrigCmp = renderComparisonTriggerDeltaHtmlV48({ v41, candidate: item, targetSlot: slotsToShow[0], actor: 'hero' });
+  const topTrigCmp = renderComparisonTriggerDeltaHtmlV48({ v41, candidate: item, targetSlot: primarySlot, actor: 'hero' });
   return renderHonestL3ComparisonSectionHtmlV44({
     v41,
     item,

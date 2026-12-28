@@ -65,7 +65,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   const selected: { decision?: ClassSkillDecisionV4 | null } = {};
   let preDecisionWorldSnap: SimBattleWorldV4 | null = null;
   let chosenCallbackSlot: PrimarySlotIdV4 | null = null;
-  const prevLedgerLen = w.resourceLedger.length;
+  const prevLedgerLen = w.resourceLedger.length, prevEventSeq = w.nextEventSeq;
   const stepped = withManualFloorBypassSlotV43(manualSlot, () =>
     sess.stepLiveFrame(true, 'shell', ready => {
       const alive = c.enemies.filter((e: any) => e.hp > 0 && w.enemies.some(t => t.id === e.id && t.life > 0));
@@ -85,7 +85,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
   const act = w.activeAction;
   // Phase 3 can finish the previous action before Phase 7 chooses again.
   const newAction = Boolean(act && act !== previous);
-  const committed = newAction || Boolean(chosenCallbackSlot && (w.resourceLedger.length > prevLedgerLen || w.hero.shadowClonesV46?.instanceIds?.[0] !== prevCloneId || (w.hero.fade6CEndFrameV46 ?? 0) > prevFadeEnd));
+  const committed = newAction || Boolean(chosenCallbackSlot && (w.resourceLedger.length > prevLedgerLen || w.nextEventSeq > prevEventSeq || w.hero.shadowClonesV46?.instanceIds?.[0] !== prevCloneId || (w.hero.fade6CEndFrameV46 ?? 0) > prevFadeEnd));
   if (preDecisionWorldSnap !== null) {
     const chosenSlot = newAction && act
       ? (act.tags.includes('basic_fallback') ? 'basic_fallback' : (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U' ? act.slot : chosenCallbackSlot))
@@ -97,15 +97,14 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     const { skKey } = selected.decision;
     c.instantSkillPulseV48 = { skKey, skillName: kit?.skills?.[skKey]?.name || act?.skillId || skKey, untilFrame: w.frame + 10 };
   }
-  if (w.build.primaryMasteryId === '6C') {
-    const clones = w.hero.shadowClonesV46;
-    if (clones && clones.instanceIds?.[0] !== prevCloneId) {
-      pushLog(`🌑 【${kit?.skills?.light_bolt?.name || '暮影双生'}】暗影烟幕弥漫，瞬发召出 ${clones.count} 具暗影分身协同作战（持续 10.0s）！`, 'text-violet-300 font-semibold');
-      StageBridge.pushBurstFx?.('vfx_necrotic_curse', StageBridge.liveHeroPos?.x ?? 5.82, StageBridge.liveHeroPos?.lane ?? 1, { exactCoord: true, maxAge: 18, size: 64 });
-    }
-    if ((w.hero.fade6CEndFrameV46 ?? 0) > prevFadeEnd && chosenCallbackSlot === 'T') {
-      StageBridge.pushBurstFx?.('vfx_parry_counter_flash', StageBridge.liveHeroPos?.x ?? 5.82, StageBridge.liveHeroPos?.lane ?? 1, { exactCoord: true, maxAge: 14, size: 52 });
-    }
+  const clones = w.hero.shadowClonesV46;
+  if (clones && clones.instanceIds?.[0] !== prevCloneId) {
+    const cloneName = w.build.primaryMasteryId === '6C' ? (kit?.skills?.light_bolt?.name || '暮影双生') : '暗影分身';
+    pushLog(`🌑 【${cloneName}】暗影烟幕弥漫，瞬发召出 ${clones.count} 具暗影分身协同作战（持续 10.0s）！`, 'text-violet-300 font-semibold');
+    StageBridge.pushBurstFx?.('vfx_necrotic_curse', StageBridge.liveHeroPos?.x ?? 5.82, StageBridge.liveHeroPos?.lane ?? 1, { exactCoord: true, maxAge: 18, size: 64 });
+  }
+  if ((w.hero.fade6CEndFrameV46 ?? 0) > prevFadeEnd && chosenCallbackSlot === 'T') {
+    StageBridge.pushBurstFx?.('vfx_parry_counter_flash', StageBridge.liveHeroPos?.x ?? 5.82, StageBridge.liveHeroPos?.lane ?? 1, { exactCoord: true, maxAge: 14, size: 52 });
   }
   c.hero.hp = w.hero.life;
   c.hero.absorbShield = w.hero.shield;
