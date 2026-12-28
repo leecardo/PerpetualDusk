@@ -384,7 +384,7 @@ async function executeReleasePipeline(opts, workers) {
 
   console.log(`[Stage B] Running deterministic suites across ${workers} worker(s)...`);
   const coreSuites = resolveCoreSuites();
-  const stageB = await runCorePool(coreSuites, workers, opts.writeReports ? {} : { PD_NO_TRACKED_REPORT_WRITE: '1' });
+  const stageB = await runCorePool(coreSuites, workers, { PD_NO_TRACKED_REPORT_WRITE: '1' });
 
   console.log('[Stage C] Running heavy statistical, WT0-8400 & Matrix-C/Naked/Economy benchmarks...');
   const stageC1 = await runPool(STATISTICAL_SUITES.map((s) => ({ script: s, args: [] })), Math.min(3, workers));
