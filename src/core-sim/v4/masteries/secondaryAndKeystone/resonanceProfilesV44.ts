@@ -299,9 +299,10 @@ export function resolveActiveInheritedTSlotMetaV44(build: CharacterBuildSpecV4):
   return meta && meta.sourceMasteryId === build.secondary.secondaryMasteryId ? meta : undefined;
 }
 
-export function computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames: number, passiveCdr: number, hardPointsT: number, useCeil = false): number {
+export function computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames: number, passiveCdr: number, hardPointsT: number, choiceId?: string | boolean): number {
   if (replacementBaseCooldownFrames <= 0) return 0;
   const { tacticalCdr } = computeReplacedTacticalSlotModifiersV44(hardPointsT);
   const raw = replacementBaseCooldownFrames * (1 - Math.min(0.28, Math.max(0, passiveCdr))) * (1 - tacticalCdr);
+  const useCeil = choiceId === true || choiceId === '2c_inh_hex_transfer' || choiceId === '5c_inh_sanctuary_vow';
   return Math.max(40, useCeil ? Math.ceil(raw - 1e-9) : Math.round(raw));
 }

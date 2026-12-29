@@ -133,13 +133,14 @@ export function resolveNativeTSlotBaseCooldownFramesV44(
 
 export function can3ABreakOverheatWithTacticV44(
   w: Pick<SimBattleWorldV4, 'build' | 'frame' | 'hero'>,
-  pools: Pick<EvaluatedSkillPoolsV4, 'slotUnlocked' | 'tacticalMilestoneTier'>,
+  pools: Pick<EvaluatedSkillPoolsV4, 'slotUnlocked' | 'tacticalMilestoneTier' | 'activeBranch'>,
 ): boolean {
-  const allowRBreak = getV48BalanceSwitches().r2Astral3AROverheatAndTactics && w.build.branchChoice === 'R' && Boolean(w.hero.v41DefenseWired);
+  const allowRBreak = getV48BalanceSwitches().r2Astral3AROverheatAndTactics && pools.activeBranch === 'R' && Boolean(w.hero.v41DefenseWired);
   return (
     w.build.primaryMasteryId === '3A' &&
     pools.slotUnlocked.T &&
     (pools.tacticalMilestoneTier >= 15 || allowRBreak) &&
+    !isNativeTSlotReplacedByInheritanceV44(w.build) &&
     w.frame < w.hero.overheatLockoutEndFrame
   );
 }

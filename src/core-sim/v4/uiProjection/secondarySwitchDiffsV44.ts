@@ -199,7 +199,7 @@ export function describeInheritancePlainMechanismZhV48(
   const action = inheritanceActionsZh[id];
   const meta = spec.replacesSlot === 'T' ? INHERITED_T_REPLACEMENT_METAS_V44[id] : undefined;
   if (meta) {
-    const seconds = ((cdFramesOverride ?? computeReplacedTacticalCooldownFramesV44(meta.baseCooldownFrames, 0, hardT)) / 25).toFixed(1);
+    const seconds = ((cdFramesOverride ?? computeReplacedTacticalCooldownFramesV44(meta.baseCooldownFrames, 0, hardT, id)) / 25).toFixed(1);
     const bonus = computeReplacedTacticalSlotModifiersV44(hardT).tacticalHardMult;
     return `按 [5] ${action ?? spec.label}，消耗 ${meta.manaCost} 点魔力，冷却 ${seconds} 秒${bonus > 1 ? `，原技能投入使威力提高 ${pct1(bonus - 1)}` : ''}`;
   }

@@ -142,8 +142,7 @@ export function resolveReplacedTSlotCooldownFramesV44(
   const passives = evaluateWorldSecondaryPassivesV43(w);
   const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
   const effId = choiceId ?? w.build.secondary.inheritanceChoiceId;
-  const useCeil = effId === '2c_inh_hex_transfer' || effId === '5c_inh_sanctuary_vow';
-  return computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames, passiveCdr, w.build.primaryPoints.T, useCeil);
+  return computeReplacedTacticalCooldownFramesV44(replacementBaseCooldownFrames, passiveCdr, w.build.primaryPoints.T, effId);
 }
 
 export function settleDefaultSecondaryResourceSpendV43(w: SimBattleWorldV4, heldBefore: number): void {

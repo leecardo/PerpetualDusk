@@ -17,6 +17,7 @@ import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
 import { repositionPersistentObjectV4, spawnOrMaintainPersistentObjectV4 } from '../../runtime/persistentObjects.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 import {
+  can3ABreakOverheatWithTacticV44,
   compute3AThermalTrimBaseV44,
   compute3BPullRadiusV44,
   grantTimedTacticalShieldV44,
@@ -32,8 +33,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
     if (world.frame < world.hero.overheatLockoutEndFrame) {
-      const canBreak = pools.tacticalMilestoneTier >= 15 || (getV48BalanceSwitches().r2Astral3AROverheatAndTactics && pools.activeBranch === 'R' && Boolean(world.hero.v41DefenseWired));
-      return (canBreak && isReady('T'))
+      return (can3ABreakOverheatWithTacticV44(world, pools) && isReady('T'))
         ? { forcedSlot: 'T', reason: '3a_emergency_overheat_break_T' }
         : null;
     }
@@ -82,7 +82,7 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const effT = Math.max(1, pools.effectiveSlotLevels.T);
       const tier = pools.tacticalMilestoneTier;
       const sw = getV48BalanceSwitches();
-      if ((tier >= 15 || (sw.r2Astral3AROverheatAndTactics && pools.activeBranch === 'R' && Boolean(world.hero.v41DefenseWired))) && world.frame < world.hero.overheatLockoutEndFrame) {
+      if (can3ABreakOverheatWithTacticV44(world, pools)) {
         world.hero.overheatLockoutEndFrame = world.frame;
       }
       if (sw.r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {

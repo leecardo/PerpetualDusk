@@ -101,6 +101,7 @@ import {
 import { openAltarW11ForItemV47 } from './v41MainWorkshopController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { replaceHtmlPreservingDetails } from './detailsState';
+import { patchInteractiveHtmlV43 } from './battleInteractiveDomGuardV43';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 import {
   executeAtomicBatchCombineGemsUiV44,
@@ -904,10 +905,19 @@ function inventoryCardClass(uid: string): string {
   return `pd-inv-item-card p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${colors}`;
 }
 
-function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement): void {
+const renderedGridKeys = new WeakMap<HTMLElement, string>();
+
+function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement, passive = false): void {
   const sess = v41.getSession();
   const isStash = uiState.rightPane === 'stash';
   const sourceList = isStash ? (sess.stash ?? []) : sess.inventory;
+  const grid = document.getElementById('inventoryItemsGrid');
+  // Wallet-only settlements advance the revision without changing cards. Compare actual loot, including same-UID edits.
+  const gridKey = changedBox || uiState.defeatPrepElement ? '' : JSON.stringify([
+    uiState.rightPane, v41.getCompilationKeyV43?.() ?? sess.rev, sess.grail.discoveredCatalogIds,
+    sess.heroMeta.starterProvisionClaimed, sourceList,
+  ]);
+  if (passive && gridKey && grid?.firstElementChild && renderedGridKeys.get(grid) === gridKey) return;
 
   document.querySelectorAll<HTMLElement>('[data-inv-filter]').forEach((btn) => {
     const on = (btn.getAttribute('data-inv-filter') || 'all') === uiState.partFilter;
@@ -964,8 +974,8 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
             ? plan.candidates.filter((c) => c.container === 'stash')
             : plan.candidates;
 
-    const grid = document.getElementById('inventoryItemsGrid');
     if (grid) {
+      renderedGridKeys.delete(grid);
       grid.className = 'pd-inv-scroll-list grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1';
       if (scopedCands.length === 0) {
         replaceHtmlPreservingDetails(
@@ -1117,7 +1127,6 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
     pager.replaceChildren(previous, status, next);
   }
 
-  const grid = document.getElementById('inventoryItemsGrid');
   if (grid) {
     grid.className =
       uiState.viewMode === 'detail'
@@ -1201,8 +1210,15 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
               </div>`;
             })
             .join('');
+    const focusedUid = grid.contains(document.activeElement) && document.activeElement?.getAttribute('data-v41-multi-uid');
     replaceHtmlPreservingDetails(grid, starterBar + cards);
     hydrateOpenCraftDetailsInGridV43(grid, v41);
+    if (focusedUid) {
+      for (const box of grid.querySelectorAll<HTMLInputElement>('input[data-v41-multi-uid]')) {
+        if (box.getAttribute('data-v41-multi-uid') === focusedUid) box.focus({ preventScroll: true });
+      }
+    }
+    renderedGridKeys.set(grid, gridKey);
   }
 
   const sumStrip = document.getElementById('vaultTrophySummaryStrip');
@@ -1528,7 +1544,7 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
   }
 }
 
-export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null): boolean {
+export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null, passive = false): boolean {
   const v41 = v41Opt ?? getActiveV41LiveSession();
   if (!v41 || typeof document === 'undefined') return false;
 
@@ -1543,11 +1559,11 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
 
   const strip = document.getElementById('hudCurrencyStrip');
   if (strip) {
-    strip.innerHTML =
+    patchInteractiveHtmlV43(strip,
       `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-amber-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('gold'))}金币 ${w.gold}</span>` +
       `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-sky-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('arcaneDust'))}奥术粉尘 ${w.arcaneDust}</span>` +
       `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-stone-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('forgeShards'))}铁匠碎块 ${w.forgeShards}</span>` +
-      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-rose-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('worldstoneEmbers'))}世界石余烬 ${w.worldstoneEmbers}</span>`;
+      `<span class="px-2 py-0.5 rounded bg-[#17130e] border border-[#3c3022] text-rose-200 inline-flex items-center gap-1">${renderV41InlineMiniIconHtml(getV41CurrencyIconUri('worldstoneEmbers'))}世界石余烬 ${w.worldstoneEmbers}</span>`);
   }
 
   const rulesBadge = document.getElementById('invRulesSummaryBadge');
@@ -1607,7 +1623,7 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null):
       staleCurBox.innerHTML = '';
     }
   }
-  if (uiState.rightPane === 'bag' || uiState.rightPane === 'stash') renderBagOrStashGrid(v41);
+  if (uiState.rightPane === 'bag' || uiState.rightPane === 'stash') renderBagOrStashGrid(v41, undefined, passive);
   else if (uiState.rightPane === 'charms') renderRelicSatchel3x3Pane(v41);
   else renderMaterialsAndVendorPane(v41);
 

@@ -5,6 +5,7 @@ import {
   type CombatEventV4,
   type HudProjectionV4,
   type PrimarySlotIdV4,
+  type SkillSlotSpecV4,
   type StageProjectionV4,
   type TelemetryProjectionV4,
 } from '../contracts/index.js';
@@ -188,6 +189,23 @@ function runPhase3And4ActionsAndProjectiles(
   }
 }
 
+export function resolveHeroSlotCostV48(
+  w: SimBattleWorldV4, sk: SkillSlotSpecV4, pools: ReturnType<typeof evaluateSkillPoolsV4>,
+) {
+  const replacement = sk.slot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
+  if (replacement) return {
+    replacement, manaCost: replacement.manaCost,
+    cooldownFrames: resolveReplacedTSlotCooldownFramesV44(w, replacement.baseCooldownFrames, replacement.choiceId),
+  };
+  const baseCd = sk.slot === 'T'
+    ? resolveNativeTSlotBaseCooldownFramesV44(w, sk, pools, can3ABreakOverheatWithTacticV44(w, pools))
+    : sk.baseCooldownFrames;
+  return {
+    replacement, manaCost: resolveNativeSlotManaCostV44(w, sk.slot, sk, pools),
+    cooldownFrames: resolveSkillCooldownFramesV43(w, baseCd),
+  };
+}
+
 function commitHeroChosenSlotAction(
   w: SimBattleWorldV4,
   chosenSlot: PrimarySlotIdV4,
@@ -201,7 +219,7 @@ function commitHeroChosenSlotAction(
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
   const sk = pm.slots[chosenSlot];
 
-  const replacement = chosenSlot === 'T' ? resolveInheritedTSlotReplacementV43(w) : undefined;
+  const { replacement, manaCost, cooldownFrames } = resolveHeroSlotCostV48(w, sk, pools);
   const tags = replacement ? replacement.tags : sk.components[0].tags;
   if (w.equipmentLoadout && (replacement ? checkActionBaseLoadoutReadyV4(replacement.baseKind, replacement.tags, w.equipmentLoadout) : sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!)))) return;
   let resolvedCorpseUid = targetCorpseUid;
@@ -217,7 +235,6 @@ function commitHeroChosenSlotAction(
     if (cObj) cObj.consumedByEventSeq = w.nextEventSeq++;
   }
 
-  const manaCost = replacement ? replacement.manaCost : resolveNativeSlotManaCostV44(w, chosenSlot, sk, pools);
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   w.totalManaDemanded += manaCost;
   const spend = commitActiveResourceSpendV4({
@@ -234,15 +251,7 @@ function commitHeroChosenSlotAction(
 
   w.hero.mana = spend.nextPool;
   if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
-  const broke3AOverheat = !replacement && chosenSlot === 'T' && can3ABreakOverheatWithTacticV44(w, pools);
-  const nativeBaseCd = chosenSlot === 'T'
-    ? resolveNativeTSlotBaseCooldownFramesV44(w, sk, pools, broke3AOverheat)
-    : sk.baseCooldownFrames;
-  if (replacement) {
-    w.cooldownEndFrames[sk.skillId] = w.frame + resolveReplacedTSlotCooldownFramesV44(w, replacement.baseCooldownFrames, replacement.choiceId);
-  } else if (nativeBaseCd > 0) {
-    w.cooldownEndFrames[sk.skillId] = w.frame + resolveSkillCooldownFramesV43(w, nativeBaseCd);
-  }
+  if (cooldownFrames > 0) w.cooldownEndFrames[sk.skillId] = w.frame + cooldownFrames;
 
   const previewHand = w.hero.activeHandToggle;
   const heroSpeeds = resolveHeroEffectiveSpeedsV44(w);

@@ -22,6 +22,8 @@ import {
   formatFramesToPlayerSecondsV47,
   formatSecondaryModeLabelV47,
   resolveActiveInheritedTSlotMetaV44,
+  resolveHeroSlotCostV48,
+  V4_STATIC_REGISTRY_BUNDLE,
   resolveCanonicalMasterySlotNameV47,
   SELECTION_MARKERS_V44,
   skillLevelGrowthMultiplierV4,
@@ -250,7 +252,11 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
   const liveCtx = resolveMasteryContextV44(inp.sl);
   const build = liveCtx?.compileInput.build;
   const repInh = build ? resolveActiveInheritedTSlotMetaV44(build) : undefined;
-  const hasSac = Boolean(inp.sl?.charBuild?.sacrifice) && inp.masteryId === '2A';
+  const hasSac = inp.masteryId === '2A' && Boolean(build?.activeSlotReplacements?.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A));
+  const liveWorld = ChronicleRuntime.v4Session?.getLiveWorld?.();
+  const world = build && liveWorld?.build.primaryMasteryId === inp.masteryId ? { ...liveWorld, build } : null;
+  const pools = world && evaluateSkillPoolsV4(world.build, world.hero.softSkills);
+  const mastery = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === inp.masteryId);
   const secCards = liveCtx ? evaluateSecondaryFourCardsV44({ compileInput: liveCtx.compileInput }) : null;
   const guide = skillGuide[inp.masteryId];
   const branch: 'none' | 'L' | 'R' = inp.activeBrProf?.branch ?? 'none';
@@ -273,6 +279,9 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
     const effRk = Math.min(limits.maxEffectiveSkillLevel, rawRk);
     const nextEffRk = Math.min(limits.maxEffectiveSkillLevel, effRk + 1);
     const replacedByInh = slot === 'T' && Boolean(repInh) && !hasSac;
+    const cost = world && pools && mastery ? resolveHeroSlotCostV48(world, mastery.slots[slot], pools) : null;
+    const manaCost = cost?.manaCost ?? (replacedByInh ? repInh?.manaCost : spec.manaCost);
+    const cooldown = cost?.cooldownFrames ?? (replacedByInh ? secCards?.inheritanceCard.replacedTCooldownFrames : spec.cooldownTicks);
     const growthState = classifySkillGrowthStateV44({
       masteryId: inp.masteryId, slot, branch, unlocked, hardPoints: baseRk, effectiveLevel: effRk, replacedTSlotActive: replacedByInh,
     });
@@ -291,15 +300,14 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
     if (slot === 'T' && unlocked && (replacedByInh || hasSac)) {
       if (hasSac) {
         takeoverBanner = `<div data-v44-t-takeover-banner="sacrifice" class="p-2 rounded bg-sky-950/65 border border-sky-400/75 text-xs text-sky-100">
-          <strong>当前战斗 [5] 槽已由［主动骸骨献祭］接管（原技能效果已停用）</strong> · 当前 ${effRk} 级 · 冷却 ${formatFramesToPlayerSecondsV47(150)}
+          <strong>当前战斗 [5] 槽已由［主动骸骨献祭］接管（原技能效果已停用）</strong> · 当前 ${effRk} 级
         </div>`;
       } else if (repInh && secCards) {
         const mod = computeReplacedTacticalSlotModifiersV44(baseRk);
         const repName = secCards.inheritanceCard.selected?.label ?? repInh.choiceId;
         const repLv = secCards.inheritanceCard.effectiveLevel;
-        const repCd = secCards.inheritanceCard.replacedTCooldownFrames ?? repInh.baseCooldownFrames;
         takeoverBanner = `<div data-v44-t-takeover-banner="${esc(repInh.choiceId)}" class="p-2 rounded bg-sky-950/65 border border-sky-400/75 text-xs text-sky-100">
-          <strong>当前战斗 [5] 槽已由［${esc(repName)}］接管（原技能效果已停用）</strong> · 替换技 ${repLv} 级 · 冷却 ${formatFramesToPlayerSecondsV47(repCd)} · 原槽已投入仍提供 +${Math.round((mod.tacticalHardMult - 1) * 100)}% 伤害 / -${Math.round(mod.tacticalCdr * 100)}% 冷却
+          <strong>当前战斗 [5] 槽已由［${esc(repName)}］接管（原技能效果已停用）</strong> · 替换技 ${repLv} 级 · 原槽已投入仍提供 +${Math.round((mod.tacticalHardMult - 1) * 100)}% 伤害 / -${Math.round(mod.tacticalCdr * 100)}% 冷却
         </div>`;
       }
     }
@@ -314,9 +322,9 @@ export function renderPrimarySkillCardsV44(inp: PrimaryCardRenderInputV44): void
       ? 'ruin-btn px-2.5 py-1 text-xs text-[#9C907E] opacity-75 disabled:opacity-25 disabled:cursor-not-allowed'
       : 'ruin-btn-ember px-2.5 py-1 text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed';
 
-    const costChip = aura?.cost ?? `法力 ${spec.manaCost}${spec.cooldownTicks ? ` · 冷却 ${formatFramesToPlayerSecondsV47(spec.cooldownTicks)}` : ''}`;
+    const costChip = aura?.cost ?? `法力 ${manaCost}${cooldown ? ` · 冷却 ${formatFramesToPlayerSecondsV47(cooldown)}` : ''}`;
     const purposeLine = aura?.purpose ?? buildCompactPurposeLineV47(inp.masteryId, slot, branch, effRk);
-    const effectLabel = aura && !aura.active ? '开启后预览' : '当前效果';
+    const effectLabel = slot === 'T' && (replacedByInh || hasSac) ? '原技能（已停用）' : aura && !aura.active ? '开启后预览' : '当前效果';
     const nextDeltaLine = buildCompactNextDeltaV47(inp.masteryId, slot, branch, unlocked, effRk, nextEffRk, growthState.summaryZh, preview.atPlus1);
     const disableReason = !unlocked
       ? `主专精再投 ${required - inp.priSum} 点开放`

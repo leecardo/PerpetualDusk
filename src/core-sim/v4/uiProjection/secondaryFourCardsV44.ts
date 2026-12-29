@@ -235,9 +235,9 @@ export function evaluateSecondaryFourCardsV44(params: {
   const repMeta = resolveActiveInheritedTSlotMetaV44(build);
   const passives = evaluateSecondaryResonanceAndTransmuteV4(build, params.commandPerm ?? 0, params.armorPerm ?? 360, params.permSpeeds);
   const passiveCdr = Math.min(0.28, Math.max(0, passives.transmutedCooldownRecovery + passives.resonanceCooldownRecoveryBonus));
-  const repCdFrames = repMeta && !sacConflict ? computeReplacedTacticalCooldownFramesV44(repMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T) : null;
+  const repCdFrames = repMeta && !sacConflict ? computeReplacedTacticalCooldownFramesV44(repMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T, repMeta.choiceId) : null;
   const tMeta = selInh?.replacesSlot === 'T' ? INHERITED_T_REPLACEMENT_METAS_V44[selInh.choiceId] : undefined;
-  const previewCdF = tMeta && !sacConflict ? computeReplacedTacticalCooldownFramesV44(tMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T) : null;
+  const previewCdF = tMeta && !sacConflict ? computeReplacedTacticalCooldownFramesV44(tMeta.baseCooldownFrames, passiveCdr, build.primaryPoints.T, tMeta.choiceId) : null;
 
   const deficit = evaluateJointKeystoneDeficitV44(priSum, secSum, sp.k);
   const kBadge = !unlocked ? ACTIVATION_BADGES_V44.locked : sp.k <= 0 ? ACTIVATION_BADGES_V44.selected_uninvested : !deficit.active ? ACTIVATION_BADGES_V44.condition_unmet : ACTIVATION_BADGES_V44.passive_active;

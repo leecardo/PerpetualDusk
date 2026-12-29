@@ -186,7 +186,7 @@ function evaluateSlotCycleInternalV48(ctx: ReturnType<typeof buildEvalContextV48
     return hitMit(false) * (1 - cChance) + hitMit(true) * cChance + quakeMit;
   };
 
-  const cdFrames = isInheritedT ? computeReplacedTacticalCooldownFramesV44(skill.baseCooldownFrames, ctx.passiveCdr, ctx.build.primaryPoints.T) : (skill.baseCooldownFrames > 0 ? Math.max(4, Math.round(skill.baseCooldownFrames * (1 - ctx.passiveCdr))) : 0);
+  const cdFrames = isInheritedT ? computeReplacedTacticalCooldownFramesV44(skill.baseCooldownFrames, ctx.passiveCdr, ctx.build.primaryPoints.T, resolved.replacementId) : (skill.baseCooldownFrames > 0 ? Math.max(4, Math.round(skill.baseCooldownFrames * (1 - ctx.passiveCdr))) : 0);
   const cycleOf = (activeHand: 'main' | 'off') => Math.max(resolveSlotHandFramesV48({ build: ctx.build, snap, skill, slot, kind, activeHand, totalFcr: ctx.totalFcr, totalIas: ctx.totalIas, totalDeploy: ctx.totalDeploy, dualClawOrDagger: ctx.dualClawOrDagger }), cdFrames, 1);
   const alternatesHands = isAlternatingDualWieldSlotV48(ctx.mId, slot, kind, hasDualW, isInheritedT);
   const fMain = cycleOf('main');

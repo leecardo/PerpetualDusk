@@ -816,8 +816,8 @@ function ensureStandaloneInventoryDeps(): void {
   });
 }
 
-export function renderInventoryView() {
-  if (renderV41MainInventoryWorkspace()) return;
+export function renderInventoryView(passive = false) {
+  if (renderV41MainInventoryWorkspace(undefined, passive)) return;
   ensureStandaloneInventoryDeps();
   InventoryWorkspace.renderFullInventoryWorkspace();
 }
@@ -1545,7 +1545,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
   if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
   renderRoguelikeMap();
   renderBattleDynamic();
-  renderCombatLogs();
+  if (!passive || tabChanged || activeTab === 'battle') renderCombatLogs();
 
   const runTabView = (viewDomIds: readonly string[], allowedTabs: readonly string[], fn: () => void) => {
     if (passive && !tabChanged && !allowedTabs.includes(activeTab)) return;
@@ -1560,7 +1560,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
     fn();
   };
 
-  runTabView(['view-inventory'], ['inventory'], () => renderInventoryView());
+  runTabView(['view-inventory'], ['inventory'], () => renderInventoryView(passive && !tabChanged));
   runTabView(['view-workshop'], ['workshop', 'gambit'], () => renderWorkshopView());
   runTabView(['view-character', 'view-workshop', 'view-gambit'], ['character', 'workshop', 'gambit'], () => renderGambitAndAtlasView());
   runTabView(['view-grail'], ['grail'], () => renderGrailView());
@@ -1572,7 +1572,10 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
     runTabView(['view-character'], ['character'], () => SanctuaryBuildAndCodex.renderCharacterSheetView());
     runTabView(['view-codex'], ['codex'], () => SanctuaryBuildAndCodex.renderCodexView());
   }
-  renderV4BuildTelemetryDom();
+  if (!passive || tabChanged || activeTab === 'character' || activeTab === 'codex' ||
+      document.getElementById('v41CampfireAndArchivePanel')?.classList.contains('hidden') === false) {
+    renderV4BuildTelemetryDom();
+  }
   _lastSyncedActiveTabV43 = activeTab;
 }
 

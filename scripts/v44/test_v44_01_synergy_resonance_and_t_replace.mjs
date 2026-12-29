@@ -324,6 +324,8 @@ function verifyReplacedTSlotDualSourceAndConflict(api) {
     assert.equal(rT0.world.cooldownEndFrames[hostTId] - 1, repBaseCd);
     assert.equal(rT5.world.cooldownEndFrames[hostTId] - 1, Math.max(40, roundFn(repBaseCd * 0.92)));
     assert.equal(rT10.world.cooldownEndFrames[hostTId] - 1, Math.max(40, roundFn(repBaseCd * 0.85)));
+    const preview = api.evaluateSecondaryFourCardsV44({ compileInput: { build: mkBuild(10) } });
+    assert.equal(preview.inheritanceCard.replacedTCooldownFrames, rT10.world.cooldownEndFrames[hostTId] - 1, inhId);
     assert.equal(rT15.world.cooldownEndFrames[hostTId] - 1, Math.max(40, roundFn(repBaseCd * 0.80)));
     assert.equal(api.computeReplacedTacticalCooldownFramesV44(45, 0.28, 20), 40);
 

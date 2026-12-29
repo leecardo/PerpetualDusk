@@ -329,6 +329,15 @@ function mountFullAppMiniDom() {
   return ctx.document;
 }
 
+function assertInheritedSkillCost(doc, mod) {
+  const build = globalThis.PerpetualDuskV41.session.getSession().build;
+  const rep = mod.CoreSim.resolveActiveInheritedTSlotMetaV44(build);
+  const world = { ...globalThis.ChronicleRuntime.v4Session.getLiveWorld(), build };
+  const cd = mod.CoreSim.resolveReplacedTSlotCooldownFramesV44(world, rep.baseCooldownFrames, rep.choiceId);
+  const cost = `法力 ${rep.manaCost} · 冷却 ${mod.CoreSim.formatFramesToPlayerSecondsV47(cd)}`;
+  assert.ok(doc.querySelector('[data-v44-pri-slot-card="T"]').textContent.includes(cost), `替换后应显示 ${cost}`);
+}
+
 async function verifyLiveMiniDomMasteryAndDiagnosticsFlow() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v44-02-'));
   const stub = path.join(tmpDir, 'stub.mjs');
@@ -407,6 +416,7 @@ async function verifyLiveMiniDomMasteryAndDiagnosticsFlow() {
     await new Promise((r) => setTimeout(r, 25));
     const takeoverBanner = doc.querySelector('[data-v44-t-takeover-banner="5b_inh_shield_art"]');
     assert.ok(takeoverBanner && takeoverBanner.textContent.includes('已由［') && takeoverBanner.textContent.includes('接管（原技能效果已停用）'));
+    assertInheritedSkillCost(doc, mod);
     assert.ok(doc.getElementById('charActiveMasteryBuildCard').textContent.includes('接管（原技能效果已停用'));
     assert.equal(doc.getElementById('charSixGroupSourceTree').children.length, 6, 'Battle Details must render 6 source tree groups');
 
