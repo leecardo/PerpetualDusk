@@ -155,7 +155,8 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
-    const firstAlive = world.enemies.find((e) => e.life > 0);
+    const firstAlive = (draft.targetId ? world.enemies.find((e) => e.id === draft.targetId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
     if (!firstAlive) return draft;
     const preferredTarget = resolve6APreferredTargetV44(world, firstAlive);
     const isMineR = pools.activeBranch === 'R';

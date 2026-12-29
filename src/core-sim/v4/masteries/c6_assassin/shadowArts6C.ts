@@ -140,7 +140,10 @@ function resolve6CPhantomAssaultHitV46(
   target.life = Math.max(0, target.life - (dPhys + dPois));
   const isSubGrad6C = !(world.hero.v46Stats?.bleedActionAmpImmuneOnFade && world.hero.v46Stats?.crimsonArteryAutoPoisonOnBleed);
   if (!world.hero.dualWieldWeapons || (world.hero.v41DefenseWired && isSubGrad6C)) {
-    const nbs = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5).slice(0, 2);
+    const nbs = world.enemies
+      .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5)
+      .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+      .slice(0, 2);
     for (const nb of nbs) {
       const nbP = resolveSubEntityDamageAgainstEnemyV4(world, nb, halfCat * 0.85, 'phys', world.hero.sourcePenetration, true);
       const nbV = resolveSubEntityDamageAgainstEnemyV4(world, nb, halfCat * 0.85, 'poison', world.hero.sourcePenetration, true);
@@ -193,7 +196,7 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
     const alive = world.enemies.filter((e) => e.life > 0);
-    const target = alive[0];
+    const target = (draft.targetId ? alive.find((e) => e.id === draft.targetId) : undefined) ?? alive[0];
     if (!target) return draft;
 
     if (slot === 'U') {
@@ -313,7 +316,10 @@ export const SHADOW_ARTS_6C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     target.deathMarkEndFrame = world.frame + 125;
     const isSubGrad6C = !(world.hero.v46Stats?.bleedActionAmpImmuneOnFade && world.hero.v46Stats?.crimsonArteryAutoPoisonOnBleed);
     if (!world.hero.dualWieldWeapons || (world.hero.v41DefenseWired && isSubGrad6C)) {
-      const nbs = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5).slice(0, 2);
+      const nbs = world.enemies
+        .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.5)
+        .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+        .slice(0, 2);
       for (const nb of nbs) {
         const nbDmg = resolveSubEntityDamageAgainstEnemyV4(world, nb, (28 + 2.6 * world.build.level + 3.0 * slvlP + 0.55 * wPhys) * synP, 'poison', world.hero.sourcePenetration, true);
         nb.life = Math.max(0, nb.life - nbDmg);

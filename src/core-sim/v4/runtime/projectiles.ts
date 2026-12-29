@@ -312,14 +312,28 @@ export function stepProjectilesOneFrameV4(params: {
     p.pos.y += p.vel.vy;
     p.travelDist += Math.hypot(p.vel.vx, p.vel.vy);
 
+    const prevX = p.pos.x - p.vel.vx;
+    const prevY = p.pos.y - p.vel.vy;
+    const { vx, vy } = p.vel;
+    const lenSq = vx * vx + vy * vy || 1;
+    const sweptHits: Array<{ readonly enemy: (typeof params.enemies)[number]; readonly along: number; readonly distPrev: number }> = [];
     for (const enemy of params.enemies) {
-      if (p.expired || tracker.rootCollisions >= MAX_ROOT_COLLISIONS_V4) break;
       if (p.visitedEnemyIds.includes(enemy.id)) continue;
       const hitRadius = enemy.radius ?? 1.5;
       const dx = p.pos.x - enemy.x, dy = p.pos.y - enemy.y;
-      const { vx, vy } = p.vel;
-      const t = Math.max(0, Math.min(1, (dx * vx + dy * vy) / (vx * vx + vy * vy || 1)));
+      const t = Math.max(0, Math.min(1, (dx * vx + dy * vy) / lenSq));
       if (Math.hypot(dx - vx * t, dy - vy * t) > hitRadius) continue;
+      sweptHits.push({ enemy, along: 1 - t, distPrev: Math.hypot(enemy.x - prevX, enemy.y - prevY) });
+    }
+    sweptHits.sort((a, b) =>
+      Math.abs(a.along - b.along) > 1e-6 ? a.along - b.along
+        : Math.abs(a.distPrev - b.distPrev) > 1e-6 ? a.distPrev - b.distPrev
+        : (a.enemy.id < b.enemy.id ? -1 : a.enemy.id > b.enemy.id ? 1 : 0),
+    );
+
+    for (const { enemy } of sweptHits) {
+      if (p.expired || tracker.rootCollisions >= MAX_ROOT_COLLISIONS_V4) break;
+      if (p.visitedEnemyIds.includes(enemy.id)) continue;
 
       p.visitedEnemyIds.push(enemy.id);
       let mult = p.damageMultiplier;
@@ -339,6 +353,8 @@ export function stepProjectilesOneFrameV4(params: {
       }
 
       tracker.rootCollisions += 1;
+      const prevVx = p.vel.vx;
+      const prevVy = p.vel.vy;
       const { refractBonus, extraRefractBonus } = handleDerivationOnCollision(p, params.enemies, spawned);
       hits.push({
         projUid: p.projUid,
@@ -364,6 +380,7 @@ export function stepProjectilesOneFrameV4(params: {
         effectiveness: p.effectiveness,
         segmentWeight: p.segmentWeight,
       });
+      if (p.vel.vx !== prevVx || p.vel.vy !== prevVy) break;
     }
 
     if (!p.expired && !p.isReturning && p.travelDist >= p.maxRange) {

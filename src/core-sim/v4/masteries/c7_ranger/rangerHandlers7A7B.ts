@@ -38,7 +38,9 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
-    const target = world.enemies.find((e) => e.life > 0);
+    const prefId = world.hero.retargeted6ATargetId;
+    const target = (prefId ? world.enemies.find((e) => e.id === prefId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
     const markActive = Boolean(target?.markedPrey) && (target?.preyMarkEndFrame === undefined || target.preyMarkEndFrame > world.frame);
     if (target && !markActive && isReady('T')) {
       return { forcedSlot: 'T', reason: '7a_apply_prey_mark_T' };
@@ -56,7 +58,8 @@ export const SKY_PIERCER_7A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
-    const target = world.enemies.find((e) => e.life > 0);
+    const target = (draft.targetId ? world.enemies.find((e) => e.id === draft.targetId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
     const uBoost = 1 + pools.effectiveSlotLevels.U * 0.028;
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;

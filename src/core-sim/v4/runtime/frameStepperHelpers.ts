@@ -241,8 +241,13 @@ function stepCompanionAttacksPhase8V44(world: SimBattleWorldV4, effects?: Indepe
     world.keystoneConfig !== null;
   for (const unit of world.companions) {
     if (effects && unit.category === 'Mercenary') continue;
-    if (unit.state !== 'ACTIVE' || world.frame < unit.nextActionFrame) continue;
-    const tgt = world.enemies.find((e) => e.life > 0);
+    if (unit.state !== 'ACTIVE' || unit.life <= 0 || world.frame < unit.nextActionFrame) continue;
+    const prefId = pickPreferredTargetEnemyIdV44(world);
+    const tgt = (unit.category === 'Beast'
+      ? world.enemies.find((e) => e.life > 0 && e.markedPrey && (e.preyMarkEndFrame === undefined || e.preyMarkEndFrame > world.frame))
+      : undefined)
+      ?? (prefId ? world.enemies.find((e) => e.id === prefId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
     if (!tgt) continue;
     const frenzyIas = (unit.frenzyIasEndFrame ?? 0) > world.frame ? (unit.frenzyIasPct ?? 0) : 0;
     const effUnitInterval = frenzyIas > 0

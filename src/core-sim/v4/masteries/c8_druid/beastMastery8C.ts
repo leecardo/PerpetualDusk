@@ -50,7 +50,9 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         return { forcedSlot: 'T', reason: '8c_boss_pack_frenzy_T' };
       }
     }
-    const target = world.enemies.find((e) => e.life > 0);
+    const prefId = world.hero.retargeted6ATargetId;
+    const target = (prefId ? world.enemies.find((e) => e.id === prefId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
     if (target && !target.markedPrey && isReady('P')) {
       return { forcedSlot: 'P', reason: '8c_hunter_mark_P' };
     }
@@ -67,7 +69,8 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
     if (world.hero.summonCap >= 2) ensure8CPackRosterV43(world, pools);
-    const target = world.enemies.find((e) => e.life > 0);
+    const target = (draft.targetId ? world.enemies.find((e) => e.id === draft.targetId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
 
     if (slot === 'T') {
       const tier = pools.tacticalMilestoneTier;
@@ -123,7 +126,7 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
 
     if (slot === 'Q' && target) {
-      const activeBeasts = world.companions.filter((u) => u.category === 'Beast' && u.state === 'ACTIVE');
+      const activeBeasts = world.companions.filter((u) => u.category === 'Beast' && u.state === 'ACTIVE' && u.life > 0);
       const distinctSpecies = new Set(activeBeasts.map((b) => b.role)).size;
       const symbiosisMult = (pools.activeBranch === 'R' && distinctSpecies >= 3) ? 1.35 : 1.0;
       const packPeakMod = pools.activeBranch === 'L' ? computeHighLevelPeakFactorV48(world.build.level, 0.12) : 1;
@@ -147,7 +150,11 @@ export const BEAST_MASTERY_8C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       applySecondaryDamageV4(world, target, stampedeSum, 'phys', world.hero.sourcePenetration);
       if (getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves) {
-        for (const nb of world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 4.8).slice(0, 2)) {
+        const splashNbs = world.enemies
+          .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 4.8)
+          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+          .slice(0, 2);
+        for (const nb of splashNbs) {
           applySecondaryDamageV4(world, nb, stampedeSum * 0.58, 'phys', world.hero.sourcePenetration);
         }
       }
