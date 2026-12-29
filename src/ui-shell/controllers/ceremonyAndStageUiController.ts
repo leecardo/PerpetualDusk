@@ -28,6 +28,15 @@ import {
   isSlotClassExpertiseMode, getSlotEffectiveTitle, getSlotEffectiveKeystoneInfo
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
+
+function escCeremonyHtml(v: unknown): string {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 import {
   ensureSlotWaypointFields, ensureSlotDifficultyFields, getActiveDifficultySpec,
   ensureSlotQuestRewards, getHeroAggregatedStats, getMercAggregatedStats,
@@ -485,7 +494,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         : `${sl.realm === 'hardcore' ? '[HC] ' : ''}${sl.heroName} · ${getSlotEffectiveTitle(sl)}`;
     }
 
-    const escSlotHtml = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const escSlotHtml = escCeremonyHtml;
     const pillsBox = document.getElementById('slotSwitcherPills');
     if (pillsBox) {
       patchInteractiveHtmlV43(pillsBox, !this.hasActiveCharacter()
@@ -869,7 +878,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         ? Object.values(v41SessArch.equippedBySlot).filter(Boolean).length +
           Object.values(v41SessArch.mercEquippedBySlot).filter(Boolean).length +
           v41SessArch.inventory.length +
-          v41SessArch.stash.length
+          (v41SessArch.stash?.length ?? 0)
         : Object.keys(this.itemsLedger).length;
       line.textContent = `保存位置：${adapterLabel} · 当前域与先驱共 ${activeTotalItems} 件装备。清除浏览器数据前请先导出存档。`;
     }
@@ -885,25 +894,30 @@ export function attachStageAndChronicleUiExtensions(): void {
           ? Object.values(v41SessArch.equippedBySlot).filter(Boolean).length
           : Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope.startsWith(`char:${s.slotId}:equipped:`)).length;
         const sharedCnt = sameDomainAsActive && v41SessArch
-          ? v41SessArch.stash.length
+          ? (v41SessArch.stash?.length ?? 0)
           : Object.values<import('../../core-sim/types').ItemEntity>(this.itemsLedger).filter(x => x.ownerScope === `shared:${rKey}:stash`).length;
+        const safeSid = escCeremonyHtml(s.slotId);
+        const safeName = escCeremonyHtml(s.heroName);
+        const safeTitle = escCeremonyHtml(getSlotEffectiveTitle(s));
+        const safeRKey = escCeremonyHtml(rKey);
+        const safeGolem = s.ironGolem ? escCeremonyHtml(s.ironGolem.sourceName) : '';
         return `
           <div class="p-2.5 rounded-lg bg-stone-900 border ${isCur ? 'border-amber-400' : 'border-stone-800'} flex flex-wrap items-center justify-between gap-2">
             <div>
               <span class="font-bold ${s.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">[${s.realm === 'hardcore' ? '专家模式' : '普通模式'}]</span>
-              <span class="font-bold text-amber-100 ml-1">#${idx + 1} ${s.heroName}</span>
-              <span class="text-stone-400 ml-1">Lv.${s.level} · 【${getSlotEffectiveTitle(s)}】(${isSlotClassExpertiseMode(s) ? `${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} · 单职宗师` : `${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} / ${MASTERY_DEFS[s.secondaryMastery].name}`})</span>
+              <span class="font-bold text-amber-100 ml-1">#${idx + 1} ${safeName}</span>
+              <span class="text-stone-400 ml-1">Lv.${s.level} · 【${safeTitle}】(${isSlotClassExpertiseMode(s) ? `${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} · 单职宗师` : `${MASTERY_DEFS[s.primaryMastery].name}${MASTERY_DEFS[s.primaryMastery].genderSign} / ${MASTERY_DEFS[s.secondaryMastery].name}`})</span>
               ${s.isFallenHardcore ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-950 text-red-300 text-[10px] font-bold">已陨落封存</span>' : ''}
-              <div class="text-[11px] text-stone-400 mono-num mt-0.5">穿戴: ${eqCnt} 件 · 所属分区公共大箱子(${rKey}): ${sharedCnt} 件${s.ironGolem ? ` · 持久化钢铁石魔: ${s.ironGolem.sourceName}` : ''}</div>
+              <div class="text-[11px] text-stone-400 mono-num mt-0.5">穿戴: ${eqCnt} 件 · 所属分区公共大箱子(${safeRKey}): ${sharedCnt} 件${s.ironGolem ? ` · 持久化钢铁石魔: ${safeGolem}` : ''}</div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               ${this.slots.length > 1 ? `
-                <button type="button" data-modal-move="${s.slotId}" data-move-dir="up" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-300 disabled:opacity-25" title="上移">▲</button>
-                <button type="button" data-modal-move="${s.slotId}" data-move-dir="down" ${idx === this.slots.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-300 disabled:opacity-25" title="下移">▼</button>
+                <button type="button" data-modal-move="${safeSid}" data-move-dir="up" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-300 disabled:opacity-25" title="上移">▲</button>
+                <button type="button" data-modal-move="${safeSid}" data-move-dir="down" ${idx === this.slots.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-[11px] text-stone-300 disabled:opacity-25" title="下移">▼</button>
               ` : ''}
-              <button type="button" data-modal-rename="${s.slotId}" class="px-2 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-xs text-amber-200" title="重命名此角色">✎ 改名</button>
-              <button type="button" data-modal-switch="${s.slotId}" class="modal-slot-switch px-2.5 py-1 rounded text-xs font-semibold ${isCur ? 'bg-amber-800 text-amber-100' : 'bg-stone-800 hover:bg-stone-700 text-stone-200'}">${isCur ? '当前激活' : '切换'}</button>
-              <button type="button" data-modal-delete="${s.slotId}" class="modal-slot-delete px-2 py-1 rounded text-xs font-semibold border ${this.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white' : 'bg-stone-950 hover:bg-red-950/60 border-stone-700 text-red-300'}">${this.armedDeleteSlotId === s.slotId ? '确认永删?' : '删除'}</button>
+              <button type="button" data-modal-rename="${safeSid}" class="px-2 py-1 rounded bg-stone-950 hover:bg-stone-800 border border-stone-700 text-xs text-amber-200" title="重命名此角色">✎ 改名</button>
+              <button type="button" data-modal-switch="${safeSid}" class="modal-slot-switch px-2.5 py-1 rounded text-xs font-semibold ${isCur ? 'bg-amber-800 text-amber-100' : 'bg-stone-800 hover:bg-stone-700 text-stone-200'}">${isCur ? '当前激活' : '切换'}</button>
+              <button type="button" data-modal-delete="${safeSid}" class="modal-slot-delete px-2 py-1 rounded text-xs font-semibold border ${this.armedDeleteSlotId === s.slotId ? 'bg-red-800 border-red-400 text-white' : 'bg-stone-950 hover:bg-red-950/60 border-stone-700 text-red-300'}">${this.armedDeleteSlotId === s.slotId ? '确认永删?' : '删除'}</button>
             </div>
           </div>
         `;
@@ -914,7 +928,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (fBox) {
       fBox.innerHTML = fallen.length === 0
         ? '<div class="text-stone-500">暂无陨落的专家级英雄（切换到 [HC] 槽位后点击【测试致死结算】可验证英灵殿封存与保险匣遗物继承）</div>'
-        : fallen.map(f => `<div class="p-2 rounded bg-red-950/40 border border-red-800/60 text-red-200">✝ ${f.epitaph}</div>`).join('');
+        : fallen.map(f => `<div class="p-2 rounded bg-red-950/40 border border-red-800/60 text-red-200">✝ ${escCeremonyHtml(f.epitaph)}</div>`).join('');
     }
   },
 
@@ -1527,8 +1541,8 @@ export function attachStageAndChronicleUiExtensions(): void {
             : `<span class="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-500/70 text-amber-200">${sl.realm === 'hardcore' ? '越级·触发HC自动回城保护' : '越级·含跑尸耗时惩罚'} (${ev.survivalScore})</span>`);
       return `
         <div class="flex items-center gap-1.5">
-          <span class="font-bold ${sl.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">#${idx + 1} [${sl.realm === 'hardcore' ? 'HC' : 'SC'}] ${sl.heroName}</span>
-          <span class="text-[#dfc382]">${getSlotEffectiveTitle(sl)}</span>
+          <span class="font-bold ${sl.realm === 'hardcore' ? 'text-red-300' : 'text-emerald-300'}">#${idx + 1} [${sl.realm === 'hardcore' ? 'HC' : 'SC'}] ${escCeremonyHtml(sl.heroName)}</span>
+          <span class="text-[#dfc382]">${escCeremonyHtml(getSlotEffectiveTitle(sl))}</span>
           ${safeBadge}
         </div>
         <div class="text-[11px] text-stone-400 mono-num">测算 ${ev.estDps.toLocaleString()} DPS · ${ev.effTtk}s/波${ev.horkMult > 1 ? ` · <span class="text-amber-300">苦修挖尸双抽 ×${ev.horkMult}</span>` : ''}</div>

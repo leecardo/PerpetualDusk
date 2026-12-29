@@ -1277,12 +1277,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               >
                 <button
                   type="button"
-                  data-camp-preview-slot="${s.slotId}"
+                  data-camp-preview-slot="${String(s.slotId || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"
                   data-camp-slot-idx="${idx}"
                   class="min-w-0 flex-1 text-left cursor-pointer"
                 >
                   <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-xs truncate">${isSelected ? '◆ ' : isFallen ? '† ' : ''}${s.heroName}</span>
+                    <span class="font-bold text-xs truncate">${isSelected ? '◆ ' : isFallen ? '† ' : ''}${String(s.heroName || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</span>
                     <span class="text-[11px] mono-num text-[#C6A46A]">Lv.${s.level || 1}</span>
                     <span class="px-1.5 py-0.2 text-[10px] border ${
                       s.realm === 'hardcore' ? 'border-[#6e2c28] text-[#e0948e]' : 'border-[#24282A] text-[#D8CEB6]/75'

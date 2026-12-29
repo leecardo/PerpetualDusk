@@ -90,6 +90,12 @@ export default defineConfig((): import('vite').UserConfig => {
                 'core-sim-engine': ['./src/core-sim/index.ts'],
                 'render-stage': ['./src/render-stage/index.ts'],
                 'storage-adapter': ['./src/storage-adapter/index.ts'],
+                'ui-codex-reference': [
+                  './src/ui-shell/controllers/v43CodexCombatAndMasteryWiki.ts',
+                  './src/ui-shell/controllers/masteryNumbers.ts',
+                  './src/ui-shell/controllers/skillGuide.ts',
+                  './src/ui-shell/controllers/skillPointBreakdownV43.ts',
+                ],
               },
             },
           },
