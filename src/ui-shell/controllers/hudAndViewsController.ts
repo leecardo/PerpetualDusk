@@ -9,6 +9,10 @@ import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41MainGrailSanctuary } from './v41MainGrailController';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActiveInheritedTSlotMetaV44,
   resolveNativeSlotManaCostV44, V4_POINT_BUDGET, V4_STATIC_REGISTRY_BUNDLE } from '../../core-sim';
+import type { SimBattleWorldV4 } from '../../core-sim/v4/runtime/battleWorld';
+import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44, resolveCarrierAttackIasPctV43 } from '../../core-sim/v4/runtime/actionTimingRouterV43';
+import { canDetonateMineV48, requiredKickOrbs6BV48, resolveAssassinConstructCapLimitV43 } from '../../core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B';
+import { evaluate6CFadeStateV46 } from '../../core-sim/v4/masteries/triMasteryStatusHelpersV46';
 import { HOTBAR_TO_V4_SLOT } from '../../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { renderBattleTelemetryAndDefeatUiV44, renderTacticsDecisionTelemetryPanelV44 } from './v44BattleTelemetryAndDefeatUi';
 import {
@@ -98,6 +102,37 @@ export function qualityCssClass(item) {
   return 'q-' + item.quality;
 }
 
+function assassinTimingV48(w: SimBattleWorldV4): string {
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === w.build.primaryMasteryId);
+  if (!pm || !['6A', '6B', '6C'].includes(pm.masteryId)) return '';
+  const deploy = pm.masteryId === '6A';
+  const sk = deploy ? pm.slots.P : pm.slots.Q;
+  const speeds = resolveHeroEffectiveSpeedsV44(w);
+  const kind = sk.components[0].baseKind;
+  const frames = resolveActionFramesByDomainV43(sk, speeds, kind);
+  const bonus = deploy ? `部署速度 ${speeds.deploySpeedPct}` : `攻速 ${resolveCarrierAttackIasPctV43(speeds, kind)}`;
+  return `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200">${esc(sk.label)} ${frames}帧 (${bonus}%)</span>`;
+}
+
+function assassinStatusV48(w: SimBattleWorldV4, pools: ReturnType<typeof evaluateSkillPoolsV4>): string {
+  const { hero, frame, build } = w;
+  if (build.primaryMasteryId === '6A') {
+    const mine = pools.activeBranch === 'R';
+    const cap = resolveAssassinConstructCapLimitV43(w, mine);
+    const count = w.persistentObjects.filter(o => mine ? canDetonateMineV48(w, o) : o.kind === 'sentry' && !o.terminationReason && o.endFrame > frame).length;
+    return mine ? `地雷 ${count}/${cap} · ${count ? '可引爆' : '先布雷再引爆'}` : `哨卫 ${count}/${cap} · 超载伤害 +${12 * count}%`;
+  }
+  if (build.primaryMasteryId === '6B') {
+    const missing = requiredKickOrbs6BV48(pools.activeBranch) - hero.secondaryResource;
+    const poise = (hero.poise6BDodgeEndFrame ?? 0) - frame;
+    return `聚气珠 ${hero.secondaryResource}/6 · 踢击${missing > 0 ? `还差 ${missing} 珠` : '珠数已满足'}${poise > 0 ? ` · 凝神 ${(poise / 25).toFixed(1)} 秒` : ''}`;
+  }
+  if (build.primaryMasteryId !== '6C') return '';
+  const clones = hero.shadowClonesV46;
+  const fade = evaluate6CFadeStateV46(w, pools, 0).active;
+  return `分身 ${clones && clones.endFrame > frame ? clones.count : 0} · 影散${fade ? '生效' : '未生效'}`;
+}
+
 export function renderHud() {
   const v41Hud = getActiveV41LiveSession();
   const curBagLen = v41Hud ? v41Hud.getSession().inventory.length : Game.bag.length;
@@ -163,16 +198,15 @@ export function renderHud() {
   const mKeyHud = getActiveMasteryKey();
   const kitHud = getActiveMasteryKit();
   const mDefHud = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mKeyHud]) ? MASTERY_DEFS[mKeyHud] : { short: '法师', name: '元素法师' };
-  const mainActF = calcMasteryActionFrames('chain_light', st);
-  const primaryBpPill = mKeyHud === 'storm_sorcery'
+  const live = mKeyHud === 'shadow_assassin' && v41Hud ? ChronicleRuntime?.v4Session?.getLiveWorld?.() : null;
+  const assassinTiming = live && live.build.primaryMasteryId === v41Hud?.getSession().build.primaryMasteryId ? assassinTimingV48(live) : '';
+  const primaryBpPill = assassinTiming || (mKeyHud === 'storm_sorcery'
     ? (kitHud.doctrine === 'B'
       ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="凛冬陨火标准冰火FCR档位：9/20/37/63/105/200">冰火施法 ${castBp.curF}帧 (${st.faster_cast_rate}%${castBp.nextVal ? ` · 差${castBp.diff}%升档` : ' · 200满档'})</span>`
       : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="雷暴闪电系独立FCR档位：7/15/23/35/52/78/117/194">闪电 ${lightBp.curF}帧 (${st.faster_cast_rate}%${lightBp.nextVal ? ` · 下档${lightBp.nextVal}%` : ' · 满档'})</span>`)
-    : (kitHud.isTrapRanged
-      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="古修会正统：机关哨卫与爆震投掷帧率以 IAS 攻速为主轴（兼受 FCR 协同）">机关布设 ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
-      : (kitHud.isMartial
-        ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${mainActF}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
-        : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${mainActF}帧 (FCR ${st.faster_cast_rate || 0}%)</span>`));
+    : (kitHud.isMartial
+        ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${calcMasteryActionFrames('chain_light', st)}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
+        : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${calcMasteryActionFrames('chain_light', st)}帧 (FCR ${st.faster_cast_rate || 0}%)</span>`));
   const bpEl = document.getElementById('hudBreakpoints');
   if (bpEl) {
     patchInteractiveHtmlV43(bpEl, `
@@ -263,6 +297,9 @@ export function renderBattleDynamic() {
   const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / Math.max(1, c.hero.maxMana)) * 100)));
   const mHpPctCompact = c.merc.hp <= 0 ? 0 : Math.max(0, Math.min(100, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100)));
   // 保留技能按钮节点，避免战斗刷新打断点击。
+  const v41BuildNow = v41Bat?.getSession().build;
+  const poolsTac = v41BuildNow ? evaluateSkillPoolsV4(v41BuildNow) : null;
+  const world = ChronicleRuntime?.v4Session?.getLiveWorld?.();
   const tacStrip = document.getElementById('tacticalActiveSkillStrip');
   if (tacStrip) {
     const kitNow = getActiveMasteryKit();
@@ -276,9 +313,6 @@ export function renderBattleDynamic() {
       ['chain_light', '7'],
       ['light_bolt', '8']
     ];
-    const v41BuildNow = v41Bat?.getSession().build;
-    const poolsTac = v41BuildNow ? evaluateSkillPoolsV4(v41BuildNow) : null;
-    const world = ChronicleRuntime?.v4Session?.getLiveWorld?.();
     const liveFrameNow = world?.frame ?? c.tick ?? 0;
     const mastery = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === v41BuildNow?.primaryMasteryId);
     const has2ASac = Boolean(v41BuildNow?.activeSlotReplacements?.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A));
@@ -622,13 +656,8 @@ export function renderBattleDynamic() {
           : `神圣祝锤在场: ${cr ? (cr.orbitingHammers || 0) : 0}柄`;
         stateHtml = `✝ 圣辉护盾: ${(c.holyShieldBuffTicks || 0) > 0 ? `${(c.holyShieldBuffTicks / 25).toFixed(1)}s` : '待开启'} · ${hamInfo} · 阵地圣印: ${(c.consecrationTicks || 0) > 0 ? `${(c.consecrationTicks / 25).toFixed(1)}s` : '待铺设'}`;
       } else if (mk === 'shadow_assassin') {
-        if (docNow === 'B') {
-          const orbs = Math.min(6, Math.max(0, cr ? (cr.martialCharges || 0) : 0));
-          stateHtml = `🗡 凤凰聚气球: ${'●'.repeat(orbs)}${'○'.repeat(Math.max(0, 6 - orbs))} (${orbs}/6${orbs >= 3 ? '·★凤凰踢击可释放' : '·[6]聚势爪击攒球中'}) · 凝神步法: ${(c.shadowFadeTicks || 0) > 0 ? `${(c.shadowFadeTicks / 25).toFixed(1)}s` : '待开启'} · 回环留球: ${(c.qiCycleTicks || 0) > 0 ? '激活' : '待机'}`;
-        } else {
-          const sents = cr ? (cr.activeSentries || 0) : 0;
-          const ovChg = cr ? (cr.trapOverloadCharges || 0) : 0;
-          stateHtml = `⚙ 机关哨卫: ${sents}/5座 · 超载齐爆充能: ${'●'.repeat(ovChg)}${'○'.repeat(Math.max(0, 3 - ovChg))} (${ovChg}/3${ovChg >= 3 ? '·★超载齐爆就绪' : ''})`;
+        if (world && poolsTac && world.build.primaryMasteryId === v41BuildNow?.primaryMasteryId) {
+          stateHtml = esc(assassinStatusV48(world, poolsTac));
         }
       } else if (mk === 'valkyrie_ranger') {
         const marked = c.enemies[0] && (c.enemies[0].huntersMarkTicks || 0) > 0;

@@ -279,6 +279,14 @@ function verifyPlayerCopyParityAndInvalidReasons(m) {
   }
   assert.match(m.buildSlotPointPreviewV43(ctx, 'Q', 1, 0).atCur, /85%/);
   assert.doesNotMatch(m.buildSlotPointPreviewV43({ ...ctx, branch: 'R' }, 'Q', 1, 0).atCur, /引爆/);
+  const mine = { ...m.createWikiBaselineContextV43('6A'), branch: 'R' };
+  const blast = m.buildSlotPointPreviewV43(mine, 'Q', 1, 1);
+  assert.doesNotMatch(blast.atCur, /直伤/);
+  assert.match(blast.atCur, /88.4%/);
+  assert.match(blast.atPlus1, /91.8%/);
+  const kick = { ...m.createWikiBaselineContextV43('6B'), branch: 'L', awakened: true };
+  assert.match(m.buildSlotPointPreviewV43(kick, 'T', 1, 0).atCur, /3 秒/);
+  assert.match(m.buildSlotPointPreviewV43(kick, 'Q', 1, 0).atCur, /2 珠.*28%/);
   for (const entry of m.V48_REPRESENTATIVE_CATALOG_MANIFEST) {
     const card = m.describeGrantedTriggerForPlayerV48(entry.grantedTrigger);
     assertZeroRawTokens(card.summaryLineZh, `${entry.id} summary`);

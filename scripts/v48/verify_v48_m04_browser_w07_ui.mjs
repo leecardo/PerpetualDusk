@@ -142,6 +142,38 @@ async function evalCombatGrailCodexInTab(tab) {
     })()`);
 }
 
+async function checkAssassinHud(tab, width) {
+  for (const id of ['6A', '6B', '6C']) {
+    await createHero(tab, `刺客_${id}_${width}`, id);
+    const states = await tab.evalJs(`(() => {
+      document.querySelector('[data-tab="battle"]').click();
+      const w = window.ChronicleRuntime.v4Session.getLiveWorld();
+      const s = window.PerpetualDuskV41.session.getSession();
+      const original = s.build, oldWorld = w.build, hero = w.hero;
+      try {
+        w.hero = { ...hero, secondaryResource: 2, poise6BDodgeEndFrame: w.frame + 75, constructCap: 8, deploySpeedPct: 0, globalIasPct: 200,
+          shadowClonesV46: { count: 2, endFrame: w.frame + 10, instanceIds: ['left','right'] } };
+        return ['L','R'].map(branchChoice => {
+          w.build = s.build = { ...original, branchChoice, level: 65, primaryPoints: { P: 8, Q: 8, T: 4, U: 4 } };
+          window.renderAll();
+          return document.getElementById('heroBattleCard').textContent + document.getElementById('hudBreakpoints').textContent;
+        });
+      } finally { w.hero = hero; s.build = original; w.build = oldWorld; window.renderAll(); }
+    })()`);
+    if (id === '6A') {
+      assert.match(states[0], /哨卫 0\/5/);
+      assert.match(states[1], /地雷 0\/7.*先布雷/);
+      assert.match(states[1], /机关布设 14帧/);
+    } else if (id === '6B') {
+      assert.match(states[0], /聚气珠 2\/6.*已满足.*凝神 3\.0 秒/);
+      assert.match(states[1], /聚气珠 2\/6.*还差 4/);
+    } else {
+      assert.match(states[0], /分身 2.*影散生效/);
+      assert.doesNotMatch(states[0], /机关哨卫|超载齐爆/);
+    }
+  }
+}
+
 async function runViewportChecks(webUrl, vp) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), `pd-v48-m04-${vp.width}x${vp.height}-`));
   let browser = null;
@@ -208,6 +240,7 @@ async function runViewportChecks(webUrl, vp) {
       return !txt.includes('感电脉搏护手') && txt.includes('当前未穿戴装备触发特效');
     })()`);
     assert.equal(switchClean, true, `${vp.label} hero switch must clear 750F panel`);
+    await checkAssassinHud(tab, vp.width);
     assert.equal(tab.pageErrors.length, 0, `${vp.label} pageErrors: ${tab.pageErrors.join('; ')}`);
   } finally {
     if (browser) await browser.close();

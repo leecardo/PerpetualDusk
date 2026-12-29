@@ -4,6 +4,7 @@ import { buildCanonicalHeroBuild } from '../v41/balance_loadout_presets.mjs';
 
 const { api, cleanup } = loadCoreSimBundleV43(`
   export * from './src/core-sim/v4/hostSession/manualSkillPreemptV43';
+  export * from './src/core-sim/v4/uiProjection/tacticsDecisionTelemetryV44';
   export { skillGuide } from './src/ui-shell/controllers/skillGuide';
   export { primaryNumbersHtml } from './src/ui-shell/controllers/masteryNumbers';
 `);
@@ -25,6 +26,11 @@ function verifySpend() {
       const w = world(id, branch, held);
       if (discount) w.hero.whirlwind4ARageDiscountEndFrame = 2;
       const label = `${id}-${branch} ${route} ${held}/${cost}`;
+      if ((id === '6B' || id === '5C') && route === 'host') {
+        const outcomes = api.evaluateDecisionPointSlotOutcomesV44({ worldBeforeOrAtDecision: w, wasIdleAtDecisionStart: true, chosenSlot: 'P' });
+        assert.equal(outcomes.find(o => o.slot === 'Q').nonCastReason,
+          held >= cost ? 'preempted_by_higher_priority' : 'secondary_resource_unmet', label);
+      }
       if (route === 'manual') {
         const slot = api.prepareManualSkillPreemptionBeforeStepV43(w, { queuedManualSkill: 'chain_light', tick: 0 });
         assert.equal(slot, held >= cost ? 'Q' : null, label);

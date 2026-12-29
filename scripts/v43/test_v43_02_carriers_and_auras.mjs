@@ -295,7 +295,8 @@ function verifyIssue2StaffHandednessLabels(ui) {
 }
 
 async function verifyIssue1DropdownPreservationAndIssue3CampfireOrder(doc, ui) {
-  await ui.UiShell.bootPerpetualDuskBrowserApp();
+  const boot = await ui.UiShell.bootPerpetualDuskBrowserApp();
+  assert.equal(boot.phase, 'ACTIVE', boot.errorMessage);
 
   // Issue 3: Campfire Hall 8-class order: 死灵 游侠 战士 星界 德鲁伊 骑士 元素 刺客
   const expectedIds = [

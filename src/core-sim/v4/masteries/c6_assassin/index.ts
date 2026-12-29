@@ -30,9 +30,9 @@ export const C6_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
     },
     branches: [
       { branch: 'L', branchId: '6a_L_hive_upkeep', label: '蜂巢持续维护', summary: '满额装置优先重装与激发，避免反复顶替损失部署周期' },
-      { branch: 'R', branchId: '6a_R_synchronized_blast', label: '齐鸣集中爆破', summary: '满储地雷与陷阱按固定成员顺序同步引爆并支持静止首领' },
+      { branch: 'R', branchId: '6a_R_synchronized_blast', label: '齐鸣集中爆破', summary: '至少有一枚可引爆的地雷时，集中结算剩余脉冲伤害' },
     ],
-    awakening: { awakeningId: '6a_awk_master_mechanist', label: '诡械宗师觉醒', summary: '精锐装置质量强化且死亡哨卫争尸落败时零扣费无缝切回雷火射击' },
+    awakening: { awakeningId: '6a_awk_master_mechanist', label: '诡械宗师觉醒', summary: '哨卫和地雷的脉冲伤害提高 25%' },
   },
   {
     masteryId: '6B',
@@ -45,8 +45,8 @@ export const C6_PRIMARY_MASTERIES: readonly MasteryDefinitionV4[] = Object.freez
       U: makeSlotSpec('6b_qi_cycle', 'U', '回环护体', 'W', 'phys', 'active_cooldown', 10, 100, 8, ['martial', 'charge_retain']),
     },
     branches: [
-      { branch: 'L', branchId: '6b_L_swift_release', label: '迅决低门槛', summary: '2 球即可高频兑现靴术连踢或元素释放' },
-      { branch: 'R', branchId: '6b_R_full_orbit', label: '圆满满额释放', summary: '6 球三色 2+2+2 满额释放并严格保证至少实耗 1 球' },
+      { branch: 'L', branchId: '6b_L_swift_release', label: '迅决低门槛', summary: '攒到 2 枚聚气珠即可踢击' },
+      { branch: 'R', branchId: '6b_R_full_orbit', label: '圆满满额释放', summary: '攒满 6 枚聚气珠再踢击，每次至少消耗 1 珠' },
     ],
     awakening: { awakeningId: '6b_awk_phoenix_reborn', label: '凤凰涅槃觉醒', summary: '逐球判定高保留（上限85%，至少实耗1球）并按实耗球数放大靴术 K 终结段' },
   },

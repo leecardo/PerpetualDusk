@@ -288,6 +288,12 @@ function verifySevenStaticDiagnosticsAndSixSourceGroups(api) {
 
   const groups = api.evaluateSixGroupStatSourceTreeV44({ compileInput: { build: b6a, softSkills: { allSkills: 4 } }, snap: baseSnap });
   assert.equal(groups.length, 6, 'Battle Details must expose exactly 6 expandable stat source groups');
+  assert.match(groups[4].headlineZh, /哨卫上限 3/);
+  const right = api.evaluateSixGroupStatSourceTreeV44({
+    compileInput: { build: { ...b6a, branchChoice: 'R' } }, snap: { ...baseSnap, constructCap: 8 },
+  });
+  assert.match(right[4].headlineZh, /地雷上限 7/);
+  assert.match(right[4].rows[1].valueZh, /地雷上限 7/);
   for (const g of groups) {
     assert.ok(g.rows.length >= 3, `Group ${g.groupId} must have >= 3 breakdown rows`);
     assert.doesNotMatch(JSON.stringify(g), /undefined|NaN/);

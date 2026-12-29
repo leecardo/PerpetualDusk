@@ -153,6 +153,10 @@ export class MiniElement {
     }
     return this.tagName === sel.toUpperCase();
   }
+  contains(node) {
+    for (let cur = node; cur; cur = cur.parentNode) if (cur === this) return true;
+    return false;
+  }
   closest(sel) {
     let cur = this;
     while (cur && cur instanceof MiniElement) {

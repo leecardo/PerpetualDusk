@@ -5,7 +5,7 @@
  *   to periodic pulses or subsequently deployed mines) & ◆5 free mine deploy (allowed on empty field);
  *   ◆10 -20F CD & Boss focus retarget (`retargeted6ATargetId` honored across P/Q detonation with dead-target fallback);
  *   ◆15 2.5s +18% deploySpeedPct.
- * - 6B: T grants 2.5s `+10% + 0.7%*(effLv-1)` dodge; ◆5 +1 Orb; ◆10 next Q +10% per-orb retain (<= 85% & >= 1 orb consumed);
+ * - 6B: T grants 3s `+10% + 0.7%*(effLv-1)` dodge; ◆5 +1 Orb; ◆10 next Q +10% per-orb retain (<= 85% & >= 1 orb consumed);
  *   ◆15 cleanses chill/slow & boosts next Q kick finisher +15%.
  */
 
@@ -13,6 +13,7 @@ import type { PrimarySlotIdV4, Vec6 } from '../../contracts/index.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
 import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { computeGenericAttributeIncV4 } from '../../foundation/softCurves.js';
+import { estimateRemainingScheduledPulsesV47 } from '../../math/dotAndPersistentContractsV47.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
@@ -31,11 +32,28 @@ import {
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
 export function resolveAssassinConstructCapLimitV43(world: SimBattleWorldV4, isMineR: boolean): number {
+  return assassinConstructCapV48(world.hero.constructCap, isMineR);
+}
+
+export function assassinConstructCapV48(rawCap = 6, isMineR: boolean): number {
   const baseLimit = isMineR ? 5 : 3;
-  const rawCap = world.hero.constructCap ?? 6;
   if (rawCap < 6) return Math.max(1, Math.min(rawCap, baseLimit));
   const capBonus = Math.max(0, rawCap - 6);
   return Math.min(9, baseLimit + capBonus);
+}
+
+export function canDetonateMineV48(w: SimBattleWorldV4, mine: SimBattleWorldV4['persistentObjects'][number], beforePulse = false): boolean {
+  if (mine.kind !== 'mine' || mine.basePulseScalar <= 0) return false;
+  // Manual preemption runs before this frame's pulse; the actual decision runs after it.
+  const due = beforePulse && mine.nextTickFrame === w.frame;
+  if (due && mine.remainingCharges === 1 && w.enemies.some(e => e.life > 0 && Math.hypot(e.x - mine.pos.x, e.y - mine.pos.y) <= mine.radius)) return false;
+  return estimateRemainingScheduledPulsesV47(mine, w.frame, due) > 0;
+}
+
+export function canCalibrate6AV48(w: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4, beforePulse = false): boolean {
+  return pools.activeBranch === 'R'
+    ? pools.tacticalMilestoneTier >= 5 || w.persistentObjects.some(o => canDetonateMineV48(w, o, beforePulse))
+    : w.persistentObjects.some(o => o.kind === 'sentry' && !o.terminationReason && o.endFrame > w.frame);
 }
 
 function buildFirePenVecV44(basePen: Vec6 | undefined, fireBonusPct: number): Vec6 | undefined {
@@ -104,7 +122,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     if (isMineBlastR) {
       const capBonus = Math.max(0, (world.hero.constructCap ?? 6) - 6);
       const blastThreshold = Math.min(capLimit, 3 + capBonus);
-      const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
+      const mines = world.persistentObjects.filter(o => canDetonateMineV48(world, o));
       if (pools.tacticalMilestoneTier >= 5 && mines.length === 0 && isReady('T')) {
         return { forcedSlot: 'T', reason: '6a_free_calibrate_mine_T' };
       }
@@ -163,13 +181,13 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         world.hero.temp6ADeploySpeedEndFrame = world.frame + 63;
       }
       if (isMineR) {
-        const activeMines = world.persistentObjects.filter((o) => o.kind === 'mine' && !o.terminationReason);
+        const activeMines = world.persistentObjects.filter(o => canDetonateMineV48(world, o));
         if (tier >= 5 && activeMines.length < capLimit) {
           spawn6AConstructInstanceV44(world, pools, focusTarget, true, capLimit, pools.pqCrossSynergyMult.P);
         }
         const penBonus = compute6AMinePenetrationPctV44(effT);
         for (const m of world.persistentObjects) {
-          if (m.kind === 'mine' && !m.terminationReason) {
+          if (canDetonateMineV48(world, m)) {
             repositionPersistentObjectV4(m, { x: focusTarget.x, y: focusTarget.y }, world.frame, world.terminationsLog);
             m.bonusDetonatePenetrationPct = penBonus;
           }
@@ -194,7 +212,7 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (getV48BalanceSwitches().r1MartialSkillFlatAndWards && world.hero.v41DefenseWired) {
         grantTimedTacticalShieldV44(world, Math.round(world.hero.maxLife * 0.12), 55);
       }
-      const mines = world.persistentObjects.filter((o) => o.kind === 'mine' && o.terminationReason === null);
+      const mines = world.persistentObjects.filter(o => canDetonateMineV48(world, o));
       const qScale = 1 + pools.effectiveSlotLevels.Q * 0.04;
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.45) / 1.45);
       const passives = evaluateWorldSecondaryPassivesV43(world);
@@ -233,6 +251,10 @@ export const MECHANIST_TRAPS_6A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     return { ...draft, targetId: preferredTarget.id, routeMultiplier: draft.routeMultiplier * uBoost };
   },
 };
+
+export function requiredKickOrbs6BV48(branch: EvaluatedSkillPoolsV4['activeBranch']): number {
+  return branch === 'R' ? 6 : branch === 'L' ? 2 : 1;
+}
 
 export const PHOENIX_MARTIAL_6B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '6B',

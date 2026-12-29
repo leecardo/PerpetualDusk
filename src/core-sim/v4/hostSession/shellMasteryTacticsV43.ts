@@ -6,7 +6,7 @@ import type { ElementV4, MasteryIdV4 } from '../contracts/index.js';
 import { computeMerged1AManaShieldRatioV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
 import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { computeMerged4AParryChanceV43 } from '../masteries/c4_bloodsworn/twinAndBlood4A4B.js';
-import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
+import { canDetonateMineV48, resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { can3ABreakOverheatWithTacticV44, find2ASacrificeIndexV44, is2AActiveSacrificeModeV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRouterV43.js';
@@ -69,7 +69,6 @@ export interface LiveMasteryTacticalSnapV43 {
   readonly hammerCount: number;
   readonly hammersDrifted: boolean;
   readonly constructCount: number;
-  readonly realConstructCount: number;
   readonly constructCapLimit: number;
   readonly mineBlastThreshold: number;
   readonly sentryNeedsReload: boolean;
@@ -116,7 +115,7 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
   const isMineR = mId === '6A' && branch === 'R';
   const constructCapLimit = mId === '6A' ? resolveAssassinConstructCapLimitV43(w, isMineR) : 3;
   const mineBlastThreshold = Math.min(constructCapLimit, 3);
-  const constructs = activeObjs.filter((o) => o.kind === (isMineR ? 'mine' : 'sentry'));
+  const constructs = activeObjs.filter(o => isMineR ? canDetonateMineV48(w, o) : o.kind === 'sentry');
   const sentryNeedsReload = !isMineR && constructs.some(
     (s) => (s.endFrame - w.frame < 40) || (s.remainingCharges !== null && s.remainingCharges <= 2) || !s.boostedPulsesRemaining,
   );
@@ -168,8 +167,7 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
     beastFrenzyActive8C: beasts.some((u) => u.state === 'ACTIVE') && beasts.filter((u) => u.state === 'ACTIVE').every((u) => (u.frenzyIasEndFrame ?? 0) > w.frame),
     orbitCount: activeObjs.filter((o) => o.kind === 'orbit').length,
     hammerCount: hammers.length, hammersDrifted,
-    constructCount: Math.max(constructs.length, Number(chronicle?.activeSentries || 0)),
-    realConstructCount: constructs.length,
+    constructCount: constructs.length,
     constructCapLimit, mineBlastThreshold, sentryNeedsReload,
     weaponParryReady: mId === '4A' ? (h.weaponParryChance + 1e-6 >= targetParry4A && (h.life >= h.maxLife * 0.65 || (h.parry4AWindowEndFrame ?? 0) > w.frame)) : true,
     cataclysmCount: catFields.length, cataclysmHasWind: catFields.some((f) => f.element === 'phys'),
@@ -284,13 +282,13 @@ function decideMartialMasteryV43(s: LiveMasteryTacticalSnapV43, fast: boolean, s
     case '6A': {
       if (s.branch === 'R') {
         if (s.constructCount >= (fast ? 2 : s.mineBlastThreshold) && legal('chain_light')) return pick('chain_light', 4, 1.48);
-        const canEmptyFreeMine = s.tacTier >= 5 && s.realConstructCount === 0;
-        if ((s.hasInheritedT || canEmptyFreeMine || (s.realConstructCount >= 1 && !s.shadowFadeReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
-        if (s.realConstructCount >= 1 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
+        const canEmptyFreeMine = s.tacTier >= 5 && s.constructCount === 0;
+        if ((s.hasInheritedT || canEmptyFreeMine || (s.constructCount >= 1 && !s.shadowFadeReady)) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
+        if (s.constructCount >= 1 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
         return legal('static_field') ? pick('static_field', 3, 1.08) : null;
       }
-      if (s.realConstructCount >= 2 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
-      if ((s.hasInheritedT || (s.realConstructCount >= 1 && (s.sentryNeedsReload || !s.shadowFadeReady))) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
+      if (s.constructCount >= 2 && !s.qiCycleReady && legal('light_bolt')) return pick('light_bolt', 2, 1.05);
+      if ((s.hasInheritedT || (s.constructCount >= 1 && (s.sentryNeedsReload || !s.shadowFadeReady))) && legal('curse_lr')) return pick('curse_lr', 3, 1.04);
       if (s.constructCount < s.constructCapLimit && legal('static_field')) return pick('static_field', 3, 1.08);
       return legal('chain_light') ? pick('chain_light', 4, 1.44) : (legal('static_field') ? pick('static_field', 3, 1.08) : null);
     }

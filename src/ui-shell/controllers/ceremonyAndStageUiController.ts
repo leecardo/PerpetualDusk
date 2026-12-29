@@ -591,17 +591,6 @@ export function attachStageAndChronicleUiExtensions(): void {
     document.getElementById('lockboxCountHud').textContent = v41Cer ? `${lbItems.length}件` : `${lbItems.length}/${lbCapNow}`;
     document.getElementById('dirtyBagCountHud').textContent = v41Cer ? `${dirtyItems.length}件` : `${dirtyItems.length}/${dirtyCapNow}`;
     document.getElementById('tpScrollCountLabel').textContent = String(sl.tpScrolls ?? 3);
-    const extraResTag = sl.primaryMastery === 'holy_crusader'
-      ? ` · 圣盾75%格挡(2帧) · 螺旋祝锤 ×${this.orbitingHammers}`
-      : sl.primaryMastery === 'shadow_assassin'
-        ? ` · 凤凰聚气 ${this.martialCharges}/6球 · 机关哨卫 ${this.activeSentries}/5座`
-        : sl.primaryMastery === 'horadric_arcanist'
-          ? ` · 奥术热量 ${this.arcaneHeat}/100`
-          : sl.primaryMastery === 'valkyrie_ranger'
-            ? ` · 100%穿刺排箭 · 38%闪避三连 · 女武神在场`
-            : sl.primaryMastery === 'primal_druid'
-              ? ` · 橡木图腾+35%生命 · 狂狼×2+灰熊在场(分摊36%伤)`
-              : '';
     const effLvInfo = resolveEffectiveZoneAndDropLevelsV4(this, sl, curr);
     const activeSpecialEnc = typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null;
     const isWpHudMode = sl.battleTrackMode === 'waypoint' && !activeSpecialEnc;
@@ -623,7 +612,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       : isWpHudMode
         ? `古路点循环 第${wpWaveCur}/${WAYPOINT_WAVE_COUNT_V42}波`
         : `深渊 D${curr.depth}/15`;
-    document.getElementById('deliriumMetricsHud').textContent = `${hudScopePrefix} · 全抗剥离 -${dm.abyssalStrip}% · 空掉率 NoDrop ${dm.emptyDropPct}%${extraResTag}${this.corpsesOnStage > 0 ? ` · 地面骸骨 ×${this.corpsesOnStage}` : ''}`;
+    document.getElementById('deliriumMetricsHud').textContent = `${hudScopePrefix} · 全抗剥离 -${dm.abyssalStrip}% · 未掉落概率 ${dm.emptyDropPct}%${this.corpsesOnStage > 0 ? ` · 地面骸骨 ×${this.corpsesOnStage}` : ''}`;
 
     const extBtn = document.getElementById('btnExtractToStash');
     if (extBtn) {

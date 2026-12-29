@@ -13,7 +13,7 @@
 import type { PrimarySlotIdV4 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
-import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
+import { canCalibrate6AV48, canDetonateMineV48, requiredKickOrbs6BV48 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { find2ASacrificeIndexV44, resolveNativeSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
@@ -135,16 +135,11 @@ function classifySingleReadySlotNonCastReasonV44(
     const reqRage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
     if (w.hero.secondaryResource < reqRage) return 'secondary_resource_unmet';
   }
-  if (slot === 'Q' && pm.masteryId === '6B') {
-    const reqCharges = pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1;
-    if (w.hero.secondaryResource < reqCharges) return 'secondary_resource_unmet';
-  }
+  if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < requiredKickOrbs6BV48(pools.activeBranch)) return 'secondary_resource_unmet';
+  if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) return 'secondary_resource_unmet';
   if (slot === 'Q' && pm.masteryId === '2A' && w.hero.secondaryResource <= 0 && (w.hero.free2ARecruitBoneUntilFrame ?? 0) <= w.frame) {
     const usedSummon = computeUsedSummonCapacityV4(w.companions);
     if (usedSummon < w.hero.desiredSummonCapUsed) return 'secondary_resource_unmet';
-  }
-  if (slot === 'Q' && tags.some((t) => t.endsWith('_spend')) && w.hero.secondaryResourceMax > 0) {
-    if (w.hero.secondaryResource < w.hero.secondaryResourceMax) return 'secondary_resource_unmet';
   }
   if ((pm.masteryId === '3A' || pm.masteryId === '3B') && slot === 'Q' && w.hero.secondaryResource >= 95) {
     return 'secondary_resource_unmet';
@@ -179,12 +174,10 @@ function classifyTargetCapOrPreemptionV44(
   if (!hasTReplacement && skillId === '8a_storm_eye' && !w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason)) {
     return 'no_valid_target_or_cap_full';
   }
-  if (!hasTReplacement && skillId === '6a_retarget_calibrate') {
-    const isMineR = pools.activeBranch === 'R';
-    const active = w.persistentObjects.filter((o) => o.kind === (isMineR ? 'mine' : 'sentry') && !o.terminationReason);
-    const canEmptyMine = isMineR && pools.tacticalMilestoneTier >= 5 && active.length < resolveAssassinConstructCapLimitV43(w, true);
-    if (active.length === 0 && !canEmptyMine) return 'no_valid_target_or_cap_full';
+  if (slot === 'Q' && masteryId === '6A' && pools.activeBranch === 'R' && !w.persistentObjects.some(o => canDetonateMineV48(w, o))) {
+    return 'no_valid_target_or_cap_full';
   }
+  if (!hasTReplacement && skillId === '6a_retarget_calibrate' && !canCalibrate6AV48(w, pools)) return 'no_valid_target_or_cap_full';
   if (slot === 'Q' && masteryId === '2A' && computeUsedSummonCapacityV4(w.companions) >= w.hero.desiredSummonCapUsed) {
     return 'no_valid_target_or_cap_full';
   }

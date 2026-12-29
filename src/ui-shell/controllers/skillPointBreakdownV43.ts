@@ -6,6 +6,7 @@
  */
 
 import type { MasteryDefinitionV4, MasteryIdV4, PrimarySlotIdV4 } from '../../core-sim/v4/contracts';
+import { requiredKickOrbs6BV48 } from '../../core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B';
 import {
   compute1AShockDurationFramesV44,
   compute1BPhasePenetrationPctV44,
@@ -432,8 +433,9 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
         return br === 'R' ? `地雷单次 ${shot}×4脉冲` : `哨卫单发 ${shot}×10发`;
       }
       if (slot === 'Q') {
-        const hit = r0(ctx.spellScalar * 1.45 * g * synQ * B);
-        return br === 'R' ? `直伤 ${hit} + 引爆地雷×${p1(0.85 * (1 + 0.04 * lv))}` : `直伤 ${hit}（5哨卫时 ${r0(hit * 1.6)}）`;
+        if (br === 'R') return `先布雷，再引爆剩余脉冲伤害的 ${p1(0.85 * (1 + 0.04 * lv))}`;
+        const hit = r0(ctx.spellScalar * 1.45 * g * synQ * (1 + 0.03 * u));
+        return `基础直伤约 ${hit} · 每座哨卫额外 +12%`;
       }
       if (slot === 'T') {
         if (br === 'R') {
@@ -452,14 +454,14 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
       const uM = 1 + 0.025 * u;
       if (slot === 'P') return `爪击约 ${r0(ctx.weaponScalar * g * synP * uM)} 物伤 + 1聚气珠`;
       if (slot === 'Q') {
-        const p2 = r0(ctx.bootScalar * 1.45 * g * synQ * 1.4 * uM);
-        const p6 = r0(ctx.bootScalar * 1.45 * g * synQ * 2.2 * uM);
-        return `2珠踢击 ${p2} ～ 6珠满踢 ${p6} 火伤`;
+        const base = ctx.bootScalar * 1.45 * g * synQ * uM;
+        const bonus = ctx.awakened ? 0.28 : 0.20;
+        return `至少 ${requiredKickOrbs6BV48(br)} 珠可出踢 · 每实际消耗 1 珠 +${p1(bonus)} · 消耗 1～6 珠约 ${r0(base * (1 + bonus))}～${r0(base * (1 + 6 * bonus))} 火伤`;
       }
       if (slot === 'T') {
         const dodge = p1(compute6BDodgeBonusV44(lv));
         const mTail = tier >= 15 ? ' · +1珠 · 留珠+10% · 解冰缓且下次Q+15%' : tier >= 10 ? ' · +1珠 · 下次Q留珠+10%' : tier >= 5 ? ' · 立即+1聚气珠' : '';
-        return `2.5s闪避 +${dodge}${mTail}`;
+        return `3 秒闪避 +${dodge}${mTail}`;
       }
       return `全武学 +${Number((2.5 * lv).toFixed(1))}% · 每珠保留率 ${p1(Math.min(0.85, (ctx.awakened ? 0.65 : 0.35) + 0.012 * lv))}`;
     }

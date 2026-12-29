@@ -18,7 +18,7 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
-import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
+import { canCalibrate6AV48, canDetonateMineV48, requiredKickOrbs6BV48 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { commitCasterInheritedTacticV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
@@ -350,20 +350,13 @@ export function isNativeTacticalFieldReadyV44(
   w: SimBattleWorldV4,
   skillId: string,
   pools: EvaluatedSkillPoolsV4,
+  beforePulse = false,
 ): boolean {
   if (is2AActiveSacrificeModeV44(w)) return find2ASacrificeIndexV44(w, pools) >= 0;
   if (skillId === '8a_storm_eye') {
     return w.persistentObjects.some((o) => o.maxCountGroup === '8a_cataclysm_fields' && !o.terminationReason);
   }
-  if (skillId === '6a_retarget_calibrate') {
-    const isMineR = pools.activeBranch === 'R';
-    const active = w.persistentObjects.filter((o) => o.kind === (isMineR ? 'mine' : 'sentry') && !o.terminationReason);
-    if (active.length > 0) return true;
-    if (isMineR && pools.tacticalMilestoneTier >= 5) {
-      return active.length < resolveAssassinConstructCapLimitV43(w, true);
-    }
-    return false;
-  }
+  if (skillId === '6a_retarget_calibrate') return canCalibrate6AV48(w, pools, beforePulse);
   if (skillId === '5a_sanctum_shift') {
     return w.persistentObjects.some((o) => o.kind === 'hammer' && !o.terminationReason);
   }
@@ -414,11 +407,13 @@ export function isHeroSlotActionReadyV43(params: {
   if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) {
     return reject('secondaryBlocked');
   }
-  if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < (pools.activeBranch === 'R' ? 6 : pools.activeBranch === 'L' ? 2 : 1)) {
+  if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < requiredKickOrbs6BV48(pools.activeBranch)) {
     return reject('secondaryBlocked');
   }
+  if (slot === 'Q' && pm.masteryId === '6A' && pools.activeBranch === 'R' &&
+      !w.persistentObjects.some(o => canDetonateMineV48(w, o, params.isManualPreemptCheck))) return reject('field');
   if (hasHostChooser && !hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return reject('corpse');
-  if (slot === 'T' && !hasTReplacement && !isNativeTacticalFieldReadyV44(w, sk.skillId, pools)) {
+  if (slot === 'T' && !hasTReplacement && !isNativeTacticalFieldReadyV44(w, sk.skillId, pools, params.isManualPreemptCheck)) {
     return reject('field');
   }
   const bypassFloor = Boolean(params.ignoreManaTacticalFloor || isManualSlot);

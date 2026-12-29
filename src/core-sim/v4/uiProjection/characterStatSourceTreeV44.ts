@@ -13,6 +13,7 @@ import { compileBuildV4, type CompileBuildInputV4 } from '../compiler/buildCompi
 import type { CompiledLoadoutSnapshotV41 } from '../itemization/loadoutAggregatorV41.js';
 import { evaluateSecondaryResonanceAndTransmuteV4 } from '../masteries/secondaryAndKeystone/secondaryResonanceAndTransmute.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { assassinConstructCapV48 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import {
   evaluatePrimarySpeedTrackV44,
   type SpeedTrackDiagnosticSummaryV44,
@@ -143,13 +144,17 @@ export function evaluateSixGroupStatSourceTreeV44(params: {
     ],
   };
 
+  const mine = pools.activeBranch === 'R';
+  const constructLabel = build.primaryMasteryId === '6A'
+    ? `${mine ? '地雷' : '哨卫'}上限 ${assassinConstructCapV48(snap?.constructCap, mine)}`
+    : `机关上限 ${snap?.constructCap ?? 3}`;
   const g5: StatSourceTreeGroupV44 = {
     groupId: 'summon_and_fields',
     titleZh: '5. 召唤统御与持续场/机关',
-    headlineZh: `统御容量 ${snap?.summonCap ?? 6} · 机关上限 ${snap?.constructCap ?? 3} · 场脉冲 ×${Number(passives.resonanceFieldPulseMult.toFixed(2))}`,
+    headlineZh: `统御容量 ${snap?.summonCap ?? 6} · ${constructLabel} · 场脉冲 ×${Number(passives.resonanceFieldPulseMult.toFixed(2))}`,
     rows: [
       { labelZh: '召唤统御与编制', valueZh: `永久统御 ${snap?.commandPerm ?? 0} · 编制容量 ${snap?.summonCap ?? 6}`, sourceZh: `同伴伤害 ×${Number((passives.resonanceUnitDamageMult * (1 + (snap?.summonDamageInc ?? 0))).toFixed(2))} · 生命 +${Math.round(((snap?.summonLifeInc ?? 0) + passives.unitLifeSurvivalBonus) * 100)}%` },
-      { labelZh: '机关阵列与部署', valueZh: `机关上限 ${snap?.constructCap ?? 3} 座 · 部署速度 +${Math.round((snap?.deploySpeedPct ?? 0) + passives.resonanceDeployPct)}%`, sourceZh: '6A 机关诡术专属编制与独立部署时间域' },
+      { labelZh: '机关阵列与部署', valueZh: `${constructLabel} · 部署速度 +${Math.round((snap?.deploySpeedPct ?? 0) + passives.resonanceDeployPct)}%`, sourceZh: '机关诡术的布设速度不受武器攻速和施法速度影响' },
       { labelZh: '持续场与轨道脉冲', valueZh: `场脉冲倍率 ×${Number(passives.resonanceFieldPulseMult.toFixed(3))} · 周期提速 +${Math.round(passives.fieldPeriodSpeedBonus * 100)}%`, sourceZh: '3A 星轨 / 5A 祝锤 / 6A 哨卫诡雷 / 8A 风火领域在场实时联动' },
     ],
   };

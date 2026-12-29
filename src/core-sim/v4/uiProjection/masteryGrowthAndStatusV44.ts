@@ -149,7 +149,7 @@ const T_MILESTONE_HINTS_V44: Readonly<Record<MasteryIdV4, readonly [string, stri
   '5A': ['在场祝锤恢复 +30F 寿命（限 1 次）', '冷却 -25F 且下次 P 铸锤零耗蓝', '在场祝锤接续 3 次脉冲缩至 10F'],
   '5B': ['施放立即叠 +1 层圣盾裁决', '左系下次 Q +16% 破甲直伤 / 右系冷却 -25F', '获 2.5s 12% 生命圣盾与 +8% 元素抗性'],
   '5C': ['额外解除自身 1 个诅咒，基础冷却缩短 0.6 秒', '四系最大抗性 +4%，持续 4 秒（本职专精适配后 6 秒）', '每净化 1 层获得 2 枚音节，并使下次圣歌齐奏伤害提高 18%；未净化时仅获得 1 枚音节'],
-  '6A': ['左系重装弹药 +2 发 / 右系允许空场免费补 1 雷', '冷却 -20F 并集火锁定首领/精英', '2.5s 内机关部署速度 +18%'],
+  '6A': ['左系重装弹药 +2 发 / 右系未满上限时补 1 雷', '冷却 -20F 并集火锁定首领/精英', '2.5s 内机关部署速度 +18%'],
   '6B': ['立即获 +1 颗聚气球', '下次 Q 逐球保留率 +10%（必耗至少 1 球）', '解除冰缓减速且下次 Q 踢击 +15%'],
   '6C': ['净化各 2 层流血/中毒并给主目标 +2 层死印', '对精英/首领施加 4s 心智迷乱（降攻与元素附魔伤）', '4s 免冰缓/冻伤减速且闪避率 +12%'],
   '7A': ['施放额外获 +1 层瞄准层', '印记目标阵亡跳传 6m 内最近存活目标', '对印记目标下 2 次 Q 暴击率 +8%'],
@@ -196,7 +196,7 @@ function describeTSlotContinuousSummaryV44(masteryId: MasteryIdV4, branch: 'none
       return branch === 'R'
         ? `下一级：在场诡雷引爆火穿提升（当前 +${compute6AMinePenetrationPctV44(effLv).toFixed(1)}%，封顶 +12%）`
         : `下一级：哨卫重装装弹与下 2 发齐射增幅提升（当前 +${(compute6ASentryVolleyBonusV44(effLv) * 100).toFixed(1)}%）`;
-    case '6B': return `下一级：2.5s 凝神闪避增益提升（当前 +${(compute6BDodgeBonusV44(effLv) * 100).toFixed(1)}%）`;
+    case '6B': return `下一级：3 秒凝神闪避增益提升（当前 +${(compute6BDodgeBonusV44(effLv) * 100).toFixed(1)}%）`;
     case '7A': return `下一级：猎物印记降抗幅度提升（当前 -${compute7APreyMarkResDebuffPctV44(effLv, false).toFixed(2)}%，首领折半，Lv.26 封顶 -20%）`;
     case '7B': return `下一级：接续 3 次投掷分裂/回程伤害保持率提升（当前 +${(compute7BTetherRetentionBonusV44(effLv) * 100).toFixed(1)}%，封顶 +16%）`;
     case '8A': return `下一级：在场灾变领域接续 2 次脉冲增幅提升（当前 +${(compute8AStormPulseBonusV44(effLv) * 100).toFixed(1)}%，封顶 +18%）`;
