@@ -23,6 +23,7 @@ import {
   stepEnemyAilmentsV4,
 } from './frameCombatResolution.js';
 import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
+import { spawnProjectileBatchV4 } from './projectiles.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 import { stepDownedRevivalsAndCorpsesV4 } from './unitsAndCorpses.js';
 
@@ -298,11 +299,59 @@ function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createF
     && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
+function settleProjectileBatchesV4(w: SimBattleWorldV4): void {
+  for (const id in w.projectileBatches) {
+    const batch = w.projectileBatches[id];
+    if (batch.caughtReturningAxes > 0) {
+      w.hero.pending7BCaughtAxeBonus = (w.hero.pending7BCaughtAxeBonus ?? 0) + batch.caughtReturningAxes;
+      batch.caughtReturningAxes = 0;
+    }
+    if (!w.projectiles.some((p) => p.batchId === id)) delete w.projectileBatches[id];
+  }
+}
+
+function spawnActionProjectilesV4(
+  w: SimBattleWorldV4,
+  act: NonNullable<SimBattleWorldV4['activeAction']>,
+  target: SimBattleWorldV4['enemies'][number],
+  effects?: IndependentEffectsV4,
+): void {
+  const pierceBonus = evaluateWorldSecondaryPassivesV43(w).resonancePierceBonus;
+  const batchId = `${act.rootId}_b${act.currentSegment}`;
+  const pc = act.projectileConfig;
+  const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (pc?.speedBonusPct ?? 0);
+  const spawned = spawnProjectileBatchV4({
+    batchId, rootId: act.rootId, ownerId: act.ownerId,
+    origin: w.hero.pos, targetPos: { x: target.x, y: target.y },
+    speedPerFrame: 2.5 * (1 + projSpdPct / 100), count: pc?.count ?? 1, routeMultiplier: act.routeMultiplier,
+    pierce: (pc?.pierce ?? 0) + pierceBonus, chain: (pc?.chain ?? 0) + (act.limitedChainBonus ?? 0),
+    allowBoundedExtraChain: pc?.allowBoundedExtraChain, split: pc?.split, returnFlight: pc?.returnFlight,
+    isThrowingAxe: pc?.isThrowingAxe, allowScatterFocusExtraHit: pc?.allowScatterFocusExtraHit,
+    chainRetentionOverrideV48: pc?.chainRetentionOverrideV48, scatterExtraHitScaleV48: pc?.scatterExtraHitScaleV48,
+    pierceFalloffMultV48: pc?.pierceFalloffMultV48, unusedChainSingleRefract: pc?.unusedChainSingleRefract,
+    extraSingleRefractHops: pc?.extraSingleRefractHops, splitReturnRetentionBonus: pc?.splitReturnRetentionBonus,
+    bonusCritChanceOnMarkedTarget: act.bonusCritChanceOnMarkedTarget,
+    bonusElementPenetration: act.bonusElementPenetration,
+    bonusPenetrationElement: act.bonusPenetrationElement,
+    executeUnder35Mult: act.executeUnder35Mult,
+    skillId: act.skillId,
+    slot: (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U') ? act.slot : 'Q',
+    baseKind: act.baseKind, activeHand: act.activeHand, nativeElement: act.nativeElement, tags: act.tags,
+    effectiveSkillLevel: act.effectiveSkillLevel, committedStartupPaid: act.committedStartupPaid,
+    effectiveness: act.effectiveness, segmentWeight: act.segmentWeight,
+  });
+  if (effects) spawned.tracker.heroActionBatch = true;
+  w.projectileBatches[batchId] = spawned.tracker;
+  w.projectiles.push(...spawned.projectiles);
+}
+
 export {
   availableCorpseV4,
   needsCorpseV4,
   pickPreferredTargetEnemyIdV44,
   runPhase1And2ContinuousAndExpiry,
+  settleProjectileBatchesV4,
+  spawnActionProjectilesV4,
   stepCompanionAttacksPhase8V44,
   stepPersistentObjectPulsesV43,
 };

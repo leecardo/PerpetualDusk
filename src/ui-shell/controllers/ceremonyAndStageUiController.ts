@@ -485,9 +485,10 @@ export function attachStageAndChronicleUiExtensions(): void {
         : `${sl.realm === 'hardcore' ? '[HC] ' : ''}${sl.heroName} · ${getSlotEffectiveTitle(sl)}`;
     }
 
+    const escSlotHtml = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const pillsBox = document.getElementById('slotSwitcherPills');
     if (pillsBox) {
-      pillsBox.innerHTML = !this.hasActiveCharacter()
+      patchInteractiveHtmlV43(pillsBox, !this.hasActiveCharacter()
         ? '<span class="text-[11px] text-amber-300/90 px-2 py-1">当前暂无角色存档，请点击【🔥 选人厅】或【+ 新建存档槽】创建先驱</span>'
         : this.slots.map((s, i) => {
         const active = s.slotId === this.activeSlotId;
@@ -496,14 +497,16 @@ export function attachStageAndChronicleUiExtensions(): void {
           ? (s.isFallenHardcore ? '<span class="text-red-400">[英灵]</span>' : '<span class="text-red-300">[HC]</span>')
           : '<span class="text-emerald-300">[SC]</span>';
         const totalSlots = this.slots.length;
+        const safeName = escSlotHtml(s.heroName);
+        const safeTitle = escSlotHtml(getSlotEffectiveTitle(s));
         return `<span class="inline-flex items-stretch rounded overflow-hidden border ${active ? 'border-amber-400' : 'border-stone-700'}">
-          ${totalSlots > 1 && i > 0 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="up" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-r border-stone-800" title="向前移动顺位">◀</button>` : ''}
-          <button type="button" data-switch-slot="${s.slotId}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${s.heroName} · ${getSlotEffectiveTitle(s)}</button>
-          <button type="button" data-top-rename-slot="${s.slotId}" class="px-1.5 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-[#d8be8c] border-l border-stone-800" title="重命名【${s.heroName}】">✎</button>
-          ${totalSlots > 1 && i < totalSlots - 1 ? `<button type="button" data-top-move-slot="${s.slotId}" data-move-dir="down" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-l border-stone-800" title="向后移动顺位">▶</button>` : ''}
-          <button type="button" data-top-del-slot="${s.slotId}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${s.heroName}】（请先手动存放需保留的装备）">${armed ? '确认删?' : '×'}</button>
+          ${totalSlots > 1 && i > 0 ? `<button type="button" data-top-move-slot="${escSlotHtml(s.slotId)}" data-move-dir="up" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-r border-stone-800" title="向前移动顺位">◀</button>` : ''}
+          <button type="button" data-switch-slot="${escSlotHtml(s.slotId)}" class="slot-pill-btn px-2 py-1 text-[11px] mono-num transition ${active ? 'bg-amber-900/75 text-amber-100 font-bold' : 'bg-stone-900 hover:bg-stone-800 text-stone-300'}">#${i + 1} ${hcTag} Lv.${s.level || 85} ${safeName} · ${safeTitle}</button>
+          <button type="button" data-top-rename-slot="${escSlotHtml(s.slotId)}" class="px-1.5 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-[#d8be8c] border-l border-stone-800" title="重命名【${safeName}】">✎</button>
+          ${totalSlots > 1 && i < totalSlots - 1 ? `<button type="button" data-top-move-slot="${escSlotHtml(s.slotId)}" data-move-dir="down" class="px-1 py-1 text-[10px] bg-stone-950 hover:bg-stone-800 text-stone-400 border-l border-stone-800" title="向后移动顺位">▶</button>` : ''}
+          <button type="button" data-top-del-slot="${escSlotHtml(s.slotId)}" class="slot-pill-del px-1.5 py-1 text-[10px] mono-num border-l border-stone-700 transition ${armed ? 'bg-red-700 text-white font-bold' : 'bg-stone-950 hover:bg-red-950/80 text-rose-300'}" title="删除角色【${safeName}】（请先手动存放需保留的装备）">${armed ? '确认删?' : '×'}</button>
         </span>`;
-      }).join('');
+      }).join(''));
     }
 
     // 专家级英灵殿封存横幅
@@ -522,6 +525,9 @@ export function attachStageAndChronicleUiExtensions(): void {
       stashRealmTag.textContent = `[${isPure ? '纯净开荒 · ' : ''}${sl.realm === 'hardcore' ? '专家模式仓库' : '普通模式仓库'}]`;
       stashRealmTag.className = sl.realm === 'hardcore' ? 'text-[10px] text-red-300 font-bold' : (isPure ? 'text-[10px] text-[#e3c678] font-bold' : 'text-[10px] text-emerald-300');
     }
+
+    // 非征战页跳过隐藏的远征地图、古路点矩阵与随身包摘要 DOM 重建，避免后台刷波触发无谓布局与内存分配
+    if (typeof Game !== 'undefined' && Game.activeTab && Game.activeTab !== 'battle') return;
 
     // 远征顶部指标条
     const rBadge = document.getElementById('dagRealmBadge');
@@ -712,11 +718,11 @@ export function attachStageAndChronicleUiExtensions(): void {
       const previewLocked = lbItems.slice(0, 4);
       const lbHtml = previewLocked.length > 0
         ? previewLocked.map(it => {
-            const title = (it.identified && it.displayName) ? it.displayName : `未鉴定的 ${BASES[it.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(it.baseId)?.label || '装备'}`;
+            const title = escSlotHtml((it.identified && it.displayName) ? it.displayName : `未鉴定的 ${BASES[it.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(it.baseId)?.label || '装备'}`);
             return `<div class="p-1.5 rounded bg-yellow-950/30 border border-yellow-600/60 text-[11px] flex items-center justify-between gap-1"><span class="truncate font-semibold ${qualityCssClass(it)}">🔒 ${title}</span><span class="text-[10px] text-yellow-300 shrink-0">已锁</span></div>`;
           }).join('') + (lbItems.length > 4 ? `<div class="col-span-full text-[11px] text-yellow-200/80">另有 ${lbItems.length - 4} 件已锁定保护装备</div>` : '')
         : `<div class="col-span-full p-1.5 rounded bg-black/50 border border-dashed border-yellow-700/40 text-[11px] text-stone-500">当前随身包暂无已锁定装备（可在行囊点击 🔒 保护核心装备免于一键入库与批量拆解）</div>`;
-      dualBox.innerHTML = `
+      patchInteractiveHtmlV43(dualBox, `
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-yellow-700/40 space-y-1">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-bold text-yellow-300">已锁定保护装备（免于一键入库与批量分解）</span>
@@ -727,13 +733,13 @@ export function attachStageAndChronicleUiExtensions(): void {
         <div class="lg:col-span-6 p-2 rounded-lg bg-stone-950/80 border border-stone-800 flex flex-col justify-between">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-semibold text-orange-300">待整理未锁战利品（共 ${bagItemsCer.length}/${maxBagNow} 格 · 营地/路点一键入库）</span>
-            <span class="text-stone-400">${ks.name}</span>
+            <span class="text-stone-400">${escSlotHtml(ks.name)}</span>
           </div>
           <div class="text-[11px] text-stone-400 truncate mt-1">
-            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => (x.identified && x.displayName) ? x.displayName : `未鉴定${BASES[x.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(x.baseId)?.label || '装备'}`).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : '当前随身包暂无未锁待入库战利品'}
+            ${dirtyItems.length > 0 ? dirtyItems.slice(0, 5).map(x => escSlotHtml((x.identified && x.displayName) ? x.displayName : `未鉴定${BASES[x.baseId]?.name || FORMAL_CATALOG_V41.getBaseById(x.baseId)?.label || '装备'}`)).join(' · ') + (dirtyItems.length > 5 ? ` 等 ${dirtyItems.length} 件` : '') : '当前随身包暂无未锁待入库战利品'}
           </div>
         </div>
-      `;
+      `);
     }
 
     // 当前节点与下一层可达 DAG 分支渲染到 #roguelikeMapGrid

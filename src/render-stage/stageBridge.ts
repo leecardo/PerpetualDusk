@@ -489,37 +489,104 @@ export const RealStageBridge: any = {
   imgCache: { hd2d_units: {}, fc8_units: {}, hd2d_stages: {}, fc8_stages: {}, hd2d_vfx: {}, fc8_vfx: {}, hd2d_icons: {}, fc8_icons: {} },
   assetsPreloaded: false,
   assetLoad: null as Promise<void> | null,
+  _failedAssetTasks: new Map<string, () => Promise<void>>(),
+  _onlineSpriteRecoveryBound: false,
+  _assetRepaintPending: false,
+
+  _scheduleAssetReadyPaint() {
+    if (this._assetRepaintPending || this.tier === 'text_gothic') return;
+    if (typeof this.isVsyncActivelyDriving === 'function' && this.isVsyncActivelyDriving()) return;
+    this._assetRepaintPending = true;
+    const flush = () => {
+      this._assetRepaintPending = false;
+      if (this.tier !== 'text_gothic') this.paintBattleCanvasNow(0);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+    else setTimeout(flush, 16);
+  },
+
+  retryFailedSpritesOnce() {
+    if (!this._failedAssetTasks || this._failedAssetTasks.size === 0) return Promise.resolve();
+    const pending: Array<[string, () => Promise<void>]> = Array.from(this._failedAssetTasks.entries());
+    this._failedAssetTasks.clear();
+    for (const [fid] of pending) this.v48Stage.failedSpriteKeys.delete(fid);
+    let idx = 0;
+    const worker = async () => {
+      while (idx < pending.length) await pending[idx++][1]();
+    };
+    return Promise.all(Array.from({ length: Math.min(6, pending.length) }, worker)).then(() => {
+      this._scheduleAssetReadyPaint();
+    });
+  },
 
   preloadNanoBananaAssets() {
     if (typeof Image === 'undefined') return Promise.resolve();
     if (this.assetsPreloaded && this.assetLoad) return this.assetLoad;
     this.assetsPreloaded = true;
     this.v48Stage.failedSpriteKeys.clear();
+    this._failedAssetTasks.clear();
+    if (!this._onlineSpriteRecoveryBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this._onlineSpriteRecoveryBound = true;
+      window.addEventListener('online', () => { void this.retryFailedSpritesOnce(); });
+    }
     const active = this.tier === 'fc_8bit' ? 'fc8' : 'hd2d';
     const other = active === 'fc8' ? 'hd2d' : 'fc8';
+    const activeActKey = String(this.getActiveSceneActNum(null));
+    const activeStageKey = this.getActiveStageKey(null, active === 'fc8');
     const tasks: Array<() => Promise<void>> = [];
-    const loadOne = (uri, failId, assignFn) => () => new Promise<void>(resolve => {
-      try {
-        this.v48Stage.textureDecodeRequests += 1;
-        const im = new Image();
-        im.onload = () => {
-          try { assignFn(im); } catch { this.v48Stage.markSpriteFailedOnce(failId); }
+    const loadOne = (uri: string, failId: string, assignFn: (im: HTMLImageElement) => void, isActivePriority: boolean, maxRetries = 2) => () => new Promise<void>(resolve => {
+      const canRetry = !String(uri || '').startsWith('data:');
+      const attemptLoad = (attempt: number) => {
+        try {
+          this.v48Stage.textureDecodeRequests += 1;
+          const im = new Image();
+          im.onload = () => {
+            try {
+              assignFn(im);
+              this.v48Stage.failedSpriteKeys.delete(failId);
+              this._failedAssetTasks.delete(failId);
+              if (isActivePriority) this._scheduleAssetReadyPaint();
+            } catch {
+              this.v48Stage.markSpriteFailedOnce(failId);
+            }
+            resolve();
+          };
+          im.onerror = () => {
+            if (canRetry && attempt < maxRetries) {
+              setTimeout(() => attemptLoad(attempt + 1), attempt === 0 ? 150 : 400);
+              return;
+            }
+            if (failId) {
+              this.v48Stage.markSpriteFailedOnce(failId);
+              if (canRetry) this._failedAssetTasks.set(failId, loadOne(uri, failId, assignFn, isActivePriority, 0));
+            }
+            resolve();
+          };
+          im.src = uri;
+        } catch (_) {
+          if (failId) this.v48Stage.markSpriteFailedOnce(failId);
           resolve();
-        };
-        im.onerror = () => { if (failId) this.v48Stage.markSpriteFailedOnce(failId); resolve(); };
-        im.src = uri;
-      } catch (_) { if (failId) this.v48Stage.markSpriteFailedOnce(failId); resolve(); }
+        }
+      };
+      attemptLoad(0);
     });
-    for (const grp of [`${active}_stages`, `${other}_stages`]) {
+    const pushStageGrp = (grp: string, priorityKeys: readonly string[] | null) => {
       const srcMap = this.nanoBananaRaw[grp] || {};
-      for (const [actK, uri] of Object.entries(srcMap)) {
+      const entries = Object.entries(srcMap);
+      const isActiveGrp = grp.startsWith(active);
+      if (priorityKeys) {
+        const priSet = new Set(priorityKeys);
+        entries.sort(([a], [b]) => (priSet.has(b) ? 1 : 0) - (priSet.has(a) ? 1 : 0));
+      }
+      for (const [actK, uri] of entries) {
         if (uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
-          tasks.push(loadOne(uri, `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }));
+          tasks.push(loadOne(String(uri), `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }, isActiveGrp));
         }
       }
-    }
-    for (const grp of [`${active}_units`, `${active}_vfx`, `${other}_units`, `${other}_vfx`]) {
+    };
+    const pushSpriteGrp = (grp: string) => {
       const srcMap = this.nanoBananaRaw[grp] || {};
+      const isActiveGrp = grp.startsWith(active);
       for (const [k, meta] of Object.entries<any>(srcMap)) {
         if (meta && meta.uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${k}`)) {
           tasks.push(loadOne(meta.uri, `${grp}:${k}`, im => {
@@ -538,15 +605,35 @@ export const RealStageBridge: any = {
               }
             }
             this.imgCache[grp][k] = { img, w: meta.w, h: meta.h };
-          }));
+          }, isActiveGrp));
         }
       }
+    };
+    // Priority: current scene backdrop -> active units/vfx -> other active stages -> inactive style & icons
+    const activeStageMap = this.nanoBananaRaw[`${active}_stages`] || {};
+    const priorityStageKeys = Array.from(new Set([activeStageKey, activeActKey]));
+    for (const pk of priorityStageKeys) {
+      const uri = activeStageMap[pk];
+      if (uri && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${pk}`)) {
+        tasks.push(loadOne(String(uri), `${active}_stages:${pk}`, im => { this.imgCache[`${active}_stages`][pk] = im; }, true));
+      }
     }
+    pushSpriteGrp(`${active}_units`);
+    pushSpriteGrp(`${active}_vfx`);
+    for (const [actK, uri] of Object.entries(activeStageMap)) {
+      if (priorityStageKeys.includes(actK)) continue;
+      if (uri && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${actK}`)) {
+        tasks.push(loadOne(String(uri), `${active}_stages:${actK}`, im => { this.imgCache[`${active}_stages`][actK] = im; }, true));
+      }
+    }
+    pushStageGrp(`${other}_stages`, [activeStageKey, activeActKey]);
+    pushSpriteGrp(`${other}_units`);
+    pushSpriteGrp(`${other}_vfx`);
     const fc8IconMap = this.nanoBananaRaw.fc8_icons || {};
     for (const [ik, rawVal] of Object.entries(fc8IconMap)) {
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
       if (uri && !this.v48Stage.failedSpriteKeys.has(`fc8_icons:${ik}`)) {
-        tasks.push(loadOne(uri, `fc8_icons:${ik}`, im => { this.imgCache.fc8_icons[ik] = im; }));
+        tasks.push(loadOne(uri, `fc8_icons:${ik}`, im => { this.imgCache.fc8_icons[ik] = im; }, false));
       }
     }
     const hd2dIconMap = this.nanoBananaRaw.hd2d_icons || {};
@@ -554,7 +641,7 @@ export const RealStageBridge: any = {
       const rawVal = hd2dIconMap[ik];
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
       if (uri && !this.v48Stage.failedSpriteKeys.has(`hd2d_icons:${ik}`)) {
-        tasks.push(loadOne(uri, `hd2d_icons:${ik}`, im => { this.imgCache.hd2d_icons[ik] = im; }));
+        tasks.push(loadOne(uri, `hd2d_icons:${ik}`, im => { this.imgCache.hd2d_icons[ik] = im; }, false));
       }
     }
     // Keep spare bandwidth for the UI; the other art style and icons can wait.
@@ -580,7 +667,7 @@ export const RealStageBridge: any = {
 
   getActiveStageKey(forceAct = null, is8Bit = this.tier === 'fc_8bit') {
     if (forceAct != null) return String(forceAct);
-    const bank = is8Bit ? this.nanoBananaRaw.fc8_stages : this.nanoBananaRaw.hd2d_stages;
+    const bank = (is8Bit ? this.nanoBananaRaw?.fc8_stages : this.nanoBananaRaw?.hd2d_stages) || {};
     const curr = Game.mapNodes?.[Game.currentNodeIndex || 0];
     if (
       is8Bit &&
@@ -1671,6 +1758,10 @@ export const RealStageBridge: any = {
     if (pill) pill.textContent = `主题: ${names[this.tier]}`;
 
     this.syncStageBudgetsV48();
+    if (this.tier !== 'hd2d_diorama' && this.narrativeTimerId) {
+      clearInterval(this.narrativeTimerId);
+      this.narrativeTimerId = null;
+    }
     if (isPureText) {
       this.resetStageFeedbackOnBoundaryV47('stage_exit');
     } else if (!this.assetsPreloaded) {

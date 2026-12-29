@@ -14,7 +14,6 @@ import { tryTriggerExp22CTShortenV46 } from '../masteries/c2_necromancer/curseHe
 import { getInheritedTSlotReplacementSpecV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import {
-  evaluateWorldSecondaryPassivesV43,
   stepSecondaryFrameHooksV4,
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
@@ -30,6 +29,8 @@ import {
   needsCorpseV4,
   pickPreferredTargetEnemyIdV44,
   runPhase1And2ContinuousAndExpiry,
+  settleProjectileBatchesV4,
+  spawnActionProjectilesV4,
   stepCompanionAttacksPhase8V44,
   stepPersistentObjectPulsesV43,
 } from './frameStepperHelpers.js';
@@ -73,7 +74,7 @@ import {
 } from './frameCombatResolution.js';
 import { spawnOrMaintainPersistentObjectV4 } from './persistentObjects.js';
 import { computeTriggerCarrierBaseSumV48 } from './triggerEffectsV48.js';
-import { spawnProjectileBatchV4, stepProjectilesOneFrameV4 } from './projectiles.js';
+import { stepProjectilesOneFrameV4 } from './projectiles.js';
 import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
 import { captureEnemyOpeningLifeV48, settleFrameAllyContribV48 } from './triggerContributionWindowV48.js';
 import { exportTriggerTelemetryV4, releaseCompletedTriggerRootsV48, type TriggerEventCandidateV4 } from './triggerEngine.js';
@@ -91,18 +92,6 @@ export {
   resolveHeroEffectiveSpeedsV44,
   resolveSubEntityDamageAgainstEnemyV4,
 };
-
-function settleProjectileBatches(w: SimBattleWorldV4): void {
-  // Bank catches before retiring a batch; a split or returning projectile may still share it.
-  for (const id in w.projectileBatches) {
-    const batch = w.projectileBatches[id];
-    if (batch.caughtReturningAxes > 0) {
-      w.hero.pending7BCaughtAxeBonus = (w.hero.pending7BCaughtAxeBonus ?? 0) + batch.caughtReturningAxes;
-      batch.caughtReturningAxes = 0;
-    }
-    if (!w.projectiles.some(p => p.batchId === id)) delete w.projectileBatches[id];
-  }
-}
 
 function runPhase3And4ActionsAndProjectiles(
   w: SimBattleWorldV4,
@@ -123,33 +112,7 @@ function runPhase3And4ActionsAndProjectiles(
       const target = w.enemies.find((e) => e.id === act.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
       let effHit = false;
       if (act.spawnsProjectile && target) {
-        const pierceBonus = evaluateWorldSecondaryPassivesV43(w).resonancePierceBonus;
-        const batchId = `${act.rootId}_b${act.currentSegment}`;
-        const pc = act.projectileConfig;
-        const projSpdPct = (w.hero.combatEffects?.projectileSpeedPct ?? 0) + (pc?.speedBonusPct ?? 0);
-        const spawned = spawnProjectileBatchV4({
-          batchId, rootId: act.rootId, ownerId: act.ownerId,
-          origin: w.hero.pos, targetPos: { x: target.x, y: target.y },
-          speedPerFrame: 2.5 * (1 + projSpdPct / 100), count: pc?.count ?? 1, routeMultiplier: act.routeMultiplier,
-          pierce: (pc?.pierce ?? 0) + pierceBonus, chain: (pc?.chain ?? 0) + (act.limitedChainBonus ?? 0),
-          allowBoundedExtraChain: pc?.allowBoundedExtraChain, split: pc?.split, returnFlight: pc?.returnFlight,
-          isThrowingAxe: pc?.isThrowingAxe, allowScatterFocusExtraHit: pc?.allowScatterFocusExtraHit,
-          chainRetentionOverrideV48: pc?.chainRetentionOverrideV48, scatterExtraHitScaleV48: pc?.scatterExtraHitScaleV48,
-          pierceFalloffMultV48: pc?.pierceFalloffMultV48, unusedChainSingleRefract: pc?.unusedChainSingleRefract,
-          extraSingleRefractHops: pc?.extraSingleRefractHops, splitReturnRetentionBonus: pc?.splitReturnRetentionBonus,
-          bonusCritChanceOnMarkedTarget: act.bonusCritChanceOnMarkedTarget,
-          bonusElementPenetration: act.bonusElementPenetration,
-          bonusPenetrationElement: act.bonusPenetrationElement,
-          executeUnder35Mult: act.executeUnder35Mult,
-          skillId: act.skillId,
-          slot: (act.slot === 'P' || act.slot === 'Q' || act.slot === 'T' || act.slot === 'U') ? act.slot : 'Q',
-          baseKind: act.baseKind, activeHand: act.activeHand, nativeElement: act.nativeElement, tags: act.tags,
-          effectiveSkillLevel: act.effectiveSkillLevel, committedStartupPaid: act.committedStartupPaid,
-          effectiveness: act.effectiveness, segmentWeight: act.segmentWeight,
-        });
-        if (effects) spawned.tracker.heroActionBatch = true;
-        w.projectileBatches[batchId] = spawned.tracker;
-        w.projectiles.push(...spawned.projectiles);
+        spawnActionProjectilesV4(w, act, target, effects);
         effHit = true;
       } else if (act.spawnsPersistentKind && target) {
         const elemIdx = ELEMENT_INDEX_V4[act.nativeElement];
@@ -183,7 +146,7 @@ function runPhase3And4ActionsAndProjectiles(
       enemies: w.enemies.filter((e) => e.life > 0), ownerPos: w.hero.pos,
     });
     w.projectiles = projStep.activeProjectiles;
-    settleProjectileBatches(w);
+    settleProjectileBatchesV4(w);
     if (projStep.hits.length > 0) {
       resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
     }
