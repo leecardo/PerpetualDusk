@@ -180,18 +180,10 @@ export const FISSION_THROWING_7B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return 'handled_instant';
     }
     let caughtAxesBonus = 0;
-    if (isReturnR) {
-      if ((world.hero.pending7BCaughtAxeBonus ?? 0) > 0 && (slot === 'P' || slot === 'Q')) {
-        caughtAxesBonus += world.hero.pending7BCaughtAxeBonus!;
-        world.hero.pending7BCaughtAxeBonus = 0;
-      }
-      for (const tr of Object.values(world.projectileBatches)) {
-        if (tr.caughtReturningAxes > 0) {
-          caughtAxesBonus += tr.caughtReturningAxes;
-          tr.caughtReturningAxes = 0;
-        }
-      }
+    if (isReturnR && (slot === 'P' || slot === 'Q')) {
+      caughtAxesBonus = world.hero.pending7BCaughtAxeBonus ?? 0;
       if (caughtAxesBonus > 0) {
+        world.hero.pending7BCaughtAxeBonus = 0;
         world.hero.secondaryResource = Math.min(4, world.hero.secondaryResource + Math.min(2, caughtAxesBonus));
       }
     }

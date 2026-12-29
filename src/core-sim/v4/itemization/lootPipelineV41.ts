@@ -469,35 +469,31 @@ export function rollExpeditionLootV41(params: {
   const baseUniqueChance = rawUniqueChance * capScale;
   const setOrMiSpan = rawSetOrMiSpan * capScale;
   const maxBaseReq = Math.max(1, alvl + 2);
-  const eligibleUniques = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
-    (c) => c.rarity === 'unique' && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
-  );
-  const eligibleSetsOrMis = ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(
-    (c) => c.rarity !== 'unique' && (isBoss || c.rarity !== 'monster_infrequent') && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq),
-  );
+  const eligibleUnique = (c: UnifiedEndgameCatalogEntryV41) =>
+    c.rarity === 'unique' && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq);
   const endgamePityActive = isEndgameUniquePityActiveV44(params.difficulty);
-  const pityTriggered = endgamePityActive && eligibleUniques.length > 0 && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
+  const pityTriggered = endgamePityActive && params.lootProgress.normalUniqueMissCount + 1 >= UNIQUE_SOFT_PITY_CAP_V41;
   const mf = Math.max(0, Math.min(500, params.magicFind ?? 0));
   const sample = pull();
   const qSample = sample / (1 + (1 - sample) * mf / (200 + mf));
   const sSample = sample / (1 + (1 - sample) * (mf * 0.85) / (210 + mf));
   const uSample = sample / (1 + (1 - sample) * (mf * 0.90) / (190 + mf));
-  const hitUnique = eligibleUniques.length > 0 && (pityTriggered || uSample < baseUniqueChance);
-  const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && sSample < baseUniqueChance + setOrMiSpan;
-  const discoveredSet = new Set(params.grail.discoveredCatalogIds);
-  const preferChaseUniques = Boolean(bias?.preferChaseUniques || params.lootContextV42?.waypointId === 'wp_a5_baal');
-  const catOpts = { rank, preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId };
+  // Most equipment rolls need neither a full catalog scan nor a copy of the grail.
+  const eligibleUniques = pityTriggered || uSample < baseUniqueChance
+    ? ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(eligibleUnique) : [];
+  const eligibleSetsOrMis = !eligibleUniques.length && sSample < baseUniqueChance + setOrMiSpan
+    ? ALL_144_ENDGAME_CATALOG_ITEMS_V41.filter(c => c.rarity !== 'unique' && (isBoss || c.rarity !== 'monster_infrequent')
+      && isCatalogEntryEligibleAtAreaLevel(c, rank, alvl, maxBaseReq)) : [];
 
   let rarity: ItemRarityV41;
   let base: ItemBaseDefinitionV41;
   let catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined;
 
-  if (hitUnique) {
-    catalogEntry = pickGrailWeightedCatalogEntry(eligibleUniques, discoveredSet, pull(), bias?.preferCategories, catOpts)!;
-    rarity = 'unique';
-    base = getFormalBaseByIdV41(catalogEntry.baseId)!;
-  } else if (hitSetOrMi) {
-    catalogEntry = pickGrailWeightedCatalogEntry(eligibleSetsOrMis, discoveredSet, pull(), bias?.preferCategories, catOpts)!;
+  if (eligibleUniques.length || eligibleSetsOrMis.length) {
+    const pool = eligibleUniques.length ? eligibleUniques : eligibleSetsOrMis;
+    const preferChaseUniques = Boolean(bias?.preferChaseUniques || params.lootContextV42?.waypointId === 'wp_a5_baal');
+    catalogEntry = pickGrailWeightedCatalogEntry(pool, new Set(params.grail.discoveredCatalogIds), pull(), bias?.preferCategories,
+      { rank, preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId })!;
     rarity = catalogEntry.rarity;
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {
@@ -525,7 +521,7 @@ export function rollExpeditionLootV41(params: {
         ? params.lootProgress.normalUniqueMissCount
         : rarity === 'unique'
           ? 0
-          : eligibleUniques.length > 0
+          : ALL_144_ENDGAME_CATALOG_ITEMS_V41.some(eligibleUnique)
             ? params.lootProgress.normalUniqueMissCount + 1
             : params.lootProgress.normalUniqueMissCount,
     highRuneMissCount: params.lootProgress.highRuneMissCount,

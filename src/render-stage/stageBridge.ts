@@ -397,11 +397,14 @@ export const RealStageBridge: any = {
       this.breakFlashFrames = 0;
       this.ascensionFlashFrames = 0;
     }
+    let saved = true;
     try {
       if (typeof localStorage !== 'undefined' && localStorage) {
         localStorage.setItem('pd_low_fx_v47', this.lowFxMode ? '1' : '0');
       }
-    } catch (_) {}
+    } catch {
+      saved = false;
+    }
     if (typeof document !== 'undefined') {
       document.documentElement?.setAttribute('data-low-fx', this.lowFxMode ? '1' : '0');
       const btn = document.getElementById('btnToggleLowFx');
@@ -411,7 +414,8 @@ export const RealStageBridge: any = {
       }
     }
     if (showFeedback && typeof showToast === 'function') {
-      showToast(this.lowFxMode ? '已开启低特效/减动态模式：关闭震屏、频闪与拖尾，保留清晰轮廓、读数与预警。' : '已恢复标准舞台特效。', 'info');
+      const status = this.lowFxMode ? '已精简特效：关闭震屏、频闪和拖尾，保留伤害数字与预警。' : '已恢复标准特效。';
+      showToast(saved ? status : `${status}浏览器无法保存设置，刷新后需重新选择。`, 'info');
     }
   },
   toggleLowFxMode() {
@@ -1619,7 +1623,9 @@ export const RealStageBridge: any = {
       if (typeof localStorage !== 'undefined' && localStorage) {
         localStorage.setItem('pd_ui_theme_v23', this.tier);
       }
-    } catch (_) {}
+    } catch {
+      if (showFeedback && typeof showToast === 'function') showToast('画面已切换，但浏览器无法保存设置，刷新后需重新选择。', 'info');
+    }
 
     const names = {
       text_gothic: '纯文字哥特',
@@ -2052,7 +2058,7 @@ export const RealStageBridge: any = {
     const wepBaseId = String(Game.equipped?.weapon?.baseId || '');
     const isNonBowWeapon = mKey === 'valkyrie_ranger' && /jav|spear|sword|axe|mace|dagger|claw/.test(wepBaseId);
     const units: any[] = [
-      { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, branchChoice, visual, slot, nativeElement: action?.nativeElement, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, isNonBowWeapon, torsoMicroPx: heroSnap?.torsoMicroOffsetPx ?? 0, arcPolarity: heroSnap?.arcPolarity ?? 0, isHitFlashingV48: this.v48Stage.isUnitHitFlashing('hero', nowSnapMs, Boolean(this.lowFxMode), this.tier), team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : (heroSnap?.actionProgress01 || heroProg), color: heroTint, glow: kit.fxColor, scale: mKey === 'primal_druid' && doc === 'B' ? (branchChoice === 'R' ? heroScale * 1.14 : heroScale * 1.03) : (mKey === 'zealot_penitent' && doc === 'C' ? heroScale * 1.10 : heroScale) },
+      { id: 'sorc', kind: 'sorc', mastery: mKey, doctrine: doc, branchChoice, visual, slot, targetId, nativeElement: action?.nativeElement, skillKind: curSk, isMeleeAct, isMeleeDash, dashOriginX, isNonBowWeapon, torsoMicroPx: heroSnap?.torsoMicroOffsetPx ?? 0, arcPolarity: heroSnap?.arcPolarity ?? 0, isHitFlashingV48: this.v48Stage.isUnitHitFlashing('hero', nowSnapMs, Boolean(this.lowFxMode), this.tier), team: 'ally', lvl: heroLvl, x: heroX, lane: heroLane, hp: c.hero.hp, maxHp: Math.max(1, c.hero.maxHp), mp: c.hero.mana, maxMp: Math.max(1, c.hero.maxMana), phase: heroPhase, prog: heroPhase === 'idle' ? 0 : (heroSnap?.actionProgress01 || heroProg), color: heroTint, glow: kit.fxColor, scale: mKey === 'primal_druid' && doc === 'B' ? (branchChoice === 'R' ? heroScale * 1.14 : heroScale * 1.03) : (mKey === 'zealot_penitent' && doc === 'C' ? heroScale * 1.10 : heroScale) },
       { id: 'merc', kind: 'merc', mercType: Game.mercType, team: 'ally', lvl: heroLvl, x: mercX, lane: mercLane, hp: c.merc.hp, maxHp: Math.max(1, c.merc.maxHp), mp: mercProg, maxMp: 1, phase: mercPhase, prog: (mercPhase === 'idle' || mercPhase === 'dead') ? 0 : mercProg, color: mercSpec.tint, glow: mercSpec.tint, scale: Game.mercType === 'act5_barbarian' ? 1.24 : 1.08 }
     ];
     const stageExtras = world ? activeStageUnits(world) : [];
@@ -3260,7 +3266,7 @@ export const RealStageBridge: any = {
     if (!slot) return;
     const { key, placement } = sorc.visual ?? skillVisual(sorc.mastery, kit.doctrine || 'A', slot, sorc.branchChoice, sorc.nativeElement, sorc.primaryPoints);
     const hero = this.getUnitAnchors(sorc, projPt, is8Bit);
-    const enemy = enemies?.find(e => e.isTarget) ?? enemies?.[0];
+    const enemy = sorc.targetId != null ? enemies?.find(e => e.id === sorc.targetId) : enemies?.find(e => e.isTarget) ?? enemies?.[0];
     if (!enemy && placement !== 'self') return;
     const target = enemy ? this.getUnitAnchors(enemy, projPt, is8Bit) : hero;
     const t = Math.max(0, Math.min(1, (sorc.prog - 0.36) / 0.5));

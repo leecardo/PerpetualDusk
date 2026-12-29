@@ -21,6 +21,7 @@ import { on5ATempestPilgrimHammerActionV44 } from '../secondaryAndKeystone/exper
 import { matchesPersistentKindForResonanceV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 import {
+  compute5AHammerBaseV48,
   compute5ASanctumPulseRatioV44,
   compute5BLeftArmorBonusPctV44,
   grantTimedTacticalShieldV44,
@@ -121,9 +122,8 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
       const sw5A = getV48BalanceSwitches().r3BlessedHammer5ASoloBoss24Pct;
       const loneBoss = sw5A && world.enemies.filter((e) => e.life > 0).length === 1 && Boolean(target.isEliteOrBoss);
-      const hammerBase = sw5A
-        ? (24 + 1.56 * world.build.level + pools.effectiveSlotLevels.P * 4.3 + magicFlat * 2.30) * magicInc * routeScale * auraMult * awkMult
-        : (40 + 2.55 * world.build.level + pools.effectiveSlotLevels.P * 6.5 + magicFlat * 1.0) * magicInc * routeScale * auraMult * awkMult;
+      const hammerBase = compute5AHammerBaseV48(world.build.level, pools.effectiveSlotLevels.P, magicFlat)
+        * magicInc * routeScale * auraMult * awkMult;
       spawnOrMaintainPersistentObjectV4(world.persistentObjects, {
         uid: `hammer_f${world.frame}`, kind: 'hammer', ownerId: 'hero', carrierId: null,
         pos: { x: target.x, y: target.y }, spawnFrame: world.frame, endFrame: world.frame + initLife,

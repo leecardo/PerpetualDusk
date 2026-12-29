@@ -178,12 +178,81 @@ function makeStubCanvasCtx() {
   };
 }
 
+function graduationWorld(m, pm, branch, enemies, seed = 33) {
+  const build = buildCanonicalHeroBuild(m, pm, branch, 75);
+  const world = m.createInitialBattleWorldV4({ build, rng: m.createRngStreamsV4(seed), enemies });
+  const gear = buildTierLoadoutForMastery(m, pm, 'graduation', build, { includeSunder: true });
+  const snap = m.compileLoadoutToBattleWorldV4({ ...gear, build, catalog: m.FORMAL_CATALOG_V41 });
+  m.applyCompiledLoadoutWithConservationV41(world, snap, {});
+  return world;
+}
+
+function verifyMasteryTargets(m) {
+  const masteries = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries;
+  assert.equal(masteries.length, 21);
+  for (const pm of masteries) for (const branch of ['L', 'R']) {
+    const enemies = [2.9, 3.2, 2.1].map((x, i) => ({ ...mkT08WaveEnemies(1)[0],
+      x, y: i * 0.15, id: `e${i}`, life: 1e7, maxLife: 1e7 }));
+    const w = graduationWorld(m, pm, branch, enemies);
+    const ctrl = new m.StageRuntimeControllerV48();
+    const damage = new Map();
+    ctrl.popAgg.ingest = fact => {
+      if (fact.category !== 'hero_vital') damage.set(fact.targetId, (damage.get(fact.targetId) || 0) + fact.rawAmount);
+    };
+    const slots = new Set();
+    let total = 0;
+    for (let f = 0; f < 600; f++) {
+      w.hero.mana = w.hero.maxMana - w.hero.reservedMana;
+      const before = w.enemies.map(e => e.life);
+      const fx = { hits: [], dotTicksV47: [], vitalEventsV48: [] };
+      const step = m.stepFrameV4(w, { shellEffects: fx, choose: () => ({ slot: 'PTQU'[Math.floor(f / 35) % 4], multiplier: 1 }) });
+      if (w.activeAction) slots.add(w.activeAction.slot);
+      damage.clear();
+      ctrl.ingestWorldTick({ world: w, events: step.stage.events, effects: fx, nowMs: f * 40, speed: 1,
+        tier: 'hd2d_diorama', viewportWidthPx: 960, activeTab: 'battle', routeKey: pm.masteryId,
+        heroCoord: { x: 2, lane: 1 }, resolveTargetCoord: () => ({ x: 8, lane: 1 }) });
+      w.enemies.forEach((e, i) => {
+        const loss = before[i] - e.life;
+        assertNear(damage.get(e.id) || 0, loss, 1e-6, `${pm.masteryId}${branch} frame=${f} target=${e.id}`);
+        total += loss;
+        damage.delete(e.id);
+      });
+      assert.equal(damage.size, 0);
+    }
+    assert.ok(total > 0, pm.masteryId);
+    assert.equal(slots.size, 4, `${pm.masteryId}${branch}: ${[...slots]}`);
+  }
+}
+
+function verifyLongCombat(m) {
+  for (const id of ['7B', '7A', '5A']) {
+    const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(x => x.masteryId === id);
+    const enemies = [{ ...mkT08WaveEnemies(1)[0], x: 3, y: 0, life: 1e10, maxLife: 1e10 }];
+    const w = graduationWorld(m, pm, 'R', enemies);
+    const tick = slot => {
+      w.hero.mana = w.hero.maxMana;
+      m.stepFrameV4(w, { shellEffects: { hits: [] }, choose: () => ({ slot, multiplier: 1 }) });
+    };
+    if (id === '7B') {
+      w.projectileBatches.axe = { rootCollisions: 0, caughtReturningAxes: 0 };
+      w.projectiles.push({ batchId: 'axe', isThrowingAxe: true, isReturning: true, pos: { ...w.hero.pos }, vel: { vx: 1, vy: 0 } });
+      tick('U');
+      assert.equal(w.activeAction?.slot, 'U');
+      assert.equal(w.hero.pending7BCaughtAxeBonus, 1, 'U must not consume the axe bonus');
+      for (let i = 0; i < 50 && w.activeAction?.slot !== 'P'; i++) tick('P');
+      assert.equal(w.hero.pending7BCaughtAxeBonus, 0, 'next throw consumes the bonus');
+    }
+    for (let i = 0; i < 15000; i++) tick('P');
+    assert.ok(w.enemies[0].life < 1e10, id);
+    assert.deepEqual(Object.keys(w.projectileBatches).sort(), [...new Set(w.projectiles.map(p => p.batchId))].sort(), id);
+    assert.ok(w.terminationsLog.length <= 128 && (id !== '5A' || w.terminationsLog.length >= 64), id);
+    console.log(id, '15000F: active batches', Object.keys(w.projectileBatches).length, 'termination history', w.terminationsLog.length);
+  }
+}
+
 function run1500FrameVariant(m, cfg) {
   const pm = m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(p => p.masteryId === '2B');
-  const build = buildCanonicalHeroBuild(m, pm, 'L', 75);
-  const loadout = buildTierLoadoutForMastery(m, pm, 'graduation', build, { includeSunder: true });
-  const w = m.createInitialBattleWorldV4({ build, rng: m.createRngStreamsV4(0x480608), enemies: mkT08WaveEnemies(1) });
-  m.applyEquippedLoadoutToBattleWorldV41?.(w, loadout.equippedBySlot);
+  const w = graduationWorld(m, pm, 'L', mkT08WaveEnemies(1), 0x480608);
   w.hero.maxLife = 4500; w.hero.life = 4100; w.hero.maxMana = 1500; w.hero.mana = 1500;
   w.triggers = [
     ...(w.triggers ?? []),
@@ -203,7 +272,7 @@ function run1500FrameVariant(m, cfg) {
     const stepOut = m.stepFrameV4(w, { shellEffects: fx, choose: () => ({ slot, multiplier: 1 }) });
     const nowMs = f * (40 / cfg.speed);
     ctrl.ingestWorldTick({
-      world: w, events: stepOut?.events, effects: fx, nowMs, speed: cfg.speed, viewportWidthPx: cfg.vw,
+      world: w, events: stepOut.stage.events, effects: fx, nowMs, speed: cfg.speed, viewportWidthPx: cfg.vw,
       lowFxMode: cfg.lowFx, tier: cfg.tier, activeTab: 'battle', routeKey: '2B', heroIsMeleeAction: false,
       heroCoord: { x: 2.3, lane: 1 }, resolveTargetCoord: () => ({ x: 7.4, lane: 1 }),
     });
@@ -219,7 +288,7 @@ function run1500FrameVariant(m, cfg) {
     }
     trace.push({
       frame: w.frame, nextEventSeq: w.nextEventSeq,
-      eventSig: (stepOut?.events ?? []).map(e => `${e.seq ?? 0}:${e.kind}`).join('|'),
+      eventSig: stepOut.stage.events.map(e => `${e.eventSeq}:${e.kind}`).join('|'),
       hitsSig: fx.hits.map(h => `${h.targetId}:${h.source}:${h.damage.toFixed(6)}`).join('|'),
       ledgerLen: w.resourceLedger.length, heroLife: Number(w.hero.life.toFixed(6)),
       heroMana: Number(w.hero.mana.toFixed(6)),
@@ -309,7 +378,7 @@ function verifyT09FlashAudioAndDanger(m) {
   assert.ok(html.includes('灰烬督军') && html.includes('熔火余烬爆炸预警') && html.includes('25F') && html.includes('冥河执政'), 'T09 25F gothic text danger banner');
 }
 
-function verifyT17AndT20LifecycleAndConservation(m) {
+function verifyT17Lifecycle(m) {
   // T17: speed switches, pause, background resume + 250ms long frame <= 1 beat, wave/morph/death/switch, 30/60/120Hz
   for (const hz of [30, 60, 120]) {
     const ctrl = new m.StageRuntimeControllerV48();
@@ -325,7 +394,9 @@ function verifyT17AndT20LifecycleAndConservation(m) {
     ctrl.onBoundaryReset('hero_switch');
     assert.equal(ctrl.heroSnap, null);
   }
+}
 
+function verifyT20Conservation(m) {
   // T20: multi-target overkill + multi-source + vital isolation + full-slot visuallyOmittedRaw conservation <= 1e-6
   const w = m.createInitialBattleWorldV4({
     build: { level: 60, normalMilestonesCleared: 5, primaryClassId: 'c4_warrior', primaryMasteryId: '4A', primaryPoints: { P: 15, Q: 12, T: 6, U: 6 }, branchChoice: 'L', secondary: { kind: 'none', transmutationChannels: [] }, secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 }, allocatedAttributes: { str: 120, dex: 90, vit: 90, ene: 60 }, activeSlotReplacements: [] },
@@ -355,6 +426,27 @@ function verifyT17AndT20LifecycleAndConservation(m) {
   const sb = m.RealStageBridge;
   sb.liveEnemyPositions = [{ uid: 'A', x: 7, lane: 1 }];
   assert.equal(sb.resolveEnemyCoordV48('C', enemies).lane, 2, 'missing target uses own stage slot');
+  const shooter = { x: 2, lane: 1, team: 'ally', slot: 'P', targetId: 'C', prog: 0.7, visual: { key: 'test', placement: 'shot' } };
+  const project = (sx, sy) => ({ sx, sy });
+  for (const fc of [false, true]) {
+    const survivors = [{ id: 'A', x: 7, lane: 1 }, { id: 'C', x: 9, lane: 2, isTarget: true }];
+    assert.equal(sb.resolveSkillPose(shooter, survivors, project, {}, fc).enemy.id, 'C');
+    survivors.pop();
+    assert.equal(sb.resolveSkillPose(shooter, survivors, project, {}, fc), undefined, 'a finishing shot must not jump to survivor A');
+  }
+
+  const stage = new m.StageRuntimeControllerV48();
+  const action = { actorId: 'hero', rootId: 'root_1', slot: 'T', startFrame: w.frame, endFrame: w.frame + 12, targetId: 'A' };
+  const tick = { world: { ...w, activeAction: action, enemies: [{ id: 'A', life: 1 }] }, nowMs: 100,
+    speed: 1, tier: 'hd2d_diorama', viewportWidthPx: 960, activeTab: 'battle', routeKey: '4A',
+    heroCoord: { x: 2, lane: 1 }, resolveTargetCoord: () => ({ x: 8, lane: 1 }) };
+  const frame = { ...tick, dtMs: 16, hasLivingEnemies: true, leadEnemy: { x: 8, lane: 1 }, heroFormationX: 2, heroFormationLane: 1 };
+  stage.ingestWorldTick(tick);
+  stage.ingestWorldTick({ ...tick, world: { ...tick.world, activeAction: null, enemies: [{ id: 'B', life: 1 }] } });
+  assert.equal(stage.stepVisualFrame(frame).heroSnap.accentsFiredThisStep.length, 0, 'discard stale T before next wave paints');
+  stage.onBoundaryReset('hero_switch');
+  stage.ingestWorldTick(tick);
+  assert.equal(stage.stepVisualFrame(frame).heroSnap.ordinaryBeatFiredThisStep, true, 'a new hero may reuse root_1');
   const hit = { source: 'action', rootId: 'cast', targetId: 'A', damage: 10, baseKind: 'K' };
   const groups = m.groupHeroHitsV4(enemies, [hit, { ...hit, targetId: 'C', damage: 7 },
     { ...hit, targetId: 'B', damage: 0 }, { ...hit, targetId: 'B', source: 'trigger' },
@@ -393,9 +485,12 @@ function verifyT17AndT20LifecycleAndConservation(m) {
 
 const m = loadM06StageBundle();
 verifyM06HygieneAndCaps();
+verifyMasteryTargets(m);
+verifyLongCombat(m);
 verifyT01Assassin6CAndAssetRouting(m);
 verifyT06AndT07ControllerIntegration(m);
 verifyT08Paired1500Frames(m);
 verifyT09FlashAudioAndDanger(m);
-verifyT17AndT20LifecycleAndConservation(m);
+verifyT17Lifecycle(m);
+verifyT20Conservation(m);
 console.log('[V4.8-M06 Gate 12 GREEN] T01 + T06 + T07 + T08 (1500Fx7 zero-divergence) + T09 + T17 + T20 (1e-6 conservation) ALL PASSED.');

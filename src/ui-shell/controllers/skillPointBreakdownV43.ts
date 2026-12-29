@@ -18,6 +18,7 @@ import {
   compute4AParryOverflowCounterBonusV44,
   compute4BMissingLifeHealRatioV44,
   compute4CShockwaveSlowPctV44,
+  compute5AHammerBaseV48,
   compute5ASanctumPulseRatioV44,
   compute5BLeftArmorBonusPctV44,
   compute6AMinePenetrationPctV44,
@@ -120,8 +121,8 @@ export function buildLiveSkillEvalContextV43(
     weaponScalar: wRaw * edMult,
     weaponPhysRaw: Math.max(10, Number(st?.v41WeaponPhys || 12)),
     spellScalar: sRaw * casterMult,
-    spellFlat: Math.max(0, Number(st?.v41SpellAddedFlatSum || 0)),
-    casterIncMult: casterMult,
+    spellFlat: Math.max(0, Number(masteryId === '5A' ? st?.v41SpellAddedFlat?.[5] ?? 0 : st?.v41SpellAddedFlatSum || 0)),
+    casterIncMult: masteryId === '5A' ? 1 + Number(st?.inc_dmg_by_elem?.magic || 0) / 100 : casterMult,
     shieldScalar: bRaw * edMult,
     bootScalar: kRaw * bootMult,
     clawScalar: cRaw * clawMult,
@@ -385,15 +386,18 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     }
     case '5A': {
       const A = (1.14 + 0.025 * u) * (ctx.awakened ? 1.22 : 1);
-      const singlePulse = (40 + 2.55 * L + 6.5 * p + ctx.spellFlat * 1.0) * ctx.casterIncMult * A;
+      const singlePulse = compute5AHammerBaseV48(L, p, ctx.spellFlat) * ctx.casterIncMult * synP * A;
       if (slot === 'P') {
-        return `单锤每0.48秒(12帧) ${r0(singlePulse)} 魔伤（上限${br === 'R' ? 5 : 3}锤）`;
+        return `光环开启时，单锤每0.48秒约 ${r0(singlePulse)} 魔伤（上限${br === 'R' ? 5 : 3}锤，未计敌群修正）`;
       }
-      if (slot === 'Q') return `直伤 ${r0(ctx.spellScalar * 1.45 * g * synQ * A)}${br === 'R' ? '' : ' + 引爆在场祝锤75%余伤'}`;
+      if (slot === 'Q') {
+        const recall = br === 'R' ? '' : ` + 引爆范围内祝锤${ctx.awakened ? 85 : 75}%余伤`;
+        return `直伤 ${r0(ctx.spellScalar * 1.45 * g * synQ * A)}${recall}`;
+      }
       if (slot === 'T') {
         const ring1 = r0(singlePulse * compute5ASanctumPulseRatioV44(lv, 1));
         const ringCap = r0(singlePulse * compute5ASanctumPulseRatioV44(lv, br === 'R' ? 5 : 3));
-        const mTail = tier >= 15 ? ' · 延寿+30F · 100F下次P零蓝 · 3脉冲缩至10F' : tier >= 10 ? ' · 延寿+30F · 100F下次P零蓝' : tier >= 5 ? ' · 祝锤恢复+30F寿命' : '';
+        const mTail = tier >= 15 ? ' · 延长1.2秒 · 下次铸锤免费 · 接下来3次脉冲间隔0.4秒' : tier >= 10 ? ' · 延长1.2秒 · 下次铸锤免费' : tier >= 5 ? ' · 祝锤延长1.2秒' : '';
         return `合一圣环脉冲 ${ring1}～${ringCap} 魔伤（单锤${p1(compute5ASanctumPulseRatioV44(lv, 1))}）${mTail}`;
       }
       return `祝福光环独立倍率 ${p1(1.14 + 0.025 * lv)}（较无光环 +${Number((14 + 2.5 * lv).toFixed(1))}%）`;

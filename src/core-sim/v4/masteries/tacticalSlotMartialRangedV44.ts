@@ -5,6 +5,7 @@
  */
 
 import type { Vec6 } from '../contracts/index.js';
+import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/battleWorld.js';
 import { evaluate6CFadeStateV46, resolveEnemyHexSummaryV46 } from './triMasteryStatusHelpersV46.js';
@@ -32,6 +33,12 @@ export function compute4BMissingLifeHealRatioV44(effectiveLevelT: number): numbe
 export function compute4CShockwaveSlowPctV44(effectiveLevelT: number): number {
   const lv = clampEffLv(effectiveLevelT);
   return Math.min(0.18, Math.round((0.06 + 0.005 * (lv - 1)) * 10000) / 10000);
+}
+
+export function compute5AHammerBaseV48(level: number, p: number, magicFlat: number): number {
+  return getV48BalanceSwitches().r3BlessedHammer5ASoloBoss24Pct
+    ? 24 + 1.56 * level + p * 4.3 + magicFlat * 2.30
+    : 40 + 2.55 * level + p * 6.5 + magicFlat;
 }
 
 export function compute5ASanctumPulseRatioV44(effectiveLevelT: number, hammerCount = 1): number {

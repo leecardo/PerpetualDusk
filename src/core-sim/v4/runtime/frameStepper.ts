@@ -90,6 +90,18 @@ export {
   resolveSubEntityDamageAgainstEnemyV4,
 };
 
+function settleProjectileBatches(w: SimBattleWorldV4): void {
+  // Bank catches before retiring a batch; a split or returning projectile may still share it.
+  for (const id in w.projectileBatches) {
+    const batch = w.projectileBatches[id];
+    if (batch.caughtReturningAxes > 0) {
+      w.hero.pending7BCaughtAxeBonus = (w.hero.pending7BCaughtAxeBonus ?? 0) + batch.caughtReturningAxes;
+      batch.caughtReturningAxes = 0;
+    }
+    if (!w.projectiles.some(p => p.batchId === id)) delete w.projectileBatches[id];
+  }
+}
+
 function runPhase3And4ActionsAndProjectiles(
   w: SimBattleWorldV4,
   triggerQueue: TriggerEventCandidateV4[],
@@ -169,6 +181,7 @@ function runPhase3And4ActionsAndProjectiles(
       enemies: w.enemies.filter((e) => e.life > 0), ownerPos: w.hero.pos,
     });
     w.projectiles = projStep.activeProjectiles;
+    settleProjectileBatches(w);
     if (projStep.hits.length > 0) {
       resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
     }
@@ -403,6 +416,11 @@ export function stepFrameV4(
   world.hero.life = Math.max(0, Math.min(world.hero.maxLife, world.hero.life));
   world.hero.mana = Math.max(0, Math.min(usableMaxMana, world.hero.mana));
   if (world.resourceLedger.length > 64) world.resourceLedger = world.resourceLedger.slice(-64);
+  // Live play needs only recent diagnostics; offline audits count all terminations.
+  if (effects) {
+    if (world.terminationsLog.length > 128) world.terminationsLog = world.terminationsLog.slice(-64);
+    if (world.contentionHistory.length > 128) world.contentionHistory = world.contentionHistory.slice(-64);
+  }
   releaseCompletedTriggerRootsV48(world);
 
   const ratio = world.totalManaDemanded > 0 ? world.totalManaSupplied / world.totalManaDemanded : 1.0;

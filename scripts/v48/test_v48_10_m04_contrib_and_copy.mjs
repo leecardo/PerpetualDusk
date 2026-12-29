@@ -35,6 +35,7 @@ function loadW07Bundle() {
         export * from './src/ui-shell/controllers/v41ItemFormatterZh';
         export * from './src/ui-shell/controllers/playerCatalog';
         export * from './src/ui-shell/controllers/v48TriggerInspectAndContribUi';
+        export * from './src/ui-shell/controllers/skillPointBreakdownV43';
       `,
     },
   });
@@ -267,6 +268,17 @@ function assertZeroRawTokens(text, label) {
 }
 
 function verifyPlayerCopyParityAndInvalidReasons(m) {
+  const base = m.createWikiBaselineContextV43('5A');
+  const ctx = m.buildLiveSkillEvalContextV43('5A', { level: 20 }, {
+    v41SpellAddedFlat: [0, 100, 0, 0, 0, 16], v41SpellAddedFlatSum: 116, inc_dmg_by_elem: { magic: 10 },
+  }, 'L', true, base.effLevels, base.hardRanks);
+  const p = m.buildSlotPointPreviewV43(ctx, 'P', 1, 2);
+  for (const [i, text] of [p.atCur, p.atPlus1, p.atPlus2].entries()) {
+    const pulse = (24 + 1.56 * 20 + 4.3 * (1 + i) + 16 * 2.3) * 1.10 * 1.165 * 1.22;
+    assert.ok(text.includes(`${Math.round(pulse)} 魔伤`), text);
+  }
+  assert.match(m.buildSlotPointPreviewV43(ctx, 'Q', 1, 0).atCur, /85%/);
+  assert.doesNotMatch(m.buildSlotPointPreviewV43({ ...ctx, branch: 'R' }, 'Q', 1, 0).atCur, /引爆/);
   for (const entry of m.V48_REPRESENTATIVE_CATALOG_MANIFEST) {
     const card = m.describeGrantedTriggerForPlayerV48(entry.grantedTrigger);
     assertZeroRawTokens(card.summaryLineZh, `${entry.id} summary`);

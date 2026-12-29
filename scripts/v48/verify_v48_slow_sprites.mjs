@@ -39,6 +39,17 @@ try {
   })()`);
   console.log(result);
   assert.deepEqual(result, { same: true, failed: false, ready: true, recovered: true, requests: 2 });
+  const warnings = await tab.evalJs(`(() => {
+    const orig = Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem = () => { throw new DOMException('Storage disabled', 'SecurityError'); };
+      StageBridge.setLowFxMode(true, true);
+      StageBridge.applyThemeToDom('fc_8bit', true);
+      return document.getElementById('toastContainer').textContent;
+    } finally { Storage.prototype.setItem = orig; }
+  })()`);
+  assert.match(warnings, /已精简特效.*无法保存/);
+  assert.match(warnings, /画面已切换.*无法保存/);
   assert.deepEqual(tab.pageErrors, []);
 } finally {
   await browser?.close();

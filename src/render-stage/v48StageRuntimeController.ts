@@ -334,6 +334,9 @@ export class StageRuntimeControllerV48 {
 
   onBoundaryReset(reason: 'wave_change' | 'hero_death' | 'hero_switch' | 'stage_exit' | 'hard_control'): void {
     if (reason === 'hard_control') return;
+    this.pendingHeroActions.length = 0;
+    this.pendingMercActions.length = 0;
+    this.pendingAccents.length = 0;
     if (reason === 'wave_change') {
       this.popAgg.onWaveTransition(this.waveSeq, this.lastNowMs);
       this.waveSeq += 1;
@@ -346,7 +349,6 @@ export class StageRuntimeControllerV48 {
       this.cadence.clearUnit('hero', 'death');
       this.cloneSlots.clear();
       this.hitFlashByUnit.clear();
-      this.pendingHeroActions.length = 0;
       return;
     }
     this.popAgg.closeStageOrSwitchHero();
@@ -354,12 +356,13 @@ export class StageRuntimeControllerV48 {
     this.cloneSlots.clear();
     this.hitFlashByUnit.clear();
     this.flushedDeadTargets.clear();
-    this.pendingHeroActions.length = 0;
-    this.pendingMercActions.length = 0;
-    this.pendingAccents.length = 0;
     this.heroSnap = null;
     this.mercSnap = null;
     this.lastWaveSig = '';
+    this.lastHeroRootId = '';
+    this.lastMercCycleId = '';
+    this.lastLedgerFrame = -1;
+    this.lastRouteSig = '';
   }
 
   ingestWorldTick(input: StageTickIngestInputV48): readonly VisibleCombatPopV48[] {
