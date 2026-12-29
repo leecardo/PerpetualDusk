@@ -31,8 +31,9 @@ export async function runProgression(cdp) {
     const stages = [];
     for (const next of ['nightmare','hell']) {
       sl._manualCampHold = false;
-      // V4.2 level-gap XP attenuation keeps a fresh auto-cruiser underlevelled; allow up to 80 simulated minutes per difficulty.
-      for (let tick = 0; tick < 120000 && !sl.clearedDifficulties.includes(sl.difficulty); tick++) {
+      // Level-gap XP attenuation can leave a fresh auto-cruiser midway through Nightmare after 80 minutes.
+      const tickLimit = sl.difficulty === 'nightmare' ? 360000 : 120000;
+      for (let tick = 0; tick < tickLimit && !sl.clearedDifficulties.includes(sl.difficulty); tick++) {
         window.stepSingleTick();
         if (window.Game.combat?._awaitingWaveClearSettle || window.hasPendingV41SettlementsV4?.()) {
           await window.waitForV41SettlementDrainV4();

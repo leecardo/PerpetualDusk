@@ -213,7 +213,7 @@ async function replayF3F4AndF5InTab(tab, resArmorUid) {
       && Boolean(document.querySelector('#v41WsCommitResultBanner [data-v46-w11-result="1"]'));
 
     const sG = live.getSession();
-    const grail = await live.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sG.rev, sharedGrail: { ...sG.grail, discoveredCatalogIds: ['v41_set_1A_helm', 'v41_set_1A_gloves'] } });
+    const grail = await live.commitIntent({ kind: 'sync_host_meta_v41', expectedRev: sG.rev, sharedGrail: { ...sG.grail, discoveredCatalogIds: ['v41_set_1A_helm', 'v41_set_1A_belt'] } });
     if (!grail.ok) throw new Error('F5 grail fixture: ' + grail.errorCode);
     sl.unlockedDifficulties = ['normal', 'nightmare'];
     sl.unlockedWaypointActs = [1, 2, 3];

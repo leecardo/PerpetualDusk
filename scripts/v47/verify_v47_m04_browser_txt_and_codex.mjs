@@ -194,7 +194,7 @@ function assertViewportM04Results(vpLabel, r1, r2) {
   // 2) TXT-02 & TXT-03 Codex positive & negative checks
   assert.ok(r1.walkthroughText.includes('在角色页选择主专精') && !r1.walkthroughText.includes('在英雄页'), `${vpLabel} hero->char nav term`);
   assert.ok(r1.runewordsText.includes('共 42 道符文之语'), `${vpLabel} dynamic 42 runewords count`);
-  for (const canonical of ['宿命崩解', '三重圣环', '幽影绝杀', '厄咒编织', '圣律导引', '圣歌齐奏', '净世誓言', '影毒裂刃', '影散震爆', '暮影分身', '非消耗催化', '不缩短持续时间', '18%可用法力下限']) {
+  for (const canonical of ['宿命崩解', '三重圣环', '幽影绝杀', '厄咒编织', '圣律导引', '圣歌齐奏', '净世誓言', '影毒裂刃', '影散震爆', '暮影分身', '非消耗催化', '不缩短持续时间', '18%是留给施法的可用法力下限']) {
     assert.ok(r1.guideText.includes(canonical), `${vpLabel} build_master_guide missing canonical "${canonical}"`);
   }
   for (const banned of ['厄运爆发', '三重圣歌', '幻影突袭', '巫咒编织', '圣耀打击', '圣歌轰鸣', '圣洁誓言', '淬毒割裂', '心智迷雾步', '暗影大师', '有损毒爆']) {

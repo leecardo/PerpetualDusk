@@ -237,7 +237,7 @@ async function seedNarrowViewportScenario(tab) {
       kind: 'sync_host_meta_v41', expectedRev: sGrail.rev,
       sharedGrail: {
         ...sGrail.grail,
-        discoveredCatalogIds: Array.from(new Set([...(sGrail.grail.discoveredCatalogIds || []), 'v41_set_1A_helm', 'v41_set_1A_gloves'])),
+        discoveredCatalogIds: Array.from(new Set([...(sGrail.grail.discoveredCatalogIds || []), 'v41_set_1A_helm', 'v41_set_1A_belt'])),
       },
     });
     if (!rGrail.ok) throw new Error('grail seed failed: ' + JSON.stringify(rGrail));
