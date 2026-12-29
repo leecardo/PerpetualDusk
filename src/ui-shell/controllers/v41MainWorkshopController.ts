@@ -1288,31 +1288,43 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41WsBatchSalvageUnlocked')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-        const uids = v41
-          .getSession()
-          .inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty'))
-          .map((x) => x.itemUid);
-        if (uids.length > 0) {
-          const res = await v41.commitIntent({
-            kind: 'workshop_craft_v41',
-            expectedRev: v41.getSession().rev,
-            craft: { craftId: 'W10', itemUids: uids, confirmDestroySocketed: false },
-          });
-          if (res.ok) showToast(`已拆解 ${uids.length} 件装备并回收金币与奥术粉尘！`, 'gold');
+        if (_wsCommitInFlightV47) return;
+        _wsCommitInFlightV47 = true;
+        try {
+          if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+          const uids = v41
+            .getSession()
+            .inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty'))
+            .map((x) => x.itemUid);
+          if (uids.length > 0) {
+            const res = await v41.commitIntent({
+              kind: 'workshop_craft_v41',
+              expectedRev: v41.getSession().rev,
+              craft: { craftId: 'W10', itemUids: uids, confirmDestroySocketed: false },
+            });
+            if (res.ok) showToast(`已拆解 ${uids.length} 件装备并回收金币与奥术粉尘！`, 'gold');
+          }
+          refreshAllViews(v41);
+        } finally {
+          _wsCommitInFlightV47 = false;
         }
-        refreshAllViews(v41);
         return;
       }
 
       if (target.closest('#btnV41WsQuickEquipRelic')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-        const sess = v41.getSession();
-        const relicUid = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value ?? '';
-        const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
-        showToast(res.ok ? '已佩挂至圣物匣！' : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
-        refreshAllViews(v41);
+        if (_wsCommitInFlightV47) return;
+        _wsCommitInFlightV47 = true;
+        try {
+          if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+          const sess = v41.getSession();
+          const relicUid = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value ?? '';
+          const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
+          showToast(res.ok ? '已佩挂至圣物匣！' : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
+          refreshAllViews(v41);
+        } finally {
+          _wsCommitInFlightV47 = false;
+        }
         return;
       }
 

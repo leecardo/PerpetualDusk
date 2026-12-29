@@ -213,6 +213,7 @@ export function renderV41MultiSelectBar(params: {
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
         <button id="btnV41MultiSelectPage" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">选择本页 ${pageCnt} 件</button>
+        <button id="btnV41MultiInvertPage" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">反选本页</button>
         <button id="btnV41MultiSelectAllVisible" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">选择全部结果 ${params.visibleCount} 件</button>
         ${selCnt > 0 ? `<button id="btnV41MultiToggleOnlySelected" type="button" class="px-2 py-0.5 ${params.onlySelectedFilter ? 'ruin-btn-ember' : 'ruin-btn'} text-[11px] pd-touch-chip">${params.onlySelectedFilter ? '查看全部结果' : '查看已选'}</button>` : ''}
         <button id="btnV41MultiClearSelection" type="button" class="px-2 py-0.5 ruin-btn text-[11px] pd-touch-chip">清空选择</button>

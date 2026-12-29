@@ -1664,6 +1664,8 @@ export function bindV41MainInventoryEvents(): void {
     true,
   );
 
+  let _invBatchInFlightV48 = false;
+
   sec.addEventListener(
     'click',
     async (ev) => {
@@ -1673,9 +1675,14 @@ export function bindV41MainInventoryEvents(): void {
       if (!target) return;
 
       const finish = () => {
+        const gridEl = document.getElementById('inventoryItemsGrid');
+        const prevScrollTop = gridEl ? gridEl.scrollTop : 0;
         projectV41LoadoutToHostGameV4(v41);
         renderV41MainInventoryWorkspace(v41);
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+        if (gridEl && prevScrollTop > 0) {
+          gridEl.scrollTop = Math.min(prevScrollTop, Math.max(0, gridEl.scrollHeight - gridEl.clientHeight));
+        }
       };
       const drainWavesIfPending = async () => {
         if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
@@ -1915,6 +1922,19 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         return;
       }
+      if (target.closest('#btnV41MultiInvertPage')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+        const filteredNow = filterContainerList(src);
+        const pageItemsNow = filteredNow.slice(uiState.page * 48, (uiState.page + 1) * 48);
+        for (const it of pageItemsNow) {
+          if (uiState.multiSelectedUids.has(it.itemUid)) uiState.multiSelectedUids.delete(it.itemUid);
+          else uiState.multiSelectedUids.add(it.itemUid);
+        }
+        if (!uiState.multiSelectedUids.size) uiState.onlySelectedFilter = false;
+        renderV41MainInventoryWorkspace(v41);
+        return;
+      }
       if (target.closest('#btnV41MultiSelectAllVisible')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
@@ -1938,29 +1958,38 @@ export function bindV41MainInventoryEvents(): void {
       }
       if (target.closest('#btnV41MultiLockAll') || target.closest('#btnV41MultiUnlockAll')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const wantLocked = Boolean(target.closest('#btnV41MultiLockAll'));
-        await drainWavesIfPending();
-        const srcNow = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
-        const byUid = new Map(srcNow.map((it) => [it.itemUid, it]));
-        let changed = 0;
-        for (const uid of [...uiState.multiSelectedUids]) {
-          const item = byUid.get(uid);
-          if (!item || Boolean(item.locked) === wantLocked) continue;
-          const r = await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
-          if (r.ok) changed += 1;
-          else showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
+        if (_invBatchInFlightV48) return;
+        _invBatchInFlightV48 = true;
+        try {
+          const wantLocked = Boolean(target.closest('#btnV41MultiLockAll'));
+          await drainWavesIfPending();
+          const srcNow = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
+          const byUid = new Map(srcNow.map((it) => [it.itemUid, it]));
+          let changed = 0;
+          for (const uid of [...uiState.multiSelectedUids]) {
+            const item = byUid.get(uid);
+            if (!item || Boolean(item.locked) === wantLocked) continue;
+            const r = await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
+            if (r.ok) changed += 1;
+            else showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
+          }
+          showToast(
+            changed > 0
+              ? (wantLocked ? `🔒 已将 ${changed} 件未锁定装备设为锁定保护！` : `🔓 已解除 ${changed} 件装备的锁定状态！`)
+              : (wantLocked ? '所选装备均已处于锁定状态。' : '所选装备均未锁定。'),
+            changed > 0 ? 'gold' : 'info',
+          );
+          finish();
+        } finally {
+          _invBatchInFlightV48 = false;
         }
-        showToast(
-          changed > 0
-            ? (wantLocked ? `🔒 已将 ${changed} 件未锁定装备设为锁定保护！` : `🔓 已解除 ${changed} 件装备的锁定状态！`)
-            : (wantLocked ? '所选装备均已处于锁定状态。' : '所选装备均未锁定。'),
-          changed > 0 ? 'gold' : 'info',
-        );
-        finish();
         return;
       }
       if (target.closest('#btnV41MultiMoveContainer')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (_invBatchInFlightV48) return;
+        _invBatchInFlightV48 = true;
+        try {
         const uids = [...uiState.multiSelectedUids];
         if (uids.length > 0) {
           await drainWavesIfPending();
@@ -2018,6 +2047,9 @@ export function bindV41MainInventoryEvents(): void {
           }
         }
         finish();
+        } finally {
+          _invBatchInFlightV48 = false;
+        }
         return;
       }
       if (target.closest('#btnV41MultiSalvagePreview')) {

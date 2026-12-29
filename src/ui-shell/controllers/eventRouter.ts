@@ -1519,6 +1519,34 @@ export function bindAllEvents() {
         activeEl.blur();
         return;
       }
+      // Layered top-down dismissal for all floating overlays/modals/drawers with focus restoration
+      const layeredOverlays: Array<readonly [string, string | null, string | null]> = [
+        ['mobileTouchTooltipModal', 'btnCloseMobileTouchTooltip', null],
+        ['invBatchPreviewModal', 'btnCloseInvBatchPreview', 'btnV41MultiSalvagePreview'],
+        ['invContextActionModal', 'btnCloseInvContextModal', null],
+        ['invRulesSheetModal', 'btnCloseInvRulesModal', 'btnOpenInvRulesModal'],
+        ['invHuntSheetModal', 'btnCloseInvHuntModal', 'btnOpenInvHuntSheet'],
+        ['v44SecSwitchDiffModal', null, 'btnV44ToggleRouteDrawer'],
+        ['v4TownRespecConfirmModal', 'btnCloseV4TownRespecModal', 'btnV4OpenTownRespecModal'],
+        ['devInspectorModal', null, null],
+        ['tacticalQuickDrawer', 'btnCloseTacticalDrawer', 'btnToggleTacticalDrawer'],
+      ];
+      for (const [modalId, closeBtnId, restoreFocusId] of layeredOverlays) {
+        const el = document.getElementById(modalId);
+        if (!el || el.classList.contains('hidden')) continue;
+        e.preventDefault();
+        const closeBtn = closeBtnId ? document.getElementById(closeBtnId) : null;
+        if (closeBtn) closeBtn.click();
+        else el.classList.add('hidden');
+        if (restoreFocusId) document.getElementById(restoreFocusId)?.focus();
+        return;
+      }
+      const mobInvClose = document.querySelector<HTMLElement>('[data-v44-close-mob-inspector]');
+      if (mobInvClose && document.getElementById('mobInvSheetBackdrop')) {
+        e.preventDefault();
+        mobInvClose.click();
+        return;
+      }
       const archModal = document.getElementById('campfireArchiveManageModal');
       if (archModal && !archModal.classList.contains('hidden')) {
         e.preventDefault();
