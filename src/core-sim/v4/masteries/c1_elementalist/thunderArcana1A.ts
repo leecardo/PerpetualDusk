@@ -90,7 +90,7 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     if (slot === 'T') {
       const aliveEnemies = world.enemies.filter((e) => e.life > 0);
-      const target = aliveEnemies[0];
+      const target = (draft.targetId ? aliveEnemies.find((e) => e.id === draft.targetId) : undefined) ?? aliveEnemies[0];
       const effT = Math.max(1, pools.effectiveSlotLevels.T);
       if (target) {
         const L = Math.max(1, Math.min(99, Math.floor(world.build.level)));
@@ -104,7 +104,11 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const rawRefractHit = spellBase * lightInc * pools.slotGrowthMultipliers.T * uPowerMult * Math.max(0.1, draft.routeMultiplier);
         applyConvertedSecondaryDamageV43(world, target, rawRefractHit, 'light', world.hero.sourcePenetration);
         if (sw1A.r3Thunder1AChain82AndTargets && aliveEnemies.length >= 2) {
-          for (const secTgt of aliveEnemies.filter((e) => e.id !== target.id && Math.hypot(e.x - target.x, e.y - target.y) <= 5.8).slice(0, 3)) {
+          const splashTargets = aliveEnemies
+            .filter((e) => e.id !== target.id && Math.hypot(e.x - target.x, e.y - target.y) <= 5.8)
+            .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+            .slice(0, 3);
+          for (const secTgt of splashTargets) {
             applyConvertedSecondaryDamageV43(world, secTgt, rawRefractHit * 0.80, 'light', world.hero.sourcePenetration);
           }
         }
@@ -174,7 +178,11 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       if (action.slot === 'P' && getV48BalanceSwitches().r3Thunder1AChain82AndTargets) {
         const lightInc = 1 + Math.max(0, world.hero.globalIncByElement?.[3] ?? 0);
         const arcRaw = (18 + 2.1 * world.build.level + pools.effectiveSlotLevels.P * 2.2) * lightInc * (1 + pools.effectiveSlotLevels.U * 0.025);
-        for (const nb of world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.8).slice(0, 2)) {
+        const arcTargets = world.enemies
+          .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.8)
+          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+          .slice(0, 2);
+        for (const nb of arcTargets) {
           applyConvertedSecondaryDamageV43(world, nb, arcRaw, 'light', world.hero.sourcePenetration);
           nb.shockStacks = Math.min(MAX_SHOCK_STACKS_1A, (nb.shockStacks ?? 0) + 1);
           nb.shockExpireFrame = Math.max(nb.shockExpireFrame ?? 0, world.frame + shockDur);

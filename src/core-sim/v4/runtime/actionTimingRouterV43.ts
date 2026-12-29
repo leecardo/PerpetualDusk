@@ -416,7 +416,7 @@ export function isHeroSlotActionReadyV43(params: {
   }
   if (slot === 'Q' && pm.masteryId === '6A' && pools.activeBranch === 'R' &&
       !w.persistentObjects.some(o => canDetonateMineV48(w, o, params.isManualPreemptCheck))) return reject('field');
-  if (hasHostChooser && !hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return reject('corpse');
+  if (!hasTReplacement && needsCorpseV4(w, sk.components[0].tags, pools) && !availableCorpseV4(w, lockTable)) return reject('corpse');
   if (slot === 'T' && !hasTReplacement && !isNativeTacticalFieldReadyV44(w, sk.skillId, pools, params.isManualPreemptCheck)) {
     return reject('field');
   }

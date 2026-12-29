@@ -59,7 +59,8 @@ export const ASTRAL_ORBIT_3A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     slot: PrimarySlotIdV4,
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
-    const target = world.enemies.find((e) => e.life > 0);
+    const target = (draft.targetId ? world.enemies.find((e) => e.id === draft.targetId && e.life > 0) : undefined)
+      ?? world.enemies.find((e) => e.life > 0);
     const heat = world.hero.secondaryResource;
     const generation = 1 + (world.hero.combatEffects?.heatGenEfficiencyPct ?? 0) / 100;
     const magicInc = 1 + (world.hero.globalIncByElement?.[5] ?? 0);
@@ -183,7 +184,7 @@ export const GRAVITY_COLLAPSE_3B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const tier = pools.tacticalMilestoneTier;
       const pullRadius = compute3BPullRadiusV44(effT);
       const preHeat = world.hero.secondaryResource;
-      let nextHeat = Math.min(100, preHeat + 15 * genMult);
+      let nextHeat = preHeat < 98 ? Math.min(98, preHeat + 15 * genMult) : preHeat;
       if (preHeat <= 75 && effT > 1 && nextHeat < 98) {
         nextHeat = Math.min(98, nextHeat + 0.5 * (effT - 1) * genMult);
       }

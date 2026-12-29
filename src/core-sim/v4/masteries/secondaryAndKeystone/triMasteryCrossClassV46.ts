@@ -174,7 +174,7 @@ function handle2C8CHit(
   events: CombatEventV4[],
 ): void {
   if (act.slot !== 'Q') return;
-  const snap = read2CDoomTargetSnapshotV46(act.rootId, target.id);
+  const snap = read2CDoomTargetSnapshotV46(w, act.rootId, target.id);
   const n = snap ? snap.count : resolveEnemyHexSummaryV46(w.frame, target).count;
   if (n <= 0 || !tryFireSingleRootWithIcdV46(w, act.rootId, 22)) return;
   const raw = computeBenchmarkRawV46(w, Math.max(1, pools.effectiveSlotLevels.Q), 'poison', kScale, 0.82 + 0.16 * n);

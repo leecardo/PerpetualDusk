@@ -81,7 +81,7 @@ export const PLAGUE_REMAINS_2B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
     const aliveEnemies = world.enemies.filter((e) => e.life > 0);
-    const target = aliveEnemies[0];
+    const target = (draft.targetId ? aliveEnemies.find((e) => e.id === draft.targetId) : undefined) ?? aliveEnemies[0];
     const pos = target ? { x: target.x, y: target.y } : { x: 2, y: 0 };
     const isSingleEnemy = aliveEnemies.length === 1;
     const isSingleBoss = isSingleEnemy && Boolean(target?.isEliteOrBoss);

@@ -36,15 +36,29 @@ export interface Snapshotted2CDoomHitV46 {
   readonly fullBrandsAndFullCharge: boolean;
 }
 
-const _doomSnapshotsByRootTarget = new Map<string, Snapshotted2CDoomHitV46>();
+const _doomSnapshotsByWorld = new WeakMap<SimBattleWorldV4, Map<string, Snapshotted2CDoomHitV46>>();
 
-export function record2CDoomTargetSnapshotV46(rootId: string, targetId: string, snap: Snapshotted2CDoomHitV46): void {
-  if (_doomSnapshotsByRootTarget.size > 128) _doomSnapshotsByRootTarget.clear();
-  _doomSnapshotsByRootTarget.set(`${rootId}:${targetId}`, snap);
+export function record2CDoomTargetSnapshotV46(
+  world: SimBattleWorldV4,
+  rootId: string,
+  targetId: string,
+  snap: Snapshotted2CDoomHitV46,
+): void {
+  let byKey = _doomSnapshotsByWorld.get(world);
+  if (!byKey) {
+    byKey = new Map<string, Snapshotted2CDoomHitV46>();
+    _doomSnapshotsByWorld.set(world, byKey);
+  }
+  if (byKey.size > 128) byKey.clear();
+  byKey.set(`${rootId}:${targetId}`, snap);
 }
 
-export function read2CDoomTargetSnapshotV46(rootId: string, targetId: string): Snapshotted2CDoomHitV46 | undefined {
-  return _doomSnapshotsByRootTarget.get(`${rootId}:${targetId}`);
+export function read2CDoomTargetSnapshotV46(
+  world: SimBattleWorldV4,
+  rootId: string,
+  targetId: string,
+): Snapshotted2CDoomHitV46 | undefined {
+  return _doomSnapshotsByWorld.get(world)?.get(`${rootId}:${targetId}`);
 }
 
 export function tryTriggerExp22CTShortenV46(w: SimBattleWorldV4, rootId: string): void {
@@ -200,7 +214,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     draft: CreateActionParamsV4,
   ): CreateActionParamsV4 | 'handled_instant' {
     const alive = world.enemies.filter((e) => e.life > 0);
-    const target = alive[0];
+    const target = (draft.targetId ? alive.find((e) => e.id === draft.targetId) : undefined) ?? alive[0];
     if (!target) return draft;
 
     if (slot === 'U') {
@@ -289,6 +303,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const maxEcho = (world.hero.v46Stats?.hexWeakenExtraEnemyDotRedPct ?? 0) > 0 ? 2 : 1;
         const neighbors = world.enemies
           .filter((other) => other.id !== target.id && other.life > 0 && isEnemyInsideAbyssalDominionV46(world, other))
+          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
           .slice(0, maxEcho);
         for (const nb of neighbors) applyHexWeaveBrandsToTargetV46(world, pools, nb);
       }
@@ -296,7 +311,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     if (action.slot !== 'Q') return;
 
-    const snap = read2CDoomTargetSnapshotV46(action.rootId, target.id);
+    const snap = read2CDoomTargetSnapshotV46(world, action.rootId, target.id);
     const n = snap ? snap.count : resolveEnemyHexSummaryV46(world.frame, target).count;
     if (snap?.fullBrandsAndFullCharge) {
       tryTriggerExp22CTShortenV46(world, action.rootId);
@@ -341,6 +356,7 @@ export const CURSE_HEX_2C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         target.life = Math.max(0, target.life - effDmg);
         const neighbors = world.enemies
           .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 4.5)
+          .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
           .slice(0, 3);
         if (neighbors.length > 0) {
           const perNb = (detRaw * 0.60) / neighbors.length;

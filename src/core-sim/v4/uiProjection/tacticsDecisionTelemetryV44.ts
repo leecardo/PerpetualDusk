@@ -151,7 +151,7 @@ function classifySingleReadySlotNonCastReasonV44(
     const usedSummon = computeUsedSummonCapacityV4(w.companions);
     if (usedSummon < w.hero.desiredSummonCapUsed) return 'secondary_resource_unmet';
   }
-  if ((pm.masteryId === '3A' || pm.masteryId === '3B') && slot === 'Q' && w.hero.secondaryResource >= 95) {
+  if (pm.masteryId === '3A' && pools.activeBranch !== 'R' && slot === 'Q' && w.hero.secondaryResource >= 95) {
     return 'secondary_resource_unmet';
   }
 

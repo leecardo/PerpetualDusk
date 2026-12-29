@@ -112,7 +112,7 @@ export function resolveExplicit2CDoomRuptureHitV46(
   const activeBrands = trimEnemyHexBrandsToCapV46(w, enemy, cMax);
   const hex = resolveEnemyHexSummaryV46(w.frame, enemy);
   const fullCharged = hex.count >= cMax && hex.chargeSum >= cMax - 1e-6;
-  record2CDoomTargetSnapshotV46(act.rootId, enemy.id, {
+  record2CDoomTargetSnapshotV46(w, act.rootId, enemy.id, {
     count: hex.count,
     chargeSum: hex.chargeSum,
     fullBrandsAndFullCharge: fullCharged,
