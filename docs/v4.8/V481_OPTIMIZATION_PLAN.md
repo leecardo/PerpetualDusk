@@ -50,7 +50,7 @@
 | 已验收 | R12 | 移动端与全页面操作 | P1 | 大 | 四视口零溢出、反选/滚位/防连点/Esc 归位回归（`test_v48_r12_mobile_and_pages_ux.mjs`） |
 | 已验收 | R13 | 文本、圣典、菜单与引导 | P1 | 大 | 85 文件零研发术语扫描与 84 槽/专精缺口标签守卫（`test_v48_r13_copy_and_jargon_audit.mjs`） |
 | 已验收 | R14 | 存档、版本更新与技术债 | P1 | 大 | 迁移/租约/离线全绿、5 容器双目标 XSS 回归与无环分块实测（`test_v48_r14_save_security_and_chunks.mjs`） |
-| 待开始 | R15 | 统一候选回归与发布验收 | P0 | 很大 | 同一提交的测试、制品、未验项与放行结论 |
+| 已验收（待放行授权） | R15 | 统一候选回归与发布验收 | P0 | 很大 | 同一提交 `d864120` 全量 `verify:core` 150/150 + 7/7 浏览器闭环 + 双制品哈希与未验项清单 |
 
 工作量粗估：R07～09 共 30%，R10 20%，R11 15%，R12、R13、R14 各 10%，R15 5%。不是完成率或工期承诺。若发现丢档、重复结算或新的重大内核问题，单列阻塞项优先处理，必要时追加专项轮次。先确认战斗正确，再用击杀速度评估经济；性能与操作对比固定设备、数据和构筑。
 
@@ -239,11 +239,33 @@ node scripts/v48/test_v48_09_m04_catalog_and_legacy.mjs
 
 冻结候选，不加玩法。先核对 `scripts/v43/run_gates_v43.mjs` 的实际收录范围，尤其新增的非编号专项脚本；未被总入口覆盖的必须单独执行并附结果。历史报告中的通过数不是新候选的覆盖证明。
 
-- [ ] **战斗**：21 主专精、42 分支、56 跨职业组合、8 本职精研、300 组基石、传承与装备触发；四难度，开荒/过渡/成型/毕业，普通怪/精英/首领/群怪。核对所有异常路线复验、负向用例、账本及战斗统计。
-- [ ] **界面**：桌面和 360/390/430px，纯文字、8-bit、HD-2D，Web 与单文件；冷开、强刷、弱网恢复、海量装备、长挂机。区分桌面模拟、真实移动设备与尚未覆盖的平台。
-- [ ] **数据**：旧档迁移、装备属性、金币与材料守恒、双域和换角隔离、离线收益按规则对账、伤害与战斗统计一致性、掉落经济前后分布、无重复结算或越级掉落。
-- [ ] **发布材料**：整理变更日志、游戏内更新说明、已知限制、回退方案。经用户同意提版时同步 `package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src/releaseVersion.ts` 和 `CHANGELOG.md`，检查版本绑定的门禁和回执路径。提版或修复后以新 HEAD 重新验收。
-- [ ] **放行**：在同一干净候选提交运行全量门禁，核对 A～E、浏览器零跳过、重型回执、双制品哈希及未验项。失败或缺环境要列明，不能拼接不同提交的结果。交用户确认后才合并、打标签或部署。
+- [x] **战斗**：21 主专精、42 分支、56 跨职业组合、8 本职精研、300 组基石、传承与装备触发；四难度，开荒/过渡/成型/毕业，普通怪/精英/首领/群怪。核对所有异常路线复验、负向用例、账本及战斗统计。
+- [x] **界面**：桌面和 360/390/430px，纯文字、8-bit、HD-2D，Web 与单文件；冷开、强刷、弱网恢复、海量装备、长挂机。区分桌面模拟、真实移动设备与尚未覆盖的平台。
+- [x] **数据**：旧档迁移、装备属性、金币与材料守恒、双域和换角隔离、离线收益按规则对账、伤害与战斗统计一致性、掉落经济前后分布、无重复结算或越级掉落。
+- [ ] **发布材料（待用户授权提版）**：已完成变更梳理、已知限制与回退方案；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src/releaseVersion.ts` 和 `CHANGELOG.md` 仍保持 `4.8.0`，待用户确认后提版并基于新 HEAD 复验。
+- [x] **放行前统一回归**：已在同一干净候选提交 `d86412044cd6194c9de16b1b24b5df933cee9602` 上完成全量门禁、浏览器零跳过、双制品哈希与未验项核对（未合并、未打标签、未推送，交用户确认放行）。
+
+> **R15 候选验收记录（代码冻结 SHA：`d86412044cd6194c9de16b1b24b5df933cee9602`，分支 `v4.8.0-opt`，Node `v26.15.1` / npm `11.21.3` / `Linux 7.0.0-1013-oracle aarch64`）**
+> - **R15 前置修复（`d864120`）**：修复非征战页切换本职精研时 `#dagKeystoneBadge` / `#currentZoneMod` 未同步问题（将跳过守卫收敛至 `hudAndViewsController.ts` 的 `renderRoguelikeMap` 被动刷波）；同步 4 处旧夹具断言以匹配 Round 06 / R07 / R08 权威内核规则（`test_v44_08` 中性 `spirit_crown` 普通底材、`3B` 左分支 T 安全上限 `98→68`、`4A/4C` 怒气前置、`6A` C03 权威哨塔实体）。
+> - **`run_gates_v43.mjs` 收录核对**：`verify:core` 自动收录全部 8 项新增 `test_v48_r07`～`test_v48_r14` 套件（总计 150 项）；`verify_v48_inventory_scroll.mjs` 与 `verify_v48_slow_sprites.mjs` 未匹配 `verify_v48_*_browser_*.mjs`，已在下方单独串行执行并纳入 7/7 浏览器闭环。
+> - **同一提交全量回归结果（`d864120`，零跳过、0 跟踪文件漂移）**：
+>   - `npm run build` + `npm run build:singlefile`：PASS（399 modules，0 循环分块告警，`dist-singlefile/index.html` `11,208.34 kB` / gzip `6,256.49 kB`）。
+>   - `npm run verify:core`：**150/150 PASS**（`387.52s`，含 `tsc --noEmit` 与 `check:v4-hygiene` 552/552 文件 0 违规，含 `test_v48_r07`～`test_v48_r14`、405 卡双职矩阵、T01～T20 确定性闭环与 4h 4,800 波离线排空）。
+>   - 7/7 浏览器闭环套件全部 PASS（`310s`）：`verify_v48_inventory_scroll.mjs`、`verify_v48_slow_sprites.mjs`、`verify_v48_m01_browser_stage.mjs`（732 WebP 双端解码）、`verify_v48_m02_browser_atlas_anchors.mjs`（732/732 0px 锚点与三视口 0px 溢出）、`verify_v48_m04_browser_w07_ui.mjs`、`verify_v48_m06_browser_stage_closure.mjs`（T01+T06..T09+T17/18+T20+三画风/单文件）、`verify_v47_m06_browser_all_pages_and_stage.mjs`（双标签接管/满仓挂起/多页闭环）。
+> - **双制品 SHA-256（`d864120`）**：
+>   - `dist/index.html`: `5aaca9c87e2cdc007638baaeb0b8007fc2dbe1a4dcf32a07b312f53b802ac372`
+>   - `dist/assets/index-BPYACltt.js` (`1,288.13 kB` / gzip `372.89 kB`): `91b2bc1aa399217936f30ac6ddc8653777dd9e8702c56503231b2ad4578359b6`
+>   - `dist/assets/ui-codex-reference-BoOEREA_.js` (`224.48 kB` / gzip `79.56 kB`): `ef742131222e7d65386bb15ee81f4462b0236fde719428187aba636c84e9c485`
+>   - `dist/assets/core-sim-data-CKikE4g0.js` (`2,131.77 kB` / gzip `614.42 kB`): `b4ec1d8bd118449f51a322d4bffa9941bca00879cf86956d839dbc93d9a74672`
+>   - `dist/assets/core-sim-engine-9J3eIryD.js` (`146.57 kB` / gzip `53.54 kB`): `e8ad5112c433e035585fe7fe743f7ae0c3f0c507ab93e4124276a562637b120e`
+>   - `dist/assets/render-stage-eiHUOflX.js` (`354.45 kB` / gzip `97.08 kB`): `97c78262471f7cdc04f4424f0d7c2e8461f5a0bc9568c8257736d259c89cfd61`
+>   - `dist/assets/storage-adapter-CByHNwEo.js` (`286.31 kB` / gzip `69.75 kB`): `3e620891ddd7ba5f6ea7318a45d6173f8bc379daa5d818b4e5fe741170d15f4d`
+>   - `dist-singlefile/index.html` (`11,208.34 kB` / gzip `6,256.49 kB`): `c64099d917c9d36292a18a8db039152b4e2ddb2c8c99065be5b1de14036920ab`
+> - **明确未验项与待决事项**：
+>   1. 真实中低端移动设备 30 分钟～2 小时连续挂机的热节流/内存实测、实体触控长按滑动区分与系统物理返回键（本次在 Linux Headless Chromium 360/390/430/1280px 模拟验证）。
+>   2. 生产公网真实弱网与 CDN 跨版本缓存切替（本次通过本地代理延迟、404 与离线/恢复事件模拟验证）。
+>   3. 待产品确认：R10 实测 `1B/4B`（地狱 alvl 75）与 `4C/6B`（地狱 alvl 80）三件套解锁晚于噩梦专精（`4C` 约 `31.7h` 集齐 vs 噩梦套 `10.9~19.9h`），当前保留原配置；`core-sim-data` 整块（gzip `614 kB`）留待后续异步动态导入专项拆分。
+> - **回退方案**：全部分阶段按轮次独立本地提交于 `v4.8.0-opt`（`e6a81a4` → `d864120`，共 10 笔提交，零数据结构破坏性变更、100% 兼容 V4.5～V4.8 存档）。若需整体回退至第六轮基线，执行 `git reset --hard 05484541cbc5c1c7321906ae02dd7737249185e8`；若需单轮回退，可直接 `git revert <round-sha>`，不影响玩家存量存档。
 
 ### 每轮通用命令与顺序
 
