@@ -16,7 +16,7 @@ import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/
 import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
-import { resolveNativeSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
+import { find2ASacrificeIndexV44, resolveNativeSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
@@ -124,6 +124,7 @@ function classifySingleReadySlotNonCastReasonV44(
   ) {
     return 'secondary_resource_unmet';
   }
+  if (slot === 'T' && hasSacrifice2A && find2ASacrificeIndexV44(w, pools) < 0) return 'no_valid_target_or_cap_full';
   const needsCorpse =
     !tReplacement &&
     (tags.includes('corpse_consume') && !(w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L'));

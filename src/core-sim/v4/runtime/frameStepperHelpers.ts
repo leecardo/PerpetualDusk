@@ -288,8 +288,9 @@ function needsCorpseV4(w: SimBattleWorldV4, tags: readonly string[], pools: Retu
   return tags.includes('corpse_consume') && !(w.build.primaryMasteryId === '2B' && pools.activeBranch === 'L');
 }
 
-function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createFrameResourceLockTableV4>) {
-  return w.corpses.find((c) => c.consumedByEventSeq === null && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
+function availableCorpseV4(w: SimBattleWorldV4, locks: ReturnType<typeof createFrameResourceLockTableV4>, uid?: string | null) {
+  return w.corpses.find((c) => (!uid || c.corpseUid === uid) && c.consumedByEventSeq === null
+    && w.frame < c.expireFrame && !isResourceLockedInFrameV4(locks, c.corpseUid));
 }
 
 export {

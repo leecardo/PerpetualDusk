@@ -10,7 +10,6 @@ import {
   type ElementV4,
   type Vec6,
 } from '../../contracts/index.js';
-import { computeCastFramesV4 } from '../../foundation/breakpoints.js';
 import { rollChanceV4 } from '../../foundation/rng.js';
 import type { EnemyStatusRuntimeStateV42 } from '../../hostSession/monsterEcologyAndResistV42.js';
 import {
@@ -253,10 +252,9 @@ export function commitTriMasteryInheritedTacticV46(params: {
   readonly baseDraft: CreateActionParamsV4;
   readonly events: CombatEventV4[];
   readonly hostMultiplier?: number;
-  readonly slotBaseFrames: number;
   readonly tacticalHardMult?: number;
 }): boolean {
-  const { w, id, baseDraft, events, slotBaseFrames } = params;
+  const { w, id, baseDraft, events } = params;
   if (id !== '2c_inh_hex_transfer' && id !== '5c_inh_sanctuary_vow') return false;
 
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
@@ -264,10 +262,6 @@ export function commitTriMasteryInheritedTacticV46(params: {
   const inhTier = pools.inheritanceMilestoneTier;
   const tMult = params.tacticalHardMult ?? computeReplacedTacticalSlotModifiersV44(w.build.primaryPoints.T).tacticalHardMult;
   const hostMult = params.hostMultiplier ?? 1;
-  const chillPenalty = ((w.hero.chilledUntil ?? 0) > w.frame || (w.hero.slowedUntilFrame ?? 0) > w.frame) ? 15 : 0;
-  const rawCastF = computeCastFramesV4(slotBaseFrames, Math.max(0, (w.hero.globalFcrPct ?? 0) - chillPenalty));
-  const slowMult = Math.max(1, w.hero.statusActionFrameMult ?? 1);
-  const totalFrames = slowMult > 1 ? Math.max(1, Math.round(rawCastF * slowMult)) : rawCastF;
   const target = w.enemies.find((e) => e.id === baseDraft.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
 
   if (id === '2c_inh_hex_transfer') {
@@ -305,17 +299,7 @@ export function commitTriMasteryInheritedTacticV46(params: {
     }
   }
 
-  w.activeAction = createInstantRecoveryActionV4(
-    {
-      ...baseDraft,
-      skillId: id,
-      baseKind: 'S',
-      nativeElement: id === '2c_inh_hex_transfer' ? 'poison' : 'magic',
-      tags: ['inherited_tactic', 'spell', 'cleanse'],
-      effectiveSkillLevel: effInhLv,
-    },
-    totalFrames,
-  );
+  w.activeAction = createInstantRecoveryActionV4({ ...baseDraft, effectiveSkillLevel: effInhLv });
   events.push({
     frame: w.frame,
     eventSeq: w.nextEventSeq++,

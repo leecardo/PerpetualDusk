@@ -11,6 +11,7 @@ import {
 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { tryTriggerExp22CTShortenV46 } from '../masteries/c2_necromancer/curseHex2C.js';
+import { getInheritedTSlotReplacementSpecV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import {
   evaluateWorldSecondaryPassivesV43,
@@ -217,33 +218,27 @@ function commitHeroChosenSlotAction(
 ): void {
   const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === w.build.primaryMasteryId)!;
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
-  const sk = pm.slots[chosenSlot];
-
-  const { replacement, manaCost, cooldownFrames } = resolveHeroSlotCostV48(w, sk, pools);
-  const tags = replacement ? replacement.tags : sk.components[0].tags;
-  if (w.equipmentLoadout && (replacement ? checkActionBaseLoadoutReadyV4(replacement.baseKind, replacement.tags, w.equipmentLoadout) : sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!)))) return;
-  let resolvedCorpseUid = targetCorpseUid;
-  if (!resolvedCorpseUid && !replacement && needsCorpseV4(w, tags, pools)) {
-    resolvedCorpseUid = availableCorpseV4(w, lockTable)?.corpseUid ?? null;
-    if (!resolvedCorpseUid) return;
-  }
-
-  if (resolvedCorpseUid) {
-    const acq = tryAcquireFrameResourceV4(lockTable, resolvedCorpseUid, `hero:${sk.skillId}`, w.nextEventSeq);
-    if (!acq.acquired) return;
-    const cObj = w.corpses.find((c) => c.corpseUid === resolvedCorpseUid);
-    if (cObj) cObj.consumedByEventSeq = w.nextEventSeq++;
-  }
-
+  const native = pm.slots[chosenSlot];
+  const { replacement, manaCost, cooldownFrames } = resolveHeroSlotCostV48(w, native, pools);
+  const sk = replacement ? getInheritedTSlotReplacementSpecV44(replacement.choiceId)!.replacedSkill : native;
+  const tags = sk.components[0].tags;
+  if (w.equipmentLoadout && sk.components.some((c) => checkActionBaseLoadoutReadyV4(c.baseKind, c.tags, w.equipmentLoadout!))) return;
+  const needsCorpse = needsCorpseV4(w, tags, pools);
+  const corpse = needsCorpse ? availableCorpseV4(w, lockTable, targetCorpseUid) : undefined;
+  if (needsCorpse && !corpse) return;
   const usableMaxMana = Math.max(0, w.hero.maxMana - w.hero.reservedMana);
   w.totalManaDemanded += manaCost;
   const spend = commitActiveResourceSpendV4({
-    frame: w.frame, eventSeq: w.nextEventSeq++, resource: 'mana', sourceId: replacement ? replacement.choiceId : sk.skillId,
+    frame: w.frame, eventSeq: w.nextEventSeq++, resource: 'mana', sourceId: sk.skillId,
     currentPool: w.hero.mana, usableMaxPool: usableMaxMana, requiredToHold: manaCost, costAfterReduction: manaCost,
   });
   if (!spend.affordable) {
     if (w.firstLowManaFrame === null) w.firstLowManaFrame = w.frame;
     return;
+  }
+  if (corpse) {
+    if (!tryAcquireFrameResourceV4(lockTable, corpse.corpseUid, `hero:${sk.skillId}`, w.nextEventSeq).acquired) return;
+    corpse.consumedByEventSeq = w.nextEventSeq++;
   }
   if (!replacement && chosenSlot === 'P' && w.build.primaryMasteryId === '5A' && (w.hero.pending5AFreeForgeCount ?? 0) > 0) {
     w.hero.pending5AFreeForgeCount = Math.max(0, w.hero.pending5AFreeForgeCount! - 1);
@@ -251,14 +246,14 @@ function commitHeroChosenSlotAction(
 
   w.hero.mana = spend.nextPool;
   if (spend.ledgerRecord) w.resourceLedger.push(spend.ledgerRecord);
-  if (cooldownFrames > 0) w.cooldownEndFrames[sk.skillId] = w.frame + cooldownFrames;
+  if (cooldownFrames > 0) w.cooldownEndFrames[native.skillId] = w.frame + cooldownFrames;
 
-  const previewHand = w.hero.activeHandToggle;
+  const previewHand = replacement ? 'main' : w.hero.activeHandToggle;
   const heroSpeeds = resolveHeroEffectiveSpeedsV44(w);
   const scaledFrames = resolveActionFramesByDomainV43(sk, heroSpeeds, sk.components[0].baseKind, previewHand);
   const crossMult = resolveSlotCrossSynergyMultV44(w.build, chosenSlot);
   const rootId = `root_${w.nextRootSeq++}`;
-  if (resolvedCorpseUid) tryTriggerExp22CTShortenV46(w, rootId);
+  if (corpse) tryTriggerExp22CTShortenV46(w, rootId);
   const baseDraft: CreateActionParamsV4 = {
     rootId, actorId: 'hero', skillId: sk.skillId, slot: chosenSlot, baseKind: sk.components[0].baseKind,
     nativeElement: sk.components[0].nativeElement, tags, targetId: targetEnemyId, frame: w.frame,
@@ -270,7 +265,7 @@ function commitHeroChosenSlotAction(
     spawnsPersistentKind: tags.includes('persistent_field') ? 'field_hit' : undefined,
   };
 
-  if (replacement) return commitInheritedTacticV43(w, replacement.choiceId, baseDraft, events, hostMultiplier, replacement.baseFrames);
+  if (replacement) return commitInheritedTacticV43(w, replacement.choiceId, baseDraft, events, hostMultiplier);
   commitCustomizedHeroSlotActionV43({ w, pools, sk, chosenSlot, tags, baseDraft, previewHand, events, hostMultiplier });
   events.push({ frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'action_committed', actorId: 'hero', targetId: targetEnemyId ?? undefined });
 }
@@ -309,7 +304,8 @@ function decideAndCommitPhase7Hero(
 
   const handler = getPrimaryMasteryHandlerV4(w.build.primaryMasteryId);
   const override = handler?.decideTacticsOverride?.(w, pools, isSlotReady) ?? null;
-  if (!overheated && resolveInheritedTSlotReplacementV43(w) && isSlotReady('T') && override?.forcedSlot !== 'U') {
+  const inheritedT = resolveInheritedTSlotReplacementV43(w);
+  if (!overheated && inheritedT && isSlotReady('T') && override?.forcedSlot !== 'U') {
     commitHeroChosenSlotAction(w, 'T', pickPreferredTargetEnemyIdV44(w), null, lockTable, events);
     return;
   }
@@ -332,6 +328,9 @@ function decideAndCommitPhase7Hero(
     manaRegenPerSec: w.hero.manaRegenPerSec, secondaryResource: w.hero.secondaryResource,
     secondaryResourceMax: w.hero.secondaryResourceMax, primaryMasteryId: w.build.primaryMasteryId,
     slots: pm.slots, slotUnlocked: pools.slotUnlocked, cooldownEndFrames: w.cooldownEndFrames,
+    // Inherited T was already checked above. Never retry it using the native cost and tags.
+    nativeTReady: !inheritedT && isSlotReady('T'),
+    qNeedsCorpse: needsCorpseV4(w, pm.slots.Q.components[0].tags, pools),
     summonCap: w.hero.summonCap, desiredSummonCapUsed: w.hero.desiredSummonCapUsed,
     desiredPersistentFieldCount: w.hero.desiredPersistentFieldCount,
     activePersistentFieldCount: w.persistentObjects.filter((o) => o.terminationReason === null).length,

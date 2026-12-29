@@ -11,7 +11,6 @@ import {
   type Vec6,
 } from '../../contracts/index.js';
 import { resolveThreeStageConversionV4 } from '../../compiler/conversionStages.js';
-import { computeCastFramesV4 } from '../../foundation/breakpoints.js';
 import { selectBestToxinExtractLayerV47 } from '../../math/dotAndPersistentContractsV47.js';
 import { computeReplacedTacticalSlotModifiersV44, evaluateSkillPoolsV4 } from '../../progression/skillPools.js';
 import { createCommittedActionV4, type CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
@@ -104,22 +103,18 @@ export function commitCasterInheritedTacticV43(params: {
   readonly baseDraft: CreateActionParamsV4;
   readonly events: CombatEventV4[];
   readonly hostMultiplier: number;
-  readonly slotBaseFrames: number;
   readonly tacticalHardMult?: number;
   readonly decorate: (w: SimBattleWorldV4, draft: CreateActionParamsV4, events: CombatEventV4[]) => CreateActionParamsV4;
 }): boolean {
-  const { w, id, baseDraft, events, hostMultiplier, slotBaseFrames, decorate } = params;
+  const { w, id, baseDraft, events, hostMultiplier, decorate } = params;
   if (!CASTER_T_SLOT_INHERITANCE_IDS_V43.has(id)) return false;
   if (commitTriMasteryInheritedTacticV46(params)) return true;
 
   const { level, factor } = resolveCasterInheritanceFactor(w);
   const tMult = params.tacticalHardMult ?? computeReplacedTacticalSlotModifiersV44(w.build.primaryPoints.T).tacticalHardMult;
-  const totalFrames = computeCastFramesV4(slotBaseFrames, w.hero.globalFcrPct ?? 0);
   const target = w.enemies.find((e) => e.id === baseDraft.targetId && e.life > 0) ?? w.enemies.find((e) => e.life > 0);
-  let nativeElement: ElementV4 = 'magic';
 
   if (id === '1b_inh_bipolar') {
-    nativeElement = 'cold';
     if (target) {
       const strip = Math.min(18, Math.round((7 + 4 * factor) * (0.9 + 0.1 * tMult)));
       for (const e of w.enemies) {
@@ -136,7 +131,6 @@ export function commitCasterInheritedTacticV43(params: {
       }
     }
   } else if (id === '2b_inh_toxin_extract') {
-    nativeElement = 'poison';
     if (target) {
       const strip = Math.min(17, Math.round((6 + 3.5 * factor) * (0.9 + 0.1 * tMult)));
       stampTimedInhStripV44(target, w.frame, strip);
@@ -155,7 +149,6 @@ export function commitCasterInheritedTacticV43(params: {
       });
     }
   } else if (id === '3b_inh_gravity') {
-    nativeElement = 'magic';
     const shieldGain = Math.round((45 + w.build.level * 1.8) * factor * tMult);
     w.hero.shield = Math.min(Math.round(w.hero.maxLife * 0.5), w.hero.shield + shieldGain);
     if (target) {
@@ -171,12 +164,6 @@ export function commitCasterInheritedTacticV43(params: {
 
   w.activeAction = createCommittedActionV4(decorate(w, {
     ...baseDraft,
-    skillId: id,
-    baseKind: 'S',
-    tags: id === '3b_inh_gravity' ? ['inherited_tactic', 'spell', 'aoe', 'pull'] : ['inherited_tactic', 'spell', 'aoe'],
-    totalActionFrames: totalFrames,
-    windupFrames: Math.max(2, Math.floor(totalFrames / 2)),
-    nativeElement,
     effectiveSkillLevel: level,
     routeMultiplier: hostMultiplier * (1.22 + 0.12 * factor) * tMult,
     totalSegments: id === '1b_inh_bipolar' ? 2 : 1,

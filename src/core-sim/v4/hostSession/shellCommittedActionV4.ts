@@ -4,6 +4,8 @@ import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
+import { INHERITED_T_REPLACEMENT_METAS_V44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
+import { is2AActiveSacrificeModeV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { decideNextHeroSkillV4, resolveActiveTacticalPostureV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
 import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
 import { captureLiveMasteryTacticalSnapV43 } from './shellMasteryTacticsV43.js';
@@ -113,9 +115,11 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     recordOnlineDecisionPointHostV44(chronicle, preDecisionWorldSnap, true, chosenSlot);
   }
   if (newAction && act && selected.decision) decisions.set(act, selected.decision);
+  const replacementName = chosenCallbackSlot === 'T' && is2AActiveSacrificeModeV44(w) ? '骸骨献祭'
+    : newAction && act ? INHERITED_T_REPLACEMENT_METAS_V44[act.skillId]?.label : undefined;
   if (committed && selected.decision?.skKey && (!act || act.phase === 'derive' || act.endFrame - act.startFrame < 10)) {
     const { skKey } = selected.decision;
-    c.instantSkillPulseV48 = { skKey, skillName: kit?.skills?.[skKey]?.name || act?.skillId || skKey, untilFrame: w.frame + 10 };
+    c.instantSkillPulseV48 = { skKey, skillName: replacementName || kit?.skills?.[skKey]?.name || act?.skillId || skKey, untilFrame: w.frame + 10 };
   }
   const clones = w.hero.shadowClonesV46;
   if (clones && clones.instanceIds?.[0] !== prevCloneId) {
@@ -139,7 +143,7 @@ export function stepCommittedActionV4(sess: V4LiveRuntimeSession, c: any, chroni
     if (act !== previous) {
       c.hero.actionF = act.currentSegment ? 0 : act.nextHitFrame - act.startFrame;
       c.hero.skillKind = selected.decision?.skKey;
-      c.hero.skillName = kit?.skills?.[c.hero.skillKind]?.name || act.skillId;
+      c.hero.skillName = replacementName || kit?.skills?.[c.hero.skillKind]?.name || act.skillId;
     }
   } else {
     c.hero.skillKind = null;

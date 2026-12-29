@@ -92,4 +92,12 @@ for (const [level, normalMilestonesCleared] of [[29, 0], [60, 0], [60, 5]]) {
   assert.equal(core.computeBuildFingerprintV44(v41.getSession(), 'balanced'), fp);
   assert.deepEqual(snapshot(), stats);
 }
+w.activeAction = null;
+w.build = { ...heroBuild, level: 65, secondaryPoints: { ...heroBuild.secondaryPoints, inh: 5 },
+  secondary: { kind: 'dual_class', secondaryClassId: 'c3_astromancer', secondaryMasteryId: '3B', inheritanceChoiceId: '3b_inh_gravity', transmutationChannels: [] } };
+w.cooldownEndFrames[pm6C.slots.T.skillId] = 0;
+c.queuedManualSkill = 'curse_lr';
+core.stepCommittedActionV4(live, c, chronicle, slot, {}, { skills: { curse_lr: { name: '原战术技' } } });
+assert.equal(w.activeAction?.skillId, '3b_inh_gravity');
+assert.equal(c.hero.skillName, '引力牵制');
 console.log('[PASS] test_v48_17 telemetry continuity, 6C instant summon and U unlock');

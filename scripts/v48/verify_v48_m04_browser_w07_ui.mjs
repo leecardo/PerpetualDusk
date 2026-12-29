@@ -165,6 +165,21 @@ async function runViewportChecks(webUrl, vp) {
     assert.equal(res.contribOk, true, `${vp.label} live contrib & TriggerBook breakdown: ${res.diagSample[2]}`);
     assert.equal(res.grailOk && res.codexOk, true, `${vp.label} Grail(${res.grailOk}) & Codex(${res.codexOk}) shared effect title via alias`);
 
+    const title = await tab.evalJs(`(() => {
+      document.querySelector('[data-tab="battle"]').click();
+      const s = window.PerpetualDuskV41.session.getSession();
+      const prev = s.build;
+      const button = document.querySelector('[data-manual-skill="curse_lr"]');
+      try {
+        s.build = { ...prev, level: 65, primaryPoints: { P: 8, Q: 8, T: 4, U: 4 }, secondaryPoints: { ...prev.secondaryPoints, inh: 5 },
+          secondary: { kind: 'dual_class', secondaryClassId: 'c7_ranger', secondaryMasteryId: '7A', inheritanceChoiceId: '7a_inh_skirmish_step', transmutationChannels: [] } };
+        window.renderAll();
+        if (button !== document.querySelector('[data-manual-skill="curse_lr"]')) throw new Error('skill button replaced');
+        return button.title;
+      } finally { s.build = prev; window.renderAll(); }
+    })()`);
+    assert.match(title, /游击步法.*法力 10/);
+
     // 5) Switch to fresh 2nd character -> 750F contribution window clears immediately
     await createHero(tab, `切角清空_${vp.width}`, '4A');
     const switchClean = await tab.evalJs(`(() => {

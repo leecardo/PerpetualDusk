@@ -51,6 +51,8 @@ export interface TacticsDecisionContextV4 {
   readonly activePersistentFieldCount: number;
   readonly companions: readonly CompanionEntityV4[];
   readonly corpses: readonly BattlefieldCorpseV4[];
+  readonly nativeTReady?: boolean;
+  readonly qNeedsCorpse?: boolean;
   readonly lockTable: FrameResourceLockTableV4;
   readonly enemies: readonly { id: string; x: number; y: number; isEliteOrBoss?: boolean; markedPrey?: boolean; life: number }[];
   readonly policy?: Partial<TacticsPolicyV4>;
@@ -145,6 +147,7 @@ export function decideHeroDefaultTacticsV4(ctx: TacticsDecisionContextV4): Tacti
     if ((ctx.cooldownEndFrames[sk.skillId] ?? 0) > ctx.frame) return false;
     const lifeRatio = ctx.life / Math.max(1, ctx.maxLife);
     if ((sk.lifeCost ?? 0) > 0 && policy.enableLowLifePayStop && lifeRatio <= policy.lifeSafetyRatio) return false;
+    if (slot === 'T' && ctx.nativeTReady !== undefined) return ctx.nativeTReady;
     const minRemainingMana = slot === 'P' ? 0 : policy.manaReserveFloor;
     return ctx.mana >= sk.manaCost && (ctx.mana - sk.manaCost) >= minRemainingMana;
   };
@@ -177,8 +180,9 @@ export function decideHeroDefaultTacticsV4(ctx: TacticsDecisionContextV4): Tacti
 
   // Step 3c: Corpse-consuming Q check with contention lock awareness & add-less boss corpse-gen fallback
   const qTags = ctx.slots.Q.components[0]?.tags ?? [];
-  const freeCorpse = findAvailableUnlockedCorpse(ctx.corpses, ctx.lockTable, ctx.frame);
-  if (qTags.includes('corpse_consume') && !freeCorpse) {
+  const qNeedsCorpse = ctx.qNeedsCorpse ?? qTags.includes('corpse_consume');
+  const freeCorpse = qNeedsCorpse ? findAvailableUnlockedCorpse(ctx.corpses, ctx.lockTable, ctx.frame) : null;
+  if (qNeedsCorpse && !freeCorpse) {
     if ((ctx.slots.T.components[0]?.tags ?? []).includes('corpse_gen') && isSlotReady('T')) {
       return { chosenSlot: 'T', targetEnemyId, targetCorpseUid: null, nextWakeFrame: ctx.frame + 1, decisionReason: 'step3_boss_generate_corpse_T' };
     }
@@ -196,12 +200,12 @@ export function decideHeroDefaultTacticsV4(ctx: TacticsDecisionContextV4): Tacti
   }
 
   for (const slot of policy.slotPriority) {
-    if (slot === 'Q' && qTags.includes('corpse_consume') && !freeCorpse) continue;
+    if (slot === 'Q' && qNeedsCorpse && !freeCorpse) continue;
     if (isSlotReady(slot)) {
       return {
         chosenSlot: slot,
         targetEnemyId,
-        targetCorpseUid: slot === 'Q' && qTags.includes('corpse_consume') ? freeCorpse : null,
+        targetCorpseUid: slot === 'Q' && qNeedsCorpse ? freeCorpse : null,
         nextWakeFrame: ctx.frame + 1,
         decisionReason: `step3_priority_${slot}`,
       };

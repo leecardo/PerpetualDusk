@@ -21,10 +21,11 @@ import { buildHeroSummonUnitV43 } from '../../runtime/summonSyncV43.js';
 import { computeUsedSummonCapacityV4 } from '../../runtime/unitsAndCorpses.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 import { on2ALegionCommanderTacticalReforgeV44 } from '../secondaryAndKeystone/expertiseAndPriorityPairsV44.js';
-import { resolveActiveInheritedTSlotMetaV44 } from '../secondaryAndKeystone/resonanceProfilesV44.js';
 import {
   compute2ABoneRecastHealV44,
   compute2ASacrificeBlastScaleV44,
+  find2ASacrificeIndexV44,
+  is2AActiveSacrificeModeV44,
   grantTimedTacticalShieldV44,
   refundHeroManaWithLedgerV44,
 } from '../tacticalSlotMilestonesV44.js';
@@ -48,18 +49,13 @@ function execute2ATacticalSlotV44(
   const undeadUnits = world.companions.filter((u) => u.category === 'Undead');
   const effT = Math.max(1, pools.effectiveSlotLevels.T);
   const tier = pools.tacticalMilestoneTier;
-  const hasSacrificeRep =
-    world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
-    !resolveActiveInheritedTSlotMetaV44(world.build);
-
-  if (hasSacrificeRep && undeadUnits.length > 0) {
-    const canSacGolem = pools.awakeningUnlocked || tier >= 10;
-    const idx = world.companions.findIndex((u) => u.category === 'Undead' && (u.role !== 'golem' || canSacGolem));
+  if (is2AActiveSacrificeModeV44(world)) {
+    const idx = find2ASacrificeIndexV44(world, pools);
     if (idx >= 0) {
       const [sacrificed] = world.companions.splice(idx, 1);
       const boneRefund = tier >= 5 ? 3 : 2;
       world.hero.secondaryResource = Math.min(world.hero.secondaryResourceMax, world.hero.secondaryResource + boneRefund);
-      const tgt = world.enemies.find((e) => e.life > 0);
+      const tgt = world.enemies.find((e) => e.id === draft.targetId && e.life > 0);
       if (tgt) {
         const sacScale = compute2ASacrificeBlastScaleV44(effT);
         const sacDmg = Math.round((sacrificed.role === 'golem' ? 220 : 110) * unitScale * (world.hero.unitDamageMult || 1) * sacScale);
@@ -80,8 +76,8 @@ function execute2ATacticalSlotV44(
         actorId: sacrificed.uid,
         detail: 'active_sacrifice',
       });
-      return 'handled_instant';
     }
+    return 'handled_instant';
   }
 
   if (getV48BalanceSwitches().r3Undead2ALSoloBossCommand28Pct) {
@@ -124,15 +120,9 @@ export const UNDEAD_COMMAND_2A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       return isReady('P') ? { forcedSlot: 'P', reason: '2a_low_mana_bone_P' } : null;
     }
 
-    const hasSacrificeRep =
-      world.build.activeSlotReplacements.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
-      !resolveActiveInheritedTSlotMetaV44(world.build);
-    if (hasSacrificeRep && isReady('T') && undeadUnits.length > 0) {
-      const canSacGolem = pools.awakeningUnlocked || pools.tacticalMilestoneTier >= 10;
-      const candidate = undeadUnits.find((u) => u.role !== 'golem' || canSacGolem);
-      if (candidate) {
-        return { forcedSlot: 'T', reason: '2a_active_sacrifice_T' };
-      }
+    const hasSacrificeRep = is2AActiveSacrificeModeV44(world);
+    if (hasSacrificeRep && isReady('T')) {
+      return { forcedSlot: 'T', reason: '2a_active_sacrifice_T' };
     }
 
     const wantLegionChargeT = !hasSacrificeRep && world.build.secondary.kind === 'dual_class'

@@ -67,6 +67,12 @@ export function is2AActiveSacrificeModeV44(w: Pick<SimBattleWorldV4, 'build'>): 
   );
 }
 
+export function find2ASacrificeIndexV44(w: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4): number {
+  const canSacGolem = pools.awakeningUnlocked || pools.tacticalMilestoneTier >= 10;
+  return w.companions.findIndex(u => u.category === 'Undead' && u.state === 'ACTIVE' && u.life > 0 &&
+    (u.role !== 'golem' || canSacGolem));
+}
+
 export function resolveNativeSlotManaCostV44(
   w: Pick<SimBattleWorldV4, 'build' | 'hero'>,
   slot: PrimarySlotIdV4,

@@ -4,12 +4,10 @@
 
 import type { ElementV4, MasteryIdV4 } from '../contracts/index.js';
 import { computeMerged1AManaShieldRatioV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
-import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
 import { getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { computeMerged4AParryChanceV43 } from '../masteries/c4_bloodsworn/twinAndBlood4A4B.js';
 import { resolveAssassinConstructCapLimitV43 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
-import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
-import { can3ABreakOverheatWithTacticV44 } from '../masteries/tacticalSlotMilestonesV44.js';
+import { can3ABreakOverheatWithTacticV44, find2ASacrificeIndexV44, is2AActiveSacrificeModeV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { resolveInheritedTSlotReplacementV43 } from '../runtime/actionTimingRouterV43.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
@@ -113,9 +111,7 @@ export function captureLiveMasteryTacticalSnapV43(w: SimBattleWorldV4, c: any, c
   const usedSummonCap = computeUsedSummonCapacityV4(w.companions);
   const targetSummonCap = mId === '2A' ? (branch === 'R' ? Math.min(h.summonCap, 4) : h.summonCap) : h.desiredSummonCapUsed;
   const healRatio = c?.gambitPreset === 'survival' ? 0.85 : 0.72;
-  const canSacGolem = pools.awakeningUnlocked || pools.tacticalMilestoneTier >= 10;
-  const hasSacrifice2A = mId === '2A' && pools.slotUnlocked.T && (w.build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A) &&
-    !resolveActiveInheritedTSlotMetaV44(w.build) && activeUndead.some((u) => u.role !== 'golem' || canSacGolem);
+  const hasSacrifice2A = pools.slotUnlocked.T && is2AActiveSacrificeModeV44(w) && find2ASacrificeIndexV44(w, pools) >= 0;
 
   const isMineR = mId === '6A' && branch === 'R';
   const constructCapLimit = mId === '6A' ? resolveAssassinConstructCapLimitV43(w, isMineR) : 3;

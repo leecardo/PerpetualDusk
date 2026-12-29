@@ -6,7 +6,8 @@ import { syncBattleThreatHudStripDomV46 } from './v46ThreatAndAltarUi';
 import { renderV41MainWorkshopBench } from './v41MainWorkshopController';
 import { renderV41MainInventoryWorkspace } from './v41MainInventoryController';
 import { renderV41MainGrailSanctuary } from './v41MainGrailController';
-import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActiveInheritedTSlotMetaV44, V4_POINT_BUDGET } from '../../core-sim';
+import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActiveInheritedTSlotMetaV44,
+  resolveNativeSlotManaCostV44, V4_POINT_BUDGET, V4_STATIC_REGISTRY_BUNDLE } from '../../core-sim';
 import { HOTBAR_TO_V4_SLOT } from '../../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
 import { renderBattleTelemetryAndDefeatUiV44, renderTacticsDecisionTelemetryPanelV44 } from './v44BattleTelemetryAndDefeatUi';
 import {
@@ -260,7 +261,7 @@ export function renderBattleDynamic() {
   const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100)));
   const hMpPct = Math.max(0, Math.min(100, Math.round((c.hero.mana / Math.max(1, c.hero.maxMana)) * 100)));
   const mHpPctCompact = c.merc.hp <= 0 ? 0 : Math.max(0, Math.min(100, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100)));
-  // v75 修复瞬发技能按钮点击失效：仅在专精/教义切换时挂载按钮 DOM，25fps 帧刷新仅原位更新 className/文案，彻底杜绝 innerHTML 高频重建吞掉鼠标点击！
+  // 保留技能按钮节点，避免战斗刷新打断点击。
   const tacStrip = document.getElementById('tacticalActiveSkillStrip');
   if (tacStrip) {
     const kitNow = getActiveMasteryKit();
@@ -276,7 +277,9 @@ export function renderBattleDynamic() {
     ];
     const v41BuildNow = v41Bat?.getSession().build;
     const poolsTac = v41BuildNow ? evaluateSkillPoolsV4(v41BuildNow) : null;
-    const liveFrameNow = ChronicleRuntime?.v4Session?.getLiveWorld?.()?.frame ?? c.tick ?? 0;
+    const world = ChronicleRuntime?.v4Session?.getLiveWorld?.();
+    const liveFrameNow = world?.frame ?? c.tick ?? 0;
+    const mastery = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find(m => m.masteryId === v41BuildNow?.primaryMasteryId);
     const has2ASac = Boolean(v41BuildNow?.activeSlotReplacements?.includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A));
     const inhTMeta = !has2ASac && v41BuildNow ? resolveActiveInheritedTSlotMetaV44(v41BuildNow) : undefined;
     const tReplaceDisplay = has2ASac
@@ -286,28 +289,27 @@ export function renderBattleDynamic() {
         : null;
     const oskSig = mountedOskTac
       ? `osk:${mountedOskTac.oskillId}:${mountedOskTac.effectiveSkillLevel}`
-      : (blockedOskTac ? `blk:${blockedOskTac.oskillId}` : 'osk:none');
+      : (blockedOskTac ? `blk:${blockedOskTac.oskillId}:${blockedOskTac.ineligibleReason}` : 'osk:none');
     const kitSig = `${getActiveMasteryKey()}:${kitNow.doctrine || 'A'}:${oskSig}:${tReplaceDisplay ? `${tReplaceDisplay.tagZh}:${tReplaceDisplay.nameZh}` : 't:orig'}`;
     if (tacStrip.getAttribute('data-kit-sig') !== kitSig || !tacStrip.querySelector('[data-tactical-dash]') || !tacStrip.querySelector('[data-manual-oskill]')) {
       tacStrip.setAttribute('data-kit-sig', kitSig);
-      const btnsHtml = skOrder.map(([k, hk]) => {
-        const skObj = kitNow.skills?.[k];
-        if (!skObj) return '';
-        return `<button type="button" data-manual-skill="${k}" class="px-2 py-0.5 rounded border transition cursor-pointer select-none bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]" title="快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${skObj.name}】(蓝耗 ${skObj.mana || 0})"><span class="pd-kb-hint">[${hk}] </span>${skObj.name}</button>`;
-      }).join('');
+      const btnsHtml = skOrder.map(([k]) => kitNow.skills?.[k]
+        ? `<button type="button" data-manual-skill="${k}"></button>` : '').join('');
       const oskTitle = mountedOskTac
         ? `快捷键 9 / F5：第 5 主动槽【${mountedOskTac.spec.name}】实战 Lv.${mountedOskTac.effectiveSkillLevel}（来源：${mountedOskTac.sourceItemName}${mountedOskTac.requiresWeaponSwapCast ? ` · 副手切手 ${mountedOskTac.swapFramePenalty} 帧` : ''} · 自动规则：${mountedOskTac.spec.defaultGambitRuleDesc}）`
         : (blockedOskTac
-          ? `🔒 第 5 槽切手防火墙拦截【${blockedOskTac.spec.name}】：${blockedOskTac.ineligibleReason}`
-          : '第 5 主动槽 (oskill)：穿戴《战争召唤》《谜团》《百兽盟约》《娜吉秘杖》《混沌》等赋予跨职技能的装备后在角色页 Gambit 面板手动挂载');
-      tacStrip.innerHTML = `
+          ? `🔒 暂时无法切换武器施放【${blockedOskTac.spec.name}】：${blockedOskTac.ineligibleReason}`
+          : '第 5 主动槽：穿戴能提供跨职业技能的装备后，在角色页的自动战术面板选择技能');
+      patchInteractiveHtmlV43(tacStrip, `
         <div class="flex flex-wrap items-center gap-1">
-          <span class="text-[10px] text-[#8f7f68] mr-0.5">瞬发技:</span>
+          <span class="text-[10px] text-[#8f7f68] mr-0.5">手动施放：</span>
           ${btnsHtml}
-          <button type="button" data-manual-oskill="1" class="px-2 py-0.5 rounded border transition cursor-pointer select-none" title="${oskTitle}"></button>
+          <button type="button" data-manual-oskill="1"></button>
         </div>
         <button type="button" data-tactical-dash="1" aria-keyshortcuts="F Q"></button>
-      `;
+      `, true);
+      const osk = tacStrip.querySelector<HTMLButtonElement>('[data-manual-oskill="1"]');
+      if (osk) osk.title = oskTitle;
     }
     for (const [k, hk] of skOrder) {
       const skObj = kitNow.skills?.[k];
@@ -317,7 +319,12 @@ export function renderBattleDynamic() {
       const isQueuedThis = c.queuedManualSkill === k;
       const isReplaced5 = hk === '5' && tReplaceDisplay !== null;
       const v4Slot = HOTBAR_TO_V4_SLOT[k as keyof typeof HOTBAR_TO_V4_SLOT];
-      const locked = poolsTac && !isReplaced5 && !poolsTac.slotUnlocked[v4Slot];
+      const locked = poolsTac && !poolsTac.slotUnlocked[v4Slot];
+      const name = isReplaced5 ? tReplaceDisplay.nameZh : skObj.name;
+      const mana = v4Slot === 'T' && inhTMeta ? inhTMeta.manaCost
+        : mastery && poolsTac && v41BuildNow && world?.build.primaryMasteryId === mastery.masteryId
+          ? resolveNativeSlotManaCostV44({ build: v41BuildNow, hero: world.hero }, v4Slot, mastery.slots[v4Slot], poolsTac)
+          : skObj.mana ?? 0;
       const reqPts = V4_POINT_BUDGET.slotUnlockHardPoints[v4Slot];
       const pulse = c.instantSkillPulseV48;
       const isInstantPulsing = Boolean(pulse && pulse.skKey === k && liveFrameNow < pulse.untilFrame);
@@ -326,8 +333,8 @@ export function renderBattleDynamic() {
       if (locked) btnEl.setAttribute('data-slot-locked', '1');
       else btnEl.removeAttribute('data-slot-locked');
       const title = locked
-        ? `【${skObj.name}】需手动投入 ${reqPts} 点主修技能点解锁，还差 ${reqPts - poolsTac.totalPrimaryHard} 点`
-        : `快捷键 ${hk} / F${Number(hk) - 4}：立即抢断瞬发【${isReplaced5 ? tReplaceDisplay.nameZh : skObj.name}】(蓝耗 ${skObj.mana || 0})`;
+        ? `【${name}】主专精再投入 ${reqPts - poolsTac.totalPrimaryHard} 点解锁`
+        : `快捷键 ${hk} / F${Number(hk) - 4}：优先施放【${name}】（法力 ${mana}）`;
       if (btnEl.title !== title) btnEl.title = title;
       const nextCls = `px-2 py-0.5 rounded border transition cursor-pointer select-none ${locked
         ? 'bg-[#12100d] border-dashed border-[#3a3024] text-[#7c7060] opacity-80'
@@ -338,10 +345,10 @@ export function renderBattleDynamic() {
           : 'bg-[#15120e] hover:bg-[#211b14] border-[#423525] text-[#d6c5a9]'}`;
       if (btnEl.className !== nextCls) btnEl.className = nextCls;
       const bodyTxt = locked
-        ? `${skObj.name} 🔒(${poolsTac.totalPrimaryHard}/${reqPts}点)`
+        ? `${name} 🔒(${poolsTac.totalPrimaryHard}/${reqPts}点)`
         : isReplaced5
-        ? `✦${tReplaceDisplay!.nameZh}·${tReplaceDisplay!.tagZh}`
-        : `${skObj.name}`;
+        ? `✦${name}·${tReplaceDisplay.tagZh}`
+        : name;
       const sig = `${hk}|${bodyTxt}`;
       if (btnEl.getAttribute('data-lbl-sig') !== sig) {
         btnEl.setAttribute('data-lbl-sig', sig);
