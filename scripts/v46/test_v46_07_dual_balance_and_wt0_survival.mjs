@@ -157,7 +157,7 @@ function verifyFormal460VersionAndReport(vMeta, requireReport = true) {
   const pkg = JSON.parse(read('package.json'));
   const lock = JSON.parse(read('package-lock.json'));
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
-  assert.match(pkg.version, /^4\.(6|7|8)\.0(\.\d+)?$/);
+  assert.match(pkg.version, /^(?:4\.(6|7|8)\.0(\.\d+)?|4\.8\.1)$/);
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages?.['']?.version, pkg.version);
   assert.equal(tauri.version, pkg.version);

@@ -53,7 +53,7 @@ async function runBrowserXssAndStorageSafety(url, label) {
           injected[id] = el ? el.querySelectorAll('img[src="x"], b').length : -1;
           preserved[id] = el ? el.textContent.includes('<img src="x"') : false;
         }
-        return { fired: Boolean(window.__r14XssFired), injected, preserved, version: document.body.textContent.includes('4.8.0') || Boolean(window.PerpetualDuskV41) };
+        return { fired: Boolean(window.__r14XssFired), injected, preserved, version: document.body.textContent.includes('4.8.1') || Boolean(window.PerpetualDuskV41) };
       } finally {
         sl.heroName = origName;
         sl.isFallenHardcore = origFallen;
