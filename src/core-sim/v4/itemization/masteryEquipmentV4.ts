@@ -5,8 +5,8 @@ export const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: st
   '2A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '骨杖 / 魂匣' },
   '2B': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '骨杖 / 毒匕' },
   '2C': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '厄咒骨杖 / 魂匣' },
-  '3A': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
-  '3B': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
+  '3A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 星杖 / 秘典' },
+  '3B': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 星杖 / 秘典' },
   '4A': { tags: ['one_hand_sword', 'one_hand_axe'], labelCn: '主副双持单手兵刃' },
   '4B': { tags: ['one_hand_axe', 'two_hand_sword', 'two_hand_mace'], labelCn: '战斧 / 重剑 / 重锤' },
   '4C': { tags: ['two_hand_sword', 'two_hand_mace', 'polearm'], labelCn: '双手巨剑 / 重锤 / 长柄' },
@@ -20,5 +20,5 @@ export const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: st
   '7B': { tags: ['javelin', 'throwing_knife', 'throwing_axe'], labelCn: '投枪 / 飞刀 / 飞斧' },
   '8A': { tags: ['staff', 'wand', 'spirit_crown'], labelCn: '自然长杖 / 灵冠' },
   '8B': { tags: ['two_hand_mace', 'polearm', 'spirit_crown'], labelCn: '变形重兵 / 灵冠' },
-  '8C': { tags: ['staff', 'bow', 'spirit_crown'], labelCn: '灵冠 / 猎弓 / 图腾杖' },
+  '8C': { tags: ['wand', 'staff', 'bow', 'spirit_crown'], labelCn: '灵冠 / 猎弓 / 图腾杖' },
 };

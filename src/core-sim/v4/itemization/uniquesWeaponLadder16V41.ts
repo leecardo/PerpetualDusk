@@ -10,7 +10,7 @@ import { mkUniqueV41, type EndgameUniqueDefinitionV41 } from './uniquesC1ToC4V41
 export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[] = Object.freeze([
   // === C1 Elementalist (+2: Normal Spellblade 1H Sword & Normal Enchanted Fire Bow) ===
   mkUniqueV41(
-    'v41_uniq_c1_arcblade_broadsword', '星弧导魔阔剑', 'c1_elementalist', ['1A', '1B', '5A'], ['S', 'W'],
+    'v41_uniq_c1_arcblade_broadsword', '星弧导魔阔剑', 'c1_elementalist', ['1A', '1B', '5A', '5C'], ['S', 'W'],
     'v41_base_01_broadsword_norm', 'normal', '普通第2章秘法圣殿首领与世界掉落', 1,
     ['v41_aff_local_wep_flat_light', 'v41_aff_local_wep_ias', 'v41_aff_core_perm_ene'],
     '导魔剑身注入冰雷法术点伤与施法速度，兼作第三幕铁狼法系随从开荒佩剑',
@@ -28,7 +28,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
 
   // === C2 Necromancer (+2: Normal Command Scepter & Hell Venom Siege Arbalest) ===
   mkUniqueV41(
-    'v41_uniq_c2_ossuary_scepter', '冥骨敕令权杖', 'c2_necromancer', ['2A', '5A'], ['W', 'S'],
+    'v41_uniq_c2_ossuary_scepter', '冥骨敕令权杖', 'c2_necromancer', ['2A', '5A', '5C'], ['W', 'S'],
     'v41_base_03_scepter_norm', 'normal', '普通第1章大陵墓首领与世界掉落', 1,
     ['v41_aff_soft_martial_triad', 'v41_aff_loop_resv_eff', 'v41_aff_core_perm_vit'],
     '骸骨敕令同时提升永久统御与召唤物狂怒伤害，铁狼随从亦可持握施放共享圣环',
@@ -100,7 +100,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
 
   // === C6 Assassin (+2: Normal Shadowfang Claw & Hell Warshrike Throwing Knife) ===
   mkUniqueV41(
-    'v41_uniq_c6_shadowfang_claw', '影牙连袭战爪', 'c6_assassin', ['6A', '6B'], ['W', 'K'],
+    'v41_uniq_c6_shadowfang_claw', '影牙连袭战爪', 'c6_assassin', ['6A', '6B', '6C'], ['W', 'K'],
     'v41_base_04_claw_norm', 'normal', '普通第3章剥皮丛林首领与世界掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_sustain_life_on_hit'],
     '9F 疾速拳爪在开荒期提供连击回血、兵刃招架与陷阱布设提速',

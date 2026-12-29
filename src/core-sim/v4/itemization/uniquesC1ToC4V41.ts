@@ -154,7 +154,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
 
   // === C2 Necromancer (2A Undead Command / 2B Bone & Blight) · 9 Uniques ===
   mkUniqueV41(
-    'v41_uniq_bone_sovereign', '白骨君王短杖', 'c2_necromancer', ['2A', '2B'], ['S'],
+    'v41_uniq_bone_sovereign', '白骨君王短杖', 'c2_necromancer', ['2A', '2B', '2C'], ['S'],
     'v41_base_16_wand_norm', 'normal', '普通第2章古墓王陵首领与世界掉落', 1,
     ['v41_aff_sum_command_perm', 'v41_aff_soft_caster_triad', 'v41_aff_loop_global_fcr'],
     '永久统御提升骸骨编队并附加秘法法术点伤',
@@ -177,7 +177,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [16, 26], '匕首最高仅 2 孔，孔位扩展性低于 3 孔剑杖',
   ),
   mkUniqueV41(
-    'v41_uniq_c2_ossuary_codex', '万骸圣骨秘典', 'c2_necromancer', ['2A', '2B'], ['S'],
+    'v41_uniq_c2_ossuary_codex', '万骸圣骨秘典', 'c2_necromancer', ['2A', '2B', '2C'], ['S'],
     'v41_base_18_focus_exc', 'nightmare', '噩梦第1章修道院地下墓穴首领掉落', 1,
     ['v41_aff_sum_command_perm', 'v41_aff_core_max_mana', 'v41_aff_core_res_poison'],
     '统御与毒魔双穿透协同',
@@ -193,7 +193,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [17, 26], '力量门槛较高，纯智法系需靠词缀或宝石补力',
   ),
   mkUniqueV41(
-    'v41_uniq_c2_lich_crown', '巫妖永寂灵冠', 'c2_necromancer', ['2A', '2B'], ['S'],
+    'v41_uniq_c2_lich_crown', '巫妖永寂灵冠', 'c2_necromancer', ['2A', '2B', '2C'], ['S'],
     'v41_base_25_spirit_crown_eli', 'hell', '地狱第4章魂火圣所首领与苦痛掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_sum_command_perm', 'v41_aff_core_mana_regen'],
     '秘法与毒素全局增伤并附加魔力上限',
@@ -201,7 +201,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [19, 28], '无物理减伤与闪避加成',
   ),
   mkUniqueV41(
-    'v41_uniq_c2_shroud_of_ash', '裹尸布冥铠', 'c2_necromancer', ['2A', '2B'], ['armor'],
+    'v41_uniq_c2_shroud_of_ash', '裹尸布冥铠', 'c2_necromancer', ['2A', '2B', '2C'], ['armor'],
     'v41_base_26_body_armor_exc', 'nightmare', '噩梦第5章冰封荒原首领与世界掉落', 1,
     ['v41_aff_loop_phys_dr', 'v41_aff_core_max_life', 'v41_aff_core_res_magic'],
     '提升毒抗与魔抗上限，英雄直击击败敌人触发噬魂盛宴震波与双回',
@@ -216,7 +216,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [14, 22], '无施法速度加成，偏重生存稳定度',
   ),
   mkUniqueV41(
-    'v41_uniq_c2_blight_grasps', '枯萎触须护手', 'c2_necromancer', ['2B'], ['S', 'W'],
+    'v41_uniq_c2_blight_grasps', '枯萎触须护手', 'c2_necromancer', ['2B', '2C'], ['S', 'W'],
     'v41_base_27_gloves_exc', 'nightmare', '噩梦第3章腐化丛林精英掉落', 1,
     ['v41_aff_loop_global_fcr', 'v41_aff_conv_s2_phys_poison', 'v41_aff_core_max_life'],
     '加速毒蚀结算、提升持续异常强度并激活双异常催化反应',
@@ -232,7 +232,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [10, 18], '普通底材护甲低，后期需升级或替换',
   ),
   mkUniqueV41(
-    'v41_uniq_c2_pallid_signet', '苍白契约圣戒', 'c2_necromancer', ['2A', '2B'], ['S'],
+    'v41_uniq_c2_pallid_signet', '苍白契约圣戒', 'c2_necromancer', ['2A', '2B', '2C'], ['S'],
     'v41_base_30_ring_eli', 'hell', '地狱与苦痛全域首领掉落', 1,
     ['v41_aff_sum_command_perm', 'v41_aff_soft_inheritance', 'v41_aff_core_res_all_elem'],
     '永久统御与秘法法术平伤并存',

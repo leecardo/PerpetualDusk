@@ -8,7 +8,7 @@ import { mkUniqueV41, type EndgameUniqueDefinitionV41 } from './uniquesC1ToC4V41
 export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Object.freeze([
   // === C5 Paladin (5A Radiant Aura & Scepter / 5B Bastion Shield B) · 9 Uniques ===
   mkUniqueV41(
-    'v41_uniq_c5_seraph_scepter', '炽天圣咏权杖', 'c5_paladin', ['5A', '5B'], ['W', 'B'],
+    'v41_uniq_c5_seraph_scepter', '炽天圣咏权杖', 'c5_paladin', ['5A', '5B', '5C'], ['W', 'B'],
     'v41_base_03_scepter_exc', 'nightmare', '噩梦第4章光明大教堂首领与世界掉落', 1,
     ['v41_aff_soft_martial_triad', 'v41_aff_loop_resv_eff', 'v41_aff_pen_magic_poison'],
     '光环魔力保留节流并授权契约佣兵共享神圣抗性光环',
@@ -40,7 +40,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [11, 19], '普通轻盾护甲与格挡底子低于圆盾与塔盾',
   ),
   mkUniqueV41(
-    'v41_uniq_c5_archon_crown', '圣堂统帅皇冠', 'c5_paladin', ['5A', '5B'], ['W', 'B'],
+    'v41_uniq_c5_archon_crown', '圣堂统帅皇冠', 'c5_paladin', ['5A', '5B', '5C'], ['W', 'B'],
     'v41_base_24_helm_heavy_eli', 'hell', '地狱第5章圣山卫戍首领与苦痛掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_loop_resv_eff', 'v41_aff_loop_phys_dr'],
     '光环保留效率与元素最大抗性上限协同',
@@ -48,7 +48,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [18, 27], '重装头盔力量要求高，不提供暴击或施法速度',
   ),
   mkUniqueV41(
-    'v41_uniq_c5_templar_cuirass', '圣殿骑士金甲', 'c5_paladin', ['5A', '5B'], ['armor'],
+    'v41_uniq_c5_templar_cuirass', '圣殿骑士金甲', 'c5_paladin', ['5A', '5B', '5C'], ['armor'],
     'v41_base_26_body_armor_eli', 'hell', '地狱与苦痛全域首领掉落', 1,
     ['v41_aff_core_res_all_elem', 'v41_aff_loop_phys_dr', 'v41_aff_max_fire_res'],
     '全元素抗上限同步 +3% 且授权随从共享护甲祝福',
@@ -64,7 +64,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [13, 21], '无生命偷取或能量护盾加成',
   ),
   mkUniqueV41(
-    'v41_uniq_c5_covenant_belt', '永誓圣光腰带', 'c5_paladin', ['5A', '5B'], ['B', 'armor'],
+    'v41_uniq_c5_covenant_belt', '永誓圣光腰带', 'c5_paladin', ['5A', '5B', '5C'], ['B', 'armor'],
     'v41_base_28_belt_exc', 'nightmare', '噩梦第4章苦行回廊与世界掉落', 1,
     ['v41_aff_loop_phys_dr', 'v41_aff_core_max_life', 'v41_aff_core_res_light'],
     '增强格挡回血并抬升闪电最大抗性上限',
@@ -72,7 +72,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [13, 21], '仅在持盾格挡构筑下发挥完整续航',
   ),
   mkUniqueV41(
-    'v41_uniq_c5_halo_signet', '圣环誓约指环', 'c5_paladin', ['5A'], ['W', 'B'],
+    'v41_uniq_c5_halo_signet', '圣环誓约指环', 'c5_paladin', ['5A', '5C'], ['W', 'B'],
     'v41_base_30_ring_exc', 'nightmare', '噩梦全域精英与首领掉落', 1,
     ['v41_aff_core_all_attributes', 'v41_aff_core_res_all_elem', 'v41_aff_grant_onhit_arc'],
     '额外魔力保留节流支持双圣印并开',
@@ -82,7 +82,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
 
   // === C6 Assassin (6A Shadow Blades & Traps / 6B Martial Kick K) · 9 Uniques ===
   mkUniqueV41(
-    'v41_uniq_c6_bartuc_talon', '幽影裂魂凤爪', 'c6_assassin', ['6A', '6B'], ['W', 'K'],
+    'v41_uniq_c6_bartuc_talon', '幽影裂魂凤爪', 'c6_assassin', ['6A', '6B', '6C'], ['W', 'K'],
     'v41_base_04_claw_eli', 'hell', '地狱第3章影宗密室首领与苦痛掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_soft_martial_triad'],
     '拳爪招架触发裂刃反击并协同强化陷阱与武学循环速度',
@@ -113,7 +113,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [16, 26], '铁靴需求力量较高，纯敏刺客需补力量',
   ),
   mkUniqueV41(
-    'v41_uniq_c6_viper_stiletto', '蝮蛇影袭短匕', 'c6_assassin', ['6A'], ['W'],
+    'v41_uniq_c6_viper_stiletto', '蝮蛇影袭短匕', 'c6_assassin', ['6A', '6C'], ['W'],
     'v41_base_05_dagger_norm', 'normal', '普通第2章暗影水道首领与世界掉落', 1,
     ['v41_aff_local_wep_ias', 'v41_aff_conv_s2_phys_poison', 'v41_aff_con_deploy_speed'],
     '高速淬毒刺击与陷阱机关部署协同',
@@ -129,7 +129,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [15, 24], '双持飞刀必须成对使用同类飞刀底材',
   ),
   mkUniqueV41(
-    'v41_uniq_c6_shadowveil_garb', '夜幕无影轻铠', 'c6_assassin', ['6A', '6B'], ['K', 'W'],
+    'v41_uniq_c6_shadowveil_garb', '夜幕无影轻铠', 'c6_assassin', ['6A', '6B', '6C'], ['K', 'W'],
     'v41_base_26_body_armor_exc', 'nightmare', '噩梦第3章暗影神殿首领掉落', 1,
     ['v41_aff_loop_dodge', 'v41_aff_core_max_life', 'v41_aff_core_res_all_elem'],
     '闪避与恢复同步强化、减免触发蓝耗，闪避时射出暗影双毒镖并缩减机动冷却',
@@ -160,7 +160,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
     [16, 24], '无施法速度或召唤统御属性',
   ),
   mkUniqueV41(
-    'v41_uniq_c6_nightfall_amulet', '永夜杀机护符', 'c6_assassin', ['6A', '6B'], ['W', 'K'],
+    'v41_uniq_c6_nightfall_amulet', '永夜杀机护符', 'c6_assassin', ['6A', '6B', '6C'], ['W', 'K'],
     'v41_base_29_amulet_exc', 'nightmare', '噩梦全章首领与世界掉落', 1,
     ['v41_aff_soft_martial_triad', 'v41_aff_loop_slot_q_focus', 'v41_aff_conv_s2_phys_poison'],
     '毒与闪电双系穿透支持混合武学兑现',
