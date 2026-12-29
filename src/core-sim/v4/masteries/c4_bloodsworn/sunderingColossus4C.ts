@@ -18,6 +18,10 @@ import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/caster
 import { compute4CShockwaveSlowPctV44, grantTimedTacticalShieldV44 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 
+export function requiredRage4CQV48(branch: 'none' | 'L' | 'R'): number {
+  return branch === 'R' ? 3 : 2;
+}
+
 export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '4C',
 
@@ -26,7 +30,7 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     pools: EvaluatedSkillPoolsV4,
     isReady: (slot: PrimarySlotIdV4) => boolean,
   ): MasteryTacticsHintV4 | null {
-    const needRage = pools.activeBranch === 'R' ? 3 : 2;
+    const needRage = requiredRage4CQV48(pools.activeBranch);
     if (world.hero.secondaryResource >= needRage && isReady('Q')) {
       return { forcedSlot: 'Q', reason: '4c_charged_or_sweep_slam_Q' };
     }
@@ -156,7 +160,10 @@ export const SUNDERING_COLOSSUS_4C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
           * physInc * (1 + pools.effectiveSlotLevels.U * 0.025) * pools.pqCrossSynergyMult.Q;
         applyConvertedSecondaryDamageV43(world, target, rawAftershock, 'phys', world.hero.sourcePenetration);
         if (pools.activeBranch === 'R' && getV48BalanceSwitches().r1Colossus4CRFlankAftershock) {
-          const flanks = world.enemies.filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.4).slice(0, 3);
+          const flanks = world.enemies
+            .filter((e) => e.id !== target.id && e.life > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= 5.4)
+            .sort((a, b) => (Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)) || (a.id < b.id ? -1 : 1))
+            .slice(0, 3);
           for (const fl of flanks) {
             applyConvertedSecondaryDamageV43(world, fl, rawAftershock * 0.88, 'phys', world.hero.sourcePenetration);
           }

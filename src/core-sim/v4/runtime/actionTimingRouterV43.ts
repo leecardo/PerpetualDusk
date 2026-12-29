@@ -18,6 +18,7 @@ import {
 import { rollChanceV4 } from '../foundation/rng.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { requiredRage4CQV48 } from '../masteries/c4_bloodsworn/sunderingColossus4C.js';
 import { canCalibrate6AV48, canDetonateMineV48, requiredKickOrbs6BV48 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { getPrimaryMasteryHandlerV4 } from '../masteries/handlerRegistry.js';
 import { commitCasterInheritedTacticV43 } from '../masteries/secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
@@ -402,6 +403,9 @@ export function isHeroSlotActionReadyV43(params: {
     return reject('secondaryBlocked');
   }
   if (slot === 'Q' && pm.masteryId === '4B' && !evaluate4BTacticalStateV47(w, pools, resolveActiveWorldPostureV47(w)).readyToCommitQ) {
+    return reject('secondaryBlocked');
+  }
+  if (slot === 'Q' && pm.masteryId === '4C' && w.hero.secondaryResource < requiredRage4CQV48(pools.activeBranch)) {
     return reject('secondaryBlocked');
   }
   if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) {

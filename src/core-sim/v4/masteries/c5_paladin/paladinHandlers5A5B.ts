@@ -8,7 +8,8 @@ import { computeBoundedLiveArmorHitBonusV4 } from '../../compiler/transmutationD
 import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
-import type { SimBattleWorldV4 } from '../../runtime/frameStepper.js';
+import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import { pickPreferredTargetEnemyIdV44 } from '../../runtime/frameStepperHelpers.js';
 import {
   detonatePersistentObjectLossyV4,
   extendPersistentObjectLifetimeOnceV44,
@@ -35,6 +36,28 @@ function ensureBaselineAuraReserved(world: SimBattleWorldV4, auraId: string): vo
   recomputeHeroManaReservationV46(world, 0);
 }
 
+function resolvePaladinActionTargetV48(world: SimBattleWorldV4, targetId?: string | null): SimEnemyEntityV4 | undefined {
+  if (targetId) {
+    const exact = world.enemies.find((e) => e.id === targetId && e.life > 0);
+    if (exact) return exact;
+  }
+  const prefId = pickPreferredTargetEnemyIdV44(world);
+  if (prefId) {
+    const pref = world.enemies.find((e) => e.id === prefId && e.life > 0);
+    if (pref) return pref;
+  }
+  return world.enemies.find((e) => e.life > 0);
+}
+
+export function computeMerged5BBlockChanceV48(world: SimBattleWorldV4, effU: number): number {
+  if (world.equipmentLoadout && world.equipmentLoadout.offHand?.category !== 'shield') {
+    return 0;
+  }
+  const resBlock = evaluateWorldSecondaryPassivesV43(world).resonanceBlockBonus;
+  const baseBlock = world.hero.gearBlockChance ?? Math.max(0, (world.hero.shieldBlockChance ?? 0) - resBlock);
+  return Math.min(0.75, Math.max(baseBlock, 0.35) + 0.08 + effU * 0.01 + resBlock);
+}
+
 export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   masteryId: '5A',
 
@@ -48,7 +71,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
     }
     const hammers = world.persistentObjects.filter((o) => o.kind === 'hammer' && o.terminationReason === null);
     const cap = pools.activeBranch === 'R' ? 5 : 3;
-    const target = world.enemies.find((e) => e.life > 0);
+    const target = resolvePaladinActionTargetV48(world);
     const drifted = Boolean(target && hammers.length > 0 && Math.hypot(hammers[0].pos.x - target.x, hammers[0].pos.y - target.y) > 3.5);
     const wantExtendOrPulse = hammers.length >= 2 && (
       (pools.tacticalMilestoneTier >= 5 && hammers.some((h) => !h.extendedOnce && h.endFrame - world.frame <= 80)) ||
@@ -77,7 +100,7 @@ export const BLESSED_HAMMER_5A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       ensureBaselineAuraReserved(world, '5a_aura_concentration');
       return 'handled_instant';
     }
-    const target = world.enemies.find((e) => e.life > 0);
+    const target = resolvePaladinActionTargetV48(world, draft.targetId);
     if (!target) return draft;
     const hammers = world.persistentObjects.filter((o) => o.kind === 'hammer' && o.terminationReason === null);
 
@@ -183,7 +206,11 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
   ): CreateActionParamsV4 | 'handled_instant' {
     if (slot === 'U') {
       ensureBaselineAuraReserved(world, '5b_aura_bastion_thorns');
-      world.hero.shieldBlockChance = Math.min(0.75, Math.max(world.hero.shieldBlockChance, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01);
+      if (world.hero.gearBlockChance === undefined) {
+        const resBlock = evaluateWorldSecondaryPassivesV43(world).resonanceBlockBonus;
+        world.hero.gearBlockChance = Math.max(0, (world.hero.shieldBlockChance ?? 0) - resBlock);
+      }
+      world.hero.shieldBlockChance = computeMerged5BBlockChanceV48(world, pools.effectiveSlotLevels.U);
       return 'handled_instant';
     }
     const auraMult = world.hero.activeAuraId === '5b_aura_bastion_thorns'
@@ -208,7 +235,7 @@ export const AEGIS_VERDICT_5B_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
         const routeScale = Math.max(0.1, (draft.routeMultiplier || 1.0) / 1.0);
         const rawThorns = (45 + secP.transmutedThornsBaseFlat + shieldCarrierPhys + thornsActiveBonus + pools.effectiveSlotLevels.T * 6)
           * physInc * auraMult * routeScale * secP.resonanceThornsMult;
-        const tgt = world.enemies.find((e) => e.life > 0);
+        const tgt = resolvePaladinActionTargetV48(world, draft.targetId);
         if (tgt) {
           for (const e of world.enemies) {
             if (e.life <= 0 || Math.hypot(e.x - tgt.x, e.y - tgt.y) > 4.5) continue;

@@ -94,9 +94,10 @@ function syncNonDestructiveAvoidanceV43(world: SimBattleWorldV4, snap: CompiledL
   h.weaponParryChance = hadSkillParry
     ? Math.min(0.50, Math.max(snap.weaponParryChance, 0.25 + pools.effectiveSlotLevels.T * 0.015) + snap.weaponParryChance * 0.5)
     : snap.weaponParryChance;
-  const block = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0;
+  const hasShield = snap.offHandCarrier?.actionBaseKind === 'B';
+  const block = hasShield ? snap.offHandCarrier!.blockChance : 0;
   h.gearBlockChance = block;
-  h.shieldBlockChance = h.activeAuraId === '5b_aura_bastion_thorns'
+  h.shieldBlockChance = hasShield && h.activeAuraId === '5b_aura_bastion_thorns'
     ? Math.min(0.75, Math.max(block, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01)
     : block;
   const hadSkillMs = world.build.primaryMasteryId === '1A' && (h.skillManaFloor ?? 0) >= 8;

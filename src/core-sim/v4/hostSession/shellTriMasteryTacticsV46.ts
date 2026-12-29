@@ -70,7 +70,7 @@ export function captureLiveTriMasterySnapV46(w: SimBattleWorldV4): LiveTriMaster
 
   const clonesActive = Boolean(h.shadowClonesV46 && w.frame < h.shadowClonesV46.endFrame && h.shadowClonesV46.count > 0);
   const marks = target && (target.deathMarkEndFrame ?? 0) > w.frame ? (target.deathMarkStacks ?? 0) : 0;
-  const incMerc5C = pools.tacticalMilestoneTier >= 15 && isLivingMercPresentInWorldV46(w);
+  const incMerc5C = isLivingMercPresentInWorldV46(w);
 
   return {
     masteryId: mId,

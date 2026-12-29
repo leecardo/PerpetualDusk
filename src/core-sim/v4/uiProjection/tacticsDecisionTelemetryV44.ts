@@ -13,12 +13,14 @@
 import type { PrimarySlotIdV4 } from '../contracts/index.js';
 import { checkActionBaseLoadoutReadyV4 } from '../compiler/equipmentEligibility.js';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A } from '../masteries/c2_necromancer/undeadCommand2A.js';
+import { requiredRage4CQV48 } from '../masteries/c4_bloodsworn/sunderingColossus4C.js';
 import { canCalibrate6AV48, canDetonateMineV48, requiredKickOrbs6BV48 } from '../masteries/c6_assassin/assassinHandlers6A6B.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { resolveActiveInheritedTSlotMetaV44 } from '../masteries/secondaryAndKeystone/resonanceProfilesV44.js';
 import { find2ASacrificeIndexV44, resolveNativeSlotManaCostV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { evaluate4BTacticalStateV47, resolveActiveWorldPostureV47 } from '../runtime/dotTacticsAndCatalysisV47.js';
 import { computeUsedSummonCapacityV4 } from '../runtime/unitsAndCorpses.js';
 import type { StaticDiagnosticEntryV44 } from './characterStaticDiagnosticsV44.js';
 
@@ -134,6 +136,14 @@ function classifySingleReadySlotNonCastReasonV44(
   if (slot === 'Q' && pm.masteryId === '4A') {
     const reqRage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
     if (w.hero.secondaryResource < reqRage) return 'secondary_resource_unmet';
+  }
+  if (slot === 'Q' && pm.masteryId === '4B') {
+    const tac4B = evaluate4BTacticalStateV47(w, pools, resolveActiveWorldPostureV47(w));
+    if (!tac4B.lifePayAllowed) return 'mana_or_life_shortage';
+    if (!tac4B.readyToCommitQ) return 'secondary_resource_unmet';
+  }
+  if (slot === 'Q' && pm.masteryId === '4C' && w.hero.secondaryResource < requiredRage4CQV48(pools.activeBranch)) {
+    return 'secondary_resource_unmet';
   }
   if (slot === 'Q' && pm.masteryId === '6B' && w.hero.secondaryResource < requiredKickOrbs6BV48(pools.activeBranch)) return 'secondary_resource_unmet';
   if (slot === 'Q' && pm.masteryId === '5C' && w.hero.secondaryResource < 1) return 'secondary_resource_unmet';

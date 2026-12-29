@@ -114,10 +114,15 @@ export function applyCompiledLoadoutWithConservationV41(
   h.manaRegenPerSec = snapshot.manaRegenPerSec;
   h.lifeRegenPerSec = snapshot.lifeRegenPerSec;
   h.liveArmor = snapshot.liveArmor;
+  const hadSkillParry = world.build.primaryMasteryId === '4A' && h.weaponParryChance > (h.gearParryChance ?? 0) + 1e-6;
   h.gearBlockChance = shield ? shield.blockChance : 0;
-  h.shieldBlockChance = h.gearBlockChance;
+  h.shieldBlockChance = shield && h.activeAuraId === '5b_aura_bastion_thorns'
+    ? Math.min(0.75, Math.max(h.gearBlockChance, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01)
+    : h.gearBlockChance;
   h.gearParryChance = snapshot.weaponParryChance;
-  h.weaponParryChance = snapshot.weaponParryChance;
+  h.weaponParryChance = hadSkillParry
+    ? Math.min(0.50, Math.max(snapshot.weaponParryChance, 0.25 + pools.effectiveSlotLevels.T * 0.015) + snapshot.weaponParryChance * 0.5)
+    : snapshot.weaponParryChance;
   h.gearManaShieldRatio = snapshot.manaShieldRatio;
   h.manaShieldRatio = Math.min(0.75, snapshot.manaShieldRatio + inhMsAdd);
   if (hasInhMs) h.skillManaFloor = Math.max(h.skillManaFloor ?? 0, 10);

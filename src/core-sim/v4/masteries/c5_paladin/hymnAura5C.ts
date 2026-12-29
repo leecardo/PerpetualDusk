@@ -165,9 +165,16 @@ export function step5CTrinityAurasFrameV46(
   if (w.frame >= (w.hero.hymnWrathNextPulseFrameV46 ?? 0)) {
     w.hero.hymnWrathNextPulseFrameV46 = w.frame + wrathPeriod;
     const overMult = compute5COvercapHolyMultV46(w, pools.awakeningUnlocked);
-    const lead = w.enemies.find((x) => x.life > 0);
+    const aliveEnemies = w.enemies.filter((x) => x.life > 0);
+    const lead = aliveEnemies.length > 0
+      ? aliveEnemies.reduce((best, cur) => {
+          const dCur = Math.hypot(cur.x - w.hero.pos.x, cur.y - w.hero.pos.y);
+          const dBest = Math.hypot(best.x - w.hero.pos.x, best.y - w.hero.pos.y);
+          return dCur < dBest - 1e-9 || (Math.abs(dCur - dBest) <= 1e-9 && cur.id < best.id) ? cur : best;
+        })
+      : undefined;
     const anchorX = w.hero.pos.x === 0 && lead && lead.x <= 6.5 ? Math.min(lead.x, 2.0) : w.hero.pos.x;
-    const packScale = w.enemies.some(e => e !== lead && e.life > 0) ? 0.16 : 1.0;
+    const packScale = aliveEnemies.length >= 2 ? 0.16 : 1.0;
     for (const e of w.enemies) {
       if (e.life <= 0 || Math.hypot(e.x - anchorX, e.y - w.hero.pos.y) > 5.0) continue;
       e.hymnLightFireStripPctV46 = snap.lightFireStrip;

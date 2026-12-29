@@ -244,9 +244,10 @@ export function resolveGearDefenseEventV41(
 
 function rollHeroAvoidanceEventV4(w: SimBattleWorldV4): 'none' | 'on_block' | 'on_parry' | 'on_dodge' {
   const tempParry = (w.hero.tempParryBonusEndFrameV46 ?? 0) > w.frame ? (w.hero.tempParryBonusPctV46 ?? 0) / 100 : 0;
+  const hasEquippedShield = !w.equipmentLoadout || w.equipmentLoadout.offHand?.category === 'shield';
   const checks: Array<['on_block' | 'on_parry' | 'on_dodge', number]> = [
     ['on_dodge', resolveEffectiveHeroDodgeChanceV44(w)],
-    ['on_block', Math.min(0.75, Math.max(0, w.hero.shieldBlockChance || 0))],
+    ['on_block', hasEquippedShield ? Math.min(0.75, Math.max(0, w.hero.shieldBlockChance || 0)) : 0],
     ['on_parry', Math.min(0.50, Math.max(0, (w.hero.weaponParryChance || 0) + tempParry))],
   ];
   for (const [ev, chance] of checks) {
