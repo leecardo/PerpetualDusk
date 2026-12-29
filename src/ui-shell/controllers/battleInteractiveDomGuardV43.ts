@@ -57,10 +57,7 @@ function flushDeferredHtmlIfReadyV43(el: GuardedContainerElV43): void {
   const deferred = el._v43DeferredHtml;
   if (deferred === undefined) return;
   el._v43DeferredHtml = undefined;
-  const hasChildren = Array.isArray((el as any).children) ? el.children.length > 0 : Boolean(el.innerHTML);
-  if (el._v43LastHtml === deferred && (hasChildren || deferred === '')) return;
-  el._v43LastHtml = deferred;
-  el.innerHTML = deferred;
+  patchInteractiveHtmlV43(el, deferred);
 }
 
 export function bindInteractivePressGuardV43(rawEl: HTMLElement | null): void {
@@ -140,7 +137,7 @@ export function patchInteractiveHtmlV43(
     return false;
   }
   el._v43DeferredHtml = undefined;
-  const hasChildren = Array.isArray((el as any).children) ? el.children.length > 0 : Boolean(el.innerHTML);
+  const hasChildren = Array.isArray((el as any).children) ? el.children.length > 0 : el.hasChildNodes?.() ?? Boolean(el.innerHTML);
   if (el._v43LastHtml === nextHtml && (hasChildren || nextHtml === '')) {
     return false;
   }

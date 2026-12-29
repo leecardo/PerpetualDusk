@@ -9,6 +9,7 @@ import type {
   ElementV4,
   PrimarySlotIdV4,
 } from '../contracts/index.js';
+import type { Active5CHymnQParamsV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 
 export interface ActiveActionInstanceV4 {
   readonly rootId: string;
@@ -43,6 +44,7 @@ export interface ActiveActionInstanceV4 {
   readonly bonusPenetrationElement?: ElementV4;
   readonly subSegmentBoostMult?: number;
   readonly blightCatalystBonus?: number;
+  readonly hymnQ?: Active5CHymnQParamsV46;
   readonly aoeRadiusOverride?: number;
   readonly aoeSplashWeightOverride?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
@@ -99,6 +101,7 @@ export interface CreateActionParamsV4 {
   readonly bonusPenetrationElement?: ElementV4;
   readonly subSegmentBoostMult?: number;
   readonly blightCatalystBonus?: number;
+  readonly hymnQ?: Active5CHymnQParamsV46;
   readonly aoeRadiusOverride?: number;
   readonly aoeSplashWeightOverride?: number;
   readonly bonusCritChanceOnMarkedTarget?: number;
@@ -148,6 +151,7 @@ export function createCommittedActionV4(p: CreateActionParamsV4): ActiveActionIn
     bonusPenetrationElement: p.bonusPenetrationElement,
     subSegmentBoostMult: p.subSegmentBoostMult,
     blightCatalystBonus: p.blightCatalystBonus,
+    hymnQ: p.hymnQ,
     aoeRadiusOverride: p.aoeRadiusOverride,
     aoeSplashWeightOverride: p.aoeSplashWeightOverride,
     bonusCritChanceOnMarkedTarget: p.bonusCritChanceOnMarkedTarget,

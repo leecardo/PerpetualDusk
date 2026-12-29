@@ -16,7 +16,7 @@ import {
   resolveSubEntityDamageAgainstEnemyV4,
 } from '../../runtime/frameCombatResolution.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
-import { refundHeroManaWithLedgerV44 } from '../tacticalSlotMilestonesV44.js';
+import { compute5CVowHealRatioV46, refundHeroManaWithLedgerV44 } from '../tacticalSlotMilestonesV44.js';
 import {
   cleanseHeroAndMercDotsEachKindV46,
   compute5COvercapHolyMultV46,
@@ -30,20 +30,9 @@ import {
 
 export interface Active5CHymnQParamsV46 {
   readonly syllablesConsumed: number;
-  readonly activeAuraCount: number;
+  readonly auraCount: number;
   readonly mAura: number;
   readonly nextQ118Mult: number;
-}
-
-const _hymnQParamsByRoot = new Map<string, Active5CHymnQParamsV46>();
-
-export function record5CHymnQParamsV46(rootId: string, params: Active5CHymnQParamsV46): void {
-  if (_hymnQParamsByRoot.size > 64) _hymnQParamsByRoot.clear();
-  _hymnQParamsByRoot.set(rootId, params);
-}
-
-export function read5CHymnQParamsV46(rootId: string): Active5CHymnQParamsV46 | undefined {
-  return _hymnQParamsByRoot.get(rootId);
 }
 
 export function evaluate5CTrinityAuraSnapshotV46(
@@ -178,6 +167,7 @@ export function step5CTrinityAurasFrameV46(
     const overMult = compute5COvercapHolyMultV46(w, pools.awakeningUnlocked);
     const lead = w.enemies.find((x) => x.life > 0);
     const anchorX = w.hero.pos.x === 0 && lead && lead.x <= 6.5 ? Math.min(lead.x, 2.0) : w.hero.pos.x;
+    const packScale = w.enemies.some(e => e !== lead && e.life > 0) ? 0.16 : 1.0;
     for (const e of w.enemies) {
       if (e.life <= 0 || Math.hypot(e.x - anchorX, e.y - w.hero.pos.y) > 5.0) continue;
       e.hymnLightFireStripPctV46 = snap.lightFireStrip;
@@ -189,7 +179,6 @@ export function step5CTrinityAurasFrameV46(
         w.rng = r.streams;
         if (r.hit) critMult = 1.5;
       }
-      const packScale = w.enemies.filter((x) => x.life > 0).length > 1 ? 0.16 : 1.0;
       const dealt = resolve5CMixedHolyDamageAgainstEnemyV46(w, e, snap.auraPulseTotal * overMult * packScale, critMult);
       if (dealt > 0) effects?.hits.push({ targetId: e.id, source: 'pulse', damage: dealt });
     }
@@ -289,7 +278,7 @@ export const HYMN_AURA_5C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       }
       world.hero.enemyStatusV46 = nextStatus;
 
-      const healRatio = Math.min(0.22, 0.10 + 0.004 * effT);
+      const healRatio = compute5CVowHealRatioV46(effT);
       const healEff = Math.max(0, world.hero.healEfficiencyMult ?? 1);
       world.hero.life = Math.min(world.hero.maxLife, world.hero.life + world.hero.maxLife * healRatio * healEff);
       const extraManaPct = Math.max(0, world.hero.v46Stats?.hymnTExtraManaRestorePct ?? 0);
@@ -319,14 +308,9 @@ export const HYMN_AURA_5C_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       const nextQ118Mult = world.hero.hymnNextQ118MultV46 ? 1.18 : 1.0;
       world.hero.hymnNextQ118MultV46 = false;
       const auraSnap = evaluate5CTrinityAuraSnapshotV46(world, pools);
-      record5CHymnQParamsV46(draft.rootId, {
-        syllablesConsumed: k,
-        activeAuraCount: auraSnap.auraCount,
-        mAura: auraSnap.mAura,
-        nextQ118Mult,
-      });
+      const hymnQ = { syllablesConsumed: k, auraCount: auraSnap.auraCount, mAura: auraSnap.mAura, nextQ118Mult };
       refreshHymnCrescendoShieldsV46(world, k);
-      return { ...draft, baseKind: 'S', aoeRadiusOverride: 25 };
+      return { ...draft, hymnQ, baseKind: 'S', aoeRadiusOverride: 25 };
     }
 
     const expP5C = getV48BalanceSwitches().r3HighPeakModeration8B4AFastWaves && world.build.secondary.kind === 'class_expertise' && world.keystoneConfig?.adaptationId === 'exp_5_5C' ? 1.24 : 1;

@@ -80,6 +80,8 @@ export class MiniElement {
   get className() { return this.attributes.class || ''; }
   set className(v) { this.attributes.class = String(v ?? ''); }
   get firstElementChild() { return this.children[0] || null; }
+  get childElementCount() { return this.children.length; }
+  get lastElementChild() { return this.children.at(-1) ?? null; }
   get options() {
     if (this.tagName !== 'SELECT') return [];
     return this.children.filter((c) => c.tagName === 'OPTION');
@@ -124,6 +126,15 @@ export class MiniElement {
   appendChild(child) {
     child.parentNode = this;
     this.children.push(child);
+    return child;
+  }
+  insertBefore(child, before) {
+    if (before && before.parentNode !== this) throw new Error('Reference node is not a child');
+    if (child === before) return child;
+    child.remove();
+    if (!before) return this.appendChild(child);
+    child.parentNode = this;
+    this.children.splice(this.children.indexOf(before), 0, child);
     return child;
   }
   replaceChildren(...children) {

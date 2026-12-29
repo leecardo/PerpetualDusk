@@ -180,6 +180,24 @@ async function runViewportChecks(webUrl, vp) {
     })()`);
     assert.match(title, /游击步法.*法力 10/);
 
+    await tab.evalJs(`(() => {
+      const box = document.getElementById('combatLogList');
+      const logs = window.Game.combat.logs;
+      const line = { msg: '<b>测试</b>', cls: 'text-stone-300', sec: '1.2' };
+      logs.unshift(line);
+      window.renderAll();
+      const first = box.firstElementChild;
+      if (first.textContent !== '[1.2s] ' + line.msg || first.querySelector('b')) throw new Error('log parsed as markup');
+      const merc = document.querySelector('#mercBattleCard [data-merc-type]');
+      window.renderAll();
+      if (first !== box.firstElementChild || !merc?.isConnected) throw new Error('idle HUD rebuilt');
+      logs.unshift({ ...line, msg: '新消息' });
+      window.renderAll();
+      if (first !== box.children[1]) throw new Error('previous log replaced');
+      logs.length = 0;
+      window.renderAll();
+      if (box.childElementCount) throw new Error('logs not cleared');
+    })()`);
     // 5) Switch to fresh 2nd character -> 750F contribution window clears immediately
     await createHero(tab, `切角清空_${vp.width}`, '4A');
     const switchClean = await tab.evalJs(`(() => {

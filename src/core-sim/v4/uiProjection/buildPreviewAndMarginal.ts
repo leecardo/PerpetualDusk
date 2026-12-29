@@ -22,6 +22,7 @@ import {
   compute1BPhasePenetrationPctV44,
   compute2ABoneRecastHealV44,
   compute2BBlightCatalystBonusV44,
+  compute5CVowHealRatioV46,
   compute3AThermalTrimBaseV44,
   compute3BPullRadiusV44,
   compute4AParryChanceV44,
@@ -200,7 +201,7 @@ function computeSpecializedNativeTMarginalV44(
       ? evalPair('荆棘盾反基础点伤', (lv) => 45 + 6 * lv)
       : evalPair('举盾姿态护甲加成(%)', (lv) => compute5BLeftArmorBonusPctV44(lv) * 100);
   }
-  if (mId === '5C') return evalPair('圣洁誓言神圣护盾底值', (lv) => 55 + 2.2 * build.level + 7.5 * lv);
+  if (mId === '5C') return evalPair('净世誓言恢复最大生命(%)', (lv) => compute5CVowHealRatioV46(lv) * 100);
   if (mId === '6A') {
     return activeBranch === 'R'
       ? evalPair('诡雷引爆火穿(%)', compute6AMinePenetrationPctV44)

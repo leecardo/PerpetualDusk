@@ -1,4 +1,5 @@
 import { patchInteractiveHtmlV43 } from './battleInteractiveDomGuardV43';
+import { escHtmlV41 as esc } from './v41ItemFormatterZh';
 import { renderMobilityTimingsV48, syncManeuverButtonV48 } from './mobilityUiV48';
 import { renderLiveEnemyDotStatusHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncV48TriggerContributionPanelsDom } from './v48TriggerInspectAndContribUi';
@@ -66,7 +67,7 @@ export function pushLog(msg, cls = 'text-stone-300') {
   const sec = (Game.combat.tick / 25).toFixed(1);
   Game.combat.logs.unshift({ sec, msg, cls });
   while (Game.combat.logs.length > GOTHIC_LOG_RING_CAP_V48) Game.combat.logs.pop();
-  renderCombatLogs();
+  if (Game.activeTab === 'battle') renderCombatLogs();
 }
 
 export function showToast(text, tone = 'info') {
@@ -191,13 +192,13 @@ export function renderHud() {
   const m = Game.drawer.materials;
   const stripEl = document.getElementById('hudCurrencyStrip');
   if (stripEl && !v41Hud) {
-    stripEl.innerHTML = `
+    patchInteractiveHtmlV43(stripEl, `
       <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-yellow-300">金币 ${(m.gold || 0).toLocaleString()}</span>
       <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-sky-300">粉尘 ${m.arcane_dust || 0}</span>
       <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-amber-300">碎块 ${m.blacksmith_shard || 0}</span>
       <span class="px-2 py-0.5 rounded bg-stone-900 border border-red-900/60 q-corrupt">世界石 ${m.worldstone_shard || 0}</span>
       <span class="hidden sm:inline px-2 py-0.5 rounded bg-stone-900 border border-purple-900/60 q-fused">余烬 ${m.eternal_ember || 0}</span>
-    `;
+    `);
   }
 }
 
@@ -480,7 +481,7 @@ export function renderBattleDynamic() {
     const mArmIt = Game.equipped.merc_armor;
     const buyCost = Math.min(50000, 350 + (heroStats.heroLevel || 1) * 180);
     const wepAllowedNames = { act1_rogue: '弓/重弩/投枪', act2_desert: '长柄/投枪', act3_ironwolf: '剑/法杖/权杖+盾球', act5_barbarian: '剑/斧/锤' };
-    mercQDrawer.innerHTML = `
+    patchInteractiveHtmlV43(mercQDrawer, `
       <div class="p-2.5 rounded-lg bg-[#110f0c] border border-[#362e23] space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -502,14 +503,14 @@ export function renderBattleDynamic() {
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-800/80 text-[11px]">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-stone-400">随从装备:</span>
-            <button type="button" data-merc-goto-equip="${mWepIt ? mWepIt.uid : ''}" class="px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 ${qualityCssClass(mWepIt)}">武: ${mWepIt ? mWepIt.displayName : `空(${wepAllowedNames[mSpecQ.id]})`}</button>
-            <button type="button" data-merc-goto-equip="${mHlmIt ? mHlmIt.uid : ''}" class="px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 ${qualityCssClass(mHlmIt)}">头: ${mHlmIt ? mHlmIt.displayName : '空'}</button>
-            <button type="button" data-merc-goto-equip="${mArmIt ? mArmIt.uid : ''}" class="px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 ${qualityCssClass(mArmIt)}">甲: ${mArmIt ? mArmIt.displayName : '空'}</button>
+            ${([[mWepIt, '武', `空(${wepAllowedNames[mSpecQ.id]})`], [mHlmIt, '头', '空'], [mArmIt, '甲', '空']] as const).map(([item, label, empty]) =>
+              `<button type="button" data-merc-goto-equip="${esc(item?.uid)}" class="px-2 py-0.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 ${esc(qualityCssClass(item))}">${label}: ${esc(item?.displayName ?? empty)}</button>`
+            ).join('')}
           </div>
           <span class="text-[10px] text-[#968977]">切佣兵时头甲原位保留，不兼容武器自动存入公共大箱子</span>
         </div>
       </div>
-    `;
+    `);
   }
   if (cwSum) {
     const slWave = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot?.() : null;
@@ -526,7 +527,7 @@ export function renderBattleDynamic() {
   }
   const clampedHeroElapsed = Math.max(0, c.hero.elapsed || 0);
   const hFramePct = c.hero.totalF > 0 ? Math.max(0, Math.min(100, Math.round((clampedHeroElapsed / c.hero.totalF) * 100))) : 0;
-  document.getElementById('heroBattleCard').innerHTML = `
+  patchInteractiveHtmlV43(document.getElementById('heroBattleCard'), `
     <div class="flex items-center justify-between text-xs">
       <span class="font-bold text-amber-200">${(() => {
         if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return '元素法师·奥尔德林';
@@ -538,10 +539,10 @@ export function renderBattleDynamic() {
         const v2Doc = getPrimaryDoctrineV2(priKey, docCodeNow);
         const shortCls = v2Plug?.shortName || MASTERY_DEFS[priKey]?.short || priKey;
         const shortDoc = v2Doc?.name || v2Plug?.name || priKey;
-        return `${slNow.heroName} [${shortCls}·${shortDoc}]`;
-      })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${heroStats.sunderBadgeTag || '破免大板'}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${heroStats.activeSetSummary}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${heroStats.activeSetSummary}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()?.ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
+        return esc(`${slNow.heroName} [${shortCls}·${shortDoc}]`);
+      })()} ${Game.sunderEnabled ? `<span class="text-[10px] px-1 rounded bg-red-950 text-red-300 border border-red-700/50">${esc(heroStats.sunderBadgeTag || '破免大板')}</span>` : ''}${heroStats.hasFullSetAura ? `<span class="ml-1 text-[10px] px-1 rounded bg-yellow-900/80 text-yellow-200 border border-yellow-400 font-bold">★${esc(heroStats.activeSetSummary)}满套金光</span>` : (heroStats.activeSetSummary ? `<span class="ml-1 text-[10px] px-1 rounded bg-emerald-950 q-set border border-emerald-500/60">${esc(heroStats.activeSetSummary)}</span>` : '')}${heroStats.battle_orders_pct ? `<span class="ml-1 text-[10px] px-1 rounded bg-amber-950 text-amber-200 border border-amber-500/60">CTA血蓝+${heroStats.battle_orders_pct}%</span>` : ''}${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && ChronicleRuntime.getActiveSlot()?.ironGolem) ? `<span class="ml-1 text-[10px] px-1 rounded bg-lime-950 text-lime-300 border border-lime-700/60">铁魔在场</span>` : ''}</span>
       <span class="mono-num text-[11px] ${c.hero.fhrLeft > 0 ? 'text-red-400 font-bold' : 'text-sky-300'}">
-        ${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${c.hero.skillName} [${clampedHeroElapsed}/${c.hero.totalF}帧]`}
+        ${c.hero.fhrLeft > 0 ? `受击硬直中 (${c.hero.fhrLeft}帧)` : `${esc(c.hero.skillName)} [${clampedHeroElapsed}/${c.hero.totalF}帧]`}
       </span>
     </div>
     ${(() => {
@@ -662,13 +663,13 @@ export function renderBattleDynamic() {
         ig.fanaticismLvl ? `Lv.${ig.fanaticismLvl}狂热攻速` : ''
       ].filter(Boolean).join(' · ') || '金属荆棘构装';
       return `<div class="px-2 py-1 rounded bg-lime-950/45 border border-lime-700/50 flex flex-wrap items-center justify-between gap-1 text-[10px] mono-num text-lime-200">
-        <span class="font-semibold truncate">⚙ 持久化钢铁石魔【${ig.sourceName}】</span>
+        <span class="font-semibold truncate">⚙ 持久化钢铁石魔【${esc(ig.sourceName)}】</span>
         <span>${auras} · ${ig.cbPct || 25}%CB · HP ${ig.hp || ig.maxHp}/${ig.maxHp}</span>
       </div>`;
     })()}
     ${(typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.renderHeroXpStripHtml() : ''}
     ${(typeof SanctuaryBuildAndCodex !== 'undefined') ? SanctuaryBuildAndCodex.renderBattleCardUnspentAlertHtml() : ''}
-  `;
+  `);
 
   // 四大异构契约随从卡片（支持一键改签 A1远程游侠 / A2沙漠米山 / A3铁狼法师 / A5亚瑞特蛮卫）
   const mSpec = getActiveMercSpec();
@@ -683,7 +684,7 @@ export function renderBattleDynamic() {
     : (mercStats.meditation_aura_lvl > 0 && c.merc.hp > 0) ? `Lv.${mercStats.meditation_aura_lvl}冥思`
     : `仇恨${Math.round(mSpec.aggroProb * 100)}%`;
 
-  document.getElementById('mercBattleCard').innerHTML = `
+  patchInteractiveHtmlV43(document.getElementById('mercBattleCard'), `
     <div class="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-[#26201a] text-[11px] mono-num">
       <span class="text-[#9e917e]">契约随从:</span>
       <div class="flex flex-wrap items-center gap-1">
@@ -691,10 +692,10 @@ export function renderBattleDynamic() {
       </div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
-      <span class="font-bold text-[#e6d5b8]">${mSpec.name} (${c.merc.totalF}帧 · ${mSpec.isCaster ? `${mercStats.faster_cast_rate}%FCR` : `${mercStats.increased_attack_speed}%IAS`}${c.merc.skillName ? ` · <span class="${c.merc.skillName.startsWith('★') ? 'text-amber-300' : 'text-stone-300'}">${c.merc.skillName}</span>` : ''})</span>
+      <span class="font-bold text-[#e6d5b8]">${mSpec.name} (${c.merc.totalF}帧 · ${mSpec.isCaster ? `${mercStats.faster_cast_rate}%FCR` : `${mercStats.increased_attack_speed}%IAS`}${c.merc.skillName ? ` · <span class="${c.merc.skillName.startsWith('★') ? 'text-amber-300' : 'text-stone-300'}">${esc(c.merc.skillName)}</span>` : ''})</span>
       <span class="text-[11px] text-emerald-300 mono-num">${gearAuraTag}</span>
     </div>
-    <div class="text-[11px] text-stone-400 truncate">装备：<span class="q-unique">${wepName}</span> · <span class="text-amber-200">${hlmName}</span> · <span class="text-emerald-200">${armName}</span></div>
+    <div class="text-[11px] text-stone-400 truncate">装备：<span class="q-unique">${esc(wepName)}</span> · <span class="text-amber-200">${esc(hlmName)}</span> · <span class="text-emerald-200">${esc(armName)}</span></div>
     <div class="text-[10px] mono-num text-stone-400 flex flex-wrap items-center justify-between gap-1">
       <span>防御 <strong class="text-stone-200">${mercStats.defense || 920}</strong> · 物免 <strong class="text-amber-200">${mercStats.damage_reduced_pct || 0}%</strong> · 吸血 <strong class="text-rose-300">${mercStats.life_leech_pct || 0}%</strong></span>
       <span>火<span class="text-orange-300">${mercStats.fire_resist ?? 45}%</span>·电<span class="text-sky-300">${mercStats.lightning_resist ?? 45}%</span>·冰<span class="text-cyan-300">${mercStats.cold_resist ?? 45}%</span>·毒<span class="text-lime-300">${mercStats.poison_resist ?? 45}%</span></span>
@@ -727,7 +728,7 @@ export function renderBattleDynamic() {
       </div>
       <div class="h-1.5 rounded bg-stone-950 overflow-hidden" title="契约随从攻击蓄力帧进度条：从 0% 蓄满至 100% 时发动一次射击或近战攻击"><div class="h-full bg-emerald-400" style="width:${mFramePct}%"></div></div>
     </div>
-  `;
+  `);
 
   syncV48TriggerContributionPanelsDom();
   if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {
@@ -735,7 +736,7 @@ export function renderBattleDynamic() {
   }
   // 怪物列表与实时破免抗性计算展示（含纯文字哥特 25F 熔火余烬等价目标/危险/剩余逻辑帧预警）
   const dangerBannerHtml = formatGothicTextDangerBannerHtmlV48(c.enemyStatusV42?.pendingDeathEventsV46, c.tick || 0);
-  document.getElementById('enemiesContainer').innerHTML = dangerBannerHtml + c.enemies.map(e => {
+  patchInteractiveHtmlV43(document.getElementById('enemiesContainer'), dangerBannerHtml + c.enemies.map(e => {
     const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / e.maxHp) * 100)));
     const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
     const resBadge = formatEnemyResistanceStatusBadgeV42({
@@ -748,7 +749,7 @@ export function renderBattleDynamic() {
     return `
       <div class="p-2.5 rounded-lg bg-stone-900/90 border ${e.isBoss ? 'border-red-600/60' : e.isElite ? 'border-amber-700/50' : 'border-stone-800'} space-y-1.5 ${e.hp <= 0 ? 'opacity-40' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
-          <span class="font-bold ${e.isUber ? 'text-rose-300' : e.isBoss ? 'text-red-300' : e.isElite ? 'text-amber-300' : 'text-stone-200'}">${e.name} (Lv.${e.lvl})</span>
+          <span class="font-bold ${e.isUber ? 'text-rose-300' : e.isBoss ? 'text-red-300' : e.isElite ? 'text-amber-300' : 'text-stone-200'}">${esc(e.name)} (Lv.${esc(e.lvl)})</span>
           <div class="flex flex-wrap items-center gap-1 text-[11px] mono-num">${e.hp > 0 ? (e.elapsed < 0 ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-950/90 border border-fuchsia-500/70 text-fuchsia-200 font-semibold">✦脱锁追击(${Math.abs(Math.floor(e.elapsed))}f)</span>` : `<span class="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-800 text-stone-400">攻帧 ${Math.floor(e.elapsed)}/${e.totalF}f</span>`) : ''}${timedBadges}${resBadge}</div>
         </div>
         ${(typeof MonsterEcologyRuntime !== 'undefined') ? MonsterEcologyRuntime.renderEnemyTacticalMetaHtml(e) : ''}
@@ -762,7 +763,7 @@ export function renderBattleDynamic() {
         </div>
       </div>
     `;
-  }).join('');
+  }).join(''));
   renderBattleTelemetryAndDefeatUiV44();
 }
 
@@ -781,12 +782,28 @@ export function renderRoguelikeMap() {
   }
 }
 
+// Log entries are prepended and never edited. Reuse rows while the ring advances.
+const logRows = new WeakMap<object, HTMLElement>();
 export function renderCombatLogs() {
   const box = document.getElementById('combatLogList');
   if (!box) return;
-  box.innerHTML = Game.combat.logs.map(l =>
-    `<div class="${l.cls}"><span class="text-stone-500">[${l.sec}s]</span> ${l.msg}</div>`
-  ).join('');
+  const logs = Game.combat.logs;
+  if (box.childElementCount === logs.length && (!logs.length || box.firstElementChild === logRows.get(logs[0]))) return;
+  for (const [i, entry] of logs.entries()) {
+    let row = logRows.get(entry);
+    if (!row) {
+      row = document.createElement('div');
+      row.className = entry.cls;
+      const timestamp = document.createElement('span');
+      timestamp.className = 'text-stone-500';
+      timestamp.textContent = `[${entry.sec}s]`;
+      row.appendChild(timestamp);
+      row.appendChild(document.createElement('span')).textContent = ` ${entry.msg}`;
+      logRows.set(entry, row);
+    }
+    if (box.children[i] !== row) box.insertBefore(row, box.children[i] ?? null);
+  }
+  while (box.childElementCount > logs.length) box.lastElementChild!.remove();
 }
 
 function ensureStandaloneInventoryDeps(): void {
@@ -901,17 +918,17 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
   if (avail.length === 0 && !staleMount) {
     return `
       <div class="flex flex-wrap items-center justify-between gap-1.5">
-        <span class="font-bold text-amber-200/90">★ 第 5 主动技能槽 (装备赋予 oskill 跨职槽 · 快捷键 [9])</span>
-        <span class="text-[10px] mono-num px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400">当前未检出 oskill 装备</span>
+        <span class="font-bold text-amber-200/90">★ 第 5 主动技能槽 · 装备技能 [9]</span>
+        <span class="text-[10px] mono-num px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400">当前装备未提供可选技能</span>
       </div>
-      <div class="text-[11px] text-[#9e907d]">穿戴《战争召唤》(副手切手4帧战吼)、《谜团》(相位传送)、《百兽盟约/古树魂匣》(古树巨熊)、《娜吉秘杖》(69发聚气传送)、《混沌》(魔影旋风) 或《塔格奥4件》(冥河陨石) 后手动选择挂载，接入 25fps Gambit 调度。</div>
+      <div class="text-[11px] text-[#9e907d]">穿上能提供跨职业技能的装备（如《战争召唤》或《谜团》），再在这里选择技能。选好后可按 [9] 手动施放，也可交给自动战术。</div>
     `;
   }
   const pillsHtml = avail.map(m => {
     const isSelected = mounted && mounted.oskillId === m.oskillId && mounted.sourceItemId === m.sourceItemId;
     const softCapped = m.sameClassCappedBaseLevel < m.rawGrantedLevel;
     const swapTag = m.slotGroup === 'weapon_swap'
-      ? (m.eligibleToActivate ? `副手切手(${m.swapFramePenalty}F)` : '🔒副手防火墙拦截')
+      ? (m.eligibleToActivate ? `副手切手(${m.swapFramePenalty}F)` : '🔒暂时无法切换武器')
       : '主手激活栏';
     const chargeTag = m.spec.isChargeBased ? ` · 聚气 ${m.curCharges ?? 0}发` : '';
     const cls = !m.eligibleToActivate
@@ -924,8 +941,8 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
       : (isSelected
         ? `当前已挂载【${m.spec.name}】（再次点击或点右侧按钮可卸下置空）`
         : `点击挂载【${m.spec.name}】至第 5 主动槽（来源：${m.sourceItemName}）`);
-    return `<button type="button" data-mount-oskill="${m.oskillId}" ${!m.eligibleToActivate ? 'disabled' : ''} title="${btnTitle}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
-      <span>${isSelected ? '★已挂载 ' : (m.eligibleToActivate ? '◇可切换 ' : '🔒 ')}${m.spec.name}</span>
+    return `<button type="button" data-mount-oskill="${esc(m.oskillId)}" ${!m.eligibleToActivate ? 'disabled' : ''} title="${esc(btnTitle)}" class="px-2.5 py-1 rounded border text-[11px] mono-num transition text-left ${cls}">
+      <span>${isSelected ? '★已挂载 ' : (m.eligibleToActivate ? '◇可切换 ' : '🔒 ')}${esc(m.spec.name)}</span>
       <span class="text-[10px] opacity-90 ml-1">Lv.${m.effectiveSkillLevel}${softCapped ? '(本职+3顶)' : ''} · ${swapTag}${chargeTag}</span>
     </button>`;
   }).join('');
@@ -936,9 +953,9 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
 
   let liveStatus = avail.some(m => m.eligibleToActivate)
     ? (staleMount
-      ? '原指定挂载的 oskill 当前未穿戴或受限（当前按空槽运行）：请点击上方可用技能切换或点击右侧清除'
-      : '尚未挂载 oskill：请点击上方技能手动选择')
-    : '所有检出 oskill 均处于未满足激活条件状态（详见上方拦截原因）';
+      ? '原技能已不可用，当前技能槽为空。请选择其他技能或清除原选择。'
+      : '点击上方技能，放入第 5 主动技能槽。')
+    : '当前装备提供的技能都无法使用，请查看对应技能的限制。';
   if (mounted) {
     const activeNotes: string[] = [];
     if (mounted.oskillId === 'oskill_battle_orders' && heroStats.battle_orders_pct > 0) {
@@ -950,18 +967,18 @@ export function renderFifthSlotOskillGambitHtml(heroStats: any, sl: any = null):
     if (mounted.oskillId === 'oskill_inquisitor_seal' && c && (c.inquisitorSealTicks || 0) > 0) {
       activeNotes.push(`净罪圣印生效中 (${Math.ceil(c.inquisitorSealTicks / 25)}s)`);
     }
-    liveStatus = `当前 Gambit 自动规则 (${mounted.sourceItemName})：${mounted.spec.defaultGambitRuleDesc}${activeNotes.length > 0 ? ` ｜ ★ ${activeNotes.join(' · ')}` : ''}`;
+    liveStatus = `自动施放条件 (${mounted.sourceItemName})：${mounted.spec.defaultGambitRuleDesc}${activeNotes.length > 0 ? ` ｜ ★ ${activeNotes.join(' · ')}` : ''}`;
   }
 
   const mountBadgeLabel = mounted ? '手动指定挂载' : (staleMount ? '原指定装备未激活(空槽)' : '尚未指定挂载');
 
   return `
     <div class="flex flex-wrap items-center justify-between gap-1.5">
-      <span class="font-bold text-amber-200">★ 第 5 主动技能槽 (oskill 跨职装备技能 · 快捷键 [9] / 自动 Gambit)</span>
+      <span class="font-bold text-amber-200">★ 第 5 主动技能槽 · 装备技能 [9] / 自动战术</span>
       <span class="text-[10px] mono-num ${staleMount ? 'text-amber-300' : 'text-teal-300'}">${mountBadgeLabel} · 检出 ${avail.length} 项</span>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">${pillsHtml}${unmountBtnHtml}</div>
-    <div class="text-[11px] text-[#c7b79d] mono-num">${liveStatus}</div>
+    <div class="text-[11px] text-[#c7b79d] mono-num">${esc(liveStatus)}</div>
   `;
 }
 
@@ -986,7 +1003,7 @@ export function renderGambitAndAtlasView() {
   if (fifthSlotCardEl) {
     const heroStGam = getHeroAggregatedStats();
     const slGam = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
-    fifthSlotCardEl.innerHTML = renderFifthSlotOskillGambitHtml(heroStGam, slGam);
+    patchInteractiveHtmlV43(fifthSlotCardEl, renderFifthSlotOskillGambitHtml(heroStGam, slGam));
   }
   const gMKey = getActiveMasteryKey();
   const gDocB = getActiveDoctrineCode() === 'B';
@@ -1001,25 +1018,25 @@ export function renderGambitAndAtlasView() {
     });
     const gambitSig = rowMetas.map(({ g, thMeta, gEmbUri }) => `${g.kind}:${thMeta.editable ? 1 : 0}:${gEmbUri ? 1 : 0}`).join('|');
     if (gambitListEl.getAttribute('data-v43-gambit-sig') !== gambitSig) {
-      gambitListEl.innerHTML = rowMetas.map(({ g, idx, gEmbUri, thMeta }) => `
+      patchInteractiveHtmlV43(gambitListEl, rowMetas.map(({ g, idx, gEmbUri, thMeta }) => `
       <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
           <input type="checkbox" data-gambit-toggle="${idx}" ${g.enabled ? 'checked' : ''} class="gambit-chk rounded bg-stone-950 border-stone-600" />
           <span class="mono-num text-amber-400 font-bold">#${idx + 1}</span>
-          ${gEmbUri ? `<span class="w-6 h-6 rounded bg-black/75 border border-stone-700/80 inline-flex items-center justify-center shrink-0"><img data-v43-gambit-img="${idx}" src="${gEmbUri}" alt="" class="w-5 h-5 object-contain" style="${isPixGam ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
-          <span data-v43-gambit-lbl="${idx}" class="${g.enabled ? 'text-stone-200' : 'text-stone-500 line-through'}">${getDynamicGambitLabel(g)}</span>
+          ${gEmbUri ? `<span class="w-6 h-6 rounded bg-black/75 border border-stone-700/80 inline-flex items-center justify-center shrink-0"><img data-v43-gambit-img="${idx}" src="${esc(gEmbUri)}" alt="" class="w-5 h-5 object-contain" style="${isPixGam ? 'image-rendering:pixelated;' : ''}" /></span>` : ''}
+          <span data-v43-gambit-lbl="${idx}" class="${g.enabled ? 'text-stone-200' : 'text-stone-500 line-through'}">${esc(getDynamicGambitLabel(g))}</span>
         </div>
         <div class="flex items-center gap-2">
           ${thMeta.editable ? `
             <label class="flex items-center gap-1 text-[11px] text-stone-400 mono-num">
               <span data-v43-gambit-th-lbl="${idx}">${thMeta.label}:</span>
-              <input type="number" data-gambit-th="${idx}" value="${thMeta.effectiveVal}" min="${thMeta.min}" max="${thMeta.max}" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
+              <input type="number" data-gambit-th="${idx}" value="${esc(thMeta.effectiveVal)}" min="${thMeta.min}" max="${thMeta.max}" class="gambit-th-input w-14 px-1.5 py-0.5 rounded bg-black border border-stone-700 text-amber-200 text-center" />
             </label>
           ` : ''}
           <button type="button" data-gambit-up="${idx}" ${idx === 0 ? 'disabled' : ''} class="gambit-up-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">上移</button>
           <button type="button" data-gambit-down="${idx}" ${idx === Game.gambits.length - 1 ? 'disabled' : ''} class="gambit-down-btn px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-[11px] disabled:opacity-30">下移</button>
         </div>
-      </div>`).join('');
+      </div>`).join(''), true);
       gambitListEl.setAttribute('data-v43-gambit-sig', gambitSig);
     } else {
       for (const { g, idx, gEmbUri, thMeta } of rowMetas) {
@@ -1055,14 +1072,6 @@ export function renderGambitAndAtlasView() {
 }
 
 let _lastGrailRenderSig = '';
-
-function escapeGrailHtml(raw: any): string {
-  return String(raw ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export function renderGrailView(forceRedraw = false) {
   if (renderV41MainGrailSanctuary()) return;
@@ -1152,7 +1161,7 @@ export function renderGrailView(forceRedraw = false) {
   const stepsEl = document.getElementById('grailMilestoneSteps');
   if (stepsEl) {
     let markedNext = false;
-    stepsEl.innerHTML = milestones
+    patchInteractiveHtmlV43(stepsEl, milestones
       .map(m => {
         const isNext = !m.reached && !markedNext;
         if (isNext) markedNext = true;
@@ -1160,9 +1169,9 @@ export function renderGrailView(forceRedraw = false) {
         const cls = m.reached ? 'text-[#e4c99b] font-bold' : isNext ? 'text-[#d5a65c] font-semibold' : 'text-[#a4937d]';
         const alignStyle =
           m.th === 100 ? 'right:0;' : m.th === 90 ? 'left:88%;transform:translateX(-50%);' : `left:${m.th}%;transform:translateX(-50%);`;
-        return `<span class="absolute top-0 whitespace-nowrap ${cls}" style="${alignStyle}" title="${escapeGrailHtml(m.title)}：${escapeGrailHtml(m.desc)}">${marker} ${m.th}%</span>`;
+        return `<span class="absolute top-0 whitespace-nowrap ${cls}" style="${alignStyle}" title="${esc(m.title)}：${esc(m.desc)}">${marker} ${m.th}%</span>`;
       })
-      .join('');
+      .join(''));
   }
 
   const nextHintEl = document.getElementById('grailNextTargetHint');
@@ -1180,14 +1189,14 @@ export function renderGrailView(forceRedraw = false) {
 
   const sumEl = document.getElementById('grailBonusesSummary');
   if (sumEl) {
-    sumEl.innerHTML = `
-      <div>· 当前冠冕：<span class="font-bold q-unique">${escapeGrailHtml(crownTitle)}</span></div>
+    patchInteractiveHtmlV43(sumEl, `
+      <div>· 当前冠冕：<span class="font-bold q-unique">${esc(crownTitle)}</span></div>
       <div>· 符语变量下限：<span class="font-bold text-amber-200">${b.rwRollFloorRatio > 0 ? `提升至 ${Math.round(b.rwRollFloorRatio * 100)}%` : '未达 35%（当前 0%）'}</span></div>
       <div>· 基德赌博倍率：<span class="font-bold text-emerald-300">×${b.gheedLuckMult}</span></div>
       <div>· 锻造潜能神恩：<span class="font-bold q-fused">+${b.bonusFp} FP</span></div>
       <div>· 双职基石谐振：<span class="font-bold text-cyan-200">${b.grailSynergyPct ? `${b.grailSynergyPct}%` : '未达 65%（当前 0%）'}</span></div>
       <div>· 全局寻宝 / 离线：<span class="font-bold text-yellow-300">+${b.bonusMf}% MF · 固定 ${b.offlineCapHours || 72}h</span></div>
-    `;
+    `);
   }
 
   const actBossNames: Record<number, string> = {
@@ -1344,7 +1353,7 @@ export function renderGrailView(forceRedraw = false) {
 
   const catTabsEl = document.getElementById('grailCategoryTabs');
   if (catTabsEl) {
-    catTabsEl.innerHTML = catSpecs
+    patchInteractiveHtmlV43(catTabsEl, catSpecs
       .map(cs => {
         const on = curCat === cs.id;
         const pct = cs.tot <= 0 ? 0 : cs.got >= cs.tot ? 100 : Math.min(99, Math.floor((cs.got * 100) / cs.tot));
@@ -1369,7 +1378,7 @@ export function renderGrailView(forceRedraw = false) {
           </button>
         `;
       })
-      .join('');
+      .join(''));
   }
 
   const mobVolEl = document.getElementById('grailMobileVolumeSummary');
@@ -1408,7 +1417,7 @@ export function renderGrailView(forceRedraw = false) {
       ['collected', `已点亮 (${countCollectedPre})`],
       ['missing', `未收集 (${countMissingPre})`],
     ];
-    statusEl.innerHTML = stDefs
+    patchInteractiveHtmlV43(statusEl, stDefs
       .map(([sid, lbl]) => {
         const on = curStatus === sid;
         return `<button type="button" data-grail-status="${sid}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded border transition pd-touch-target ${
@@ -1417,7 +1426,7 @@ export function renderGrailView(forceRedraw = false) {
             : 'bg-[#15110e] border-[#403427] text-[#a4937d] hover:text-[#e4c99b]'
         }">${lbl}</button>`;
       })
-      .join('');
+      .join(''));
   }
 
   const resCountEl = document.getElementById('grailResultCountLabel');
@@ -1431,29 +1440,29 @@ export function renderGrailView(forceRedraw = false) {
     const pCard = pinnedTipKey ? allCards.find(c => c.tipKey === pinnedTipKey) : null;
     if (!pCard) {
       pinnedEl.classList.add('hidden');
-      pinnedEl.innerHTML = '';
+      patchInteractiveHtmlV43(pinnedEl, '', true);
     } else {
       pinnedEl.classList.remove('hidden');
-      pinnedEl.innerHTML = `
+      patchInteractiveHtmlV43(pinnedEl, `
         <div class="flex items-start justify-between gap-2">
           <div>
-            <div class="font-bold text-sm ${pCard.cls}">${pCard.ok ? '✓ ' : '◇ '}${escapeGrailHtml(pCard.name)}</div>
-            <div class="text-[11px] text-[#a4937d] mt-0.5">${escapeGrailHtml(pCard.sub)}</div>
+            <div class="font-bold text-sm ${pCard.cls}">${pCard.ok ? '✓ ' : '◇ '}${esc(pCard.name)}</div>
+            <div class="text-[11px] text-[#a4937d] mt-0.5">${esc(pCard.sub)}</div>
           </div>
           <button type="button" id="btnCloseGrailPinnedDetail" class="ruin-btn px-2 py-0.5 text-xs text-[#d2c6b4]">关闭 ✕</button>
         </div>
-        <div class="text-xs text-[#d2c6b4]">${escapeGrailHtml(pCard.sourceHint)}</div>
+        <div class="text-xs text-[#d2c6b4]">${esc(pCard.sourceHint)}</div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#403427]">
           <span class="text-[11px] mono-num ${pCard.ok ? 'text-emerald-300' : 'text-[#d5a65c]'}">${
             pCard.ok ? '状态：同域圣杯永久点亮' : '状态：尚未点亮（安全入库或营地制作后点亮）'
           }</span>
           ${
             pCard.codexJumpTab
-              ? `<button type="button" data-grail-goto-codex="${pCard.codexJumpTab}" data-grail-goto-id="${escapeGrailHtml(pCard.rawId)}" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">${escapeGrailHtml(pCard.codexJumpLabel)}</button>`
+              ? `<button type="button" data-grail-goto-codex="${pCard.codexJumpTab}" data-grail-goto-id="${esc(pCard.rawId)}" class="ruin-btn-ember px-2.5 py-1 text-xs font-semibold">${esc(pCard.codexJumpLabel)}</button>`
               : ''
           }
         </div>
-      `;
+      `);
     }
   }
 
@@ -1472,11 +1481,11 @@ export function renderGrailView(forceRedraw = false) {
     if (displayList.length === 0) {
       const activeSpec = catSpecs.find(c => c.id === curCat) || catSpecs[0];
       const volCompleteEmpty = !kw && curStatus === 'missing' && activeSpec.tot > 0 && activeSpec.got === activeSpec.tot;
-      gridEl.innerHTML = volCompleteEmpty
+      patchInteractiveHtmlV43(gridEl, volCompleteEmpty
         ? `<div class="col-span-full py-6 text-center text-xs text-emerald-300">✓ 本卷已集齐（${activeSpec.got}/${activeSpec.tot}）</div>`
-        : `<div class="col-span-full py-6 text-center text-xs text-[#a4937d]">当前条件无匹配藏品${kw ? `（查询：「${escapeGrailHtml(rawQuery.trim())}」）` : ''}，可点击右上「重置筛选」恢复全部</div>`;
+        : `<div class="col-span-full py-6 text-center text-xs text-[#a4937d]">当前条件无匹配藏品${kw ? `（查询：「${esc(rawQuery.trim())}」）` : ''}，可点击右上「重置筛选」恢复全部</div>`);
     } else {
-      gridEl.innerHTML = displayList
+      patchInteractiveHtmlV43(gridEl, displayList
         .map(c => {
           const isTemp = tempDeepCard && c.tipKey === tempDeepCard.tipKey;
           const isPinned = pinnedTipKey === c.tipKey;
@@ -1484,8 +1493,8 @@ export function renderGrailView(forceRedraw = false) {
             <div
               tabindex="0"
               role="button"
-              data-grail-tip="${escapeGrailHtml(c.tipKey)}"
-              data-grail-card-open="${escapeGrailHtml(c.tipKey)}"
+              data-grail-tip="${esc(c.tipKey)}"
+              data-grail-card-open="${esc(c.tipKey)}"
               aria-expanded="${isPinned ? 'true' : 'false'}"
               class="pd-grail-card p-2.5 rounded border ${
                 isTemp
@@ -1498,24 +1507,24 @@ export function renderGrailView(forceRedraw = false) {
               <div class="w-11 h-11 rounded bg-[#0b0908] border border-[#403427] flex items-center justify-center shrink-0 ${c.ok ? '' : 'grayscale opacity-75'}">
                 ${
                   c.iconUri
-                    ? `<img src="${c.iconUri}" alt="" class="w-9 h-9 object-contain" />`
+                    ? `<img src="${esc(c.iconUri)}" alt="" class="w-9 h-9 object-contain" />`
                     : `<span class="text-sm text-[#a4937d]">◈</span>`
                 }
               </div>
               <div class="min-w-0 flex-1 space-y-0.5 w-full">
                 <div class="flex items-center justify-center sm:justify-between gap-1">
-                  <span class="font-bold ${c.ok ? c.cls : 'text-[#e4c99b]'} truncate">${escapeGrailHtml(c.name)}</span>
+                  <span class="font-bold ${c.ok ? c.cls : 'text-[#e4c99b]'} truncate">${esc(c.name)}</span>
                   <span class="text-[11px] shrink-0 ${c.ok ? 'text-emerald-300 font-bold' : 'text-[#a4937d]'}">${c.ok ? '✓' : '◇'}</span>
                 </div>
-                <div class="text-[11px] text-[#a4937d] truncate">${escapeGrailHtml(c.sub)}</div>
+                <div class="text-[11px] text-[#a4937d] truncate">${esc(c.sub)}</div>
                 <div class="text-[11px] ${c.ok ? 'text-[#d2c6b4]' : 'text-[#d5a65c]'} truncate">${
-                  isTemp ? '【来自定位】' : c.ok ? '已点亮' : `未收集 · ${escapeGrailHtml(c.shortSource)}`
+                  isTemp ? '【来自定位】' : c.ok ? '已点亮' : `未收集 · ${esc(c.shortSource)}`
                 }</div>
               </div>
             </div>
           `;
         })
-        .join('');
+        .join(''));
     }
   }
 }

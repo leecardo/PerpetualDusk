@@ -49,6 +49,10 @@ export function compute2BBlightCatalystBonusV44(effectiveLevelT: number): number
   return Math.min(0.18, Math.round(0.006 * lv * 10000) / 10000);
 }
 
+export function compute5CVowHealRatioV46(effectiveLevelT: number): number {
+  return Math.min(0.22, 0.10 + 0.004 * Math.max(1, effectiveLevelT));
+}
+
 export function compute3AThermalTrimBaseV44(effectiveLevelT: number): number {
   const lv = Math.max(1, Math.min(40, Math.floor(effectiveLevelT || 1)));
   return Math.min(58, Math.round((30 + 1.1 * (lv - 1)) * 10000) / 10000);

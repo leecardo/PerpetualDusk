@@ -10,7 +10,7 @@ import { computeBoundedLiveArmorHitBonusV4 } from '../compiler/transmutationDag.
 import { rollChanceV4 } from '../foundation/rng.js';
 import { computeMonotonicSkillFlatPhysV48, getV48BalanceSwitches } from '../foundation/v48BalanceSwitches.js';
 import { record2CDoomTargetSnapshotV46 } from '../masteries/c2_necromancer/curseHex2C.js';
-import { evaluate5CTrinityAuraSnapshotV46, read5CHymnQParamsV46 } from '../masteries/c5_paladin/hymnAura5C.js';
+import { evaluate5CTrinityAuraSnapshotV46 } from '../masteries/c5_paladin/hymnAura5C.js';
 import {
   resolveEffectiveHeroLiveArmorV44,
   resolveEnemyTacticalVulnV44,
@@ -169,11 +169,10 @@ export function resolveExplicit5CHymnCrescendoHitV46(
   segmentWeightScale: number,
 ): ExplicitRawHitOutcomeV46 {
   const pools = evaluateSkillPoolsV4(w.build, w.hero.softSkills);
-  const qParams = read5CHymnQParamsV46(act.rootId);
-  const fbSnap = evaluate5CTrinityAuraSnapshotV46(w, pools);
+  const qParams = act.hymnQ;
+  const aura = qParams ?? evaluate5CTrinityAuraSnapshotV46(w, pools);
   const k = qParams?.syllablesConsumed ?? 1;
-  const aCnt = qParams?.activeAuraCount ?? fbSnap.auraCount;
-  const mAura = qParams?.mAura ?? fbSnap.mAura;
+  const { auraCount: aCnt, mAura } = aura;
   const nextQ118 = qParams?.nextQ118Mult ?? 1.0;
 
   const slvlQ = Math.max(1, act.effectiveSkillLevel);
@@ -187,7 +186,8 @@ export function resolveExplicit5CHymnCrescendoHitV46(
   const baseDefaultQ = 1.45 * pools.pqCrossSynergyMult.Q;
   const passiveAndHostScale = baseDefaultQ > 0 ? Math.max(0.25, act.routeMultiplier / baseDefaultQ) : 1.0;
 
-  const loneFocusMult = w.enemies.filter((e) => e.life > 0).length === 1 ? 1.70 : 0.78;
+  // A splash always belongs to a group, even if the primary was just killed.
+  const loneFocusMult = enemy.id === act.targetId && !w.enemies.some(e => e !== enemy && e.life > 0) ? 1.70 : 0.78;
   const rawHymnTotal =
     loneFocusMult *
     (46 + 4.2 * w.build.level + 5.8 * slvlQ + 0.80 * spellFlatFL + exp5ArmorBonus) *

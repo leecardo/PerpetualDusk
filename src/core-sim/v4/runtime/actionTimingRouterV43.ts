@@ -405,7 +405,7 @@ export function isHeroSlotActionReadyV43(params: {
   if ((w.cooldownEndFrames[sk.skillId] ?? 0) > w.frame) return reject('cooldownBlocked');
   const isManualSlot = Boolean(params.isManualPreemptCheck || _manualFloorBypassSlotV43 === slot);
   const min4ARage = (w.hero.whirlwind4ARageDiscountEndFrame ?? 0) > w.frame ? 3 : 4;
-  if (slot === 'Q' && pm.masteryId === '4A' && hasHostChooser && !isManualSlot && w.hero.secondaryResource < min4ARage) {
+  if (slot === 'Q' && pm.masteryId === '4A' && w.hero.secondaryResource < min4ARage) {
     return reject('secondaryBlocked');
   }
   if (slot === 'Q' && pm.masteryId === '4B' && !evaluate4BTacticalStateV47(w, pools, resolveActiveWorldPostureV47(w)).readyToCommitQ) {

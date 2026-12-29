@@ -18,6 +18,7 @@ import {
   compute4CShockwaveSlowPctV44,
   compute5ASanctumPulseRatioV44,
   compute5BLeftArmorBonusPctV44,
+  compute5CVowHealRatioV46,
   compute6AMinePenetrationPctV44,
   compute6AReloadAmmoV44,
   compute6ASentryVolleyBonusV44,
@@ -147,7 +148,7 @@ const T_MILESTONE_HINTS_V44: Readonly<Record<MasteryIdV4, readonly [string, stri
   '4C': ['落地命中获 +2 怒气', '右系下次 Q 蓄力帧×0.72 / 左系 2 次横扫半径 +18%', '跃击及落地 30F 护甲 +25% 且免硬直'],
   '5A': ['在场祝锤恢复 +30F 寿命（限 1 次）', '冷却 -25F 且下次 P 铸锤零耗蓝', '在场祝锤接续 3 次脉冲缩至 10F'],
   '5B': ['施放立即叠 +1 层圣盾裁决', '左系下次 Q +16% 破甲直伤 / 右系冷却 -25F', '获 2.5s 12% 生命圣盾与 +8% 元素抗性'],
-  '5C': ['每类 DoT 净化层数升至 2 层并获 +1 圣歌音节', '冷却 -25F 且 4s 内四系最大抗性上限 +4%', '同步净化存活佣兵并使下次 Q 圣歌轰鸣 ×1.18'],
+  '5C': ['额外解除自身 1 个诅咒，基础冷却缩短 0.6 秒', '四系最大抗性 +4%，持续 4 秒（本职专精适配后 6 秒）', '每净化 1 层获得 2 枚音节，并使下次圣歌齐奏伤害提高 18%；未净化时仅获得 1 枚音节'],
   '6A': ['左系重装弹药 +2 发 / 右系允许空场免费补 1 雷', '冷却 -20F 并集火锁定首领/精英', '2.5s 内机关部署速度 +18%'],
   '6B': ['立即获 +1 颗聚气球', '下次 Q 逐球保留率 +10%（必耗至少 1 球）', '解除冰缓减速且下次 Q 踢击 +15%'],
   '6C': ['净化各 2 层流血/中毒并给主目标 +2 层死印', '对精英/首领施加 4s 心智迷乱（降攻与元素附魔伤）', '4s 免冰缓/冻伤减速且闪避率 +12%'],
@@ -165,7 +166,7 @@ function describeTSlotMilestoneHintV44(masteryId: MasteryIdV4, target: number): 
 
 function describeTriMasteryTSlotSummaryV46(masteryId: MasteryIdV4, effLv: number): string | null {
   if (masteryId === '2C') return `下一级：转嫁逆咒每秒毒底伤 +3.4（当前基础 +${(3.4 * effLv).toFixed(1)}）且 ◆15 护盾上限系数 +0.2%`;
-  if (masteryId === '5C') return `下一级：圣洁誓言神圣护盾底值 +7.5（当前基础 ${Math.round(55 + 7.5 * effLv)}）并随光环强度放大`;
+  if (masteryId === '5C') return `净世誓言：恢复最大生命的 ${(compute5CVowHealRatioV46(effLv) * 100).toFixed(1)}%（每级 +0.4 个百分点，最高 22%）`;
   if (masteryId === '6C') return `下一级：心智迷雾震爆秘法底伤 +4.2（当前基础 +${(4.2 * effLv).toFixed(1)}）并推迟周围敌方出招`;
   return null;
 }

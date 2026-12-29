@@ -51,7 +51,7 @@ export interface TacticsDecisionContextV4 {
   readonly activePersistentFieldCount: number;
   readonly companions: readonly CompanionEntityV4[];
   readonly corpses: readonly BattlefieldCorpseV4[];
-  readonly nativeTReady?: boolean;
+  readonly actionReady?: (slot: PrimarySlotIdV4) => boolean;
   readonly qNeedsCorpse?: boolean;
   readonly lockTable: FrameResourceLockTableV4;
   readonly enemies: readonly { id: string; x: number; y: number; isEliteOrBoss?: boolean; markedPrey?: boolean; life: number }[];
@@ -147,7 +147,7 @@ export function decideHeroDefaultTacticsV4(ctx: TacticsDecisionContextV4): Tacti
     if ((ctx.cooldownEndFrames[sk.skillId] ?? 0) > ctx.frame) return false;
     const lifeRatio = ctx.life / Math.max(1, ctx.maxLife);
     if ((sk.lifeCost ?? 0) > 0 && policy.enableLowLifePayStop && lifeRatio <= policy.lifeSafetyRatio) return false;
-    if (slot === 'T' && ctx.nativeTReady !== undefined) return ctx.nativeTReady;
+    if (ctx.actionReady) return ctx.actionReady(slot);
     const minRemainingMana = slot === 'P' ? 0 : policy.manaReserveFloor;
     return ctx.mana >= sk.manaCost && (ctx.mana - sk.manaCost) >= minRemainingMana;
   };

@@ -329,7 +329,7 @@ function decideAndCommitPhase7Hero(
     secondaryResourceMax: w.hero.secondaryResourceMax, primaryMasteryId: w.build.primaryMasteryId,
     slots: pm.slots, slotUnlocked: pools.slotUnlocked, cooldownEndFrames: w.cooldownEndFrames,
     // Inherited T was already checked above. Never retry it using the native cost and tags.
-    nativeTReady: !inheritedT && isSlotReady('T'),
+    actionReady: slot => !(slot === 'T' && inheritedT) && isSlotReady(slot),
     qNeedsCorpse: needsCorpseV4(w, pm.slots.Q.components[0].tags, pools),
     summonCap: w.hero.summonCap, desiredSummonCapUsed: w.hero.desiredSummonCapUsed,
     desiredPersistentFieldCount: w.hero.desiredPersistentFieldCount,
@@ -337,7 +337,6 @@ function decideAndCommitPhase7Hero(
     companions: w.companions, corpses: w.corpses, lockTable, enemies: w.enemies, policy: effectivePolicy,
   });
   if (dec.chosenSlot === 'P' || dec.chosenSlot === 'Q' || dec.chosenSlot === 'T' || dec.chosenSlot === 'U') {
-    if (pm.masteryId === '4B' && dec.chosenSlot === 'Q' && !isSlotReady('Q')) return;
     commitHeroChosenSlotAction(w, dec.chosenSlot, dec.targetEnemyId, dec.targetCorpseUid, lockTable, events);
   } else if (dec.chosenSlot === 'basic_fallback' && dec.targetEnemyId) {
     const pComp = pm.slots.P.components[0];
