@@ -11,6 +11,35 @@ function rare(id) {
   return structuredClone(createScenarioFixture(m, { pm, branch: 'L', tier: 'rare', mode: 'waves', seed: 1 }).v41.getSession());
 }
 const compile = s => m.compileLoadoutToBattleWorldV4({ ...s, catalog });
+{
+  const s = rare('4A');
+  s.build.secondary = { kind: 'dual_class', secondaryMasteryId: '6C', resonanceChoiceId: '6c_r_clone', transmutationChannels: [] };
+  s.build.secondaryPoints = { r: 10, t: 0, inh: 0, k: 0 };
+  const snap = { ...compile(s), weaponParryChance: 0 };
+  const w = m.createInitialBattleWorldV4({ build: s.build, rng: m.createRngStreamsV4(17), enemies: [] });
+  const passive = w.hero.weaponParryChance;
+  assert.ok(passive > 0 && passive < 0.25, '6C passive only: ' + passive);
+  m.applyCompiledLoadoutWithConservationV41(w, snap, {});
+  near(w.hero.weaponParryChance, passive);
+  assert.equal(w.hero.parry4AWindowEndFrame ?? 0, 0);
+  w.hero.parry4AWindowEndFrame = 50;
+  m.applyCompiledLoadoutWithConservationV41(w, snap, {});
+  const active = w.hero.weaponParryChance;
+  assert.ok(active > passive && active <= 0.5);
+  m.applyCompiledLoadoutWithConservationV41(w, snap, {});
+  near(w.hero.weaponParryChance, active);
+}
+{
+  const s = rare('4A');
+  s.build.secondary = { kind: 'dual_class', secondaryMasteryId: '5B', resonanceChoiceId: '5b_r_bastion', transmutationChannels: [] };
+  s.build.secondaryPoints = { r: 10, t: 0, inh: 0, k: 0 };
+  const snap = compile(s);
+  const w = m.createInitialBattleWorldV4({ build: s.build, rng: m.createRngStreamsV4(18), enemies: [] });
+  assert.ok(w.hero.shieldBlockChance > 0);
+  assert.notEqual(snap.offHandCarrier?.actionBaseKind, 'B');
+  m.applyCompiledLoadoutWithConservationV41(w, snap, {});
+  near(w.hero.shieldBlockChance, 0);
+}
 const preview = (s, snap, slot = 'Q', shadowCloneCountOverride) => m.measureAnalyticalSlotCycleV48(s, snap, slot, {
   targetResOverride: target, shadowCloneCountOverride,
 });

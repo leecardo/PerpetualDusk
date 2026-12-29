@@ -87,7 +87,8 @@ async function evalW07FlowsInTab(tab) {
         thunderOk: inspThunder.includes('雷穹裂弧') && inspThunder.includes('仅限兵刃攻击') && inspThunder.includes('0.48 秒'),
         surgeOk: inspSurge.includes('跳跃电弧') && inspSurge.includes('新增生效'),
         defaultCollapsed,
-        zeroSampleOk: zeroSampleText.includes('暂无样本') && !zeroSampleText.includes('0.0%'),
+        // Allied damage can already give a valid 0.0% share before the first proc opportunity.
+        zeroSampleOk: zeroSampleText.includes('触发率 暂无样本 · 条件命中率 暂无样本'),
         overflow12: Math.max(overflowInv, overflowChar),
         diag12: [inspThunder.slice(0, 120), zeroSampleText.slice(0, 120)],
       };

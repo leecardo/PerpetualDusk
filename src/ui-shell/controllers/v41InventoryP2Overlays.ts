@@ -35,6 +35,19 @@ let _contextBodyAction: ((ev: Event) => void) | null = null;
 let _batchCommitAction: (() => void) | null = null;
 let _clearStashCommitAction: (() => void) | null = null;
 let _clearStashChkAction: (() => void) | null = null;
+let overlayCommitInFlight = false;
+
+async function commitOverlayOnce(button: HTMLButtonElement, commit: () => Promise<void>, checkbox?: HTMLInputElement | null): Promise<void> {
+  if (overlayCommitInFlight || button.disabled) return;
+  overlayCommitInFlight = button.disabled = true;
+  if (checkbox) checkbox.disabled = true;
+  try {
+    await commit();
+  } finally {
+    overlayCommitInFlight = button.disabled = false;
+    if (checkbox) checkbox.disabled = false;
+  }
+}
 
 function ensureGlobalOverlayListenersBound(): void {
   if (typeof document === 'undefined' || (document as any)._v41P2ModalListenersBound) return;
@@ -359,7 +372,7 @@ export function openV41BatchSalvagePreviewModal(params: {
   const titleEl = document.getElementById('invBatchPreviewTitle');
   const bodyEl = document.getElementById('invBatchPreviewBody');
   const confirmBtn = document.getElementById('btnConfirmInvBatchCommit') as HTMLButtonElement | null;
-  if (!modal || !bodyEl || !confirmBtn) return;
+  if (overlayCommitInFlight || !modal || !bodyEl || !confirmBtn) return;
 
   const safeCandidates = params.candidates.filter(
     (it) => !it.locked && it.sockets.every((s) => s.kind === 'empty'),
@@ -402,7 +415,7 @@ export function openV41BatchSalvagePreviewModal(params: {
   modal.classList.remove('hidden');
 
   _batchCommitAction = () => {
-    void (async () => {
+    void commitOverlayOnce(confirmBtn, async () => {
       if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
       for (const kUid of params.keeperUidsToLock ?? []) {
         const s = params.v41.getSession();
@@ -433,7 +446,7 @@ export function openV41BatchSalvagePreviewModal(params: {
       projectV41LoadoutToHostGameV4(params.v41);
       params.onCommitted();
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
-    })();
+    });
   };
 }
 
@@ -443,7 +456,7 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
   const sumBox = document.getElementById('clearStashSummaryBox');
   const chkInc = document.getElementById('chkClearStashIncludeLocked') as HTMLInputElement | null;
   const confirmBtn = document.getElementById('btnConfirmClearStash') as HTMLButtonElement | null;
-  if (!modal || !sumBox || !confirmBtn) return;
+  if (overlayCommitInFlight || !modal || !sumBox || !confirmBtn) return;
   if (chkInc) chkInc.checked = false;
 
   const paintSummary = () => {
@@ -474,7 +487,7 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
   modal.classList.remove('hidden');
 
   _clearStashCommitAction = () => {
-    void (async () => {
+    void commitOverlayOnce(confirmBtn, async () => {
       if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
       const current = new Map((v41.getSession().stash ?? []).map((it) => [it.itemUid, it]));
       if (preview.some((it) => current.get(it.itemUid) !== it)) {
@@ -499,7 +512,7 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
       projectV41LoadoutToHostGameV4(v41);
       onCommitted();
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
-    })();
+    }, chkInc);
   };
 }
 

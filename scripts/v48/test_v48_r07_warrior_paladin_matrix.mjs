@@ -371,8 +371,10 @@ function verify5CAndDeterminism() {
             dualWieldWeapons: id === '4A', equippedShieldPhys: id === '5B' ? 90 : 0, shieldBlockChance: id === '5B' ? 0.35 : 0,
           },
         });
-        for (let f = 0; f < 120; f++) api.stepFrameV4(w, { emitStageProjection: emitStage });
-        return { hp: w.hero.life, mp: w.hero.mana, sec: w.hero.secondaryResource, enemies: w.enemies.map(e => e.life), rng: w.rng };
+        return Array.from({ length: 120 }, () => {
+          const { hud, telemetry } = api.stepFrameV4(w, { emitStageProjection: emitStage });
+          return structuredClone({ hud, telemetry, sec: w.hero.secondaryResource, enemies: w.enemies.map(e => e.life), rng: w.rng });
+        });
       };
       assert.deepEqual(run(true), run(false), `${id}-${branch} determinism`);
     }

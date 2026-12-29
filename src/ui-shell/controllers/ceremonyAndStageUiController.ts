@@ -542,7 +542,8 @@ export function attachStageAndChronicleUiExtensions(): void {
         : `【${getSlotEffectiveTitle(sl)}】· ${ks.name}`;
       kBadge.title = ks.desc;
     }
-
+    document.getElementById('currentZoneMod').textContent = `${curr.mod} · ${ks.desc}`;
+    if (typeof Game !== 'undefined' && Game.activeTab && Game.activeTab !== 'battle') return;
     // 远征顶部指标条
     const rBadge = document.getElementById('dagRealmBadge');
     if (rBadge) {
@@ -750,7 +751,6 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     // 当前节点与下一层可达 DAG 分支渲染到 #roguelikeMapGrid
     document.getElementById('currentZoneTitle').textContent = `当前区域：${curr.name} (Lv.${effLvInfo.zoneLvl})`;
-    document.getElementById('currentZoneMod').textContent = `${curr.mod} · ${ks.desc}`;
 
     const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
     const cards = [];

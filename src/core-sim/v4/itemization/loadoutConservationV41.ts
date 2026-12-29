@@ -10,12 +10,26 @@ import {
 } from '../masteries/secondaryAndKeystone/secondaryRuntimeBridge.js';
 import { recomputeHeroManaReservationV46 } from '../masteries/triMasteryStatusHelpersV46.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
+import { parryWithGear4AV48 } from '../masteries/tacticalSlotMartialRangedV44.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 import type { CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import { extractCarrierLocalSpeedsV43 } from './loadoutCapsAndCarriersV43.js';
 import { tacticalFloorV41 } from './combatEffectsV41.js';
 
+export function syncLoadoutAvoidanceV48(world: SimBattleWorldV4, snap: CompiledLoadoutSnapshotV41, levels: { T: number; U: number }): void {
+  world.equipmentLoadout = snap.compilerLoadout; // Resonance checks the incoming shield before effect sync.
+  const h = world.hero;
+  const shield = snap.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier : undefined;
+  h.gearBlockChance = shield?.blockChance ?? 0;
+  h.shieldBlockChance = shield && h.activeAuraId === '5b_aura_bastion_thorns'
+    ? Math.min(0.75, Math.max(h.gearBlockChance, 0.35) + 0.08 + levels.U * 0.01)
+    : h.gearBlockChance;
+  h.gearParryChance = snap.weaponParryChance;
+  // The timed window ends, but the stance persists. Resonance alone never activates it.
+  h.weaponParryChance = world.build.primaryMasteryId === '4A' && (h.parry4AWindowEndFrame ?? 0) > 0
+    ? parryWithGear4AV48(snap.weaponParryChance, levels.T) : snap.weaponParryChance;
+}
 export function syncEquipmentEffectsV41(world: SimBattleWorldV4, snapshot: CompiledLoadoutSnapshotV41): void {
   world.equipmentLoadout = snapshot.compilerLoadout;
   const h = world.hero;
@@ -93,7 +107,6 @@ export function applyCompiledLoadoutWithConservationV41(
   persistedEquipCooldowns: Readonly<Record<string, number>>,
 ): Readonly<Record<string, number>> {
   const h = world.hero;
-  const shield = snapshot.offHandCarrier?.actionBaseKind === 'B' ? snapshot.offHandCarrier : undefined;
   const pools = evaluateSkillPoolsV4(world.build, snapshot.softSkills);
   const hasInhMs =
     world.build.secondary.kind !== 'none' &&
@@ -114,15 +127,7 @@ export function applyCompiledLoadoutWithConservationV41(
   h.manaRegenPerSec = snapshot.manaRegenPerSec;
   h.lifeRegenPerSec = snapshot.lifeRegenPerSec;
   h.liveArmor = snapshot.liveArmor;
-  const hadSkillParry = world.build.primaryMasteryId === '4A' && h.weaponParryChance > (h.gearParryChance ?? 0) + 1e-6;
-  h.gearBlockChance = shield ? shield.blockChance : 0;
-  h.shieldBlockChance = shield && h.activeAuraId === '5b_aura_bastion_thorns'
-    ? Math.min(0.75, Math.max(h.gearBlockChance, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01)
-    : h.gearBlockChance;
-  h.gearParryChance = snapshot.weaponParryChance;
-  h.weaponParryChance = hadSkillParry
-    ? Math.min(0.50, Math.max(snapshot.weaponParryChance, 0.25 + pools.effectiveSlotLevels.T * 0.015) + snapshot.weaponParryChance * 0.5)
-    : snapshot.weaponParryChance;
+  syncLoadoutAvoidanceV48(world, snapshot, pools.effectiveSlotLevels);
   h.gearManaShieldRatio = snapshot.manaShieldRatio;
   h.manaShieldRatio = Math.min(0.75, snapshot.manaShieldRatio + inhMsAdd);
   if (hasInhMs) h.skillManaFloor = Math.max(h.skillManaFloor ?? 0, 10);

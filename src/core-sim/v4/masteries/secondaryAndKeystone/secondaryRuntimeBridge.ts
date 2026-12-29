@@ -221,7 +221,9 @@ function commitHeroResonanceDeltasV44(world: SimBattleWorldV4, p: EvaluatedSecon
   const nextArmor = Math.max(0, Math.round(baseArmor * (1 + p.resonanceArmorPct)));
   h.liveArmor = nextArmor;
   const basePhysDr = h.physDrPct ?? 0; const nextPhysDr = Math.min(0.50, basePhysDr + p.pressureMitigationBonus);
-  const baseBlock = h.shieldBlockChance ?? 0; const nextBlock = Math.min(0.75, baseBlock + p.resonanceBlockBonus);
+  const baseBlock = h.shieldBlockChance ?? 0;
+  const nextBlock = world.equipmentLoadout && world.equipmentLoadout.offHand?.category !== 'shield'
+    ? 0 : Math.min(0.75, baseBlock + p.resonanceBlockBonus);
   const baseDodge = h.dodgeChance ?? 0; const nextDodge = Math.min(0.60, baseDodge + p.resonanceDodgeBonus);
   const baseParry = h.weaponParryChance ?? 0; const nextParry = Math.min(0.50, baseParry + p.resonanceParryBonus);
   const baseMs = h.manaShieldRatio ?? 0; const nextMs = Math.min(0.75, baseMs + p.resonanceManaShieldBonus);

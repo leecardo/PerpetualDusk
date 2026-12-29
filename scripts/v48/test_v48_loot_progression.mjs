@@ -22,10 +22,17 @@ try {
   console.log('normal bows per 3000 equipment rolls', { neutral: bows(neutral), ranger: bows(ranger) });
   assert.deepEqual(ranger.map(i => i.rarity), neutral.map(i => i.rarity));
   assert.ok(bows(ranger) > bows(neutral) * 1.2);
-  for (const [id, floor] of [['2A', 35], ['1A', 39], ['2C', 43], ['6C', 43], ['5C', 70]]) {
+  assert.equal(routes.length, 21);
+  for (const id of routes) {
     const pieces = sets.filter(x => x.targetMasteries.includes(id));
+    const late = ['1B','2B','3A','4B','4C','5C','6B','7B','8A','8C'].includes(id);
     assert.equal(pieces.length, 3);
-    for (const item of pieces) assert.equal(item.minAreaLevel, Math.max(floor, m.getFormalBaseByIdV41(item.baseId).reqLevel));
+    assert.equal(pieces.filter(p => p.minDifficulty === 'normal').length, id === '5B' ? 2 : 0);
+    assert.equal(pieces.filter(p => p.minDifficulty !== 'hell' && p.minAreaLevel <= 55).length, late ? 1 : 2, id);
+    assert.equal(pieces.filter(p => p.minDifficulty === 'hell' && p.minAreaLevel >= 60 && p.minAreaLevel <= 80).length, late ? 2 : 1, id);
+    for (const p of pieces) assert.ok(p.minAreaLevel >= m.getFormalBaseByIdV41(p.baseId).reqLevel);
+    const floor = { '2A':35, '1A':39, '2C':43, '6C':43, '5C':43, '4C':52 }[id];
+    if (floor) assert.equal(Math.min(...pieces.map(p => p.minAreaLevel)), floor);
   }
   // Condition on the quality roll, not a tiny sample of lucky drops.
   const seeds = [];
@@ -48,6 +55,12 @@ try {
     const q = m.drawFloat01V4(rng, 'lootAndForge').value;
     if (q >= 0.0038 && q < 0.008) setSeeds.push(rng);
     if (q < 0.002) bossSeeds.push(rng);
+  }
+  for (const difficulty of ['nightmare', 'hell']) {
+    const level = difficulty === 'nightmare' ? 55 : 85;
+    const expected = sets.filter(p => p.minAreaLevel <= level).map(p => p.catalogId);
+    const actual = routes.flatMap(id => sample(id, difficulty, level, setSeeds.slice(0, 80), []).filter(i => i.rarity === 'set').map(i => i.catalogRefId));
+    assert.deepEqual(new Set(actual), new Set(expected), difficulty);
   }
   const target = sets.find(x => x.targetMasteries.includes('6C')).catalogId;
   const seen = sets.filter(x => x.catalogId !== target).map(x => x.catalogId);

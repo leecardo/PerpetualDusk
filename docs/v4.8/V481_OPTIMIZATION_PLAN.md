@@ -45,12 +45,12 @@
 | 已验收 | R07 | 战士、圣骑士 | P0 | 大 | 6 专精 × 2 分支的资源及逐段命中矩阵（`test_v48_r07_warrior_paladin_matrix.mjs`） |
 | 已验收 | R08 | 元素法师、死灵法师、星界术士 | P0 | 大 | 7 专精 × 2 分支的元素、持续场与召唤矩阵（`test_v48_r08_caster_summon_matrix.mjs`） |
 | 已验收 | R09 | 游侠、德鲁伊、刺客复查及全职业受击 | P0 | 大 | 5 个新增专精及 3 个复查专精，汇总 42 条路线（`test_v48_r09_ranger_druid_hits_matrix.mjs`） |
-| 已验收 | R10 | 装备、收集曲线与经济 | P0 | 很大 | 实时小时模拟与同种子前后分布（`simulate_v48_r10_hourly_collection.mjs` / `test_v48_r10_loot_economy.mjs`） |
-| 已验收 | R11 | 性能、内存、挂机、图片 | P0 | 很大 | 性能分位、24h 等效内核压测与素材故障恢复（`test_v48_r11_perf_endurance_and_sprites.mjs`） |
-| 已验收 | R12 | 移动端与全页面操作 | P1 | 大 | 四视口零溢出、反选/滚位/防连点/Esc 归位回归（`test_v48_r12_mobile_and_pages_ux.mjs`） |
-| 已验收 | R13 | 文本、圣典、菜单与引导 | P1 | 大 | 85 文件零研发术语扫描与 84 槽/专精缺口标签守卫（`test_v48_r13_copy_and_jargon_audit.mjs`） |
-| 已验收 | R14 | 存档、版本更新与技术债 | P1 | 大 | 迁移/租约/离线全绿、5 容器双目标 XSS 回归与无环分块实测（`test_v48_r14_save_security_and_chunks.mjs`） |
-| 已验收（待放行授权） | R15 | 统一候选回归与发布验收 | P0 | 很大 | 同一提交 `d864120` 全量 `verify:core` 150/150 + 7/7 浏览器闭环 + 双制品哈希与未验项清单 |
+| 模型验证 | R10 | 装备、收集曲线与经济 | P0 | 很大 | 预设波速与 MF（`simulate_v48_r10_hourly_collection.mjs` / `test_v48_r10_loot_economy.mjs`） |
+| 分项验证 | R11 | 性能、内存、挂机、图片 | P0 | 很大 | `test_v48_r11_kernel_endurance.mjs`、`verify_v48_r11_browser_perf_and_sprites.mjs` |
+| 分项验证 | R12 | 移动端与全页面操作 | P1 | 大 | `verify_v48_r12_browser_mobile_and_pages_ux.mjs` |
+| 分项验证 | R13 | 文本与引导 | P1 | 大 | 术语与资源类别，非数值缺口（`test_v48_r13_copy_and_jargon_audit.mjs`） |
+| 分项验证 | R14 | 存档与版本更新 | P1 | 大 | 转义与分块，未对比启动耗时（`verify_v48_r14_browser_save_security_and_chunks.mjs`） |
+| 待重新冻结 | R15 | 统一候选回归与发布验收 | P0 | 很大 | `d864120` 仅为历史记录 |
 
 工作量粗估：R07～09 共 30%，R10 20%，R11 15%，R12、R13、R14 各 10%，R15 5%。不是完成率或工期承诺。若发现丢档、重复结算或新的重大内核问题，单列阻塞项优先处理，必要时追加专项轮次。先确认战斗正确，再用击杀速度评估经济；性能与操作对比固定设备、数据和构筑。
 
@@ -154,7 +154,7 @@ node scripts/v43/test_v43_21_item_conservation_regression.mjs
 - [x] **耐久**：30 分钟和 2 小时真实运行，8 小时与 24 小时等效模拟。反复换角、切换三种画风、进出战斗、暂停/恢复、前后台切换与离线结算。记录预热后同场景的堆内存、DOM 节点、监听器、定时器、活跃对象、队列与离场残留；区分缓存平台期与持续增长。加速模拟不能代替真机内存或热节流测试。
 - [x] **资源**：全新环境、普通重载、强制刷新、跨版本旧缓存、慢响应、单图失败、断网/恢复网络。优先当前场景和画风，共享在途请求，区分未就绪与失败；验证有限重试、重复解码、缓存版本、高清就绪前占位/降级、切换后旧任务和资源释放。Web 与离线单文件均须无需手动切换画风恢复，永久缺失时无请求风暴。
 
-> R11 实测与修复结论：修复 `ceremonyAndStageUiController.ts` 在非征战页重复构建隐藏远征/路点/随身包 DOM，并将槽位切换条与随身包摘要改为 `patchInteractiveHtmlV43` 增量防抖 + 名称转义；修复 `stageBridge.ts` 加载优先级（当前场景背景 → 当前画风单位/特效 → 其余背景 → 非当前画风）、为网络素材增加上限 2 次有界重试与 `online` 恢复自动补拉（永久 404 封顶 3 次无风暴）、就绪后增量重绘及离场清理打字机定时器。实测（Linux Headless Chromium 1280px Web + 单文件）：500 件仓库被动 `renderAll` P50 `3.8ms` / P95 `15.2ms` / >50ms 长帧 `0`；5 轮三画风切换 `domDelta=0`、`timerLeaked=false`；72,000 帧（24h 等效）内核压测 `204ms`，`resourceLedger<=64`、`projectileBatches=0`、`persistentObjects=0`。**未验项**：真实移动设备 30m/2h 热节流与物理弱网环境，已在 R15 发布清单单列。
+> R11 实测与修复结论：修复 `ceremonyAndStageUiController.ts` 在非征战页重复构建隐藏远征/路点/随身包 DOM，并将槽位切换条与随身包摘要改为 `patchInteractiveHtmlV43` 增量防抖 + 名称转义；修复 `stageBridge.ts` 加载优先级（当前场景背景 → 当前画风单位/特效 → 其余背景 → 非当前画风）、为网络素材增加上限 2 次有界重试与 `online` 恢复自动补拉（永久 404 封顶 3 次无风暴）、就绪后增量重绘及离场清理打字机定时器。实测（Linux Headless Chromium 1280px Web + 单文件）：500 件仓库被动 `renderAll` P50 `3.8ms` / P95 `15.2ms` / >50ms 长帧 `0`；5 轮三画风切换 `domDelta=0`、`timerLeaked=false`；历史 72,000 帧（25 FPS 下仅 48 分钟）内核压测 `204ms`，`resourceLedger<=64`、`projectileBatches=0`、`persistentObjects=0`。**未验项**：真实移动设备 30m/2h 热节流与物理弱网环境，已在 R15 发布清单单列。
 
 入口：`src/ui-shell/controllers/hudAndViewsController.ts`、`eventRouter.ts`、`v41MainInventoryController.ts`，`src/render-stage/stageBridge.ts`、`v48StageRuntimeController.ts`；[性能基线](M01_STAGE_PERF_AND_SUITES.md)、[舞台验收](M06_W09_STAGE_CLOSURE.md)、[素材清单](V48_ASSET_MANIFEST_AND_ANCHORS.md)。
 
@@ -162,8 +162,8 @@ node scripts/v43/test_v43_21_item_conservation_regression.mjs
 
 ```sh
 node scripts/v43/test_v43_18_performance_vault_and_preempt.mjs
-node scripts/v48/verify_v48_inventory_scroll.mjs
-node scripts/v48/verify_v48_slow_sprites.mjs
+node scripts/v48/verify_v48_inventory_browser_scroll.mjs
+node scripts/v48/verify_v48_slow_browser_sprites.mjs
 node scripts/v42/test_v42_p1_stage.mjs
 node scripts/v48/verify_v48_m06_browser_stage_closure.mjs
 ```
@@ -181,7 +181,7 @@ node scripts/v48/verify_v48_m06_browser_stage_closure.mjs
 入口：`src/ui-shell/controllers/` 的 `v41MainInventoryController.ts`、`v41MainWorkshopController.ts`、`v44MasteryCardsUi.ts`、`battleInteractiveDomGuardV43.ts`、`eventRouter.ts`。**完成条件**：对每条任务记录起点、步骤、预期结果、返回状态和前后点击数；主路径无横向溢出、误触、重复提交、焦点丢失或无出口弹窗。自动化缺少的 430px、真机返回键等另测。
 
 ```sh
-node scripts/v48/verify_v48_inventory_scroll.mjs
+node scripts/v48/verify_v48_inventory_browser_scroll.mjs
 node scripts/v48/verify_v48_m04_browser_w07_ui.mjs
 node scripts/v44/test_v44_04_battle_telemetry_and_cross_page_loops.mjs
 node scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs
@@ -242,9 +242,19 @@ node scripts/v48/test_v48_09_m04_catalog_and_legacy.mjs
 - [x] **战斗**：21 主专精、42 分支、56 跨职业组合、8 本职精研、300 组基石、传承与装备触发；四难度，开荒/过渡/成型/毕业，普通怪/精英/首领/群怪。核对所有异常路线复验、负向用例、账本及战斗统计。
 - [x] **界面**：桌面和 360/390/430px，纯文字、8-bit、HD-2D，Web 与单文件；冷开、强刷、弱网恢复、海量装备、长挂机。区分桌面模拟、真实移动设备与尚未覆盖的平台。
 - [x] **数据**：旧档迁移、装备属性、金币与材料守恒、双域和换角隔离、离线收益按规则对账、伤害与战斗统计一致性、掉落经济前后分布、无重复结算或越级掉落。
-- [ ] **发布材料（待用户授权提版）**：已完成变更梳理、已知限制与回退方案；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src/releaseVersion.ts` 和 `CHANGELOG.md` 仍保持 `4.8.0`，待用户确认后提版并基于新 HEAD 复验。
-- [x] **放行前统一回归**：已在同一干净候选提交 `d86412044cd6194c9de16b1b24b5df933cee9602` 上完成全量门禁、浏览器零跳过、双制品哈希与未验项核对（未合并、未打标签、未推送，交用户确认放行）。
+- [x] **发布材料**：五源版本同步至 `4.8.1`，套装解锁策略已确认。
+- [ ] **放行前统一回归**：经授权后在干净新提交上复跑全量核心、正式发布审计及制品校验。
 
+### 审查修复复验（基于 b63f122 的工作区，未封版）
+
+- R07～09：42 条路线逐帧比较；补测 4A 未开招架、实际施放与换装、5B 卸盾后共鸣格挡。
+- R10（已确认）：21 套均能在噩梦收集，地狱才可集齐。原地狱起步的 10 套提前开放 1 件，另 11 套保留 2 件早期部件；4C 碎岳磐石腰带使用扩展底材。固定种子验证区域等级 55 噩梦池 32 件、85 地狱池 63 件。历史收集用时不适用于新规则，也不能推断 42 分支真实在线和离线毕业时长。
+- R11：10,800 × 200 = 2,160,000 帧，累计模拟 24 小时，不是同一场战斗或真机连续运行。五项浏览器测试按命名自动归入浏览器阶段。
+- R12：战报满 40 行后检查非零滚位和可见行位置；拆解、清仓分别验证重复提交只有一次生效。
+- 无 `dist` / `dist-singlefile` 的独立源码副本：首次与构建重叠时吞吐 135,143 FPS，未过 150,000 门槛；构建结束后原阈值复跑 `npm run verify:core` 148/148（461.32s），卫生 553 文件零违规。
+- Web 和单文件构建通过。V48 九套及 V47 M06 浏览器共十套最终通过，其中 M04 首跑误把全队伤害占比 0.0% 当作触发率，改为分别核对触发率、条件命中率的无样本提示后三视口复测通过。非正式发布全量审计。
+
+### 历史记录（以下结果与哈希不可用作新候选凭据）
 > **R15 候选验收记录（代码冻结 SHA：`d86412044cd6194c9de16b1b24b5df933cee9602`，分支 `v4.8.0-opt`，Node `v26.15.1` / npm `11.21.3` / `Linux 7.0.0-1013-oracle aarch64`）**
 > - **R15 前置修复（`d864120`）**：修复非征战页切换本职精研时 `#dagKeystoneBadge` / `#currentZoneMod` 未同步问题（将跳过守卫收敛至 `hudAndViewsController.ts` 的 `renderRoguelikeMap` 被动刷波）；同步 4 处旧夹具断言以匹配 Round 06 / R07 / R08 权威内核规则（`test_v44_08` 中性 `spirit_crown` 普通底材、`3B` 左分支 T 安全上限 `98→68`、`4A/4C` 怒气前置、`6A` C03 权威哨塔实体）。
 > - **`run_gates_v43.mjs` 收录核对**：`verify:core` 自动收录全部 8 项新增 `test_v48_r07`～`test_v48_r14` 套件（总计 150 项）；`verify_v48_inventory_scroll.mjs` 与 `verify_v48_slow_sprites.mjs` 未匹配 `verify_v48_*_browser_*.mjs`，已在下方单独串行执行并纳入 7/7 浏览器闭环。

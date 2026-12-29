@@ -223,8 +223,10 @@ function verify3A3BAndDeterminism() {
           { id: 'A', x: 2, y: 0, life: 60000, maxLife: 60000 },
           { id: 'B', x: 3.5, y: 0, life: 60000, maxLife: 60000, isEliteOrBoss: true },
         ], { seed: 808, hero: { mana: 300, maxMana: 300, manaRegenPerSec: 18 } });
-        for (let f = 0; f < 100; f++) api.stepFrameV4(w, { emitStageProjection: emitStage });
-        return { hp: w.hero.life, mp: w.hero.mana, sec: w.hero.secondaryResource, enemies: w.enemies.map(e => e.life), rng: w.rng };
+        return Array.from({ length: 100 }, () => {
+          const { hud, telemetry } = api.stepFrameV4(w, { emitStageProjection: emitStage });
+          return structuredClone({ hud, telemetry, sec: w.hero.secondaryResource, enemies: w.enemies.map(e => e.life), rng: w.rng });
+        });
       };
       assert.deepEqual(run(true), run(false), `${id}-${branch} determinism`);
     }

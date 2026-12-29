@@ -23,16 +23,16 @@ import {
 } from '../../runtime/dotTacticsAndCatalysisV47.js';
 import { resolveCarrierAttackIasPctV43, type SimBattleWorldV4, type SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
 import {
-  compute4AParryChanceV44,
   compute4BMissingLifeHealRatioV44,
   grantTimedTacticalShieldV44,
 } from '../tacticalSlotMilestonesV44.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
+import { parryWithGear4AV48 } from '../tacticalSlotMartialRangedV44.js';
+import { evaluateWorldSecondaryPassivesV43 } from '../secondaryAndKeystone/secondaryRuntimeBridge.js';
 
 export function computeMerged4AParryChanceV43(world: SimBattleWorldV4, effT: number): number {
   const gearParry = world.hero.gearParryChance ?? 0;
-  const skillParry = compute4AParryChanceV44(effT);
-  const merged = Math.min(0.50, Math.max(gearParry, skillParry) + gearParry * 0.5);
+  const merged = parryWithGear4AV48(gearParry, effT) + evaluateWorldSecondaryPassivesV43(world).resonanceParryBonus;
   return Math.min(0.50, Math.max(world.hero.weaponParryChance, merged));
 }
 

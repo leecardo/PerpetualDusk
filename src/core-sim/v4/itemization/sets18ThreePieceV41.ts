@@ -126,7 +126,7 @@ export const ALL_18_THREE_PIECE_SETS_V41: readonly ThreePieceSetDefinitionV41[] 
     [
       mkPiece('v41_set_4C_helm', 'v41_set_4C_p1', '碎岳统帅战盔', 'helm', 'v41_base_24_helm_heavy_eli', ['v41_aff_loop_phys_dr', 'v41_aff_soft_martial_triad'], { flatArmor: 110 }),
       mkPiece('v41_set_4C_armor', 'v41_set_4C_p2', '碎岳黑曜圣铠', 'bodyArmor', 'v41_base_26_body_armor_eli', ['v41_aff_loop_phys_dr', 'v41_aff_core_max_life'], { flatArmor: 160 }),
-      mkPiece('v41_set_4C_belt', 'v41_set_4C_p3', '碎岳磐石腰带', 'belt', 'v41_base_28_belt_eli', ['v41_aff_loop_phys_dr', 'v41_aff_core_res_fire'], { lifeRegenPerSec: 16 }),
+      mkPiece('v41_set_4C_belt', 'v41_set_4C_p3', '碎岳磐石腰带', 'belt', 'v41_base_28_belt_exc', ['v41_aff_loop_phys_dr', 'v41_aff_core_res_fire'], { lifeRegenPerSec: 16 }),
     ],
     '2件：+7% 独立物理减伤与 +180 护甲', { physDrPct: 0.07, flatArmor: 180 },
     '3件：+24% 物理与火焰增伤、+8% 物理穿透与 +1 主专精技能', { globalIncByElement: [0.24, 0.24, 0, 0, 0, 0] as const, sourcePenetration: [8, 0, 0, 0, 0, 0] as const, allPrimarySkills: 1 },

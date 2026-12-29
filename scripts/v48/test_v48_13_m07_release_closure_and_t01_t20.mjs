@@ -101,6 +101,13 @@ function verify732SpritesAndT01ToT20Traceability() {
   }
 
   const registered = new Set([...resolveCoreSuites(), ...STATISTICAL_SUITES, ...BROWSER_SUITES.map(b => b.script)]);
+  const core = resolveCoreSuites();
+  assert.ok(core.includes('scripts/v48/test_v48_r11_kernel_endurance.mjs'));
+  for (const name of ['r11_browser_perf_and_sprites', 'r12_browser_mobile_and_pages_ux', 'r14_browser_save_security_and_chunks', 'inventory_browser_scroll', 'slow_browser_sprites']) {
+    const file = `scripts/v48/verify_v48_${name}.mjs`;
+    assert.equal(BROWSER_SUITES.filter(b => b.script === file).length, 1, file);
+    assert.ok(!core.includes(file), file);
+  }
   const expectedIds = Array.from({ length: 20 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`);
   assert.deepEqual(Object.keys(T01_TO_T20_TRACEABILITY_V48), expectedIds);
   for (const tid of expectedIds) {

@@ -819,7 +819,8 @@ export function renderCombatLogs() {
   const logs = Game.combat.logs;
   if (box.childElementCount === logs.length && (!logs.length || box.firstElementChild === logRows.get(logs[0]))) return;
   const prevScrollTop = box.scrollTop;
-  const prevScrollHeight = box.scrollHeight;
+  const anchor = prevScrollTop > 8 ? box.firstElementChild as HTMLElement | null : null;
+  const oldTop = anchor?.offsetTop ?? 0;
   for (const [i, entry] of logs.entries()) {
     let row = logRows.get(entry);
     if (!row) {
@@ -835,8 +836,8 @@ export function renderCombatLogs() {
     if (box.children[i] !== row) box.insertBefore(row, box.children[i] ?? null);
   }
   while (box.childElementCount > logs.length) box.lastElementChild!.remove();
-  if (prevScrollTop > 8) {
-    box.scrollTop = prevScrollTop + Math.max(0, box.scrollHeight - prevScrollHeight);
+  if (anchor && anchor.parentElement === box) {
+    box.scrollTop = prevScrollTop + anchor.offsetTop - oldTop;
   }
 }
 

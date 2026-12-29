@@ -91,7 +91,7 @@ const sfSrv = await startSingleFileServer(process.cwd(), await getFreePort());
 try {
   const webXss = await runBrowserXssAndStorageSafety(webSrv.url, 'web');
   const sfXss = await runBrowserXssAndStorageSafety(sfSrv.url, 'singlefile');
-  console.log('PASS: test_v48_r14_save_security_and_chunks', JSON.stringify({ maxChunkKb: chunks[0]?.kb, chunkCount: chunks.length, webXss: webXss.injected, sfXss: sfXss.injected }));
+  console.log('PASS: R14 browser save security and chunks', JSON.stringify({ maxChunkKb: chunks[0]?.kb, chunkCount: chunks.length, webXss: webXss.injected, sfXss: sfXss.injected }));
 } finally {
   await webSrv.close();
   await sfSrv.close();

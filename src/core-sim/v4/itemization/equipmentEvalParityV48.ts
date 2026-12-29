@@ -328,8 +328,9 @@ export function measureLoadoutEffectiveLifeV48(
   const maxLife = Math.round(snap.maxLife * (1 + passives.resonanceMaxLifePct));
   const armor = Math.round(snap.liveArmor * (1 + passives.resonanceArmorPct));
   const dodge = Math.min(0.6, snap.dodgeChance + passives.resonanceDodgeBonus);
-  const parry = Math.min(0.5, snap.weaponParryChance);
-  const block = Math.min(0.75, (snap.offHandCarrier?.blockChance ?? 0) + passives.resonanceBlockBonus);
+  const parry = Math.min(0.5, snap.weaponParryChance + passives.resonanceParryBonus);
+  const block = snap.offHandCarrier?.actionBaseKind === 'B'
+    ? Math.min(0.75, snap.offHandCarrier.blockChance + passives.resonanceBlockBonus) : 0;
   const fadePhysBonus = session.build.primaryMasteryId === '6C' ? Math.min(0.16, (dodge + parry) * 0.18) * 0.75 : 0;
   const physDr = Math.min(0.50, snap.physDrPct + passives.pressureMitigationBonus + fadePhysBonus);
   const r4 = passives.transmutedFourElemRes;

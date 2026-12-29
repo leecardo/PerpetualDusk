@@ -24,6 +24,7 @@ import { V46_UNIQUES_15 } from './endgameCatalogV46.js';
 import { ALL_24_RUNES_V41 } from './runesV41.js';
 import { ALL_36_RUNEWORDS_V41, resolveRunewordActionBaseKindsV46 } from './runewordsV41.js';
 import { ALL_18_THREE_PIECE_SETS_V41, type ThreePieceSetDefinitionV41 } from './sets18ThreePieceV41.js';
+import { deriveCatalogMinAreaLevelV41 } from './setDefinitionV41.js';
 import { V41_UNIQUES_C1_TO_C4_36, type EndgameUniqueDefinitionV41 } from './uniquesC1ToC4V41.js';
 import { V41_UNIQUES_C5_TO_C8_36 } from './uniquesC5ToC8V41.js';
 import { V41_UNIQUES_WEAPON_LADDER_16 } from './uniquesWeaponLadder16V41.js';
@@ -48,29 +49,6 @@ export interface UnifiedEndgameCatalogEntryV41 {
   readonly mechanismPayload: EquipmentStatPayloadV41;
 }
 
-function deriveCatalogMinAreaLevelV41(
-  minDifficulty: DifficultyTierV4,
-  acquisitionSource: string,
-  baseId: string,
-): number {
-  const baseReq = FORMAL_CATALOG_V41.getBaseById(baseId)?.reqLevel ?? 1;
-  const actMatch = /第\s*([1-5])(?:\s*[-–至]\s*[1-5])?\s*章/.exec(acquisitionSource);
-  const act = actMatch ? Number(actMatch[1]) : 0;
-  let floor = 12;
-  if (minDifficulty === 'normal') {
-    const byAct = [12, 9, 15, 21, 26, 32];
-    floor = byAct[act] ?? 12;
-  } else if (minDifficulty === 'nightmare') {
-    const byAct = [38, 35, 39, 43, 47, 52];
-    floor = byAct[act] ?? 38;
-  } else if (minDifficulty === 'hell') {
-    const byAct = [64, 60, 65, 70, 75, 80];
-    floor = byAct[act] ?? 64;
-  } else {
-    floor = 82;
-  }
-  return Math.max(baseReq, floor);
-}
 
 export const ALL_88_UNIQUES_V41: readonly EndgameUniqueDefinitionV41[] = Object.freeze([
   ...V41_UNIQUES_C1_TO_C4_36,
@@ -93,9 +71,9 @@ export const ALL_54_SET_PIECES_V41: readonly UnifiedEndgameCatalogEntryV41[] = O
         setId: s.setId,
         setPieceId: p.setPieceId,
         baseId: p.baseId,
-        minDifficulty: s.minDifficulty,
-        minAreaLevel: deriveCatalogMinAreaLevelV41(s.minDifficulty, s.acquisitionSource, p.baseId),
-        acquisitionSource: s.acquisitionSource,
+        minDifficulty: p.minDifficulty,
+        minAreaLevel: p.minAreaLevel,
+        acquisitionSource: p.acquisitionSource,
         initialSockets: p.initialSockets,
         fixedAffixIds: p.fixedAffixIds,
         mechanismLabel: `${s.setLabel}部件 · ${s.twoPieceBonusLabel}`,

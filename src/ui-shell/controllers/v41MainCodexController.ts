@@ -182,7 +182,7 @@ function renderClassSetsChapterHtml(v41: V41LiveSession): string {
     const piecesHtml = s.pieces
       .map((p) => {
         const hit = found.has(p.catalogId);
-        return `<span class="px-2 py-0.5 rounded text-[11px] border inline-flex items-center gap-1 ${hit ? 'bg-emerald-950/70 border-emerald-500/70 text-emerald-200 font-semibold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${renderV41InlineMiniIconHtml(getV41EquipmentIconUri(p.baseId, 'set'), 'w-4 h-4')}${hit ? '★ ' : '◇ '}${escHtmlV41(p.label)}</span>`;
+        return `<span class="px-2 py-0.5 rounded text-[11px] border inline-flex items-center gap-1 ${hit ? 'bg-emerald-950/70 border-emerald-500/70 text-emerald-200 font-semibold' : 'bg-stone-900 border-stone-700 text-stone-400'}">${renderV41InlineMiniIconHtml(getV41EquipmentIconUri(p.baseId, 'set'), 'w-4 h-4')}${hit ? '★ ' : '◇ '}${escHtmlV41(p.label)} · ${escHtmlV41(p.acquisitionSource)}</span>`;
       })
       .join('');
     return `<div class="p-3 rounded-lg bg-[#15110d] border border-[#3a2f22] space-y-1.5 text-xs">

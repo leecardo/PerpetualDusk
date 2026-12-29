@@ -19,6 +19,10 @@ export function compute4AParryChanceV44(effectiveLevelT: number): number {
   return Math.min(0.48, Math.round((0.25 + 0.015 * lv) * 10000) / 10000);
 }
 
+export function parryWithGear4AV48(gear: number, effectiveLevelT: number): number {
+  return Math.min(0.50, Math.max(gear, compute4AParryChanceV44(effectiveLevelT)) + gear * 0.5);
+}
+
 export function compute4AParryOverflowCounterBonusV44(effectiveLevelT: number): number {
   const lv = clampEffLv(effectiveLevelT);
   if (lv <= 16) return 0;

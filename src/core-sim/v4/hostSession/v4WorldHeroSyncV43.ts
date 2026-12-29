@@ -18,7 +18,7 @@ import {
   type V41SessionState,
 } from '../itemization/index.js';
 import { formatEquipmentDisplayNameV41 } from './v41SingleSourceBridgeV4.js';
-import { syncEquipmentEffectsV41 } from '../itemization/loadoutConservationV41.js';
+import { syncEquipmentEffectsV41, syncLoadoutAvoidanceV48 } from '../itemization/loadoutConservationV41.js';
 import { computeSkill1AManaShieldTargetV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
 import { inheritanceContinuousFactorV4, refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
 import {
@@ -89,17 +89,7 @@ function syncNonDestructiveAvoidanceV43(world: SimBattleWorldV4, snap: CompiledL
   const h = world.hero;
   const pools = evaluateSkillPoolsV4(world.build, snap.softSkills);
   h.dodgeChance = snap.dodgeChance;
-  const hadSkillParry = world.build.primaryMasteryId === '4A' && h.weaponParryChance > (h.gearParryChance ?? 0) + 1e-6;
-  h.gearParryChance = snap.weaponParryChance;
-  h.weaponParryChance = hadSkillParry
-    ? Math.min(0.50, Math.max(snap.weaponParryChance, 0.25 + pools.effectiveSlotLevels.T * 0.015) + snap.weaponParryChance * 0.5)
-    : snap.weaponParryChance;
-  const hasShield = snap.offHandCarrier?.actionBaseKind === 'B';
-  const block = hasShield ? snap.offHandCarrier!.blockChance : 0;
-  h.gearBlockChance = block;
-  h.shieldBlockChance = hasShield && h.activeAuraId === '5b_aura_bastion_thorns'
-    ? Math.min(0.75, Math.max(block, 0.35) + 0.08 + pools.effectiveSlotLevels.U * 0.01)
-    : block;
+  syncLoadoutAvoidanceV48(world, snap, pools.effectiveSlotLevels);
   const hadSkillMs = world.build.primaryMasteryId === '1A' && (h.skillManaFloor ?? 0) >= 8;
   const hasInhMs =
     world.build.secondary.kind !== 'none' &&

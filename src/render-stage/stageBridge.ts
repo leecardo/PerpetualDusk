@@ -1702,6 +1702,7 @@ export const RealStageBridge: any = {
 
   applyThemeToDom(tierKey, showFeedback = false) {
     const valid = ['text_gothic', 'fc_8bit', 'hd2d_diorama'];
+    const previousTier = this.tier;
     this.tier = valid.includes(tierKey) ? tierKey : 'hd2d_diorama';
     if (document.documentElement) {
       document.documentElement.setAttribute('data-ui-theme', this.tier);
@@ -1766,6 +1767,8 @@ export const RealStageBridge: any = {
       this.resetStageFeedbackOnBoundaryV47('stage_exit');
     } else if (!this.assetsPreloaded) {
       void this.preloadNanoBananaAssets().then(() => { this.paintBattleCanvasNow(0); });
+    } else if (this.tier !== previousTier && this._failedAssetTasks.size) {
+      void this.retryFailedSpritesOnce();
     }
     this.resizeCanvas();
     if (!isPureText && !this.rafId && !this.pausedByTabLease) {

@@ -19,7 +19,7 @@ import { V41_UNIQUES_WEAPON_LADDER_16 } from '../v4/itemization/uniquesWeaponLad
 const ALL_72_UNIQUES_V41 = [...V41_UNIQUES_C1_TO_C4_36, ...V41_UNIQUES_C5_TO_C8_36, ...V41_UNIQUES_WEAPON_LADDER_16, ...V46_UNIQUES_15];
 const ALL_54_SET_PIECES_V41 = ALL_18_THREE_PIECE_SETS_V41.flatMap((s) => s.pieces.map((p) => ({
   catalogId: p.catalogId, label: p.label, setId: s.setId, setPieceId: p.setPieceId, baseId: p.baseId,
-  minDifficulty: s.minDifficulty, minAreaLevel: FORMAL_CATALOG_V41.getBaseById(p.baseId)?.reqLevel ?? 38,
+  minDifficulty: p.minDifficulty, minAreaLevel: p.minAreaLevel,
   initialSockets: p.initialSockets, mechanismLabel: `${s.setLabel}部件 · ${s.twoPieceBonusLabel}`,
 })));
 

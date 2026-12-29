@@ -82,9 +82,10 @@ function buildOffenseAndDefenseTreeGroupsV44(
 
   const armor = Math.round((snap?.liveArmor ?? 360) * (1 + passives.resonanceArmorPct));
   const physDr = Math.min(50, Math.round(((snap?.physDrPct ?? 0) + passives.pressureMitigationBonus) * 100));
-  const blockPct = Math.min(75, Math.round(((snap?.offHandCarrier?.actionBaseKind === 'B' ? snap.offHandCarrier.blockChance : 0) + passives.resonanceBlockBonus) * 100));
+  const blockPct = snap?.offHandCarrier?.actionBaseKind === 'B'
+    ? Math.min(75, Math.round((snap.offHandCarrier.blockChance + passives.resonanceBlockBonus) * 100)) : 0;
   const dodgePct = Math.min(60, Math.round(((snap?.dodgeChance ?? 0) + passives.resonanceDodgeBonus) * 100));
-  const parryPct = Math.min(48, Math.round((snap?.weaponParryChance ?? 0) * 100));
+  const parryPct = Math.min(50, Math.round(((snap?.weaponParryChance ?? 0) + passives.resonanceParryBonus) * 100));
   const msPct = Math.min(75, Math.round(((snap?.manaShieldRatio ?? 0) + passives.resonanceManaShieldBonus) * 100));
   const g2: StatSourceTreeGroupV44 = {
     groupId: 'five_layer_defense',
@@ -92,7 +93,7 @@ function buildOffenseAndDefenseTreeGroupsV44(
     headlineZh: `护甲 ${armor} · 物免 ${physDr}% · 格挡/闪避/招架 ${blockPct}/${dodgePct}/${parryPct}%`,
     rows: [
       { labelZh: '护甲与物理减免', valueZh: `护甲 ${armor} · 物理减伤 ${physDr}%（上限50%）`, sourceZh: `装备护甲 ${snap?.liveArmor ?? 360} + 共鸣护甲 +${Math.round(passives.resonanceArmorPct * 100)}% + 转化/共鸣物免 +${Math.round(passives.pressureMitigationBonus * 100)}%` },
-      { labelZh: '格挡 / 闪避 / 武器招架', valueZh: `格挡 ${blockPct}% / 闪避 ${dodgePct}% / 招架 ${parryPct}%`, sourceZh: '硬上限分别为 75% / 60% / 48%（独立逐层判定）' },
+      { labelZh: '格挡 / 闪避 / 武器招架', valueZh: `格挡 ${blockPct}% / 闪避 ${dodgePct}% / 招架 ${parryPct}%`, sourceZh: '硬上限分别为 75% / 60% / 50%（独立逐层判定）' },
       { labelZh: '四系与秘法抗性', valueZh: snap ? [1, 2, 3, 4, 5].map((i) => `${ELEM_ZH_V44[V4_ELEMENTS[i]]}${Math.round(snap.effectiveResistances[i])}%`).join(' · ') : '默认 0%', sourceZh: `未截断储备：${snap ? [1, 2, 3, 4].map((i) => `${Math.round(snap.uncappedResistances[i])}%`).join('/') : '0%'}` },
       { labelZh: '法力护盾与开战护盾', valueZh: `法盾分摊 ${msPct}%（上限75%）· 开战固盾 +${passives.resonanceShieldBonus}`, sourceZh: '主系 [8] 魔力护盾 + 装备词缀 + 副系共鸣/传承护盾' },
     ],

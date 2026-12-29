@@ -3,7 +3,6 @@ import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadCoreSimBundleV43 } from '../v43/_auditHelpersV43.mjs';
 import { getFreePort, launchChromiumCdp, removeBrowserProfile, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
 
 async function startSingleFileServer(cwd, port) {
@@ -11,50 +10,6 @@ async function startSingleFileServer(cwd, port) {
   const srv = createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); });
   await new Promise((r) => srv.listen(port, '127.0.0.1', r));
   return { url: `http://127.0.0.1:${port}/`, close: () => new Promise((r) => srv.close(r)) };
-}
-
-function runLongIdleKernelEndurance() {
-  const { api: m, cleanup } = loadCoreSimBundleV43();
-  try {
-    const pm = m.V4_PRIMARY_MASTERIES.find((x) => x.masteryId === '6A');
-    const build = {
-      level: 85, normalMilestonesCleared: 5, primaryClassId: pm.classId, primaryMasteryId: '6A',
-      primaryPoints: { P: 20, Q: 20, T: 15, U: 15 }, branchChoice: 'R',
-      secondary: { kind: 'none', transmutationChannels: [] }, secondaryPoints: { r: 0, t: 0, inh: 0, k: 0 },
-      allocatedAttributes: { str: 120, dex: 180, vit: 180, ene: 120 }, activeSlotReplacements: [],
-    };
-    const mkWorld = (seed) => m.createInitialBattleWorldV4({
-      build, rng: m.createRngStreamsV4(seed),
-      enemies: Array.from({ length: 4 }, (_, i) => ({
-        id: `e_${i}`, name: `Mob${i}`, level: 85, x: 4 + i * 1.4, y: 0,
-        life: 6000, maxLife: 6000, resistances: [20, 20, 20, 20, 20, 20],
-        isElite: i === 0, isBoss: false, ailments: [], deathSettled: false,
-      })),
-    });
-    const w = mkWorld(481101);
-    let maxLedger = 0, maxContention = 0, maxProj = 0, maxBatches = 0, maxPersist = 0;
-    const t0 = performance.now();
-    for (let wave = 0; wave < 360; wave++) {
-      for (const e of w.enemies) { e.life = e.maxLife; e.ailments = []; }
-      w.hero.life = w.hero.maxLife;
-      w.hero.mana = w.hero.maxMana;
-      for (let f = 0; f < 200; f++) m.stepFrameV4(w, { emitStageProjection: false });
-      maxLedger = Math.max(maxLedger, w.resourceLedger.length);
-      maxContention = Math.max(maxContention, w.contentionHistory.length);
-      maxProj = Math.max(maxProj, w.projectiles.length);
-      maxBatches = Math.max(maxBatches, Object.keys(w.projectileBatches).length);
-      maxPersist = Math.max(maxPersist, w.persistentObjects.length);
-    }
-    const ms = Math.round(performance.now() - t0);
-    assert.ok(maxLedger <= 64 && maxContention <= 128 && maxBatches <= 64 && maxPersist <= 32);
-    const d1 = mkWorld(481102), d2 = mkWorld(481102);
-    for (let f = 0; f < 300; f++) {
-      m.stepFrameV4(d1, { emitStageProjection: false });
-      m.stepFrameV4(d2, { emitStageProjection: false });
-    }
-    assert.equal(m.hashBattleWorldStateV4(d1), m.hashBattleWorldStateV4(d2));
-    return { waves: 360, frames: 72000, ms, maxLedger, maxContention, maxProj, maxBatches, maxPersist };
-  } finally { cleanup(); }
 }
 
 async function measureWebPerfAndThemeCycle(tab) {
@@ -81,7 +36,14 @@ async function measureWebPerfAndThemeCycle(tab) {
       renderAll({ passiveBackgroundTick: true });
       samples.push(performance.now() - t0);
     }
-    const mapStableOnInv = !mapEl || mapEl.firstElementChild === mapBefore;
+    const satchel = document.getElementById('dualSatchelPreview');
+    const mutations = new MutationObserver(() => {});
+    mutations.observe(satchel, { childList: true, subtree: true });
+    dagKeystoneBadge.textContent = currentZoneMod.textContent = 'stale';
+    renderAll();
+    const mapStableOnInv = !!mapEl && mapEl.firstElementChild === mapBefore && !mutations.takeRecords().length
+      && dagKeystoneBadge.textContent !== 'stale' && currentZoneMod.textContent !== 'stale';
+    mutations.disconnect();
     const domBefore = document.getElementsByTagName('*').length;
     for (let i = 0; i < 5; i++) {
       StageBridge.applyThemeToDom('hd2d_diorama', false);
@@ -147,9 +109,14 @@ async function verifySpriteFaultRecovery(tab) {
       window.dispatchEvent(new Event('online'));
       await new Promise((r) => setTimeout(r, 250));
       const offlineRecovered = Boolean(s.imgCache.hd2d_units[kOffline]) && !s.v48Stage.failedSpriteKeys.has('hd2d_units:' + kOffline);
+      const attempts = counts.missing;
+      s.applyThemeToDom('text_gothic', false);
+      s.applyThemeToDom('fc_8bit', false);
+      await new Promise(r => setTimeout(r, 100));
+      if (counts.missing !== attempts + 1) throw new Error('theme switch did not retry failed sprite');
       return {
         transientRecovered, transientAttempts: counts.ok, missingFailed,
-        missingAttemptsBeforeOnline, missingAttemptsAfterOnline: counts.missing, offlineFailedBefore, offlineRecovered,
+        missingAttemptsBeforeOnline, missingAttemptsAfterOnline: attempts, offlineFailedBefore, offlineRecovered,
       };
     } finally { window.Image = Native; }
   })()`);
@@ -206,13 +173,12 @@ async function runSingleFileBootCheck(url) {
   }
 }
 
-const endurance = runLongIdleKernelEndurance();
 const webSrv = await startVitePreviewServer(process.cwd(), await getFreePort());
 const sfSrv = await startSingleFileServer(process.cwd(), await getFreePort());
 try {
   const web = await runWebPerfAndSpriteRecovery(webSrv.url);
   const singlefile = await runSingleFileBootCheck(sfSrv.url);
-  console.log('PASS: test_v48_r11_perf_endurance_and_sprites', JSON.stringify({ endurance, web, singlefile }));
+  console.log('PASS: R11 browser performance and sprites', JSON.stringify({ web, singlefile }));
 } finally {
   await webSrv.close();
   await sfSrv.close();
