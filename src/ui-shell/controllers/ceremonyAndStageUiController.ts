@@ -535,8 +535,13 @@ export function attachStageAndChronicleUiExtensions(): void {
       stashRealmTag.className = sl.realm === 'hardcore' ? 'text-[10px] text-red-300 font-bold' : (isPure ? 'text-[10px] text-[#e3c678] font-bold' : 'text-[10px] text-emerald-300');
     }
 
-    // 非征战页跳过隐藏的远征地图、古路点矩阵与随身包摘要 DOM 重建，避免后台刷波触发无谓布局与内存分配
-    if (typeof Game !== 'undefined' && Game.activeTab && Game.activeTab !== 'battle') return;
+    const kBadge = document.getElementById('dagKeystoneBadge');
+    if (kBadge) {
+      kBadge.textContent = isSlotClassExpertiseMode(sl)
+        ? `${ks.name}`
+        : `【${getSlotEffectiveTitle(sl)}】· ${ks.name}`;
+      kBadge.title = ks.desc;
+    }
 
     // 远征顶部指标条
     const rBadge = document.getElementById('dagRealmBadge');
@@ -582,14 +587,6 @@ export function attachStageAndChronicleUiExtensions(): void {
         ? 'px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition'
         : 'px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-stone-950 border border-stone-700 text-stone-400 opacity-85 transition';
     }
-    const kBadge = document.getElementById('dagKeystoneBadge');
-    if (kBadge) {
-      kBadge.textContent = isSlotClassExpertiseMode(sl)
-        ? `${ks.name}`
-        : `【${getSlotEffectiveTitle(sl)}】· ${ks.name}`;
-      kBadge.title = ks.desc;
-    }
-
     const v41Cer = getActiveV41LiveSession();
     const lbCapNow = ChronicleRuntime.LOCKBOX_CAPACITY || 4;
     const maxBagNow = v41Cer ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : BAG_CAPACITY_V41);

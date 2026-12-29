@@ -83,7 +83,7 @@ export function registerLiveSlots(test, fresh, combatFixture) {
         Object.assign(object, { kind: shiftHammer ? 'hammer' : relocate ? 'field_hit' : 'sentry',
           maxCountGroup: shiftHammer ? '5a_hammers' : relocate ? '8a_cataclysm_fields' : '6a_sentry', pos: { x: 99, y: 0 }, nextTickFrame: 60 });
       } else w.persistentObjects.length = 0;
-      if ((pm.masteryId === '6B' || pm.masteryId === '5C') && slot === 'Q') w.hero.secondaryResource = 2;
+      if (slot === 'Q' && ['4A', '4C', '6B', '5C'].includes(pm.masteryId)) w.hero.secondaryResource = pm.masteryId === '4A' ? 4 : 2;
       if (pm.masteryId === '4B' && slot === 'Q') {
         w.hero.life = w.hero.maxLife; c.hero.hp = c.hero.maxHp;
         w.enemies[0].ailments.push({ instanceId: 'bleed_slot_seed', element: 'phys', unamplifiedBasePerSec: 120, remainingFrames: 80, dotMultiplier: 1.25 });

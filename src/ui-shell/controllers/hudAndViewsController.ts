@@ -1593,7 +1593,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
   if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync();
   renderHud();
   if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
-  renderRoguelikeMap();
+  if (!passive || tabChanged || activeTab === 'battle') renderRoguelikeMap();
   renderBattleDynamic();
   if (!passive || tabChanged || activeTab === 'battle') renderCombatLogs();
 

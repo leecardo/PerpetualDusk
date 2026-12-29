@@ -189,7 +189,8 @@ test('C03 static priority respects overload threshold', () => {
   for (const threshold of [2, 3]) {
     const { mod, c, w, chronicle, tick } = combatFixture(70);
     mod.Game.gambits = [{kind:'static_field', threshold}, {kind:'chain_light', threshold:2}];
-    c.hero.mana = 40; chronicle.activeSentries = 8; chronicle.trapOverloadCharges = 2;
+    c.hero.mana = 40; c.qiCycleTicks = 100; c.shadowFadeTicks = 100; chronicle.activeSentries = 8; chronicle.trapOverloadCharges = 2;
+    for (let s = 0; s < 6; s++) w.persistentObjects.push({ uid: `c03_s${s}`, kind: 'sentry', maxCountGroup: '6a_sentry', ownerId: 'hero', pos: { x: 4, y: 0 }, radius: 4, element: 'light', basePulseScalar: 40, pulseIntervalFrames: 25, nextTickFrame: 25, remainingCharges: 6, boostedPulsesRemaining: 2, terminationReason: null, endFrame: 500, createdFrame: 0 });
     chronicle.getActiveSlot().gambitPreset = 'speed';
     tick(); assert.equal(w.activeAction.slot, threshold === 2 ? 'P' : 'Q');
   }
@@ -245,6 +246,7 @@ test('C01 posture scales committed direct, multi and projectile routes once', ()
     const route = preset => {
       const { c, w, chronicle, tick } = combatFixture(70, id, cls, primary);
       chronicle.getActiveSlot().gambitPreset = preset;
+      if (id === '4A' && key === 'chain_light') w.hero.secondaryResource = 4;
       c.hero.mana = 50; c.queuedManualSkill = key; tick();
       return w.activeAction.routeMultiplier;
     };
@@ -363,6 +365,7 @@ for (const miss of [false, true]) test(`C01 7A P waits for collision, miss=${mis
 test('C01 4A Q resolves each segment three frames apart', () => {
   const { c, w, tick } = combatFixture(70, '4A', 'c4_bloodsworn', 'zealot_penitent');
   w.persistentObjects.length = 0;
+  w.hero.secondaryResource = 4;
   c.hero.mana = 16; c.queuedManualSkill = 'chain_light'; tick();
   const act = w.activeAction;
   assert.equal(act.totalSegments, 2);

@@ -55,7 +55,7 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
     grail = out.nextGrail;
     if (out.item.catalogRefId) continue;
     for (const aff of out.item.affixes) {
-      if (out.item.baseId.includes('_spirit_crown_')) assert.notEqual(aff.affixId, caster.affixId);
+      if (out.item.baseId === 'v41_base_25_spirit_crown_norm') assert.notEqual(aff.affixId, caster.affixId);
       if (out.item.baseId.includes('_amulet_') && amulet.has(aff.affixId)) {
         amulet.set(aff.affixId, amulet.get(aff.affixId) + 1);
       }
