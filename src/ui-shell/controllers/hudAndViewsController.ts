@@ -1,3 +1,4 @@
+import { patchInteractiveHtmlV43 } from './battleInteractiveDomGuardV43';
 import { renderMobilityTimingsV48, syncManeuverButtonV48 } from './mobilityUiV48';
 import { renderLiveEnemyDotStatusHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncV48TriggerContributionPanelsDom } from './v48TriggerInspectAndContribUi';
@@ -172,7 +173,7 @@ export function renderHud() {
         : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${mainActF}帧 (FCR ${st.faster_cast_rate || 0}%)</span>`));
   const bpEl = document.getElementById('hudBreakpoints');
   if (bpEl) {
-    bpEl.innerHTML = `
+    patchInteractiveHtmlV43(bpEl, `
       ${primaryBpPill}
       <span class="flex flex-wrap gap-x-3 gap-y-1 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200">
         ${renderMobilityTimingsV48(st)}
@@ -183,12 +184,12 @@ export function renderHud() {
       <span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-yellow-200">
         MF ${st.magic_find}% (暗金有效+${effMf}%)
       </span>
-    `;
+    `);
   }
 
   const m = Game.drawer.materials;
   const stripEl = document.getElementById('hudCurrencyStrip');
-  if (stripEl) {
+  if (stripEl && !v41Hud) {
     stripEl.innerHTML = `
       <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-yellow-300">金币 ${(m.gold || 0).toLocaleString()}</span>
       <span class="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-sky-300">粉尘 ${m.arcane_dust || 0}</span>
@@ -1513,6 +1514,17 @@ export function renderGrailView(forceRedraw = false) {
 }
 
 let _lastSyncedActiveTabV43 = '';
+let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingScrollRender = false;
+
+function onViewScroll(ev: Event) {
+  if ((ev.target as HTMLElement)?.id === 'combatLogList') return;
+  clearTimeout(scrollIdleTimer);
+  scrollIdleTimer = setTimeout(() => {
+    scrollIdleTimer = undefined;
+    if (pendingScrollRender) renderAll({ passiveBackgroundTick: true });
+  }, 160);
+}
 
 export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }) {
   ensureGlobalFocusGuardFlushBoundV43(() => {
@@ -1522,6 +1534,12 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
   const activeTab = String(Game.activeTab || 'battle');
   const tabChanged = activeTab !== _lastSyncedActiveTabV43;
 
+  if (!_lastSyncedActiveTabV43) document.addEventListener('scroll', onViewScroll, { passive: true, capture: true });
+  if (passive && !tabChanged && scrollIdleTimer !== undefined) {
+    pendingScrollRender = true;
+    return;
+  }
+  pendingScrollRender = false;
   if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync();
   renderHud();
   if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();

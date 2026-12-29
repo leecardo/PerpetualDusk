@@ -91,10 +91,10 @@ export function bindInteractivePressGuardV43(rawEl: HTMLElement | null): void {
 
   el.addEventListener('pointerdown', onPressStart, true);
   el.addEventListener('mousedown', onPressStart, true);
-  el.addEventListener('touchstart', onPressStart, true);
+  el.addEventListener('touchstart', onPressStart, { capture: true, passive: true });
   el.addEventListener('pointerup', onPressRelease, true);
   el.addEventListener('mouseup', onPressRelease, true);
-  el.addEventListener('touchend', onPressRelease, true);
+  el.addEventListener('touchend', onPressRelease, { capture: true, passive: true });
   el.addEventListener('pointercancel', () => flushDeferredHtmlIfReadyV43(el), true);
   el.addEventListener('mouseleave', () => flushDeferredHtmlIfReadyV43(el), true);
 }

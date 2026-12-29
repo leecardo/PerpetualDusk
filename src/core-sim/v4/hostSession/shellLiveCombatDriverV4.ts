@@ -64,7 +64,7 @@ import { recordWindowAllyDamageV48 } from '../runtime/triggerContributionWindowV
 import { exportTriggerTelemetryV4 } from '../runtime/triggerEngine.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { reviveMercenaryV4, stepMercRevivalV4 } from './shellMercRescueV4.js';
-import { stepCommittedActionV4 } from './shellCommittedActionV4.js';
+import { groupHeroHitsV4, stepCommittedActionV4 } from './shellCommittedActionV4.js';
 import { hasLiveRealmV42, prepareLiveRealmTickV42, commitLiveRealmTickV42, restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
 import { offlineRuntimeBlockedV42 } from './offlineLiveRuntimeV42.js';
 import { recordOnlineSimulatedFrameHostV44, recordOnlineWaveClearHostV44 } from './liveSessionTelemetryHostV44.js';
@@ -318,27 +318,25 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
 
   let mercDmgSum = 0;
   let mercHitTargetId = '';
-  const primary = c.enemies.find((e: any) => e.id === targetId);
-  if (decision && primary) {
-    const { skKey } = decision;
-    const effTargetCap = Math.max(1, decision.targetCount + (skKey === 'chain_light' ? (brFeel?.extraTargets ?? 0) : 0));
-    const hitTargets = [primary, ...alive.filter(e => e !== primary)].slice(0, effTargetCap);
-    const hits = cast.stepped.effects?.hits.filter(h => h.source === 'action' && h.rootId === cast.rootId) ?? [];
-    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0);
-    const isMeleeCast = MELEE_ACTION_BASES_V42.has(String(cast.world.activeAction?.baseKind ?? ''));
-
-    const hitIds = damage > 0 ? new Set<string>(hits.filter(h => h.damage > 0).map(h => String(h.targetId))) : null;
-    if (hitIds && isMeleeCast) {
-      for (const tgt of hitTargets) {
-        if (tgt.electricThorns && hitIds.has(String(tgt.id))) applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0);
+  const groups = cast.stepped.effects?.hits.length ? groupHeroHitsV4(c.enemies, cast.stepped.effects.hits) : null;
+  groups?.forEach(({ targets, ids, baseKind }) => {
+    const isMeleeCast = MELEE_ACTION_BASES_V42.has(baseKind ?? '');
+    if (isMeleeCast) {
+      for (const tgt of targets) {
+        if (tgt.electricThorns) applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0);
       }
     }
-    if (hitIds) {
-      applyHeroHitLightningEnchantedBoltsV46({
-        c, sl, heroSt, hitTargets, hitTargetIdsWithDamage: hitIds,
-        isMeleeCast, brDr: brFeel?.drBonusPct ?? 0, w: cast.world,
-      });
-    }
+    applyHeroHitLightningEnchantedBoltsV46({
+      c, sl, heroSt, hitTargets: targets, hitTargetIdsWithDamage: ids,
+      isMeleeCast, brDr: brFeel?.drBonusPct ?? 0, w: cast.world,
+    });
+  });
+  const primary = decision && c.enemies.find((e: any) => e.id === targetId);
+  if (decision && primary) {
+    const { skKey } = decision;
+    const group = cast.rootId && groups?.get(cast.rootId);
+    const damage = group ? group.damage : 0;
+    const hitTargets = group ? group.targets : [primary, ...alive.filter(e => e !== primary)].slice(0, Math.max(1, decision.targetCount));
     const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, damage);
     const v4Cue =
       sl?.primaryMastery === 'holy_crusader' && doctrine === 'B' ? 'shield_bash_B'
@@ -350,7 +348,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
       : null;
     if (v4Cue && typeof (SoundFx as any).playV4ActionCue === 'function') (SoundFx as any).playV4ActionCue(v4Cue);
     if (damage > 0 && !loggedByClassLoop && c.tick % (c.hero.totalF * 3) < c.hero.totalF) {
-      pushLog(`⚡ 【${c.hero.skillName}】命中 ${primary.name}，造成 ${Math.round(damage)} 点伤害！`, 'text-stone-300');
+      pushLog(`⚡ 【${c.hero.skillName}】命中 ${hitTargets.length === 1 ? hitTargets[0].name : `${hitTargets.length} 个敌人`}，共造成 ${Math.round(damage)} 点伤害！`, 'text-stone-300');
     }
   }
 

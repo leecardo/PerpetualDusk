@@ -350,7 +350,7 @@ export function applySkillHitResourceTransitionV4(
         c.heavySlamStage = 0;
       }
       if (wasMaxSlam) {
-        pushLog(`🪓 【蓄势重击·破军余震】满阶巨武震地命中 ${hitTargets[0]?.name || '敌群'}，造成 ${Math.round(tickDmgSum)} 点破甲重创！`, 'text-amber-300 font-semibold');
+        pushLog(`🪓 【蓄势重击·破军余震】满阶巨武震地命中 ${hitTargets.length === 1 ? hitTargets[0].name : '敌群'}，共造成 ${Math.round(tickDmgSum)} 点破甲重创！`, 'text-amber-300 font-semibold');
         return true;
       }
     }

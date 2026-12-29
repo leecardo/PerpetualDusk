@@ -187,12 +187,12 @@ export const ProgressiveUiRuntime: any = {
     } catch (_e) {}
     this.syncModeBtnText();
     this.sync();
-    showToast(this.expertShowAll ? '已切换至【专家全显模式】：所有高阶祭坛子页与周目控件全部常驻显示' : '已切换至【里程碑渐进极简模式】：按角色成长进度清爽解锁控件', 'info');
+    showToast(this.expertShowAll ? '已显示全部功能入口，游戏难度不变。' : '将根据角色等级和进度显示功能入口。', 'info');
   },
 
   syncModeBtnText() {
     const btn = document.getElementById('btnToggleUiCleanMode');
-    if (btn) btn.textContent = this.expertShowAll ? '界面: 专家全显' : '界面: 渐进极简';
+    if (btn) btn.textContent = this.expertShowAll ? '界面：全部显示' : '界面：按进度显示';
   },
 
   sync() {

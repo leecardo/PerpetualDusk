@@ -142,7 +142,7 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   }
   if (Game.activeTab !== 'grail') return true;
 
-  const domainText = sess.grail.domain === 'expert' ? '专家铁血独立圣杯域' : '普通先驱共享圣杯域';
+  const domainText = sess.grail.domain === 'expert' ? '专家模式' : '普通模式';
   const crownTitle =
     displayPct === 100
       ? '永恒圣杯大圆满'
@@ -191,9 +191,9 @@ export function renderV41MainGrailSanctuary(v41Opt?: V41LiveSession | null): boo
   const bonusBox = document.getElementById('grailBonusesSummary');
   if (bonusBox) {
     bonusBox.innerHTML = `
-      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>圣杯域隔离：</strong>${escHtmlV41(domainText)}（普通域与专家域严格物理隔离）</div>
-      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>目录构成：</strong>${totalUniques} 件机制暗金 + ${totalSets} 套职业三件套（${totalSetPieces} 件）+ ${totalMis} 件章节首领特绿</div>
-      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>太古 ★T0 见证：</strong>折磨难度单件最多晋升 1 条天然 ★T0 词缀（累计 ${sum.discoveredNaturalT0Count} 件）</div>
+      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>收集进度：</strong>当前是${escHtmlV41(domainText)}。同一模式的角色共享进度，普通与专家模式分开记录。</div>
+      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>专精掉落：</strong>在当前难度和区域能掉落的装备中，更容易找到主专精尚未收集的暗金和套装。难度越高，倾向越强，不保证每次掉落。</div>
+      <div class="p-2 rounded bg-[#14100d] border border-[#3a2f22]"><strong>天然 ★T0 词缀：</strong>折磨难度下，每件装备最多出现 1 条。已收集 ${sum.discoveredNaturalT0Count} 件。</div>
     `;
   }
 

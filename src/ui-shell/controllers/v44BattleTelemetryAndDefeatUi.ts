@@ -389,8 +389,8 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
     ${v47ReasonBanner}
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-1.5">
       <div>
-        <span class="font-bold text-[#E9D8B7]">自动战术「就绪决策点」未释放统计</span>
-        <span class="ml-2 text-[11px] mono-num text-[#A4937D]">仅统计空闲且冷却已就绪决策点（累计 ${snap.totalDecisionPoints} 次 · 构筑 #${esc(snap.buildFingerprint.slice(0, 6))}）</span>
+        <span class="font-bold text-[#E9D8B7]">自动战术：技能就绪后为什么没放？</span>
+        <span class="ml-2 text-[11px] mono-num text-[#A4937D]">只统计角色空闲且技能冷却结束时的选择（就绪决策点：${snap.totalDecisionPoints} 次）</span>
       </div>
       <button id="btnV44ResetTacticsTelemetry" type="button" data-v44-reset-tactics-stat="1" class="min-h-[32px] px-2.5 py-0.5 ruin-btn text-[11px] text-[#D6AC61]">
         重置统计
@@ -565,7 +565,7 @@ export function bindV44BattleTelemetryAndDefeatEvents(): void {
     if (resetTac) {
       resetLiveTacticsTelemetryHostV44(ChronicleRuntime);
       renderGambitAndAtlasView();
-      showToast('已重置当前构筑的就绪决策点统计。', 'info');
+      showToast('已清空本套配置的自动战术统计。', 'info');
       return;
     }
 

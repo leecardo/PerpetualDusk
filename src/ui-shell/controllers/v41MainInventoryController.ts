@@ -895,7 +895,16 @@ function renderCardHeroEquipButtonsHtmlV44(
   return `<button type="button" data-v41-equip-hero="${uid}" data-v41-slot="${escHtmlV41(preferredSlot)}" class="px-2 py-0.5 ruin-btn-ember text-[11px]">穿戴(${escHtmlV41(HERO_SLOT_LABELS_ZH_V41[preferredSlot])})</button>`;
 }
 
-function renderBagOrStashGrid(v41: V41LiveSession): void {
+function inventoryCardClass(uid: string): string {
+  const colors = uiState.multiSelectedUids.has(uid)
+    ? 'border-amber-300 bg-amber-950/30'
+    : uiState.selectedItemUid === uid
+      ? 'border-amber-400 bg-[#221a12]'
+      : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
+  return `pd-inv-item-card p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${colors}`;
+}
+
+function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement): void {
   const sess = v41.getSession();
   const isStash = uiState.rightPane === 'stash';
   const sourceList = isStash ? (sess.stash ?? []) : sess.inventory;
@@ -1016,6 +1025,51 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
   const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
   uiState.page = Math.min(uiState.page, pageCount - 1);
   const pageItems = filtered.slice(uiState.page * 48, (uiState.page + 1) * 48);
+  const sourceUids = new Set(sourceList.map((item) => item.itemUid));
+  for (const uid of uiState.multiSelectedUids) {
+    if (!sourceUids.has(uid)) uiState.multiSelectedUids.delete(uid);
+  }
+  const filteredUidSet = new Set(baseFiltered.map((it) => it.itemUid));
+  let lockedSelectedCount = 0;
+  let unlockedSelectedCount = 0;
+  let hiddenSelectedCount = 0;
+  for (const it of sourceList) {
+    if (!uiState.multiSelectedUids.has(it.itemUid)) continue;
+    if (it.locked) lockedSelectedCount += 1;
+    else unlockedSelectedCount += 1;
+    if (!filteredUidSet.has(it.itemUid)) hiddenSelectedCount += 1;
+  }
+
+  renderV41ActiveConditionsBar({
+    hunt: uiState.hunt,
+    qualityFilter: uiState.qualityFilter,
+    partFilter: uiState.partFilter,
+    searchKw: uiState.searchKw,
+    matchedCount: filtered.length,
+    totalCount: sourceList.length,
+  });
+  renderV41MultiSelectBar({
+    isStash,
+    active: uiState.multiSelectActive,
+    selectedUids: uiState.multiSelectedUids,
+    visibleCount: baseFiltered.length,
+    pageCount: pageItems.length,
+    lockedSelectedCount,
+    unlockedSelectedCount,
+    hiddenSelectedCount,
+    onlySelectedFilter: uiState.onlySelectedFilter,
+  });
+
+  // Toggling one item doesn't change its evaluation. Keep the grid, scroll position and keyboard focus.
+  if (changedBox) {
+    const uid = changedBox.getAttribute('data-v41-multi-uid') || '';
+    const card = changedBox.closest('.pd-inv-item-card');
+    if (card && pageItems.some(it => it.itemUid === uid)) {
+      changedBox.checked = uiState.multiSelectedUids.has(uid);
+      card.className = inventoryCardClass(uid);
+      return;
+    }
+  }
   const l1Ctx = createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
   const upgradeEvaluate = uiState.decisionFilter === 'upgrade' ? getEquipmentEvaluatorForSessionV41(v41) : null;
   const triage = evaluatePostRunLootTriageV44(sourceList, l1Ctx);
@@ -1062,40 +1116,6 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
     next.textContent = '下一页';
     pager.replaceChildren(previous, status, next);
   }
-  const sourceUids = new Set(sourceList.map((item) => item.itemUid));
-  for (const uid of uiState.multiSelectedUids) {
-    if (!sourceUids.has(uid)) uiState.multiSelectedUids.delete(uid);
-  }
-  const filteredUidSet = new Set(baseFiltered.map((it) => it.itemUid));
-  let lockedSelectedCount = 0;
-  let unlockedSelectedCount = 0;
-  let hiddenSelectedCount = 0;
-  for (const it of sourceList) {
-    if (!uiState.multiSelectedUids.has(it.itemUid)) continue;
-    if (it.locked) lockedSelectedCount += 1;
-    else unlockedSelectedCount += 1;
-    if (!filteredUidSet.has(it.itemUid)) hiddenSelectedCount += 1;
-  }
-
-  renderV41ActiveConditionsBar({
-    hunt: uiState.hunt,
-    qualityFilter: uiState.qualityFilter,
-    partFilter: uiState.partFilter,
-    searchKw: uiState.searchKw,
-    matchedCount: filtered.length,
-    totalCount: sourceList.length,
-  });
-  renderV41MultiSelectBar({
-    isStash,
-    active: uiState.multiSelectActive,
-    selectedUids: uiState.multiSelectedUids,
-    visibleCount: baseFiltered.length,
-    pageCount: pageItems.length,
-    lockedSelectedCount,
-    unlockedSelectedCount,
-    hiddenSelectedCount,
-    onlySelectedFilter: uiState.onlySelectedFilter,
-  });
 
   const grid = document.getElementById('inventoryItemsGrid');
   if (grid) {
@@ -1135,19 +1155,13 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
                 Boolean(base && base.allowedHeroSlots.length > 0),
                 isStash,
               );
-              const selected = uiState.selectedItemUid === it.itemUid;
               const multiChecked = uiState.multiSelectedUids.has(it.itemUid);
-              const cls = multiChecked
-                ? 'border-amber-300 bg-amber-950/30'
-                : selected
-                  ? 'border-amber-400 bg-[#221a12]'
-                  : 'border-[#3a3024] bg-[#15110d] hover:border-amber-600/60';
               const eagerDetail = uiState.viewMode === 'detail';
               const craftDetailsHtml = eagerDetail
                 ? `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-craft-hydrated="1"><summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>${buildCraftDetailInnerHtmlV43(it, true)}</details>`
                 : `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-lazy-craft-uid="${escHtmlV41(it.itemUid)}"><summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary></details>`;
               const chkHtml = uiState.multiSelectActive
-                ? `<input type="checkbox" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
+                ? `<input type="checkbox" aria-label="选择${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
                 : '';
 
               const effReqLv = l1.effectiveReqLevel;
@@ -1164,7 +1178,7 @@ function renderBagOrStashGrid(v41: V41LiveSession): void {
               const rolePills = renderRoleTagBadgesHtmlV44(l1, l2);
               const collectible = isEquipmentCollectibleV41(it);
               const cardIcon = renderV41IconBoxHtml(getCachedEquipIconUriV43(it.baseId, it.rarity), 'w-8 h-8', 'w-6 h-6', rarityBorderClassV41(it.activeRunewordId ? 'runeword' : it.rarity));
-              return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="pd-inv-item-card p-2.5 rounded-lg border transition cursor-pointer space-y-1 ${cls}">
+              return `<div data-v41-select-uid="${escHtmlV41(it.itemUid)}" class="${inventoryCardClass(it.itemUid)}">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="text-xs font-bold truncate flex items-center gap-1.5 min-w-0 ${rarityTextClassV41(it.rarity)}">${chkHtml}${cardIcon}<span class="truncate">${it.locked ? '🔒 ' : ''}${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}</span></span>
                   <span class="text-[11px] mono-num ${reqUnmet ? 'text-rose-300 font-semibold' : 'text-[#a9987e]'} shrink-0">需Lv.${effReqLv}</span>
@@ -1862,13 +1876,18 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         return;
       }
-      const multiChk = target.closest('[data-v41-multi-uid]') as HTMLInputElement | null;
-      if (multiChk) {
+      // Only bag/stash cards contain a checkbox. Keep embedded actions and equipped slots independent.
+      const multiChk = target.closest('[data-v41-multi-uid]') ?? (uiState.multiSelectActive && !target.closest('button, a, details, input, select')
+        ? target.closest('[data-v41-select-uid]')?.querySelector('[data-v41-multi-uid]')
+        : null);
+      if (multiChk && uiState.multiSelectActive) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = multiChk.getAttribute('data-v41-multi-uid') || '';
         if (uiState.multiSelectedUids.has(uid)) uiState.multiSelectedUids.delete(uid);
         else if (uid) uiState.multiSelectedUids.add(uid);
-        renderV41MainInventoryWorkspace(v41);
+        const refreshList = uiState.onlySelectedFilter;
+        if (!uiState.multiSelectedUids.size) uiState.onlySelectedFilter = false;
+        renderBagOrStashGrid(v41, refreshList ? undefined : multiChk as HTMLInputElement);
         return;
       }
       if (target.closest('#btnV41MultiSelectPage')) {
@@ -2298,10 +2317,6 @@ export function bindV41MainInventoryEvents(): void {
       if (selCard) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = selCard.getAttribute('data-v41-select-uid') || '';
-        if (uiState.multiSelectActive && uid) {
-          if (uiState.multiSelectedUids.has(uid)) uiState.multiSelectedUids.delete(uid);
-          else uiState.multiSelectedUids.add(uid);
-        }
         uiState.staleMissingItemNoticeZhV47 = '';
         uiState.selectedItemUid = uid;
         uiState.mobileInspectorOpen = true;

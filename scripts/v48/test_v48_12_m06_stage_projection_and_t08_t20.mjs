@@ -37,6 +37,7 @@ function loadM06StageBundle() {
         export * from './src/render-stage/v48StageVfxAndOverlays';
         export { skillVisual } from './src/render-stage/skillVisuals';
         export { RealStageBridge } from './src/render-stage/stageBridge';
+        export * from './src/core-sim/v4/hostSession/shellCommittedActionV4';
         export { RealSoundFx } from './src/render-stage/audio/soundFx';
       `,
     },
@@ -337,6 +338,31 @@ function verifyT17AndT20LifecycleAndConservation(m) {
   const actualLoss = lifeBefore - Math.max(0, w.enemies[0].life);
   const projectedDmg = fx.hits.filter(h => h.targetId === 'ok_1').reduce((s, h) => s + h.damage, 0);
   assertNear(projectedDmg, actualLoss, 1e-6, 'T20 overkill hit projection matches exact HP deducted');
+
+  const ctrl = new m.StageRuntimeControllerV48();
+  const facts = [];
+  ctrl.popAgg.ingest = fact => facts.push(fact);
+  const trigger = { source: 'trigger', damage: 8, targetId: 'ok_1' };
+  ctrl.ingestWorldTick({ world: w, effects: { hits: [
+    { ...trigger, sourceCategoryV48: 'inheritance_proc' },
+    { ...trigger, sourceCategoryV48: 'gear_proc' },
+  ] }, nowMs: 100, speed: 1, tier: 'hd2d_diorama', viewportWidthPx: 960, activeTab: 'battle',
+    routeKey: '4A', heroCoord: { x: 2, lane: 1 }, resolveTargetCoord: () => ({ x: 8, lane: 1 }) });
+  assert.deepEqual(facts.map(f => f.category), ['hero_direct', 'gear_proc']);
+  assert.equal(facts[0].subtype, 'inheritance');
+
+  const enemies = ['A', 'B', 'C'].map(id => ({ id, isBoss: true }));
+  const sb = m.RealStageBridge;
+  sb.liveEnemyPositions = [{ uid: 'A', x: 7, lane: 1 }];
+  assert.equal(sb.resolveEnemyCoordV48('C', enemies).lane, 2, 'missing target uses own stage slot');
+  const hit = { source: 'action', rootId: 'cast', targetId: 'A', damage: 10, baseKind: 'K' };
+  const groups = m.groupHeroHitsV4(enemies, [hit, { ...hit, targetId: 'C', damage: 7 },
+    { ...hit, targetId: 'B', damage: 0 }, { ...hit, targetId: 'B', source: 'trigger' },
+    { ...hit, targetId: 'B', rootId: 'delayed', baseKind: 'S' }]);
+  assert.deepEqual(groups.get('cast').targets, [enemies[0], enemies[2]]);
+  assert.equal(groups.get('cast').damage, 17);
+  assert.deepEqual(groups.get('delayed').targets, [enemies[1]]);
+  assert.equal(groups.get('delayed').baseKind, 'S');
 
   const agg = new m.UnifiedCombatPopAggregatorV48();
   agg.configure({ speed: 5, viewportWidthPx: 360 }); // narrow cap 8 -> forces overload omission under >8 protected items

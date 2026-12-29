@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getFreePort, launchChromiumCdp, removeBrowserProfile, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
+
+const server = await startVitePreviewServer(process.cwd(), await getFreePort());
+const profile = mkdtempSync(join(tmpdir(), 'pd-bag-'));
+let browser;
+try {
+  browser = await launchChromiumCdp(profile);
+  const tab = await browser.openTab(server.url, { width: 390, height: 844, mobile: true });
+  await tab.waitFor(`window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === 'ACTIVE'`);
+  await tab.evalJs(`inpV41HeroName.value = '试背包'; btnV41CreateFreshHero.click()`);
+  await tab.waitFor(`PerpetualDuskV41.session.getSession()?.heroMeta?.heroName === '试背包'`);
+  const result = await tab.evalJs(`(async () => {
+    Game.paused = true;
+    await waitForV41SettlementDrainV4();
+    const live = PerpetualDuskV41.session;
+    const s = live.getSession();
+    await live.commitIntent({ kind: 'settle_wave_loot_v41', expectedRev: s.rev, claimId: s.claimWatermark + 1,
+      areaLevel: 65, goldGain: 25000, dustGain: 80, shardGain: 10, emberGain: 0, rollEquipmentDrop: false });
+    await live.commitIntent({ kind: 'buy_vendor_base_v41', expectedRev: live.getSession().rev, baseId: 'v41_base_27_gloves_norm', guaranteedOpenSockets: 0 });
+    const bag = live.getSession().inventory;
+    for (let i = 0; i < 36; i++) bag.push({ ...bag[0], itemUid: 'scroll_' + i });
+    document.querySelector('[data-tab="inventory"]').click();
+    renderAll();
+    const grid = document.getElementById('inventoryItemsGrid');
+    const card = () => grid.querySelector('.pd-inv-item-card');
+    const box = () => card().querySelector('input');
+    btnToggleInvMultiSelect.click();
+    const hud = document.getElementById('hudCurrencyStrip');
+    const first = hud.firstElementChild;
+    const start = performance.now();
+    for (let i = 0; i < 100; i++) renderHud();
+    const hudMs = performance.now() - start;
+    const stableHud = first === hud.firstElementChild;
+    const oldCard = card();
+    grid.dispatchEvent(new Event('scroll'));
+    renderAll({ passiveBackgroundTick: true });
+    const stableScroll = card() === oldCard;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const refreshed = card() !== oldCard;
+    const keptCard = card();
+    card().querySelector('span.truncate').click();
+    const noSheet = !itemInspectorBox.hasAttribute('data-mob-sheet-open');
+    const checked = box().checked;
+    card().click();
+    const cleared = !box().checked;
+    box().focus();
+    box().click();
+    const direct = box().checked;
+    const stableSelection = card() === keptCard && document.activeElement === box() && card().classList.contains('border-amber-300');
+    card().querySelector('summary').click();
+    const detail = box().checked && card().querySelector('details').open;
+    btnV41MultiToggleOnlySelected.click();
+    const filtered = grid.querySelectorAll('.pd-inv-item-card').length === 1;
+    card().click();
+    const restored = grid.querySelectorAll('.pd-inv-item-card').length === bag.length && !box().checked;
+    btnToggleInvMultiSelect.click();
+    card().click();
+    return { hudMs, stableHud, stableScroll, refreshed, noSheet, checked, cleared, direct, stableSelection, detail, filtered, restored, normalSheet: itemInspectorBox.hasAttribute('data-mob-sheet-open') };
+  })()`);
+  console.log(result);
+  for (const [key, value] of Object.entries(result)) if (key !== 'hudMs') assert.equal(value, true, key);
+  assert.deepEqual(tab.pageErrors, []);
+} finally {
+  await browser?.close();
+  removeBrowserProfile(profile);
+  await server.close();
+}

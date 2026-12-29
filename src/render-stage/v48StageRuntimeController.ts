@@ -160,6 +160,8 @@ function classifyHitToPopV48(
   burstByTarget: ReadonlyMap<string, string>,
   hasLossyDetonate: boolean,
 ): { readonly category: PopCategoryV48; readonly subtype: string; readonly allyTag?: string } {
+  if (hit.sourceCategoryV48 === 'inheritance_proc') return { category: 'hero_direct', subtype: 'inheritance' };
+  if (hit.sourceCategoryV48 === 'native_counter') return { category: 'hero_direct', subtype: 'native_riposte' };
   if (hit.sourceCategoryV48 === 'gear_proc' || hit.source === 'trigger') {
     return { category: 'gear_proc', subtype: hit.effectIdV48 || hit.subtypeV48 || 'generic' };
   }
@@ -178,8 +180,6 @@ function classifyHitToPopV48(
       : (hit.source === 'pulse' ? 'persistent_field' : 'summon');
     return { category: 'ally_subentity', subtype: 'ally_merged', allyTag: tag };
   }
-  if (hit.sourceCategoryV48 === 'inheritance_proc') return { category: 'hero_direct', subtype: 'inheritance' };
-  if (hit.sourceCategoryV48 === 'native_counter') return { category: 'hero_direct', subtype: 'native_riposte' };
   return { category: 'hero_direct', subtype: hit.subtypeV48 || 'direct' };
 }
 

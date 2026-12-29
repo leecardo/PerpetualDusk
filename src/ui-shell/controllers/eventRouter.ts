@@ -229,7 +229,7 @@ export function restartLoopTimer() {
     }
     if ((Game.combat?.tick ?? 0) !== tickBefore) {
       const lastDomMs = (Game as any)._lastBgHudSyncMsV43 || 0;
-      if (nowMs - lastDomMs >= 56 || Game.speedMult === 1) {
+      if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 56 : 200)) {
         (Game as any)._lastBgHudSyncMsV43 = nowMs;
         renderHud();
         if (Game.activeTab === 'battle') renderBattleDynamic();

@@ -54,7 +54,7 @@ function deriveCatalogMinAreaLevelV41(
   baseId: string,
 ): number {
   const baseReq = FORMAL_CATALOG_V41.getBaseById(baseId)?.reqLevel ?? 1;
-  const actMatch = /第\s*([1-5])\s*章/.exec(acquisitionSource);
+  const actMatch = /第\s*([1-5])(?:\s*[-–至]\s*[1-5])?\s*章/.exec(acquisitionSource);
   const act = actMatch ? Number(actMatch[1]) : 0;
   let floor = 12;
   if (minDifficulty === 'normal') {

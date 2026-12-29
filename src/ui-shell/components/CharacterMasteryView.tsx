@@ -301,7 +301,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
           {/* 低频流派/副职业路线切换与洗点抽屉（保持单 DOM 树内原有容器 ID 零破坏） */}
           <div id="v44MasteryRouteManageDrawer" className="hidden p-3 bg-[#110F0C] border border-[#3B3022] space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2B2319] pb-1.5">
-              <span className="font-semibold text-[#E9D8B7]">更换主修流派 / 切换副专精路线（0 点自由改选，已投点需城镇洗点）</span>
+              <span className="font-semibold text-[#E9D8B7]">更换主修或副专精路线：未加点可直接更换，已加点请先回城洗点。</span>
               <button
                 id="btnV44DrawerTownRespec"
                 type="button"

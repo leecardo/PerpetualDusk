@@ -17,6 +17,7 @@ import type {
   WaveLootContextV42,
 } from '../contracts/index.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
+import { WEAPON_RULE_BY_MASTERY } from './masteryEquipmentV4.js';
 import type { AffixFamilyDefinitionV41 } from './affixesLocalAndCoreV41.js';
 import { ALL_64_AFFIX_FAMILIES_V41, areAffixFamiliesMutexConflictingV46, getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
 import { rollWeightedAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
@@ -126,8 +127,10 @@ function pickLevelWeightedBase(
   alvl: number,
   sample01: number,
   bias?: WaveLootContextV42['specialtyBias'],
+  masteryId?: string,
 ): ItemBaseDefinitionV41 {
   const rank = DIFF_RANK[difficulty];
+  const recommended = masteryId && WEAPON_RULE_BY_MASTERY[masteryId]?.tags;
   const socketMult = bias?.baseSocketedWeightMult && bias.baseSocketedWeightMult > 1 ? bias.baseSocketedWeightMult : 1;
   const weights = bases.map((b) => {
     let tierW = 1.0;
@@ -142,6 +145,7 @@ function pickLevelWeightedBase(
     const proximityW = 1 / (1 + gap * 0.065);
     const slotW = (BASE_CATEGORY_SLOT_WEIGHT_V43[b.category] ?? 1.0) / (PROTOTYPE_COUNT_BY_CATEGORY_V46[b.category] ?? 1);
     let w = Math.max(0.05, tierW * proximityW * slotW);
+    if (recommended && recommended.includes(b.category)) w *= 1.5;
     if (socketMult > 1 && b.maxSockets >= 2) w *= socketMult;
     if (matchesPreferredCategoryV42(b, bias?.preferCategories)) w *= 2.65;
     return w;
@@ -244,8 +248,8 @@ function pickGrailWeightedCatalogEntry(
   pool: readonly UnifiedEndgameCatalogEntryV41[],
   discoveredSet: ReadonlySet<string>,
   sample01: number,
-  preferCategories?: readonly string[],
-  opts?: { readonly preferChaseUniques?: boolean; readonly heroClassId?: ClassIdV4; readonly heroPrimaryMasteryId?: string },
+  preferCategories: readonly string[] | undefined,
+  opts: { readonly rank: number; readonly preferChaseUniques?: boolean; readonly heroClassId?: ClassIdV4; readonly heroPrimaryMasteryId?: string },
 ): UnifiedEndgameCatalogEntryV41 | undefined {
   if (pool.length === 0) return undefined;
   const entryW = (c: UnifiedEndgameCatalogEntryV41): number => {
@@ -257,12 +261,25 @@ function pickGrailWeightedCatalogEntry(
     if (!preferCategories || preferCategories.length === 0) return baseW;
     return matchesPreferredCategoryV42(bDef, preferCategories) ? baseW * 2.65 : baseW;
   };
-  let totalW = 0;
-  for (const c of pool) totalW += entryW(c);
+  const weights = pool.map(entryW);
+  const totalW = weights.reduce((sum, w) => sum + w, 0);
+  const mastery = opts.heroPrimaryMasteryId;
+  if (mastery) {
+    // Redirect 10/15/20/25% within the unlocked quality pool; leave boss MI odds intact.
+    const missing = pool.map(c => c.rarity !== 'monster_infrequent' && c.targetMasteries.includes(mastery) && !discoveredSet.has(c.catalogId));
+    const missingW = weights.reduce((sum, w, i) => sum + (missing[i] ? w : 0), 0);
+    if (missingW > 0) {
+      const eligibleW = weights.reduce((sum, w, i) => sum + (pool[i].rarity === 'monster_infrequent' ? 0 : w), 0);
+      const share = (opts.rank + 1) * 0.05;
+      for (let i = 0; i < pool.length; i++) {
+        if (pool[i].rarity !== 'monster_infrequent') weights[i] *= 1 - share + (missing[i] ? share * eligibleW / missingW : 0);
+      }
+    }
+  }
   let cur = sample01 * totalW;
-  for (const c of pool) {
-    cur -= entryW(c);
-    if (cur <= 0) return c;
+  for (let i = 0; i < pool.length; i++) {
+    cur -= weights[i];
+    if (cur <= 0) return pool[i];
   }
   return pool[pool.length - 1];
 }
@@ -441,7 +458,7 @@ export function rollExpeditionLootV41(params: {
   const rawUMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
   const srcKind = params.lootContextV42?.sourceKind;
   const isWpTrash = srcKind === 'waypoint' && !isBoss;
-  const expBossScale = isBoss && srcKind === 'expedition' ? (rank >= 2 ? 0.85 : 0.36) : 1.0;
+  const expBossScale = isBoss && srcKind === 'expedition' ? (rank >= 2 ? 0.85 : 0.60) : 1.0;
   const effUniqueZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.15 : rawUMult;
   const effSetZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.18 : rawUMult;
   const uBossZoneMult = Math.min(3.2, (isBoss ? 1.85 : 1.0) * effUniqueZoneMult) * expBossScale;
@@ -469,7 +486,7 @@ export function rollExpeditionLootV41(params: {
   const hitSetOrMi = !hitUnique && eligibleSetsOrMis.length > 0 && sSample < baseUniqueChance + setOrMiSpan;
   const discoveredSet = new Set(params.grail.discoveredCatalogIds);
   const preferChaseUniques = Boolean(bias?.preferChaseUniques || params.lootContextV42?.waypointId === 'wp_a5_baal');
-  const catOpts = { preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId };
+  const catOpts = { rank, preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId };
 
   let rarity: ItemRarityV41;
   let base: ItemBaseDefinitionV41;
@@ -485,7 +502,7 @@ export function rollExpeditionLootV41(params: {
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {
     const bases = selectEligibleBasesV41(params.difficulty, alvl);
-    base = pickLevelWeightedBase(bases, params.difficulty, alvl, pull(), bias);
+    base = pickLevelWeightedBase(bases, params.difficulty, alvl, pull(), bias, params.heroPrimaryMasteryId);
     rarity = resolveNonCatalogRarityV41(alvl, qSample, bias);
   }
 

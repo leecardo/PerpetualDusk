@@ -2,6 +2,7 @@ import { pushLog, StageBridge } from '../../ports.js';
 import type { PrimarySlotIdV4 } from '../contracts/index.js';
 import type { ActiveActionInstanceV4 } from '../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import type { IndependentEffectsV4 } from '../runtime/frameCombatResolution.js';
 import { withManualFloorBypassSlotV43 } from '../runtime/actionTimingRouterV43.js';
 import { decideNextHeroSkillV4, resolveActiveTacticalPostureV4, type ClassSkillDecisionV4 } from './shellClassCombatLoopsV4.js';
 import { prepareManualSkillPreemptionBeforeStepV43 } from './manualSkillPreemptV43.js';
@@ -15,6 +16,25 @@ import { recordOnlineDecisionPointHostV44 } from './liveSessionTelemetryHostV44.
 import { capturePreDecisionWorldSnapshotV44 } from '../uiProjection/tacticsDecisionTelemetryV44.js';
 
 const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
+
+// Projectile impacts and later segments can arrive after the casting decision was consumed.
+export function groupHeroHitsV4(enemies: any[], hits: IndependentEffectsV4['hits']) {
+  const groups = new Map<string, { targets: any[]; ids: Set<string>; damage: number; baseKind?: string }>();
+  for (const hit of hits) {
+    if (hit.source !== 'action' || hit.damage <= 0) continue;
+    const enemy = enemies.find(e => e.id === hit.targetId);
+    if (!enemy) continue;
+    let group = groups.get(hit.rootId);
+    if (!group) {
+      group = { targets: [], ids: new Set(), damage: 0, baseKind: hit.baseKind };
+      groups.set(hit.rootId, group);
+    }
+    group.damage += hit.damage;
+    if (!group.ids.has(hit.targetId)) group.targets.push(enemy);
+    group.ids.add(hit.targetId);
+  }
+  return groups;
+}
 
 function syncWorldInputsBeforeStepV4(w: SimBattleWorldV4, c: any, sl: any, heroSt: any, brFeel: any) {
   for (const u of w.companions) {

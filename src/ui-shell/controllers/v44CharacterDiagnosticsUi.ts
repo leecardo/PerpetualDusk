@@ -208,7 +208,7 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
                 );
               } else if (d.id === 'live_resource_starvation') {
                 actionBtns.push(
-                  `<button type="button" data-char-nav-jump="tactics" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">查看就绪决策点统计 →</button>`,
+                  `<button type="button" data-char-nav-jump="tactics" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">查看技能未释放原因 →</button>`,
                   `<button type="button" data-v44-diag-act="inv_hunt_mana" class="px-2.5 py-1 ruin-btn text-xs text-sky-200 pd-touch-chip">寻猎回蓝/续航装备 →</button>`,
                   `<button type="button" data-v44-diag-act="skills_secondary" class="px-2.5 py-1 ruin-btn text-xs text-[#D6AC61] pd-touch-chip">查看副系续航联动 →</button>`,
                 );

@@ -484,24 +484,37 @@ export const RealStageBridge: any = {
   burstFx: [],
   imgCache: { hd2d_units: {}, fc8_units: {}, hd2d_stages: {}, fc8_stages: {}, hd2d_vfx: {}, fc8_vfx: {}, hd2d_icons: {}, fc8_icons: {} },
   assetsPreloaded: false,
+  assetLoad: null as Promise<void> | null,
 
   preloadNanoBananaAssets() {
-    if (this.assetsPreloaded || typeof Image === 'undefined') {
-      this.assetsPreloaded = true;
-      return Promise.resolve();
-    }
+    if (typeof Image === 'undefined') return Promise.resolve();
+    if (this.assetsPreloaded && this.assetLoad) return this.assetLoad;
     this.assetsPreloaded = true;
-    const tasks = [];
-    const loadOne = (uri, failId, assignFn) => new Promise<void>(resolve => {
+    this.v48Stage.failedSpriteKeys.clear();
+    const active = this.tier === 'fc_8bit' ? 'fc8' : 'hd2d';
+    const other = active === 'fc8' ? 'hd2d' : 'fc8';
+    const tasks: Array<() => Promise<void>> = [];
+    const loadOne = (uri, failId, assignFn) => () => new Promise<void>(resolve => {
       try {
         this.v48Stage.textureDecodeRequests += 1;
         const im = new Image();
-        im.onload = () => { assignFn(im); resolve(); };
+        im.onload = () => {
+          try { assignFn(im); } catch { this.v48Stage.markSpriteFailedOnce(failId); }
+          resolve();
+        };
         im.onerror = () => { if (failId) this.v48Stage.markSpriteFailedOnce(failId); resolve(); };
         im.src = uri;
       } catch (_) { if (failId) this.v48Stage.markSpriteFailedOnce(failId); resolve(); }
     });
-    for (const grp of ['hd2d_units', 'fc8_units', 'hd2d_vfx', 'fc8_vfx']) {
+    for (const grp of [`${active}_stages`, `${other}_stages`]) {
+      const srcMap = this.nanoBananaRaw[grp] || {};
+      for (const [actK, uri] of Object.entries(srcMap)) {
+        if (uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
+          tasks.push(loadOne(uri, `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }));
+        }
+      }
+    }
+    for (const grp of [`${active}_units`, `${active}_vfx`, `${other}_units`, `${other}_vfx`]) {
       const srcMap = this.nanoBananaRaw[grp] || {};
       for (const [k, meta] of Object.entries<any>(srcMap)) {
         if (meta && meta.uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${k}`)) {
@@ -525,14 +538,6 @@ export const RealStageBridge: any = {
         }
       }
     }
-    for (const grp of ['hd2d_stages', 'fc8_stages']) {
-      const srcMap = this.nanoBananaRaw[grp] || {};
-      for (const [actK, uri] of Object.entries(srcMap)) {
-        if (uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
-          tasks.push(loadOne(uri, `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }));
-        }
-      }
-    }
     const fc8IconMap = this.nanoBananaRaw.fc8_icons || {};
     for (const [ik, rawVal] of Object.entries(fc8IconMap)) {
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
@@ -548,8 +553,13 @@ export const RealStageBridge: any = {
         tasks.push(loadOne(uri, `hd2d_icons:${ik}`, im => { this.imgCache.hd2d_icons[ik] = im; }));
       }
     }
-    const timeout = new Promise(resolve => setTimeout(resolve, 220));
-    return Promise.race([Promise.all(tasks), timeout]);
+    // Keep spare bandwidth for the UI; the other art style and icons can wait.
+    let next = 0;
+    const worker = async () => {
+      while (next < tasks.length) await tasks[next++]();
+    };
+    this.assetLoad = Promise.all(Array.from({ length: Math.min(12, tasks.length) }, worker)).then(() => {});
+    return this.assetLoad;
   },
 
   getActiveSceneActNum(forceAct = null) {
@@ -975,6 +985,13 @@ export const RealStageBridge: any = {
     return { sx: cx, sy: p.sy, sc: p.sc || 1, dir, footY, chestY, muzzleX, muzzleY, headTopY, drawW, drawH };
   },
 
+  resolveEnemyCoordV48(tid, enemies) {
+    const pos = this.liveEnemyPositions.find(p => p.uid === tid);
+    if (pos) return { x: pos.x, lane: pos.lane };
+    // A hit can precede the first rendered frame of a wave, or kill its target.
+    const idx = enemies.findIndex(e => (e.id ?? e.uid) === tid);
+    return idx >= 0 ? enemySlot(enemies[idx], idx, enemies.length) : { x: 7.45, lane: 1 };
+  },
   resolveLiveTargetCoord(rawX, rawLane) {
     if (rawX <= 2.65 && this.liveHeroPos) {
       return { x: this.liveHeroPos.x, lane: this.liveHeroPos.lane };
@@ -1000,7 +1017,7 @@ export const RealStageBridge: any = {
     const key = this.resolveUnitAssetKey(u, is8Bit);
     const sp = key && bank[key];
     if (imageReady(sp?.img)) return sp;
-    if (key && this.assetsPreloaded && this.v48Stage.markSpriteFailedOnce(`${bankName}:${key}`)) {
+    if (key && !this.nanoBananaRaw[bankName]?.[key] && this.v48Stage.markSpriteFailedOnce(`${bankName}:${key}`)) {
       this.v48Stage.fallbackDrawsCount += 1;
       this.v47Feedback.lastTelemetry.fallbackDrawsCount += 1;
     }
@@ -1014,13 +1031,7 @@ export const RealStageBridge: any = {
     const hasKey = (k) => {
       if (!assets || !Object.prototype.hasOwnProperty.call(assets, k)) return false;
       if (this.v48Stage?.failedSpriteKeys?.has(`${bankName}:${k}`)) return false;
-      if (this.assetsPreloaded && cacheBank && !imageReady(cacheBank[k]?.img)) {
-        if (this.v48Stage?.markSpriteFailedOnce(`${bankName}:${k}`)) {
-          this.v48Stage.fallbackDrawsCount += 1;
-          if (this.v47Feedback?.lastTelemetry) this.v47Feedback.lastTelemetry.fallbackDrawsCount += 1;
-        }
-        return false;
-      }
+      if (this.assetsPreloaded && cacheBank && !imageReady(cacheBank[k]?.img)) return false;
       return true;
     };
     const baseFn = this._resolveUnitBaseAssetKeyV48 ?? RealStageBridge._resolveUnitBaseAssetKeyV48;
@@ -1854,25 +1865,19 @@ export const RealStageBridge: any = {
       if ((ri.rawBase ?? e.rawLightRes) >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
         this.lastKnownBrokenIds.add(e.uid);
         if (!this.lowFxMode) this.breakFlashFrames = 14;
-        const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.uid ?? e.id)) ?? this.resolveLiveTargetCoord(7.5, 1);
+        const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.id ?? e.uid)) ?? this.resolveLiveTargetCoord(7.5, 1);
         this.lastBrokenEnemyPos = bCoord;
         SoundFx.breakShatter();
         this.v48Stage.popAgg.ingestNonDamageAlert({
-          alertId: `sunder_${e.uid ?? e.id}`, kind: 'sunder_notice',
-          targetId: String(e.uid ?? e.id ?? ''), label: '✦ 破免 BREAK!',
+          alertId: `sunder_${e.id ?? e.uid}`, kind: 'sunder_notice',
+          targetId: String(e.id ?? e.uid ?? ''), label: '✦ 破免 BREAK!',
         }, this.lastTickTimeMs);
       }
     }
     if (!this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
     this.syncStageBudgetsV48();
     const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
-    const liveTargets = (this.liveEnemyPositions && this.liveEnemyPositions.length > 0)
-      ? this.liveEnemyPositions
-      : [{ uid: '', x: 7.45, lane: 1 }];
-    const resolveTargetCoord = (tid: string) => {
-      const m = liveTargets.find((p: any) => p.uid === tid);
-      return m ? { x: m.x, lane: m.lane } : { x: liveTargets[0].x, lane: liveTargets[0].lane };
-    };
+    const resolveTargetCoord = (tid: string) => this.resolveEnemyCoordV48(tid, Game.combat.enemies);
     this.v47Feedback.ingestWorldStep({
       world,
       events: steppedInfo?.stage?.events,
@@ -1972,9 +1977,9 @@ export const RealStageBridge: any = {
       const x = slot.x + sway + knock + (e._hitFlashFrames > 0 ? 0.065 : 0);
       computedEnemies.push({ e, lane: slot.lane, x: dense ? Math.min(11.1, x) : x });
     });
-    this.liveEnemyPositions = computedEnemies.map(ce => ({ uid: ce.e.uid ?? ce.e.id, x: ce.x, lane: ce.lane, isBoss: Boolean(ce.e.isBoss) }));
+    this.liveEnemyPositions = computedEnemies.map(ce => ({ uid: ce.e.id ?? ce.e.uid, x: ce.x, lane: ce.lane, isBoss: Boolean(ce.e.isBoss) }));
     const hasEnemy = computedEnemies.length > 0;
-    const leadEnemy = computedEnemies.find(({ e }) => targetId != null && (e.uid ?? e.id) === targetId)
+    const leadEnemy = computedEnemies.find(({ e }) => targetId != null && (e.id ?? e.uid) === targetId)
       ?? computedEnemies[0] ?? { x: 7.38, lane: 1 };
     const isVanguard = this.isHeroMeleeVanguard(mKey, kit);
     const isMeleeAct = this.isHeroMeleeAction(mKey, kit, curSk, visual);
@@ -2076,14 +2081,14 @@ export const RealStageBridge: any = {
       const roleColor = e.isBoss ? '#ef4444' : (e.isElite ? '#eab308' : (e.combatRole === 'hexer_curser' ? '#e879f9' : (e.combatRole === 'ranged_caster' ? '#38bdf8' : (e.combatRole === 'ranged_archer' ? '#fbbf24' : (e.combatRole === 'dot_inflictor' ? '#84cc16' : '#a8a096')))));
       const isMalthael = e.bossId === 'wt3_pinnacle_malthael';
       units.push({
-        id: e.uid ?? e.id, kind: (e.isBoss || e.isElite) ? 'boss' : 'mob', team: 'enemy', x, lane, denseHeight,
-        isTarget: targetId != null && (e.uid ?? e.id) === targetId,
+        id: e.id ?? e.uid, kind: (e.isBoss || e.isElite) ? 'boss' : 'mob', team: 'enemy', x, lane, denseHeight,
+        isTarget: targetId != null && (e.id ?? e.uid) === targetId,
         spriteKey: e.spriteKey || null, isNamedMiElite: Boolean(e.isNamedMiElite), name: e.name,
         combatRole: e.combatRole || 'melee_bruiser', actBossId: e.actBossId || null, bossId: e.bossId || null,
         isCow: Boolean(e.isCow), isPrimeBoss: Boolean(e.isBoss), isElite: Boolean(e.isElite), isUber: Boolean(e.isUber),
         isWt3Pinnacle: Boolean(e.isWt3Pinnacle), reaperPhase2: Boolean(e._reaperPhase2Triggered),
         hitFlashFrames: e._hitFlashFrames || 0,
-        isHitFlashingV48: this.v48Stage.isUnitHitFlashing(String(e.uid ?? e.id), nowSnapMs, Boolean(this.lowFxMode), this.tier),
+        isHitFlashingV48: this.v48Stage.isUnitHitFlashing(String(e.id ?? e.uid), nowSnapMs, Boolean(this.lowFxMode), this.tier),
         isCursed: (e.lowerResistTicks || 0) > 0,
         dotColor: (e.poisonDotTicks || 0) > 0 ? '#84cc16' : ((e.bleedDotTicks || 0) > 0 ? '#ef4444' : null),
         lvl: e.lvl || 1, hp: e.hp, maxHp: Math.max(1, e.maxHp), mp: eEnergy, maxMp: 1,
@@ -3172,7 +3177,7 @@ export const RealStageBridge: any = {
   enemyProjectiles: [],
   pushEnemyProjectileFx(enemy, targetWho, style, color) {
     const idx = (Game.combat && Game.combat.enemies) ? Math.max(0, Game.combat.enemies.indexOf(enemy)) : 0;
-    const { lane: fromLane, x: fromX } = this.liveEnemyPositions.find(p => p.uid === (enemy.uid ?? enemy.id))
+    const { lane: fromLane, x: fromX } = this.liveEnemyPositions.find(p => p.uid === (enemy.id ?? enemy.uid))
       ?? enemySlot(enemy, idx, Game.combat?.enemies?.length || 0);
     const toX = targetWho === 'merc' ? (this.liveMercPos?.x || getActiveMercSpec().stageX) : (this.liveHeroPos?.x || this.getBaseFormationHeroX(getActiveMasteryKey(), getActiveMasteryKit()));
     const toLane = targetWho === 'merc' ? (this.liveMercPos?.lane ?? 1) : (this.liveHeroPos?.lane ?? 1);

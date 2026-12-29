@@ -6,6 +6,7 @@
 
 import type { MasteryDefinitionV4, SecondaryMasteryDefinitionV4, SkillSlotSpecV4 } from '../contracts/index.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
+import { WEAPON_RULE_BY_MASTERY } from '../itemization/masteryEquipmentV4.js';
 import { CAMPFIRE_8_PIONEER_PROFILES_V4, UI_KEY_TO_V4_CLASS_ID, type LegacyUiMasteryKey } from './campfireProfilesV4.js';
 
 export {
@@ -120,30 +121,6 @@ const ELEM_ZH: Readonly<Record<string, string>> = {
 
 const BASE_KIND_ZH: Readonly<Record<string, string>> = {
   W: '兵刃战技', S: '法术施放', B: '圣盾猛击', K: '武道踢击', C: '变形兽爪',
-};
-
-const WEAPON_RULE_BY_MASTERY: Readonly<Record<string, { readonly tags: string[]; readonly labelCn: string }>> = {
-  '1A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 法球' },
-  '1B': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '法杖 / 法球' },
-  '2A': { tags: ['wand', 'staff', 'caster_focus'], labelCn: '骨杖 / 魂匣' },
-  '2B': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '骨杖 / 毒匕' },
-  '2C': { tags: ['wand', 'dagger', 'caster_focus'], labelCn: '厄咒骨杖 / 魂匣' },
-  '3A': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
-  '3B': { tags: ['staff', 'caster_focus'], labelCn: '星杖 / 秘典' },
-  '4A': { tags: ['one_hand_sword', 'one_hand_axe'], labelCn: '主副双持单手兵刃' },
-  '4B': { tags: ['one_hand_axe', 'two_hand_sword', 'two_hand_mace'], labelCn: '战斧 / 重剑 / 重锤' },
-  '4C': { tags: ['two_hand_sword', 'two_hand_mace', 'polearm'], labelCn: '双手巨剑 / 重锤 / 长柄' },
-  '5A': { tags: ['scepter', 'light_shield', 'tower_shield'], labelCn: '权杖 + 圣盾' },
-  '5B': { tags: ['scepter', 'round_shield', 'tower_shield'], labelCn: '单手兵刃 + 圣盾' },
-  '5C': { tags: ['scepter', 'wand', 'light_shield', 'tower_shield'], labelCn: '圣律权杖 + 圣盾' },
-  '6A': { tags: ['claw', 'dagger', 'caster_focus'], labelCn: '腕刃 / 短刃 / 秘器' },
-  '6B': { tags: ['claw', 'iron_boot', 'light_boot'], labelCn: '聚气腕爪 + 武道战靴' },
-  '6C': { tags: ['claw', 'dagger'], labelCn: '双持腕刃 / 影毒短刃' },
-  '7A': { tags: ['bow', 'heavy_crossbow', 'hand_crossbow'], labelCn: '长弓 / 重弩 / 双持手弩' },
-  '7B': { tags: ['javelin', 'throwing_knife', 'throwing_axe'], labelCn: '投枪 / 飞刀 / 飞斧' },
-  '8A': { tags: ['staff', 'wand', 'spirit_crown'], labelCn: '自然长杖 / 灵冠' },
-  '8B': { tags: ['two_hand_mace', 'polearm', 'spirit_crown'], labelCn: '变形重兵 / 灵冠' },
-  '8C': { tags: ['staff', 'bow', 'spirit_crown'], labelCn: '灵冠 / 猎弓 / 图腾杖' },
 };
 
 function resolveArchetypeTag(slot: SkillSlotSpecV4): 'Strike' | 'Barrage' | 'Field' | 'Command' {

@@ -87,7 +87,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     id="btnAutoEquipBag"
                     type="button"
                     className="px-2.5 py-1 rounded text-[11px] mono-num font-semibold bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 transition pd-touch-target"
-                    title="智能流派一键换装：实时模拟候选装备替换后的帧率/秒伤、抗性有效生命与核心机制择优换装（自动保护空白符语底材）"
+                    title="比较背包里的可用装备，自动换上更适合当前流派的装备"
                   >
                     ⚡ 一键换装
                   </button>
@@ -125,7 +125,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 id="invLeftCharmSummaryBtn"
                 type="button"
                 className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#13100c] hover:bg-[#1b1610] border border-[#3a2f21] hover:border-amber-600/60 transition flex items-center justify-between gap-2 text-[11px] mono-num pd-touch-target"
-                title="点击在右侧打开 10×4 护身符矩阵与破免管理（只读跳转，不改变当前破免开关）"
+                title="打开圣物匣，查看已用格数和破免契石。打开页面不会改变装备。"
               >
                 <span id="invLeftCharmSummaryText" className="truncate text-[#d8c7a8]">🧿 圣物匣 0/3 格 · 破免未激活</span>
                 <span className="text-amber-300 font-semibold shrink-0">圣物匣 →</span>
@@ -363,7 +363,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                       id="btnToggleInvMultiSelect"
                       type="button"
                       className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
-                      title="开启或退出多选勾选模式（触屏亦可长按装备卡片进入多选）"
+                      title="开启多选后，点装备卡片即可选中或取消。卡片上的操作按钮仍可单独使用。"
                     >
                       多选
                     </button>

@@ -289,7 +289,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#403427]/70 pb-2">
               <div>
-                <div className="gothic-title text-sm font-bold text-[#E4C99B]">当前远征态势卡</div>
+                <div className="gothic-title text-sm font-bold text-[#E4C99B]">远征进度</div>
                 <div id="v44PostureZoneSummary" className="text-[11px] mono-num text-[#B8A78C] mt-0.5">
                   深渊 D0/15 · 罗格营地 ｜ 普通 · 1PP
                 </div>
@@ -310,8 +310,8 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               id="v44LiveEfficiencyCompareBox"
               className="p-2.5 bg-[#110E0B] border border-[#3B3022] space-y-0.5"
             >
-              <div className="text-xs mono-num text-[#E9D8B7] font-semibold">当前构筑清波样本 0/3 轮</div>
-              <div className="text-[11px] mono-num text-[#A4937D]">在线 25 FPS 真实帧统计（剔除暂停与离线快推）</div>
+              <div className="text-xs mono-num text-[#E9D8B7] font-semibold">战斗效率：已统计 0/3 轮</div>
+              <div className="text-[11px] mono-num text-[#A4937D]">只计算在线战斗时间，不计暂停和离线时间。</div>
             </div>
 
             {/* V4.4 Wave 2 UI-16: 跨系统可折叠 3 目标追踪组件 */}
@@ -445,7 +445,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                   id="btnExtractToStash"
                   type="button"
                   className="min-h-[38px] px-3 py-1 bg-[#162219] border border-[#79AD89] text-[#d3ebd9] text-xs font-bold ml-auto"
-                  title="快捷键 E：在营地或古路点 100% 安全入库并点亮圣杯"
+                  title="快捷键 E：在营地或古路点将背包装备存入共享仓库"
                 >
                   安全入库 [E]
                 </button>

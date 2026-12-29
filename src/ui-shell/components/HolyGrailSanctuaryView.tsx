@@ -60,7 +60,7 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
             <div id="grailNextTargetHint" className="text-[#d2c6b4] mono-num">
-              下一阶 25% · 赫拉迪姆学者（收集满 40 件终局藏品）
+              正在统计装备收集进度…
             </div>
             <button
               id="btnToggleGrailBlessingsDrawer"
@@ -69,7 +69,7 @@ export function HolyGrailSanctuaryView(_props: HolyGrailSanctuaryViewProps) {
               aria-controls="grailBonusesDrawer"
               className="text-xs font-semibold text-[#d5a65c] hover:underline pd-touch-target"
             >
-              神恩详情 ›
+              收集规则 ›
             </button>
           </div>
 
