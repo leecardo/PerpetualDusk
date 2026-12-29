@@ -405,7 +405,7 @@ async function verifyCodexReturnGrailTrackerAndExpertDefeatDom(mod, doc) {
   // 2. Character Auto-Tactics decision-point telemetry table renders cleanly
   await doc.getElementById('mainTabNav').querySelector('[data-tab="character"]').click();
   await doc.getElementById('mobCharSubTabBar').querySelector('[data-char-subtab="tactics"]').click();
-  assert.match(doc.getElementById('v44TacticsDecisionTelemetryPanel').textContent, /就绪决策点/);
+  assert.match(doc.getElementById('v44TacticsDecisionTelemetryPanel').textContent, /技能选择时机/);
 
   // 3. Expert (hardcore) mode defeat: ZERO retry bypass entrance + shared stash preserved!
   doc.querySelector('#inpV41HeroName').value = '专家陨落验证者';

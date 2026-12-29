@@ -24,6 +24,7 @@ import {
   getLiveTacticsTelemetrySnapshotHostV44,
   resetLiveTacticsTelemetryHostV44,
   TACTICS_NON_CAST_REASON_LABELS_ZH_V44,
+  getSecondaryResourceShortageLabelZhV48,
   V4_STATIC_REGISTRY_BUNDLE,
   type BossImmunityDiagnosticV44,
   type DefeatPostMortemReportV44,
@@ -250,7 +251,7 @@ function renderExpertFallenRecapCardHtmlV44(rep: DefeatPostMortemReportV44): str
         <span class="gothic-title text-sm font-bold text-[#FFD5CE]">🕯 英灵陨落复盘卡（专家模式一命永久归隐 · 只读）</span>
         <span class="px-2 py-0.5 rounded bg-red-950 border border-red-500/75 text-[11px] font-bold mono-num">永久封档 · 无重战入口</span>
       </div>
-      <div class="text-[#F0C9C2] mono-num">最终构筑快照：${esc(rep.finalBuildSnapshotZh)}</div>
+      <div class="text-[#F0C9C2] mono-num">最终构筑记录：${esc(rep.finalBuildSnapshotZh)}</div>
       <div class="text-[#F5D8D4]">致命强敌：<strong>${esc(rep.fatalKillerNameZh)}</strong>（致命词缀：${esc(affTxt)}）</div>${winAffHtml}
       <div class="text-amber-200 font-semibold">${esc(rep.shortfallPostMortemZh)}</div>
       <div class="flex flex-wrap items-center gap-1.5">${renderElementShareChipsHtmlV44(rep)}</div>
@@ -385,12 +386,13 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
       v47ReasonBanner = `<div data-v47-live-tactics-reason="4B" class="p-2 rounded bg-[#1c1111] border border-rose-700/60 text-xs text-rose-200">当前战术状态：<strong>${esc(rZh)}</strong></div>`;
     }
   }
+  const secLabelZh = getSecondaryResourceShortageLabelZhV48(liveWorld?.build?.primaryMasteryId);
   panel.innerHTML = `
     ${v47ReasonBanner}
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-1.5">
       <div>
         <span class="font-bold text-[#E9D8B7]">自动战术：技能就绪后为什么没放？</span>
-        <span class="ml-2 text-[11px] mono-num text-[#A4937D]">只统计角色空闲且技能冷却结束时的选择（就绪决策点：${snap.totalDecisionPoints} 次）</span>
+        <span class="ml-2 text-[11px] mono-num text-[#A4937D]">只统计角色空闲且技能冷却结束时的选择（技能选择时机：${snap.totalDecisionPoints} 次）</span>
       </div>
       <button id="btnV44ResetTacticsTelemetry" type="button" data-v44-reset-tactics-stat="1" class="min-h-[32px] px-2.5 py-0.5 ruin-btn text-[11px] text-[#D6AC61]">
         重置统计
@@ -401,10 +403,10 @@ export function renderTacticsDecisionTelemetryPanelV44(): void {
         <thead>
           <tr class="border-b border-[#332C23] text-[#B8A992]">
             <th class="py-1 pr-2">技能槽位</th>
-            <th class="py-1 px-1.5">就绪点</th>
+            <th class="py-1 px-1.5">就绪次数</th>
             <th class="py-1 px-1.5 text-emerald-300">已施放</th>
             <th class="py-1 px-1.5 text-rose-300">${esc(TACTICS_NON_CAST_REASON_LABELS_ZH_V44.mana_or_life_shortage)}</th>
-            <th class="py-1 px-1.5 text-amber-200">${esc(TACTICS_NON_CAST_REASON_LABELS_ZH_V44.secondary_resource_unmet)}</th>
+            <th class="py-1 px-1.5 text-amber-200">${esc(secLabelZh)}</th>
             <th class="py-1 px-1.5 text-stone-300">${esc(TACTICS_NON_CAST_REASON_LABELS_ZH_V44.no_valid_target_or_cap_full)}</th>
             <th class="py-1 pl-1.5 text-sky-200">${esc(TACTICS_NON_CAST_REASON_LABELS_ZH_V44.preempted_by_higher_priority)}</th>
           </tr>

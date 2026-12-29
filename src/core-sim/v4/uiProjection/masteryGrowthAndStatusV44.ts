@@ -127,7 +127,7 @@ function classifyReplacedTSlotGrowthV44(hardT: number, slotCap: number): SkillGr
   return mkGrowthResultV44(
     'continuous_growth',
     '连续成长',
-    `下一级：替换技独立战术倍率 +${hardT * 2}% → +${(hardT + 1) * 2}%（仅读手动投入，不双吃装备软点）${cdrHint}`,
+    `下一级：替换技独立战术倍率 +${hardT * 2}% → +${(hardT + 1) * 2}%（仅读手动投入，不双吃装备与技能加成）${cdrHint}`,
     'highlight',
     1,
     nextCdTier,
@@ -340,7 +340,7 @@ export function classifySkillGrowthStateV44(params: {
         : describeTSlotMilestoneHintV44(params.masteryId, target);
       return mkGrowthResultV44('milestone_growth', '阶段成长', `实际等级已达 Lv.40 封顶 · 再投 ${target - params.hardPoints} 点手动点（至 ${target} 点）：${desc}`, 'normal', null, target, target - params.hardPoints);
     }
-    return mkGrowthResultV44('reached_cap', '达到上限', '实际等级已达 Lv.40 封顶且全部硬点里程碑已解锁', 'disabled');
+    return mkGrowthResultV44('reached_cap', '达到上限', '实际等级已达 Lv.40 封顶且全部投入点数里程碑已解锁', 'disabled');
   }
   if (params.slot === 'T') {
     return classifyNativeTSlotGrowthV44(params.masteryId, params.branch, params.hardPoints, params.effectiveLevel);

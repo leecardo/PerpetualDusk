@@ -1814,13 +1814,13 @@ ${v3PriProf.twoLineStory[1]}`
           range: [1, 35],
           title: '阶段一：普通拓荒 (Lv.1 – Lv.35 · 0全抗惩罚) · 初级符语与首通晋阶',
           zones: '普通难度 D1~D15（D2 遗忘高塔女伯爵掉 1#~11# 符文 · D15 讨伐巴尔并安全入库解锁噩梦）',
-          goal: '收集 2 孔非魔法底材刷女伯爵做初级符文之语（隐秘 / 知识头 / 韵律盾 / 冰裂）；主专精投入 10 硬点开启 L/R 互斥节点；击败普通 D15 巴尔并安全回营入库晋升噩梦难度。'
+          goal: '收集 2 孔非魔法底材刷女伯爵做初级符文之语（隐秘 / 知识头 / 韵律盾 / 冰裂）；主专精实际投入 10 点开启 L/R 互斥节点；击败普通 D15 巴尔并安全回营入库晋升噩梦难度。'
         },
         {
           range: [36, 70],
           title: '阶段二：噩梦成型 (Lv.36 – Lv.70 · -20全抗惩罚) · 手工橙装、套装与随从协同',
           zones: '噩梦难度 D1~D15（最高掉 22# 符文 · 首幕入库可选转伤珠 · D15 通关入库解锁地狱）',
-          goal: '结合噩梦符语与十项手工橙装配方（如元素手套 40% 物转冰/火/电/毒）补齐流派机制；副专精投入 ≥6 硬点唤醒双职有序基石，签约四章随从并通关噩梦 D15。'
+          goal: '结合噩梦符语与十项手工橙装配方（如元素手套 40% 物转冰/火/电/毒）补齐流派机制；副专精实际投入 ≥6 点唤醒双职有序基石，签约四章随从并通关噩梦 D15。'
         },
         {
           range: [71, 92],
@@ -1943,7 +1943,7 @@ ${v3PriProf.twoLineStory[1]}`
                   <div class="text-sm font-bold text-[#e8ca88]">65% 主修 / 35% 副修 蜕变基石：${dyn.ks.name}</div>
                   <span>满级且普通五幕通关：主修65点 · 副修35点</span>
                 </div>
-                <p>主修10、副修6且基石列至少1硬点时激活。具体效果由所选副专精或本职精研决定。</p>
+                <p>主修10、副修6且基石列至少投入1点时激活。具体效果由所选副专精或本职精研决定。</p>
               </div>
               <div class="pt-2 border-t border-[#262019] space-y-1.5 text-[11px] text-[#a99b87]">
                 <div><strong class="text-[#d8c39e]">动态 10 槽毕业配装（随路线与副专精联动）：</strong>${dyn.dynamicBis}</div>
@@ -2006,12 +2006,12 @@ ${v3PriProf.twoLineStory[1]}`
                   <div class="lg:col-span-6 flex flex-col justify-between space-y-2">
                     <div class="space-y-2">
                       <div class="text-xs font-bold text-[#ebd5a7]">满级、普通五幕通关：主修65点 + 副修35点</div>
-                      <div>主修 P/Q/T/U 上限 25/25/20/15，解锁需要 0/2/4/6 主修硬点。</div>
-                      <div>副修共鸣、转化、传承、基石各最多15点。转化10硬点可在支持的路线拆分双通道。</div>
+                      <div>主修 P/Q/T/U 上限 25/25/20/15，解锁需要 0/2/4/6 主修实际投入点数。</div>
+                      <div>副修共鸣、转化、传承、基石各最多15点。转化投入10点可在支持的路线拆分双通道。</div>
                     </div>
 
                     <div class="p-2.5 bg-[#16120d] border border-[#4a3a24] text-[11px] text-[#d6c5a9] leading-relaxed">
-                      主修10硬点后选择分支。副修从10级开始投入，传承按1/5/10/15硬点解锁效果。
+                      主修投入10点后选择分支。副修从10级开始投入，传承按1/5/10/15投入点数解锁效果。
                     </div>
                   </div>
                 </div>
@@ -2748,7 +2748,7 @@ ${v3PriProf.twoLineStory[1]}`
             </div>
             <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
               <div class="font-bold text-emerald-300 mb-1">第2步：选辅修(35%)激活共鸣</div>
-              <p>副修10级解锁，最多35点。主修10、副修6、基石列至少1硬点时激活基石。</p>
+              <p>副修10级解锁，最多35点。主修10、副修6、基石列至少投入1点时激活基石。</p>
             </div>
             <div class="p-2.5 bg-[#100d0a] border border-[#2d2419]">
               <div class="font-bold text-sky-300 mb-1">第3步：三阶段平滑换装</div>
@@ -2873,7 +2873,7 @@ ${v3PriProf.twoLineStory[1]}`
             </div>
             <div class="p-2.5 bg-[#0b0f13] border border-emerald-600/50 space-y-1">
               <div class="font-bold text-emerald-300 text-xs">② 解锁 =「功能门槛与武器规矩」</div>
-              <p>副修基石需要主修10、副修6且基石列至少1硬点。特定流派还需对应武器。</p>
+              <p>副修基石需要主修10、副修6且基石列至少投入1点。特定流派还需对应武器。</p>
               <div class="text-[10px] mono-num ${wepOkNow ? 'text-emerald-300' : 'text-rose-300 font-bold'} pt-1 border-t border-stone-800">你当前：副修 ${secSpent}/35点 · 专武${wepRule.enforced ? `[${wepRule.reqLabel}] ${wepOkNow ? '✓正常' : '⚠不符'}` : '自由不限'}</div>
             </div>
             <div class="p-2.5 bg-[#0b0f13] border border-purple-600/50 space-y-1">
@@ -2915,7 +2915,7 @@ ${v3PriProf.twoLineStory[1]}`
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px] leading-relaxed">
             <div class="p-3 bg-[#0e0c0a] border border-[#33271a] space-y-1.5">
               <div class="font-bold text-amber-200 text-xs">1. 主副双职业共鸣</div>
-              <p>在角色页为【${dualTitle}】选择共鸣与转化通道。转化达到10硬点后，可在提供多种通道的路线中拆分点数。</p>
+              <p>在角色页为【${dualTitle}】选择共鸣与转化通道。转化达到10投入点数后，可在提供多种通道的路线中拆分点数。</p>
             </div>
 
             <div class="p-3 bg-[#0e0c0a] border border-[#33271a] space-y-1.5">
@@ -2969,10 +2969,10 @@ ${v3PriProf.twoLineStory[1]}`
                       <td>主修路线定契</td><td>投入第1点主修技能</td><td>洗点后可以重选路线。</td>
                     </tr>
                     <tr>
-                      <td>基石激活</td><td>主修10、副修6、基石列至少1硬点</td><td>由当前组合决定基石效果。</td>
+                      <td>基石激活</td><td>主修10、副修6、基石列至少投入1点</td><td>由当前组合决定基石效果。</td>
                     </tr>
                     <tr>
-                      <td>传承</td><td>1/5/10/15硬点</td><td>软点不能解锁里程碑。</td>
+                      <td>传承</td><td>1/5/10/15实际投入点数</td><td>装备与其他技能加成不能解锁里程碑。</td>
                     </tr>
                     <tr>
                       <td class="p-1.5 border border-[#1f3328] font-bold text-yellow-200">Lv.30/60/90 突破</td>
@@ -3046,13 +3046,13 @@ ${v3PriProf.twoLineStory[1]}`
         <div class="p-3.5 bg-[#141018] border border-purple-700/60 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2138] pb-2">
             <div class="text-sm font-bold text-purple-200">第三章 · 【谐振 Harmonic Synergy】详解 —— 老手伤害比新手高 10 倍的 4 个乘算秘诀</div>
-            <span class="text-[11px] mono-num text-purple-300">核心口诀：硬点互协 × 职业资源锁档 × 2+3+华戒双满套 × 100%转伤超载</span>
+            <span class="text-[11px] mono-num text-purple-300">核心口诀：投入点数互协 × 职业资源锁档 × 2+3+华戒双满套 × 100%转伤超载</span>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] leading-relaxed">
             <div class="p-3 bg-[#0d0a10] border border-[#2c1f38] space-y-1.5">
-              <div class="font-bold text-purple-300 text-xs">1. 技能「硬点互协谐振」—— 为什么要把同路线另外 3 个技能也点满？</div>
-              <p class="text-[#cfc3da]"><strong>大白话区别</strong>：技能等级分两种——① 你升级<strong>亲手点进去的点数（叫「硬点」，最多 20 点）</strong>；② 装备词条加的 <code class="text-amber-200 mono-num">+所有技能</code>（叫「软点」）。<strong>只有亲手点的硬点会给同路线的伙伴技能提供独立百分比乘算增伤！</strong></p>
+              <div class="font-bold text-purple-300 text-xs">1. 技能「投入点数互协谐振」—— 为什么要把同路线另外 3 个技能也点满？</div>
+              <p class="text-[#cfc3da]"><strong>大白话区别</strong>：技能等级分两种——① 你升级<strong>亲手点进去的实际投入点数（最多 20 点）</strong>；② 装备词条加的 <code class="text-amber-200 mono-num">+所有技能</code>（装备与其他技能加成）。<strong>只有亲手投入的点数会给同路线的伙伴技能提供独立百分比乘算增伤！</strong></p>
               <div class="p-2 bg-[#16111c] border border-purple-800/50 text-[#e4d7f2] mono-num">
                 <strong>算账举例</strong>：电法只点满 20 级连锁闪电，单发打 <strong>1,000</strong> 伤；当你把同路线的【闪电箭】也亲手点满 20 级（每点送 +1.8% 独立协同 = <strong>+36%</strong>），再点满前两个机制技（再送 <strong>+38%</strong>），连锁闪电直接变成 <code class="text-amber-300">1000 × 1.36 × 1.38 = 1,877</code> 伤！
               </div>
@@ -3159,7 +3159,7 @@ ${v3PriProf.twoLineStory[1]}`
         <div class="p-3.5 bg-[#0f1318] border border-teal-700/60 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-900/60 pb-2">
             <div class="text-sm font-bold text-teal-200">第五章 · Core-Sim v2 【4×4 跨标签蜕变基石全景矩阵】与【第 5 主动槽 oskill 图鉴】</div>
-            <span>基石条件：主修10、副修6、基石列至少1硬点。</span>
+            <span>基石条件：主修10、副修6、基石列至少投入1点。</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full border-collapse text-[11px]">
@@ -3232,10 +3232,10 @@ ${v3PriProf.twoLineStory[1]}`
     );
     const craftAndEndgameGuides = [
       { title: '共鸣体系总览：双职同系极化共鸣 / 异系破壁共鸣 / 星盘符文共鸣(+35%/级) / 圣杯冠冕共鸣', tag: '圣典第8页 · 特有构建百科', body: '主副同伤害元素触发【同系极化共鸣】(最高-12%穿抗+28%独立增伤，支持100%跨系转伤动态匹配)；不同系触发【异系破壁共鸣】(+急速/+10%减伤+主系免疫时自动异系破免追击)；星盘高塔符文共鸣每级+35%符文掉率；圣杯收集达35%/65%/90%解锁+8%~15%总增伤与符语保底（离线挂机上限固定72h，不受圣杯增幅）！' },
-      { title: '解锁与专武规则：基石与传承 / 流派本命专武限制与默认配武 / 工坊难度门禁', tag: '圣典第8页 · 特有构建百科', body: '主修10、副修6、基石列至少1硬点激活基石，传承按1/5/10/15硬点解锁效果；游侠A必持弓弩、游侠B必持标枪、刺客B必持拳爪、苦修/圣堂B/古祭司B必持近战或变形兵刃(未装备时禁放对应武技，切换路线自动配发默认初始武器)；噩梦Lv.36+解锁15粉尘刻面池，Lv.60+解锁世界石凝练基石珠，地狱解锁破免板与苦痛誓约WT0~WT3！' },
-      { title: '谐振体系总览：技能硬点互协谐振 / 司辰恒温减帧 & 马赛克保球谐振 / 2+3+华戒双满套 / 基石转伤超载', tag: '圣典第8页 · 特有构建百科', body: '亲手投入的基础技能硬点(1~20)触发同路线双主攻(+20%~36%)与机制槽(+38%)互协谐振；司辰A锁[58..88]恒温直减2帧，马赛克/无相聚气85%不耗球连踢；皇家华戒使套装需求-1实现2件双职套+(N-1)件主套双满套同屏谐振；★元素超载关闭暴击换非物理直伤×1.32稳定独立乘区！' },
+      { title: '解锁与专武规则：基石与传承 / 流派本命专武限制与默认配武 / 工坊难度门禁', tag: '圣典第8页 · 特有构建百科', body: '主修10、副修6、基石列至少投入1点激活基石，传承按1/5/10/15投入点数解锁效果；游侠A必持弓弩、游侠B必持标枪、刺客B必持拳爪、苦修/圣堂B/古祭司B必持近战或变形兵刃(未装备时禁放对应武技，切换路线自动配发默认初始武器)；噩梦Lv.36+解锁15粉尘刻面池，Lv.60+解锁世界石凝练基石珠，地狱解锁破免板与苦痛誓约WT0~WT3！' },
+      { title: '谐振体系总览：技能投入互协谐振 / 司辰恒温减帧 & 马赛克保球谐振 / 2+3+华戒双满套 / 基石转伤超载', tag: '圣典第8页 · 特有构建百科', body: '亲手投入的基础技能点数(1~20)触发同路线双主攻(+20%~36%)与机制槽(+38%)互协谐振；司辰A锁[58..88]恒温直减2帧，马赛克/无相聚气85%不耗球连踢；皇家华戒使套装需求-1实现2件双职套+(N-1)件主套双满套同屏谐振；★元素超载关闭暴击换非物理直伤×1.32稳定独立乘区！' },
       { title: '升华体系总览：四维觉醒(156力/136敏/120精)与25fps档位突破升华 + 圣物四重锻造升华链', tag: '圣典第8页 · 特有构建百科', body: '跨越156力/136敏(1.62×暴伤)/120精或更低FCR/IAS/FHR动作帧即触发阶位升华圣环；装备可通过①底材二段升阶(普通→扩展→精华) → ②FP潜能精铸 → ③特绿定点精铸与地狱天然★T0超越追猎 → ④世界之石瓦尔腐化(28%神级+1技能/-8%敌抗基底)完成四重终局升华！' },
-      { title: '56双职组合四维属性与65/35技能加点总纲 (156力/136敏/120精)', tag: '圣典第3页 · 一键配点', body: '156力激活【君主统御】(+4%物免/+8%全抗/+5%CB)；136敏激活【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤，主修游侠额外享远程ED与183敏100%满穿刺)；120精激活【冥思护盾】(22%~32%法力抵伤+6%FCR，每点精力+1.0%汇入桶2法系加法池与武学/远程平权，镶★元素超载时0敏捷)；体力享CTA施放120s快照与古祭司橡木/苦修战旗(+12%)乘算。切至第3页可查看全部56种组合精确配比并一键套用！' },
+      { title: '56双职组合四维属性与65/35技能加点总纲 (156力/136敏/120精)', tag: '圣典第3页 · 一键配点', body: '156力激活【君主统御】(+4%物免/+8%全抗/+5%CB)；136敏激活【剑圣极意】(+10%IAS/+6%CB/1.62×暴伤，主修游侠额外享远程ED与183敏100%满穿刺)；120精激活【冥思护盾】(22%~32%法力抵伤+6%FCR，每点精力+1.0%汇入桶2法系加法池与武学/远程平权，镶★元素超载时0敏捷)；体力享CTA施放120s状态记录与古祭司橡木/苦修战旗(+12%)乘算。切至第3页可查看全部56种组合精确配比并一键套用！' },
       { title: '施法者手工橙链 (2/20 神链配方)', tag: '祭坛 · 手工铸造', body: '8# 拉尔 (Ral) + 12 奥术粉尘 · 角色达 Lv.93 配合基德蓝链使 craftedIlvl ≥ 90 解锁 +2 全技能与最高 +20% FCR，现支持 FP 定向锁词洗练与升档！' },
       { title: '鲜血压碎手套 (20IAS/10CB 屠魔橙手)', tag: '祭坛 · 手工铸造', body: '9# 欧特 (Ort) + 10 奥术粉尘 · 固定附带 6%~10% 压碎打击 (CB) + 吸血 + 生命，可随出 +20% IAS 冲击物理/弓马毕业护手！' },
       { title: '鲜血系吸血橙戒 & 断疗重扣带', tag: '祭坛 · 手工铸造', body: '鲜血戒 (12# Sol + 10粉尘：吸血+力量+生命) · 鲜血重腰带 (7# Tal + 10粉尘：15~35% 撕裂流血锁死红门三魔神回血 + 24%FHR)！' },

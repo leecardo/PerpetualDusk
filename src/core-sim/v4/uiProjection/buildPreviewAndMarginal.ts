@@ -224,10 +224,10 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
     Boolean(resolveActiveInheritedTSlotMetaV44(build)) &&
     !(build.activeSlotReplacements ?? []).includes(ACTIVE_SACRIFICE_REPLACEMENT_ID_2A);
   const slotLabels: Readonly<Record<PrimarySlotIdV4, string>> = {
-    P: '主槽 P (+1 硬点)',
-    Q: '主槽 Q (+1 硬点)',
-    T: '战术 T (+1 硬点)',
-    U: '终极 U (+1 硬点)',
+    P: '主槽 P (+1 投入点数)',
+    Q: '主槽 Q (+1 投入点数)',
+    T: '战术 T (+1 投入点数)',
+    U: '终极 U (+1 投入点数)',
   };
 
   return (['P', 'Q', 'T', 'U'] as const).map((slot) => {
@@ -244,7 +244,7 @@ function computePrimaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: Sof
       const afterMult = canAlloc ? computeReplacedTacticalSlotModifiersV44(curPts + 1).tacticalHardMult : beforeMult;
       return {
         targetKey: 'primary:T', labelZh: slotLabels.T, currentPoints: curPts, canAllocateNext: canAlloc,
-        metricNameZh: '替换战术硬点倍率',
+        metricNameZh: '替换战术投入点数倍率',
         beforeValue: Number(beforeMult.toFixed(4)), afterValue: Number(afterMult.toFixed(4)),
         deltaValue: Number((afterMult - beforeMult).toFixed(4)),
       };
@@ -333,22 +333,22 @@ function computeSecondaryPlusOneRows(build: CharacterBuildSpecV4, softSkills?: S
 
   return [
     {
-      targetKey: 'secondary:r', labelZh: '副系共鸣 r (+1 硬点)', currentPoints: sp.r,
+      targetKey: 'secondary:r', labelZh: '副系共鸣 r (+1 投入点数)', currentPoints: sp.r,
       canAllocateNext: canSec && sp.r < 15, metricNameZh: '共鸣核心增益(%)',
       beforeValue: Number(rBefore.toFixed(2)), afterValue: Number(rAfter.toFixed(2)), deltaValue: Number((rAfter - rBefore).toFixed(2)),
     },
     {
-      targetKey: 'secondary:t', labelZh: '副系转译 t (+1 硬点)', currentPoints: sp.t,
+      targetKey: 'secondary:t', labelZh: '副系转译 t (+1 投入点数)', currentPoints: sp.t,
       canAllocateNext: canSec && sp.t < 15, metricNameZh: '三阶转伤/转译比例(%)',
       beforeValue: Number(tBefore.toFixed(2)), afterValue: Number(tAfter.toFixed(2)), deltaValue: Number((tAfter - tBefore).toFixed(2)),
     },
     {
-      targetKey: 'secondary:inh', labelZh: '副系传承 inh (+1 硬点)', currentPoints: sp.inh,
+      targetKey: 'secondary:inh', labelZh: '副系传承 inh (+1 投入点数)', currentPoints: sp.inh,
       canAllocateNext: canSec && sp.inh < 15, metricNameZh: '传承技能成长倍率',
       beforeValue: Number(inhBefore.toFixed(4)), afterValue: Number(inhAfter.toFixed(4)), deltaValue: Number((inhAfter - inhBefore).toFixed(4)),
     },
     {
-      targetKey: 'secondary:k', labelZh: '有向契印 k (+1 硬点)', currentPoints: sp.k,
+      targetKey: 'secondary:k', labelZh: '有向契印 k (+1 投入点数)', currentPoints: sp.k,
       canAllocateNext: canSec && sp.k < 10, metricNameZh: '契印脉冲效能指数',
       beforeValue: Number(kBefore.toFixed(2)), afterValue: Number(kAfter.toFixed(2)), deltaValue: Number((kAfter - kBefore).toFixed(2)),
     },

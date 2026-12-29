@@ -1122,7 +1122,7 @@ async function runBundleArchiveUiV42(raw?: string): Promise<string | boolean> {
   try {
     await waitForV41SettlementDrainV4();
     await getActiveV41LiveSession()?.waitForPendingWrites();
-    if (!lease() || !await ChronicleRuntime.flushToIdb(true)) throw new Error('无法保存一致快照');
+    if (!lease() || !await ChronicleRuntime.flushToIdb(true)) throw new Error('无法保存当前一致状态');
     return await runExclusiveHostSaveV42(async () => {
       const before = JSON.stringify([ChronicleRuntime.slots, ChronicleRuntime.realms, ChronicleRuntime.itemsLedger,
         ChronicleRuntime.activeSlotId, ChronicleRuntime.offlineAck, ChronicleRuntime.unclaimedOfflineSeconds]);
@@ -1558,12 +1558,12 @@ export function bindV41SanctuaryUiEvents(): void {
           { expectedRev: cas.currentRev },
         );
         if (casOverwrite.status !== 'COMMITTED') {
-          showToast(`创建角色落盘被拒绝（${casOverwrite.errorCode ?? casOverwrite.status}）`, 'error');
+          showToast(`创建角色保存失败（${casOverwrite.errorCode ?? casOverwrite.status}）`, 'error');
           return;
         }
         committedRev = casOverwrite.committedRev ?? cas.currentRev + 1;
       } else {
-        showToast(`创建角色落盘被拒绝（${cas.errorCode ?? cas.status}）`, 'error');
+        showToast(`创建角色保存失败（${cas.errorCode ?? cas.status}）`, 'error');
         return;
       }
     }

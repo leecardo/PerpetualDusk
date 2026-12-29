@@ -32,10 +32,23 @@ export type TacticsNonCastReasonV44 =
 
 export const TACTICS_NON_CAST_REASON_LABELS_ZH_V44: Readonly<Record<TacticsNonCastReasonV44, string>> = Object.freeze({
   mana_or_life_shortage: '魔力/生命不足',
-  secondary_resource_unmet: '副资源未达条件',
+  secondary_resource_unmet: '专属资源不足',
   no_valid_target_or_cap_full: '无合法目标或场上限已满',
   preempted_by_higher_priority: '被高优先级技能抢占',
 });
+
+export function getSecondaryResourceShortageLabelZhV48(masteryId?: string | null): string {
+  if (masteryId === '4A' || masteryId === '4C') return '怒气不足';
+  if (masteryId === '4B') return '无流血目标/血线受限';
+  if (masteryId === '6B') return '聚气珠不足';
+  if (masteryId === '6A') return '无可用地雷/机关';
+  if (masteryId === '5C') return '音节/圣环不足';
+  if (masteryId === '3A' || masteryId === '3B') return '热量条件受限';
+  if (masteryId === '2A' || masteryId === '2B') return '缺尸骸/召唤不足';
+  if (masteryId === '8B' || masteryId === '8C') return '野性/兽群不足';
+  if (masteryId === '7A') return '瞄准层数不足';
+  return TACTICS_NON_CAST_REASON_LABELS_ZH_V44.secondary_resource_unmet;
+}
 
 export interface SlotDecisionCounterV44 {
   readonly slot: PrimarySlotIdV4;
@@ -357,13 +370,13 @@ export function evaluateDynamicResourceDiagnosticV44(
     .filter((x) => x.starve > 0)
     .sort((a, b) => b.starve - a.starve)[0];
   const dominantBottleneck =
-    manaBlocks >= secBlocks ? '魔力/生命不足（或保留底线偏高）' : '副资源未达条件（热量过载/缺尸骸/蓄力不足）';
+    manaBlocks >= secBlocks ? '魔力/生命不足（或保留底线偏高）' : '专属资源不足（怒气/聚气珠/音节/热量/尸骸未达条件）';
   const targetSkillZh = topStarved ? `${topStarved.row.hotkeyZh} ${topStarved.row.skillNameZh}` : '核心主动技能';
   return {
     id: 'live_resource_starvation',
     severity: snap.recentResourceBlockSharePct >= 50 ? 'critical' : 'warn',
-    titleZh: `实战资源断档：近期 ${snap.recentResourceBlockSharePct.toFixed(1)}% 就绪决策点受阻`,
-    detailZh: `近 ${snap.recentWindowDecisionPoints} 次英雄可出手决策点中，${targetSkillZh} 冷却已就绪但因【${dominantBottleneck}】阻塞 ${snap.recentResourceBlockedPoints} 次（累计缺蓝/低血 ${manaBlocks} 次 · 副资源受阻 ${secBlocks} 次）。`,
+    titleZh: `实战资源断档：近期 ${snap.recentResourceBlockSharePct.toFixed(1)}% 技能选择时机受阻`,
+    detailZh: `近 ${snap.recentWindowDecisionPoints} 次英雄可出手时机中，${targetSkillZh} 冷却已就绪但因【${dominantBottleneck}】阻塞 ${snap.recentResourceBlockedPoints} 次（累计缺蓝/低血 ${manaBlocks} 次 · 专属资源受阻 ${secBlocks} 次）。`,
     actionHintZh:
       manaBlocks >= secBlocks
         ? '补充法力回复/击中吸蓝词缀、雇佣冥思光环佣兵，或在自动战术面板调低保留魔力阈值。'

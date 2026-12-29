@@ -564,8 +564,8 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
 }
 
 const T_SLOT_ALLOC_REASONS_V44: Readonly<Record<MasteryIdV4, string>> = {
-  '1A': '每级提升折光直伤与感电帧；满5/10/15硬点依次解锁3层感电、-25F回12蓝与单目标Q+2折射。',
-  '1B': '每级+0.45%异色穿抗（封顶14%）；满5/10/15硬点解锁零耗回8%蓝、Q子段+45%与-25F冰火临抗。',
+  '1A': '每级提升折光直伤与感电帧；实际投入满5/10/15点依次解锁3层感电、-25F回12蓝与单目标Q+2折射。',
+  '1B': '每级+0.45%异色穿抗（封顶14%）；实际投入满5/10/15点解锁零耗回8%蓝、Q子段+45%与-25F冰火临抗。',
   '2A': '每级+14亡灵治疗与+2.5%献祭爆破；5点减伤/+3骨，10点允许献祭魔像，15点零耗骨/白骨盾。',
   '2B': '每级+0.6%「疫源催化」增幅（封顶18%）；5点双尸、10点-25F毒火易伤、15点单首领返Q 45%蓝。',
   '2C': '每级+3.4逆咒毒底伤；5点每类DoT净2层、10点封首领4s闪现、15点净化结最高24%生命护盾。',
@@ -603,9 +603,9 @@ function classifySlotAllocationV43(masteryId: MasteryIdV4, slot: PrimarySlotIdV4
       return { badge: '★双核主加', tone: 'text-amber-300 border-amber-500/70 bg-amber-950/60', reason: '持续物/剧毒底伤随每级直线增长，与主攻并列主力加点。' };
     }
     if (masteryId === '8C') {
-      return { badge: '▲印记协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+0.5%兽群集火增幅（Lv.25封顶+30%），且每满5/10/15硬点给群兽奔袭+3%/6%/9%协同。' };
+      return { badge: '▲印记协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+0.5%兽群集火增幅（Lv.25封顶+30%），且每投入满5/10/15点给群兽奔袭+3%/6%/9%协同。' };
     }
-    return { badge: '▲副加协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+5.5%起手基准倍率，且每满5/10/15硬点给主攻+3%/6%/9%协同增伤。' };
+    return { badge: '▲副加协同', tone: 'text-sky-300 border-sky-600/60 bg-sky-950/50', reason: '每级+5.5%起手基准倍率，且每投入满5/10/15点给主攻+3%/6%/9%协同增伤。' };
   }
   return {
     badge: '◆5/10/15阶',
@@ -634,7 +634,7 @@ export function buildSlotPointPreviewV43(
     : '已达等级/投入上限';
   const noScale = atCur === atPlus1;
   const diffHint = noScale
-    ? '提示：当前继续+1/+2点不会改变连续数值（或尚未跨过硬点里程碑），建议按构筑倾向分配。'
+    ? '提示：当前继续+1/+2点不会改变连续数值（或尚未跨过投入点数里程碑），建议按构筑倾向分配。'
     : meta.reason;
   return {
     allocBadge: meta.badge,

@@ -208,7 +208,7 @@ export async function runSafeHandoffDrainAndSaveV41(
       return {
         ok: false,
         reason: 'SAVE_FAILED',
-        message: `宿主最终落盘失败（${getLastHostFlushErrorV4() ?? 'RETURNED_FALSE'}），已保留本窗口锁与现场。`,
+        message: `最终保存失败（${getLastHostFlushErrorV4() ?? 'RETURNED_FALSE'}），已保留本窗口锁与现场。`,
       };
     }
 

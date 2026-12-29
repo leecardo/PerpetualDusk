@@ -302,7 +302,7 @@ export function restoreCodexOriginContextV44(): boolean {
   if (snap.identitySig !== getCodexActiveIdentitySigV47()) {
     _codexContextStackV44.length = 0;
     syncCodexReturnButtonDomV44();
-    showToast('当前角色或存档域已变更，旧圣典返回快照已清空。', 'info');
+    showToast('当前角色或存档域已变更，旧圣典返回记录已清空。', 'info');
     return false;
   }
 

@@ -119,7 +119,7 @@ export const ARCHIVE_LIFECYCLE_STATES_V47: readonly ArchiveLifecycleDescriptorV4
   {
     kind: 'lease_readonly',
     badgeZh: '不可写 / 双标签接管',
-    ruleZh: '同一时刻仅单个活跃标签页持有写锁；非持锁页自动停表只读，点击接管会先排空原页在途落盘再移交写权。',
+    ruleZh: '同一时刻仅单个活跃标签页持有写锁；非持锁页自动停表只读，点击接管会先完成原页正在保存的任务再移交写权。',
   },
   {
     kind: 'crash_recovery',
@@ -303,7 +303,7 @@ export function formatOfflineClaimOutcomeBannerV47(params: {
   const reasonZh = params.stopReason === 'lease_revoked'
     ? '当前标签页写权已转移或未持锁'
     : params.stopReason === 'qualification_required'
-      ? '当前路点缺少离开时的采样快照'
+      ? '当前路点缺少离开时的采样记录'
       : params.errorCode === 'HOST_FLUSH_FAILED'
         ? '角色进度保存失败，请重新加载核对已提交进度'
         : params.stopReason === 'batch_limit' || params.stopReason === 'completed'

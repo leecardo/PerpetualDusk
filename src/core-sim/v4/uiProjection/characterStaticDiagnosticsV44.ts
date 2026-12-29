@@ -282,7 +282,7 @@ export function evaluateStaticCharacterDiagnosticsV44(params: {
     if (rawInh > 40) overflows.push(`[副系传承] 溢出 +${rawInh - 40} 级`);
   }
   if (overflows.length > 0) {
-    out.push({ id: 'skill_level_overflow', severity: 'warn', titleZh: '技能实际等级超 Lv.40 上限溢出', detailZh: `${overflows.join('、')}（有效等级封顶 Lv.40，超出软硬点不再提升连续等级公式）。`, actionHintZh: '可将溢出槽位的手动点匀给未满协同或战术槽' });
+    out.push({ id: 'skill_level_overflow', severity: 'warn', titleZh: '技能实际等级超 Lv.40 上限溢出', detailZh: `${overflows.join('、')}（有效等级封顶 Lv.40，超出投入与装备加成点数不再提升连续等级公式）。`, actionHintZh: '可将溢出槽位的手动点匀给未满协同或战术槽' });
   }
 
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
@@ -332,7 +332,7 @@ export function evaluateActiveMasteryOverviewV44(params: {
     repBanner = '当前战斗 [5] 槽已由［主动骸骨献祭］接管（原白骨重铸治疗效果已停用）';
   } else if (repInh) {
     const mod = computeReplacedTacticalSlotModifiersV44(build.primaryPoints.T);
-    repBanner = `当前战斗 [5] 槽已由［${cards.inheritanceCard.selected?.label ?? repInh.choiceId}］接管（原技能效果已停用 · 实际 Lv.${cards.inheritanceCard.effectiveLevel} · 主[5]硬点倍率 ×${Number(mod.tacticalHardMult.toFixed(2))} / 冷却 ${cards.inheritanceCard.replacedTCooldownFrames ?? repInh.baseCooldownFrames}F）`;
+    repBanner = `当前战斗 [5] 槽已由［${cards.inheritanceCard.selected?.label ?? repInh.choiceId}］接管（原技能效果已停用 · 实际 Lv.${cards.inheritanceCard.effectiveLevel} · 主[5]投入点数倍率 ×${Number(mod.tacticalHardMult.toFixed(2))} / 冷却 ${cards.inheritanceCard.replacedTCooldownFrames ?? repInh.baseCooldownFrames}F）`;
   }
   return {
     primaryMasteryId: build.primaryMasteryId,

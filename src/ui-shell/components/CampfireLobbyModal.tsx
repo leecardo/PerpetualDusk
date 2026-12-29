@@ -459,7 +459,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
             <div id="campfireArchiveManageBody" className="space-y-2.5 text-[#D8CEB6]/85 leading-relaxed">
               <p className="text-[11px] text-[#D8CEB6]/75">
-                双库整档包含全部角色进度、地图、装备、通货、仓库、圣杯、待领权益与离线水位。仅恢复到空档或完全相同的快照；本地记录冲突时拒绝覆盖。
+                双库整档包含全部角色进度、地图、装备、通货、仓库、圣杯、待领权益与离线水位。仅恢复到空档或完全相同的存档记录；本地记录冲突时拒绝覆盖。
               </p>
               <textarea
                 id="txtCampfireArchiveCode"

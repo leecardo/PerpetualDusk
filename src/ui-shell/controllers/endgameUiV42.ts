@@ -202,7 +202,7 @@ export class EndgameUiV42 {
       : command.kind === 'abandon' ? '<p>确认主动放弃本场？门票不退还；结算待恢复时不可放弃。</p>'
       : command.kind === 'claim_sunder' ? `<p>领取${command.chosenElement ? elemNames[command.chosenElement] + '破免契石' : '职业技能圣板'}。确认时重验实时缺口；仓满或失败保留权益。</p>`
       : command.kind === 'resume' ? '<p>继续已支付场次的当前波，不重扣门票、不重置生命。</p>'
-      : command.kind === 'settle' ? '<p>仅交付已冻结的待领奖励，不重抽；仓满可清理后再试。</p>' : '<p>按历史来源快照续领，不以当前地图替换收益来源。</p>';
+      : command.kind === 'settle' ? '<p>仅交付已冻结的待领奖励，不重抽；仓满可清理后再试。</p>' : '<p>按历史来源记录续领，不以当前地图替换收益来源。</p>';
     const html = `<section role="dialog" aria-modal="true" aria-labelledby="v42EndgameConfirmTitle" class="d2-card p-4 rounded-xl w-full max-w-lg max-h-[85dvh] overflow-y-auto space-y-3 text-sm break-words"><h2 id="v42EndgameConfirmTitle">终局操作确认</h2>${details}<p role="status" aria-live="polite">${this.busy ? '提交中，请勿重复操作。' : stale ? '余额、租约、场次或奖励缺口已变化；本次确认失效，请取消并重新核对。' : esc(this.status)}</p><div class="flex flex-wrap gap-2">${button('cancel', '取消 / 关闭')}${button('commit', '确认本次操作', this.busy || stale)}</div></section>`;
     if (renderedMarkup.get(this.modal) !== html) {
       const focusedAction = this.modal.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.egAction : null;

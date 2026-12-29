@@ -165,8 +165,8 @@ export function evaluateSixGroupStatSourceTreeV44(params: {
     headlineZh: `P/Q/T/U 实际 Lv.${pools.effectiveSlotLevels.P}/${pools.effectiveSlotLevels.Q}/${pools.effectiveSlotLevels.T}/${pools.effectiveSlotLevels.U}`,
     rows: [
       { labelZh: '主系四槽实际等级', valueZh: `[6] Lv.${pools.effectiveSlotLevels.P} · [7] Lv.${pools.effectiveSlotLevels.Q} · [5] Lv.${pools.effectiveSlotLevels.T} · [8] Lv.${pools.effectiveSlotLevels.U}`, sourceZh: `手动投入 ${build.primaryPoints.P}/${build.primaryPoints.Q}/${build.primaryPoints.T}/${build.primaryPoints.U} + 装备全技能 +${softSkills?.allSkills ?? 0}` },
-      { labelZh: 'P ↔ Q 硬点跨槽协同', valueZh: `[6]→[7] ×${pools.pqCrossSynergyMult.Q.toFixed(2)} · [7]→[6] ×${pools.pqCrossSynergyMult.P.toFixed(2)}`, sourceZh: '每满 5 / 10 / 15 手动硬点提供 +3% / +6% / +9% 全载体独立乘区' },
-      { labelZh: '副专精四栏硬点与传承软点', valueZh: `共鸣 ${build.secondaryPoints.r} / 转化 ${build.secondaryPoints.t} / 传承 ${build.secondaryPoints.inh}(软+${softSkills?.inheritanceSpecificSoft ?? 0}) / 基石 ${build.secondaryPoints.k}`, sourceZh: `传承实际等级 Lv.${build.secondaryPoints.inh > 0 ? pools.effectiveInheritanceLevel : 0}（阶梯 ◆${pools.inheritanceMilestoneTier}）` },
+      { labelZh: 'P ↔ Q 投入点数跨槽协同', valueZh: `[6]→[7] ×${pools.pqCrossSynergyMult.Q.toFixed(2)} · [7]→[6] ×${pools.pqCrossSynergyMult.P.toFixed(2)}`, sourceZh: '每满 5 / 10 / 15 实际投入点数提供 +3% / +6% / +9% 全载体独立乘区' },
+      { labelZh: '副专精四栏投入与传承加成', valueZh: `共鸣 ${build.secondaryPoints.r} / 转化 ${build.secondaryPoints.t} / 传承 ${build.secondaryPoints.inh}(装备+${softSkills?.inheritanceSpecificSoft ?? 0}) / 基石 ${build.secondaryPoints.k}`, sourceZh: `传承实际等级 Lv.${build.secondaryPoints.inh > 0 ? pools.effectiveInheritanceLevel : 0}（阶梯 ◆${pools.inheritanceMilestoneTier}）` },
     ],
   };
 
