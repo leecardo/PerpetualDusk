@@ -26,6 +26,7 @@ import {
   renderV41IconBoxHtml,
   renderV41InlineMiniIconHtml,
 } from './v41IconRenderer';
+import { RealStageBridge } from '../../render-stage/stageBridge';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { dropText, playerCatalog, searchText } from './playerCatalog';
 import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
@@ -325,7 +326,7 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string, forceRe
   if (bc && bc.textContent !== breadcrumb) bc.textContent = breadcrumb;
   const session = v41.getSession();
   const returnedMi = q ? getWaypointUiStateV42().lastReturnedMiId : null;
-  const key = JSON.stringify(q ? ['search', q, returnedMi] : [tab,
+  const key = JSON.stringify(q ? [RealStageBridge.tier, 'search', q, returnedMi] : [RealStageBridge.tier, tab,
     tab === 'walkthrough' ? session.build.level :
     tab === 'runewords' ? session.wallet.runes :
     tab === 'class_sets' || tab === 'build_master_guide' ? session.grail.discoveredCatalogIds : null]);

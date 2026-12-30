@@ -40,6 +40,7 @@ import {
   patchInteractiveHtmlV43,
   resolveInteractiveTargetV43,
 } from './battleInteractiveDomGuardV43';
+import { escHtmlV41 } from './v41ItemFormatterZh';
 
 interface GuideNode {
   nodeId: string;
@@ -107,7 +108,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-0.5 rounded bg-sky-950 border border-sky-400/70 text-sky-200 font-bold">✦ 古路点 · 第 ${waveInCycle}/${WAYPOINT_WAVE_COUNT_V42} 波</span>
-            <span class="text-[#ead9bc] font-semibold">第 ${lvlWp.act} 幕 · ${wpDef?.label ?? curr.name} Lv.${lvlWp.effectiveLevel} · ${diffWtLbl}</span>
+            <span class="text-[#ead9bc] font-semibold">第 ${lvlWp.act} 幕 · ${escHtmlV41(wpDef?.label ?? curr.name)} Lv.${lvlWp.effectiveLevel} · ${diffWtLbl}</span>
             ${wpDef ? `<span class="text-emerald-200 text-[11px]">${formatNoImmuneLabelV42(wpDef.noImmuneElements)}</span>` : ''}
             ${lvlWp.isTz ? `<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-400 text-purple-200 font-bold">⚡TZ 生效(基础Lv.${lvlWp.baseLevel})</span>` : ''}
             ${weBadge}
@@ -186,7 +187,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       stateDetail = `已踩亮 D${curr.depth} 安全路点，随身有 ${dirtyCount} 件未入库风险脏包战利品！`;
       quickActionBtns = `
         <button type="button" data-guide-act="extract_now" class="px-2.5 py-1 rounded bg-emerald-800 hover:bg-emerald-700 border border-emerald-400 text-emerald-50 font-bold">🏛 100%完美入库回营</button>
-        <button type="button" data-guide-act="force_step_next" class="ruin-btn-ember px-2.5 py-1 font-semibold">⚔ 携包继续推进 D${curr.depth + 1} →</button>
+        <button type="button" data-guide-act="force_step_next" class="ruin-btn-ember px-2.5 py-1 font-semibold">⚔ 携包继续推进 D${escHtmlV41(curr.depth + 1)} →</button>
       `;
     } else if (nextNodes.some(n => n.type === 'boss') && doneW >= minWaves) {
       const bossNode = nextNodes.find(n => n.type === 'boss') || nextNodes[0];
@@ -210,14 +211,14 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       }
     }
 
-    const wpHint = nextWp ? `下个安全路点: <strong class="text-emerald-300">D${nextWp.depth}</strong>(差${nextWp.depth - curr.depth}层)` : '已越过全部路点';
-    const bossHint = nextBoss ? `下一魔神: <strong class="text-red-300">D${nextBoss.depth} ${nextBoss.name.split('·').pop()}</strong>(差${nextBoss.depth - curr.depth}层)` : (curr.type === 'boss' ? `<strong class="text-red-300">★当前正迎战守关魔神</strong>` : '终章巴尔前夕');
+    const wpHint = nextWp ? `下个安全路点: <strong class="text-emerald-300">D${escHtmlV41(nextWp.depth)}</strong>(差${nextWp.depth - curr.depth}层)` : '已越过全部路点';
+    const bossHint = nextBoss ? `下一魔神: <strong class="text-red-300">D${escHtmlV41(nextBoss.depth)} ${escHtmlV41(nextBoss.name.split('·').pop())}</strong>(差${nextBoss.depth - curr.depth}层)` : (curr.type === 'boss' ? `<strong class="text-red-300">★当前正迎战守关魔神</strong>` : '终章巴尔前夕');
 
     patchInteractiveHtmlV43(box, `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           ${statePill}
-          <span class="text-[#e5d4b7] font-semibold">${actNames[actId] || '庇护所荒野'} · 层级 D${curr.depth}/15 (${overallPct}%)</span>
+          <span class="text-[#e5d4b7] font-semibold">${actNames[actId] || '庇护所荒野'} · 层级 D${escHtmlV41(curr.depth)}/15 (${overallPct}%)</span>
           ${overlevelBadgeHtml}
         </div>
         <div class="text-[11px] text-[#a89a84]">${wpHint} · ${bossHint}</div>
@@ -226,7 +227,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         <div class="md:col-span-5 space-y-1">
           <div class="flex justify-between text-[10px] text-[#9e917e]">
             <span>五幕总远征进度 (D0→D15巴尔)</span>
-            <span class="text-amber-300 font-bold">${curr.depth} / 15 层</span>
+            <span class="text-amber-300 font-bold">${escHtmlV41(curr.depth)} / 15 层</span>
           </div>
           <div class="h-2 rounded bg-black/80 border border-stone-800 overflow-hidden">
             <div class="h-full bg-gradient-to-r from-amber-800 via-amber-500 to-yellow-300 transition-all duration-200" style="width:${overallPct}%"></div>
@@ -243,7 +244,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         </div>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <span class="text-[11px] text-[#d6c5a9]">🧭 ${stateDetail}</span>
+        <span class="text-[11px] text-[#d6c5a9]">🧭 ${escHtmlV41(stateDetail)}</span>
         ${quickActionBtns ? `<div class="flex flex-wrap items-center gap-1.5">${quickActionBtns}</div>` : ''}
       </div>
     `);

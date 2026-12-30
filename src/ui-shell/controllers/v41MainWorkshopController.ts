@@ -247,7 +247,7 @@ export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void
       if (!itemStillExists && snap.targetItemUid) {
         const banner = document.getElementById('v41WsCommitResultBanner');
         if (banner) {
-          banner.innerHTML = `<span data-v47-stale-item-fallback="1" class="text-amber-200">ℹ 原置入装备已拆解或移走，已安全退回祭坛配方总览，未自动选中其他装备。</span>`;
+          renderSafeHtml(banner, `<span data-v47-stale-item-fallback="1" class="text-amber-200">ℹ 原置入装备已拆解或移走，已安全退回祭坛配方总览，未自动选中其他装备。</span>`);
         }
         showToast('原置入装备已拆解或移走，已返回安全列表。', 'info');
       }
@@ -1294,7 +1294,7 @@ export function bindV41MainWorkshopEvents(): void {
           resetAllWorkshopRiskConfirmationsDom();
           showToast('已购入灰白底材并载入祭坛目标槽！', 'gold');
         } else {
-          showToast(`底材购买失败: ${res.errorCode}`, 'warn');
+          showToast(`底材购买失败: ${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
         }
         refreshAllViews(v41);
         return;

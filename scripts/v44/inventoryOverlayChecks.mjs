@@ -45,4 +45,8 @@ async function checkBatchLocks(mod, doc) {
   finish({ ok: false, errorCode: 'REV_CONFLICT' });
   await new Promise(resolve => setImmediate(resolve));
   for (const code of ['REV_CONFLICT', 'ITEM_NOT_FOUND', 'UNKNOWN_CODE']) assert.doesNotMatch(mod.translateV41ErrorCodeZh(code), /[A-Z_]/);
+  for (const code of ['SOCKETED_ITEM_REQUIRES_UNSOCKET_OR_CONFIRM', 'ITEM_NOT_IN_STASH', 'DUPLICATE_SALVAGE_UID', 'RARITY_NOT_FORGEABLE', 'NO_REROLLABLE_VALUE', 'UNKNOWN_BASE_ID']) {
+    assert.notEqual(mod.translateV41ErrorCodeZh(code), mod.translateV41ErrorCodeZh('UNKNOWN_CODE'), code);
+    assert.match(mod.translateV41ErrorCodeZh(code), /[一-龥]/);
+  }
 }

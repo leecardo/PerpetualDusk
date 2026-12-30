@@ -15,6 +15,8 @@ import {
 } from '../../core-sim';
 import { closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 import { showToastUi as showToast } from './hudAndViewsController';
+import { escHtmlV41 } from './v41ItemFormatterZh';
+import { renderSafeHtml } from './renderSafeHtml';
 
 export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
   isOpen() {
@@ -66,12 +68,12 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     const box = document.getElementById('devFormulaTraceBox');
     if (!box) return;
     if (this.formulaTraces.length === 0) {
-      box.innerHTML = `<div class="text-stone-500">${this.traceFormulaEnabled ? '已开启公式拆解，恢复挂机或推进一帧即可看到实时伤害与命中率拆解明细……' : '点击上方「📐 公式拆解: 关」开启后，实时记录每次出招与受击算式。'}</div>`;
+      renderSafeHtml(box, `<div class="text-stone-500">${this.traceFormulaEnabled ? '已开启公式拆解，恢复挂机或推进一帧即可看到实时伤害与命中率拆解明细……' : '点击上方「📐 公式拆解: 关」开启后，实时记录每次出招与受击算式。'}</div>`);
       return;
     }
-    box.innerHTML = this.formulaTraces.map((t: any) =>
-      `<div class="${t.kind === 'out' ? 'text-sky-200' : 'text-amber-200'} border-b border-stone-900 pb-0.5">${t.line}</div>`
-    ).join('');
+    renderSafeHtml(box, this.formulaTraces.map((t: any) =>
+      `<div class="${t.kind === 'out' ? 'text-sky-200' : 'text-amber-200'} border-b border-stone-900 pb-0.5">${escHtmlV41(t.line)}</div>`
+    ).join(''));
   },
 
   populateSpawnerOptions() {
@@ -94,7 +96,7 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     opts.push(`<option value="v41base:v41_base_06_greatsword_eli:4">[符语底材] 4孔 诸神黄昏巨剑</option>`);
     opts.push(`<option value="v41base:v41_base_17_staff_eli:4">[符语底材] 4孔 永恒视界长杖</option>`);
     opts.push(`<option value="v41base:v41_base_21_shield_tower_eli:3">[符语底材] 3孔 不朽圣城巨盾</option>`);
-    sel.innerHTML = opts.join('');
+    renderSafeHtml(sel, opts.join(''));
   },
 
   renderModal() {
@@ -106,17 +108,17 @@ export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
     if (!repBox) return;
 
     if (stampEl) stampEl.textContent = `最近巡检: Tick #${this.lastAuditTick} · ${this.anomalyCount === 0 ? '✓ 全部通过' : `⚠ ${this.anomalyCount} 项告警`}`;
-    repBox.innerHTML = this.lastChecks.map((c: any) => `
+    renderSafeHtml(repBox, this.lastChecks.map((c: any) => `
       <div class="flex items-start justify-between gap-2 p-1.5 rounded ${c.ok ? 'bg-emerald-950/30 border border-emerald-800/40 text-emerald-200' : 'bg-rose-950/50 border border-rose-600/70 text-rose-200 font-bold'}">
-        <span>${c.ok ? '✓' : '✗'} ${c.name}</span>
-        <span class="text-right text-[10px] ${c.ok ? 'text-stone-300' : 'text-rose-200'}">${c.detail}</span>
+        <span>${c.ok ? '✓' : '✗'} ${escHtmlV41(c.name)}</span>
+        <span class="text-right text-[10px] ${c.ok ? 'text-stone-300' : 'text-rose-200'}">${escHtmlV41(c.detail)}</span>
       </div>
-    `).join('');
+    `).join(''));
 
     if (alertBox) {
-      alertBox.innerHTML = this.alerts.length === 0
+      renderSafeHtml(alertBox, this.alerts.length === 0
         ? '<div class="text-emerald-400/80 py-2">✓ 本次会话至今零未捕获 JS 异常、零 Promise 拒绝、零数值越界</div>'
-        : this.alerts.map((a: any) => `<div class="p-1.5 rounded bg-rose-950/60 border border-rose-700/60 text-rose-200">[${a.stamp} · ${a.kind}] ${a.msg}</div>`).join('');
+        : this.alerts.map((a: any) => `<div class="p-1.5 rounded bg-rose-950/60 border border-rose-700/60 text-rose-200">${escHtmlV41(`[${a.stamp} · ${a.kind}] ${a.msg}`)}</div>`).join(''));
     }
 
     if (snapEl) {

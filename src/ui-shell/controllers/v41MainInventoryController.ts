@@ -1959,9 +1959,12 @@ export function bindV41MainInventoryEvents(): void {
         _invBatchInFlightV48 = true;
         try {
           await drainWavesIfPending();
-          if (pane !== uiState.rightPane || selected.some(uid => !uiState.multiSelectedUids.has(uid))) return;
+          if (pane !== uiState.rightPane || selected.length !== uiState.multiSelectedUids.size || selected.some(uid => !uiState.multiSelectedUids.has(uid))) return;
           const s = v41.getSession();
           const fromStash = pane === 'stash';
+          const source = fromStash ? (s.stash ?? []) : s.inventory;
+          const byUid = new Map(source.map(it => [it.itemUid, it]));
+          if (selected.some(uid => !byUid.has(uid))) { showToast(translateV41ErrorCodeZh('ITEM_NOT_FOUND'), 'warn'); return; }
           if (move) {
             // Capacity may limit the selection, but a failed save must never trigger per-item retries.
             const free = fromStash ? BAG_CAPACITY_V41 - s.inventory.length : STASH_CAPACITY_V41 - (s.stash?.length ?? 0);
@@ -1978,18 +1981,15 @@ export function bindV41MainInventoryEvents(): void {
             showToast(`已${fromStash ? '取回' : '入库'} ${itemUids.length} / ${selected.length} 件${partial ? '，容量不足，剩余装备已保留勾选。' : '！'}`, partial ? 'warn' : 'gold');
           } else {
             const locked = Boolean(lock);
-            const source = fromStash ? (s.stash ?? []) : s.inventory;
-            const byUid = new Map(source.map(it => [it.itemUid, it]));
-            if (selected.some(uid => !byUid.has(uid))) { showToast(translateV41ErrorCodeZh('ITEM_NOT_FOUND'), 'warn'); return; }
             const itemUids = selected.filter(uid => Boolean(byUid.get(uid)?.locked) !== locked);
             if (!itemUids.length) { showToast(locked ? '所选装备均已处于锁定状态。' : '所选装备均未锁定。', 'info'); return; }
             const res = await v41.commitIntent({ kind: 'set_locks_v48', expectedRev: s.rev, itemUids, locked });
             if (!res.ok) { showToast(translateV41ErrorCodeZh(res.errorCode), 'warn'); return; }
             showToast(`${locked ? '🔒 已锁定' : '🔓 已解锁'} ${itemUids.length} 件装备！`, 'gold');
           }
-          finish();
         } finally {
           _invBatchInFlightV48 = false;
+          finish();
         }
         return;
       }

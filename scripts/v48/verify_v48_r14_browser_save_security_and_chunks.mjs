@@ -96,6 +96,9 @@ async function checkMapFields(tab, label) {
     const next = sl.dagNodes.find(n => n.nodeId === curr.nextNodeIds[0]);
     const original = { name: curr.name, mod: curr.mod, nextNodeIds: curr.nextNodeIds };
     const branch = { name: next.name, mod: next.mod, nodeId: next.nodeId };
+    const boss = sl.dagNodes.find(n => n.type === 'boss' && n.depth > curr.depth);
+    const bossName = boss.name;
+    const mode = RuinsUxRuntime.cruiseMode;
     const marker = '<b data-map-marker>地图&amp;</b>';
     const id = 'route" data-map-marker="1';
     try {
@@ -103,12 +106,22 @@ async function checkMapFields(tab, label) {
       Object.assign(next, { name: marker, mod: marker, nodeId: id });
       ChronicleRuntime.renderExpeditionAndSlotsUI();
       Stage9Runtime.renderDrawerBranches();
-      return [[roguelikeMapGrid, 'data-dag-next'], [drawerNextBranchesBox, 'data-drawer-next']].every(([box, attr]) =>
+      boss.name = '魔神·' + marker;
+      const guide = document.getElementById('expeditionAutoGuideStrip');
+      const guideSafe = ['manual', 'full_auto'].every(mode => {
+        RuinsUxRuntime.cruiseMode = mode;
+        RuinsUxRuntime.renderExpeditionAutoGuide();
+        return !guide.querySelector('[data-map-marker]') && guide.textContent.split(marker).length === 3;
+      });
+      return guideSafe && [[roguelikeMapGrid, 'data-dag-next'], [drawerNextBranchesBox, 'data-drawer-next']].every(([box, attr]) =>
         !box.querySelector('[data-map-marker]') && box.textContent.includes(marker) &&
         box.querySelector('[' + attr + ']')?.getAttribute(attr) === id);
     } finally {
       Object.assign(curr, original);
       Object.assign(next, branch);
+      boss.name = bossName;
+      RuinsUxRuntime.cruiseMode = mode;
+      RuinsUxRuntime.renderExpeditionAutoGuide();
       ChronicleRuntime.renderExpeditionAndSlotsUI();
       Stage9Runtime.renderDrawerBranches();
     }

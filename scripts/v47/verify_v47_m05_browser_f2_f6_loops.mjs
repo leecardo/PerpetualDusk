@@ -300,7 +300,7 @@ async function verifyAltarAndGrailEdgesInTab(tab) {
     const commitBtn = document.getElementById('btnV41WsCommitCraft');
     commitBtn?.click();
     commitBtn?.click();
-    await new Promise((r) => setTimeout(r, 60));
+    await live.waitForPendingWrites();
     const doubleClickSingleDeduct = live.getSession().wallet.miasmaEssence === miasmaPreStale - 2;
     document.querySelector('[data-ws-submode="W11_MASTERY"]')?.click();
     const switchedToMastery = document.getElementById('selV41WsCraftId')?.value === 'W11_MASTERY';

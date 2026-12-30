@@ -111,11 +111,22 @@ try {
     const codexMs = performance.now() - startSearch;
     if (!codexActiveBreadcrumbLabel.textContent.includes('技能')) throw Error('lost search breadcrumb');
     if (!before || before !== codexContentContainer.firstElementChild) throw Error('unchanged codex search rebuilt');
+    const originalTier = StageBridge.tier;
+    const alternate = originalTier === 'fc_8bit' ? 'hd2d_diorama' : 'fc_8bit';
+    StageBridge.applyThemeToDom(alternate);
+    if (before === codexContentContainer.firstElementChild || inpInGameCodexSearch.value !== '技能') throw Error('stale themed search');
+    StageBridge.applyThemeToDom(originalTier);
     search('no_result_expected_zz');
     if (!codexContentContainer.textContent.includes('no_result_expected_zz')) throw Error('stale codex keyword');
     search('');
     if (codexContentContainer.textContent.includes('no_result_expected_zz')) throw Error('stale codex chapter');
     document.querySelector('[data-codex-tab="runewords"]').click();
+    const icons = () => Array.from(codexContentContainer.querySelectorAll('img'), i => i.src).join();
+    const originalIcons = icons();
+    StageBridge.applyThemeToDom(alternate);
+    if (!originalIcons || !icons() || icons() === originalIcons) throw Error('stale rune icons');
+    StageBridge.applyThemeToDom(originalTier);
+    if (icons() !== originalIcons) throw Error('rune icons not restored');
     const rune = codexContentContainer.textContent.match(/(R[0-9]+)[(]×[0-9]+[)]/)?.[1];
     if (!rune) throw Error('missing runeword recipe');
     const runes = live.getSession().wallet.runes;
@@ -153,7 +164,7 @@ try {
   })()`);
   console.log({ character });
   assert.ok(character.writes <= 10 && character.stable && character.empty && character.restored);
-  const stash = await tab.evalJs(`(() => {
+  const stash = await tab.evalJs(`(async () => {
     const s = PerpetualDuskV41.session.getSession();
     const glove = s.inventory[0];
     s.stash = Array.from({ length: 500 }, (_, i) => ({ ...glove, itemUid: 'bulk_' + i, locked: i === 48 }));
@@ -181,7 +192,25 @@ try {
     const stableReselect = !!selectedCard && inventoryItemsGrid.firstElementChild === selectedCard;
     btnV41MultiSalvagePreview.click();
     const protectedPreview = invBatchPreviewBody.textContent.includes('47 件') && invBatchPreviewBody.textContent.includes('跳过保护 1 件');
-    btnCloseInvBatchPreview.click();
+    const live = PerpetualDuskV41.session;
+    const commit = live.commitIntent;
+    const calls = [];
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    live.commitIntent = async intent => { calls.push(intent.kind); return { ok: false, errorCode: 'REV_CONFLICT' }; };
+    try {
+      btnConfirmInvBatchCommit.click();
+      await settle();
+      if (calls.join() !== 'workshop_craft_v41' || !onlyPageTwo() || btnConfirmInvBatchCommit.disabled) throw Error('failed salvage lost selection or retry');
+      btnCloseInvBatchPreview.click();
+      btnV41MultiMoveContainer.click();
+      await settle();
+      if (calls.join() !== 'workshop_craft_v41,withdraw_many_v48' || !onlyPageTwo()) throw Error('failed move lost selection');
+      btnV41MultiMoveContainer.click();
+      const [gone] = s.stash.splice(95, 1);
+      await settle();
+      if (calls.length !== 2 || cards().join() !== expected.slice(0, -1).join()) throw Error('stale move committed or valid selection lost');
+      s.stash.splice(95, 0, gone);
+    } finally { live.commitIntent = commit; }
     btnV41MultiInvertPage.click();
     const cleared = invMultiSelectBar.textContent.includes('已选择 0 件') && cards()[0] === 'bulk_0';
     inventoryItemsGrid.querySelector('[data-v41-multi-uid="bulk_0"]').click();

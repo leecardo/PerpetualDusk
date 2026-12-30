@@ -453,7 +453,11 @@ export function openV41BatchSalvagePreviewModal(params: {
         if (res.ok) {
           showToast(`批量拆解完成：共拆解 ${safeCandidates.length} 件，回收 +${sumGold} 金币 / +${sumDust} 奥术粉尘！`, 'gold');
         } else {
-          showToast(`拆解被拦截: ${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
+          const saved = keepers.length ? `已锁定 ${keepers.length} 件首选珍品。` : '';
+          showToast(`${saved}拆解被拦截: ${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
+          if (keepers.length) projectV41LoadoutToHostGameV4(params.v41);
+          if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) renderAll();
+          return;
         }
       } else if (keepers.length) {
         showToast(`已自动锁定保护 ${keepers.length} 件首选珍品！`, 'gold');
