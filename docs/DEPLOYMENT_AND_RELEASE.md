@@ -1,6 +1,6 @@
 # 启动、试玩分享与多端部署发布指南
 
-本文以当前 v71 源码及本次 Vite 构建验证为准。`package.json`、README 的版本标签仍为 v63，不能用标签判断代码是否最新。`docs/BUILD_SYSTEM_GUIDE.md` 是游戏装备构筑指南，不是打包说明。
+发布版本以 `package.json` 和 `CHANGELOG.md` 为准，已验证的代码提交及构建哈希见 `docs/v4.8/V48_RELEASE_AUDIT.json`。`docs/BUILD_SYSTEM_GUIDE.md` 是游戏装备构筑指南，不是打包说明。
 
 ## 1. 先选最省事的方式
 
@@ -26,13 +26,20 @@
 ```bash
 node --version
 npm --version
-npm install
+npm ci
 npm run dev
 ```
 
 访问终端打印的地址，通常是 `http://localhost:5173/`；端口占用时 Vite 可能使用下一个端口。不要直接双击源码根目录的 `index.html`，浏览器不能直接运行这里的 TypeScript 模块。
 
-当前仓库没有依赖锁文件，因此先用 `npm install`，不要照搬 `npm ci`。多人协作或 CI 正式发布时，应统一 Node 版本并提交确认过的依赖锁文件，再使用 `npm ci` 获得可复现安装。
+仓库已提交 `package-lock.json`。发布验收请使用干净工作区和完整 Chromium（v4.8.2 已验证 Chromium 148），不要用 `chrome-headless-shell` 替代：它在冻结恢复测试中可能让活动页一直处于隐藏状态。
+
+```bash
+npm run verify:core
+CHROMIUM_BIN=/path/to/chrome npm run verify:release -- --write-reports
+```
+
+确认审计中的 `workingTreeDirty: false`、`l4ReleaseReady: true` 且无跳过项。审计记录的是生成报告前的代码提交；报告另行提交。上述命令不会部署。
 
 ### 手机 / 局域网试玩
 
@@ -86,7 +93,7 @@ dist/
 
 常见托管设置：
 
-- 安装：`npm install`（提交锁文件后用 `npm ci`）。
+- 安装：`npm ci`。
 - 构建命令：`npm run typecheck && npm run test:headless && npm run build`。
 - 发布目录：`dist`。
 - Node：22。
