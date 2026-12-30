@@ -37,6 +37,8 @@ import {
 } from '../../core-sim';
 import { evaluate5CTrinityAuraSnapshotV46 } from '../../core-sim/v4/masteries/c5_paladin/hymnAura5C';
 import { replaceHtmlPreservingDetails } from './detailsState';
+import type { BranchVisualAndCombatProfileV4 } from '../../core-sim/v4/hostSession/v4BranchIdentityV4';
+import { renderSafeHtml } from './renderSafeHtml';
 import { channelText } from './masteryCopy';
 import { skillGuide, skillRoles } from './skillGuide';
 import { buildSlotPointPreviewV43, type SkillEvalContextV43 } from './skillPointBreakdownV43';
@@ -123,7 +125,7 @@ export function renderMasteryHeaderBarV44(params: {
   else if (canDualChannel && tPts < 10) secGoalZh = `转化栏 ${tPts}/10 点开放第二转化通道`;
   else if (canDualChannel) secGoalZh = '✓ 双转化通道配比已开放';
 
-  bar.innerHTML = `
+  renderSafeHtml(bar, `
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-sm font-bold text-[#F3DFB9]">主专精：${esc(params.primaryTitleZh)}</span>
@@ -140,7 +142,7 @@ export function renderMasteryHeaderBarV44(params: {
         <button type="button" data-v44-toggle-route-drawer="1" class="px-2 py-0.5 ruin-btn text-[11px] text-[#D6AC61]">查看路线与重置</button>
       </div>
     </div>
-  `;
+  `);
 }
 
 function buildCompactPurposeLineV47(
@@ -236,7 +238,7 @@ export interface PrimaryCardRenderInputV44 {
   readonly sl: any;
   readonly curDoc: string;
   readonly masteryId: MasteryIdV4;
-  readonly activeBrProf: any;
+  readonly activeBrProf: BranchVisualAndCombatProfileV4 | null;
   readonly priSum: number;
   readonly gearBonus: number;
   readonly st: any;
@@ -436,7 +438,7 @@ export function renderSecondaryFourCardsDomV44(params: {
     const showSac = params.sl?.primaryMastery === 'necrotic_artifice' && params.b?.doctrine === 'A';
     const showWolf = params.sl?.primaryMastery === 'valkyrie_ranger' && params.sl?.secondaryMastery === 'primal_druid' && !params.isExpertiseMode;
     const wolfReady = proj.keystoneCard.hardPoints >= 5 && params.pools.totalPrimaryHard >= 10;
-    statusCard.innerHTML = `
+    renderSafeHtml(statusCard, `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="space-y-0.5"><div class="text-[#D8C7AB]">副专精能力：<strong>共鸣 · 转化 · 传承 · 基石</strong>（栏内更换自动保留已投点数，无需重置）</div><div class="text-[11px] text-[#B8A992]">路线指引：<strong class="text-amber-200">本职精研</strong> = 强化自身循环与本职韧性 ｜ <strong class="text-sky-200">跨职双修</strong> = 借用副职业招牌能力并解锁双职业联动终极被动</div></div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -445,7 +447,7 @@ export function renderSecondaryFourCardsDomV44(params: {
           <button type="button" data-goto-codex-tab="masteries" class="ruin-btn px-2.5 py-1 text-xs text-[#D6AC61]">查阅圣典双专精规则 →</button>
         </div>
       </div>
-    `;
+    `);
   }
 
   const grid = document.getElementById('secondarySkillTreeGrid');
@@ -653,15 +655,15 @@ export function openOrRefreshSecSwitchDiffModalV44(
     const candId = candidateOverride ?? proj.resonanceCard.choices.find((c) => c.choiceId !== curId)?.choiceId ?? curId;
     modalStateV44.candidateId = candId;
     titleEl.textContent = `更换共鸣 · 被动强化（已投入 ${build.secondaryPoints.r} 点保留）`;
-    listEl.innerHTML = proj.resonanceCard.choices.map((c) => {
+    renderSafeHtml(listEl, proj.resonanceCard.choices.map((c) => {
       const isCur = c.choiceId === curId;
       const isSel = c.choiceId === candId;
       return `<button type="button" data-v44-diff-candidate="${esc(c.choiceId)}" class="w-full text-left p-2.5 border text-xs flex items-center justify-between gap-2 ${isSel ? 'bg-[#261D11] border-[#D6AC61] text-[#F7E2B0]' : 'bg-[#12100D] border-[#332A20] text-[#C8BBA5]'}">
         <span class="font-semibold">${isCur ? SELECTION_MARKERS_V44.current : SELECTION_MARKERS_V44.candidate} · ${esc(c.label)}</span>
         <span class="text-[11px] text-[#9C907E]">${isSel ? '预览对比中' : '点击查看对比'}</span>
       </button>`;
-    }).join('');
-    diffEl.innerHTML = renderDiffBoxHtmlV44(evaluateResonanceSwitchDiffV44(proj.resonanceCard.selected?.choiceId, candId, build.secondaryPoints.r));
+    }).join(''));
+    renderSafeHtml(diffEl, renderDiffBoxHtmlV44(evaluateResonanceSwitchDiffV44(proj.resonanceCard.selected?.choiceId, candId, build.secondaryPoints.r)));
   } else if (mode === 'transmute1' || mode === 'transmute2') {
     const c1Id = proj.transmutationCard.channel1.channel?.channelId ?? '';
     const pool = mode === 'transmute2' ? proj.transmutationCard.choices.filter((c) => c.channelId !== c1Id) : proj.transmutationCard.choices;
@@ -671,35 +673,35 @@ export function openOrRefreshSecSwitchDiffModalV44(
     modalStateV44.candidateId = candId;
     const pts = mode === 'transmute2' ? (proj.transmutationCard.channel2?.allocatedPoints ?? 1) : proj.transmutationCard.channel1.allocatedPoints;
     titleEl.textContent = `更换${mode === 'transmute2' ? '第二' : '第一'}转化通道（保留已分配点数）`;
-    listEl.innerHTML = pool.map((c) => {
+    renderSafeHtml(listEl, pool.map((c) => {
       const isCur = c.channelId === curId;
       const isSel = c.channelId === candId;
       return `<button type="button" data-v44-diff-candidate="${esc(c.channelId)}" class="w-full text-left p-2.5 border text-xs flex items-center justify-between gap-2 ${isSel ? 'bg-[#261D11] border-[#D6AC61] text-[#F7E2B0]' : 'bg-[#12100D] border-[#332A20] text-[#C8BBA5]'}">
         <span class="font-semibold">${isCur ? SELECTION_MARKERS_V44.current : SELECTION_MARKERS_V44.candidate} · ${esc(channelText(c, pts || undefined))}</span>
         <span class="text-[11px] text-[#9C907E]">${c.kind === 'stage3_conversion' ? '阶段3转伤' : '属性跨界'}</span>
       </button>`;
-    }).join('');
+    }).join(''));
     const candCh = pool.find((c) => c.channelId === candId) ?? pool[0];
-    if (candCh) diffEl.innerHTML = renderDiffBoxHtmlV44(evaluateTransmutationSwitchDiffV44(curCh, candCh, pts, permMap));
+    if (candCh) renderSafeHtml(diffEl, renderDiffBoxHtmlV44(evaluateTransmutationSwitchDiffV44(curCh, candCh, pts, permMap)));
   } else {
     const curSpec = proj.inheritanceCard.selected ?? undefined;
     const curId = curSpec?.choiceId ?? proj.inheritanceCard.choices[0]?.choiceId ?? '';
     const candId = candidateOverride ?? proj.inheritanceCard.choices.find((c) => c.choiceId !== curId)?.choiceId ?? curId;
     modalStateV44.candidateId = candId;
     titleEl.textContent = `更换传承 · 跨系额外能力（已投入 ${build.secondaryPoints.inh} 点保留）`;
-    listEl.innerHTML = proj.inheritanceCard.choices.map((c) => {
+    renderSafeHtml(listEl, proj.inheritanceCard.choices.map((c) => {
       const isCur = c.choiceId === curId;
       const isSel = c.choiceId === candId;
       return `<button type="button" data-v44-diff-candidate="${esc(c.choiceId)}" class="w-full text-left p-2.5 border text-xs flex items-center justify-between gap-2 ${isSel ? 'bg-[#261D11] border-[#D6AC61] text-[#F7E2B0]' : 'bg-[#12100D] border-[#332A20] text-[#C8BBA5]'}">
         <span class="font-semibold">${isCur ? SELECTION_MARKERS_V44.current : SELECTION_MARKERS_V44.candidate} · ${esc(c.label)}</span>
         <span class="text-[11px] text-sky-300">${c.replacesSlot === 'T' ? '接管战术槽 [5]' : '独立跨系能力'}</span>
       </button>`;
-    }).join('');
+    }).join(''));
     const candSpec = proj.inheritanceCard.choices.find((c) => c.choiceId === candId) ?? proj.inheritanceCard.choices[0];
     if (candSpec) {
-      diffEl.innerHTML = renderDiffBoxHtmlV44(
+      renderSafeHtml(diffEl, renderDiffBoxHtmlV44(
         evaluateInheritanceSwitchDiffV44(curSpec, candSpec, build.secondaryPoints.inh, liveCtx.snap?.softSkills.inheritanceSpecificSoft ?? 0, build.primaryPoints.T),
-      );
+      ));
     }
   }
   modal.classList.remove('hidden');

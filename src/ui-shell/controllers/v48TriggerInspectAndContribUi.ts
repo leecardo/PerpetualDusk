@@ -247,7 +247,7 @@ export function renderComparisonTriggerDeltaHtmlV48(params: {
     return '';
   }
   const base = FORMAL_CATALOG_V41.getBaseById(params.candidate.baseId);
-  const slot = (params.targetSlot ?? base?.allowedHeroSlots[0]) as any;
+  const slot = base?.allowedHeroSlots.find(s => params.targetSlot == null || s === params.targetSlot);
   if (!slot) return '';
   const plan = params.v41.dryRunIntent({ kind: 'equip_hero_item', smartSwap: true, expectedRev: sess.rev, itemUid: params.candidate.itemUid, targetSlot: slot });
   if (!plan.candidateSession || !plan.compiledLoadout) return '';

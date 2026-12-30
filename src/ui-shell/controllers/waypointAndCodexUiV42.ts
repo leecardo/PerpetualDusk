@@ -14,7 +14,6 @@ import {
   getWaypointByIdV42,
   getWaypointRewardBreakdownV42,
   getWaypointsByActV42,
-  isTerrorZoneUnlockedForSlotV42,
   isWaypointUnlockedForSlotV42,
   normalizeTormentTierV42,
   normalizeWaypointDifficultyV42,

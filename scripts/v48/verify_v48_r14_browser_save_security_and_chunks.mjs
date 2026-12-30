@@ -89,6 +89,33 @@ async function checkPreviews(tab, label) {
     assert.equal(routes, true, `${label}: offline route identity`);
 }
 
+async function checkMapFields(tab, label) {
+  const safe = await tab.evalJs(`(() => {
+    const sl = ChronicleRuntime.getActiveSlot();
+    const curr = ChronicleRuntime.getCurrentDagNode();
+    const next = sl.dagNodes.find(n => n.nodeId === curr.nextNodeIds[0]);
+    const original = { name: curr.name, mod: curr.mod, nextNodeIds: curr.nextNodeIds };
+    const branch = { name: next.name, mod: next.mod, nodeId: next.nodeId };
+    const marker = '<b data-map-marker>地图&amp;</b>';
+    const id = 'route" data-map-marker="1';
+    try {
+      Object.assign(curr, { name: marker, mod: marker, nextNodeIds: [id] });
+      Object.assign(next, { name: marker, mod: marker, nodeId: id });
+      ChronicleRuntime.renderExpeditionAndSlotsUI();
+      Stage9Runtime.renderDrawerBranches();
+      return [[roguelikeMapGrid, 'data-dag-next'], [drawerNextBranchesBox, 'data-drawer-next']].every(([box, attr]) =>
+        !box.querySelector('[data-map-marker]') && box.textContent.includes(marker) &&
+        box.querySelector('[' + attr + ']')?.getAttribute(attr) === id);
+    } finally {
+      Object.assign(curr, original);
+      Object.assign(next, branch);
+      ChronicleRuntime.renderExpeditionAndSlotsUI();
+      Stage9Runtime.renderDrawerBranches();
+    }
+  })()`);
+  assert.equal(safe, true, `${label}: map fields must remain literal text and intact IDs`);
+}
+
 async function runBrowserXssAndStorageSafety(url, label) {
   const profile = mkdtempSync(join(tmpdir(), `pd-r14-${label}-`));
   let browser;
@@ -117,6 +144,7 @@ async function runBrowserXssAndStorageSafety(url, label) {
     await tab.waitFor(`ChronicleRuntime.hasActiveCharacter()`);
     await checkPreviews(tab, label);
     await checkClipboard(tab, label);
+    await checkMapFields(tab, label);
 
     const xss = await tab.evalJs(`(async () => {
       Game.paused = true;

@@ -1,4 +1,4 @@
-import type { ChronicleSaveEnvelopeV41, SaveDomainV4 } from '../../core-sim/v4/contracts';
+import type { ChronicleSaveEnvelopeV41 } from '../../core-sim/v4/contracts';
 import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from '../../core-sim/v4/hostSession/shellArchiveCodecV4';
 import { createMaterializedHeroSlotV4, buildPureZeroLegacyRealmV4, nextLogicalClockMsV4 } from '../../core-sim/v4/hostSession/shellDagAndSlotsV4';

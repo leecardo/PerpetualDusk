@@ -789,10 +789,10 @@ export function attachStageAndChronicleUiExtensions(): void {
     cards.push(`
       <div class="p-2.5 rounded-lg border-2 border-amber-500 bg-amber-950/40 space-y-1">
         <div class="flex items-center justify-between text-xs">
-          <span class="font-bold text-amber-200">▶ 当前所在：${curr.name}</span>
-          <span class="text-[10px] mono-num px-1.5 py-0.5 rounded bg-black/70 text-amber-300">Lv.${curr.lvl}</span>
+          <span class="font-bold text-amber-200">▶ 当前所在：${escSlotHtml(curr.name)}</span>
+          <span class="text-[10px] mono-num px-1.5 py-0.5 rounded bg-black/70 text-amber-300">Lv.${escSlotHtml(curr.lvl)}</span>
         </div>
-        <p class="text-[11px] text-stone-300 line-clamp-2">${curr.mod}</p>
+        <p class="text-[11px] text-stone-300 line-clamp-2">${escSlotHtml(curr.mod)}</p>
       </div>
     `);
     // 下一层可达分支按钮（当前层清剿完成后解锁推进）
@@ -806,12 +806,12 @@ export function attachStageAndChronicleUiExtensions(): void {
         : 'border-[#383027] bg-[#161310] hover:border-[#8e734b] hover:bg-[#1e1a15]';
       const actionVerb = canStepNext ? '推进分支 →' : '⏳ 清剿后推进 →';
       cards.push(`
-        <button type="button" data-dag-next="${nx.nodeId}" aria-disabled="${canStepNext ? 'false' : 'true'}" class="dag-branch-btn text-left p-2.5 rounded-lg border transition ${borderCls} ${lockedBranchCls}">
+        <button type="button" data-dag-next="${escSlotHtml(nx.nodeId)}" aria-disabled="${canStepNext ? 'false' : 'true'}" class="dag-branch-btn text-left p-2.5 rounded-lg border transition ${borderCls} ${lockedBranchCls}">
           <div class="flex items-center justify-between text-xs mb-1">
-            <span class="font-bold ${isWp ? 'text-emerald-300' : isBoss ? 'text-red-300' : 'text-purple-200'}">${actionVerb} ${nx.name}</span>
-            <span class="text-[10px] mono-num px-1 rounded bg-black/60 text-stone-300">Lv.${nx.lvl}</span>
+            <span class="font-bold ${isWp ? 'text-emerald-300' : isBoss ? 'text-red-300' : 'text-purple-200'}">${actionVerb} ${escSlotHtml(nx.name)}</span>
+            <span class="text-[10px] mono-num px-1 rounded bg-black/60 text-stone-300">Lv.${escSlotHtml(nx.lvl)}</span>
           </div>
-          <p class="text-[11px] text-stone-400 line-clamp-2">${nx.mod}</p>
+          <p class="text-[11px] text-stone-400 line-clamp-2">${escSlotHtml(nx.mod)}</p>
         </button>
       `);
     }
@@ -823,10 +823,10 @@ export function attachStageAndChronicleUiExtensions(): void {
       const skipVerb = canStepNext ? '✦ 传送越层折跃 →' : '⏳ 清剿后折跃 →';
       for (const sn of skipNodes) {
         cards.push(`
-          <button type="button" data-dag-skip="${sn.nodeId}" aria-disabled="${canStepNext ? 'false' : 'true'}" class="dag-skip-btn text-left p-2.5 rounded-lg border border-fuchsia-500/70 bg-purple-950/35 hover:bg-purple-900/45 transition ${lockedBranchCls}">
+          <button type="button" data-dag-skip="${escSlotHtml(sn.nodeId)}" aria-disabled="${canStepNext ? 'false' : 'true'}" class="dag-skip-btn text-left p-2.5 rounded-lg border border-fuchsia-500/70 bg-purple-950/35 hover:bg-purple-900/45 transition ${lockedBranchCls}">
             <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-bold text-fuchsia-200">${skipVerb} ${sn.name}</span>
-              <span class="text-[10px] mono-num px-1 rounded bg-purple-950 border border-fuchsia-500/50 text-fuchsia-200">越过D${curr.depth + 1}</span>
+              <span class="font-bold text-fuchsia-200">${skipVerb} ${escSlotHtml(sn.name)}</span>
+              <span class="text-[10px] mono-num px-1 rounded bg-purple-950 border border-fuchsia-500/50 text-fuchsia-200">越过D${escSlotHtml(curr.depth + 1)}</span>
             </div>
             <p class="text-[11px] text-purple-200/80 line-clamp-2">${mobProfMap.hasPermanentTeleport ? '零消耗空间穿墙' : `消耗1发传送聚气(余${mobProfMap.chargesLeft})`} · 直扑目标节点！</p>
           </button>
@@ -1788,8 +1788,8 @@ export const Stage9Runtime: any = {
     }
     const canStepDrawer = (curr.depth || 0) === 0 || Boolean(curr.cleared);
     patchInteractiveHtmlV43(box, nextNodes.map(n => `
-      <button type="button" data-drawer-next="${n.nodeId}" aria-disabled="${canStepDrawer ? 'false' : 'true'}" class="px-2.5 py-1.5 rounded bg-amber-950/85 hover:bg-amber-900 border border-amber-600/60 text-amber-100 font-semibold ${canStepDrawer ? '' : 'opacity-65 cursor-not-allowed'}">
-        ${canStepDrawer ? '推进' : '⏳ 清剿后推进'} D${n.depth} · ${n.name}
+      <button type="button" data-drawer-next="${escCeremonyHtml(n.nodeId)}" aria-disabled="${canStepDrawer ? 'false' : 'true'}" class="px-2.5 py-1.5 rounded bg-amber-950/85 hover:bg-amber-900 border border-amber-600/60 text-amber-100 font-semibold ${canStepDrawer ? '' : 'opacity-65 cursor-not-allowed'}">
+        ${canStepDrawer ? '推进' : '⏳ 清剿后推进'} D${escCeremonyHtml(n.depth)} · ${escCeremonyHtml(n.name)}
       </button>
     `).join(''));
   },
