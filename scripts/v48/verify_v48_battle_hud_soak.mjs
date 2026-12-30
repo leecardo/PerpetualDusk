@@ -74,7 +74,15 @@ try {
       const node = cr.getActiveSlot().dagNodes.find(n => n.depth === 1);
       cr.advanceToDagNode(node.nodeId, false);
     }
-    Game.speedMult = 5;
+    Game.speedMult = 2;
+    const schedule = window.setInterval;
+    try {
+      window.setInterval = (fn, ms, ...args) => {
+        if (ms === 16) window.__soakFallback = fn;
+        return schedule(fn, ms, ...args);
+      };
+      btnCycleSpeed.click();
+    } finally { window.setInterval = schedule; }
     Game.paused = false;
   })()`);
   await tab.waitFor('Game.combat.tick > 10 && Game.combat.enemies.length > 0');
@@ -108,11 +116,22 @@ try {
     const start = Game.combat.tick;
     const now = performance.now();
     for (let i = 1; i <= 400; i++) Stage8Runtime.stepFromVsync(now + i * 40);
+    const paint = StageBridge.paintBattleCanvasNow;
+    let paints = 0;
+    try {
+      StageBridge._lastActiveVsyncWallMs = 0;
+      StageBridge.paintBattleCanvasNow = () => { paints++; };
+      window.__soakFallback();
+    } finally {
+      StageBridge.paintBattleCanvasNow = paint;
+      delete window.__soakFallback;
+    }
     const paused = Game.paused;
     Game.paused = true;
-    return { ticks: Game.combat.tick - start, paused, rev: PerpetualDuskV41.session.getSession().rev };
+    return { ticks: Game.combat.tick - start, paused, paints, rev: PerpetualDuskV41.session.getSession().rev };
   })()`);
   assert.equal(burst.paused, false);
+  assert.equal(burst.paints, 0, 'fallback clock repainted a blocked combat tick');
   assert.ok(burst.ticks > 0 && burst.ticks < 1900, `unexpected slow-storage ticks: ${burst.ticks}`);
   await tab.waitFor('!hasPendingV41SettlementsV4()', 15000);
   const drained = await tab.evalJs('({ tick: Game.combat.tick, rev: PerpetualDuskV41.session.getSession().rev })');

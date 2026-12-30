@@ -60,7 +60,7 @@ import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 import { isTabLeaseActiveForClocks, setTabLeaseRestartClockHook } from './v41TabLeaseUiController';
 import { kickPendingOfflineIfIdleV43 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
-import { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43 } from '../../core-sim/v4/hostSession/onlineWaveDispatchV42';
+import { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43, isOnlineWaveQueueFullV42 } from '../../core-sim/v4/hostSession/onlineWaveDispatchV42';
 
 
 function SanctuaryBuildAndexHasSuspended(sbc: any): boolean {
@@ -210,11 +210,14 @@ export function restartLoopTimer() {
       const steps = Game.speedMult === 5 ? 2 : 1;
       for (let i = 0; i < steps; i++) stepSingleTick();
     }
+    // 保持时钟同步，但结算积压且战斗未推进时不重复合成同一帧。
+    const advanced = (Game.combat?.tick ?? 0) !== tickBefore;
+    if (!advanced && isOnlineWaveQueueFullV42()) return;
     if (typeof StageBridge !== 'undefined') {
       StageBridge.frameDtSec = bgIntervalMs / 1000;
       StageBridge.smoothTimeSec = (StageBridge.smoothTimeSec || 0) + StageBridge.frameDtSec;
     }
-    if ((Game.combat?.tick ?? 0) !== tickBefore) {
+    if (advanced) {
       const lastDomMs = (Game as any)._lastBgHudSyncMsV43 || 0;
       if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 56 : 200)) {
         (Game as any)._lastBgHudSyncMsV43 = nowMs;
