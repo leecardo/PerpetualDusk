@@ -30,8 +30,8 @@ import {
 
 export interface MinimalIdbBackendV4 {
   readonly dbName: string;
-  runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV4>) => T): Promise<T>;
-  runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV4>) => T): Promise<T>;
+  runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV4>) => T, onlyKey?: string): Promise<T>;
+  runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV4>) => T, onlyKey?: string): Promise<T>;
 }
 
 class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
@@ -54,21 +54,20 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
     return this.dbPromise;
   }
 
-  public async runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV4>) => T): Promise<T> {
+  public async runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV4>) => T, onlyKey?: string): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readonly');
       const st = tx.objectStore(storeName);
       const map = new Map<string, DualBankSlotRecordV4>();
-      const cursorReq = st.openCursor();
+      const cursorReq = st.openCursor(onlyKey);
       cursorReq.onsuccess = () => {
         const cur = cursorReq.result;
         if (cur) {
           map.set(String(cur.key), cur.value as DualBankSlotRecordV4);
-          cur.continue();
-        } else {
-          resolve(fn(map));
+          if (onlyKey === undefined) return cur.continue();
         }
+        resolve(fn(map));
       };
       cursorReq.onerror = () => reject(cursorReq.error);
       tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
@@ -76,7 +75,7 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
     });
   }
 
-  public async runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV4>) => T): Promise<T> {
+  public async runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV4>) => T, onlyKey?: string): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
@@ -84,21 +83,20 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
       const map = new Map<string, DualBankSlotRecordV4>();
       const initialKeys = new Set<string>();
       let out!: T;
-      const cursorReq = st.openCursor();
+      const cursorReq = st.openCursor(onlyKey);
       cursorReq.onsuccess = () => {
         const cur = cursorReq.result;
         if (cur) {
           const k = String(cur.key);
           initialKeys.add(k);
           map.set(k, cur.value as DualBankSlotRecordV4);
-          cur.continue();
-        } else {
-          out = fn(map);
-          for (const oldKey of initialKeys) {
-            if (!map.has(oldKey)) st.delete(oldKey);
-          }
-          for (const [k, v] of map.entries()) st.put(v, k);
+          if (onlyKey === undefined) return cur.continue();
         }
+        out = fn(map);
+        for (const oldKey of initialKeys) {
+          if (!map.has(oldKey)) st.delete(oldKey);
+        }
+        for (const [k, v] of map.entries()) st.put(v, k);
       };
       cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB_RW_CURSOR_ERROR'));
       tx.oncomplete = () => resolve(out);
@@ -156,7 +154,7 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
 
   public async loadSlot(coord: V4SlotCoordinate): Promise<V4LoadSlotResult> {
     const key = formatSlotStorageKeyV4(coord);
-    return this.backend.runRead(V4_IDB_STORE_NAME, (map) => evaluateDualBankLoadV4(map.get(key) ?? null, coord));
+    return this.backend.runRead(V4_IDB_STORE_NAME, (map) => evaluateDualBankLoadV4(map.get(key) ?? null, coord), key);
   }
 
   public async commitSlotCas(
@@ -169,7 +167,7 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
       const { result, nextRecord } = evaluateDualBankCasCommitV4(map.get(key) ?? null, coord, nextDraft, options);
       if (nextRecord) map.set(key, nextRecord);
       return result;
-    });
+    }, key);
   }
 
   public async restoreVerifiedBackup(coord: V4SlotCoordinate): Promise<V4LoadSlotResult> {
@@ -178,7 +176,7 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
       const { loadResult, repairedRecord } = evaluateBackupRestoreV4(map.get(key) ?? null, coord);
       if (repairedRecord) map.set(key, repairedRecord);
       return loadResult;
-    });
+    }, key);
   }
 
   public async freezeExpertPermadeath(coord: V4SlotCoordinate, expectedRev: number): Promise<V4CasCommitResult> {
@@ -211,7 +209,7 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
   public async readRollingBankV4(accountId: string, tag: StorageBankIdV4): Promise<string | null> {
     const key = formatRollingRosterKeyV4(accountId);
     const rec = await this.backend.runRead(V4_IDB_STORE_NAME, map =>
-      map.has(key) ? map.get(key) : { activeBank: null, bankA: null, bankB: null });
+      map.has(key) ? map.get(key) : { activeBank: null, bankA: null, bankB: null }, key);
     if (rec && rec.activeBank === null && rec.bankA === null && rec.bankB === null) return null;
     if (!rec || (rec.bankA == null && rec.bankB == null)) {
       throw new Error('INVALID_ROLLING_RECORD');
@@ -229,7 +227,7 @@ export class IndexedDbV4StorageAdapter implements IV4StorageAdapter {
         bankB: tag === 'B' ? rawJson : cur.bankB,
       });
       return true;
-    });
+    }, key);
   }
 
   public async wipeRollingBanksV4(accountId: string): Promise<boolean> {

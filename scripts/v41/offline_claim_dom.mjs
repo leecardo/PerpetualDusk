@@ -45,6 +45,7 @@ function createEventableDomEnv() {
   };
   globalThis.document = doc;
   globalThis.window = win;
+  globalThis.CSS ??= { escape: String };
   return { doc, win };
 }
 

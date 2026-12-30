@@ -19,7 +19,7 @@ function buildOfflineSafetyApi(tmp) {
     platform: 'node',
     bundle: true,
     outfile: path.join(tmp, 'api.cjs'),
-    alias: { 'virtual:perpetual-dusk-inline-sprites': path.join(tmp, 'sprites.js') },
+    alias: { dompurify: path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs'), 'virtual:perpetual-dusk-inline-sprites': path.join(tmp, 'sprites.js') },
     stdin: {
       resolveDir: ROOT,
       contents: `

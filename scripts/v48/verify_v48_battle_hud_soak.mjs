@@ -87,8 +87,32 @@ try {
   })()`);
   await tab.waitFor('Game.combat.tick > 10 && Game.combat.enemies.length > 0');
   // 首波结算会挂载战利品及相关交互；按实际进度预热，避免慢机在初始化期间采样。
+  await tab.evalJs(`(() => {
+    const proto = IDBObjectStore.prototype;
+    const cursor = proto.openCursor, get = proto.get, put = proto.put;
+    const counts = { scans: 0, reads: 0, writes: 0 };
+    for (const [name, original] of Object.entries({ openCursor: cursor, get, put })) {
+      proto[name] = function (...args) {
+        if (this.transaction.db.name === 'PerpetualDuskChronicleDB_v4') {
+          if (name === 'put') counts.writes++;
+          else if (args[0] == null) counts.scans++;
+          else counts.reads++;
+        }
+        return original.apply(this, args);
+      };
+    }
+    window.finishStorageProbe = () => {
+      Object.assign(proto, { openCursor: cursor, get, put });
+      delete window.finishStorageProbe;
+      return counts;
+    };
+  })()`);
   const initialRev = await tab.evalJs('PerpetualDuskV41.session.getSession().rev');
   await tab.waitFor(`PerpetualDuskV41.session.getSession().rev >= ${initialRev + 3}`, 30000);
+  const storage = await tab.evalJs('finishStorageProbe()');
+  console.log({ storage });
+  assert.equal(storage.scans, 0, 'wave settlement scanned the whole V4 store');
+  assert.ok(storage.reads > 0 && storage.writes > 0);
   const samples = [];
   for (let i = 0; i <= 5; i++) {
     if (i) await sleep(seconds * 200);

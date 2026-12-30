@@ -46,6 +46,7 @@ function buildBundle() {
     path.join(ROOT, 'node_modules/.bin/esbuild'),
     [
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
     ],
