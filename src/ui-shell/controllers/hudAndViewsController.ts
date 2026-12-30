@@ -10,6 +10,8 @@ import { renderV41MainGrailSanctuary } from './v41MainGrailController';
 import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActiveInheritedTSlotMetaV44,
   resolveNativeSlotManaCostV44, V4_POINT_BUDGET, V4_STATIC_REGISTRY_BUNDLE } from '../../core-sim';
 import type { SimBattleWorldV4 } from '../../core-sim/v4/runtime/battleWorld';
+import type { ItemEntity } from '../../core-sim/types';
+import type { SpawnedUiEnemyV42 } from '../../core-sim/v4/hostSession/zoneEcologyTypesV42';
 import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44, resolveCarrierAttackIasPctV43 } from '../../core-sim/v4/runtime/actionTimingRouterV43';
 import { canDetonateMineV48, requiredKickOrbs6BV48, resolveAssassinConstructCapLimitV43 } from '../../core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B';
 import { evaluate6CFadeStateV46 } from '../../core-sim/v4/masteries/triMasteryStatusHelpersV46';
@@ -27,32 +29,25 @@ import {
  */
 import {
   BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
-  HORADRIC_JEWELS, JEWEL_MAP, AFFIX_POOL, ATLAS_NODES, MERC_ARCHETYPES,
-  MASTERY_DEFS, MASTERY_DOCTRINES, DIFFICULTY_TIERS, formatStatLine,
-  getUniqueGrailRarityTier, getSetGrailRarityTier, calcRunewordEquipLevelInfo, isOriginalRuneword,
+  MERC_ARCHETYPES, MASTERY_DEFS, getUniqueGrailRarityTier, calcRunewordEquipLevelInfo,
   matchesRunewordBase
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import { coreSimStore } from '../../core-sim/store';
 import {
-  calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp,
-  getGrailBonuses, getActiveDifficultySpec, checkCanEquipToTarget,
-  getActiveMercSpec, isItemCompatibleWithActiveMercWeapon, getMercTargetSlotForHeroGear,
-  getActiveDoctrineCode, getActiveDamageProfile, calcMonsterHitChance,
-  getEffectiveHeroSkillBonus, getHeroAggregatedStats, getMercAggregatedStats,
+  calcSorcCastFrames, calcSorcFhrFrames, probeNextBp,
+  getGrailBonuses, getActiveDifficultySpec, getActiveMercSpec, getActiveDoctrineCode,
+  getHeroAggregatedStats, getMercAggregatedStats,
   getActiveMasteryKit, getDynamicGambitLabel, calcMasteryActionFrames,
-  isItemIndestructible, getUsedSocketCount,
-  resolveSocketedJewelLabel, formatAllowedClassesLabel, getItemAllowedClasses,
-  CLAW_BASE_IDS, WARRIOR_DUAL_WIELD_BASE_IDS, HAND_XBOW_BASE_IDS, checkWeaponOffhandPairCompat, isCraftableRareOrOrange, findItemAnywhere, getAllOwnedItems,
-  Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
+  Stage6Runtime, MonsterEcologyRuntime, Stage7Runtime,
   ItemProcRuntime, ChronicleRuntime, calcEffectiveUniqueMf,
-  calcEnemyEffectiveLightRes, getActiveMasteryKey, uid,
-  getHeroXpProgressSnapshot, getItemSlotCategoryMeta, analyzeDuplicateRelics, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
-  getMercBuybackCost, getGambitThresholdMeta, resolveRunewordModifierRange,
+  calcEnemyEffectiveLightRes, getActiveMasteryKey,
+  getHeroXpProgressSnapshot, GAMBIT_PRESET_SPECS, getActiveGambitPresetId,
+  getMercBuybackCost, getGambitThresholdMeta,
   getMasteryPluginV2, getPrimaryDoctrineV2, getActiveSlotBranchProfileV4
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
-import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
+import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI, syncHudText } from './ceremonyAndStageUiController';
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace, hasInventoryUiDeps, registerInventoryUiDeps } from './inventoryWorkspaceController';
@@ -67,17 +62,17 @@ import {
   formatEnemyTimedStatusesHtmlV42,
 } from './waypointAndCodexUiV42';
 
-export function pushLog(msg, cls = 'text-stone-300') {
+export function pushLog(msg: string, cls = 'text-stone-300') {
   const sec = (Game.combat.tick / 25).toFixed(1);
   Game.combat.logs.unshift({ sec, msg, cls });
   while (Game.combat.logs.length > GOTHIC_LOG_RING_CAP_V48) Game.combat.logs.pop();
   if (Game.activeTab === 'battle') renderCombatLogs();
 }
 
-export function showToast(text, tone = 'info') {
+export function showToast(text: string, tone = 'info') {
   const box = document.getElementById('toastContainer');
   const el = document.createElement('div');
-  const borderMap = {
+  const borderMap: Record<string, string> = {
     gold: 'border-amber-500/80 bg-amber-950/95 text-amber-100',
     error: 'border-red-500/80 bg-red-950/95 text-red-100',
     warn: 'border-yellow-600/80 bg-stone-900/95 text-yellow-200',
@@ -95,7 +90,7 @@ export function showToast(text, tone = 'info') {
 import { BAG_CAPACITY_V41 } from '../../core-sim';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 
-export function qualityCssClass(item) {
+export function qualityCssClass(item: (Pick<ItemEntity, 'quality' | 'activeRunewordId'> & { isMonsterInfrequent?: boolean }) | null | undefined) {
   if (!item) return 'text-stone-400';
   if (item.isMonsterInfrequent) return 'text-lime-300 font-bold';
   if (item.activeRunewordId) return 'q-unique';
@@ -142,9 +137,9 @@ export function renderHud() {
   const bagMaxGlobal = document.getElementById('bagMaxCapLabel');
   if (bagMaxGlobal) bagMaxGlobal.textContent = String(curBagCap);
   const st = getHeroAggregatedStats();
-  const castBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, false));
-  const lightBp = probeNextBp(st.faster_cast_rate, v => calcSorcCastFrames(v, true));
-  const fhrBp = probeNextBp(st.faster_hit_recovery, v => calcSorcFhrFrames(v));
+  const castBp = probeNextBp(st.faster_cast_rate, (v: number) => calcSorcCastFrames(v, false));
+  const lightBp = probeNextBp(st.faster_cast_rate, (v: number) => calcSorcCastFrames(v, true));
+  const fhrBp = probeNextBp(st.faster_hit_recovery, (v: number) => calcSorcFhrFrames(v));
   const effMf = calcEffectiveUniqueMf(st.magic_find);
 
   const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
@@ -245,16 +240,11 @@ export function renderBattleDynamic() {
   document.getElementById('tickCounterBadge').textContent = `Tick #${c.tick} (${(c.tick / 25).toFixed(1)}s)`;
   const v41Bat = getActiveV41LiveSession();
   const liveBagItems = v41Bat ? v41Bat.getSession().inventory : Game.bag;
-  const liveMaxCap = v41Bat ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : BAG_CAPACITY_V41);
-  const expBagEl = document.getElementById('expeditionBagCount');
-  if (expBagEl) expBagEl.textContent = String(liveBagItems.length);
-  const lbHudEl = document.getElementById('lockboxCountHud');
-  const dirtyHudEl = document.getElementById('dirtyBagCountHud');
-  if (v41Bat && (lbHudEl || dirtyHudEl)) {
-    const lockedCnt = liveBagItems.filter((x: any) => Boolean(x.locked)).length;
-    const dirtyCnt = Math.max(0, liveBagItems.length - lockedCnt);
-    if (lbHudEl) lbHudEl.textContent = `${lockedCnt}件`;
-    if (dirtyHudEl) dirtyHudEl.textContent = `${dirtyCnt}件`;
+  syncHudText('expeditionBagCount', String(liveBagItems.length));
+  if (v41Bat) {
+    const locked = liveBagItems.reduce((count: number, item: { locked?: boolean }) => count + Number(Boolean(item.locked)), 0);
+    syncHudText('lockboxCountHud', `${locked}件`);
+    syncHudText('dirtyBagCountHud', `${liveBagItems.length - locked}件`);
   }
   if (typeof refreshAutoEquipButtonsUI === 'function') refreshAutoEquipButtonsUI();
   const bGamBar = document.getElementById('battleGambitQuickBar');
@@ -267,16 +257,18 @@ export function renderBattleDynamic() {
         : 'px-1.5 py-0.5 rounded text-stone-400 hover:text-amber-200 transition';
     });
   }
-  document.getElementById('potCountRejuv').textContent = String(c.belt.rejuv);
-  document.getElementById('potCountHeal').textContent = String(c.belt.heal);
-  document.getElementById('potCountMana').textContent = String(c.belt.mana);
+  syncHudText('potCountRejuv', String(c.belt.rejuv));
+  syncHudText('potCountHeal', String(c.belt.heal));
+  syncHudText('potCountMana', String(c.belt.mana));
 
-  if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
-  const windowDmg = c.recentDmgWindow.reduce((s, x) => s + (x.dmg || 0), 0);
-  const winHeroDmg = c.recentDmgWindow.reduce((s, x) => s + (x.heroDmg ?? x.dmg ?? 0), 0);
-  const winMercDmg = c.recentDmgWindow.reduce((s, x) => s + (x.mercDmg || 0), 0);
-  const spanSec = c.recentDmgWindow.length > 0
-    ? Math.max(1, Math.min(5, ((c.tick - c.recentDmgWindow[0].tick) + 12) / 25))
+  const buyCostHud = getMercBuybackCost(heroStats.heroLevel || 1);
+  if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals(buyCostHud);
+  const recent: readonly { tick: number; dmg: number; heroDmg?: number; mercDmg?: number }[] = c.recentDmgWindow;
+  const windowDmg = recent.reduce((s, x) => s + (x.dmg || 0), 0);
+  const winHeroDmg = recent.reduce((s, x) => s + (x.heroDmg ?? x.dmg ?? 0), 0);
+  const winMercDmg = recent.reduce((s, x) => s + (x.mercDmg || 0), 0);
+  const spanSec = recent.length > 0
+    ? Math.max(1, Math.min(5, ((c.tick - recent[0].tick) + 12) / 25))
     : 5;
   const dps = windowDmg > 0 ? Math.round(windowDmg / spanSec) : Math.max(0, Number(c.liveTotalDps || 0));
   const heroDps = windowDmg > 0 ? Math.round(winHeroDmg / spanSec) : Math.max(0, Number(c.liveHeroDps || 0));
@@ -470,7 +462,7 @@ export function renderBattleDynamic() {
   }
   if (cmPill) {
     const mSpecCur = getActiveMercSpec();
-    const mStanceCur = mSpecCur.stances.find(s => s[0] === mercStats.aura) || mSpecCur.stances[0];
+    const mStanceCur = mSpecCur.stances.find((s: readonly string[]) => s[0] === mercStats.aura) || mSpecCur.stances[0];
     const eqMercWep = Game.equipped.merc_weapon;
     const rwTag = eqMercWep && eqMercWep.activeRunewordId
       ? `·${(RUNEWORDS.find(r => r.id === eqMercWep.activeRunewordId)?.name || '').replace(/\s*\(.*?\)/, '')}`
@@ -485,26 +477,12 @@ export function renderBattleDynamic() {
       : 'text-[11px] px-2 py-0.5 rounded bg-[#141813] hover:bg-[#1c241a] border border-[#384d33] text-emerald-300 transition cursor-pointer';
   }
   const quickBuyBtn = document.getElementById('btnQuickBuybackMerc');
-  const buyCostHud = getMercBuybackCost(heroStats.heroLevel || 1);
   if (quickBuyBtn) {
     if (c.merc.hp <= 0) {
       quickBuyBtn.classList.remove('hidden');
       quickBuyBtn.textContent = `🪙 买活(${buyCostHud.toLocaleString()}金)`;
     } else {
       quickBuyBtn.classList.add('hidden');
-    }
-  }
-  const beltFeedBtnHud = document.getElementById('btnFeedMerc');
-  if (beltFeedBtnHud) {
-    const mShort = getActiveMercSpec().shortTab;
-    if (c.merc.hp <= 0) {
-      beltFeedBtnHud.textContent = `🪙 买活[4]`;
-      beltFeedBtnHud.className = 'px-2 py-1 rounded bg-amber-800/90 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold transition';
-      beltFeedBtnHud.title = `快捷键 4：花费 ${buyCostHud.toLocaleString()} 金币立即满血买活随从并恢复光环`;
-    } else {
-      beltFeedBtnHud.textContent = `喂${mShort}`;
-      beltFeedBtnHud.className = 'px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition';
-      beltFeedBtnHud.title = `快捷键 4：给【${getActiveMercSpec().name}】喂药`;
     }
   }
   const mercQDrawer = document.getElementById('compactMercQuickDrawer');
@@ -514,7 +492,7 @@ export function renderBattleDynamic() {
     const mHlmIt = Game.equipped.merc_helm;
     const mArmIt = Game.equipped.merc_armor;
     const buyCost = Math.min(50000, 350 + (heroStats.heroLevel || 1) * 180);
-    const wepAllowedNames = { act1_rogue: '弓/重弩/投枪', act2_desert: '长柄/投枪', act3_ironwolf: '剑/法杖/权杖+盾球', act5_barbarian: '剑/斧/锤' };
+    const wepAllowedNames: Record<string, string> = { act1_rogue: '弓/重弩/投枪', act2_desert: '长柄/投枪', act3_ironwolf: '剑/法杖/权杖+盾球', act5_barbarian: '剑/斧/锤' };
     patchInteractiveHtmlV43(mercQDrawer, `
       <div class="p-2.5 rounded-lg bg-[#110f0c] border border-[#362e23] space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -528,7 +506,7 @@ export function renderBattleDynamic() {
           </div>
           <div class="flex flex-wrap items-center gap-1">
             <span class="text-stone-400 text-[11px]">姿态:</span>
-            ${mSpecQ.stances.map(([k, lbl, tip]) => `
+            ${mSpecQ.stances.map(([k, lbl, tip]: readonly string[]) => `
               <button type="button" data-merc-aura="${k}" title="${tip}" class="merc-aura-btn px-2 py-0.5 rounded border text-[11px] ${mercStats.aura === k ? 'bg-emerald-950 border-emerald-500 text-emerald-100 font-bold' : 'bg-stone-950 border-stone-700 text-stone-400 hover:text-stone-200'}">${lbl}</button>
             `).join('')}
             ${c.merc.hp <= 0 ? `<button type="button" data-merc-buyback="1" class="ml-1 px-2 py-0.5 rounded bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold">立即买活(${buyCost}金)</button>` : ''}
@@ -581,7 +559,7 @@ export function renderBattleDynamic() {
     </div>
     ${(() => {
       if (typeof ItemProcRuntime === 'undefined') return '';
-      const rBadges = ItemProcRuntime.getActiveRelicBadges(heroStats, mercStats, false);
+      const rBadges: readonly [string, string][] = ItemProcRuntime.getActiveRelicBadges(heroStats, mercStats, false);
       if (!rBadges.length && !ItemProcRuntime.totalProcTriggers) return '';
       return `<div class="flex flex-wrap items-center gap-1 pt-0.5">
         ${rBadges.map(([txt, cls]) => `<span class="text-[10px] px-1.5 py-0.5 rounded border mono-num font-semibold ${cls}">${txt}</span>`).join('')}
@@ -634,7 +612,7 @@ export function renderBattleDynamic() {
         const modeTag = docNow === 'B' ? '冰火双修取敌低抗 · 标准FCR档' : '纯电连锁折射 · 117/194闪电档';
         stateHtml = `⚡ 雷云法力盾: ${(c.stormShieldTicks || 0) > 0 ? `${(c.stormShieldTicks / 25).toFixed(1)}s (分担${Math.round((c.stormShieldRatio || 0.25) * 100)}%伤)` : '待开启'} · ${modeTag}`;
       } else if (mk === 'necrotic_artifice') {
-        const pCnt = c.enemies.filter(e => e.hp > 0 && (e.poisonDotTicks || 0) > 0).length;
+        const pCnt = c.enemies.filter((e: SpawnedUiEnemyV42) => e.hp > 0 && (e.poisonDotTicks || 0) > 0).length;
         stateHtml = `☠ 蚀骨毒瘴: ${pCnt}敌 · 白骨护盾: ${c.hero.absorbShield || 0} · 舞台骸骨: ${cr ? (cr.corpsesOnStage || 0) : 0}具 (${docNow === 'B' ? '瘟疫连环尸爆' : '纯魔骨矛构装'})`;
       } else if (mk === 'horadric_arcanist') {
         const heat = cr ? (cr.arcaneHeat || 20) : 20;
@@ -702,7 +680,7 @@ export function renderBattleDynamic() {
 
   // 四大异构契约随从卡片（支持一键改签 A1远程游侠 / A2沙漠米山 / A3铁狼法师 / A5亚瑞特蛮卫）
   const mSpec = getActiveMercSpec();
-  const mStanceObj = mSpec.stances.find(s => s[0] === mercStats.aura) || mSpec.stances[0];
+  const mStanceObj = mSpec.stances.find((s: readonly string[]) => s[0] === mercStats.aura) || mSpec.stances[0];
   const mHpPct = Math.max(0, Math.min(100, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100)));
   const mFramePct = c.merc.totalF > 0 ? Math.min(100, Math.round((c.merc.elapsed / c.merc.totalF) * 100)) : 0;
   const wepName = Game.equipped.merc_weapon ? Game.equipped.merc_weapon.displayName : '未配武器';
@@ -731,14 +709,14 @@ export function renderBattleDynamic() {
     </div>
     ${(() => {
       if (typeof ItemProcRuntime === 'undefined') return '';
-      const mBadges = ItemProcRuntime.getActiveRelicBadges(heroStats, mercStats, true);
+      const mBadges: readonly [string, string][] = ItemProcRuntime.getActiveRelicBadges(heroStats, mercStats, true);
       if (!mBadges.length) return '';
       return `<div class="flex flex-wrap items-center gap-1">${mBadges.map(([txt, cls]) => `<span class="text-[10px] px-1.5 py-0.5 rounded border mono-num ${cls}">${txt}</span>`).join('')}</div>`;
     })()}
     <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] mono-num text-stone-300">
       <span class="text-[#b8a78e] truncate max-w-[210px]" title="${mStanceObj[2]}">${mStanceObj[2]}</span>
       <div class="flex items-center gap-1">
-        ${mSpec.stances.map(([k, lbl, tip]) => `<button type="button" data-merc-aura="${k}" title="${tip}" class="merc-aura-btn px-1.5 py-0.5 border ${mercStats.aura === k ? 'bg-emerald-950 border-emerald-500 text-emerald-100 font-bold' : 'bg-stone-950 border-stone-700 text-stone-400'}">${lbl}</button>`).join('')}
+        ${mSpec.stances.map(([k, lbl, tip]: readonly string[]) => `<button type="button" data-merc-aura="${k}" title="${tip}" class="merc-aura-btn px-1.5 py-0.5 border ${mercStats.aura === k ? 'bg-emerald-950 border-emerald-500 text-emerald-100 font-bold' : 'bg-stone-950 border-stone-700 text-stone-400'}">${lbl}</button>`).join('')}
       </div>
     </div>
     <div class="text-[11px] mono-num">
@@ -765,7 +743,7 @@ export function renderBattleDynamic() {
   }
   // 怪物列表与实时破免抗性计算展示（含纯文字哥特 25F 熔火余烬等价目标/危险/剩余逻辑帧预警）
   const dangerBannerHtml = formatGothicTextDangerBannerHtmlV48(c.enemyStatusV42?.pendingDeathEventsV46, c.tick || 0);
-  patchInteractiveHtmlV43(document.getElementById('enemiesContainer'), dangerBannerHtml + c.enemies.map(e => {
+  patchInteractiveHtmlV43(document.getElementById('enemiesContainer'), dangerBannerHtml + c.enemies.map((e: SpawnedUiEnemyV42) => {
     const hpPct = Math.max(0, Math.min(100, Math.round((e.hp / e.maxHp) * 100)));
     const ri = calcEnemyEffectiveLightRes(e, heroStats, mercStats);
     const resBadge = formatEnemyResistanceStatusBadgeV42({
@@ -882,7 +860,7 @@ export function renderInventoryView(passive = false) {
 }
 
 // 暗黑2居中对称装备悬浮/详情卡片
-export function renderSetInspectorBlock(item) {
+export function renderSetInspectorBlock(item: Pick<ItemEntity, 'setItemId'>) {
   const def = SET_ITEMS.find(x => x.id === item.setItemId);
   const famId = def ? def.setId : 'tal_rasha';
   const fam = SET_FAMILIES[famId] || SET_FAMILIES.tal_rasha;
@@ -899,10 +877,10 @@ export function renderSetInspectorBlock(item) {
   const hasGrandeur = ['ring', 'ring_2', 'amulet'].some(sk => Game.equipped[sk]?.identified && (Game.equipped[sk]?.modifiers || []).some(m => m.stat === 'set_req_reduce' && m.value > 0));
   const cnt = rawCnt >= 2 && hasGrandeur ? rawCnt + 1 : rawCnt;
   const curDocNow = typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A';
-  const pLines = (def ? def.partialMods : []).map(pm =>
+  const pLines = (def ? def.partialMods : []).map((pm: { minPieces: number; label: string }) =>
     `<div class="${cnt >= pm.minPieces ? 'q-set font-semibold' : 'text-stone-600'}">${pm.label}</div>`
   ).join('');
-  const gLines = fam.tiers.map(t =>
+  const gLines = fam.tiers.map((t: { req: number; label: string }) =>
     `<div class="${cnt >= t.req ? 'q-unique font-semibold' : 'text-stone-600'}">${t.label}</div>`
   ).join('');
   const adaptObj = fam.adaptiveFull ? fam.adaptiveFull[curDocNow] : null;
@@ -1045,7 +1023,8 @@ export function renderGambitAndAtlasView() {
   const isPixGam = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
   const gambitListEl = document.getElementById('gambitRulesList');
   if (gambitListEl) {
-    const rowMetas = Game.gambits.map((g, idx) => {
+    const gambits: readonly { kind: string; enabled: boolean; threshold?: number }[] = Game.gambits;
+    const rowMetas = gambits.map((g, idx) => {
       const gEmbIdx = g.kind === 'curse_lr' ? 0 : g.kind === 'static_field' ? 1 : g.kind === 'chain_light' ? (gDocB ? 4 : 2) : g.kind === 'light_bolt' ? (gDocB ? 5 : 3) : -1;
       const gEmbUri = (gEmbIdx >= 0 && typeof StageBridge !== 'undefined') ? StageBridge.getSkillEmblemUri(gMKey, gEmbIdx) : '';
       const thMeta = getGambitThresholdMeta(g, gMKey, gDocB ? 'B' : 'A', activePreset);
@@ -1593,7 +1572,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
   pendingScrollRender = false;
   if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync();
   renderHud();
-  if (typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
+  if (activeTab !== 'battle' && typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
   if (!passive || tabChanged || activeTab === 'battle') renderRoguelikeMap();
   renderBattleDynamic();
   if (!passive || tabChanged || activeTab === 'battle') renderCombatLogs();
@@ -1620,7 +1599,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
       SanctuaryBuildAndCodex.evaluateAndCelebrateBreakpoints(false);
     }
     SanctuaryBuildAndCodex.syncUnspentBadges();
-    runTabView(['view-character'], ['character'], () => SanctuaryBuildAndCodex.renderCharacterSheetView());
+    runTabView(['view-character'], ['character'], () => SanctuaryBuildAndCodex.renderCharacterSheetView({ deferTelemetry: true }));
     runTabView(['view-codex'], ['codex'], () => SanctuaryBuildAndCodex.renderCodexView());
   }
   if (!passive || tabChanged || activeTab === 'character' || activeTab === 'codex' ||

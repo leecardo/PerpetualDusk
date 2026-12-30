@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,7 +80,7 @@ async function verifySpriteFaultRecovery(tab) {
       hd2d_units: {
         [kOk]: realMeta,
         [kMissing]: { uri: './assets/sprites/hd2d_units/__nonexistent_r11__.webp', w: 64, h: 64 },
-        [kOffline]: { uri: realMeta.uri + '?r11offline=1', w: realMeta.w, h: realMeta.h },
+        [kOffline]: { uri: realMeta.uri + '&r11offline=1', w: realMeta.w, h: realMeta.h },
       },
     };
     s.tier = 'hd2d_diorama';
@@ -137,6 +138,19 @@ async function runWebPerfAndSpriteRecovery(url) {
     browser = await launchChromiumCdp(profile);
     const tab = await browser.openTab(url);
     await tab.waitFor('window.StageBridge && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === "ACTIVE"');
+    const ready = `window.StageBridge && StageBridge.imgCache.hd2d_stages['1'] &&
+      Object.keys(StageBridge.imgCache.hd2d_units).length === Object.keys(StageBridge.nanoBananaRaw.hd2d_units).length`;
+    await tab.waitFor(ready);
+    const urls = await tab.evalJs(`Object.values(StageBridge.nanoBananaRaw).flatMap(bank => Object.values(bank).map(item => item.uri || item))`);
+    const atlas = JSON.parse(readFileSync('src/render-stage/assets/spriteAtlasMeta.json', 'utf8'));
+    const expected = Object.values(atlas).flatMap(bank => Object.values(bank).map(({ relPath }) => {
+      const hash = createHash('sha256').update(readFileSync(join('dist', relPath))).digest('hex').slice(0, 16);
+      return `./${relPath}?v=${hash}`;
+    }));
+    assert.deepEqual(urls.sort(), expected.sort());
+    const before = await tab.evalJs('performance.timeOrigin');
+    await tab.hardReload();
+    await tab.waitFor(`performance.timeOrigin !== ${before} && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === 'ACTIVE' && ${ready}`);
     const perf = await measureWebPerfAndThemeCycle(tab);
     const spriteRes = await verifySpriteFaultRecovery(tab);
     assert.deepEqual(tab.pageErrors, []);

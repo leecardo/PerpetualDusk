@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 
+import { spriteModule } from './spriteModule.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const req = createRequire(import.meta.url);
@@ -57,21 +58,7 @@ function makeSpritePlugin(inlineWebp) {
         namespace: 'pd-sprites',
       }));
       build.onLoad({ filter: /.*/, namespace: 'pd-sprites' }, () => {
-        if (!inlineWebp) {
-          return { contents: 'export default null;', loader: 'js' };
-        }
-        const meta = JSON.parse(
-          fs.readFileSync(path.join(ROOT, 'src/render-stage/assets/spriteAtlasMeta.json'), 'utf8')
-        );
-        const inlineMap = {};
-        for (const [bank, entries] of Object.entries(meta)) {
-          inlineMap[bank] = {};
-          for (const [key, info] of Object.entries(entries)) {
-            const bin = fs.readFileSync(path.join(ROOT, 'public', info.relPath));
-            inlineMap[bank][key] = `data:image/webp;base64,${bin.toString('base64')}`;
-          }
-        }
-        return { contents: `export default ${JSON.stringify(inlineMap)};`, loader: 'js' };
+        return { contents: spriteModule(ROOT, inlineWebp), loader: 'js' };
       });
     },
   };

@@ -9,7 +9,6 @@ import { renderBattleTelemetryAndDefeatUiV44, setBattleAdjustExpeditionDrawerOpe
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
-import { HoradricHoverTooltip } from './hoverTooltipController';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import {
   beginInteractiveActionCommitV43,
@@ -22,12 +21,60 @@ import {
  * Stage 6/7/8/9 Workshop & Offline Modals, and Chronicle Roster UI (`ceremonyAndStageUiController.ts`).
  */
 import {
-  BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
-  HORADRIC_JEWELS, MERC_ARCHETYPES, MASTERY_DEFS, DIFFICULTY_TIERS,
-  formatStatLine, getDualClassTitle, getKeystoneInfo,
+  BASES, UNIQUES, MASTERY_DEFS, DIFFICULTY_TIERS, getKeystoneInfo,
   isSlotClassExpertiseMode, getSlotEffectiveTitle, getSlotEffectiveKeystoneInfo
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
+import { renderSafeHtml } from './renderSafeHtml';
+import { copyTextSafe } from './copyTextSafe';
+import type { DifficultyId, ItemEntity, MasteryId, RealmId } from '../../core-sim/types';
+
+interface DagNode {
+  nodeId: string;
+  nextNodeIds: string[];
+  depth: number;
+  act: number;
+  type: string;
+  name: string;
+  lvl: number;
+  mod: string;
+  cleared: boolean;
+}
+
+interface ChronicleSlot {
+  slotId: string;
+  heroName: string;
+  realm: RealmId;
+  seasonId: string;
+  level: number;
+  primaryMastery: MasteryId;
+  secondaryMastery: MasteryId;
+  isFallenHardcore: boolean;
+  epitaph: string;
+  ironGolem?: { sourceName: string };
+  assignedRouteId?: string;
+  dagNodes: DagNode[];
+  difficulty: DifficultyId;
+  unlockedDifficulties: DifficultyId[];
+  battleTrackMode: 'expedition' | 'waypoint';
+  waypointWaveNumber?: number;
+  tpScrolls: number;
+  expeditionStreak?: number;
+  activeShrines: { name: string }[];
+}
+
+export function syncHudText(id: string, text: string) {
+  const el = document.getElementById(id);
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+function syncMercButton(id: string, text: string, cls: string, title: string) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  if (btn.textContent !== text) btn.textContent = text;
+  if (btn.className !== cls) btn.className = cls;
+  if (btn.title !== title) btn.title = title;
+}
 
 function escCeremonyHtml(v: unknown): string {
   return String(v ?? '')
@@ -38,23 +85,20 @@ function escCeremonyHtml(v: unknown): string {
     .replace(/'/g, '&#39;');
 }
 import {
-  ensureSlotWaypointFields, ensureSlotDifficultyFields, getActiveDifficultySpec,
-  ensureSlotQuestRewards, getHeroAggregatedStats, getMercAggregatedStats,
-  getActiveMercSpec, getActiveMasteryKey, getActiveMasteryKit, getMobilityProfile,
-  checkCanEquipToTarget, returnReplacedGearToSafeContainer, syncLiveVitalsToAggregatedCaps,
-  countAutoEquipUpgradesInBag, getAllOwnedItems, findItemAnywhere, isT0DropItem,
-  Stage6Runtime, GheedGambleRuntime, MonsterEcologyRuntime, Stage7Runtime,
-  ChronicleRuntime, Stage8Runtime, drinkBeltPotion, extractBagToStash, getMercBuybackCost, reviveMercenaryWithGold,
-  getActiveDamageProfile, getBaseUpgradeRecipeSpec, rechargeTeleportItemsAtCamp,
+  ensureSlotWaypointFields, ensureSlotDifficultyFields, getHeroAggregatedStats,
+  getActiveMercSpec, getMobilityProfile, countAutoEquipUpgradesInBag, getAllOwnedItems, isT0DropItem,
+  Stage6Runtime, GheedGambleRuntime, Stage7Runtime, ChronicleRuntime, Stage8Runtime,
+  drinkBeltPotion, getMercBuybackCost, reviveMercenaryWithGold,
+  getActiveDamageProfile, rechargeTeleportItemsAtCamp,
   spawnWaveForCurrentNode, swapHeroWeaponSet, switchMercenaryContract,
-  uid, upgradeItemBaseToElite, queueManualHeroSkill, triggerTacticalManeuver, getGrailBonuses
+  queueManualHeroSkill, triggerTacticalManeuver, getGrailBonuses
 } from '../../core-sim';
 import { HoradricDevInspector } from './devInspectorController';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
-  showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll,
-  renderBattleDynamic, renderCombatLogs, renderInventoryView, renderWorkshopView,
+  showToastUi as showToast, renderAllUi as renderAll,
+  renderBattleDynamic, renderInventoryView,
   qualityCssClass
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
@@ -117,22 +161,7 @@ export function refreshAutoEquipButtonsUI() {
   }
 }
 
-export function copyTextSafe(str) {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(str).catch(() => {});
-      return;
-    }
-  } catch (e) {}
-  const ta = document.createElement('textarea');
-  ta.value = str;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); } catch (e) {}
-  document.body.removeChild(ta);
-}
+export { copyTextSafe };
 
 
 export const ProgressiveUiRuntime: any = {
@@ -149,7 +178,7 @@ export const ProgressiveUiRuntime: any = {
       } else {
         this.fontScale = 'comfort';
       }
-    } catch (_e) {
+    } catch {
       this.expertShowAll = false;
       this.fontScale = 'comfort';
     }
@@ -175,7 +204,9 @@ export const ProgressiveUiRuntime: any = {
     this.fontScale = order[(idx + 1) % order.length];
     try {
       localStorage.setItem('pd_ui_font_scale_v70', this.fontScale);
-    } catch (_e) {}
+    } catch {
+      console.warn('字号设置仅在本次会话生效。');
+    }
     this.applyFontScaleToDom();
     if (typeof StageBridge !== 'undefined') {
       StageBridge.resizeCanvas();
@@ -193,7 +224,9 @@ export const ProgressiveUiRuntime: any = {
     this.expertShowAll = !this.expertShowAll;
     try {
       localStorage.setItem('pd_ui_expert_all_v46', this.expertShowAll ? '1' : '0');
-    } catch (_e) {}
+    } catch {
+      console.warn('功能入口设置仅在本次会话生效。');
+    }
     this.syncModeBtnText();
     this.sync();
     showToast(this.expertShowAll ? '已显示全部功能入口，游戏难度不变。' : '将根据角色等级和进度显示功能入口。', 'info');
@@ -275,7 +308,7 @@ export const HoradricCeremonyUI: any = {
   t0Timer: null,
   forgeTimer: null,
 
-  isT0DropItem(item, base) {
+  isT0DropItem(item: ItemEntity & { isPerfectRoll?: boolean }, base?: { qlvl?: number }) {
     if (!item) return false;
     if (item.isPerfectRoll) return true;
     if (item.quality === 'unique') {
@@ -303,13 +336,13 @@ export const HoradricCeremonyUI: any = {
           : 'border-[#e5c158] bg-[#16120b]/95 text-[#fef08a] shadow-[0_0_28px_rgba(212,175,55,0.45)]');
       const crest = tier === 'rune' ? '◈ 终局高符降临' : (tier === 'keystone' ? '★ 基石圣珠现世' : '★ T0 圣杯异象降临');
       bannerEl.className = 'fixed top-14 left-1/2 -translate-x-1/2 z-[56] max-w-md w-[92vw] sm:w-auto t0-drop-banner-anim';
-      bannerEl.innerHTML = `
-        <div ${itemUid ? `data-t0-inspect="${itemUid}"` : ''} class="px-4 py-2.5 rounded-lg border-2 ${borderPalette} ${itemUid ? 'cursor-pointer hover:brightness-110' : ''} backdrop-blur-md text-center space-y-0.5">
+      renderSafeHtml(bannerEl, `
+        <div ${itemUid ? `data-t0-inspect="${escCeremonyHtml(itemUid)}"` : ''} class="px-4 py-2.5 rounded-lg border-2 ${borderPalette} ${itemUid ? 'cursor-pointer hover:brightness-110' : ''} backdrop-blur-md text-center space-y-0.5">
           <div class="text-[10px] tracking-[0.2em] uppercase font-bold opacity-90">${crest}</div>
-          <div class="gothic-title text-sm font-bold">${title}</div>
-          <div class="text-[11px] opacity-80">${subTag}${itemUid ? ' · 点击直达检视' : ''}</div>
+          <div class="gothic-title text-sm font-bold">${escCeremonyHtml(title)}</div>
+          <div class="text-[11px] opacity-80">${escCeremonyHtml(subTag)}${itemUid ? ' · 点击直达检视' : ''}</div>
         </div>
-      `;
+      `);
       const inspectCard = bannerEl.querySelector<HTMLElement>('[data-t0-inspect]');
       if (inspectCard) {
         inspectCard.onclick = () => {
@@ -335,7 +368,7 @@ export const HoradricCeremonyUI: any = {
     }, 2850);
   },
 
-  triggerForgeCeremony({ kind = 'runeword', title = '', subtitle = '', runes = [], itemUid = null }) {
+  triggerForgeCeremony({ kind = 'runeword', title = '', subtitle = '', runes = [], itemUid: _itemUid = null }) {
     const box = document.getElementById('horadricForgeCeremonyBanner');
     if (!box) return;
     const themeCls = kind === 'fused'
@@ -350,14 +383,14 @@ export const HoradricCeremonyUI: any = {
          </div>`
       : '';
     box.className = 'fixed top-24 left-1/2 -translate-x-1/2 z-[57] max-w-lg w-[94vw] sm:w-auto cursor-pointer';
-    box.innerHTML = `
+    renderSafeHtml(box, `
       <div class="px-5 py-3 rounded-xl border-2 ${themeCls} backdrop-blur-md text-center space-y-1">
         <div class="text-[10px] tracking-[0.18em] font-bold opacity-90">${headerLbl}</div>
         <div class="gothic-title text-sm sm:text-base font-bold">${title}</div>
         ${runeTrackHtml}
         <div class="text-[11px] opacity-90 pt-0.5">${subtitle} <span class="opacity-60">(点击关闭)</span></div>
       </div>
-    `;
+    `);
     box.onclick = () => box.classList.add('hidden');
     if (this.forgeTimer) clearTimeout(this.forgeTimer);
     this.forgeTimer = setTimeout(() => {
@@ -369,8 +402,8 @@ HoradricCeremonyUI.isT0DropItem = isT0DropItem;
 
 export function attachStageAndChronicleUiExtensions(): void {
   Object.assign(ChronicleRuntime, {
-  openRenameSlotModal(slotId) {
-    const target = this.slots.find(s => s.slotId === (slotId || this.activeSlotId));
+  openRenameSlotModal(slotId: string | null) {
+    const target = this.slots.find((s: ChronicleSlot) => s.slotId === (slotId || this.activeSlotId));
     if (!target) {
       showToast('当前尚无已创建的先驱角色可供改名', 'warn');
       return false;
@@ -461,12 +494,12 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     const sumBox = document.getElementById('wipeAllSummaryBox');
     if (sumBox) {
-      sumBox.innerHTML = `
+      renderSafeHtml(sumBox, `
         <div>• <strong>先驱角色与英灵殿</strong>：<span class="text-red-300 font-bold">${slotCnt}</span> 位角色槽 · 跨角色装备账本 <span class="text-amber-300 font-bold">${itemCnt}</span> 件 · 护身符/火炬/毁灭 <span class="text-amber-300 font-bold">${charmSum}</span> 枚</div>
         <div>• <strong>符文与宝珠匣</strong>：1#~33# 符文共 <span class="q-rune font-bold">${runeSum}</span> 枚 · 暗金/基石宝珠 <span class="text-fuchsia-300 font-bold">${staticJewelSum}</span> 颗 · 随机亮金宝珠 <span class="q-rare font-bold">${rareJewelSum}</span> 颗</div>
         <div>• <strong>粉尘与终局通货</strong>：奥术粉尘 <span class="text-sky-300 font-bold">${dustSum.toLocaleString()}</span> · 铁匠碎块 <span class="text-stone-200 font-bold">${shardSum.toLocaleString()}</span> · 世界之石碎片 <span class="text-rose-300 font-bold">${wsSum}</span> · 永恒余烬 <span class="text-orange-300 font-bold">${emberSum}</span> · 金币 <span class="text-yellow-300 font-bold">${goldSum.toLocaleString()}</span></div>
         <div>• <strong>全局收集与首领祭品</strong>：圣杯点亮记录 <span class="text-emerald-300 font-bold">${grailSum}</span> 项 · 红门钥匙/魔神器官/四色洗点精华/星盘点数全部归零</div>
-      `;
+      `);
     }
     const chk = document.querySelector<HTMLInputElement>('#chkConfirmWipeAllChronicle');
     const btn = document.querySelector<HTMLButtonElement>('#btnConfirmWipeAllChronicle');
@@ -478,15 +511,13 @@ export function attachStageAndChronicleUiExtensions(): void {
 
   renderExpeditionAndSlotsUI() {
     if (typeof document === 'undefined') return;
-    const sl = this.getActiveSlot();
+    const sl: ChronicleSlot = this.getActiveSlot();
     if (!sl) return;
-    const curr = this.getCurrentDagNode();
+    const curr: DagNode = this.getCurrentDagNode();
     const dm = this.getDeliriumMetrics();
     const ks = getSlotEffectiveKeystoneInfo(sl);
 
     // 顶部角色副标题与存档槽切换药丸（支持 0 角色待建号状态）
-    const priDef = MASTERY_DEFS[sl.primaryMastery];
-    const secDef = MASTERY_DEFS[sl.secondaryMastery];
     const subEl = document.getElementById('hudHeroSub');
     if (subEl) {
       subEl.textContent = !this.hasActiveCharacter()
@@ -499,7 +530,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     if (pillsBox) {
       patchInteractiveHtmlV43(pillsBox, !this.hasActiveCharacter()
         ? '<span class="text-[11px] text-amber-300/90 px-2 py-1">当前暂无角色存档，请点击【🔥 选人厅】或【+ 新建存档槽】创建先驱</span>'
-        : this.slots.map((s, i) => {
+        : this.slots.map((s: ChronicleSlot, i: number) => {
         const active = s.slotId === this.activeSlotId;
         const armed = this.armedDeleteSlotId === s.slotId;
         const hcTag = s.realm === 'hardcore'
@@ -600,9 +631,9 @@ export function attachStageAndChronicleUiExtensions(): void {
     const dirtyItems = v41Cer
       ? bagItemsCer.filter(x => !x.locked)
       : bagItemsCer.filter(x => !x._inLockbox);
-    document.getElementById('expeditionBagCount').textContent = String(bagItemsCer.length);
-    document.getElementById('lockboxCountHud').textContent = v41Cer ? `${lbItems.length}件` : `${lbItems.length}/${lbCapNow}`;
-    document.getElementById('dirtyBagCountHud').textContent = v41Cer ? `${dirtyItems.length}件` : `${dirtyItems.length}/${dirtyCapNow}`;
+    syncHudText('expeditionBagCount', String(bagItemsCer.length));
+    syncHudText('lockboxCountHud', v41Cer ? `${lbItems.length}件` : `${lbItems.length}/${lbCapNow}`);
+    syncHudText('dirtyBagCountHud', v41Cer ? `${dirtyItems.length}件` : `${dirtyItems.length}/${dirtyCapNow}`);
     document.getElementById('tpScrollCountLabel').textContent = String(sl.tpScrolls ?? 3);
     const effLvInfo = resolveEffectiveZoneAndDropLevelsV4(this, sl, curr);
     const activeSpecialEnc = typeof Stage7Runtime !== 'undefined' ? Stage7Runtime.activeSpecialEncounter : null;
@@ -816,7 +847,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const diffSpecCur = ensureSlotDifficultyFields(sl);
     const diffBox = document.getElementById('dagDifficultySelector');
     if (diffBox) {
-      patchInteractiveHtmlV43(diffBox, ['normal', 'nightmare', 'hell'].map(did => {
+      patchInteractiveHtmlV43(diffBox, ['normal', 'nightmare', 'hell'].map((did: DifficultyId) => {
         const dObj = DIFFICULTY_TIERS[did];
         const unlocked = sl.unlockedDifficulties.includes(did);
         const isCurD = sl.difficulty === did;
@@ -858,11 +889,11 @@ export function attachStageAndChronicleUiExtensions(): void {
       return;
     }
     const ks = getKeystoneInfo(pri, sec);
-    box.innerHTML = `
+    renderSafeHtml(box, `
       <div class="font-bold text-amber-200">激活交汇形态蜕变节点：${ks.name}</div>
       <div class="text-[11px] text-indigo-200">${ks.desc}</div>
       <div class="text-[11px] text-lime-300">独享主专精破格特权：${MASTERY_DEFS[pri].priv}</div>
-    `;
+    `);
   },
 
   renderArchiveModalBody() {
@@ -880,10 +911,10 @@ export function attachStageAndChronicleUiExtensions(): void {
       line.textContent = `保存位置：${adapterLabel} · 当前域与先驱共 ${activeTotalItems} 件装备。清除浏览器数据前请先导出存档。`;
     }
     const archBound = document.getElementById('archiveBoundaryBannerV47');
-    if (archBound) archBound.innerHTML = renderArchiveBoundaryAndFiveStatesHtmlV47();
+    if (archBound) renderSafeHtml(archBound, renderArchiveBoundaryAndFiveStatesHtmlV47());
     const tbl = document.getElementById('archiveSlotsTable');
     if (tbl) {
-      tbl.innerHTML = this.slots.map((s, idx) => {
+      renderSafeHtml(tbl, this.slots.map((s: ChronicleSlot, idx: number) => {
         const isCur = s.slotId === this.activeSlotId;
         const rKey = `${s.realm}:${s.seasonId || 'standard'}`;
         const sameDomainAsActive = v41SessArch && ((s.realm === 'hardcore' ? 'expert' : 'normal') === v41SessArch.domain);
@@ -918,14 +949,14 @@ export function attachStageAndChronicleUiExtensions(): void {
             </div>
           </div>
         `;
-      }).join('');
+      }).join(''));
     }
-    const fallen = this.slots.filter(s => s.isFallenHardcore);
+    const fallen: ChronicleSlot[] = this.slots.filter((s: ChronicleSlot) => s.isFallenHardcore);
     const fBox = document.getElementById('hallOfFallenList');
     if (fBox) {
-      fBox.innerHTML = fallen.length === 0
+      renderSafeHtml(fBox, fallen.length === 0
         ? '<div class="text-stone-500">暂无陨落的专家级英雄（切换到 [HC] 槽位后点击【测试致死结算】可验证英灵殿封存与保险匣遗物继承）</div>'
-        : fallen.map(f => `<div class="p-2 rounded bg-red-950/40 border border-red-800/60 text-red-200">✝ ${escCeremonyHtml(f.epitaph)}</div>`).join('');
+        : fallen.map(f => `<div class="p-2 rounded bg-red-950/40 border border-red-800/60 text-red-200">✝ ${escCeremonyHtml(f.epitaph)}</div>`).join(''));
     }
   },
 
@@ -1197,7 +1228,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         }
         delete this.realms['softcore:pioneer_s1'];
         delete this.realms['hardcore:pioneer_s1'];
-        const remaining = this.slots.filter(s => !(s.seasonId || '').startsWith('pioneer'));
+        const remaining = this.slots.filter((s: ChronicleSlot) => !(s.seasonId || '').startsWith('pioneer'));
         if (remaining.length > 0) {
           this.slots = remaining;
           this.activeSlotId = this.slots[0].slotId;
@@ -1222,8 +1253,8 @@ export function attachStageAndChronicleUiExtensions(): void {
       const code = await exportWholeArchiveV42();
       if (!code) return;
       { const _tc = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode'); if (_tc) _tc.value = code; }
-      copyTextSafe(code);
-      showToast('已复制全部角色的存档码，请粘贴到安全的地方保存。', 'gold');
+      const copied = await copyTextSafe(code);
+      showToast(copied ? '已复制全部角色的存档码，请粘贴到安全的地方保存。' : '已生成存档码，请从文本框手动复制。', copied ? 'gold' : 'info');
     });
     document.getElementById('btnImportChronicle').addEventListener('click', () => {
       const raw = document.querySelector<HTMLTextAreaElement>('#txtChronicleCode')?.value || '';
@@ -1266,11 +1297,12 @@ export function attachStageAndChronicleUiExtensions(): void {
         } else {
           const ch = cell.charm;
           const isSel = selCharmUid === ch.uid;
-          cells.push(`<button type="button" data-charm-cell-uid="${ch.uid}" data-hover-charm="placed:${ch.uid}" class="charm-cell-btn h-8 rounded border ${ch.color} ${isSel ? 'ring-2 ring-amber-300' : ''} flex items-center justify-center text-[9px] font-bold truncate px-0.5 hover:brightness-125 transition" title="点击检视详情（桌面双击可快捷卸下）">${cell.isHead ? ch.short : '⋮'}</button>`);
+          const uid = escCeremonyHtml(ch.uid);
+          cells.push(`<button type="button" data-charm-cell-uid="${uid}" data-hover-charm="placed:${uid}" class="charm-cell-btn h-8 rounded border ${escCeremonyHtml(ch.color)} ${isSel ? 'ring-2 ring-amber-300' : ''} flex items-center justify-center text-[9px] font-bold truncate px-0.5 hover:brightness-125 transition" title="点击检视详情（桌面双击可快捷卸下）">${cell.isHead ? escCeremonyHtml(ch.short) : '⋮'}</button>`);
         }
       }
     }
-    gridEl.innerHTML = cells.join('');
+    renderSafeHtml(gridEl, cells.join(''));
 
     const a = sum.agg;
     const sunderLbl = (typeof getActiveDamageProfile === 'function') ? getActiveDamageProfile().sunderTag : '破免大板';
@@ -1308,24 +1340,25 @@ export function attachStageAndChronicleUiExtensions(): void {
 
     const resEl = document.getElementById('charmReserveList');
     if (!resEl) return;
-    resEl.innerHTML = this.reserveCharms.length === 0
+    renderSafeHtml(resEl, this.reserveCharms.length === 0
       ? '<span class="text-[11px] text-stone-500">备用匣为空（卸下的护身符或祭坛新灌注的护身符将存放于此）</span>'
       : this.reserveCharms.map((ch: any) => {
           const isSel = selCharmUid === ch.uid;
           const isRerollableGc = this.canRerollGrandCharm(ch);
-          return `<div data-hover-charm="reserve:${ch.uid}" class="group inline-flex items-center gap-1 rounded-lg border ${isSel ? 'border-amber-400 bg-[#251c10]' : 'border-stone-800/90 bg-stone-950/85'} p-1">
-            <button type="button" data-inspect-reserve-charm="${ch.uid}" class="px-2 py-1 rounded text-[11px] border ${ch.color} hover:brightness-125 transition text-left pd-touch-target">[${ch.w}×${ch.h}] ${ch.locked ? '🔒 ' : ''}${ch.name}</button>
-            <button type="button" data-equip-charm="${ch.uid}" class="hidden lg:inline-flex reserve-charm-btn px-1.5 py-0.5 rounded text-[10px] bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200" title="快捷摆入 10×4 矩阵">+摆入</button>
-            <button type="button" data-lock-charm="${ch.uid}" aria-label="${ch.locked ? '解锁护符' : '锁定护符'}" class="hidden lg:inline-flex group-hover:inline-flex focus:inline-flex lock-charm-btn px-1.5 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}">${ch.locked ? '🔒' : '🔓'}</button>
-            ${isRerollableGc ? `<button type="button" data-goto-altar-create="charm_reroll_gc" data-altar-target-uid="${ch.uid}" class="hidden lg:inline-flex group-hover:inline-flex focus:inline-flex px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="前往祭坛洗练此 1×3 大板">↻洗板</button>` : ''}
+          const uid = escCeremonyHtml(ch.uid);
+          return `<div data-hover-charm="reserve:${uid}" class="group inline-flex items-center gap-1 rounded-lg border ${isSel ? 'border-amber-400 bg-[#251c10]' : 'border-stone-800/90 bg-stone-950/85'} p-1">
+            <button type="button" data-inspect-reserve-charm="${uid}" class="px-2 py-1 rounded text-[11px] border ${escCeremonyHtml(ch.color)} hover:brightness-125 transition text-left pd-touch-target">[${Number(ch.w)}×${Number(ch.h)}] ${ch.locked ? '🔒 ' : ''}${escCeremonyHtml(ch.name)}</button>
+            <button type="button" data-equip-charm="${uid}" class="hidden lg:inline-flex reserve-charm-btn px-1.5 py-0.5 rounded text-[10px] bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-200" title="快捷摆入 10×4 矩阵">+摆入</button>
+            <button type="button" data-lock-charm="${uid}" aria-label="${ch.locked ? '解锁护符' : '锁定护符'}" class="hidden lg:inline-flex group-hover:inline-flex focus:inline-flex lock-charm-btn px-1.5 py-0.5 rounded text-[10px] border ${ch.locked ? 'border-amber-500 bg-amber-950/75 text-amber-200' : 'border-stone-700 bg-stone-900 text-stone-400'}">${ch.locked ? '🔒' : '🔓'}</button>
+            ${isRerollableGc ? `<button type="button" data-goto-altar-create="charm_reroll_gc" data-altar-target-uid="${uid}" class="hidden lg:inline-flex group-hover:inline-flex focus:inline-flex px-1.5 py-0.5 rounded text-[10px] border border-amber-500/60 bg-amber-950/75 text-amber-200 hover:bg-amber-900" title="前往祭坛洗练此 1×3 大板">↻洗板</button>` : ''}
           </div>`;
-        }).join('');
+        }).join(''));
   },
-  renderCubeSocketWorkshop(area, _allOwned) {
+  renderCubeSocketWorkshop(area: HTMLElement, _allOwned: ReturnType<typeof getAllOwnedItems>) {
     if (area) WorkshopWorkspace.renderCubeSocketPage(area);
   },
 
-  renderCasterCraftWorkshop(area) {
+  renderCasterCraftWorkshop(area: HTMLElement) {
     if (area) WorkshopWorkspace.renderCasterCraftPage(area);
   },
 
@@ -1347,7 +1380,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       if (!ab) return;
       Game.mercAura = ab.getAttribute('data-merc-aura');
       const spec = getActiveMercSpec();
-      const stObj = spec.stances.find(s => s[0] === Game.mercAura) || spec.stances[0];
+      const stObj = spec.stances.find((s: [string, string, string]) => s[0] === Game.mercAura) || spec.stances[0];
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
         const sl = ChronicleRuntime.getActiveSlot();
         if (sl) sl.mercAura = Game.mercAura;
@@ -1462,7 +1495,7 @@ export function attachStageAndChronicleUiExtensions(): void {
   });
 
   Object.assign(GheedGambleRuntime, {
-  renderGambleWorkshop(area) {
+  renderGambleWorkshop(area: HTMLElement) {
     if (area) WorkshopWorkspace.renderGamblePage(area);
   }
   });
@@ -1476,7 +1509,13 @@ export function attachStageAndChronicleUiExtensions(): void {
     `;
   },
 
-  renderEnemyAffixRowHtml(e) {
+  renderEnemyAffixRowHtml(e: {
+    comboWarn?: string;
+    affixIds?: readonly string[];
+    dualCapTriggered?: boolean;
+    regenPerTick?: number;
+    openWoundsTicks?: number;
+  }) {
     const chips = [];
     if (e.comboWarn) {
       chips.push(`<span class="px-1.5 py-0.5 rounded bg-red-950 border border-red-400 text-red-200 font-bold animate-pulse">⚠ ${e.comboWarn}</span>`);
@@ -1500,7 +1539,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     return `<div class="flex flex-wrap items-center gap-1 text-[10px] mono-num">${chips.join('')}</div>`;
   },
 
-  renderPandemoniumWorkshop(area) {
+  renderPandemoniumWorkshop(area: HTMLElement) {
     if (area) WorkshopWorkspace.renderPandemoniumPage(area);
   },
 
@@ -1519,7 +1558,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const routeOptsHtml = Object.values<{ id: string; name: string }>(this.FARM_ROUTES)
       .map((r) => `<option value="${r.id}">${r.name}</option>`)
       .join('');
-    const slotsSig = ChronicleRuntime.slots.map((sl) => `${sl.slotId}:${sl.isFallenHardcore ? 1 : 0}`).join('|');
+    const slotsSig = ChronicleRuntime.slots.map((sl: ChronicleSlot) => `${sl.slotId}:${sl.isFallenHardcore ? 1 : 0}`).join('|');
 
     const renderTelemetryInner = () => `
       <div>
@@ -1529,7 +1568,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       <div class="text-amber-200">实测 ${tm.tps} Ticks/s · 抖动 ±${tm.jitter}ms · 后台追帧 ${tm.catchUpCount} 次</div>
     `;
 
-    const renderSlotMetaInner = (sl: any, idx: number) => {
+    const renderSlotMetaInner = (sl: ChronicleSlot, idx: number) => {
       const ev = this.evaluateSlotForRoute(sl, false);
       const safeBadge = sl.isFallenHardcore
         ? '<span class="px-1.5 py-0.5 rounded bg-red-950 text-red-300">已封存英灵殿</span>'
@@ -1567,18 +1606,18 @@ export function attachStageAndChronicleUiExtensions(): void {
     const fallbackReportHtml = '<div class="p-3 rounded bg-black/50 border border-stone-800 text-center text-stone-400">真实离线收益请点击上方「🎁 领取真实离线收益」；下方三枚沙盒按钮可随时无损测算构筑挂机期望</div>';
 
     if (body.getAttribute('data-v43-offline-sig') !== slotsSig) {
-      body.innerHTML = `
+      renderSafeHtml(body, `
         <div data-v43-off-telemetry="1" class="p-3 rounded-lg bg-stone-950 border border-sky-800/60 flex flex-wrap items-center justify-between gap-2 mono-num text-[11px]">
           ${renderTelemetryInner()}
         </div>
         <div class="space-y-2">
           <div class="font-bold text-amber-200">各角色存档槽后台并行驻守农场指派（可随时切换路线）：</div>
-          ${ChronicleRuntime.slots.map((sl, idx) => `
+          ${ChronicleRuntime.slots.map((sl: ChronicleSlot, idx: number) => `
             <div class="p-2.5 rounded-lg bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
-              <div data-v43-off-slot-meta="${sl.slotId}" class="space-y-0.5">
+              <div data-v43-off-slot-meta="${escCeremonyHtml(sl.slotId)}" class="space-y-0.5">
                 ${renderSlotMetaInner(sl, idx)}
               </div>
-              <select data-slot-route="${sl.slotId}" ${sl.isFallenHardcore ? 'disabled' : ''} class="slot-route-select rounded bg-black border border-stone-700 px-2 py-1 text-[11px] text-amber-100 focus:outline-none focus:border-amber-500"></select>
+              <select data-slot-route="${escCeremonyHtml(sl.slotId)}" ${sl.isFallenHardcore ? 'disabled' : ''} class="slot-route-select rounded bg-black border border-stone-700 px-2 py-1 text-[11px] text-amber-100 focus:outline-none focus:border-amber-500"></select>
             </div>
           `).join('')}
         </div>
@@ -1601,26 +1640,26 @@ export function attachStageAndChronicleUiExtensions(): void {
           </div>
         </div>
         <div data-v43-off-report="1">${this.lastReportHtml || fallbackReportHtml}</div>
-      `;
+      `);
       body.setAttribute('data-v43-offline-sig', slotsSig);
     } else {
       const telEl = body.querySelector('[data-v43-off-telemetry]') as HTMLElement | null;
-      if (telEl) telEl.innerHTML = renderTelemetryInner();
-      ChronicleRuntime.slots.forEach((sl, idx) => {
-        const metaEl = body.querySelector(`[data-v43-off-slot-meta="${sl.slotId}"]`) as HTMLElement | null;
-        if (metaEl) metaEl.innerHTML = renderSlotMetaInner(sl, idx);
+      if (telEl) renderSafeHtml(telEl, renderTelemetryInner());
+      ChronicleRuntime.slots.forEach((sl: ChronicleSlot, idx: number) => {
+        const metaEl = body.querySelector(`[data-v43-off-slot-meta="${CSS.escape(sl.slotId)}"]`) as HTMLElement | null;
+        if (metaEl) renderSafeHtml(metaEl, renderSlotMetaInner(sl, idx));
       });
       const uncEl = body.querySelector('[data-v43-off-unclaimed]') as HTMLElement | null;
-      if (uncEl) uncEl.innerHTML = renderUnclaimedInner();
+      if (uncEl) renderSafeHtml(uncEl, renderUnclaimedInner());
       const rsnEl = body.querySelector('[data-v43-off-4reasons]') as HTMLElement | null;
-      if (rsnEl) rsnEl.innerHTML = renderOfflineFourReasonSplitHtmlV47();
+      if (rsnEl) renderSafeHtml(rsnEl, renderOfflineFourReasonSplitHtmlV47());
       const repEl = body.querySelector('[data-v43-off-report]') as HTMLElement | null;
-      if (repEl) repEl.innerHTML = this.lastReportHtml || fallbackReportHtml;
+      if (repEl) renderSafeHtml(repEl, this.lastReportHtml || fallbackReportHtml);
     }
 
     for (const sl of ChronicleRuntime.slots) {
       const curRoute = this.ensureSlotDefaultRoute(sl);
-      const sel = body.querySelector(`[data-slot-route="${sl.slotId}"]`) as HTMLSelectElement | null;
+      const sel = body.querySelector(`[data-slot-route="${CSS.escape(sl.slotId)}"]`) as HTMLSelectElement | null;
       if (sel) {
         sel.disabled = Boolean(sl.isFallenHardcore);
         syncSelectOptionsPreservingOpenV43(sel, routeOptsHtml, curRoute, true);
@@ -1653,7 +1692,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('.slot-route-select');
       if (!sel || typeof ChronicleRuntime === 'undefined') return;
       const sid = sel.getAttribute('data-slot-route');
-      const slot = ChronicleRuntime.slots.find(s => s.slotId === sid);
+      const slot = ChronicleRuntime.slots.find((s: ChronicleSlot) => s.slotId === sid);
       if (slot) {
         slot.assignedRouteId = sel.value;
         ChronicleRuntime.flushToIdb(true);
@@ -1725,7 +1764,7 @@ export function attachStageAndChronicleUiExtensions(): void {
 export const Stage9Runtime: any = {
   drawerOpen: false,
 
-  toggleDrawer(forceState = null) {
+  toggleDrawer(forceState: boolean | null = null) {
     this.drawerOpen = forceState !== null ? Boolean(forceState) : !this.drawerOpen;
     const drawer = document.getElementById('tacticalQuickDrawer');
     const btn = document.getElementById('btnToggleTacticalDrawer');
@@ -1736,8 +1775,8 @@ export const Stage9Runtime: any = {
 
   renderDrawerBranches() {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
-    const sl = ChronicleRuntime.getActiveSlot();
-    const curr = ChronicleRuntime.getCurrentDagNode();
+    const sl: ChronicleSlot = ChronicleRuntime.getActiveSlot();
+    const curr: DagNode = ChronicleRuntime.getCurrentDagNode();
     const badge = document.getElementById('drawerNodeBadge');
     if (badge && curr) badge.textContent = `D${curr.depth}/15 · ${curr.name}`;
     const box = document.getElementById('drawerNextBranchesBox');
@@ -1755,7 +1794,7 @@ export const Stage9Runtime: any = {
     `).join(''));
   },
 
-  syncDockActiveTab(tabId) {
+  syncDockActiveTab(tabId: string) {
     document.querySelectorAll('.dock-tab-btn').forEach(b => {
       const wasHidden = b.classList.contains('hidden');
       const t = b.getAttribute('data-dock-tab');
@@ -1766,56 +1805,38 @@ export const Stage9Runtime: any = {
     });
   },
 
-  updateDockVitals() {
+  updateDockVitals(battleBuyCost?: number) {
     const c = Game.combat;
     const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
     const mDef = (sl && typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[sl.primaryMastery]) ? MASTERY_DEFS[sl.primaryMastery] : null;
     const mSpec = getActiveMercSpec();
     const rawHeroName = sl && sl.heroName ? sl.heroName : (mDef ? mDef.short : '先驱');
     const shortHero = rawHeroName.length > 6 ? rawHeroName.slice(0, 6) : rawHeroName;
-    const hLbl = document.getElementById('dockHeroLabel');
-    const mLbl = document.getElementById('dockMercLabel');
+    syncHudText('dockHeroLabel', mDef && !rawHeroName.includes(mDef.short) && rawHeroName.length <= 4 ? `${shortHero}·${mDef.short}` : shortHero);
+    syncHudText('dockMercLabel', mSpec.shortTab);
     const hWrap = document.getElementById('dockHeroWrap');
     const mWrap = document.getElementById('dockMercWrap');
-    const dockFeedBtn = document.getElementById('btnDockFeedMerc');
-    const beltFeedBtn = document.getElementById('btnFeedMerc');
-    if (hLbl) hLbl.textContent = mDef && !rawHeroName.includes(mDef.short) && rawHeroName.length <= 4 ? `${shortHero}·${mDef.short}` : shortHero;
-    if (hWrap && sl) hWrap.title = `${sl.heroName} [${mDef ? mDef.name : sl.primaryMastery}] Lv.${sl.level || 1}`;
-    if (mLbl) mLbl.textContent = mSpec.shortTab;
-    if (mWrap) mWrap.title = `${mSpec.name} (${mSpec.roleTag})`;
-    const buyCostDock = getMercBuybackCost(sl?.level || 1);
-    if (dockFeedBtn) {
-      if (c.merc.hp <= 0) {
-        dockFeedBtn.textContent = '🪙买活';
-        dockFeedBtn.className = 'px-2 py-1 rounded bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 font-bold';
-        dockFeedBtn.title = `快捷键 4：花费 ${buyCostDock.toLocaleString()} 金币立即买活【${mSpec.name}】`;
-      } else {
-        dockFeedBtn.textContent = `${mSpec.shortTab}[4]`;
-        dockFeedBtn.className = 'ruin-btn px-2 py-1';
-        dockFeedBtn.title = `快捷键 4：给【${mSpec.name}】喂药`;
-      }
+    if (hWrap && sl) {
+      const title = `${sl.heroName} [${mDef ? mDef.name : sl.primaryMastery}] Lv.${sl.level || 1}`;
+      if (hWrap.title !== title) hWrap.title = title;
     }
-    if (beltFeedBtn) {
-      if (c.merc.hp <= 0) {
-        beltFeedBtn.textContent = '🪙 买活[4]';
-        beltFeedBtn.className = 'px-2 py-1 rounded bg-amber-800/90 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold transition';
-        beltFeedBtn.title = `快捷键 4：花费 ${buyCostDock.toLocaleString()} 金币立即买活【${mSpec.name}】`;
-      } else {
-        beltFeedBtn.textContent = `喂${mSpec.shortTab}`;
-        beltFeedBtn.className = 'px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition';
-        beltFeedBtn.title = `快捷键 4：给【${mSpec.name}】喂药`;
-      }
+    const mercTitle = `${mSpec.name} (${mSpec.roleTag})`;
+    if (mWrap && mWrap.title !== mercTitle) mWrap.title = mercTitle;
+    if (c.merc.hp <= 0) {
+      const cost = getMercBuybackCost(sl?.level || 1);
+      const title = `快捷键 4：花费 ${cost.toLocaleString()} 金币立即买活【${mSpec.name}】`;
+      syncMercButton('btnDockFeedMerc', '🪙买活', 'px-2 py-1 rounded bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 font-bold', title);
+      syncMercButton('btnFeedMerc', '🪙 买活[4]', 'px-2 py-1 rounded bg-amber-800/90 hover:bg-amber-700 border border-amber-400 text-amber-50 text-[11px] font-bold transition',
+        battleBuyCost === undefined ? title : `快捷键 4：花费 ${battleBuyCost.toLocaleString()} 金币立即满血买活随从并恢复光环`);
+    } else {
+      const title = `快捷键 4：给【${mSpec.name}】喂药`;
+      syncMercButton('btnDockFeedMerc', `${mSpec.shortTab}[4]`, 'ruin-btn px-2 py-1', title);
+      syncMercButton('btnFeedMerc', `喂${mSpec.shortTab}`, 'px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition', title);
     }
-    const fpTitle = document.getElementById('friendlyPanelHeaderTitle');
-    if (fpTitle) {
-      const heroDisp = sl && sl.heroName ? sl.heroName : (mDef ? mDef.name : '先驱');
-      const mercTitle = mSpec.name.split('·')[0] || mSpec.shortTab;
-      fpTitle.textContent = `${heroDisp} 与 ${mercTitle}（25fps 帧进度）`;
-    }
-    const hEl = document.getElementById('dockHeroHpPct');
-    const mEl = document.getElementById('dockMercHpPct');
-    if (hEl) hEl.textContent = `${Math.max(0, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100))}%`;
-    if (mEl) mEl.textContent = c.merc.hp > 0 ? `${Math.max(0, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100))}%` : '重整中';
+    const heroDisp = sl?.heroName || mDef?.name || '先驱';
+    syncHudText('friendlyPanelHeaderTitle', `${heroDisp} 与 ${mSpec.name.split('·')[0] || mSpec.shortTab}（25fps 帧进度）`);
+    syncHudText('dockHeroHpPct', `${Math.max(0, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100))}%`);
+    syncHudText('dockMercHpPct', c.merc.hp > 0 ? `${Math.max(0, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100))}%` : '重整中');
     if (this.drawerOpen) this.renderDrawerBranches();
   },
 
@@ -1925,7 +1946,7 @@ export const Stage9Runtime: any = {
     window.addEventListener('keydown', e => {
       if (isTabLeaseOverlayBlocking() || !isTabLeaseActiveForClocks()) return;
       if (e.ctrlKey || e.metaKey) return;
-      const isOpenEl = (id) => {
+      const isOpenEl = (id: string) => {
         const el = document.getElementById(id);
         return Boolean(el && !el.classList.contains('hidden'));
       };
@@ -1996,7 +2017,7 @@ export const Stage9Runtime: any = {
             const modalRoot = document.getElementById('v44ActionModalRoot');
             if (modalRoot) {
               modalRoot.classList.add('hidden');
-              modalRoot.innerHTML = '';
+              modalRoot.replaceChildren();
               modalRoot.removeAttribute('data-v44-modal-kind');
             }
           }
@@ -2090,7 +2111,7 @@ export const Stage9Runtime: any = {
         }
         if (hasHeroNow) {
           if (e.altKey) {
-            const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '4': 'character', '5': 'grail' };
+            const tabs: Record<string, string> = { '1': 'battle', '2': 'inventory', '3': 'workshop', '4': 'character', '5': 'grail' };
             if (tabs[e.key]) {
               e.preventDefault();
               if (typeof SanctuaryBuildAndCodex !== 'undefined') SanctuaryBuildAndCodex.closeCampfireHall();
@@ -2123,7 +2144,7 @@ export const Stage9Runtime: any = {
       }
 
       if (e.altKey) {
-        const tabs = { '1': 'battle', '2': 'inventory', '3': 'workshop', '3_num': 'workshop', '4': 'character', '5': 'grail' };
+        const tabs: Record<string, string> = { '1': 'battle', '2': 'inventory', '3': 'workshop', '3_num': 'workshop', '4': 'character', '5': 'grail' };
         if (tabs[e.key]) {
           e.preventDefault();
           switchMainTab(tabs[e.key]);

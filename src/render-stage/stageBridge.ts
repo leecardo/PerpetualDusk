@@ -489,7 +489,10 @@ export const RealStageBridge: any = {
   imgCache: { hd2d_units: {}, fc8_units: {}, hd2d_stages: {}, fc8_stages: {}, hd2d_vfx: {}, fc8_vfx: {}, hd2d_icons: {}, fc8_icons: {} },
   assetsPreloaded: false,
   assetLoad: null as Promise<void> | null,
-  _failedAssetTasks: new Map<string, () => Promise<void>>(),
+  _failedAssetTasks: new Map<string, { run: () => Promise<void>; due: number }>(),
+  _spriteRetryTimer: null as ReturnType<typeof setTimeout> | null,
+  _spriteRetryWorkers: 0,
+  _pausedSpriteLoads: new Set<() => void>(),
   _onlineSpriteRecoveryBound: false,
   _assetRepaintPending: false,
 
@@ -505,26 +508,55 @@ export const RealStageBridge: any = {
     else setTimeout(flush, 16);
   },
 
-  retryFailedSpritesOnce() {
-    if (!this._failedAssetTasks || this._failedAssetTasks.size === 0) return Promise.resolve();
-    const pending: Array<[string, () => Promise<void>]> = Array.from(this._failedAssetTasks.entries());
-    this._failedAssetTasks.clear();
-    for (const [fid] of pending) this.v48Stage.failedSpriteKeys.delete(fid);
-    let idx = 0;
-    const worker = async () => {
-      while (idx < pending.length) await pending[idx++][1]();
-    };
-    return Promise.all(Array.from({ length: Math.min(6, pending.length) }, worker)).then(() => {
-      this._scheduleAssetReadyPaint();
-    });
+  _cancelSpriteRetry() {
+    if (this._spriteRetryTimer !== null) clearTimeout(this._spriteRetryTimer);
+    this._spriteRetryTimer = null;
+  },
+
+  _scheduleSpriteRetry() {
+    this._cancelSpriteRetry();
+    if (this.tier === 'text_gothic' || this._spriteRetryWorkers >= 6) return;
+    let due = Infinity;
+    for (const task of this._failedAssetTasks.values()) due = Math.min(due, task.due);
+    if (Number.isFinite(due)) {
+      this._spriteRetryTimer = setTimeout(() => { void this.retryFailedSpritesOnce(false); }, Math.max(0, due - performance.now()));
+    }
+  },
+
+  async retryFailedSpritesOnce(immediate = true) {
+    this._cancelSpriteRetry();
+    if (this.tier === 'text_gothic') return;
+    const tasks = this._failedAssetTasks;
+    if (immediate) for (const task of tasks.values()) task.due = 0;
+    const pending: Promise<void>[] = [];
+    for (const [id, task] of tasks) {
+      if (this._spriteRetryWorkers >= 6) break;
+      if (task.due > performance.now()) continue;
+      // Claim before starting: online, theme changes and the timer share this queue.
+      tasks.delete(id);
+      this._spriteRetryWorkers++;
+      pending.push(task.run().finally(() => {
+        if (tasks !== this._failedAssetTasks) return;
+        this._spriteRetryWorkers--;
+        this._scheduleSpriteRetry();
+      }));
+    }
+    this._scheduleSpriteRetry();
+    await Promise.all(pending);
   },
 
   preloadNanoBananaAssets() {
-    if (typeof Image === 'undefined') return Promise.resolve();
+    if (typeof Image === 'undefined' || this.tier === 'text_gothic') return Promise.resolve();
     if (this.assetsPreloaded && this.assetLoad) return this.assetLoad;
     this.assetsPreloaded = true;
     this.v48Stage.failedSpriteKeys.clear();
-    this._failedAssetTasks.clear();
+    this._cancelSpriteRetry();
+    this._spriteRetryWorkers = 0;
+    // Each preload owns its queue; late callbacks from older loads must not touch the new cache.
+    this._failedAssetTasks = new Map();
+    const failures = this._failedAssetTasks;
+    for (const resume of this._pausedSpriteLoads) resume();
+    this._pausedSpriteLoads.clear();
     if (!this._onlineSpriteRecoveryBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._onlineSpriteRecoveryBound = true;
       window.addEventListener('online', () => { void this.retryFailedSpritesOnce(); });
@@ -533,32 +565,49 @@ export const RealStageBridge: any = {
     const other = active === 'fc8' ? 'hd2d' : 'fc8';
     const activeActKey = String(this.getActiveSceneActNum(null));
     const activeStageKey = this.getActiveStageKey(null, active === 'fc8');
+    const foreground: Array<() => Promise<void>> = [];
+    const alternateCamp: Array<() => Promise<void>> = [];
     const tasks: Array<() => Promise<void>> = [];
-    const loadOne = (uri: string, failId: string, assignFn: (im: HTMLImageElement) => void, isActivePriority: boolean, maxRetries = 2) => () => new Promise<void>(resolve => {
+    const delays = [2000, 5000, 10000];
+    const loadOne = (uri: string, failId: string, assignFn: (im: HTMLImageElement) => void, round = 0) => () => new Promise<void>(resolve => {
       const canRetry = !String(uri || '').startsWith('data:');
       const attemptLoad = (attempt: number) => {
+        if (failures !== this._failedAssetTasks) return resolve();
+        if (this.tier === 'text_gothic') {
+          this._pausedSpriteLoads.add(() => attemptLoad(attempt));
+          return;
+        }
         try {
           this.v48Stage.textureDecodeRequests += 1;
           const im = new Image();
           im.onload = () => {
+            im.onload = im.onerror = null;
+            if (failures !== this._failedAssetTasks) return resolve();
             try {
               assignFn(im);
               this.v48Stage.failedSpriteKeys.delete(failId);
-              this._failedAssetTasks.delete(failId);
-              if (isActivePriority) this._scheduleAssetReadyPaint();
+              if (failId.startsWith(this.tier === 'fc_8bit' ? 'fc8_' : 'hd2d_') && !failId.includes('_icons:')) this._scheduleAssetReadyPaint();
             } catch {
               this.v48Stage.markSpriteFailedOnce(failId);
             }
             resolve();
           };
           im.onerror = () => {
-            if (canRetry && attempt < maxRetries) {
+            im.onload = im.onerror = null;
+            if (failures !== this._failedAssetTasks) return resolve();
+            if (canRetry && round === 0 && attempt < 2) {
               setTimeout(() => attemptLoad(attempt + 1), attempt === 0 ? 150 : 400);
               return;
             }
             if (failId) {
               this.v48Stage.markSpriteFailedOnce(failId);
-              if (canRetry) this._failedAssetTasks.set(failId, loadOne(uri, failId, assignFn, isActivePriority, 0));
+              if (canRetry) {
+                failures.set(failId, {
+                  run: loadOne(uri, failId, assignFn, round + 1),
+                  due: performance.now() + (delays[round] ?? Infinity),
+                });
+                this._scheduleSpriteRetry();
+              }
             }
             resolve();
           };
@@ -573,23 +622,22 @@ export const RealStageBridge: any = {
     const pushStageGrp = (grp: string, priorityKeys: readonly string[] | null) => {
       const srcMap = this.nanoBananaRaw[grp] || {};
       const entries = Object.entries(srcMap);
-      const isActiveGrp = grp.startsWith(active);
       if (priorityKeys) {
         const priSet = new Set(priorityKeys);
         entries.sort(([a], [b]) => (priSet.has(b) ? 1 : 0) - (priSet.has(a) ? 1 : 0));
       }
       for (const [actK, uri] of entries) {
         if (uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
-          tasks.push(loadOne(String(uri), `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }, isActiveGrp));
+          (actK === '1' ? alternateCamp : tasks).push(loadOne(String(uri), `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }));
         }
       }
     };
-    const pushSpriteGrp = (grp: string) => {
+    const pushSpriteGrp = (grp: string, castQueue = tasks) => {
       const srcMap = this.nanoBananaRaw[grp] || {};
-      const isActiveGrp = grp.startsWith(active);
       for (const [k, meta] of Object.entries<any>(srcMap)) {
         if (meta && meta.uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${k}`)) {
-          tasks.push(loadOne(meta.uri, `${grp}:${k}`, im => {
+          const queue = k === 'campfire_prop' || MASTERY_DEFS[k] ? castQueue : tasks;
+          queue.push(loadOne(meta.uri, `${grp}:${k}`, im => {
             let img: HTMLImageElement | HTMLCanvasElement = im;
             // HD 德鲁伊人形原图朝左；加载时统一为朝右，不改战斗与特效方向。
             if (grp === 'hd2d_units' && k === 'primal_druid') {
@@ -605,35 +653,37 @@ export const RealStageBridge: any = {
               }
             }
             this.imgCache[grp][k] = { img, w: meta.w, h: meta.h };
-          }, isActiveGrp));
+          }));
         }
       }
     };
-    // Priority: current scene backdrop -> active units/vfx -> other active stages -> inactive style & icons
+    // Current backdrop and campfire cast first; the full promise still covers both styles.
     const activeStageMap = this.nanoBananaRaw[`${active}_stages`] || {};
     const priorityStageKeys = Array.from(new Set([activeStageKey, activeActKey]));
     for (const pk of priorityStageKeys) {
       const uri = activeStageMap[pk];
       if (uri && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${pk}`)) {
-        tasks.push(loadOne(String(uri), `${active}_stages:${pk}`, im => { this.imgCache[`${active}_stages`][pk] = im; }, true));
+        foreground.push(loadOne(String(uri), `${active}_stages:${pk}`, im => { this.imgCache[`${active}_stages`][pk] = im; }));
       }
     }
-    pushSpriteGrp(`${active}_units`);
+    pushSpriteGrp(`${active}_units`, foreground);
     pushSpriteGrp(`${active}_vfx`);
     for (const [actK, uri] of Object.entries(activeStageMap)) {
       if (priorityStageKeys.includes(actK)) continue;
       if (uri && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${actK}`)) {
-        tasks.push(loadOne(String(uri), `${active}_stages:${actK}`, im => { this.imgCache[`${active}_stages`][actK] = im; }, true));
+        tasks.push(loadOne(String(uri), `${active}_stages:${actK}`, im => { this.imgCache[`${active}_stages`][actK] = im; }));
       }
     }
     pushStageGrp(`${other}_stages`, [activeStageKey, activeActKey]);
-    pushSpriteGrp(`${other}_units`);
+    pushSpriteGrp(`${other}_units`, alternateCamp);
     pushSpriteGrp(`${other}_vfx`);
+    // The camp always uses Act 1. Warm the other style in the first background batch, without another barrier.
+    tasks.unshift(...alternateCamp);
     const fc8IconMap = this.nanoBananaRaw.fc8_icons || {};
     for (const [ik, rawVal] of Object.entries(fc8IconMap)) {
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
       if (uri && !this.v48Stage.failedSpriteKeys.has(`fc8_icons:${ik}`)) {
-        tasks.push(loadOne(uri, `fc8_icons:${ik}`, im => { this.imgCache.fc8_icons[ik] = im; }, false));
+        tasks.push(loadOne(uri, `fc8_icons:${ik}`, im => { this.imgCache.fc8_icons[ik] = im; }));
       }
     }
     const hd2dIconMap = this.nanoBananaRaw.hd2d_icons || {};
@@ -641,15 +691,19 @@ export const RealStageBridge: any = {
       const rawVal = hd2dIconMap[ik];
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
       if (uri && !this.v48Stage.failedSpriteKeys.has(`hd2d_icons:${ik}`)) {
-        tasks.push(loadOne(uri, `hd2d_icons:${ik}`, im => { this.imgCache.hd2d_icons[ik] = im; }, false));
+        tasks.push(loadOne(uri, `hd2d_icons:${ik}`, im => { this.imgCache.hd2d_icons[ik] = im; }));
       }
     }
-    // Keep spare bandwidth for the UI; the other art style and icons can wait.
-    let next = 0;
-    const worker = async () => {
-      while (next < tasks.length) await tasks[next++]();
+    const runPhase = async (queue: Array<() => Promise<void>>) => {
+      let next = 0;
+      const worker = async () => {
+        while (failures === this._failedAssetTasks && next < queue.length) await queue[next++]();
+      };
+      await Promise.all(Array.from({ length: Math.min(12, queue.length) }, worker));
+      // 重试任务可能长期持有 loadOne 的作用域，不保留已结束阶段的整批闭包。
+      queue.length = 0;
     };
-    this.assetLoad = Promise.all(Array.from({ length: Math.min(12, tasks.length) }, worker)).then(() => {});
+    this.assetLoad = runPhase(foreground).then(() => runPhase(tasks));
     return this.assetLoad;
   },
 
@@ -1764,11 +1818,16 @@ export const RealStageBridge: any = {
       this.narrativeTimerId = null;
     }
     if (isPureText) {
+      this._cancelSpriteRetry();
       this.resetStageFeedbackOnBoundaryV47('stage_exit');
     } else if (!this.assetsPreloaded) {
       void this.preloadNanoBananaAssets().then(() => { this.paintBattleCanvasNow(0); });
     } else if (this.tier !== previousTier && this._failedAssetTasks.size) {
       void this.retryFailedSpritesOnce();
+    }
+    if (!isPureText) {
+      for (const resume of this._pausedSpriteLoads) resume();
+      this._pausedSpriteLoads.clear();
     }
     this.resizeCanvas();
     if (!isPureText && !this.rafId && !this.pausedByTabLease) {

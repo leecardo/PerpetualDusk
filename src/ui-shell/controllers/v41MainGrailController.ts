@@ -14,7 +14,6 @@ import {
   type UnifiedEndgameCatalogEntryV41,
   type V41LiveSession,
 } from '../../core-sim';
-import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { openCodexWithContextSnapshotV44, renderGrailOneMissingTrackerDomV44 } from './v44GrailAndCodexLoopUi';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import { getV41EquipmentIconUri, rarityBorderClassV41, renderV41IconBoxHtml } from './v41IconRenderer';

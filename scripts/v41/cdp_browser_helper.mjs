@@ -206,6 +206,13 @@ async function openCdpTab(cdp, url, viewport = { width: 1280, height: 800, mobil
     bringToFront: () => cdp.send('Page.bringToFront', {}, sessionId),
     screenshot: async (opts = {}) => (await cdp.send('Page.captureScreenshot', { format: 'png', ...opts }, sessionId)).data,
     navigate: (nextUrl) => cdp.send('Page.navigate', { url: nextUrl }, sessionId),
+    hardReload: () => cdp.send('Page.reload', { ignoreCache: true }, sessionId),
+    async sampleRetainedResources() {
+      await cdp.send('HeapProfiler.collectGarbage', {}, sessionId);
+      const { usedSize } = await cdp.send('Runtime.getHeapUsage', {}, sessionId);
+      const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters', {}, sessionId);
+      return { heapMiB: +(usedSize / 1048576).toFixed(2), nodes, jsEventListeners };
+    },
     crash: () => Promise.race([
       cdp.send('Page.crash', {}, sessionId).catch(() => {}),
       new Promise((r) => setTimeout(r, 600)),

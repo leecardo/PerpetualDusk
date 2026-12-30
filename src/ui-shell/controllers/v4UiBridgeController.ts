@@ -1,3 +1,4 @@
+import type { V4LiveRuntimeSession } from '../../core-sim/v4/hostSession/v4LiveSession';
 import {
   hasPendingCodexContextReturnV44,
   pushCodexContextSnapshotV44,
@@ -81,7 +82,7 @@ export function renderV41LoadoutSummaryDom(): void {
 export function renderV4BuildTelemetryDom(): void {
   if (typeof document === 'undefined') return;
   renderV41LoadoutSummaryDom();
-  const session = ChronicleRuntime.v4Session;
+  const session: V4LiveRuntimeSession | null = ChronicleRuntime.v4Session;
   if (!session) return;
   const model = session.getBuildPreviewModel();
 

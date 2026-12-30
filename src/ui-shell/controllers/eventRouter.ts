@@ -9,39 +9,28 @@ import { renderCrossPageDefeatRetryBarV44 } from './v44BattleTelemetryAndDefeatU
 /**
  * UI Event Delegation & Main Loop Timer Router (`src/ui-shell/controllers/eventRouter.ts`)
  */
-import {
-  BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, HORADRIC_JEWELS,
-  ATLAS_NODES, MERC_ARCHETYPES, CLAW_BASE_IDS, isOffhandDualWieldEligible
-} from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
 import { nowMonotonicMs } from '../../core-sim/ports';
 import {
-  socketRuneIntoItem, socketJewelIntoItem, carveRandomJewelWithDust,
-  carveKeystoneJewelWithShard, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, reconcileIncompatibleOffhand,
-  bulkCombineRunesWithReserve, unsocketWithHel, checkCanEquipToTarget,
-  swapHeroWeaponSet, syncLiveVitalsToAggregatedCaps, returnReplacedGearToSafeContainer,
-  autoEquipHigherIlvlFromBag, upgradeItemBaseToElite, getActiveMercSpec,
-  isItemCompatibleWithActiveMercWeapon, getMercTargetSlotForHeroGear,
-  switchMercenaryContract, getHeroAggregatedStats, getMercAggregatedStats,
+  bulkCombineRunesWithReserve, swapHeroWeaponSet, autoEquipHigherIlvlFromBag,
+  getActiveMercSpec, switchMercenaryContract, getHeroAggregatedStats,
   buildExpeditionMap, spawnWaveForCurrentNode, stepSingleTick,
-  extractBagToStash, depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4, drinkBeltPotion, reviveMercenaryWithGold, findItemAnywhere, runFpCraft,
-  corruptWithWorldstone, simulateOfflineTwoHours,
+  extractBagToStash, depositAllUnlockedToV41StashFromHostV4, getRegisteredV41SessionForHostV4,
+  drinkBeltPotion, reviveMercenaryWithGold, simulateOfflineTwoHours,
   exportCurrentBuildCode, summonPhantomFromCode, Stage6Runtime,
-  Stage7Runtime, Stage8Runtime, ChronicleRuntime, GheedGambleRuntime,
-  buildDefaultGambitsForMastery, getEligibleEliteUpgradeBaseId,
-  getItemAllowedClasses, formatAllowedClassesLabel, isCraftableRareOrOrange, runWorldstoneCorrupt, uid, queueManualHeroSkill, triggerTacticalManeuver, applyGambitPresetMode, getUsedSocketCount, getGambitThresholdMeta
+  Stage7Runtime, Stage8Runtime, ChronicleRuntime, buildDefaultGambitsForMastery,
+  queueManualHeroSkill, triggerTacticalManeuver, applyGambitPresetMode, getGambitThresholdMeta
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
   showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll,
   renderHud, renderBattleDynamic, renderCombatLogs, renderInventoryView,
-  renderWorkshopView, renderGambitAndAtlasView, renderGrailView
+  renderGambitAndAtlasView, renderGrailView
 } from './hudAndViewsController';
 import {
   ProgressiveUiRuntime, Stage9Runtime, syncLootFilterControlsUI
 } from './ceremonyAndStageUiController';
-import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 import { autoEquipBestFromV41BagSmart } from './v41EquipCompareAndSmartWear';
@@ -59,8 +48,6 @@ import {
   validateWaypointSwitchCommitV42,
 } from './waypointAndCodexUiV42';
 import {
-  sortInventoryContainer,
-  salvageSingleCustomJewel,
   normalizeWorkshopTab,
   ensureSlotDifficultyFields,
 } from '../../core-sim';
@@ -98,7 +85,7 @@ export function closeTopHeaderDrawers() {
   if (eDrw) eDrw.classList.add('hidden');
 }
 
-export function switchMainTab(tabId) {
+export function switchMainTab(tabId: string) {
   flushCoalescedOnlineWavesNowV43();
   HoradricHoverTooltip.hide();
   closeTopHeaderDrawers();
@@ -651,7 +638,7 @@ export function bindAllEvents() {
       renderBattleDynamic();
     });
   }
-  const handleMercQuickAction = (e) => {
+  const handleMercQuickAction = (e: MouseEvent) => {
     const mtBtn = (e.target as HTMLElement).closest('[data-merc-type]');
     if (mtBtn) {
       switchMercenaryContract(mtBtn.getAttribute('data-merc-type'));
@@ -661,7 +648,7 @@ export function bindAllEvents() {
     if (ab) {
       Game.mercAura = ab.getAttribute('data-merc-aura');
       const spec = getActiveMercSpec();
-      const stObj = spec.stances.find(s => s[0] === Game.mercAura) || spec.stances[0];
+      const stObj = spec.stances.find((s: readonly string[]) => s[0] === Game.mercAura) || spec.stances[0];
       if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
         const sl = ChronicleRuntime.getActiveSlot();
         if (sl) sl.mercAura = Game.mercAura;
@@ -979,7 +966,7 @@ export function bindAllEvents() {
       const inp = document.querySelector<HTMLInputElement>('#inpRenameHeroValue');
       if (!inp) return;
       const act = tBtn.getAttribute('data-rename-tag');
-      const sl = ChronicleRuntime.slots.find(s => s.slotId === ChronicleRuntime.renamingSlotId) || ChronicleRuntime.getActiveSlot();
+      const sl = ChronicleRuntime.slots.find((s: { slotId: string }) => s.slotId === ChronicleRuntime.renamingSlotId) || ChronicleRuntime.getActiveSlot();
       let cur = String(inp.value || '').trim();
       const stripped = cur.replace(/^\[(开荒|速刷|红门)\]\s*/, '');
       if (act === 'random_lore') {

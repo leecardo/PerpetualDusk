@@ -94,7 +94,7 @@ dist/
 - 当前 Vite `base: './'`，支持站点根路径或项目子目录；访问目录 URL 时保留尾部 `/`，避免相对资源路径解析错误。
 - 本地 `npm run build` 不会自动上传、生成 Release 或创建 GitHub Pages 工作流，仍需配置托管发布步骤。
 
-上线建议 HTTPS，JS/CSS 启用正确 MIME 类型及 gzip/Brotli。`index.html` 建议短缓存或重新验证；带 hash 的 JS/CSS 可长期缓存。精灵图片路径没有内容 hash，不要对会替换的同路径图片设置永久 immutable 缓存。更新应整体发布，避免新 HTML 引用到未上传的 JS；有旧页面仍打开时尽量保留上一版 hash 资源。
+上线建议 HTTPS，JS/CSS 启用正确 MIME 类型及 gzip/Brotli。`index.html` 建议短缓存或重新验证；带 hash 的 JS/CSS 可长期缓存。WebP 文件名不变，构建时按图片内容追加 `?v=<hash>`。CDN 缓存键必须包含 `v` 参数；若忽略查询参数，应对同路径图片启用重新验证，勿设置永久 immutable。更新应整体发布，避免新 HTML 引用到未上传的 JS；有旧页面仍打开时尽量保留上一版 hash 资源。
 
 ### 下载 ZIP 的网页版
 

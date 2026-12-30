@@ -262,10 +262,18 @@ export function applyCraftW10SalvageV41(
     }
   }
 
+  const selected = new Map<string, EquipmentInstanceV41>();
+  for (const container of [cur.inventory, cur.stash ?? []]) {
+    for (const item of container) {
+      if (!uidSet.has(item.itemUid)) continue;
+      if (selected.has(item.itemUid)) return { errorCode: 'DUPLICATE_SALVAGE_UID' };
+      selected.set(item.itemUid, item);
+    }
+  }
   let totalGold = 0;
   let totalDust = 0;
   for (const uid of itemUids) {
-    const it = cur.inventory.find((x) => x.itemUid === uid) ?? (cur.stash ?? []).find((x) => x.itemUid === uid);
+    const it = selected.get(uid);
     if (!it) return { errorCode: 'ITEM_NOT_FOUND' };
     if (it.locked) return { errorCode: 'ITEM_LOCKED' };
     const hasSocketed = it.sockets.some((s) => s.kind !== 'empty');

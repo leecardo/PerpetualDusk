@@ -2,16 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { spriteModule } from './scripts/spriteModule.mjs';
 
 /**
  * Dual-Mode Sprite Asset Plugin:
  * - Default (`npm run dev` / `npm run build` for Web, PWA, Steam Tauri 2.0, iOS/Android Capacitor):
- *   Returns `null` so `assetProvider.ts` loads native binary `./assets/sprites/<bank>/<key>.webp` files directly!
+ *   Production builds add a content-derived query string to each external WebP.
  * - Single-file (`BUILD_TARGET=singlefile` / `npm run build:singlefile`):
  *   Reads `public/assets/sprites/<bank>/<key>.webp` at build time and emits inline `data:image/webp;base64,...`
  *   so `vite-plugin-singlefile` produces a 100% standalone offline `.html` file for Canvas or single-file sharing.
  */
-function perpetualDuskSpritePlugin(inlineWebp: boolean): Plugin {
+function perpetualDuskSpritePlugin(inlineWebp: boolean, dev: boolean): Plugin {
   const virtualId = 'virtual:perpetual-dusk-inline-sprites';
   const resolvedId = '\0' + virtualId;
 
@@ -23,21 +24,8 @@ function perpetualDuskSpritePlugin(inlineWebp: boolean): Plugin {
     },
     load(id) {
       if (id !== resolvedId) return null;
-      if (!inlineWebp) {
-        return 'export default null;';
-      }
-      const metaPath = path.resolve(__dirname, 'src/render-stage/assets/spriteAtlasMeta.json');
-      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
-      const inlineMap: Record<string, Record<string, string>> = {};
-      for (const [bank, entries] of Object.entries<any>(meta)) {
-        inlineMap[bank] = {};
-        for (const [key, info] of Object.entries<any>(entries)) {
-          const binPath = path.resolve(__dirname, 'public', info.relPath);
-          const b64 = fs.readFileSync(binPath).toString('base64');
-          inlineMap[bank][key] = `data:image/webp;base64,${b64}`;
-        }
-      }
-      return `export default ${JSON.stringify(inlineMap)};`;
+      if (dev && !inlineWebp) return 'export default null;';
+      return spriteModule(__dirname, inlineWebp);
     },
   };
 }
@@ -49,7 +37,7 @@ function resolveReleaseVersion(): string {
   return String(pkg.version || '0.0.0').trim();
 }
 
-export default defineConfig((): import('vite').UserConfig => {
+export default defineConfig(({ command }): import('vite').UserConfig => {
   const isSingleFile = process.env.BUILD_TARGET === 'singlefile';
   const releaseVersion = resolveReleaseVersion();
 
@@ -73,7 +61,7 @@ export default defineConfig((): import('vite').UserConfig => {
     },
     publicDir: isSingleFile ? false : 'public',
     plugins: [
-      perpetualDuskSpritePlugin(isSingleFile),
+      perpetualDuskSpritePlugin(isSingleFile, command === 'serve'),
       ...(isSingleFile ? [viteSingleFile()] : []),
     ],
     build: {

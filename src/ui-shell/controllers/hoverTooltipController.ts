@@ -15,50 +15,20 @@ import {
 import { Game } from '../../core-sim/state';
 import {
   checkCanEquipToTarget, isItemIndestructible, getUsedSocketCount,
-  formatAllowedClassesLabel, getItemAllowedClasses, findItemAnywhere,
+  formatAllowedClassesLabel, findItemAnywhere,
   getAllOwnedItems, getActiveDoctrineCode, Stage6Runtime, ChronicleRuntime,
   resolveRunewordModifierRange, resolveRunewordEquipStatus
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import {
-  FORMAL_CATALOG_V41,
-  formatEquipmentDisplayNameV41,
   getFormalRuneByIdV41,
-  HERO_EQUIP_SLOTS_V41,
   HERO_SLOT_LABELS_ZH_V41,
-  MERC_EQUIP_SLOTS_V41,
   MERC_SLOT_LABELS_ZH_V41,
 } from '../../core-sim';
 import { qualityCssClass, renderSetInspectorBlock } from './hudAndViewsController';
 import { findOwnedEquipmentFastV43, renderEquippedComparisonHtmlV41 } from './v41EquipCompareAndSmartWear';
 import { escHtmlV41, formatPayloadLinesZhV41, renderFullItemTooltipHtmlV41 } from './v41ItemFormatterZh';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
-
-const SUBTYPE_LABELS: Record<string, string> = {
-  body_armor: '胸甲',
-  armor: '胸甲',
-  shield: '盾牌/副手护盾',
-  helm: '头盔',
-  circlet: '头环/权冠',
-  polearm: '长柄战戟',
-  spear: '长矛/战枪',
-  sword: '刀剑',
-  mace: '钉锤/连枷',
-  orb: '法师法球/法杖',
-  staff: '双手法杖',
-  wand: '死灵骨杖',
-  bow: '弓箭',
-  crossbow: '重弩/手弩',
-  xbow: '重弩/手弩',
-  claw: '刺客腕爪',
-  javelin: '亚马逊标枪',
-  quiver: '猎鹰箭袋',
-  totem: '祭祀骨颅/图腾',
-  astrolabe: '秘术星盘/构装核',
-  weapon: '任意近战/远程武器',
-  melee_weapon: '近战武器',
-  missile_weapon: '远程弓弩',
-};
 
 const SLOT_LABELS: Record<string, string> = {
   weapon: '主手兵刃',

@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { getFreePort, launchChromiumCdp, removeBrowserProfile, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
+
+const seconds = Number(process.argv[2] ?? 60);
+assert.ok(Number.isSafeInteger(seconds) && seconds >= 10);
+const server = await startVitePreviewServer(process.cwd(), await getFreePort());
+const profile = mkdtempSync(join(tmpdir(), 'pd-hud-'));
+let browser;
+try {
+  browser = await launchChromiumCdp(profile);
+  const tab = await browser.openTab(server.url);
+  await tab.waitFor(`window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === 'ACTIVE'`);
+  await tab.evalJs(`inpV41HeroName.value = '挂机测试'; btnV41CreateFreshHero.click()`);
+  await tab.waitFor(`ChronicleRuntime.hasActiveCharacter()`);
+  const hud = await tab.evalJs(`(() => {
+    document.querySelector('[data-tab="battle"]').click();
+    Game.paused = true;
+    const { hero, merc } = Game.combat;
+    const hp = hero.hp, mercHp = merc.hp;
+    const watch = new MutationObserver(() => {});
+    try {
+      hero.hp = hero.maxHp;
+      merc.hp = Math.max(1, merc.maxHp);
+      renderAll();
+      const live = btnFeedMerc.textContent;
+      for (const el of [dockHeroLabel, dockMercLabel, dockHeroHpPct, dockMercHpPct, btnFeedMerc,
+        btnDockFeedMerc, friendlyPanelHeaderTitle, expeditionBagCount, lockboxCountHud, dirtyBagCountHud]) {
+        watch.observe(el, { childList: true, attributes: true });
+      }
+      for (let i = 0; i < 20; i++) renderAll();
+      const writes = watch.takeRecords().length;
+      hero.hp = 0;
+      merc.hp = 0;
+      renderBattleDynamic();
+      const dead = dockHeroHpPct.textContent === '0%' && dockMercHpPct.textContent === '重整中' && btnFeedMerc.textContent.includes('买活');
+      merc.hp = Math.max(1, merc.maxHp);
+      renderBattleDynamic();
+      return { writes, dead, revived: live.startsWith('喂') && btnFeedMerc.textContent === live };
+    } finally {
+      watch.disconnect();
+      hero.hp = hp;
+      merc.hp = mercHp;
+      renderAll();
+    }
+  })()`);
+  assert.deepEqual(hud, { writes: 0, dead: true, revived: true });
+  await tab.evalJs(`(() => {
+    const cr = ChronicleRuntime;
+    if (!cr.setBattleTrackMode('waypoint')) {
+      const node = cr.getActiveSlot().dagNodes.find(n => n.depth === 1);
+      cr.advanceToDagNode(node.nodeId, false);
+    }
+    Game.speedMult = 5;
+    Game.paused = false;
+  })()`);
+  await tab.waitFor('Game.combat.tick > 10 && Game.combat.enemies.length > 0');
+  // 首波结算会挂载战利品及相关交互；按实际进度预热，避免慢机在初始化期间采样。
+  const initialRev = await tab.evalJs('PerpetualDuskV41.session.getSession().rev');
+  await tab.waitFor(`PerpetualDuskV41.session.getSession().rev >= ${initialRev + 3}`, 30000);
+  const samples = [];
+  for (let i = 0; i <= 5; i++) {
+    if (i) await sleep(seconds * 200);
+    const state = await tab.evalJs(`({ tick: Game.combat.tick, rev: PerpetualDuskV41.session.getSession().rev,
+      paused: Game.paused, elements: document.getElementsByTagName('*').length,
+      logs: Game.combat.logs.length, damageWindow: Game.combat.recentDmgWindow.length,
+      bursts: StageBridge.burstFx.length, beams: StageBridge.lootBeams.length,
+      pops: StageBridge.v48Stage.popAgg.getVisiblePops().length })`);
+    const row = { ...state, ...await tab.sampleRetainedResources() };
+    console.log(row);
+    samples.push(row);
+    assert.equal(row.paused, false);
+    assert.ok(row.logs <= 40 && row.damageWindow <= 126, 'combat history exceeded its window');
+    assert.ok(row.bursts <= 14 && row.beams <= 5 && row.pops <= 12, 'stage effects exceeded their budgets');
+    assert.deepEqual(tab.pageErrors, []);
+  }
+  const [start] = samples, end = samples.at(-1);
+  assert.ok(samples.slice(1).every((s, i) => s.tick !== samples[i].tick || s.rev !== samples[i].rev), 'battle stalled');
+  assert.ok(end.heapMiB - start.heapMiB < 16 && end.nodes - start.nodes < 3000 && end.jsEventListeners - start.jsEventListeners < 100, 'retained resources grew beyond soak budget');
+  console.log('PASS battle HUD soak', { seconds, hud });
+} finally {
+  await browser?.close();
+  removeBrowserProfile(profile);
+  await server.close();
+}

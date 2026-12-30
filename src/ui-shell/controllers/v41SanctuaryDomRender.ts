@@ -10,6 +10,7 @@ import {
   type V41LiveSession,
 } from '../../core-sim';
 import { playerCatalog } from './playerCatalog';
+import { renderSafeHtml, renderSafeHtmlIfChanged } from './renderSafeHtml';
 import { renderArchiveBoundaryAndFiveStatesHtmlV47 } from './v47AllPagesAndStageUi';
 import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
 
@@ -88,8 +89,8 @@ function localizeSubtitle(raw: string): string {
 }
 
 export function getActiveV41LiveSession(): V41LiveSession | null {
-  const g = globalThis as Record<string, any>;
-  return (g.PerpetualDuskV41?.session as V41LiveSession | undefined) ?? null;
+  const g = globalThis as { PerpetualDuskV41?: { session?: V41LiveSession } };
+  return g.PerpetualDuskV41?.session ?? null;
 }
 
 function renderCharacterAndArchiveBadgesDom(v41: V41LiveSession): void {
@@ -133,24 +134,31 @@ function renderCharacterAndArchiveBadgesDom(v41: V41LiveSession): void {
   }
 }
 
+// 图鉴条目来自静态配置；只在筛选、返回高亮或挂载节点变化时重建。
+let lastCatalog: { grid: HTMLElement; count: HTMLElement | null; key: string; first: Element | null } | undefined;
+
 export function renderV41GrailAndCodexDom(): void {
   if (typeof document === 'undefined') return;
   const sec = ((document.getElementById('selV41CodexSection') as HTMLSelectElement | null)?.value || 'all') as CodexSectionKindV41 | 'all';
   const mas = (document.getElementById('selV41CodexMastery') as HTMLSelectElement | null)?.value || '';
   const ab = ((document.getElementById('selV41CodexActionBase') as HTMLSelectElement | null)?.value || 'all') as BaseKindV4 | 'armor' | 'all';
   const kw = (document.getElementById('inpV41CodexKeyword') as HTMLSelectElement | null)?.value || '';
+  const cntEl = document.getElementById('v41CodexResultCount');
+  const grid = document.getElementById('v41CodexResultsGrid');
+  if (!grid && !cntEl) return;
+  const lastReturnedMi = getWaypointUiStateV42().lastReturnedMiId;
+  const key = JSON.stringify([sec, mas, ab, kw, lastReturnedMi]);
+  if (grid && lastCatalog?.grid === grid && lastCatalog.count === cntEl &&
+      lastCatalog.key === key && lastCatalog.first === grid.firstElementChild) return;
   const matches = playerCatalog({
     section: sec,
     masteryId: mas || undefined,
     actionBaseKind: ab,
     keyword: kw,
   });
-  const cntEl = document.getElementById('v41CodexResultCount');
   if (cntEl) cntEl.textContent = `共匹配 ${matches.length} 条图鉴`;
-  const grid = document.getElementById('v41CodexResultsGrid');
   if (grid) {
-    const lastReturnedMi = getWaypointUiStateV42().lastReturnedMiId;
-    grid.innerHTML = matches.slice(0, 36).map((row) => {
+    renderSafeHtml(grid, matches.slice(0, 36).map((row) => {
       const secZh = SECTION_OR_RARITY_LABELS_ZH[row.section] ?? row.section;
       const subZh = localizeSubtitle(row.subtitle);
       const basesZh = row.actionBaseKinds.map((b) => ACTION_BASE_LABELS_ZH[b] ?? b).join(' / ');
@@ -166,14 +174,15 @@ export function renderV41GrailAndCodexDom(): void {
         <div class="text-[11px] text-[#B8AA93] leading-relaxed break-words">${esc(row.summaryText)}</div>
         ${miSourceHtml}
       </div>`;
-    }).join('');
+    }).join(''));
+    lastCatalog = { grid, count: cntEl, key, first: grid.firstElementChild };
   }
 }
 
 export function renderV41AllPanelsDom(): void {
   if (typeof document === 'undefined') return;
   const boundEl = document.getElementById('v41ArchiveBoundaryBannerV47');
-  if (boundEl) boundEl.innerHTML = renderArchiveBoundaryAndFiveStatesHtmlV47();
+  if (boundEl) renderSafeHtmlIfChanged(boundEl, renderArchiveBoundaryAndFiveStatesHtmlV47());
   const v41 = getActiveV41LiveSession();
   if (v41) {
     renderCharacterAndArchiveBadgesDom(v41);

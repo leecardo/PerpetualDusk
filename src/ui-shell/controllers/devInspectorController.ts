@@ -14,7 +14,7 @@ import {
   InvariantAuditorCore,
 } from '../../core-sim';
 import { closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
-import { renderAllUi as renderAll, showToastUi as showToast } from './hudAndViewsController';
+import { showToastUi as showToast } from './hudAndViewsController';
 
 export const HoradricDevInspector: any = Object.assign(InvariantAuditorCore, {
   isOpen() {

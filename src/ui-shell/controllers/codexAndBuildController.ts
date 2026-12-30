@@ -6,12 +6,11 @@ import { hasPendingV41SettlementsV4 } from '../../core-sim/v4/hostSession/shellL
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
 import { replaceHtmlPreservingDetails } from './detailsState';
 import { V4_POINT_BUDGET as limits } from '../../core-sim/v4/contracts/ids';
-import { skillLevelGrowthMultiplierV4 } from '../../core-sim/v4/progression/skillPools';
 import { computeSoftOffensivePointsV4 } from '../../core-sim/v4/foundation/softCurves';
 import { V4_STATIC_REGISTRY_BUNDLE as registry } from '../../core-sim/v4/masteries/registry';
 import { channelText, pairEffect, triggerText } from './masteryCopy';
-import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
-import { buildLiveSkillEvalContextV43, buildSlotPointPreviewV43, MASTERY_ALLOC_ORDER_ZH_V43 } from './skillPointBreakdownV43';
+import { secondaryGuide, skillGuide } from './skillGuide';
+import { buildLiveSkillEvalContextV43, MASTERY_ALLOC_ORDER_ZH_V43 } from './skillPointBreakdownV43';
 import { secondaryOptionsV4, inspectHostAllocationV4 } from '../../core-sim/v4/hostSession/v41BuildSyncHelperV4';
 import { CAMPFIRE_8_ARC_ORDER_V4, CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
@@ -43,25 +42,26 @@ import {
  * Extends pure headless `BuildSynergyCore` (`src/core-sim/formulas/buildSynergyEngine.ts`).
  */
 import {
-  BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
-  HORADRIC_JEWELS, AFFIX_POOL, MERC_ARCHETYPES, MASTERY_DEFS, MASTERY_SKILL_KITS,
-  MASTERY_DOCTRINES, SECONDARY_DOCTRINES, DUAL_CLASS_TITLES, KEYSTONE_MAP,
-  WAYPOINT_HUNT_ZONES, DIFFICULTY_TIERS, formatStatLine, formatStatRangeLine, getDualClassTitle,
-  getKeystoneInfo, isSlotClassExpertiseMode, getSlotEffectiveTitle, getSecondaryDoctrineSpec, matchesRunewordBase, getMasteryRouteWeaponRule,
+  BASES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, SET_FAMILIES,
+  HORADRIC_JEWELS, MASTERY_DEFS, MASTERY_SKILL_KITS, MASTERY_DOCTRINES, KEYSTONE_MAP,
+  formatStatLine, formatStatRangeLine, getDualClassTitle,
+  getKeystoneInfo, isSlotClassExpertiseMode, getSlotEffectiveTitle, getSecondaryDoctrineSpec, getMasteryRouteWeaponRule,
   calcRunewordEquipLevelInfo, isOriginalRuneword, formatRunewordAllowedBasesLabel
 } from '../../core-sim/data';
+import type { DifficultyId, MasteryId } from '../../core-sim/types';
+import type { RuneIdV41 } from '../../core-sim/v4/contracts';
 import { Game } from '../../core-sim/state';
+import { renderSafeHtml, renderSafeHtmlIfChanged } from './renderSafeHtml';
+import { escHtmlV41 } from './v41ItemFormatterZh';
+import { copyTextSafe } from './copyTextSafe';
 import {
-  BuildSynergyCore, calcSecondaryCrossSkillProfile, formatSecondaryPassiveLiveLine,
-  buildDynamicDualMasteryGuide, buildDualMasteryAllocationPlan, calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames,
-  probeNextBp, getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
-  getActiveMasteryKit, getActiveDoctrineCode, getActiveDamageProfile,
+  BuildSynergyCore, buildDynamicDualMasteryGuide, buildDualMasteryAllocationPlan,
+  getHeroAggregatedStats, getMercAggregatedStats, getActiveMasteryKit, getActiveDamageProfile,
   calcMasteryActionFrames, getEffectiveHeroSkillBonus,
-  isRealBlockShieldEquipped, getGrailBonuses, Stage6Runtime, Stage7Runtime, ChronicleRuntime, syncV41HeroProgressionFromHostSlotV4,
-  ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks, getUsedSocketCount,
+  getGrailBonuses, Stage7Runtime, ChronicleRuntime, syncV41HeroProgressionFromHostSlotV4,
+  ensureSlotQuestRewards, getAllOwnedItems, getPrimaryUtilitySkillRanks,
   computeHeroBreakpointLadder, getHeroXpProgressSnapshot, calcBowSpeedScore, calcMartialSpeedScore,
-  getItemEquipRequirements, resolveRunewordEquipStatus,
-  auditSecondaryDoctrineBudgetV2, getMasteryPluginV2, getPrimaryDoctrineV2, getSecondaryDoctrineV2,
+  resolveRunewordEquipStatus, getMasteryPluginV2, getPrimaryDoctrineV2, getSecondaryDoctrineV2,
   getActiveSlotBranchProfileV4, getClassExpertiseViewV4, getMasteryDualBranchSpecsV4, resolveEffectiveBranchChoiceV4,
   KEYSTONE_MATRIX_16_V2, listMasteryPluginsV2, listRegisteredOskillsV2, resolveKeystoneForTagsV2, syncSlotCharBuildV2,
   hasDuplicateHostSlotsV43, repairDuplicateHostSlotsV43
@@ -73,15 +73,28 @@ import {
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 
+type CodexStatRange = [stat: string, min: number, max: number];
+
+type CodexSlot = {
+  primaryMastery: MasteryId;
+  secondaryMastery?: MasteryId;
+  charBuild?: { doctrine?: string; secDoctrine?: string; secSkills?: number[] };
+};
+
+function campfireProfile(key: string) {
+  const profiles = CAMPFIRE_8_PIONEER_PROFILES_V3;
+  return Object.prototype.hasOwnProperty.call(profiles, key) ? profiles[key as keyof typeof profiles] : undefined;
+}
+
 export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
-  _bpSnapshotsBySlot: {} as Record<string, any>,
-  _bpHighWaterBySlot: {} as Record<string, {
+  _bpSnapshotsBySlot: Object.create(null) as Record<string, ReturnType<typeof computeHeroBreakpointLadder>>,
+  _bpHighWaterBySlot: Object.create(null) as Record<string, {
     bestActionFrames: number;
     bestFhrFrames: number;
     bestMfTierIdx: number;
     flags: Record<string, boolean>;
   }>,
-  _recentAscensionsBySlot: {} as Record<string, { list: Array<{ key: string; title: string; detail: string; ts: number }>; lastBanner: string }>,
+  _recentAscensionsBySlot: Object.create(null) as Record<string, { list: Array<{ key: string; title: string; detail: string; ts: number }>; lastBanner: string }>,
 
   _computePermanentBreakpointLadderV43(sl: any) {
     const c: any = typeof Game !== 'undefined' ? Game.combat : null;
@@ -133,7 +146,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     };
   },
 
-  resetSlotBreakpointBaseline(slotArg = null) {
+  resetSlotBreakpointBaseline(slotArg: { slotId: string; difficulty?: DifficultyId } | null = null) {
     const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
     const sl = slotArg || (hasCr ? ChronicleRuntime.getActiveSlot() : null);
     if (!sl) return;
@@ -239,7 +252,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const nowTs = Date.now();
       const rec = this._recentAscensionsBySlot[sl.slotId] || { list: [], lastBanner: '' };
       for (const u of upgrades) {
-        rec.list = [{ ...u, ts: nowTs }, ...rec.list.filter(x => x.key !== u.key)].slice(0, 6);
+        rec.list = [{ ...u, ts: nowTs }, ...rec.list.filter((x: { key: string }) => x.key !== u.key)].slice(0, 6);
       }
       const lead = upgrades[0];
       rec.lastBanner = `${lead.title} · ${lead.detail}`;
@@ -294,7 +307,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       if (slotsRow) {
         slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">创建或选择正式先驱后可使用 V3 方案槽与 PD3.1 目标分享码。</div>`;
       }
-      if (diagRow) diagRow.innerHTML = '';
+      diagRow?.replaceChildren();
       return;
     }
 
@@ -305,7 +318,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       if (slotsRow) {
         slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">当前角色为隔离测试档案，不写入正式 V3 先驱方案槽。</div>`;
       }
-      if (diagRow) diagRow.innerHTML = '';
+      diagRow?.replaceChildren();
       return;
     }
 
@@ -324,7 +337,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             </div>
           `);
         } else {
-          const title = saved ? saved.name : `空槽 ${i + 1}`;
+          const title = saved ? escHtmlV41(saved.name) : `空槽 ${i + 1}`;
           cells.push(`
             <div class="p-2 bg-[#15120F] border border-[#3B3023] flex flex-wrap items-center justify-between gap-1">
               <span class="font-semibold text-[#E8D7B8] truncate max-w-[110px]">槽${i + 1} · ${title}</span>
@@ -336,7 +349,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           `);
         }
       }
-      slotsRow.innerHTML = cells.join('');
+      renderSafeHtml(slotsRow, cells.join(''));
     }
 
     if (diagRow) {
@@ -351,17 +364,17 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         ? `识别流派【${diag.goalDiag.matchedTemplate.titleZh}】`
         : '默认路线目标';
       const firstGap = diag?.codexGap?.[0]?.gapSummaryZh || '核心机制与抗性基线正常';
-      diagRow.innerHTML = `
+      renderSafeHtml(diagRow, `
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <span class="text-[#D9C7A7] font-semibold">📈 V3 边际收益 Top3：<span class="text-amber-200 mono-num">${top3 || '待采样'}</span></span>
           <button type="button" data-v3-goto-codex-gap="1" class="ruin-btn px-2 py-0.5 text-[10px] text-[#E3C678]">📖 定位圣典缺口 ›</button>
         </div>
         <div class="text-[10px] text-[#A89B87]">🎯 ${goalTitle} · 诊断：${firstGap}</div>
-      `;
+      `);
     }
   },
 
-  renderCharacterSheetView() {
+  renderCharacterSheetView({ deferTelemetry = false } = {}) {
     if (Game.activeTab !== 'character') return;
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const sl = ChronicleRuntime.getActiveSlot();
@@ -373,7 +386,6 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     const secPlugTop = getMasteryPluginV2(sl.secondaryMastery || 'horadric_arcanist');
     const priDef = MASTERY_DEFS[sl.primaryMastery] || { name: priPlugTop.name, short: priPlugTop.shortName, genderSign: '✦', gender: '先驱' };
     const secDef = MASTERY_DEFS[sl.secondaryMastery] || { name: secPlugTop.name, short: secPlugTop.shortName, genderSign: '❖', gender: '辅修' };
-    const kit = MASTERY_SKILL_KITS[sl.primaryMastery] || MASTERY_SKILL_KITS.storm_sorcery;
     const isPure = (sl.seasonId || 'standard').startsWith('pioneer');
 
     const hdrLvlEl = document.getElementById('charHeaderLevelBadge');
@@ -438,7 +450,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           : xpSnap.xpPenaltyState === 'zero_cliff'
             ? `⛔ 超过当前区域 (Lv.${xpSnap.effZoneLvl}) ≥13 级触发 0% 经验衰减，请晋升下一幕/难度或开启恐怖地带`
             : `当前区域 Lv.${xpSnap.effZoneLvl}${xpSnap.isTz ? '(⚡TZ+45%)' : ''} · 经验效率 ${xpSnap.xpEffPct}% · 预计约 ~${xpSnap.estWavesToLevel} 波升级 (~${(xpSnap.estXpPerWave || 0).toLocaleString()}/波)`;
-      xpCardEl.innerHTML = `
+      renderSafeHtmlIfChanged(xpCardEl, `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-400/80 text-amber-200 font-extrabold">${xpSnap.isMaxLevel ? '★ Lv.99 MAX' : `Lv.${xpSnap.level} → Lv.${xpSnap.nextLevel}`}</span>
@@ -455,12 +467,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           <span class="text-sky-200">🎯 下一境界: ${xpSnap.nextMilestone.label}</span>
         </div>
         <div class="text-[10px] ${effTone} pt-0.5 border-t border-[#2c2319]">${effNote}</div>
-      `;
+      `);
     }
 
     const bannerEl = document.getElementById('charBreakpointAscensionBanner');
     if (bannerEl) {
-      bannerEl.innerHTML = `
+      renderSafeHtmlIfChanged(bannerEl, `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${bp.powerRank.cls}">${bp.powerRank.title}</span>
@@ -469,7 +481,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
           <span class="text-[11px] ${(sl.difficulty || 'normal') === 'normal' ? 'text-stone-400' : (bp.allResCapped ? 'text-emerald-300 font-bold' : 'text-amber-300/90')}">${(sl.difficulty || 'normal') === 'normal' ? '普通难度 (0%抗性惩罚)' : (bp.allResCapped ? '★ 四抗已满上限' : '⚠ 四抗未满75%')}</span>
         </div>
         ${recAsc.lastBanner ? `<div class="mt-1.5 pt-1.5 border-t border-amber-500/30 text-[11px] text-amber-200 font-bold flex items-center justify-between gap-2"><span>⚡ 最新档位突破：${recAsc.lastBanner}</span><span class="text-[10px] text-emerald-300 shrink-0">✓ 晋升生效中</span></div>` : `<div class="mt-1 text-[10px] text-[#9b8d77]">提示：换装、镶嵌符文/宝珠、放置护身符或加点跨越任意帧率/满抗/属性阈值时，将触发金翠晋升圣环特效！</div>`}
-      `;
+      `);
     }
 
     // v70 布局方案 B：渲染角色页 8-Bit 先驱全身神龛与神装异象芯片
@@ -483,7 +495,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       }
       const metaEl = document.getElementById('charHero8BitMetaBox');
       if (metaEl && pdProf) {
-        metaEl.innerHTML = `
+        renderSafeHtmlIfChanged(metaEl, `
           <div class="p-2 rounded bg-[#110f0c] border border-[#30271d] space-y-1">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[#c5b397]">当前形态</span>
@@ -502,15 +514,15 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               <span class="text-sky-200">${pdProf.mercShortName || '随从'}${pdProf.hasIronGolem ? '+钢铁石魔' : ''}${pdProf.corruptedCount > 0 ? ` · <span class="q-corrupt">腐×${pdProf.corruptedCount}</span>` : ''}</span>
             </div>
           </div>
-        `;
+        `);
       }
       const chipsEl = document.getElementById('charHero8BitFxChips');
       if (chipsEl && pdProf) {
         if (pdProf.activeRelicFx && pdProf.activeRelicFx.length > 0) {
-          chipsEl.innerHTML = pdProf.activeRelicFx.map((fx: any) => {
+          renderSafeHtml(chipsEl, pdProf.activeRelicFx.map((fx: any) => {
             const isHl = StageBridge.highlightedRelicFxId === fx.id;
             return `<button type="button" data-relic-fx-id="${fx.id}" class="px-2 py-0.5 rounded border text-[11px] font-semibold transition ${fx.badgeCls} ${isHl ? 'ring-2 ring-amber-300 scale-[1.02]' : 'hover:brightness-110'}" title="${fx.desc}">${fx.name}</button>`;
-          }).join('');
+          }).join(''));
         } else {
           chipsEl.innerHTML = `<span class="text-[11px] text-[#9f917d] bg-[#14110e] border border-[#2d251d] rounded px-2 py-1">尚未激活核心神装光效 · 穿戴◆T1转伤专武 / ★T0圣物 / 凑齐2+3华戒双满套即可点亮专属像素光翼与法阵！</span>`;
         }
@@ -551,7 +563,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         row.milestone = '永久四维 = 底值10 + 已投入 + 生效装备/圣物';
       });
     }
-    document.getElementById('charAttributesList').innerHTML = attrRows.map(r => {
+    renderSafeHtmlIfChanged(document.getElementById('charAttributesList'), attrRows.map(r => {
       const gearAdd = typeof r.gear === 'number' ? r.gear : Math.max(0, r.total - r.base - r.add);
       const pct = Math.min(100, Math.round((r.total / r.goal) * 100));
       const freshGlow = r.ascKey && isFreshAsc(r.ascKey) ? 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.25)]' : (r.unlocked ? 'border-amber-600/60' : 'border-[#2c251d]');
@@ -578,7 +590,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
         </div>
         <div class="text-[10px] ${r.unlocked ? 'text-emerald-200/90' : 'text-[#8e8270]'}">${r.milestone}</div>
       </div>`;
-    }).join('');
+    }).join(''));
 
     const resItems = [
       { lbl: '⚡闪电抗性', d: bp.res.light, bar: 'bg-amber-400', txt: 'text-amber-300' },
@@ -586,7 +598,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       { lbl: '❄冰冷抗性', d: bp.res.cold,  bar: 'bg-cyan-400',  txt: 'text-cyan-300' },
       { lbl: '☣毒素抗性', d: bp.res.pois,  bar: 'bg-lime-400',  txt: 'text-lime-300' }
     ];
-    document.getElementById('charDerivedMetricsGrid').innerHTML = `
+    renderSafeHtmlIfChanged(document.getElementById('charDerivedMetricsGrid'), `
       ${renderActiveSessionCapBadgesCardHtmlV43()}
       <!-- Zone 1: 核心生存与爆发四宫格大字卡 -->
       <div class="p-2.5 rounded-lg bg-[#14100e] border border-red-900/50 space-y-0.5">
@@ -675,8 +687,8 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
       ${(st.rata_flat_damage || st.spell_vamp_pct || st.inquisitor_seal_lvl) ? `<div class="p-2 rounded-lg bg-[#131610] border border-[#3d4d2c] col-span-2 text-[11px] mono-num"><span class="text-lime-300 font-semibold">★跨系构建特效:</span> ${[st.rata_flat_damage ? `🛡RATA荆棘护甲转攻 +${st.rata_flat_damage} 点伤` : '', st.spell_vamp_pct ? `🩸法术伤害吸血 ${st.spell_vamp_pct}%` : '', st.inquisitor_seal_lvl ? `🔯审判官封印阵 Lv.${st.inquisitor_seal_lvl}(定额减伤≤45%+14%增伤)` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       ${this.renderCharacterDerivedV2SummaryHtml(st, sl)}
-    `;
-    renderV4BuildTelemetryDom();
+    `);
+    if (!deferTelemetry) renderV4BuildTelemetryDom();
 
     // Core-Sim v2 动态可扩展多流派路线切换器 (支持 A / B / C ... 任意数量路线!) + 主专精技能树
     const priPlugV2 = getMasteryPluginV2(sl.primaryMastery || 'storm_sorcery');
@@ -695,16 +707,15 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       const priLockNotice = priDocLocked
         ? `<div class="col-span-full flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#18130d] border border-amber-700/50 text-[11px] text-amber-200/95"><span>主专精已投入 ${priSum} 点，重置后才能换主路线（满 10 点左右分支可在下方免重置自由切换）。</span><button type="button" data-v44-quick-town-respec="1" class="px-2 py-0.5 ruin-btn text-[11px] text-[#D6AC61]">查看重置</button></div>`
         : '';
-      docBar.innerHTML = priLockNotice + this.renderPrimaryDoctrineButtonsHtml(sl, curDoc, priSum);
+      renderSafeHtml(docBar, priLockNotice + this.renderPrimaryDoctrineButtonsHtml(sl, curDoc, priSum));
     }
     const brBar = document.getElementById('priBranchSwitchBar');
     if (brBar) {
-      brBar.innerHTML = this.renderPrimaryBranchSelectorHtml(sl, curPriDocV2, priSum)
-        + `<div class="mt-2 p-2 rounded bg-[#19140e] border border-amber-700/50 text-[11px] text-amber-200/95">🧭 ${MASTERY_ALLOC_ORDER_ZH_V43[curPriDocV2.masteryCodeV4]}</div>`;
+      renderSafeHtml(brBar, this.renderPrimaryBranchSelectorHtml(sl, curPriDocV2, priSum)
+        + `<div class="mt-2 p-2 rounded bg-[#19140e] border border-amber-700/50 text-[11px] text-amber-200/95">🧭 ${MASTERY_ALLOC_ORDER_ZH_V43[curPriDocV2.masteryCodeV4]}</div>`);
     }
     const gearBonus = getEffectiveHeroSkillBonus(st, sl);
     const mainIndex = curDoc === 'B' ? 4 : 2;
-    const guide = skillGuide[curPriDocV2.masteryCodeV4];
     const priEntries = [
       { slot: 'P', idx: 1, spec: curPriDocV2.slots.core, role: '[6] 起手' },
       { slot: 'Q', idx: mainIndex, spec: curPriDocV2.slots.aoe, role: '[7] 主攻' },
@@ -806,19 +817,19 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
 
     const secModeBar = document.getElementById('secModeSwitchBar');
     if (secModeBar) {
-      secModeBar.innerHTML = this.renderSecondaryModeSwitchHtml(sl, isExpertiseMode, secSum);
+      renderSafeHtml(secModeBar, this.renderSecondaryModeSwitchHtml(sl, isExpertiseMode, secSum));
     }
     const secDocBar = document.getElementById('secDoctrineSwitchBar');
     if (secDocBar) {
       if (isExpertiseMode) {
         secDocBar.className = 'grid grid-cols-1 gap-2';
-        secDocBar.innerHTML = `<div class="p-2.5 rounded border border-amber-600/60 bg-[#1e170f] text-xs text-[#f0dcb0] flex flex-wrap items-center justify-between gap-2">
+        renderSafeHtml(secDocBar, `<div class="p-2.5 rounded border border-amber-600/60 bg-[#1e170f] text-xs text-[#f0dcb0] flex flex-wrap items-center justify-between gap-2">
           <div><strong>⚜ ${secDocV2Now.title}（单职业纯粹宗师路线）</strong><span class="ml-2 text-[11px] text-[#cbb692]">不引入外职技能，专注放大本职业【${curPriDocV2.name}】核心机制与护卫韧性</span></div>
           <span class="text-[11px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/60 text-amber-200 mono-num">${secDocLocked ? '🔒路线已锁定' : '0点可切回跨职双修'}</span>
-        </div>`;
+        </div>`);
       } else {
         secDocBar.className = allSecDocCodes.length >= 3 ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2';
-        secDocBar.innerHTML = this.renderSecondaryDoctrineButtonsHtml(sl, curSecDoc, secSum);
+        renderSafeHtml(secDocBar, this.renderSecondaryDoctrineButtonsHtml(sl, curSecDoc, secSum));
       }
     }
 
@@ -852,7 +863,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
       </div>`;
     }
     const activeBranch = resolveEffectiveBranchChoiceV4(sl);
-    const renderCard = (sp: any) => {
+    const renderCard = (sp: typeof pair.L) => {
       const on = activeBranch === sp.branch;
       return `<button type="button" data-switch-branch="${sp.branch}" class="text-left p-2.5 rounded border transition ${
         on
@@ -1198,13 +1209,13 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     }
 
     // 1. 与画布八先驱坐标同源的具名 DOM 热区（直接叠于舞台八先驱身上，支持鼠标直选/悬停、Tab/方向键/Enter，兼容动态扩展插件）
-    const orderedPlugins = this.getCampfireArcOrder(allPluginsV2);
+    const orderedPlugins: typeof allPluginsV2 = this.getCampfireArcOrder(allPluginsV2);
     const priBox = document.getElementById('campfirePrimaryCards');
     if (priBox) {
-      priBox.innerHTML = orderedPlugins.map((plug) => {
+      renderSafeHtml(priBox, orderedPlugins.map((plug) => {
         const k = plug.id;
         const on = k === this.campfirePri;
-        const v3Prof = (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[k];
+        const v3Prof = campfireProfile(k);
         const tagsText = v3Prof ? v3Prof.gameplayTags.join(' / ') : (plug.loreSummary || plug.shortName);
         const anchor = this.getCampfireActorAnchor(k, on);
         return `
@@ -1221,7 +1232,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
             <span class="sr-only">${plug.name}</span>
           </button>
         `;
-      }).join('');
+      }).join(''));
       const activeIdx = Math.max(0, orderedPlugins.findIndex(p => p.id === this.campfirePri));
       const mobInd = document.getElementById('campfireMobilePioneerIndicator');
       if (mobInd) mobInd.textContent = `${activeIdx + 1} / ${orderedPlugins.length}`;
@@ -1256,7 +1267,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     if (slotCountEl) slotCountEl.textContent = `${slots.length} 位先驱`;
     const rosterCardsEl = document.getElementById('campfireRosterCards');
     if (rosterCardsEl) {
-      rosterCardsEl.innerHTML = slots.length === 0
+      renderSafeHtml(rosterCardsEl, slots.length === 0
         ? `<div class="p-3 bg-[#0C0D10] border border-[#24282A] text-[#D8CEB6]/75">当前域尚无先驱档案，请点击下方「创建先驱」。</div>`
         : slots.map((s: any, idx: number) => {
             const isSelected = idx === selectedRosterIdx;
@@ -1277,12 +1288,12 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
               >
                 <button
                   type="button"
-                  data-camp-preview-slot="${String(s.slotId || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"
+                  data-camp-preview-slot="${escHtmlV41(s.slotId)}"
                   data-camp-slot-idx="${idx}"
                   class="min-w-0 flex-1 text-left cursor-pointer"
                 >
                   <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-xs truncate">${isSelected ? '◆ ' : isFallen ? '† ' : ''}${String(s.heroName || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</span>
+                    <span class="font-bold text-xs truncate">${isSelected ? '◆ ' : isFallen ? '† ' : ''}${escHtmlV41(s.heroName)}</span>
                     <span class="text-[11px] mono-num text-[#C6A46A]">Lv.${s.level || 1}</span>
                     <span class="px-1.5 py-0.2 text-[10px] border ${
                       s.realm === 'hardcore' ? 'border-[#6e2c28] text-[#e0948e]' : 'border-[#24282A] text-[#D8CEB6]/75'
@@ -1294,7 +1305,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 </button>
                 <button
                   type="button"
-                  data-camp-delete-slot="${s.slotId}"
+                  data-camp-delete-slot="${escHtmlV41(s.slotId)}"
                   data-camp-slot-idx="${idx}"
                   class="shrink-0 min-h-[32px] px-2 py-1 text-[11px] border transition ${
                     isArmed
@@ -1307,7 +1318,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
                 </button>
               </div>
             `;
-          }).join('');
+          }).join(''));
       const confirmEnterBtn = document.getElementById('btnCampfireRosterConfirmEnter') as HTMLButtonElement | null;
       const selObj = previewSlot;
       if (confirmEnterBtn) {
@@ -1340,7 +1351,7 @@ export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
     }
 
     const priPlugCamp = getMasteryPluginV2(this.campfirePri);
-    const v3PriProf = (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[this.campfirePri];
+    const v3PriProf = campfireProfile(this.campfirePri);
     const st1Title = document.getElementById('campfireStep1TitleAndTags');
     const st1Story = document.getElementById('campfireStep1StoryLines');
     const st1Btn = document.getElementById('btnCampfireConfirmStep1Primary');
@@ -1361,7 +1372,7 @@ ${v3PriProf.twoLineStory[1]}`
     }
     const routePillsEl = document.getElementById('campfireStep1RoutePills');
     if (routePillsEl) {
-      routePillsEl.innerHTML = docCodesCamp
+      renderSafeHtml(routePillsEl, docCodesCamp
         .map((rc) => {
           const dView = priPlugCamp.doctrines[rc];
           const on = rc === this.campfireRoute;
@@ -1369,11 +1380,11 @@ ${v3PriProf.twoLineStory[1]}`
             on ? 'ruin-btn-ember font-bold' : 'bg-[#080B10] border-[#24282A] text-[#D8CEB6] hover:border-[#C6A46A]'
           }">${on ? '★ ' : ''}${dView.name}</button>`;
         })
-        .join('');
+        .join(''));
     }
     const st1PlaystyleCard = document.getElementById('campfireStep1MasteryPlaystyleCard');
     if (st1PlaystyleCard) {
-      st1PlaystyleCard.innerHTML = renderCampfireStep1MasteriesSummaryHtmlV47(this.campfirePri, this.campfireRoute);
+      renderSafeHtml(st1PlaystyleCard, renderCampfireStep1MasteriesSummaryHtmlV47(this.campfirePri, this.campfireRoute));
     }
     const activeRouteView = priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A;
     const quickStartBtn = document.getElementById('btnCampfireQuickStartLv1');
@@ -1391,7 +1402,7 @@ ${v3PriProf.twoLineStory[1]}`
       : recommendedSecId;
     const secBox = document.getElementById('campfireSecondaryPills');
     if (secBox) {
-      secBox.innerHTML = orderedPlugins
+      renderSafeHtml(secBox, orderedPlugins
         .filter(plug => plug.id !== this.campfirePri)
         .map(plug => {
           const on = plug.id === effSecId;
@@ -1407,14 +1418,13 @@ ${v3PriProf.twoLineStory[1]}`
               ${on ? '◆ ' : ''}${plug.name}${isRec ? ' · 推荐' : ''}
             </button>
           `;
-        }).join('');
+        }).join(''));
     }
 
     const ksBox = document.getElementById('campfireKeystonePreview');
     if (ksBox) {
       const v3Pair = (
-        (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[this.campfirePri] &&
-        (CAMPFIRE_8_PIONEER_PROFILES_V3 as Record<string, any>)[effSecId]
+        v3PriProf && campfireProfile(effSecId)
       )
         ? buildCampfireOrderedPairPreviewV3(this.campfirePri as any, effSecId as any)
         : null;
@@ -1435,7 +1445,7 @@ ${v3PriProf.twoLineStory[1]}`
         `);
       } else {
         const secPlugCamp = getMasteryPluginV2(effSecId);
-        ksBox.innerHTML = `<div class="font-bold text-xs text-[#FFD18A]">双职阶位：${getDualClassTitle(this.campfirePri, effSecId)}（主修 ${priPlugCamp.name} · 副修 ${secPlugCamp.name}）</div>`;
+        renderSafeHtml(ksBox, `<div class="font-bold text-xs text-[#FFD18A]">双职阶位：${getDualClassTitle(this.campfirePri, effSecId)}（主修 ${priPlugCamp.name} · 副修 ${secPlugCamp.name}）</div>`);
       }
     }
 
@@ -1462,12 +1472,13 @@ ${v3PriProf.twoLineStory[1]}`
     if (st4Card) {
       const secPlug = getMasteryPluginV2(effSecId);
       const dualT = getDualClassTitle(this.campfirePri, effSecId);
-      st4Card.innerHTML = `
-        <div class="font-bold text-sm text-[#FFD18A]">${nmVal.normalizedName || '未命名'} · ${dualT}</div>
+      renderSafeHtml(st4Card, `
+        <div class="font-bold text-sm text-[#FFD18A]"></div>
         <div class="text-xs text-[#D8CEB6]/85">主专精：${priPlugCamp.name}（${(priPlugCamp.doctrines[this.campfireRoute] || priPlugCamp.doctrines.A).name}） · 副专精：${secPlug.name}</div>
         <div class="text-xs text-[#D8CEB6]/85">规则域：${isHc ? '专家模式（永久死亡已确认 · 独立专家仓库）' : '普通模式（同域角色共享仓库与圣杯）'}</div>
         <div class="text-[11px] text-[#D8CEB6]/65">从 1 级罗格营地出发。洗点前可在角色页查看剩余免费次数。</div>
-      `;
+      `);
+      st4Card.firstElementChild!.textContent = `${nmVal.valid ? nmVal.normalizedName : '未命名'} · ${dualT}`;
     }
   },
   startCampfireLoop() {
@@ -1499,7 +1510,7 @@ ${v3PriProf.twoLineStory[1]}`
     tickDraw();
   },
 
-  drawCampfireScene(ctx, w, h) {
+  drawCampfireScene(ctx: CanvasRenderingContext2D, w: number, h: number) {
     this.campfireLogicalW = w;
     this.campfireLogicalH = h;
     const isFc8Camp = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
@@ -1604,7 +1615,7 @@ ${v3PriProf.twoLineStory[1]}`
 
     const keys = [...CAMPFIRE_8_ARC_ORDER_V4];
     this.campfireHitBoxes = [];
-    const labelsToDraw = [];
+    const labelsToDraw: Array<{ sx: number; sy: number; selected: boolean; hovered: boolean; lbl: string }> = [];
 
     keys.forEach((mKey, idx) => {
       const selected = mKey === this.campfirePri;
@@ -1797,14 +1808,14 @@ ${v3PriProf.twoLineStory[1]}`
       Game.stash.length,
       runeSig,
     ].join('||');
-    if (!forceRedraw && this._lastCodexRenderSig === renderSig && box.innerHTML.length > 0) {
+    if (!forceRedraw && this._lastCodexRenderSig === renderSig && box.hasChildNodes()) {
       return;
     }
     this._lastCodexRenderSig = renderSig;
 
     // 若输入了全局搜索词，直接跨章节智能汇总匹配项
     if (q.length > 0) {
-      box.innerHTML = this.renderCodexGlobalSearchHtml(q, clvl);
+      renderSafeHtml(box, this.renderCodexGlobalSearchHtml(q, clvl));
       return;
     }
 
@@ -1840,7 +1851,7 @@ ${v3PriProf.twoLineStory[1]}`
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
-      box.innerHTML = `
+      renderSafeHtml(box, `
         <div class="space-y-2.5 text-xs">
           <div class="p-3 bg-[#17130f] border border-[#4f3f29] text-[#e3cfa8] flex flex-wrap items-center justify-between gap-2">
             <span>${
@@ -1870,9 +1881,9 @@ ${v3PriProf.twoLineStory[1]}`
             }).join('')}
           </div>
         </div>
-      `;
+      `);
     } else if (this.codexTab === 'runewords') {
-      box.innerHTML = this.renderCodexRunewordsHtml('');
+      renderSafeHtml(box, this.renderCodexRunewordsHtml(''));
     } else if (this.codexTab === 'masteries') {
       const pri = this.codexSelectedPri || sl.primaryMastery;
       const sec = (!this.codexSelectedSec || this.codexSelectedSec === pri) ? (Object.keys(MASTERY_DEFS).find(k => k !== pri) || 'horadric_arcanist') : this.codexSelectedSec;
@@ -1886,11 +1897,11 @@ ${v3PriProf.twoLineStory[1]}`
       const secGuidePair = ((this.SEC_ROUTE_DAMAGE_GUIDE[sec] || this.SEC_ROUTE_DAMAGE_GUIDE.horadric_arcanist)[secDoc]) || ['✦ 跨界协同', 'border-amber-500/60 text-amber-200'];
       const aoeIdx = doc === 'B' ? 4 : 2;
       const sinIdx = doc === 'B' ? 5 : 3;
-      const fmtNodeBadge = (nodeIdx) => {
+      const fmtNodeBadge = (nodeIdx: number) => {
         const [lbl, cls] = this.getPrimarySkillDamageBadge(pri, nodeIdx, doc);
         return `<span class="px-1.5 py-0.5 text-[10px] border ${cls}">${lbl}</span>`;
       };
-      box.innerHTML = `
+      renderSafeHtml(box, `
         <div class="space-y-3 text-xs">
           <div class="p-3 bg-[#13100d] border border-[#352b20] space-y-2">
             <div class="grid grid-cols-1 sm:grid-cols-[128px_1fr] items-center gap-1.5">
@@ -2065,14 +2076,14 @@ ${v3PriProf.twoLineStory[1]}`
             </div>
           </div>
         </div>
-      `;
+      `);
     } else if (this.codexTab === 'class_sets') {
       const ownedSetMap = new Set(getAllOwnedItems().filter(e => e.item.quality === 'set' && e.item.identified).map(e => e.item.setItemId));
       const heroActiveSlots = ['weapon', 'helm', 'armor', 'shield', 'amulet', 'belt_eq', 'gloves', 'boots', 'ring', 'ring_2'];
       const equippedSetMap = new Set(heroActiveSlots.map(sk => Game.equipped[sk]).filter(it => it && it.identified && !it.ethBroken && it.quality === 'set').map(it => it.setItemId));
       const isPix = typeof StageBridge !== 'undefined' && StageBridge.tier === 'fc_8bit';
       const imgStyle = isPix ? 'image-rendering:pixelated;' : '';
-      box.innerHTML = `
+      renderSafeHtml(box, `
         <div class="space-y-3 text-xs">
           <div class="p-3 bg-[#111913] border border-[#2f5d38] text-[#c7e6ce] flex flex-wrap items-center justify-between gap-2">
             <span>✦ <strong>十三套绿装与跨系双职契约全书（8大职业主套 + 5套双职2件契约套 · 共 13 套 53 件）</strong>：佩戴暗金【赫拉迪姆皇家华戒】（套装需求-1，最低2件生效）即可实现<strong>「2件双职契约套 + (N-1)件职业主套 = 双满套金光圣环同屏激活」</strong>，并腾出关键神兵槽穿戴暗金/符语/五幕魔神特绿(MI)！</span>
@@ -2106,24 +2117,24 @@ ${v3PriProf.twoLineStory[1]}`
                           <span class="font-bold q-set truncate">${p.name} <span class="text-[10px] text-stone-400 font-normal">(${BASES[p.baseId]?.name.split(' ')[0] || p.baseId})</span></span>
                           <span class="text-[10px] mono-num shrink-0 ${isEq ? 'text-amber-300 font-bold' : (isOwn ? 'text-emerald-300' : 'text-stone-500')}">${isEq ? '★穿戴中' : (isOwn ? '✓已拥有' : '待收集')}</span>
                         </div>
-                        <div class="text-[11px] mono-num text-[#9bc7a4]">${p.mods.map(([st, v]) => formatStatLine(st, v)).join(' · ')}</div>
-                        ${p.partialMods.length > 0 ? `<div class="text-[10px] mono-num text-emerald-400/90">${p.partialMods.map(pm => pm.label).join(' | ')}</div>` : ''}
+                        <div class="text-[11px] mono-num text-[#9bc7a4]">${p.mods.map(([st, v]: CodexStatRange) => formatStatLine(st, v)).join(' · ')}</div>
+                        ${p.partialMods.length > 0 ? `<div class="text-[10px] mono-num text-emerald-400/90">${p.partialMods.map((pm: { label: string }) => pm.label).join(' | ')}</div>` : ''}
                       </div>
                     </div>`;
                   }).join('')}
                 </div>
                 <div class="pt-1 border-t border-[#203324] space-y-0.5 mono-num text-[11px]">
-                  ${fam.tiers.map(t => `<div class="${t.isFullAura ? 'text-amber-300 font-bold' : 'text-[#8ab893]'}">${t.label}</div>`).join('')}${fam.adaptiveFull ? `<div class="text-sky-300">${fam.adaptiveFull.A.label}</div><div class="text-orange-300">${fam.adaptiveFull.B.label}</div>` : ''}
+                  ${fam.tiers.map((t: { label: string; isFullAura?: boolean }) => `<div class="${t.isFullAura ? 'text-amber-300 font-bold' : 'text-[#8ab893]'}">${t.label}</div>`).join('')}${fam.adaptiveFull ? `<div class="text-sky-300">${fam.adaptiveFull.A.label}</div><div class="text-orange-300">${fam.adaptiveFull.B.label}</div>` : ''}
                 </div>
               </div>`;
             }).join('')}
           </div>
         </div>
-      `;
+      `);
     } else if (this.codexTab === 'build_master_guide') {
-      box.innerHTML = this.renderCodexBuildMasterGuideHtml(sl, clvl);
+      renderSafeHtml(box, this.renderCodexBuildMasterGuideHtml(sl, clvl));
     } else if (this.codexTab === 'proprietary_systems') {
-      box.innerHTML = this.renderCodexProprietarySystemsHtml(sl, clvl);
+      renderSafeHtml(box, this.renderCodexProprietarySystemsHtml(sl, clvl));
     } else if (this.codexTab === 'breakpoints') {
       const st = getHeroAggregatedStats();
       const mercSt = getMercAggregatedStats();
@@ -2225,7 +2236,7 @@ ${v3PriProf.twoLineStory[1]}`
       const curFhrF = fhrTiers[myFhrIdx][1];
       const nextFhrTier = fhrTiers[myFhrIdx + 1] || null;
 
-      const renderBpChips = (tiers, curVal) => {
+      const renderBpChips = (tiers: typeof fhrTiers, curVal: number) => {
         let activeIdx = 0;
         tiers.forEach(([req], idx) => { if (curVal >= req) activeIdx = idx; });
         return tiers.map(([req, fr], idx) => {
@@ -2238,7 +2249,7 @@ ${v3PriProf.twoLineStory[1]}`
       // 实时破免与抗性穿透三场景演算（与 resolveEnemyEffectiveRes 100% 同源公式）
       const dmgProf = getActiveDamageProfile();
       const mainElem = dmgProf.elem;
-      const elemCnMap = { light: '闪电', fire: '火焰', cold: '冰冷', poison: '毒素', magic: '纯魔法', phys: '物理' };
+      const elemCnMap: Record<string, string> = { light: '闪电', fire: '火焰', cold: '冰冷', poison: '毒素', magic: '纯魔法', phys: '物理' };
       const mainElemCn = elemCnMap[mainElem] || dmgProf.label;
       const mercAliveCodex = !Game.combat || !Game.combat.merc || Game.combat.merc.hp > 0;
       const heroConv = st.conviction_aura_lvl || 0;
@@ -2266,7 +2277,7 @@ ${v3PriProf.twoLineStory[1]}`
       }
       const gearDirectPierce = Math.round((st.enemy_light_res_pierce || 0) + (mercAliveCodex ? (mercSt.mercArcanePierce || 0) : 0));
 
-      const simEnemyCase = (title, rawRes) => {
+      const simEnemyCase = (title: string, rawRes: number) => {
         let r = rawRes;
         let note = '';
         let immune = false;
@@ -2314,7 +2325,7 @@ ${v3PriProf.twoLineStory[1]}`
         ? `🪓 物理破甲核心：给随从配备【死神丧钟】（33%击中触发衰老诅咒 -50%物抗，按1/5可直接硬撬105%物理免疫！）或搭配【青色忿怒】庇护光环、【碎骨裂隙】破物免大板与压碎性打击(CB)！`
         : `✦ 你的破免与减抗乘区已高度成型！继续堆高「+所有技能等级」与暴击/压碎(CB)即可碾压 P8 恐怖地带与红门三魔神。`;
 
-      box.innerHTML = `
+      renderSafeHtml(box, `
         <div class="space-y-3.5 text-xs">
           <!-- 第一部分：大白话看懂 25fps 帧率断点 + 当前角色实时提速诊断 -->
           <div class="p-3.5 bg-[#14110d] border border-[#4a3b27] space-y-3">
@@ -2452,12 +2463,12 @@ ${v3PriProf.twoLineStory[1]}`
             </div>
           </div>
         </div>
-      `;
+      `);
     } else {
       // mechanics: Cube, Caster Craft, FP Reforge, Vaal Corruption, Red Portal
       const blueIlvl = Math.max(1, Math.min(99, clvl >= 93 ? 94 : clvl));
       const cIlvl = Math.floor(clvl / 2) + Math.floor(blueIlvl / 2);
-      box.innerHTML = `
+      renderSafeHtml(box, `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="p-3.5 bg-[#12100e] border border-[#382d21] space-y-1.5">
             <div class="font-bold text-[#e8ca88]">1. 赫拉迪姆方块 1d6 随机打孔 vs 拉苏克任务打孔</div>
@@ -2490,7 +2501,7 @@ ${v3PriProf.twoLineStory[1]}`
             <p class="text-[#a89b88]">· <strong>正统净化反制</strong>：饮用腰带<strong>大紫瓶 [1]</strong> 可立即清除全部持续 DoT 并大幅削减诅咒时长；穿戴<strong>《瘟疫》净化灵气</strong>、刺客<strong>【影散】</strong>、圣骑施放<strong>【奉献圣地】</strong>或触发 Gambit<strong>【高危词缀与诅咒护体】</strong>均可强效驱散敌方诅咒与疫毒！</p>
           </div>
         </div>
-      `;
+      `);
     }
   },
 
@@ -2506,7 +2517,7 @@ ${v3PriProf.twoLineStory[1]}`
       RUNEWORDS.map(r => [r.id, resolveRunewordEquipStatus(r, clvl, allOwnedBases)])
     );
 
-    const rows = RUNEWORDS.filter(rw => {
+    const rows: Array<{ id: string; name: string; desc: string; seq: RuneIdV41[]; mods: CodexStatRange[] }> = RUNEWORDS.filter(rw => {
       const lvlInfo = calcRunewordEquipLevelInfo(rw);
       const eqStatus = eqStatusByRwId.get(rw.id) || resolveRunewordEquipStatus(rw, clvl, allOwnedBases);
       const isOrig = isOriginalRuneword(rw);
@@ -2580,7 +2591,7 @@ ${v3PriProf.twoLineStory[1]}`
               const badgeTitle = eqStatus.starterExemptApplied
                 ? `已检测到新手免门槛${eqStatus.concreteKind === 'crafted' ? '成装' : '底材'}【${eqStatus.bestConcreteItem?.displayName || ''}】（ilvl≤5 镶 1~13# 实际需 Lv.${eqStatus.effectiveReqLvl}；常规符文需求为 Lv.${lvlInfo.reqLvl}）`
                 : `按当前已持有${eqStatus.concreteKind === 'crafted' ? '成装' : '底材'}【${eqStatus.bestConcreteItem?.displayName || ''}】计算的实际穿戴等级（最高号符文【${lvlInfo.maxRuneName}】常规需求 Lv.${lvlInfo.reqLvl}）`;
-              lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${eqStatus.usableNow ? 'bg-[#102317] border-emerald-600/70 text-emerald-300' : 'bg-[#281316] border-rose-600/70 text-rose-300'}" title="${badgeTitle}">${badgeTxt}</span>`;
+              lvlBadge = `<span class="px-1.5 py-0.5 border mono-num text-[10px] font-bold ${eqStatus.usableNow ? 'bg-[#102317] border-emerald-600/70 text-emerald-300' : 'bg-[#281316] border-rose-600/70 text-rose-300'}" title="${escHtmlV41(badgeTitle)}">${badgeTxt}</span>`;
             } else {
               const genericNote = lvlInfo.starterBaseLv1Eligible && clvl < lvlInfo.reqLvl ? ' (ilvl≤5新手底材Lv.1)' : '';
               const genericCls = clvl >= lvlInfo.reqLvl
@@ -2592,7 +2603,7 @@ ${v3PriProf.twoLineStory[1]}`
             const originBadge = `<span class="px-1.5 py-0.5 border text-[10px] ${isOrig ? 'bg-cyan-950/75 border-cyan-500/60 text-cyan-200 font-semibold' : 'bg-[#1d1812] border-[#4b3c28] text-[#d6be93]'}">${isOrig ? '★原创' : '经典'}</span>`;
 
             const statusBadge = (allRunesOk && readyBase)
-              ? `<button type="button" data-codex-autofill-item="${readyBase.uid}" class="px-2 py-0.5 bg-[#142919] border border-[#3ca35c] text-[#7bf0a0] font-bold mono-num text-[10px]" title="检测到可用底材【${readyBase.displayName}】（成装预计需 Lv.${effReadyLvl}）">★ 齐备 · 去镶嵌${effReadyLvl > clvl ? `(成装Lv.${effReadyLvl})` : ''}</button>`
+              ? `<button type="button" data-codex-autofill-item="${escHtmlV41(readyBase.uid)}" class="px-2 py-0.5 bg-[#142919] border border-[#3ca35c] text-[#7bf0a0] font-bold mono-num text-[10px]" title="检测到可用底材【${escHtmlV41(readyBase.displayName)}】（成装预计需 Lv.${effReadyLvl}）">★ 齐备 · 去镶嵌${effReadyLvl > clvl ? `(成装Lv.${effReadyLvl})` : ''}</button>`
               : allRunesOk
               ? `<span class="px-2 py-0.5 bg-[#241d10] border border-[#7a5d29] text-[#e3c678] mono-num text-[10px]">符文已齐 · 待寻${rw.seq.length}孔底材</span>`
               : `<span class="px-2 py-0.5 bg-[#171412] border border-[#332b22] text-[#8e8270] mono-num text-[10px]">收集符文中</span>`;
@@ -2638,7 +2649,7 @@ ${v3PriProf.twoLineStory[1]}`
     `;
   },
 
-  renderCodexBuildMasterGuideHtml(sl, clvl) {
+  renderCodexBuildMasterGuideHtml(sl: CodexSlot | null, _clvl: number) {
     const curPri = sl?.primaryMastery || 'storm_sorcery';
     const bisMatrix = [
       {
@@ -2816,7 +2827,7 @@ ${v3PriProf.twoLineStory[1]}`
     `;
   },
 
-  renderCodexProprietarySystemsHtml(sl, clvl) {
+  renderCodexProprietarySystemsHtml(sl: CodexSlot | null, clvl: number) {
     const pri = sl?.primaryMastery || 'storm_sorcery';
     const sec = (!sl?.secondaryMastery || sl.secondaryMastery === pri)
       ? (Object.keys(MASTERY_DEFS).find(k => k !== pri) || 'horadric_arcanist')
@@ -3213,19 +3224,19 @@ ${v3PriProf.twoLineStory[1]}`
     `;
   },
 
-  renderCodexGlobalSearchHtml(q, clvl) {
+  renderCodexGlobalSearchHtml(q: string, _clvl: number) {
     const rwHtml = this.renderCodexRunewordsHtml(q);
     const uniqHits = UNIQUES.filter(u =>
       u.name.toLowerCase().includes(q) ||
       BASES[u.baseId].name.toLowerCase().includes(q) ||
-      u.mods.some(([st, , mx]) => formatStatLine(st, mx).toLowerCase().includes(q))
+      u.mods.some(([st, , mx]: CodexStatRange) => formatStatLine(st, mx).toLowerCase().includes(q))
     );
     const setHits = SET_ITEMS.filter(si => {
       const fam = SET_FAMILIES[si.setId];
       return si.name.toLowerCase().includes(q) ||
         (fam && fam.name.toLowerCase().includes(q)) ||
         BASES[si.baseId].name.toLowerCase().includes(q) ||
-        si.mods.some(([st, mx]) => formatStatLine(st, mx).toLowerCase().includes(q));
+        si.mods.some(([st, mx]: CodexStatRange) => formatStatLine(st, mx).toLowerCase().includes(q));
     });
     const jewelHits = HORADRIC_JEWELS.filter(jw =>
       jw.name.toLowerCase().includes(q) || jw.short.toLowerCase().includes(q) || jw.desc.toLowerCase().includes(q)
@@ -3245,7 +3256,7 @@ ${v3PriProf.twoLineStory[1]}`
       { title: '★100% 跨系伤害转化 & 双职 2 件契约套', tag: 'v65 · 跨系构建', body: '镶嵌【★凛冬夜刃 / ★蚀骨毒舞 / ★炎誓裁决】基石宝珠或穿戴转伤暗金/2件双职套，可将双持/旋风/盾击 100% 转化为冰冷/剧毒/烈焰伤害，动态激活元素破免板、同系纯度穿抗与 ★元素超载(×1.32)！' },
       { title: '⚡双手原初雷霆 · 🔯双弩审判封印 · 🛡RATA反伤 · 🩸法吸与五幕魔神特绿(MI)', tag: 'v65 · 五大流派', body: '双手重武《原初雷怒》100%引爆雷霆链；游侠双持《净罪连发手弩》铺设脚下审判封印阵并发射WPS爆裂火雷弹；《荆棘壁垒》将总护甲与格挡折算入主攻(RATA)；《鲜血盛宴》赋予法术吸血；击败第1~5幕魔神更可定点刷出专属技能异变【特绿MI】！' }
     ].filter(g => (g.title + g.tag + g.body).toLowerCase().includes(q));
-    const ksHits = Object.entries(KEYSTONE_MAP).filter(([k, v]) => v.name.toLowerCase().includes(q) || v.desc.toLowerCase().includes(q));
+    const ksHits = Object.entries(KEYSTONE_MAP).filter(([, v]) => v.name.toLowerCase().includes(q) || v.desc.toLowerCase().includes(q));
     return `
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between text-[#cbb48c]">
@@ -3257,7 +3268,7 @@ ${v3PriProf.twoLineStory[1]}`
           <div class="space-y-1.5 pt-2 border-t border-[#2a231b]">
             <div class="font-bold text-[#d8c39e]">匹配的传世暗金装备 (${uniqHits.length})：</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              ${uniqHits.map(u => `<div class="p-2.5 bg-[#12100e] border border-[#2c241c]"><div class="q-unique font-bold">${u.name} (${BASES[u.baseId].name} · qlvl ${u.qlvl})</div><div class="text-[11px] mono-num text-[#8ab4d6] mt-0.5">${u.mods.map(([st, mn, mx]) => formatStatLine(st, mx)).join(' · ')}</div></div>`).join('')}
+              ${uniqHits.map(u => `<div class="p-2.5 bg-[#12100e] border border-[#2c241c]"><div class="q-unique font-bold">${u.name} (${BASES[u.baseId].name} · qlvl ${u.qlvl})</div><div class="text-[11px] mono-num text-[#8ab4d6] mt-0.5">${u.mods.map(([st, , mx]: CodexStatRange) => formatStatLine(st, mx)).join(' · ')}</div></div>`).join('')}
             </div>
           </div>
         ` : ''}
@@ -3267,7 +3278,7 @@ ${v3PriProf.twoLineStory[1]}`
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               ${setHits.map(si => {
                 const fam = SET_FAMILIES[si.setId];
-                return `<div class="p-2.5 bg-[#111712] border border-[#28472e]"><div class="q-set font-bold">${si.name} [${fam ? fam.name.split(' ')[0] : si.setId}]</div><div class="text-[11px] mono-num text-[#9ed6a8] mt-0.5">${si.mods.map(([st, v]) => formatStatLine(st, v)).join(' · ')}</div></div>`;
+                return `<div class="p-2.5 bg-[#111712] border border-[#28472e]"><div class="q-set font-bold">${si.name} [${fam ? fam.name.split(' ')[0] : si.setId}]</div><div class="text-[11px] mono-num text-[#9ed6a8] mt-0.5">${si.mods.map(([st, v]: CodexStatRange) => formatStatLine(st, v)).join(' · ')}</div></div>`;
               }).join('')}
             </div>
           </div>
@@ -3524,8 +3535,8 @@ ${v3PriProf.twoLineStory[1]}`
         txt.focus();
         txt.select();
       }
-      try { await navigator.clipboard?.writeText?.(code); } catch {}
-      showToast('已生成带 SHA-256 校验的双库整档码！', 'gold');
+      const copied = await copyTextSafe(code);
+      showToast(copied ? '已复制带 SHA-256 校验的双库整档码！' : '已生成双库整档码，请从文本框手动复制。', copied ? 'gold' : 'info');
     });
     document.getElementById('btnCampfireImportArchive')?.addEventListener('click', async () => {
       const raw = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode')?.value || '';
@@ -3537,7 +3548,7 @@ ${v3PriProf.twoLineStory[1]}`
     });
 
     const stepPioneer = (delta: number) => {
-      const allP = this.getCampfireArcOrder(listMasteryPluginsV2());
+      const allP: ReturnType<typeof listMasteryPluginsV2> = this.getCampfireArcOrder(listMasteryPluginsV2());
       if (!allP.length) return;
       const curIdx = Math.max(0, allP.findIndex(p => p.id === this.campfirePri));
       const nextIdx = (curIdx + delta + allP.length) % allP.length;
@@ -3857,14 +3868,15 @@ ${v3PriProf.twoLineStory[1]}`
       }
       this._pendingCharUiPlanKind = planKind;
       box.classList.remove('hidden');
-      box.innerHTML = `
-        <div class="font-semibold text-[#E9D8B7]">待确认方案预览：${summaryZh}</div>
+      renderSafeHtml(box, `
+        <div class="font-semibold text-[#E9D8B7]"></div>
         <div class="text-[11px] text-[#9C907E]">确认前不会修改角色属性、技能或消耗资源；点击取消将留在当前子页。</div>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button type="button" data-char-plan-cancel="1" class="min-h-[36px] px-3 py-1 bg-[#151310] border border-[#332C23] text-[#C8BBA5]">取消</button>
           <button type="button" data-char-plan-confirm="1" ${canExecutePlan ? '' : 'disabled'} class="min-h-[36px] px-3.5 py-1 ruin-btn-ember font-bold text-xs disabled:opacity-30 disabled:cursor-not-allowed">确认执行</button>
         </div>
-      `;
+      `);
+      box.firstElementChild!.textContent = `待确认方案预览：${summaryZh}`;
     };
 
     document.getElementById('btnCharToggleMoreMenu')?.addEventListener('click', e => {
@@ -4357,10 +4369,9 @@ ${v3PriProf.twoLineStory[1]}`
           if (!enc) return;
           const inp = document.getElementById('inpCharPd31ShareCode') as HTMLInputElement | null;
           if (inp) inp.value = enc.shareCode;
-          const g = globalThis as any;
-          if (typeof g.copyTextSafe === 'function') g.copyTextSafe(enc.shareCode);
-          showMsg('✓ 已导出标准 PD3.1 构筑分享码并复制（纯目标描述，不含任何造物指令）。', true);
-          showToast('已导出 PD3.1 构筑目标分享码！', 'gold');
+          const copied = await copyTextSafe(enc.shareCode);
+          showMsg(`✓ 已导出标准 PD3.1 构筑分享码（纯目标描述，不含任何造物指令）。${copied ? '已复制。' : '请手动复制。'}`, true);
+          showToast(copied ? '已复制 PD3.1 构筑目标分享码！' : '请从文本框手动复制分享码。', copied ? 'gold' : 'info');
           return;
         }
 

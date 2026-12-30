@@ -16,6 +16,79 @@ function auditWebChunkBudgets() {
   return chunks.sort((a, b) => b.kb - a.kb);
 }
 
+async function checkClipboard(tab, label) {
+    const copied = await tab.evalJs(`(async () => {
+      const prior = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      const command = Object.getOwnPropertyDescriptor(document, 'execCommand');
+      const count = document.querySelectorAll('textarea').length;
+      const mock = value => Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
+      try {
+        mock({ writeText: async () => { throw new Error('denied'); } });
+        const denied = await window.copyTextSafe('R14');
+        mock(undefined);
+        document.execCommand = cmd => cmd === 'copy' && document.activeElement.value === 'R14';
+        const offline = await window.copyTextSafe('R14');
+        return { denied, offline, cleaned: document.querySelectorAll('textarea').length === count };
+      } finally {
+        if (prior) Object.defineProperty(navigator, 'clipboard', prior); else delete navigator.clipboard;
+        if (command) Object.defineProperty(document, 'execCommand', command); else delete document.execCommand;
+      }
+    })()`);
+    assert.deepEqual(copied, { denied: false, offline: true, cleaned: true }, `${label}: copy fallback`);
+}
+
+async function checkPreviews(tab, label) {
+    const plan = await tab.evalJs(`(() => {
+      document.getElementById('btnSmartAllocComboAll').click();
+      const banner = document.getElementById('charAllocPreviewConfirmBanner');
+      const cancel = banner.querySelector('[data-char-plan-cancel]');
+      const result = {
+        summary: banner.textContent.includes('双职推荐配点'),
+        confirm: !!banner.querySelector('[data-char-plan-confirm]:enabled'),
+      };
+      cancel.click();
+      return { ...result, closed: banner.classList.contains('hidden') };
+    })()`);
+    assert.deepEqual(plan, { summary: true, confirm: true, closed: true }, `${label}: allocation preview`);
+
+    const charm = await tab.evalJs(`(() => {
+      const uid = 'R14" data-modal-delete="wrong&slot';
+      const name = '<b>护符</b>&amp;';
+      const original = Stage6Runtime.reserveCharms;
+      try {
+        Stage6Runtime.reserveCharms = [{ uid, name, w: 1, h: 1, color: 'test" data-extra="unexpected' }];
+        Stage6Runtime.renderCharmMatrixUI();
+        const list = document.getElementById('charmReserveList');
+        const button = list.querySelector('[data-inspect-reserve-charm]');
+        return {
+          literal: button.textContent.includes(name),
+          uid: button.dataset.inspectReserveCharm === uid && list.querySelector('[data-lock-charm]').dataset.lockCharm === uid,
+          injected: !!list.querySelector('b, [data-modal-delete], [data-extra]'),
+        };
+      } finally {
+        Stage6Runtime.reserveCharms = original;
+        Stage6Runtime.renderCharmMatrixUI();
+      }
+    })()`);
+    assert.deepEqual(charm, { literal: true, uid: true, injected: false }, `${label}: unsafe charm preview`);
+
+    const routes = await tab.evalJs(`(() => {
+      const sl = ChronicleRuntime.getActiveSlot();
+      const original = sl.slotId;
+      try {
+        sl.slotId = 'R14" data-extra="test&slot';
+        Stage8Runtime.renderOfflineModalContent();
+        const route = document.querySelector('#offlineModalBody [data-slot-route]');
+        Stage8Runtime.renderOfflineModalContent();
+        return route.isConnected && route.dataset.slotRoute === sl.slotId && route.options.length > 0 && !route.hasAttribute('data-extra');
+      } finally {
+        sl.slotId = original;
+        Stage8Runtime.renderOfflineModalContent();
+      }
+    })()`);
+    assert.equal(routes, true, `${label}: offline route identity`);
+}
+
 async function runBrowserXssAndStorageSafety(url, label) {
   const profile = mkdtempSync(join(tmpdir(), `pd-r14-${label}-`));
   let browser;
@@ -23,8 +96,27 @@ async function runBrowserXssAndStorageSafety(url, label) {
     browser = await launchChromiumCdp(profile);
     const tab = await browser.openTab(url);
     await tab.waitFor('window.ChronicleRuntime && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === "ACTIVE"');
+    const preview = await tab.evalJs(`(() => {
+      const input = document.getElementById('inpCampfireHeroName');
+      const card = document.getElementById('campfireStep4SummaryCard');
+      const original = input.value;
+      const show = name => {
+        input.value = name;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return card.firstElementChild.textContent.split(' · ')[0];
+      };
+      try {
+        const invalid = show('<b>Hero</b>');
+        const markup = !!card.querySelector('b');
+        const valid = show('  先驱&amp;A  ');
+        return { invalid, markup, valid };
+      } finally { show(original); }
+    })()`);
+    assert.deepEqual(preview, { invalid: '未命名', markup: false, valid: '先驱&amp;A' }, `${label}: unsafe name preview`);
     await tab.evalJs(`if (!ChronicleRuntime.hasActiveCharacter()) { inpV41HeroName.value = 'R14Safe'; btnV41CreateFreshHero.click(); }`);
     await tab.waitFor(`ChronicleRuntime.hasActiveCharacter()`);
+    await checkPreviews(tab, label);
+    await checkClipboard(tab, label);
 
     const xss = await tab.evalJs(`(async () => {
       Game.paused = true;

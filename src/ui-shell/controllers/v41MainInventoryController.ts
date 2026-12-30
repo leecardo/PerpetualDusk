@@ -52,7 +52,6 @@ import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../c
 import { switchMainTab } from './eventRouter';
 import { renderAll, showToast } from './hudAndViewsController';
 import {
-  bulkCombineV41RunesKeepingReserve,
   createDefaultV41HuntState,
   matchesV41HuntFilter,
   openV41BatchMenuModal,
@@ -77,8 +76,6 @@ import {
 } from './v41ItemFormatterZh';
 import {
   autoEquipBestFromV41BagSmart,
-  computeTrueEffectiveReqLevelV41,
-  describeHeroEquipBlockReasonZhV41,
   executeSmartHeroEquipV41,
   findOwnedEquipmentFastV43,
   renderOwnedRelicOptionsV41,
@@ -907,6 +904,12 @@ function inventoryCardClass(uid: string): string {
 
 const renderedGridKeys = new WeakMap<HTMLElement, string>();
 
+function visibleInventoryItems(source: readonly EquipmentInstanceV41[], filtered: readonly EquipmentInstanceV41[]) {
+  return uiState.multiSelectActive && uiState.onlySelectedFilter
+    ? source.filter(it => uiState.multiSelectedUids.has(it.itemUid))
+    : filtered;
+}
+
 function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement, passive = false): void {
   const sess = v41.getSession();
   const isStash = uiState.rightPane === 'stash';
@@ -1027,9 +1030,7 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
   }
 
   const baseFiltered = filterContainerList(sourceList);
-  const filtered = uiState.multiSelectActive && uiState.onlySelectedFilter
-    ? sourceList.filter((it) => uiState.multiSelectedUids.has(it.itemUid))
-    : baseFiltered;
+  const filtered = visibleInventoryItems(sourceList, baseFiltered);
   const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter, uiState.onlySelectedFilter]);
   if (pageKey !== uiState.pageKey) { uiState.page = 0; uiState.pageKey = pageKey; }
   const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
@@ -1062,7 +1063,7 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
     isStash,
     active: uiState.multiSelectActive,
     selectedUids: uiState.multiSelectedUids,
-    visibleCount: baseFiltered.length,
+    visibleCount: filtered.length,
     pageCount: pageItems.length,
     lockedSelectedCount,
     unlockedSelectedCount,
@@ -1755,6 +1756,7 @@ export function bindV41MainInventoryEvents(): void {
         uiState.rightPane = (paneBtn.getAttribute('data-inv-pane') || 'bag') as RightPaneV41;
         uiState.multiSelectActive = false;
         uiState.multiSelectedUids.clear();
+        uiState.onlySelectedFilter = false;
         uiState.mobileShowEquip = false;
         renderV41MainInventoryWorkspace(v41);
         return;
@@ -1913,32 +1915,18 @@ export function bindV41MainInventoryEvents(): void {
         renderBagOrStashGrid(v41, refreshList ? undefined : multiChk as HTMLInputElement);
         return;
       }
-      if (target.closest('#btnV41MultiSelectPage')) {
+      const invertPage = target.closest('#btnV41MultiInvertPage');
+      const selectAll = target.closest('#btnV41MultiSelectAllVisible');
+      if (invertPage || selectAll || target.closest('#btnV41MultiSelectPage')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
-        const filteredNow = filterContainerList(src);
-        const pageItemsNow = filteredNow.slice(uiState.page * 48, (uiState.page + 1) * 48);
-        for (const it of pageItemsNow) uiState.multiSelectedUids.add(it.itemUid);
-        renderV41MainInventoryWorkspace(v41);
-        return;
-      }
-      if (target.closest('#btnV41MultiInvertPage')) {
-        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
-        const filteredNow = filterContainerList(src);
-        const pageItemsNow = filteredNow.slice(uiState.page * 48, (uiState.page + 1) * 48);
-        for (const it of pageItemsNow) {
-          if (uiState.multiSelectedUids.has(it.itemUid)) uiState.multiSelectedUids.delete(it.itemUid);
+        const visible = visibleInventoryItems(src, filterContainerList(src));
+        const items = selectAll ? visible : visible.slice(uiState.page * 48, (uiState.page + 1) * 48);
+        for (const it of items) {
+          if (invertPage && uiState.multiSelectedUids.has(it.itemUid)) uiState.multiSelectedUids.delete(it.itemUid);
           else uiState.multiSelectedUids.add(it.itemUid);
         }
         if (!uiState.multiSelectedUids.size) uiState.onlySelectedFilter = false;
-        renderV41MainInventoryWorkspace(v41);
-        return;
-      }
-      if (target.closest('#btnV41MultiSelectAllVisible')) {
-        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
-        for (const it of filterContainerList(src)) uiState.multiSelectedUids.add(it.itemUid);
         renderV41MainInventoryWorkspace(v41);
         return;
       }

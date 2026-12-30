@@ -6,21 +6,22 @@ import { h, renderToString } from '../jsx-runtime';
 import { MercEquipDiffCard } from '../components/MercEquipDiffCard';
 import { buildMercEquipComparisonUi } from './v41MercDiffBridge';
 import {
-  BASES, RUNES, RUNE_MAP, RUNEWORDS, UNIQUES, SET_ITEMS, HORADRIC_JEWELS, JEWEL_MAP,
+  BASES, RUNES, RUNE_MAP, RUNEWORDS, HORADRIC_JEWELS,
   CLAW_BASE_IDS, HAND_XBOW_BASE_IDS, isOffhandDualWieldEligible, formatStatLine, matchesRunewordBase
 } from '../../core-sim/data';
 import { Game } from '../../core-sim/state';
+import { renderSafeHtml } from './renderSafeHtml';
 import {
-  getHeroAggregatedStats, getMercAggregatedStats, getActiveMercSpec,
+  type DifficultyId, type EquipSlotId, type ItemEntity, type OwnedItemContainerLoc,
+  type SpawnedUiEnemyV42, type WaypointActV42, type WaypointZoneTypeV42,
+  getHeroAggregatedStats,
   calcMasteryActionFrames, isItemIndestructible, getUsedSocketCount,
   getBaseUpgradeRecipeSpec, upgradeItemBaseToElite, socketRuneIntoItem,
   socketJewelIntoItem, unsocketWithHel, getMercTargetSlotForHeroGear,
-  findItemAnywhere, runFpCraft, runWorldstoneCorrupt,
-  Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime, extractBagToStash,
-  calcRuneReqLevelForHost, carveKeystoneJewelWithShard, carveRandomJewelWithDust,
-  corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
-  getMobilityProfile, isCraftableRareOrOrange, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, salvageSingleCustomJewel,
-  INV_SORT_MODES, sortInventoryContainer, dedupeInferiorRelicsInContainer
+  findItemAnywhere, runFpCraft,
+  Stage6Runtime, Stage7Runtime, AutoCruiseCore, ChronicleRuntime,
+  calcRuneReqLevelForHost, corruptWithWorldstone, ensureSlotDifficultyFields, ensureSlotQuestRewards,
+  getMobilityProfile, salvageUnlockedCustomJewels, salvageImperfectCustomJewels, salvageSingleCustomJewel
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
@@ -29,7 +30,6 @@ import {
   renderInventoryView, renderCurrencyDrawer, qualityCssClass
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab } from './eventRouter';
-import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { getActiveRealmContextInfo, getWaypointByIdV42, hasAmbiguousInventoryUids, resolveWaypointLevelsV42, WAYPOINT_WAVE_COUNT_V42 } from '../../core-sim';
@@ -41,6 +41,25 @@ import {
   resolveInteractiveTargetV43,
 } from './battleInteractiveDomGuardV43';
 
+interface GuideNode {
+  nodeId: string;
+  nextNodeIds: string[];
+  depth: number;
+  act: WaypointActV42;
+  type: WaypointZoneTypeV42 | 'camp' | 'waypoint' | 'relic';
+  name: string;
+  cleared: boolean;
+}
+
+interface GuideSlot {
+  dagNodes: GuideNode[];
+  battleTrackMode: 'expedition' | 'waypoint';
+  activeWaypointId?: string;
+  difficulty: DifficultyId;
+  level: number;
+  isFallenHardcore: boolean;
+}
+
 export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   vaultPage: 'all',
   vaultViewMode: 'detail',
@@ -49,8 +68,8 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   renderExpeditionAutoGuide() {
     const box = document.getElementById('expeditionAutoGuideStrip');
     if (!box || typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
-    const sl = ChronicleRuntime.getActiveSlot();
-    const curr = ChronicleRuntime.getCurrentDagNode();
+    const sl: GuideSlot | null = ChronicleRuntime.getActiveSlot();
+    const curr: GuideNode | null = ChronicleRuntime.getCurrentDagNode();
     if (!sl || !curr) return;
 
     if (this.lastTrackedNodeId !== curr.nodeId) {
@@ -105,7 +124,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       return;
     }
 
-    const actNames = { 1: '第一幕·修女盲眼修道院', 2: '第二幕·鲁·高因黄沙古墓', 3: '第三幕·库拉斯特憎恨神庙', 4: '第四幕·混沌避难所熔炉', 5: '第五幕·亚瑞特世界之石' };
+    const actNames: Record<number, string> = { 1: '第一幕·修女盲眼修道院', 2: '第二幕·鲁·高因黄沙古墓', 3: '第三幕·库拉斯特憎恨神庙', 4: '第四幕·混沌避难所熔炉', 5: '第五幕·亚瑞特世界之石' };
     const actId = curr.depth === 0 ? 1 : (curr.act || Math.min(5, Math.ceil(curr.depth / 3)));
     const overallPct = Math.min(100, Math.round((curr.depth / 15) * 100));
 
@@ -116,7 +135,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
     // 计算当前层波次推进百分比（已完成波数 + 当前波怪物损血比例）
     const minWaves = this.getCurrentNodeMinWaves(curr);
-    const enemies = (Game.combat && Array.isArray(Game.combat.enemies)) ? Game.combat.enemies : [];
+    const enemies: SpawnedUiEnemyV42[] = (Game.combat && Array.isArray(Game.combat.enemies)) ? Game.combat.enemies : [];
     const aliveCnt = enemies.filter(e => e.hp > 0).length;
     const totHp = enemies.reduce((a, e) => a + Math.max(1, e.maxHp || 1), 0);
     const curHp = enemies.reduce((a, e) => a + Math.max(0, e.hp || 0), 0);
@@ -128,7 +147,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
     // 判定当前自动推图状态机与一键破阻快捷动作
     const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
-    const dirtyCount = Game.bag.filter(x => !x._inLockbox).length;
+    const dirtyCount = Game.bag.filter((x: ItemEntity) => !x._inLockbox).length;
     const maxBagCap = typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : 48;
     const specialEnc = (typeof Stage7Runtime !== 'undefined') ? Stage7Runtime.activeSpecialEncounter : null;
 
@@ -230,10 +249,10 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     `);
   },
 
-  handleAutoGuideAction(act) {
+  handleAutoGuideAction(act: string | null) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
-    const sl = ChronicleRuntime.getActiveSlot();
-    const curr = ChronicleRuntime.getCurrentDagNode();
+    const sl: GuideSlot | null = ChronicleRuntime.getActiveSlot();
+    const curr: GuideNode | null = ChronicleRuntime.getCurrentDagNode();
     if (!sl || !curr) return;
 
     if (act === 'enable_full_auto') {
@@ -250,7 +269,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     } else if (act === 'force_step_next') {
       const nextNodes = (curr.nextNodeIds || []).map(id => sl.dagNodes.find(n => n.nodeId === id)).filter(Boolean);
       if (nextNodes.length > 0) {
-        const priority = { boss: 5, waypoint: 4, relic: 3, rune: 2, elite: 1, tz: 1 };
+        const priority: Partial<Record<GuideNode['type'], number>> = { boss: 5, waypoint: 4, relic: 3, rune: 2, elite: 1, tz: 1 };
         const bestNext = [...nextNodes].sort((a, b) => (priority[b.type] || 1) - (priority[a.type] || 1))[0];
         this.pauseBannerMsg = '';
         this.wavesClearedInCurrentNode = 0;
@@ -276,7 +295,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     }
     this.pauseBannerMsg = '';
     this.syncCruiseButtonUI();
-    const labels = {
+    const labels: Record<string, string> = {
       pause_on_choice: '已开启【智能巡航】：清完当前节点自动推进，遇岔路、古路点入库或魔神门前自动驻停',
       full_auto: '已开启【全自动择优巡航】：普通岔路自动择优深入，仅在古路点携脏包或魔神前驻停',
       elite_snipe: '已开启【✦ 斩首金怪速刷】：具备传送能力时，击毙场上金怪/首领即刻传送跳过残余白怪直扑下一层！',
@@ -320,7 +339,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     }
     const btn = document.getElementById('btnToggleAutoCruise');
     if (!btn) return;
-    const map = {
+    const map: Record<string, string> = {
       pause_on_choice: '● 巡航: 岔路/路点驻停',
       full_auto: '★ 巡航: 全自动择优深入',
       elite_snipe: '✦ 巡航: 斩首金怪跳小怪',
@@ -340,9 +359,9 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   },
 
 
-  buildSingleSlotDiffBlock(item, cur, slot, slotPrefix = '') {
-    const sumStat = (it, keys) => (!it || it.ethBroken || !Array.isArray(it.modifiers)) ? 0 : it.modifiers.filter(m => keys.includes(m.stat)).reduce((s, m) => s + m.value, 0);
-    const avgWep = it => (it && !it.ethBroken && Array.isArray(it.weaponDamage)) ? Math.round((it.weaponDamage[0] + it.weaponDamage[1]) / 2) : 0;
+  buildSingleSlotDiffBlock(item: ItemEntity, cur: ItemEntity, slot: EquipSlotId, slotPrefix = '') {
+    const sumStat = (it: ItemEntity, keys: string[]) => (!it || it.ethBroken || !Array.isArray(it.modifiers)) ? 0 : it.modifiers.filter(m => keys.includes(m.stat)).reduce((s, m) => s + m.value, 0);
+    const avgWep = (it: ItemEntity) => (it && !it.ethBroken && Array.isArray(it.weaponDamage)) ? Math.round((it.weaponDamage[0] + it.weaponDamage[1]) / 2) : 0;
     const diffs = [];
     const dWep = avgWep(item) - avgWep(cur);
     const slDiff = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
@@ -365,7 +384,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     const dCbf = (sumStat(item, ['cannot_be_frozen']) > 0 ? 1 : 0) - (sumStat(cur, ['cannot_be_frozen']) > 0 ? 1 : 0);
     const dInd = (isItemIndestructible(item) ? 1 : 0) - (isItemIndestructible(cur) ? 1 : 0);
 
-    const fmt = (lbl, v, suffix = '') => v === 0 ? '' : `<span class="${v > 0 ? 'text-[#7fd18b]' : 'text-[#d97777]'}">${lbl} ${v > 0 ? '+' : ''}${v}${suffix} ${v > 0 ? '▲' : '▼'}</span>`;
+    const fmt = (lbl: string, v: number, suffix = '') => v === 0 ? '' : `<span class="${v > 0 ? 'text-[#7fd18b]' : 'text-[#d97777]'}">${lbl} ${v > 0 ? '+' : ''}${v}${suffix} ${v > 0 ? '▲' : '▼'}</span>`;
     for (const chip of [
       fmt('武器均伤', dWep), fmt('技能', dSk), fmt('FCR', dFcr, '%'), fmt('IAS', dIas, '%'), fmt('增伤ED', dEd, '%'),
       fmt('全抗', dAllRes, '%'), fmt('电抗', dLRes, '%'), fmt('火抗', dFRes, '%'), fmt('冰抗', dCRes, '%'), fmt('毒抗', dPRes, '%'),
@@ -405,13 +424,13 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
 
   // v62：契约佣兵换装【当前候选新装备 vs 佣兵在穿旧装备】并排词缀明细 + 真实 25fps 帧率/秒伤/生存/光环净变化对比卡
 
-  buildMercEquipDiffHtml(item: any, mercSlot: string, headerTitle = '契约随从换装对比', sourceEquippedHeroSlot: string | null = null): string {
+  buildMercEquipDiffHtml(item: any, mercSlot: string, headerTitle = '契约随从换装对比', _sourceEquippedHeroSlot: string | null = null): string {
     const comp = buildMercEquipComparisonUi(item, mercSlot, headerTitle);
     if (!comp) return '';
     return renderToString(h(MercEquipDiffCard, { diff: comp }));
   },
 
-  buildHeroSingleSlotDiffCard(item, slot, titlePrefix = '主角同部位已穿戴') {
+  buildHeroSingleSlotDiffCard(item: ItemEntity, slot: EquipSlotId, titlePrefix = '主角同部位已穿戴') {
     const cur = Game.equipped[slot];
     if (!cur) {
       return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ ${titlePrefix}（【${slot}】空置）：可直接穿戴，全部词缀为纯正向净增益</div>`;
@@ -429,7 +448,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     </div>`;
   },
 
-  buildEquipDiffHtml(item) {
+  buildEquipDiffHtml(item: ItemEntity) {
     const base = BASES[item.baseId];
     if (!base) return '';
     const slot = base.slot;
@@ -469,7 +488,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   },
 
   // 核心交互升级：在装备详情框内直接渲染【主角/随从新旧换装对比 + 原地上下文智能铁匠台】（无需跳转赫拉迪姆工坊页！）
-  renderEquipDiffAndInlineForgeHtml(item, loc, eqSlot = null) {
+  renderEquipDiffAndInlineForgeHtml(item: ItemEntity, loc: OwnedItemContainerLoc, eqSlot: EquipSlotId | null = null) {
     const { diffHtml, forgeSections } = this.buildSplitDiffAndForgeSections(item, loc, eqSlot);
     const forgeBox = forgeSections.length > 0 ? `
       <div class="mt-2.5 pt-2.5 border-t border-[#2c251e] space-y-1.5">
@@ -480,7 +499,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     return diffHtml + forgeBox;
   },
 
-  buildSplitDiffAndForgeSections(item, loc, eqSlot = null) {
+  buildSplitDiffAndForgeSections(item: ItemEntity, loc: OwnedItemContainerLoc, eqSlot: EquipSlotId | null = null) {
     if (!item.identified) return { diffHtml: '', forgeSections: [] };
     const base = BASES[item.baseId];
     let diffHtml = '';
@@ -537,7 +556,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         const matchingRws = RUNEWORDS.filter(rw => rw.seq.length === item.sockets && matchesRunewordBase(rw, base));
         if (matchingRws.length > 0) {
           rwQuickBtns = matchingRws.map(rw => {
-            const needCounts = {};
+            const needCounts: Record<string, number> = {};
             for (const rid of rw.seq) needCounts[rid] = (needCounts[rid] || 0) + 1;
             const affordable = Object.entries(needCounts).every(([rid, n]) => (Game.drawer.runes[rid] || 0) >= n);
             return `<button type="button" data-open-rw-confirm="${rw.id}" data-rw-host-uid="${item.uid}" class="${affordable ? 'ruin-btn-ember font-semibold' : 'ruin-btn opacity-65'} px-2.5 py-1 text-[11px]" title="${rw.desc}">★ 查看并制作：${rw.name.split(' ')[0]} ${affordable ? '(材料齐全)' : '(查看缺口)'}</button>`;
@@ -606,7 +625,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     return { diffHtml, forgeSections };
   },
 
-  executeAutoFillRuneword(hostItem, rwId) {
+  executeAutoFillRuneword(hostItem: ItemEntity | null, rwId: string | null) {
     const rw = RUNEWORDS.find(x => x.id === rwId);
     if (!rw || !hostItem) return false;
     if (hostItem.corrupted) {
@@ -618,7 +637,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       showToast('底材不符合符文之语四重铁律（需未镶嵌的白/灰/超强底材且总孔数精确匹配）', 'error');
       return false;
     }
-    const needCounts = {};
+    const needCounts: Record<string, number> = {};
     for (const rid of rw.seq) needCounts[rid] = (needCounts[rid] || 0) + 1;
     for (const [rid, n] of Object.entries(needCounts)) {
       if ((Game.drawer.runes[rid] || 0) < n) {
@@ -660,7 +679,9 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         const st = localStorage.getItem('pd_ui_theme_v23');
         if (st && ['text_gothic', 'fc_8bit', 'hd2d_diorama'].includes(st)) savedTheme = st;
       }
-    } catch (_) {}
+    } catch {
+      console.warn('无法读取本地主题设置，使用默认主题。');
+    }
     StageBridge.applyThemeToDom(savedTheme, false);
     StageBridge.startLoopOnce();
     setTimeout(() => StageBridge.resizeCanvas(), 80);
@@ -822,7 +843,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         if (lockBtn && Array.isArray(Game.drawer.customJewels)) {
           e.stopPropagation();
           const targetUid = lockBtn.getAttribute('data-lock-rare-jewel');
-          const foundJ = Game.drawer.customJewels.find(x => x && x.uid === targetUid);
+          const foundJ = Game.drawer.customJewels.find((x: { uid: string }) => x && x.uid === targetUid);
           if (foundJ) {
             foundJ.locked = !foundJ.locked;
             if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) {
@@ -898,8 +919,8 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const totalCnt = Game.stash.length;
       const kept = includeProtected ? [] : Game.stash.filter(isHighRelicForStashGuard);
       const protectedCnt = includeProtected ? Game.stash.filter(isHighRelicForStashGuard).length : kept.length;
-      const targetList = includeProtected ? Game.stash : Game.stash.filter(it => !isHighRelicForStashGuard(it));
-      const invalid = hasAmbiguousInventoryUids(Game.stash.map(it => it?.uid));
+      const targetList = includeProtected ? Game.stash : Game.stash.filter((it: ItemEntity) => !isHighRelicForStashGuard(it));
+      const invalid = hasAmbiguousInventoryUids(Game.stash.map((it: ItemEntity) => it?.uid));
       let estGold = 0, estDust = 0, estShard = 0;
       for (const it of targetList) {
         const isHigh = it.quality === 'unique' || it.quality === 'set' || it.quality === 'crafted' || Boolean(it.activeRunewordId);
@@ -908,21 +929,21 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         estShard += isHigh ? 4 : 2;
       }
       const fingerprint = JSON.stringify([realmInfo.slotId, realmInfo.realmKey, includeProtected,
-        Game.stash.map(it => [it.uid, !!it.locked, isHighRelicForStashGuard(it)]), estGold, estDust, estShard]);
+        Game.stash.map((it: ItemEntity) => [it.uid, !!it.locked, isHighRelicForStashGuard(it)]), estGold, estDust, estShard]);
       return { realmInfo, includeProtected, totalCnt, protectedCnt, targetList, kept, estGold, estDust, estShard, fingerprint, invalid };
     };
     const updateClearStashPreview = () => {
       if (!clearSummary) return;
       const { realmInfo, includeProtected, totalCnt, protectedCnt, targetList, estGold, estDust, estShard, fingerprint, invalid } = getClearStashPlan();
       clearFingerprint = invalid ? null : fingerprint;
-      clearSummary.innerHTML = `
+      renderSafeHtml(clearSummary, `
         ${invalid ? '<div class="text-red-300">装备 UID 缺失或重复，禁止清仓。</div>' : ''}
         <div>· 当前作用共享域：<strong class="text-emerald-300">${realmInfo.realmLabel}</strong>（另一共享域完全隔离不受影响）</div>
         <div>· 作用范围：<strong class="text-red-300">整座共享仓库全部 ${totalCnt} 件装备</strong>（与当前搜索词、筛选条件或多选无关）</div>
         <div>· 受保护珍品/已锁装备：<strong class="text-yellow-300">${protectedCnt} 件</strong>（${includeProtected ? '⚠ 已勾选强制一并销毁' : '默认安全保留'}）</div>
         <div>· 本次即将清空销毁：<strong class="${targetList.length > 0 ? 'text-red-300' : 'text-stone-400'}">${targetList.length} 件</strong> · 保留 <strong>${totalCnt - targetList.length} 件</strong></div>
         <div class="pt-1 border-t border-[#2c221c] text-emerald-300">· 预计回收折算：金币 +${estGold.toLocaleString()} · 奥术粉尘 +${estDust} · 铁匠碎块 +${estShard}</div>
-      `;
+      `);
       const confirmBtn = document.querySelector<HTMLButtonElement>('#btnConfirmClearStash');
       if (confirmBtn) confirmBtn.disabled = invalid || targetList.length === 0;
     };

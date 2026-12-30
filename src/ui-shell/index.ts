@@ -32,6 +32,7 @@ import { SanctuaryBuildAndCodex } from './controllers/codexAndBuildController';
 import { HoradricDevInspector } from './controllers/devInspectorController';
 import { HoradricHoverTooltip } from './controllers/hoverTooltipController';
 import { bindV4TelemetryUiEvents, renderV4BuildTelemetryDom } from './controllers/v4UiBridgeController';
+import { renderSafeHtml } from './controllers/renderSafeHtml';
 import { bindV41SanctuaryUiEvents, initOrRestoreV41BrowserSession, refreshAllV41Dom } from './controllers/v41SanctuaryController';
 import { renderV41AllPanelsDom } from './controllers/v41SanctuaryDomRender';
 import { initAndBindLowFxPreferenceV47 } from './controllers/v47AllPagesAndStageUi';
@@ -181,7 +182,7 @@ export function wireFourLayerPorts(): void {
     },
     renderCampfireAndCharIfActive: () => {
       SanctuaryBuildAndCodex.renderCampfireSelectorUI();
-      SanctuaryBuildAndCodex.renderCharacterSheetView();
+      SanctuaryBuildAndCodex.renderCharacterSheetView({ deferTelemetry: true });
       renderV4BuildTelemetryDom();
     },
     openCampfireHall: () => SanctuaryBuildAndCodex.openCampfireHall(),
@@ -224,7 +225,8 @@ export function wireFourLayerPorts(): void {
       const modal = document.getElementById('offlineModal');
       const body = document.getElementById('offlineModalBody');
       if (!modal || !body) return;
-      body.innerHTML = `
+      body.removeAttribute('data-v43-offline-sig');
+      renderSafeHtml(body, `
         <div class="p-3 rounded-lg bg-stone-900 border border-stone-800 space-y-1 mono-num">
           <div>当前闪电施法档位：<span class="text-amber-300 font-bold">${rep.castF} 帧</span></div>
           <div>单波精英平均清场耗时 (TTK)：<span class="text-emerald-300 font-bold">${rep.avgClearSec} 秒</span> · 2小时离线共扫荡 <span class="text-amber-200 font-bold">${rep.clearWaves} 波</span></div>
@@ -235,7 +237,7 @@ export function wireFourLayerPorts(): void {
           <div class="q-corrupt">★ 世界之石碎片：+${rep.wsGained} 枚</div>
           <div class="text-sky-300">★ 过滤器现场自动分解产出：奥术粉尘 +${rep.dustGained} · 铁匠碎块 +${rep.shardsGained}</div>
         </div>
-      `;
+      `);
       modal.classList.remove('hidden');
     },
     openStage8DispatchModal: (hours: number) => {
@@ -335,7 +337,7 @@ async function runLockedBrowserGameBootOnce(
 export async function bootPerpetualDuskBrowserApp(
   opts?: Partial<Omit<BootWithTabLeaseOptions, 'onAcquireAndBootGame'>>,
 ): Promise<TabLeaseUiSnapshotV41> {
-  const g = globalThis as Record<string, any>;
+  const g = globalThis as { PerpetualDuskV41?: { tabLeaseWriteGate?: BootWithTabLeaseOptions['writeGate'] } };
   const writeGate = opts?.writeGate ?? g.PerpetualDuskV41?.tabLeaseWriteGate;
   const snap = await bootPerpetualDuskWithTabLease({
     ...opts,

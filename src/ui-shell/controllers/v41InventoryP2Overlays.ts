@@ -13,7 +13,6 @@ import {
   formatEquipmentDisplayNameV41,
   projectV41LoadoutToHostGameV4,
   RARITY_LABELS_ZH_V41,
-  V41_RUNE_UPGRADE_RECIPES,
   type EquipmentInstanceV41,
   type V41LiveSession,
 } from '../../core-sim';

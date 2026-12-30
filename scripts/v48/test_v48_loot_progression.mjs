@@ -56,10 +56,12 @@ try {
     if (q >= 0.0038 && q < 0.008) setSeeds.push(rng);
     if (q < 0.002) bossSeeds.push(rng);
   }
-  for (const difficulty of ['nightmare', 'hell']) {
-    const level = difficulty === 'nightmare' ? 55 : 85;
+  for (const [difficulty, level, count, pool] of [
+    ['normal', 34, 2, bossSeeds], ['nightmare', 55, 32, setSeeds], ['hell', 85, 63, setSeeds],
+  ]) {
     const expected = sets.filter(p => p.minAreaLevel <= level).map(p => p.catalogId);
-    const actual = routes.flatMap(id => sample(id, difficulty, level, setSeeds.slice(0, 80), []).filter(i => i.rarity === 'set').map(i => i.catalogRefId));
+    assert.equal(expected.length, count, difficulty);
+    const actual = routes.flatMap(id => sample(id, difficulty, level, pool.slice(0, 80)).filter(i => i.rarity === 'set').map(i => i.catalogRefId));
     assert.deepEqual(new Set(actual), new Set(expected), difficulty);
   }
   const target = sets.find(x => x.targetMasteries.includes('6C')).catalogId;

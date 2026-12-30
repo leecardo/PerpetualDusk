@@ -9,6 +9,7 @@
 import './ui-shell/styles/gothicTheme.css';
 import * as StorageLayer from './storage-adapter';
 import * as CoreSim from './core-sim';
+import type { IV4SessionPersistencePort } from './core-sim/v4/hostSession/v4LiveSession';
 import * as RenderStage from './render-stage';
 import * as UiShell from './ui-shell';
 import { APP_VERSION_RAW } from './releaseVersion';
@@ -44,7 +45,7 @@ const v4LiveSession = CoreSim.ChronicleRuntime.bindV4RuntimeSession(
         currentRev: res.committedRev ?? res.currentRev ?? expectedRev,
       };
     },
-  },
+  } satisfies IV4SessionPersistencePort,
   { accountId: 'local_pioneer' },
 );
 

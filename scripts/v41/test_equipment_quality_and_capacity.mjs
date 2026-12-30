@@ -62,6 +62,22 @@ try {
   assert.equal(m.isEquipmentStorageFullV41(cleaned), false);
   const legacy = { ...session, stash: Array.from({ length: 5000 }, (_, i) => copy(`legacy_${i}`)) };
   assert.equal(m.applyStashOrCombatIntentV41(legacy, { kind: 'sort_container_v41', expectedRev: 0, container: 'stash' }).next.stash.length, 5000);
+  const salvage = (state, ids) => m.applyCraftW10SalvageV41(state, ids, false);
+  const protectedItems = [{ ...copy('lock'), locked: true }, { ...copy('gem'), sockets: [{ kind: 'gem' }] }];
+  const mixed = { ...fullBag, stash: [...legacy.stash, ...protectedItems] };
+  const ids = [...mixed.inventory, ...legacy.stash].map(it => it.itemUid);
+  const before = JSON.stringify(mixed);
+  for (const [uid, error] of [['lock', 'ITEM_LOCKED'], ['gem', 'SOCKETED_ITEM_REQUIRES_UNSOCKET_OR_CONFIRM'], ['missing', 'ITEM_NOT_FOUND'], [ids[0], 'DUPLICATE_SALVAGE_UID']]) {
+    assert.deepEqual(salvage(mixed, [...ids, uid]), { errorCode: error });
+  }
+  assert.deepEqual(salvage({ ...mixed, stash: [{ ...copy(ids[0]), locked: true }] }, [ids[0]]), { errorCode: 'DUPLICATE_SALVAGE_UID' });
+  const result = salvage(mixed, ids).next;
+  assert.deepEqual(result.inventory, []);
+  assert.deepEqual(result.stash, protectedItems);
+  const yieldPerItem = m.computeSalvageYieldV41(good);
+  assert.equal(result.wallet.gold - mixed.wallet.gold, ids.length * yieldPerItem.goldReturned);
+  assert.equal(result.wallet.arcaneDust - mixed.wallet.arcaneDust, ids.length * yieldPerItem.dustReturned);
+  assert.equal(JSON.stringify(mixed), before, 'Salvage must not mutate input even on failure');
   const host = m.createSimulatedIdbHostV41();
   const adapter = new m.IndexedDbV41StorageAdapter(host.createBackend());
   const gateway = { adapterKind: 'indexeddb',
