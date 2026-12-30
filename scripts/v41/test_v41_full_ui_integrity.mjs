@@ -73,15 +73,6 @@ function installBrowserDomExtensions() {
   };
   proto.removeAttribute = function (name) { delete this.attributes[name]; };
   proto.hasAttribute = function (name) { return name in this.attributes; };
-  proto.hasChildNodes = function () { return this.children.length > 0 || Boolean(this._text); };
-  proto.replaceChildren = function (...children) {
-    if (children.length === 1 && children[0]?.miniFragmentHtml !== undefined) {
-      this.innerHTML = children[0].miniFragmentHtml;
-      return;
-    }
-    this.textContent = '';
-    for (const child of children) this.appendChild(child);
-  };
   proto.focus = function () {};
   proto.blur = function () {};
   proto.select = function () {};
@@ -148,9 +139,6 @@ function buildFullAppBundle(tag) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `pd-v41-ui-${tag}-`));
   const stubSprites = path.join(tmpDir, 'stub_sprites.mjs');
   fs.writeFileSync(stubSprites, 'export default null;\n', 'utf8');
-  // Mini DOM has no DOMParser. Model fragment insertion only; R14 tests real sanitization in Chromium.
-  const stubPurify = path.join(tmpDir, 'stub_purify.mjs');
-  fs.writeFileSync(stubPurify, 'export default { sanitize: miniFragmentHtml => ({ miniFragmentHtml }) };\n');
   const entryTs = path.join(tmpDir, 'full_app_entry.ts');
   const outMjs = path.join(tmpDir, 'full_app_bundle.mjs');
   fs.writeFileSync(
@@ -171,7 +159,7 @@ function buildFullAppBundle(tag) {
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
-      `--alias:dompurify=${stubPurify}`,
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );

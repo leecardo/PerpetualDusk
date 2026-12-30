@@ -105,7 +105,8 @@ export class MiniElement {
     if (this.tagName === 'TEXTAREA') this._value = this._text;
   }
   get innerHTML() { return this._rawHtml || this.textContent; }
-  set innerHTML(html) {
+  set innerHTML(html) { this.parseMarkup(html); }
+  parseMarkup(html) {
     this._rawHtml = String(html ?? '');
     this._text = '';
     this.children = [];
@@ -137,7 +138,12 @@ export class MiniElement {
     this.children.splice(this.children.indexOf(before), 0, child);
     return child;
   }
+  hasChildNodes() { return this.children.length > 0 || Boolean(this._text); }
   replaceChildren(...children) {
+    if (children.length === 1 && children[0]?.miniFragmentHtml !== undefined) {
+      this.parseMarkup(children[0].miniFragmentHtml);
+      return;
+    }
     this.textContent = '';
     for (const child of children) this.appendChild(child);
   }

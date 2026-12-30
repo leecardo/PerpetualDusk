@@ -4,8 +4,6 @@
  */
 
 import {
-  HERO_EQUIP_SLOTS_V41,
-  MERC_EQUIP_SLOTS_V41,
   type DifficultyTierV4,
   type EquipmentInstanceV41,
   type GrailDomainLedgerV41,
@@ -16,6 +14,7 @@ import {
 import { settleTimedWavesV41 } from './waveRewardsV41.js';
 import { getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
+import { applyToggleLock, setContainerLocks } from './equipmentLocksV41.js';
 import { rollExpeditionLootV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { simulateMercEquipmentSwapV41 } from './mercProjectionV41.js';
@@ -53,6 +52,17 @@ export type StashAndCombatIntentV41 =
       readonly kind: 'withdraw_stash_v41';
       readonly expectedRev: number;
       readonly itemUid: string;
+    }
+  | {
+      readonly kind: 'withdraw_many_v48';
+      readonly expectedRev: number;
+      readonly itemUids: readonly string[];
+    }
+  | {
+      readonly kind: 'set_locks_v48';
+      readonly expectedRev: number;
+      readonly itemUids: readonly string[];
+      readonly locked: boolean;
     }
   | {
       readonly kind: 'sort_container_v41';
@@ -99,6 +109,8 @@ const STASH_OR_COMBAT_KINDS = new Set<string>([
   'buyback_merc_v41',
   'deposit_stash_v41',
   'withdraw_stash_v41',
+  'withdraw_many_v48',
+  'set_locks_v48',
   'sort_container_v41',
   'sync_host_meta_v41',
   'toggle_lock_v41',
@@ -217,33 +229,22 @@ export function applyClaimExpeditionDropIntentV41(
   };
 }
 
-function applyToggleLock(cur: V41SessionState, itemUid: string): { readonly next?: V41SessionState; readonly errorCode?: string } {
-  const invIdx = cur.inventory.findIndex((x) => x.itemUid === itemUid);
-  if (invIdx >= 0) {
-    const nextInv = [...cur.inventory];
-    nextInv[invIdx] = { ...nextInv[invIdx], locked: !nextInv[invIdx].locked };
-    return { next: { ...cur, inventory: nextInv } };
+function withdrawItems(cur: V41SessionState, ids: readonly string[]) {
+  if (cur.inventory.length + ids.length > BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
+  const wanted = new Set(ids);
+  if (!wanted.size || wanted.size !== ids.length || cur.inventory.some(it => wanted.has(it.itemUid))) {
+    return { errorCode: 'ITEM_NOT_IN_STASH' };
   }
-  const curStash = cur.stash ?? [];
-  const stashIdx = curStash.findIndex((x) => x.itemUid === itemUid);
-  if (stashIdx >= 0) {
-    const nextStash = [...curStash];
-    nextStash[stashIdx] = { ...nextStash[stashIdx], locked: !nextStash[stashIdx].locked };
-    return { next: { ...cur, stash: nextStash } };
+  const picked = new Map<string, EquipmentInstanceV41>();
+  const stash: EquipmentInstanceV41[] = [];
+  for (const it of cur.stash ?? []) {
+    if (!wanted.has(it.itemUid)) stash.push(it);
+    else if (picked.has(it.itemUid)) return { errorCode: 'ITEM_NOT_IN_STASH' };
+    else picked.set(it.itemUid, it);
   }
-  for (const s of HERO_EQUIP_SLOTS_V41) {
-    const eq = cur.equippedBySlot[s];
-    if (eq?.itemUid === itemUid) {
-      return { next: { ...cur, equippedBySlot: { ...cur.equippedBySlot, [s]: { ...eq, locked: !eq.locked } } } };
-    }
-  }
-  for (const ms of MERC_EQUIP_SLOTS_V41) {
-    const eq = cur.mercEquippedBySlot[ms];
-    if (eq?.itemUid === itemUid) {
-      return { next: { ...cur, mercEquippedBySlot: { ...cur.mercEquippedBySlot, [ms]: { ...eq, locked: !eq.locked } } } };
-    }
-  }
-  return { errorCode: 'ITEM_NOT_FOUND' };
+  if (picked.size !== ids.length) return { errorCode: 'ITEM_NOT_IN_STASH' };
+  const inventory = [...cur.inventory, ...ids.map(uid => picked.get(uid)!)];
+  return { next: { ...cur, itemSequence: safeItemSeqV43(cur), inventory, stash } };
 }
 
 function shouldAutoSalvageDroppedItem(item: EquipmentInstanceV41, flt?: WaveLootFilterSpecV41): boolean {
@@ -477,28 +478,22 @@ export function applyStashOrCombatIntentV41(
     for (const it of cur.inventory) {
       const match = uidSet ? uidSet.has(it.itemUid) : Boolean(intent.allUnlocked && !it.locked);
       if (match) {
-        if (!existingStashUids.has(it.itemUid)) {
-          existingStashUids.add(it.itemUid);
-          toMove.push(it);
-        }
+        if (existingStashUids.has(it.itemUid)) return { errorCode: 'ITEM_NOT_FOUND' };
+        existingStashUids.add(it.itemUid);
+        toMove.push(it);
       } else {
         kept.push(it);
       }
     }
+    if (intent.itemUids && toMove.length !== intent.itemUids.length) return { errorCode: 'ITEM_NOT_FOUND' };
     if (toMove.length === 0 && kept.length === cur.inventory.length) return { errorCode: 'NO_ITEMS_TO_DEPOSIT' };
     if ((cur.stash?.length ?? 0) + toMove.length > STASH_CAPACITY_V41) return { errorCode: 'STASH_CAPACITY_FULL' };
     return { next: { ...cur, inventory: kept, stash: [...(cur.stash ?? []), ...toMove] } };
   }
 
-  if (intent.kind === 'withdraw_stash_v41') {
-    if (cur.inventory.length >= BAG_CAPACITY_V41) return { errorCode: 'BAG_CAPACITY_FULL' };
-    const curStash = cur.stash ?? [];
-    const idx = curStash.findIndex((x) => x.itemUid === intent.itemUid);
-    if (idx < 0) return { errorCode: 'ITEM_NOT_IN_STASH' };
-    const picked = curStash[idx];
-    const nextStash = curStash.filter((_, i) => i !== idx);
-    return { next: { ...cur, itemSequence: safeItemSeqV43(cur), inventory: [...cur.inventory, picked], stash: nextStash } };
-  }
+  if (intent.kind === 'withdraw_stash_v41') return withdrawItems(cur, [intent.itemUid]);
+  if (intent.kind === 'withdraw_many_v48') return withdrawItems(cur, intent.itemUids);
+  if (intent.kind === 'set_locks_v48') return setContainerLocks(cur, intent.itemUids, intent.locked);
 
   if (intent.kind === 'sort_container_v41') {
     if (intent.container === 'stash') {

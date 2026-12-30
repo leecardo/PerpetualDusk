@@ -32,6 +32,7 @@ export * as GrailCtrl from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/contro
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022', `--outfile=${outMjs}`,
       '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubMjs}`,
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ],
     { stdio: 'pipe' },
   );
@@ -228,6 +229,22 @@ async function testFilteredBatchPartialFailureAnd500StashPerf(mod, doc) {
   InvCtrl.openV41InventoryFilteredToV44({ rightPane: 'bag', searchKw: swordBase.label });
   await doc.getElementById('btnToggleInvMultiSelect').click();
   await doc.getElementById('btnV41MultiSelectPage').click();
+  const commit = v41.commitIntent.bind(v41);
+  const initialRev = v41.getSession().rev;
+  let attempts = 0;
+  v41.commitIntent = async () => { attempts++; return { ok: false, errorCode: 'REV_CONFLICT' }; };
+  await doc.getElementById('btnV41MultiMoveContainer').click();
+  assert.equal(attempts, 1, 'A storage failure must not trigger individual retries');
+  assert.equal(v41.getSession().rev, initialRev);
+  v41.commitIntent = commit;
+  await doc.getElementById('btnV41MultiLockAll').click();
+  assert.equal(v41.getSession().rev, initialRev + 1, 'Three locks must commit together');
+  assert.ok(v41.getSession().inventory.slice(0, 3).every(it => it.locked));
+  await doc.getElementById('btnV41MultiLockAll').click();
+  assert.equal(v41.getSession().rev, initialRev + 1, 'Already locked selection needs no write');
+  await doc.getElementById('btnV41MultiUnlockAll').click();
+  assert.equal(v41.getSession().rev, initialRev + 2);
+  assert.ok(v41.getSession().inventory.every(it => !it.locked));
   await doc.getElementById('btnV41MultiMoveContainer').click();
   await v41.waitForPendingWrites();
   const afterDep1 = (await ad.loadSlot(coord)).envelope;

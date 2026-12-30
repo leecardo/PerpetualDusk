@@ -89,6 +89,30 @@ try {
   assert.ok((await reloaded.reloadFromGateway()).ok);
   assert.equal(reloaded.getSession().stash.length, 500, 'Dual-bank CAS reload retains stash');
   assert.equal(m.computeNormalizedSessionHashV41(reloaded.getSession()), m.computeNormalizedSessionHashV41(persisted.getSession()));
+  const itemUids = persisted.getSession().stash.map(it => it.itemUid);
+  const batch = (kind, ids, locked = true) => persisted.commitIntent({ kind, expectedRev: persisted.getSession().rev, itemUids: ids, locked });
+  assert.equal((await batch('set_locks_v48', itemUids)).ok, true);
+  assert.equal(persisted.getSession().rev, 2);
+  assert.ok(persisted.getSession().stash.every(it => it.locked));
+  const lockedState = persisted.getSession();
+  for (const kind of ['withdraw_many_v48', 'set_locks_v48']) {
+    for (const invalid of [[itemUids[0], 'missing'], [itemUids[0], itemUids[0]], []]) {
+      assert.equal((await batch(kind, invalid, false)).ok, false);
+      assert.deepEqual(persisted.getSession(), lockedState);
+    }
+  }
+  assert.equal((await batch('withdraw_many_v48', itemUids.slice(0, 49))).ok, false);
+  const take = itemUids.slice(0, 48).reverse();
+  assert.equal((await batch('withdraw_many_v48', take)).ok, true);
+  assert.equal(persisted.getSession().rev, 3);
+  assert.equal((await reloaded.reloadFromGateway()).ok, true);
+  assert.deepEqual(reloaded.getSession().inventory.map(it => it.itemUid), take);
+  assert.equal(reloaded.getSession().stash.length, 452);
+  assert.ok(reloaded.getSession().inventory.every(it => it.locked));
+  assert.equal((await batch('deposit_stash_v41', [...take, 'missing'])).ok, false);
+  assert.equal((await batch('deposit_stash_v41', take)).ok, true);
+  assert.equal(persisted.getSession().rev, 4);
+  assert.equal(new Set(persisted.getSession().stash.map(it => it.itemUid)).size, 500);
   const coord = { accountId: session.accountId, domain: session.domain, slotId: session.slotId };
   const oldEnvelope = m.sealEnvelopeV41(m.toEnvelopeDraftV41(session, 1));
   assert.equal(Object.hasOwn(oldEnvelope, 'stash'), false);

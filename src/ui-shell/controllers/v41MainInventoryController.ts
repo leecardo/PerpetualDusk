@@ -1944,97 +1944,45 @@ export function bindV41MainInventoryEvents(): void {
         renderV41MainInventoryWorkspace(v41);
         return;
       }
-      if (target.closest('#btnV41MultiLockAll') || target.closest('#btnV41MultiUnlockAll')) {
+      const move = target.closest('#btnV41MultiMoveContainer');
+      const lock = target.closest('#btnV41MultiLockAll');
+      if (move || lock || target.closest('#btnV41MultiUnlockAll')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        if (_invBatchInFlightV48) return;
+        if (_invBatchInFlightV48 || !uiState.multiSelectedUids.size) return;
+        const pane = uiState.rightPane;
+        const selected = [...uiState.multiSelectedUids];
         _invBatchInFlightV48 = true;
         try {
-          const wantLocked = Boolean(target.closest('#btnV41MultiLockAll'));
           await drainWavesIfPending();
-          const srcNow = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
-          const byUid = new Map(srcNow.map((it) => [it.itemUid, it]));
-          let changed = 0;
-          for (const uid of [...uiState.multiSelectedUids]) {
-            const item = byUid.get(uid);
-            if (!item || Boolean(item.locked) === wantLocked) continue;
-            const r = await v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: v41.getSession().rev, itemUid: uid });
-            if (r.ok) changed += 1;
-            else showToast(translateV41ErrorCodeZh(r.errorCode), 'warn');
-          }
-          showToast(
-            changed > 0
-              ? (wantLocked ? `🔒 已将 ${changed} 件未锁定装备设为锁定保护！` : `🔓 已解除 ${changed} 件装备的锁定状态！`)
-              : (wantLocked ? '所选装备均已处于锁定状态。' : '所选装备均未锁定。'),
-            changed > 0 ? 'gold' : 'info',
-          );
-          finish();
-        } finally {
-          _invBatchInFlightV48 = false;
-        }
-        return;
-      }
-      if (target.closest('#btnV41MultiMoveContainer')) {
-        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        if (_invBatchInFlightV48) return;
-        _invBatchInFlightV48 = true;
-        try {
-        const uids = [...uiState.multiSelectedUids];
-        if (uids.length > 0) {
-          await drainWavesIfPending();
-          if (uiState.rightPane === 'stash') {
-            let moved = 0;
-            const failedUids: string[] = [];
-            let lastErrCode = 'BAG_CAPACITY_FULL';
-            for (const uid of uids) {
-              const r = await v41.commitIntent({ kind: 'withdraw_stash_v41', expectedRev: v41.getSession().rev, itemUid: uid });
-              if (r.ok) {
-                moved += 1;
-                uiState.multiSelectedUids.delete(uid);
-              } else {
-                failedUids.push(uid);
-                if (r.errorCode) lastErrCode = r.errorCode;
-              }
+          if (pane !== uiState.rightPane || selected.some(uid => !uiState.multiSelectedUids.has(uid))) return;
+          const s = v41.getSession();
+          const fromStash = pane === 'stash';
+          if (move) {
+            // Capacity may limit the selection, but a failed save must never trigger per-item retries.
+            const free = fromStash ? BAG_CAPACITY_V41 - s.inventory.length : STASH_CAPACITY_V41 - (s.stash?.length ?? 0);
+            if (free <= 0) {
+              showToast(translateV41ErrorCodeZh(fromStash ? 'BAG_CAPACITY_FULL' : 'STASH_CAPACITY_FULL'), 'warn');
+              return;
             }
-            if (failedUids.length === 0) {
-              showToast(`已从共享仓库取回 ${moved} / ${uids.length} 件装备！`, 'gold');
-            } else if (moved > 0) {
-              showToast(
-                `已取回 ${moved} / ${uids.length} 件；${failedUids.length} 件未取回（${translateV41ErrorCodeZh(lastErrCode)}），剩余装备已保留勾选。`,
-                'warn',
-              );
-            } else {
-              showToast(`取回失败（0 / ${uids.length} 件）：${translateV41ErrorCodeZh(lastErrCode)}，已保留勾选。`, 'warn');
-            }
+            const itemUids = selected.slice(0, free);
+            const res = await v41.commitIntent({ kind: fromStash ? 'withdraw_many_v48' : 'deposit_stash_v41', expectedRev: s.rev, itemUids });
+            if (!res.ok) { showToast(translateV41ErrorCodeZh(res.errorCode), 'warn'); return; }
+            for (const uid of itemUids) uiState.multiSelectedUids.delete(uid);
+            if (!uiState.multiSelectedUids.size) uiState.onlySelectedFilter = false;
+            const partial = itemUids.length < selected.length;
+            showToast(`已${fromStash ? '取回' : '入库'} ${itemUids.length} / ${selected.length} 件${partial ? '，容量不足，剩余装备已保留勾选。' : '！'}`, partial ? 'warn' : 'gold');
           } else {
-            const res = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: uids });
-            if (res.ok) {
-              showToast(`已将 ${uids.length} 件勾选装备存入共享仓库！`, 'gold');
-              uiState.multiSelectedUids.clear();
-              uiState.onlySelectedFilter = false;
-            } else {
-              let moved = 0;
-              const failedUids: string[] = [];
-              let lastErr = res.errorCode ?? 'STASH_CAPACITY_FULL';
-              for (const uid of uids) {
-                const one = await v41.commitIntent({ kind: 'deposit_stash_v41', expectedRev: v41.getSession().rev, itemUids: [uid] });
-                if (one.ok) {
-                  moved += 1;
-                  uiState.multiSelectedUids.delete(uid);
-                } else {
-                  failedUids.push(uid);
-                  if (one.errorCode) lastErr = one.errorCode;
-                }
-              }
-              showToast(
-                moved > 0
-                  ? `已入库 ${moved} / ${uids.length} 件；${failedUids.length} 件未入库（${translateV41ErrorCodeZh(lastErr)}），已保留勾选。`
-                  : `入库失败（0 / ${uids.length} 件）：${translateV41ErrorCodeZh(lastErr)}，已保留勾选。`,
-                'warn',
-              );
-            }
+            const locked = Boolean(lock);
+            const source = fromStash ? (s.stash ?? []) : s.inventory;
+            const byUid = new Map(source.map(it => [it.itemUid, it]));
+            if (selected.some(uid => !byUid.has(uid))) { showToast(translateV41ErrorCodeZh('ITEM_NOT_FOUND'), 'warn'); return; }
+            const itemUids = selected.filter(uid => Boolean(byUid.get(uid)?.locked) !== locked);
+            if (!itemUids.length) { showToast(locked ? '所选装备均已处于锁定状态。' : '所选装备均未锁定。', 'info'); return; }
+            const res = await v41.commitIntent({ kind: 'set_locks_v48', expectedRev: s.rev, itemUids, locked });
+            if (!res.ok) { showToast(translateV41ErrorCodeZh(res.errorCode), 'warn'); return; }
+            showToast(`${locked ? '🔒 已锁定' : '🔓 已解锁'} ${itemUids.length} 件装备！`, 'gold');
           }
-        }
-        finish();
+          finish();
         } finally {
           _invBatchInFlightV48 = false;
         }

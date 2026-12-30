@@ -416,11 +416,12 @@ export function openV41BatchSalvagePreviewModal(params: {
   _batchCommitAction = () => {
     void commitOverlayOnce(confirmBtn, async () => {
       if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-      for (const kUid of params.keeperUidsToLock ?? []) {
-        const s = params.v41.getSession();
-        const found = s.inventory.find((x) => x.itemUid === kUid) ?? (s.stash ?? []).find((x) => x.itemUid === kUid);
-        if (found && !found.locked) {
-          await params.v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: s.rev, itemUid: kUid });
+      const keepers = params.keeperUidsToLock;
+      if (keepers?.length) {
+        const result = await params.v41.commitIntent({ kind: 'set_locks_v48', expectedRev: params.v41.getSession().rev, itemUids: keepers, locked: true });
+        if (!result.ok) {
+          showToast(`首选藏品锁定失败，已停止拆解：${result.errorCode}`, 'warn');
+          return;
         }
       }
       if (safeCandidates.length > 0) {
@@ -606,10 +607,11 @@ export function openV41BatchMenuModal(params: {
     } else if (op === 'lock_treasures') {
       void (async () => {
         if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-        let cnt = 0;
-        for (const it of unlockedTreasures) {
-          const r = await params.v41.commitIntent({ kind: 'toggle_lock_v41', expectedRev: params.v41.getSession().rev, itemUid: it.itemUid });
-          if (r.ok) cnt++;
+        const itemUids = unlockedTreasures.map(it => it.itemUid);
+        const cnt = itemUids.length;
+        if (cnt) {
+          const result = await params.v41.commitIntent({ kind: 'set_locks_v48', expectedRev: params.v41.getSession().rev, itemUids, locked: true });
+          if (!result.ok) { showToast(`锁定失败：${result.errorCode}`, 'warn'); return; }
         }
         showToast(cnt > 0 ? `🔒 已锁定保护 ${cnt} 件高阶珍品 (${RARITY_LABELS_ZH_V41.unique}/套装/符语/橙装)！` : '当前列表所有高阶珍品均已处于锁定状态', 'gold');
         params.onCommitted();
