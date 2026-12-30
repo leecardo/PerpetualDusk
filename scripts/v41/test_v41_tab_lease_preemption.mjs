@@ -60,6 +60,7 @@ function buildTabLeaseBundle() {
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      '--alias:dompurify=./scripts/v41/mini_dom_purify_stub.mjs',
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );
@@ -156,6 +157,7 @@ function makeDummyEl() {
     removeAttribute: (k) => attrs.delete(k),
     appendChild: () => el,
     replaceChildren: () => {},
+    hasChildNodes: () => false,
     remove: () => {},
     addEventListener: () => {},
     removeEventListener: () => {},

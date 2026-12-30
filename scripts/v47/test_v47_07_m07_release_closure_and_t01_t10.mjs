@@ -58,7 +58,7 @@ function verifyFiveSource470VersionDocsAndDiskSprites(api) {
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(ROOT_V47);
 
-  assert.equal(pkg.version, '4.8.1');
+  assert.equal(pkg.version, '4.8.2');
   assert.equal(lock.version, pkg.version, 'package-lock.json#version must match package.json');
   assert.equal(lock.packages?.['']?.version, pkg.version, 'package-lock root package must match package.json');
   assert.equal(tauri.version, pkg.version, 'src-tauri/tauri.conf.json#version must match package.json');

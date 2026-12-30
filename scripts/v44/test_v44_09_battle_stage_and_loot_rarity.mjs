@@ -147,6 +147,7 @@ async function verifyPureTextDockingAnd8BitCrispStage() {
       entry, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${out}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stub}`,
+      '--alias:dompurify=./scripts/v41/mini_dom_purify_stub.mjs',
     ], { cwd: ROOT, stdio: 'pipe' });
 
     const doc = mountFullAppMiniDom(1280, 800, 1.5);

@@ -131,6 +131,7 @@ function buildM4Bundles() {
       uiEntry, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${uiOut}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      '--alias:dompurify=./scripts/v41/mini_dom_purify_stub.mjs',
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );

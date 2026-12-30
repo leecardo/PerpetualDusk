@@ -33,6 +33,7 @@ export * as OfflineRt from ${JSON.stringify(path.join(ROOT, 'src/core-sim/v4/hos
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022', `--outfile=${outMjs}`,
       '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubMjs}`,
+      '--alias:dompurify=./scripts/v41/mini_dom_purify_stub.mjs',
     ],
     { stdio: 'pipe' },
   );
@@ -86,6 +87,7 @@ function setupMiniDomWithControllableClock() {
   ctx.window.addEventListener = (ev, fn) => addMap(winListeners, ev, fn);
   ctx.window.dispatchEvent = (ev) => { for (const fn of (winListeners.get(ev.type) || [])) fn(ev); };
   globalThis.document = ctx.document;
+  globalThis.CSS ??= { escape: String };
   globalThis.window = Object.assign(ctx.window, {
     devicePixelRatio: 1, localStorage: globalThis.localStorage, navigator: globalThis.navigator,
     requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame,

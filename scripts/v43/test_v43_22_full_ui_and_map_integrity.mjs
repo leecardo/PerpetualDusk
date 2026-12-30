@@ -61,10 +61,6 @@ function installDomPatches() {
   };
   proto.removeAttribute = function (name) { delete this.attributes[name]; };
   proto.hasAttribute = function (name) { return name in this.attributes; };
-  proto.replaceChildren = function (...children) {
-    this.textContent = '';
-    for (const ch of children) this.appendChild(ch);
-  };
   proto.focus = function () {};
   proto.blur = function () {};
   proto.select = function () {};
@@ -135,6 +131,7 @@ function buildTestBundle() {
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      '--alias:dompurify=./scripts/v41/mini_dom_purify_stub.mjs',
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );

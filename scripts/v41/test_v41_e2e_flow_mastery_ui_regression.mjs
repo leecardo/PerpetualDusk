@@ -72,7 +72,6 @@ function installDomPatches() {
   };
   proto.removeAttribute = function (n) { delete this.attributes[n]; };
   proto.hasAttribute = function (n) { return n in this.attributes; };
-  proto.replaceChildren = function (...ch) { this.textContent = ''; for (const c of ch) this.appendChild(c); };
   proto.focus = function () {}; proto.blur = function () {}; proto.select = function () {}; proto.scrollIntoView = function () {};
   proto.contains = function (other) {
     for (let cur = other; cur; cur = cur.parentNode) if (cur === this) return true;
@@ -169,6 +168,7 @@ function buildRegressionAppBundle() {
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      '--alias:dompurify=./scripts/v41/mini_dom_purify_stub.mjs',
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );

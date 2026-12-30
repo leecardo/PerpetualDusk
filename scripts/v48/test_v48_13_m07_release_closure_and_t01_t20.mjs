@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * PerpetualDusk V4.8 · M07 (W10) Deterministic Release Closure & T01..T20 Traceability Gate 13
- * Verifies 4.8.1 five-source sync, 732 WebP disk sprite bytes, M00..M06 deliverables & T01..T20 zero-skip mapping.
+ * Verifies 4.8.2 five-source sync, 732 WebP disk sprite bytes, M00..M06 deliverables & T01..T20 zero-skip mapping.
  */
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -62,15 +62,15 @@ function verifyFiveSource480AndPlannedDocs() {
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(root);
   const relApi = loadReleaseVersionApi();
-  assert.equal(pkg.version, '4.8.1');
-  assert.equal(lock.version, '4.8.1');
-  assert.equal(lock.packages?.['']?.version, '4.8.1');
-  assert.equal(tauri.version, '4.8.1');
-  assert.equal(vMeta.rawVersion, '4.8.1');
-  assert.equal(relApi.APP_VERSION_RAW, '4.8.1');
-  assert.equal(relApi.APP_RELEASE_VERSION, 'v4.8.1');
+  assert.equal(pkg.version, '4.8.2');
+  assert.equal(lock.version, '4.8.2');
+  assert.equal(lock.packages?.['']?.version, '4.8.2');
+  assert.equal(tauri.version, '4.8.2');
+  assert.equal(vMeta.rawVersion, '4.8.2');
+  assert.equal(relApi.APP_VERSION_RAW, '4.8.2');
+  assert.equal(relApi.APP_RELEASE_VERSION, 'v4.8.2');
   const cl = read('CHANGELOG.md');
-  assert.ok(cl.includes('## [v4.8.1]') && cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'));
+  assert.ok(cl.includes('## [v4.8.2]') && cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'));
 
   for (const rel of [
     'docs/v4.8/v48_roadmap_and_technical_spec.md', 'docs/v4.8/M00_BASELINE.md',
@@ -122,4 +122,4 @@ function verify732SpritesAndT01ToT20Traceability() {
 
 verifyFiveSource480AndPlannedDocs();
 verify732SpritesAndT01ToT20Traceability();
-console.log('[V4.8-M07 Gate 13 GREEN] v4.8.1 5-source sync, 732 WebP (3,694,548 B), M00..M06 artifacts & T01..T20 (20/20) active gate mapping verified.');
+console.log('[V4.8-M07 Gate 13 GREEN] v4.8.2 5-source sync, 732 WebP (3,694,548 B), M00..M06 artifacts & T01..T20 (20/20) active gate mapping verified.');

@@ -72,7 +72,7 @@ const strip = {
   querySelector: selector => selector === '[data-tactical-dash="1"]' ? button : null,
 };
 const workspace = { hasBlockingModalOpen: () => false };
-const source = `function renderBattleDynamic() { const heroStTac = getHeroAggregatedStats(); ${dash} }\n${keyboard}\n${mobile}`;
+const source = `function renderBattleDynamic() { const heroStats = getHeroAggregatedStats(); ${dash} }\n${keyboard}\n${mobile}`;
 runInNewContext(transformSync(source, { loader: 'ts' }).code, {
   window: strip, document: { getElementById: id => id === 'tacticalActiveSkillStrip' ? strip : null },
   Game: m.Game, InventoryWorkspace: workspace, WorkshopWorkspace: workspace,
