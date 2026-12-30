@@ -25,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createIsolatedViewportContext, MiniElement } from '../v41/m4_mini_dom_harness.mjs';
 import { installMiniDomParserV42 } from '../v42/mini_dom_parser_v42.mjs';
 import { loadCoreSimBundleV43 } from '../v43/_auditHelpersV43.mjs';
+import { checkInventoryOverlays } from './inventoryOverlayChecks.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -342,6 +343,7 @@ async function exerciseInventory500StashAndGemCombineDom(mod, doc) {
     assert.ok(gridTxt.includes(tag), `Expected 500-stash page 1 grid to include L1/L2 tag ${tag}`);
   }
   assert.ok(doc.getElementById('invPostRunTriageBar').textContent.includes('圣杯/底材/锁保保留'));
+  await checkInventoryOverlays(mod, doc);
 
   await doc.querySelector('[data-v41-decision="worth_compare"]').click();
   assert.equal(mod.CoreSim.getInventoryL3CompileCountV44(), 0, 'L2 [值得比较] filter must execute 0 L3 full swap compiles!');
@@ -406,6 +408,9 @@ async function verifyLiveMiniDom500StashAndDualStateAltar() {
   fs.writeFileSync(entry, [
     `import ${JSON.stringify(path.join(ROOT, 'src/main.ts'))};`,
     `export * as UiShell from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/index.ts'))};`,
+    `export * as Html from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/controllers/renderSafeHtml.ts'))};`,
+    `export * as Overlays from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/controllers/v41InventoryP2Overlays.ts'))};`,
+    `export { translateV41ErrorCodeZh } from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/controllers/v41EquipCompareAndSmartWear.ts'))};`,
     `export * as CoreSim from ${JSON.stringify(path.join(ROOT, 'src/core-sim/index.ts'))};`,
   ].join('\n'));
   try {

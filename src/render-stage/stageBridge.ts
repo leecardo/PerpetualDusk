@@ -6,16 +6,14 @@
  * - v62 Balanced 8-Class Volumetric & Sprite Skill VFX
  */
 import {
-  BASES, RUNES, RUNE_MAP, UNIQUES, SET_ITEMS, HORADRIC_JEWELS,
-  MASTERY_DEFS, MERC_ARCHETYPES, getDualClassTitle,
+  BASES, MASTERY_DEFS,
   CLAW_BASE_IDS, HAND_XBOW_BASE_IDS, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand
 } from '../core-sim/data';
 import { Game } from '../core-sim/state';
-import { nowMonotonicMs, switchMainTab, renderAll, renderInventoryView, renderBattleDynamic, renderCombatLogs, renderGambitAndAtlasView, showToast, getUiHooks } from '../core-sim/ports';
+import { nowMonotonicMs, renderInventoryView, renderBattleDynamic, renderCombatLogs, renderGambitAndAtlasView, showToast, getUiHooks } from '../core-sim/ports';
 import {
   getActiveMasteryKit, getActiveDoctrineCode, getHeroAggregatedStats,
-  getMercAggregatedStats, getActiveMercSpec, getActiveDifficultySpec,
-  findItemAnywhere, calcEnemyEffectiveLightRes, getActiveMasteryKey,
+  getMercAggregatedStats, getActiveMercSpec, calcEnemyEffectiveLightRes, getActiveMasteryKey,
   BuildSynergyCore, Stage6Runtime, uid,
   getActiveSlotBranchProfileV4, resolveEffectiveBranchChoiceV4
 } from '../core-sim';
@@ -136,13 +134,6 @@ export const ChronicleStageOverlayRenderer: any = {
     // v55：地面满套/无限/梦境/凤凰/庇护光环已移至角色脚底底层 RealStageBridge.drawGroundRelicAurasLayer（严格先于精灵渲染并接入湿石 HDR 辉光）；
     // 此处仅叠加角色上半身《谜团》虚空残影、主角/随从《刚毅》寒冰晶甲与非砖化瓦尔神兵红电微芒！
     {
-      const mercAliveOv = Boolean(c && c.merc && c.merc.hp > 0);
-      const mercLivePt = RealStageBridge.projectStagePoint(
-        w, h,
-        RealStageBridge.liveMercPos?.x ?? 5.1,
-        RealStageBridge.liveMercPos?.lane ?? 1,
-        is8Bit
-      );
       if ((heroStLive.teleport_oskill || 0) > 0 && c && c.hero.state === 'casting') {
         ctx.save();
         ctx.fillStyle = 'rgba(168, 85, 247, 0.20)';
@@ -612,7 +603,7 @@ export const RealStageBridge: any = {
             resolve();
           };
           im.src = uri;
-        } catch (_) {
+        } catch {
           if (failId) this.v48Stage.markSpriteFailedOnce(failId);
           resolve();
         }
@@ -668,6 +659,7 @@ export const RealStageBridge: any = {
     }
     pushSpriteGrp(`${active}_units`, foreground);
     pushSpriteGrp(`${active}_vfx`);
+    const campOffset = ChronicleRuntime.hasActiveCharacter() ? tasks.length : 0;
     for (const [actK, uri] of Object.entries(activeStageMap)) {
       if (priorityStageKeys.includes(actK)) continue;
       if (uri && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${actK}`)) {
@@ -677,8 +669,8 @@ export const RealStageBridge: any = {
     pushStageGrp(`${other}_stages`, [activeStageKey, activeActKey]);
     pushSpriteGrp(`${other}_units`, alternateCamp);
     pushSpriteGrp(`${other}_vfx`);
-    // The camp always uses Act 1. Warm the other style in the first background batch, without another barrier.
-    tasks.unshift(...alternateCamp);
+    // Warm the alternate camp immediately only when there is no active hero.
+    tasks.splice(campOffset, 0, ...alternateCamp);
     const fc8IconMap = this.nanoBananaRaw.fc8_icons || {};
     for (const [ik, rawVal] of Object.entries(fc8IconMap)) {
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
@@ -1820,7 +1812,7 @@ export const RealStageBridge: any = {
     if (isPureText) {
       this._cancelSpriteRetry();
       this.resetStageFeedbackOnBoundaryV47('stage_exit');
-    } else if (!this.assetsPreloaded) {
+    } else if (!this.assetsPreloaded && ChronicleRuntime.initialized) {
       void this.preloadNanoBananaAssets().then(() => { this.paintBattleCanvasNow(0); });
     } else if (this.tier !== previousTier && this._failedAssetTasks.size) {
       void this.retryFailedSpritesOnce();
@@ -1996,7 +1988,7 @@ export const RealStageBridge: any = {
       bar.innerHTML = ``;
       return;
     }
-    const pills = this.recentRelicDrops.map((d, idx) => {
+    const pills = this.recentRelicDrops.map((d) => {
       if (d.itemUid) {
         return `<button type="button" data-beam-inspect="${d.itemUid}" class="px-2 py-0.5 border ${d.badgeCls} hover:brightness-125 transition cursor-pointer" title="点击直接打开行囊并在原地赫拉迪姆铁匠台中检视该圣物">${d.icon} ${d.label}</button>`;
       }
@@ -2371,11 +2363,11 @@ export const RealStageBridge: any = {
 
       this._lastActiveVsyncWallMs = nowMs;
       this.paintBattleCanvasNow(alpha);
-    } catch (_) {
+    } catch {
       // Keep rAF alive across transient DOM/Canvas states.
     }
   },
-  drawGroundRelicAurasLayer(sCtx, eCtx, w, h, projPt, is8Bit) {
+  drawGroundRelicAurasLayer(sCtx, eCtx, _w, _h, projPt, is8Bit) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const c: any = Game.combat;
     if ((c?.manualCastFlashFrames || 0) > 0) {
@@ -3483,7 +3475,7 @@ export const RealStageBridge: any = {
   },
 
   // 绘制暗金 / 塔·拉夏绿装 / 高号符文通天爆装光柱层
-  drawLootBeamsLayer(ctx, w, h, projPt, is8Bit = false, advanceTtl = true) {
+  drawLootBeamsLayer(ctx, w, _h, projPt, is8Bit = false, advanceTtl = true) {
     if (!this.lootBeams || this.lootBeams.length === 0) return;
     ctx.save();
     this.lootBeams = this.lootBeams.filter((b, idx) => {
@@ -3657,7 +3649,7 @@ export const RealStageBridge: any = {
           uLightOrigin: gl.getUniformLocation(prog, 'uLightOrigin'),
           uShock: gl.getUniformLocation(prog, 'uShock')
         };
-      } catch (_) {
+      } catch {
         this._glState = { failed: true };
         return null;
       }
@@ -3753,7 +3745,7 @@ export const RealStageBridge: any = {
   },
 
   // 潮湿石板地面高光反射池：让每道闪电、火球、圣锤与火盆真实照亮脚下裂隙石板
-  drawWetStoneLightReflections(sCtx, eCtx, w, h) {
+  drawWetStoneLightReflections(sCtx, _eCtx, _w, h) {
     const floorTop = h * 0.48;
     sCtx.save();
     sCtx.globalCompositeOperation = 'screen';
@@ -3903,7 +3895,7 @@ export const RealStageBridge: any = {
   },
 
 
-  renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, w, h, sorc, enemies, projPt, kit) {
+  renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, _w, _h, sorc, enemies, projPt, kit) {
     if (this.lowFxMode) return;
     const pose = this.resolveSkillPose(sorc, enemies, projPt, kit, false);
     if (!pose) return;
@@ -3926,7 +3918,7 @@ export const RealStageBridge: any = {
     this.addDynamicLight(x, y, 80, r, g, b, 0.9);
     if (t > 0.65 && placement !== 'self') this.spawnHd2dParticle({ x, y, vx: Math.sin(this.frameSeq) * 2, vy: -2, floorY: target.footY, color: `rgb(${rgb})`, maxLife: 14 });
   },
-  updateAndDrawHd2dParticles(sCtx, eCtx, w, h) {
+  updateAndDrawHd2dParticles(sCtx, eCtx, _w, _h) {
     // v76 移除半空常驻生成的黄色 #e2c792 漂浮粒子（杜绝经过远景散景与 HDR 泛光放大后在空中形成黄色光斑/小方块）
     for (let i = this.vfxParticles.length - 1; i >= 0; i--) {
       const pt = this.vfxParticles[i];

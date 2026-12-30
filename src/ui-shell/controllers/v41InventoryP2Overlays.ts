@@ -17,6 +17,7 @@ import {
   type V41LiveSession,
 } from '../../core-sim';
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
+import { translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
 import { renderAll, showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
 import { renderSafeHtml, renderSafeHtmlIfChanged } from './renderSafeHtml';
@@ -360,6 +361,18 @@ export function openV41ViewModeModal(
   };
 }
 
+function unlockedKeepers(v41: V41LiveSession, ids: readonly string[] = []) {
+  if (!ids.length) return [];
+  const remaining = new Set(ids);
+  const session = v41.getSession();
+  const pending: string[] = [];
+  for (const items of [session.inventory, session.stash ?? []]) {
+    for (const item of items) {
+      if (remaining.delete(item.itemUid) && !item.locked) pending.push(item.itemUid);
+    }
+  }
+  return remaining.size ? null : pending;
+}
 export function openV41BatchSalvagePreviewModal(params: {
   readonly v41: V41LiveSession;
   readonly titleZh: string;
@@ -373,6 +386,7 @@ export function openV41BatchSalvagePreviewModal(params: {
   const bodyEl = document.getElementById('invBatchPreviewBody');
   const confirmBtn = document.getElementById('btnConfirmInvBatchCommit') as HTMLButtonElement | null;
   if (overlayCommitInFlight || !modal || !bodyEl || !confirmBtn) return;
+  const keeperCount = unlockedKeepers(params.v41, params.keeperUidsToLock)?.length ?? 0;
 
   const safeCandidates = params.candidates.filter(
     (it) => !it.locked && it.sockets.every((s) => s.kind === 'empty'),
@@ -405,23 +419,24 @@ export function openV41BatchSalvagePreviewModal(params: {
   renderSafeHtml(bodyEl, `
     <div class="p-2.5 rounded bg-amber-950/35 border border-amber-600/50 space-y-1 text-xs">
       <div>待拆解件数：<strong class="text-amber-200">${safeCandidates.length} 件</strong>${skippedLockedOrSocketed > 0 ? `（已自动跳过保护 ${skippedLockedOrSocketed} 件上锁/已镶嵌装备）` : ''}</div>
-      ${(params.keeperUidsToLock?.length ?? 0) > 0 ? `<div class="text-emerald-300">去重保护：将自动为 ${params.keeperUidsToLock!.length} 件最高品质首选藏品加上 🔒 锁定保护</div>` : ''}
+      ${keeperCount ? `<div class="text-emerald-300">去重保护：将自动为 ${keeperCount} 件最高品质首选藏品加上 🔒 锁定保护</div>` : ''}
       <div>预计回收通货：<strong class="text-amber-300">+${sumGold} 金币</strong> · <strong class="text-sky-300">+${sumDust} 奥术粉尘</strong></div>
     </div>
     ${listHtml}
   `);
 
-  confirmBtn.disabled = safeCandidates.length === 0 && (params.keeperUidsToLock?.length ?? 0) === 0;
+  confirmBtn.disabled = safeCandidates.length === 0 && keeperCount === 0;
   modal.classList.remove('hidden');
 
   _batchCommitAction = () => {
     void commitOverlayOnce(confirmBtn, async () => {
       if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-      const keepers = params.keeperUidsToLock;
-      if (keepers?.length) {
+      const keepers = unlockedKeepers(params.v41, params.keeperUidsToLock);
+      if (!keepers) { showToast('首选藏品已变动，请重新预览。', 'warn'); return; }
+      if (keepers.length) {
         const result = await params.v41.commitIntent({ kind: 'set_locks_v48', expectedRev: params.v41.getSession().rev, itemUids: keepers, locked: true });
         if (!result.ok) {
-          showToast(`首选藏品锁定失败，已停止拆解：${result.errorCode}`, 'warn');
+          showToast(`首选藏品锁定失败，已停止拆解：${translateV41ErrorCodeZh(result.errorCode)}`, 'warn');
           return;
         }
       }
@@ -438,10 +453,12 @@ export function openV41BatchSalvagePreviewModal(params: {
         if (res.ok) {
           showToast(`批量拆解完成：共拆解 ${safeCandidates.length} 件，回收 +${sumGold} 金币 / +${sumDust} 奥术粉尘！`, 'gold');
         } else {
-          showToast(`拆解被拦截: ${res.errorCode}`, 'warn');
+          showToast(`拆解被拦截: ${translateV41ErrorCodeZh(res.errorCode)}`, 'warn');
         }
-      } else if ((params.keeperUidsToLock?.length ?? 0) > 0) {
-        showToast(`已自动锁定保护 ${params.keeperUidsToLock!.length} 件首选珍品！`, 'gold');
+      } else if (keepers.length) {
+        showToast(`已自动锁定保护 ${keepers.length} 件首选珍品！`, 'gold');
+      } else {
+        showToast('首选藏品均已锁定，无需重复操作。', 'gold');
       }
       modal.classList.add('hidden');
       projectV41LoadoutToHostGameV4(params.v41);
@@ -550,16 +567,9 @@ export function openV41BatchMenuModal(params: {
     }
   }
 
-  const unlockedTreasures = params.visibleItems.filter(
-    (it) =>
-      !it.locked &&
-      (it.isNaturalT0 ||
-        it.rarity === 'unique' ||
-        it.rarity === 'set' ||
-        it.rarity === 'monster_infrequent' ||
-        it.rarity === 'runeword' ||
-        it.rarity === 'crafted'),
-  );
+  const isUnlockedTreasure = (it: EquipmentInstanceV41) => !it.locked && (it.isNaturalT0 ||
+    ['unique', 'set', 'monster_infrequent', 'runeword', 'crafted'].includes(it.rarity));
+  const unlockedTreasures = new Set(params.visibleItems.filter(isUnlockedTreasure).map(it => it.itemUid));
 
   renderSafeHtml(body, `
     <button type="button" data-v41-batch-op="salvage_transition" class="w-full p-2.5 rounded-lg text-left border border-stone-800 hover:border-amber-600/70 bg-[#14100c] space-y-0.5">
@@ -571,7 +581,7 @@ export function openV41BatchMenuModal(params: {
       <div class="text-[11px] text-stone-400">自动加锁每件同名藏品中最高等级/★T0 的首选件，预览拆解多余未上锁重复件</div>
     </button>
     <button type="button" data-v41-batch-op="lock_treasures" class="w-full p-2.5 rounded-lg text-left border border-stone-800 hover:border-amber-600/70 bg-[#14100c] space-y-0.5">
-      <div class="font-bold text-sky-200">🔒 一键锁定全部高阶珍品 (${unlockedTreasures.length} 件未锁)</div>
+      <div class="font-bold text-sky-200">🔒 一键锁定全部高阶珍品 (${unlockedTreasures.size} 件未锁)</div>
       <div class="text-[11px] text-stone-400">为当前列表内全部暗金、套装、特绿、符文之语、手工橙装与 ★T0 装备加上锁定保护</div>
     </button>
     ${
@@ -586,7 +596,7 @@ export function openV41BatchMenuModal(params: {
   modal.classList.remove('hidden');
 
   _contextBodyAction = (ev) => {
-    const btn = (ev.target as HTMLElement | null)?.closest('[data-v41-batch-op]') as HTMLElement | null;
+    const btn = (ev.target as HTMLElement | null)?.closest('[data-v41-batch-op]') as HTMLButtonElement | null;
     if (!btn) return;
     const op = btn.getAttribute('data-v41-batch-op');
     modal.classList.add('hidden');
@@ -606,17 +616,19 @@ export function openV41BatchMenuModal(params: {
         onCommitted: params.onCommitted,
       });
     } else if (op === 'lock_treasures') {
-      void (async () => {
+      void commitOverlayOnce(btn, async () => {
         if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
-        const itemUids = unlockedTreasures.map(it => it.itemUid);
+        const session = params.v41.getSession();
+        const source = params.isStash ? session.stash ?? [] : session.inventory;
+        const itemUids = source.filter(it => unlockedTreasures.has(it.itemUid) && isUnlockedTreasure(it)).map(it => it.itemUid);
         const cnt = itemUids.length;
         if (cnt) {
-          const result = await params.v41.commitIntent({ kind: 'set_locks_v48', expectedRev: params.v41.getSession().rev, itemUids, locked: true });
-          if (!result.ok) { showToast(`锁定失败：${result.errorCode}`, 'warn'); return; }
+          const result = await params.v41.commitIntent({ kind: 'set_locks_v48', expectedRev: session.rev, itemUids, locked: true });
+          if (!result.ok) { showToast(`锁定失败：${translateV41ErrorCodeZh(result.errorCode)}`, 'warn'); return; }
         }
-        showToast(cnt > 0 ? `🔒 已锁定保护 ${cnt} 件高阶珍品 (${RARITY_LABELS_ZH_V41.unique}/套装/符语/橙装)！` : '当前列表所有高阶珍品均已处于锁定状态', 'gold');
+        showToast(cnt > 0 ? `🔒 已锁定保护 ${cnt} 件高阶珍品 (${RARITY_LABELS_ZH_V41.unique}/套装/符语/橙装)！` : '原列表中已没有需要锁定的高阶珍品', 'gold');
         params.onCommitted();
-      })();
+      });
     } else if (op === 'clear_stash_modal') {
       openV41ClearStashConfirmModal(params.v41, params.onCommitted);
     }

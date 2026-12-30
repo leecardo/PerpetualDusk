@@ -298,9 +298,6 @@ async function runLockedBrowserGameBootOnce(
     initAndBindLowFxPreferenceV47();
   }
 
-  if (RealStageBridge.tier !== 'text_gothic') {
-    void RealStageBridge.preloadNanoBananaAssets();
-  }
   const hostInit = await ChronicleRuntime.init(undefined, {
     allowEmptyInitWrite: !handoffSummary || !handoffSummary.hasActiveCharacter,
   });
@@ -313,6 +310,9 @@ async function runLockedBrowserGameBootOnce(
     };
   }
 
+  if (RealStageBridge.tier !== 'text_gothic') {
+    void RealStageBridge.preloadNanoBananaAssets();
+  }
   const v41Init = await initOrRestoreV41BrowserSession(handoffSummary);
   if (!v41Init.ok) {
     return {

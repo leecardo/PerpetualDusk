@@ -184,6 +184,16 @@ try {
     btnCloseInvBatchPreview.click();
     btnV41MultiInvertPage.click();
     const cleared = invMultiSelectBar.textContent.includes('已选择 0 件') && cards()[0] === 'bulk_0';
+    inventoryItemsGrid.querySelector('[data-v41-multi-uid="bulk_0"]').click();
+    btnV41MultiToggleOnlySelected.click();
+    if (cards().join() !== 'bulk_0') throw Error('expected one selected item');
+    const removed = s.stash.shift();
+    renderAll();
+    if (cards().length !== 48 || cards()[0] !== probeUid) throw Error('empty grid after last selection moved');
+    s.stash.unshift(removed);
+    renderAll();
+    inventoryItemsGrid.querySelector('[data-v41-multi-uid="bulk_0"]').click();
+    btnV41MultiToggleOnlySelected.click();
     s.stash[499] = { ...glove, itemUid: 'compare_me', rarity: 'crafted' };
     document.querySelector('#invDecisionFilters [data-v41-decision="worth_compare"]').click();
     const compared = cards().join() === 'compare_me';

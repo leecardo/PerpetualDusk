@@ -53,6 +53,8 @@
     "verify:fast": "node scripts/v43/run_gates_v43.mjs --tier=fast",
     "verify:core": "node scripts/v43/run_gates_v43.mjs --tier=core",
     "verify:release": "node scripts/v43/run_gates_v43.mjs --tier=release",
+    "test:v48-hud-soak": "node scripts/v48/verify_v48_battle_hud_soak.mjs",
+    "measure:v48-sprite-startup": "node scripts/v48/measure_v48_sprite_startup.mjs",
     "test:v43-01": "node scripts/v43/test_v43_01_hygiene_and_gates.mjs"
   },
   "dependencies": {

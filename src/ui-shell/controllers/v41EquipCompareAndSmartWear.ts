@@ -60,6 +60,10 @@ const PREFERRED_WEAPON_CATS_BY_MASTERY: Readonly<Record<string, readonly ItemBas
 };
 
 const ERROR_CODE_ZH: Readonly<Record<string, string>> = {
+  ITEM_NOT_FOUND: '找不到所选装备，请刷新列表后重试',
+  REV_CONFLICT: '存档发生冲突，请重新载入后重试',
+  STALE_REV: '装备状态已更新，请重新确认',
+  EXPECTED_REV_MISMATCH: '装备状态已更新，请重新确认',
   BAG_CAPACITY_FULL: `本次操作需要额外背包空位（容量 ${BAG_CAPACITY_V41} 件），请先点击「全部入库」或清理杂物`,
   STASH_CAPACITY_FULL: '共享仓库已达500件，请先清理仓库后继续；已有装备不会自动删除',
   INSUFFICIENT_WALLET: '通货或材料不足，无法执行该操作',
@@ -132,7 +136,7 @@ export function renderActiveSessionCapBadgesCardHtmlV43(v41Override?: V41LiveSes
 
 export function translateV41ErrorCodeZh(code?: string): string {
   if (!code) return '操作未生效';
-  return ERROR_CODE_ZH[code] ?? `操作受阻 (${code})`;
+  return Object.hasOwn(ERROR_CODE_ZH, code) ? ERROR_CODE_ZH[code] : '操作受阻，请刷新后重试';
 }
 
 export function computeTrueEffectiveReqLevelV41(item: EquipmentInstanceV41): number {

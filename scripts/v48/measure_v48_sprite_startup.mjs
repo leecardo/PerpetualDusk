@@ -75,6 +75,23 @@ try {
       assert.equal(result.hdLast, 10, 'first batch: Act 1, fire and eight pioneers');
       assert.ok(result.fcLast <= result.hdLast + 12, '8-bit camp must fit in the first background batch');
       assert.ok(result.rgbaMiB > 0);
+      await tab.evalJs(`StageBridge.applyThemeToDom('hd2d_diorama'); inpV41HeroName.value = '重载测试'; btnV41CreateFreshHero.click()`);
+      await tab.waitFor('ChronicleRuntime.hasActiveCharacter()');
+      const rev = await tab.evalJs('PerpetualDuskV41.session.getSession().rev');
+      await tab.waitFor(`PerpetualDuskV41.session.getSession().rev > ${rev}`, 30000);
+      await tab.evalJs('window.beforeReload = true');
+      await tab.hardReload();
+      await tab.waitFor('!window.beforeReload && window.ChronicleRuntime?.hasActiveCharacter() && !!window.StageBridge?.assetLoad', 20000);
+      const order = await tab.evalJs(`(async () => {
+        await StageBridge.assetLoad;
+        const urls = performance.getEntriesByType('resource').map(e => e.name);
+        const rank = meta => urls.indexOf(new URL(meta.uri, document.baseURI).href);
+        const raw = StageBridge.nanoBananaRaw;
+        const active = [...Object.values(raw.hd2d_units), ...Object.values(raw.hd2d_vfx)].map(rank);
+        return { missing: active.includes(-1), last: Math.max(...active), alternate: rank(raw.fc8_units.campfire_prop) };
+      })()`);
+      assert.ok(!order.missing && order.last < order.alternate, `battle reload order: ${JSON.stringify(order)}`);
+      assert.deepEqual(tab.pageErrors, []);
     } finally {
       await browser?.close();
       removeBrowserProfile(profile);

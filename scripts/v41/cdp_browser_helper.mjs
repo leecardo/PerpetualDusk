@@ -4,7 +4,6 @@
  * supports `Page.crash`, BFCache event capture, mobile viewport emulation, and `vite preview`.
  */
 
-import { spawn } from 'node:child_process';
 import { isManagedLoopbackBlocked, registerSecureLoopbackOrigin, removeBrowserProfile, resolveLoopbackPageHost, startChromiumProcess, startStaticDistServer } from './cdp_browser_harness.mjs';
 import { MinimalLoopbackWebSocket } from './cdp_minimal_ws.mjs';
 import fs from 'node:fs';
@@ -74,23 +73,14 @@ export async function startVitePreviewServer(cwd, port) {
     const s = await startStaticDistServer(path.join(cwd, 'dist'));
     return { url: `${s.origin}/`, close: () => { s.close(); } };
   }
-  const viteBin = path.join(cwd, 'node_modules', '.bin', 'vite');
-  const child = spawn(viteBin, ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-    cwd, stdio: ['ignore', 'pipe', 'pipe'],
+  // Keep the listener in the test process so even SIGKILL cannot orphan a preview server.
+  const { preview } = await import('vite');
+  const server = await preview({
+    root: cwd, configFile: false, base: './',
+    preview: { host: '127.0.0.1', port, strictPort: true },
   });
-  const url = `http://127.0.0.1:${port}/`;
-  const deadline = Date.now() + 15000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return { url, close: () => { child.kill('SIGTERM'); } };
-    } catch {
-      // Wait for vite preview to bind.
-    }
-    await new Promise((r) => setTimeout(r, 120));
-  }
-  child.kill('SIGKILL');
-  throw new Error(`VITE_PREVIEW_TIMEOUT:${url}`);
+  const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
+  return { url, close: () => server.close() };
 }
 
 export async function startAwayOriginServer() {

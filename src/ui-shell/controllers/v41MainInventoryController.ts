@@ -538,6 +538,7 @@ function buildCraftDetailInnerHtmlV43(it: EquipmentInstanceV41, showFullAffixes:
     ${detailAffixes}`;
 }
 
+const craftSummaryHtml = '<summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
 function hydrateOpenCraftDetailsInGridV43(grid: HTMLElement, v41: V41LiveSession): void {
   for (const det of grid.querySelectorAll<HTMLDetailsElement>('details[data-lazy-craft-uid]')) {
     if (!det.open || det.getAttribute('data-craft-hydrated') === '1') continue;
@@ -545,9 +546,7 @@ function hydrateOpenCraftDetailsInGridV43(grid: HTMLElement, v41: V41LiveSession
     const found = findOwnedEquipmentFastV43(v41, uid);
     if (!found) continue;
     det.setAttribute('data-craft-hydrated', '1');
-    const summaryEl = det.querySelector('summary');
-    const summaryHtml = summaryEl ? summaryEl.outerHTML : '<summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
-    renderSafeHtml(det, summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true));
+    renderSafeHtml(det, craftSummaryHtml + buildCraftDetailInnerHtmlV43(found.item, true));
   }
 }
 
@@ -1036,12 +1035,6 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
   const context = comparing ? createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41) : null;
   const ranked = context && evaluatePostRunLootTriageV44(sourceList, context);
   const baseFiltered = filterContainerList(sourceList, ranked ? new Set(ranked.worthCompareUids) : undefined);
-  const filtered = visibleInventoryItems(sourceList, baseFiltered);
-  const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter, uiState.onlySelectedFilter]);
-  if (pageKey !== uiState.pageKey) { uiState.page = 0; uiState.pageKey = pageKey; }
-  const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
-  uiState.page = Math.min(uiState.page, pageCount - 1);
-  const pageItems = filtered.slice(uiState.page * 48, (uiState.page + 1) * 48);
   let lockedSelectedCount = 0;
   let unlockedSelectedCount = 0;
   let hiddenSelectedCount = 0;
@@ -1056,7 +1049,14 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
     }
     for (const uid of remaining) uiState.multiSelectedUids.delete(uid);
   }
+  if (!uiState.multiSelectedUids.size) uiState.onlySelectedFilter = false;
 
+  const filtered = visibleInventoryItems(sourceList, baseFiltered);
+  const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter, uiState.onlySelectedFilter]);
+  if (pageKey !== uiState.pageKey) { uiState.page = 0; uiState.pageKey = pageKey; }
+  const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
+  uiState.page = Math.min(uiState.page, pageCount - 1);
+  const pageItems = filtered.slice(uiState.page * 48, (uiState.page + 1) * 48);
   renderV41ActiveConditionsBar({
     hunt: uiState.hunt,
     qualityFilter: uiState.qualityFilter,
@@ -1174,8 +1174,8 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
               const multiChecked = uiState.multiSelectedUids.has(it.itemUid);
               const eagerDetail = uiState.viewMode === 'detail';
               const craftDetailsHtml = eagerDetail
-                ? `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-craft-hydrated="1"><summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>${buildCraftDetailInnerHtmlV43(it, true)}</details>`
-                : `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-lazy-craft-uid="${escHtmlV41(it.itemUid)}"><summary class="text-xs text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary></details>`;
+                ? `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-craft-hydrated="1">${craftSummaryHtml}${buildCraftDetailInnerHtmlV43(it, true)}</details>`
+                : `<details data-detail-key="craft:${escHtmlV41(it.itemUid)}" data-lazy-craft-uid="${escHtmlV41(it.itemUid)}">${craftSummaryHtml}</details>`;
               const chkHtml = uiState.multiSelectActive
                 ? `<input type="checkbox" aria-label="选择${escHtmlV41(formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41))}" data-v41-multi-uid="${escHtmlV41(it.itemUid)}" ${multiChecked ? 'checked' : ''} class="mr-1.5 rounded bg-stone-900 border-amber-500" />`
                 : '';
@@ -1664,9 +1664,7 @@ export function bindV41MainInventoryEvents(): void {
       const found = findOwnedEquipmentFastV43(v41, uid);
       if (!found) return;
       det.setAttribute('data-craft-hydrated', '1');
-      const summaryEl = det.querySelector('summary');
-      const summaryHtml = summaryEl ? summaryEl.outerHTML : '<summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
-      renderSafeHtml(det, summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true));
+      renderSafeHtml(det, craftSummaryHtml + buildCraftDetailInnerHtmlV43(found.item, true));
     },
     true,
   );
