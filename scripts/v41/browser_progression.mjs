@@ -38,6 +38,7 @@ export async function runProgression(cdp) {
         if (window.Game.combat?._awaitingWaveClearSettle || window.hasPendingV41SettlementsV4?.()) {
           await window.waitForV41SettlementDrainV4();
           document.getElementById('btnBattleQuickAutoEquip')?.click();
+          await gear.waitForPendingWrites();
           await window.waitForV41SettlementDrainV4();
         }
         if (tick % 100 === 0) await window.syncV41HeroProgressionFromHostSlotV4(sl);
