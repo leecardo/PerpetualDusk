@@ -100,6 +100,28 @@ try {
   const [start] = samples, end = samples.at(-1);
   assert.ok(samples.slice(1).every((s, i) => s.tick !== samples[i].tick || s.rev !== samples[i].rev), 'battle stalled');
   assert.ok(end.heapMiB - start.heapMiB < 16 && end.nodes - start.nodes < 3000 && end.jsEventListeners - start.jsEventListeners < 100, 'retained resources grew beyond soak budget');
+  // 同步推进时存储回调无法执行，模拟慢盘；不能让未落盘的波次无限领先。
+  await tab.evalJs('Game.paused = true');
+  await tab.waitFor('!hasPendingV41SettlementsV4()', 15000);
+  const burst = await tab.evalJs(`(() => {
+    Game.paused = false;
+    const start = Game.combat.tick;
+    const now = performance.now();
+    for (let i = 1; i <= 400; i++) Stage8Runtime.stepFromVsync(now + i * 40);
+    const paused = Game.paused;
+    Game.paused = true;
+    return { ticks: Game.combat.tick - start, paused, rev: PerpetualDuskV41.session.getSession().rev };
+  })()`);
+  assert.equal(burst.paused, false);
+  assert.ok(burst.ticks > 0 && burst.ticks < 1900, `unexpected slow-storage ticks: ${burst.ticks}`);
+  await tab.waitFor('!hasPendingV41SettlementsV4()', 15000);
+  const drained = await tab.evalJs('({ tick: Game.combat.tick, rev: PerpetualDuskV41.session.getSession().rev })');
+  const backlog = drained.rev - burst.rev;
+  console.log({ burst, backlog });
+  assert.ok(backlog > 0 && backlog <= 6, `settlement backlog: ${backlog}`);
+  await tab.evalJs('Game.paused = false');
+  await tab.waitFor(`Game.combat.tick > ${drained.tick} && PerpetualDuskV41.session.getSession().rev > ${drained.rev}`, 15000);
+  assert.deepEqual(tab.pageErrors, []);
   console.log('PASS battle HUD soak', { seconds, hud });
 } finally {
   await browser?.close();

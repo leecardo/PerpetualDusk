@@ -216,6 +216,9 @@ export function evaluateDualBankCasCommitV41(
       return { result: { status: 'CRASH_ABORTED', currentRev, errorCode: verifyBack.errorCode }, nextRecord: null };
     }
   } else {
+    // 只淘汰即将被覆盖的旧副本；若事务回滚，下次读取仍会重新校验。
+    const replaced = targetBank === 'A' ? base.bankA : base.bankB;
+    if (replaced) VERIFIED_BANK_JSON_CACHE.delete(replaced);
     cacheVerifiedBankJson(writtenPayload, JSON.parse(writtenPayload) as ChronicleSaveEnvelopeV41);
   }
 

@@ -37,6 +37,11 @@ export { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43 } from
 let _pendingOnlineWaves = 0;
 let _onlineDispatchOrdinalV43 = 0;
 
+// 慢存储时限制领先的波次；已排队的结算仍按原顺序完整提交。
+export function isOnlineWaveQueueFullV42(): boolean {
+  return _pendingOnlineWaves >= 3;
+}
+
 export function hasPendingOnlineWaveSettlementsV42(): boolean {
   return _pendingOnlineWaves > 0;
 }

@@ -12,6 +12,7 @@ import { armManualHeroSkillPreemptV43 } from './manualSkillPreemptV43.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { calcXpRequiredForLevelV4 } from './shellDagAndSlotsV4.js';
 import { spawnZoneWaveV4, stepLiveCombatTickV4 } from './shellLiveCombatDriverV4.js';
+import { isOnlineWaveQueueFullV42 } from './onlineWaveDispatchV42.js';
 import { reviveMercenaryV4 } from './shellMercRescueV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
 import { settleOfflineTwoHoursIntoV41V4 } from './v41OfflineClaimCoordinatorV4.js';
@@ -114,6 +115,7 @@ export async function reviveMercenaryWithGold(silent?: boolean): Promise<boolean
 }
 
 export function stepSingleTick(): void {
+  if (isOnlineWaveQueueFullV42()) return;
   stepLiveCombatTickV4(_boundChronicle, _getLiveSession());
 }
 
