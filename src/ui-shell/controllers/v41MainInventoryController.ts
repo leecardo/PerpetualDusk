@@ -98,6 +98,7 @@ import {
 import { openAltarW11ForItemV47 } from './v41MainWorkshopController';
 import { getActiveV41LiveSession } from './v41SanctuaryDomRender';
 import { replaceHtmlPreservingDetails } from './detailsState';
+import { renderSafeHtml, renderSafeHtmlIfChanged } from './renderSafeHtml';
 import { patchInteractiveHtmlV43 } from './battleInteractiveDomGuardV43';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 import {
@@ -413,7 +414,7 @@ export function resetV41MainInventoryUiState(): void {
 }
 
 export function setSelectedWorkshopTargetUidFromInventoryV41(itemUid: string): void {
-  const g = globalThis as Record<string, any>;
+  const g = globalThis as typeof globalThis & { PerpetualDuskV41?: { focusedWorkshopItemUid?: string } };
   if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = itemUid;
   const sel = document.getElementById('selV41WsTargetItem') as HTMLSelectElement | null;
   if (sel && itemUid) sel.value = itemUid;
@@ -546,7 +547,7 @@ function hydrateOpenCraftDetailsInGridV43(grid: HTMLElement, v41: V41LiveSession
     det.setAttribute('data-craft-hydrated', '1');
     const summaryEl = det.querySelector('summary');
     const summaryHtml = summaryEl ? summaryEl.outerHTML : '<summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
-    det.innerHTML = summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true);
+    renderSafeHtml(det, summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true));
   }
 }
 
@@ -554,10 +555,11 @@ function findItemEverywhere(v41: V41LiveSession, uid: string) {
   return findOwnedEquipmentFastV43(v41, uid);
 }
 
-function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): EquipmentInstanceV41[] {
+function filterContainerList(sourceList: readonly EquipmentInstanceV41[], worthCompare?: ReadonlySet<string>): EquipmentInstanceV41[] {
   const kw = uiState.searchKw.trim().toLowerCase();
   const v41 = getActiveV41LiveSession();
-  const l1Ctx = v41
+  const needsL1 = uiState.decisionFilter === 'wearable' || (uiState.decisionFilter === 'worth_compare' && !worthCompare);
+  const l1Ctx = v41 && needsL1
     ? createInventoryL1ContextV44(v41.getSession(), v41.getCompiledLoadout(), FORMAL_CATALOG_V41)
     : null;
   const upgradeEvaluate = v41 && uiState.decisionFilter === 'upgrade'
@@ -577,11 +579,11 @@ function filterContainerList(sourceList: readonly EquipmentInstanceV41[]): Equip
     if (!matchesV41HuntFilter(it, uiState.hunt)) return false;
     if (kw) {
       const title = formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41).toLowerCase();
-      const sub = formatCompactItemSubtitleZhV41(it).toLowerCase();
-      if (!title.includes(kw) && !sub.includes(kw)) return false;
+      if (!title.includes(kw) && !formatCompactItemSubtitleZhV41(it).toLowerCase().includes(kw)) return false;
     }
     if (uiState.decisionFilter === 'collection' && !isEquipmentCollectibleV41(it)) return false;
     if (uiState.decisionFilter === 'wearable' && l1Ctx && !evaluateInventoryItemL1V44(it, l1Ctx).staticWearable) return false;
+    if (worthCompare) return worthCompare.has(it.itemUid);
     if (uiState.decisionFilter === 'worth_compare' && l1Ctx) {
       const l1 = evaluateInventoryItemL1V44(it, l1Ctx);
       if (!evaluateInventoryItemL2V44(it, l1, l1Ctx).worthComparing) return false;
@@ -615,7 +617,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
         return Boolean(b && b.allowedMercSlots?.includes('mercWeapon'));
       });
       mercImmBanner.classList.remove('hidden');
-      mercImmBanner.innerHTML = `
+      renderSafeHtmlIfChanged(mercImmBanner, `
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <span class="font-bold text-teal-200">🛡 免疫应对 · 随从破甲/异元素分担（应对 ${escHtmlV41(uiState.immunityMercTargetZh || '当前强敌')} · ${escHtmlV41(elZh)}免疫）</span>
           <button type="button" data-v44-close-merc-imm="1" class="px-2 py-0.5 ruin-btn text-[11px]">关闭提示</button>
@@ -623,10 +625,10 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
         <div class="text-[11px] text-[#CBE6E2]">
           建议为随从佩挂带降抗/光环或异元素伤害的武器以协助击杀免疫怪。当前背包与仓库共检出 <strong>${mercWeapons.length}</strong> 件随从可用武器。
         </div>
-      `;
+      `);
     } else {
       mercImmBanner.classList.add('hidden');
-      mercImmBanner.innerHTML = '';
+      mercImmBanner.replaceChildren();
     }
   }
 
@@ -644,15 +646,15 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
     const chipsEl = document.getElementById('invHero8BitFxChips');
     if (chipsEl) {
       const disCnt = snap.heroWear.disabledSlots.length;
-      chipsEl.innerHTML =
+      renderSafeHtmlIfChanged(chipsEl,
         `<span id="v41ExpeditionGateBadge" class="px-1.5 py-0.5 rounded text-[10px] mono-num border ${plan.canStartExpedition ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200' : 'bg-red-950/70 border-red-600/60 text-red-200'}">${plan.canStartExpedition ? '可以出征' : '暂时无法出征'}</span>` +
-        `<span id="v41DisabledRemediationBox" class="text-[10px] ${disCnt ? 'text-red-200' : 'text-emerald-300'}">${disCnt ? `${disCnt} 件装备未生效，请补足要求或换装` : '已穿装备均可用'}</span>`;
+        `<span id="v41DisabledRemediationBox" class="text-[10px] ${disCnt ? 'text-red-200' : 'text-emerald-300'}">${disCnt ? `${disCnt} 件装备未生效，请补足要求或换装` : '已穿装备均可用'}</span>`);
     }
   }
 
   const eqGrid = document.getElementById('equippedSlotsGrid');
   if (eqGrid) {
-    eqGrid.innerHTML = HERO_EQUIP_SLOTS_V41.map((slot) => {
+    renderSafeHtmlIfChanged(eqGrid, HERO_EQUIP_SLOTS_V41.map((slot) => {
       const it = sess.equippedBySlot[slot];
       const diag = snap.heroWear.bySlot[slot];
       const slotZh = HERO_SLOT_LABELS_ZH_V41[slot];
@@ -684,7 +686,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
         </div>
         ${disHint}
       </div>`;
-    }).join('');
+    }).join(''));
   }
 
   const mercProj = projectMercenaryStatsV41({
@@ -694,10 +696,10 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
   });
   const mercBar = document.getElementById('invMercQuickSwitchBar');
   if (mercBar) {
-    mercBar.innerHTML = `<div id="v41MercStatsSummary" class="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-200">
+    renderSafeHtmlIfChanged(mercBar, `<div id="v41MercStatsSummary" class="flex flex-wrap items-center justify-between gap-2 text-xs text-teal-200">
       <span>契约随从独立四槽（主副手/头/甲）</span>
       <span>DPS ${mercProj.estimatedDps}/s (${mercProj.attackFrames}帧) · 护甲 ${mercProj.liveArmor}${mercProj.blockChance > 0 ? ` · 格挡 ${Math.round(mercProj.blockChance * 100)}%` : ''} · 生命 ${mercProj.maxLife} · 光环 ${mercProj.allyAuraCount}</span>
-    </div>`;
+    </div>`);
   }
   const mercHint = document.getElementById('invMercHighlightHintBar');
   if (mercHint) {
@@ -705,7 +707,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
   }
   const mercGrid = document.getElementById('equippedMercSlotsGrid');
   if (mercGrid) {
-    mercGrid.innerHTML = MERC_EQUIP_SLOTS_V41.map((ms) => {
+    renderSafeHtmlIfChanged(mercGrid, MERC_EQUIP_SLOTS_V41.map((ms) => {
       const it = sess.mercEquippedBySlot[ms];
       const msZh = MERC_SLOT_LABELS_ZH_V41[ms];
       if (!it) {
@@ -725,7 +727,7 @@ function renderLeftPaperDollAndSlots(v41: V41LiveSession): void {
         </div>
         <button type="button" data-v41-unequip-merc="${escHtmlV41(ms)}" class="px-2 py-0.5 ruin-btn text-[10px]">卸下</button>
       </div>`;
-    }).join('');
+    }).join(''));
   }
 
   const usedCells = sess.relicSatchel.equippedRelics.reduce((a, r) => a + r.size, 0);
@@ -761,10 +763,10 @@ function renderUnifiedInspector(v41: V41LiveSession): void {
     const staleHtml = uiState.staleMissingItemNoticeZhV47
       ? `<div data-v47-stale-item-fallback="1" class="p-2.5 rounded bg-[#1b140e] border border-amber-500/75 text-amber-200 font-semibold">${escHtmlV41(uiState.staleMissingItemNoticeZhV47)}</div>`
       : `<div>当前尚未选中任何装备。</div>`;
-    box.innerHTML = `<div class="my-auto py-6 text-xs text-[#9c8d78] space-y-2">
+    renderSafeHtml(box, `<div class="my-auto py-6 text-xs text-[#9c8d78] space-y-2">
       ${staleHtml}
       <div>可在右侧列表重新点击任意目标装备查看详情与三类净变化对比。</div>
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -950,7 +952,7 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
       ['stash', `共享仓库 ${plan.stashCount}`],
     ];
     defeatPrepBanner.classList.remove('hidden');
-    defeatPrepBanner.innerHTML = `
+    renderSafeHtmlIfChanged(defeatPrepBanner, `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="space-y-0.5">
           <div class="font-bold text-amber-200">⚡ 战败整备 · ${escHtmlV41(elZh)}${prepEl === 'phys' ? '减伤' : '抗性'}补强（已计入难度抗性惩罚，跨背包与共享仓库按实换净收益排序）</div>
@@ -966,7 +968,7 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
       <div class="flex flex-wrap items-center gap-1.5">
         ${scopeBtns.map(([k, lbl]) => `<button type="button" data-v44-defeat-scope="${k}" class="px-2.5 py-1 rounded text-[11px] font-semibold pd-touch-chip ${uiState.defeatPrepScope === k ? 'ruin-btn-ember' : 'ruin-btn'}">${escHtmlV41(lbl)}</button>`).join('')}
       </div>
-    `;
+    `);
 
     const scopedCands: readonly DefeatResistCandidateV44[] =
       uiState.defeatPrepScope === 'wearable'
@@ -1026,29 +1028,33 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
   }
   if (defeatPrepBanner) {
     defeatPrepBanner.classList.add('hidden');
-    defeatPrepBanner.innerHTML = '';
+    defeatPrepBanner.replaceChildren();
   }
 
-  const baseFiltered = filterContainerList(sourceList);
+  // Reuse this render's triage; a checkbox-only refresh can still skip triage entirely.
+  const comparing = uiState.decisionFilter === 'worth_compare' && !changedBox;
+  const context = comparing ? createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41) : null;
+  const ranked = context && evaluatePostRunLootTriageV44(sourceList, context);
+  const baseFiltered = filterContainerList(sourceList, ranked ? new Set(ranked.worthCompareUids) : undefined);
   const filtered = visibleInventoryItems(sourceList, baseFiltered);
   const pageKey = JSON.stringify([uiState.rightPane, uiState.partFilter, uiState.qualityFilter, uiState.searchKw, uiState.hunt, uiState.decisionFilter, uiState.onlySelectedFilter]);
   if (pageKey !== uiState.pageKey) { uiState.page = 0; uiState.pageKey = pageKey; }
   const pageCount = Math.max(1, Math.ceil(filtered.length / 48));
   uiState.page = Math.min(uiState.page, pageCount - 1);
   const pageItems = filtered.slice(uiState.page * 48, (uiState.page + 1) * 48);
-  const sourceUids = new Set(sourceList.map((item) => item.itemUid));
-  for (const uid of uiState.multiSelectedUids) {
-    if (!sourceUids.has(uid)) uiState.multiSelectedUids.delete(uid);
-  }
-  const filteredUidSet = new Set(baseFiltered.map((it) => it.itemUid));
   let lockedSelectedCount = 0;
   let unlockedSelectedCount = 0;
   let hiddenSelectedCount = 0;
-  for (const it of sourceList) {
-    if (!uiState.multiSelectedUids.has(it.itemUid)) continue;
-    if (it.locked) lockedSelectedCount += 1;
-    else unlockedSelectedCount += 1;
-    if (!filteredUidSet.has(it.itemUid)) hiddenSelectedCount += 1;
+  if (uiState.multiSelectedUids.size) {
+    const remaining = new Set(uiState.multiSelectedUids);
+    const filteredUidSet = new Set(baseFiltered.map((it) => it.itemUid));
+    for (const it of sourceList) {
+      if (!remaining.delete(it.itemUid)) continue;
+      if (it.locked) lockedSelectedCount += 1;
+      else unlockedSelectedCount += 1;
+      if (!filteredUidSet.has(it.itemUid)) hiddenSelectedCount += 1;
+    }
+    for (const uid of remaining) uiState.multiSelectedUids.delete(uid);
   }
 
   renderV41ActiveConditionsBar({
@@ -1081,17 +1087,17 @@ function renderBagOrStashGrid(v41: V41LiveSession, changedBox?: HTMLInputElement
       return;
     }
   }
-  const l1Ctx = createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
+  const l1Ctx = context ?? createInventoryL1ContextV44(sess, v41.getCompiledLoadout(), FORMAL_CATALOG_V41);
   const upgradeEvaluate = uiState.decisionFilter === 'upgrade' ? getEquipmentEvaluatorForSessionV41(v41) : null;
-  const triage = evaluatePostRunLootTriageV44(sourceList, l1Ctx);
+  const triage = ranked ?? evaluatePostRunLootTriageV44(sourceList, l1Ctx);
   const triageBar = document.getElementById('invPostRunTriageBar');
   if (triageBar) {
     if (sourceList.length === 0) {
       triageBar.classList.add('hidden');
-      triageBar.innerHTML = '';
+      triageBar.replaceChildren();
     } else {
       triageBar.classList.remove('hidden');
-      triageBar.innerHTML = renderPostRunLootTriageBarHtmlV44(triage, uiState.decisionFilter, isStash, sourceList);
+      renderSafeHtmlIfChanged(triageBar, renderPostRunLootTriageBarHtmlV44(triage, uiState.decisionFilter, isStash, sourceList));
     }
   }
   const decisionBar = document.getElementById('invDecisionFilters');
@@ -1317,22 +1323,22 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
   }
 
   if (card.getAttribute('data-v41-satchel-mounted') === '1' && card.querySelector('#selV41RelicCatalog')) {
-    const immSlot = card.querySelector('[data-v44-relic-imm-slot]');
-    if (immSlot) immSlot.innerHTML = immBannerHtml;
-    const sumEl = card.querySelector('#v41RelicSatchelSummary');
+    const immSlot = card.querySelector<HTMLElement>('[data-v44-relic-imm-slot]');
+    if (immSlot) renderSafeHtmlIfChanged(immSlot, immBannerHtml);
+    const sumEl = card.querySelector<HTMLElement>('#v41RelicSatchelSummary');
     if (sumEl) sumEl.textContent = summaryText;
-    const gridEl = card.querySelector('[data-v41-satchel-cells]');
-    if (gridEl) gridEl.innerHTML = cells.join('');
-    const selEl = card.querySelector('#selV41RelicCatalog') as HTMLSelectElement | null;
+    const gridEl = card.querySelector<HTMLElement>('[data-v41-satchel-cells]');
+    if (gridEl) renderSafeHtmlIfChanged(gridEl, cells.join(''));
+    const selEl = card.querySelector<HTMLSelectElement>('#selV41RelicCatalog');
     syncSelectOptionsPreservingOpenV43(selEl, opts, uiState.selectedRelicUid);
-    const btnEl = card.querySelector('#btnV41EquipRelic') as HTMLButtonElement | null;
+    const btnEl = card.querySelector<HTMLButtonElement>('#btnV41EquipRelic');
     if (btnEl) btnEl.disabled = !canEquipAnyRelic;
-    const listEl = card.querySelector('#v41EquippedRelicsList');
-    if (listEl) listEl.innerHTML = eqList;
+    const listEl = card.querySelector<HTMLElement>('#v41EquippedRelicsList');
+    if (listEl) renderSafeHtmlIfChanged(listEl, eqList);
     return;
   }
   card.setAttribute('data-v41-satchel-mounted', '1');
-  card.innerHTML = `<div class="space-y-3">
+  renderSafeHtml(card, `<div class="space-y-3">
     <div data-v44-relic-imm-slot="1">${immBannerHtml}</div>
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
       <div>
@@ -1349,9 +1355,9 @@ function renderRelicSatchel3x3Pane(v41: V41LiveSession): void {
       <button id="btnV41EquipRelic" type="button" ${canEquipAnyRelic ? '' : 'disabled'} class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">佩挂至圣物匣</button>
     </div>
     <div id="v41EquippedRelicsList" class="space-y-1.5">${eqList}</div>
-  </div>`;
+  </div>`);
   const mountedRelicSel = card.querySelector('#selV41RelicCatalog') as HTMLSelectElement | null;
-  if (mountedRelicSel) (mountedRelicSel as unknown as { _v43OptsHtml?: string })._v43OptsHtml = opts;
+  if (mountedRelicSel) Object.assign(mountedRelicSel, { _v43OptsHtml: opts });
 }
 
 function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
@@ -1392,7 +1398,7 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
   const runeGrid = document.getElementById('currencyDrawerGrid');
   if (runeGrid && uiState.matSubtab === 'runes') {
     const runes = ALL_24_RUNES_V41.filter((r) => !ownedOnly || (w.runes[r.runeId] ?? 0) > 0);
-    runeGrid.innerHTML =
+    renderSafeHtmlIfChanged(runeGrid,
       runes.length === 0
         ? '<div class="col-span-full p-4 text-center text-xs text-[#9c8d78]">当前尚未拾获符文（可取消勾选「仅显示已拥有符文」查看全部 R01..R24 符文图谱）。</div>'
         : runes
@@ -1432,7 +1438,7 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
                 }
               </div>`;
             })
-            .join('');
+            .join(''));
   }
 
   const jewelStrip = document.getElementById('jewelDrawerStrip');
@@ -1467,11 +1473,11 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
             )
             .join('');
     const gemBatchBar = renderGemBatchCombineToolbarHtmlV44(w, 'inv', uiState.invBatchGemColor);
-    jewelStrip.innerHTML = `${gemBatchBar}
+    renderSafeHtmlIfChanged(jewelStrip, `${gemBatchBar}
       <div class="text-xs font-bold text-amber-200">六色四阶宝石（24 种静态五宿主 · 零随机 3 合 1）</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${gemCards}</div>
       <div class="pt-2 text-xs font-bold text-fuchsia-200">刻面与亮金宝珠匣 (${w.jewels.length} 枚)</div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${jewelCards}</div>`;
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${jewelCards}</div>`);
   }
 
   const curBox = document.getElementById('invCurrenciesDetailBox');
@@ -1479,14 +1485,14 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
     if (uiState.matSubtab !== 'currencies' || Game.activeTab === 'workshop') {
       if (curBox.getAttribute('data-v41-currencies-mounted') === '1') {
         curBox.setAttribute('data-v41-currencies-mounted', '0');
-        curBox.innerHTML = '';
+        curBox.replaceChildren();
       }
       return;
     }
     const wsSub = document.getElementById('v41WsDynamicSubBench');
     if (wsSub && wsSub.getAttribute('data-ws-submode-mounted') === 'W10') {
       wsSub.setAttribute('data-ws-submode-mounted', '');
-      wsSub.innerHTML = '';
+      wsSub.replaceChildren();
     }
     const { recommended, others } = getProgressiveVendorBasesForHeroV41(v41);
     const firstBase = recommended[0] ?? others[0];
@@ -1521,7 +1527,7 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
     }
 
     curBox.setAttribute('data-v41-currencies-mounted', '1');
-    curBox.innerHTML = `
+    renderSafeHtml(curBox, `
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('gold'), 'w-8 h-8', 'w-6 h-6', 'border-amber-600/70')}<div><strong>金币：</strong><span data-v41-cur-val="gold">${w.gold}</span>（底材直购、干净拆孔与工艺基础费用）</div></div>
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('arcaneDust'), 'w-8 h-8', 'w-6 h-6', 'border-sky-600/70')}<div><strong>奥术粉尘：</strong><span data-v41-cur-val="arcaneDust">${w.arcaneDust}</span>（附加/升阶词缀、重置数值、手工橙装与符文合阶）</div></div>
       <div class="p-2.5 rounded bg-[#15110d] border border-[#3a2f22] flex items-center gap-2">${renderV41IconBoxHtml(getV41CurrencyIconUri('forgeShards'), 'w-8 h-8', 'w-6 h-6', 'border-stone-600/80')}<div><strong>铁匠碎块：</strong><span data-v41-cur-val="forgeShards">${w.forgeShards}</span>（词缀升阶、定向打孔与咒印直铸）</div></div>
@@ -1534,10 +1540,10 @@ function renderMaterialsAndVendorPane(v41: V41LiveSession): void {
           <select id="selV41VendorBase" aria-label="选择铁匠铺灰白底材" class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded bg-[#0b0907] border border-[#4a3c2a] text-xs text-amber-100">${vendorOpts}</select>
           <button id="btnV41BuyVendorBase" type="button" class="px-3 py-1.5 ruin-btn-ember text-xs font-bold">购买灰白底材</button>
         </div>
-      </div>`;
+      </div>`);
     const mountedSel = curBox.querySelector('#selV41VendorBase') as HTMLSelectElement | null;
     if (mountedSel) {
-      (mountedSel as unknown as { _v43OptsHtml?: string })._v43OptsHtml = vendorOpts;
+      Object.assign(mountedSel, { _v43OptsHtml: vendorOpts });
       if (uiState.selectedVendorSpec && Array.from(mountedSel.options).some((o) => o.value === uiState.selectedVendorSpec)) {
         mountedSel.value = uiState.selectedVendorSpec;
       }
@@ -1621,7 +1627,7 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null, 
     const staleCurBox = document.getElementById('invCurrenciesDetailBox');
     if (staleCurBox?.getAttribute('data-v41-currencies-mounted') === '1') {
       staleCurBox.setAttribute('data-v41-currencies-mounted', '0');
-      staleCurBox.innerHTML = '';
+      staleCurBox.replaceChildren();
     }
   }
   if (uiState.rightPane === 'bag' || uiState.rightPane === 'stash') renderBagOrStashGrid(v41, undefined, passive);
@@ -1660,7 +1666,7 @@ export function bindV41MainInventoryEvents(): void {
       det.setAttribute('data-craft-hydrated', '1');
       const summaryEl = det.querySelector('summary');
       const summaryHtml = summaryEl ? summaryEl.outerHTML : '<summary class="text-[10px] text-stone-400 cursor-pointer">制作潜力 / 词缀详情</summary>';
-      det.innerHTML = summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true);
+      renderSafeHtml(det, summaryHtml + buildCraftDetailInnerHtmlV43(found.item, true));
     },
     true,
   );
@@ -1922,6 +1928,7 @@ export function bindV41MainInventoryEvents(): void {
         const src = uiState.rightPane === 'stash' ? (v41.getSession().stash ?? []) : v41.getSession().inventory;
         const visible = visibleInventoryItems(src, filterContainerList(src));
         const items = selectAll ? visible : visible.slice(uiState.page * 48, (uiState.page + 1) * 48);
+        if (!invertPage && items.every(it => uiState.multiSelectedUids.has(it.itemUid))) return;
         for (const it of items) {
           if (invertPage && uiState.multiSelectedUids.has(it.itemUid)) uiState.multiSelectedUids.delete(it.itemUid);
           else uiState.multiSelectedUids.add(it.itemUid);

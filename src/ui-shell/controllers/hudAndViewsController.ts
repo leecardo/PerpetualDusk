@@ -237,7 +237,7 @@ export function renderBattleDynamic() {
   const heroStats = getHeroAggregatedStats();
   const mercStats = getMercAggregatedStats();
 
-  document.getElementById('tickCounterBadge').textContent = `Tick #${c.tick} (${(c.tick / 25).toFixed(1)}s)`;
+  syncHudText('tickCounterBadge', `Tick #${c.tick} (${(c.tick / 25).toFixed(1)}s)`);
   const v41Bat = getActiveV41LiveSession();
   const liveBagItems = v41Bat ? v41Bat.getSession().inventory : Game.bag;
   syncHudText('expeditionBagCount', String(liveBagItems.length));
@@ -252,9 +252,10 @@ export function renderBattleDynamic() {
     const curPreset = getActiveGambitPresetId();
     bGamBar.querySelectorAll<HTMLElement>('[data-gambit-preset]').forEach((btn) => {
       const on = btn.getAttribute('data-gambit-preset') === curPreset;
-      btn.className = on
+      const nextClass = on
         ? 'px-1.5 py-0.5 rounded bg-amber-900/75 text-amber-100 font-bold transition'
         : 'px-1.5 py-0.5 rounded text-stone-400 hover:text-amber-200 transition';
+      if (btn.className !== nextClass) btn.className = nextClass;
     });
   }
   syncHudText('potCountRejuv', String(c.belt.rejuv));
@@ -273,16 +274,10 @@ export function renderBattleDynamic() {
   const dps = windowDmg > 0 ? Math.round(windowDmg / spanSec) : Math.max(0, Number(c.liveTotalDps || 0));
   const heroDps = windowDmg > 0 ? Math.round(winHeroDmg / spanSec) : Math.max(0, Number(c.liveHeroDps || 0));
   const mercDps = windowDmg > 0 ? Math.round(winMercDmg / spanSec) : Math.max(0, Number(c.liveMercDps || 0));
-  const dpsEl = document.getElementById('dpsReadout');
-  if (dpsEl) {
-    dpsEl.textContent = dps > 0
-      ? `当前秒伤 DPS: ${dps.toLocaleString()} (主角 ${heroDps.toLocaleString()} · 随从 ${mercDps.toLocaleString()})`
-      : '当前秒伤 DPS: 0';
-  }
-  const hdrDpsEl = document.getElementById('battleHeaderDpsBadge');
-  if (hdrDpsEl) {
-    hdrDpsEl.textContent = `⚔ 实时秒伤 ${dps.toLocaleString()} DPS`;
-  }
+  syncHudText('dpsReadout', dps > 0
+    ? `当前秒伤 DPS: ${dps.toLocaleString()} (主角 ${heroDps.toLocaleString()} · 随从 ${mercDps.toLocaleString()})`
+    : '当前秒伤 DPS: 0');
+  syncHudText('battleHeaderDpsBadge', `⚔ 实时秒伤 ${dps.toLocaleString()} DPS`);
 
   // 女巫帧动作卡片 + 舞台底栏单行紧凑生命/法力/随从/波次同步
   const hHpPct = Math.max(0, Math.min(100, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100)));
@@ -295,9 +290,8 @@ export function renderBattleDynamic() {
   const tacStrip = document.getElementById('tacticalActiveSkillStrip');
   if (tacStrip) {
     const kitNow = getActiveMasteryKit();
-    const heroStTac = getHeroAggregatedStats();
-    const mountedOskTac = heroStTac.mounted_oskill_v2 || null;
-    const availOskTac = Array.isArray(heroStTac.available_oskills_v2) ? heroStTac.available_oskills_v2 : [];
+    const mountedOskTac = heroStats.mounted_oskill_v2 || null;
+    const availOskTac = Array.isArray(heroStats.available_oskills_v2) ? heroStats.available_oskills_v2 : [];
     const blockedOskTac = !mountedOskTac ? availOskTac.find((x: any) => !x.eligibleToActivate) : null;
     const skOrder: Array<[string, string]> = [
       ['curse_lr', '5'],
@@ -355,10 +349,14 @@ export function renderBattleDynamic() {
       const reqPts = V4_POINT_BUDGET.slotUnlockHardPoints[v4Slot];
       const pulse = c.instantSkillPulseV48;
       const isInstantPulsing = Boolean(pulse && pulse.skKey === k && liveFrameNow < pulse.untilFrame);
-      if (isInstantPulsing) btnEl.setAttribute('data-instant-pulse', '1');
-      else btnEl.removeAttribute('data-instant-pulse');
-      if (locked) btnEl.setAttribute('data-slot-locked', '1');
-      else btnEl.removeAttribute('data-slot-locked');
+      if ((btnEl.getAttribute('data-instant-pulse') === '1') !== isInstantPulsing) {
+        if (isInstantPulsing) btnEl.setAttribute('data-instant-pulse', '1');
+        else btnEl.removeAttribute('data-instant-pulse');
+      }
+      if ((btnEl.getAttribute('data-slot-locked') === '1') !== Boolean(locked)) {
+        if (locked) btnEl.setAttribute('data-slot-locked', '1');
+        else btnEl.removeAttribute('data-slot-locked');
+      }
       const title = locked
         ? `【${name}】主专精再投入 ${reqPts - poolsTac.totalPrimaryHard} 点解锁`
         : `快捷键 ${hk} / F${Number(hk) - 4}：优先施放【${name}】（法力 ${mana}）`;
@@ -421,7 +419,7 @@ export function renderBattleDynamic() {
       if (oskBtnEl.className !== oskCls) oskBtnEl.className = oskCls;
     }
     const dashBtnEl = tacStrip.querySelector<HTMLButtonElement>('[data-tactical-dash="1"]');
-    if (dashBtnEl) syncManeuverButtonV48(dashBtnEl, c, heroStTac);
+    if (dashBtnEl) syncManeuverButtonV48(dashBtnEl, c, heroStats);
   }
 
   const chpBar = document.getElementById('compactHeroHpBar');
@@ -1570,7 +1568,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
     return;
   }
   pendingScrollRender = false;
-  if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync();
+  if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync(passive && !tabChanged && activeTab === 'battle');
   renderHud();
   if (activeTab !== 'battle' && typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
   if (!passive || tabChanged || activeTab === 'battle') renderRoguelikeMap();

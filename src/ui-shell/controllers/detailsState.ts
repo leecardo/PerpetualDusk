@@ -1,3 +1,4 @@
+import { renderSafeHtml } from './renderSafeHtml';
 /** Preserve user disclosure choices across periodic HTML refreshes, keyed by content identity. */
 const states = new WeakMap<HTMLElement, Map<string, boolean>>();
 
@@ -7,7 +8,7 @@ export function replaceHtmlPreservingDetails(root: HTMLElement, html: string): v
   for (const detail of root.querySelectorAll<HTMLDetailsElement>('details[data-detail-key]')) {
     saved.set(detail.getAttribute('data-detail-key')!, detail.open);
   }
-  root.innerHTML = html;
+  renderSafeHtml(root, html);
   for (const detail of root.querySelectorAll<HTMLDetailsElement>('details[data-detail-key]')) {
     const open = saved.get(detail.getAttribute('data-detail-key')!);
     if (open !== undefined) detail.open = open;

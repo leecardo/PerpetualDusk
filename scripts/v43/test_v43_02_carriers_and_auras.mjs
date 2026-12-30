@@ -47,7 +47,6 @@ function installDomCanvasExtensions() {
   proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: 960, bottom: 300, width: 960, height: 300, x: 0, y: 0 });
   proto.removeAttribute = function (n) { delete this.attributes[n]; };
   proto.hasAttribute = function (n) { return n in this.attributes; };
-  proto.replaceChildren = function (...ch) { this.textContent = ''; for (const c of ch) this.appendChild(c); };
   proto.focus = () => {}; proto.blur = () => {}; proto.select = () => {}; proto.scrollIntoView = () => {};
   proto.click = function () { return this.triggerAsync('click'); };
 }
@@ -108,6 +107,7 @@ async function compileFullAppUiBundleV43() {
       `--outfile=${outFile}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.png=empty', '--loader:.css=empty',
       '--define:__APP_RELEASE_VERSION__="4.3.0.2"',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );

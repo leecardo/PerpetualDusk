@@ -117,8 +117,8 @@ export function renderCapOverflowBadgesHtmlV43(warnings: readonly CapOverflowWar
 }
 
 export function renderActiveSessionCapBadgesCardHtmlV43(v41Override?: V41LiveSession | null): string {
-  const g = globalThis as Record<string, any>;
-  const v41 = v41Override ?? ((g.PerpetualDuskV41?.session as V41LiveSession | undefined) ?? null);
+  const g = globalThis as { PerpetualDuskV41?: { session?: V41LiveSession } };
+  const v41 = v41Override ?? g.PerpetualDuskV41?.session;
   if (!v41) return '';
   const sess = v41.getSession();
   const snap = v41.getCompiledLoadout();
@@ -334,7 +334,7 @@ export function renderEquippedComparisonHtmlV41(params: {
   const classLegalSlots = base.allowedHeroSlots.filter((s) => canClassEquipBaseInHeroSlotV43(base, s, sess.build));
   const candidateSlots = classLegalSlots.length > 0 ? classLegalSlots : [base.allowedHeroSlots[0]];
   const slotsToShow = compact ? [candidateSlots[0]] : candidateSlots;
-  const evalSlot = createEquipmentEvaluatorV41(sess, FORMAL_CATALOG_V41)(item).bestSlot;
+  const evalSlot = slotsToShow.length > 1 ? getEquipmentEvaluatorForSessionV41(v41)(item).bestSlot : null;
   const primarySlot = evalSlot && slotsToShow.includes(evalSlot) ? evalSlot : slotsToShow[0];
 
   let firstBlockReason: string | null = null;

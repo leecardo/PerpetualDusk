@@ -1764,10 +1764,12 @@ ${v3PriProf.twoLineStory[1]}`
     document.querySelectorAll('.codex-tab-btn').forEach(b => {
       const t = b.getAttribute('data-codex-tab') || '';
       const on = !hasQuery && t === activeTab;
-      b.setAttribute('aria-current', on ? 'page' : 'false');
-      b.className = on
+      const current = on ? 'page' : 'false';
+      if (b.getAttribute('aria-current') !== current) b.setAttribute('aria-current', current);
+      const nextClass = on
         ? 'codex-tab-btn w-full text-left px-2.5 py-1.5 rounded bg-[#241c13] border border-[#d5a65c] border-l-2 text-[#e4c99b] font-bold'
         : 'codex-tab-btn w-full text-left px-2.5 py-1.5 rounded bg-transparent border border-transparent text-[#d2c6b4] hover:bg-[#1c1713] hover:text-[#e4c99b]';
+      if (b.className !== nextClass) b.className = nextClass;
     });
   },
 
@@ -1780,7 +1782,7 @@ ${v3PriProf.twoLineStory[1]}`
       this.codexTab = 'walkthrough';
     }
     this.syncCodexTabButtonsUI();
-    if (renderV41MainCodexChapter(this.codexTab, String(this.codexQuery || ''))) return;
+    if (renderV41MainCodexChapter(this.codexTab, String(this.codexQuery || ''), forceRedraw)) return;
     const hasRealHero = Boolean(
       typeof ChronicleRuntime !== 'undefined' &&
       (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)) &&

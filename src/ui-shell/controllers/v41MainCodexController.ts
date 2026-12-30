@@ -1,5 +1,6 @@
 import { CLASS_LABELS_ZH_V41 } from './v41ItemFormatterZh';
 import { replaceHtmlPreservingDetails } from './detailsState';
+import { renderSafeHtml } from './renderSafeHtml';
 import { secondaryGuide, skillGuide, skillRoles } from './skillGuide';
 import { channelText, pairEffect } from './masteryCopy';
 import { primaryNumbersHtml, secondaryNumbersHtml, keystoneNumbersHtml } from './masteryNumbers';
@@ -309,7 +310,9 @@ function renderCoreTheoryChapterHtml(tab: string): string {
     `<p><strong>${escHtmlV41(q.title)}</strong><br>${escHtmlV41(q.summaryText)}</p>`).join('')}</div>`;
 }
 
-export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolean {
+const renderedChapters = new WeakMap<HTMLElement, { key: string; first: Element }>();
+
+export function renderV41MainCodexChapter(tab: string, rawQuery: string, forceRedraw = false): boolean {
   const v41 = getActiveV41LiveSession();
   if (!v41 || typeof document === 'undefined') return false;
   const box = document.getElementById('codexContentContainer');
@@ -318,11 +321,25 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
   const bc = document.getElementById('codexActiveBreadcrumbLabel');
   const catalogPane = document.getElementById('codexCatalogSearchPane');
   const q = rawQuery.trim();
+  const breadcrumb = q ? `全局圣典检索 / 关键词「${q}」` : (CHAPTER_BREADCRUMBS_ZH[tab] ?? CHAPTER_BREADCRUMBS_ZH.walkthrough);
+  if (bc && bc.textContent !== breadcrumb) bc.textContent = breadcrumb;
+  const session = v41.getSession();
+  const returnedMi = q ? getWaypointUiStateV42().lastReturnedMiId : null;
+  const key = JSON.stringify(q ? ['search', q, returnedMi] : [tab,
+    tab === 'walkthrough' ? session.build.level :
+    tab === 'runewords' ? session.wallet.runes :
+    tab === 'class_sets' || tab === 'build_master_guide' ? session.grail.discoveredCatalogIds : null]);
+  const last = renderedChapters.get(box);
+  if (!forceRedraw && last?.key === key && last.first === box.firstElementChild) return true;
+  renderedChapters.delete(box);
+  const remember = () => {
+    if (box.firstElementChild) renderedChapters.set(box, { key, first: box.firstElementChild });
+  };
   if (q.length > 0) {
     box.classList.remove('hidden');
     if (catalogPane) catalogPane.classList.add('hidden');
-    if (bc) bc.textContent = `全局圣典检索 / 关键词「${q}」`;
     const combatGuides = buildCodexCombatAndMasterySearchEntriesV43(sunderCost);
+    const terms = resolveSearchAliasTermsV47(q).map(searchText).filter(Boolean);
     const guides = [
       ...combatGuides,
       ...commonQuestions,
@@ -341,12 +358,12 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
       })),
     ].filter(g => {
       const hay = searchText(`${g.title} ${g.summaryText}`);
-      return resolveSearchAliasTermsV47(q).map(searchText).filter(Boolean).some(kw => hay.includes(kw));
+      return terms.some(kw => hay.includes(kw));
     });
     const matches = [...guides, ...playerCatalog({ keyword: q })];
     const live = document.getElementById('codexSearchStatusLive');
     if (live) live.textContent = `匹配 ${matches.length} 条${matches.length > 48 ? '，显示前 48 条，请缩小搜索范围' : ''}`;
-    box.innerHTML =
+    renderSafeHtml(box,
       matches.length === 0
         ? `<div class="p-6 text-center text-xs text-[#9c8d78]">未找到包含「${escHtmlV41(q)}」的条目。试试更短的词，如「敏捷」「部署」「熊德」「法系转物理」「基石」。</div>`
         : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
@@ -355,7 +372,7 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
               .map((m) => {
                 const entryId = 'entryId' in m ? String(m.entryId) : '';
                 const isMi = 'section' in m && m.section === 'monster_infrequent';
-                const isReturned = entryId && getWaypointUiStateV42().lastReturnedMiId === entryId;
+                const isReturned = entryId && returnedMi === entryId;
                 return `<div ${entryId ? `data-codex-entry-id="${escHtmlV41(entryId)}"` : ''} class="p-2.5 rounded bg-[#15110d] border ${isReturned ? 'border-amber-400 ring-1 ring-amber-400/70' : 'border-[#3a2f22]'} space-y-1">
                   <div class="font-bold text-amber-200">${escHtmlV41(m.title)}</div>
                   <div class="text-[11px] text-[#cbb894]">${escHtmlV41(m.summaryText)}</div>
@@ -363,11 +380,11 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
                 </div>`;
               })
               .join('')}
-          </div>`;
+          </div>`);
+    remember();
     return true;
   }
 
-  if (bc) bc.textContent = CHAPTER_BREADCRUMBS_ZH[tab] ?? CHAPTER_BREADCRUMBS_ZH.walkthrough;
   const live = document.getElementById('codexSearchStatusLive');
   if (live) live.textContent = '';
 
@@ -376,13 +393,13 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string): boolea
   if (catalogPane) catalogPane.classList.toggle('hidden', !showCatalogSearch);
   if (showCatalogSearch) return true;
 
-  const lvl = v41.getSession().build.level;
-  if (tab === 'walkthrough') box.innerHTML = renderWalkthroughHtml(lvl);
+  if (tab === 'walkthrough') renderSafeHtml(box, renderWalkthroughHtml(session.build.level));
   else if (tab === 'build_master_guide') replaceHtmlPreservingDetails(box, renderBuildMasterGuideHtml(v41));
-  else if (tab === 'runewords') box.innerHTML = renderRunewordsChapterHtml(v41);
-  else if (tab === 'class_sets') box.innerHTML = renderClassSetsChapterHtml(v41);
-  else if (tab === 'mechanics') box.innerHTML = renderMechanicsAndWorkshopHtml();
+  else if (tab === 'runewords') renderSafeHtml(box, renderRunewordsChapterHtml(v41));
+  else if (tab === 'class_sets') renderSafeHtml(box, renderClassSetsChapterHtml(v41));
+  else if (tab === 'mechanics') renderSafeHtml(box, renderMechanicsAndWorkshopHtml());
   else replaceHtmlPreservingDetails(box, renderCoreTheoryChapterHtml(tab));
+  remember();
 
   return true;
 }

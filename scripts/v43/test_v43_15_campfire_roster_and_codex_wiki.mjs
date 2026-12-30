@@ -44,7 +44,6 @@ function installDomCanvasExtensions() {
   proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: 960, bottom: 300, width: 960, height: 300, x: 0, y: 0 });
   proto.removeAttribute = function (n) { delete this.attributes[n]; };
   proto.hasAttribute = function (n) { return n in this.attributes; };
-  proto.replaceChildren = function (...ch) { this.textContent = ''; for (const c of ch) this.appendChild(c); };
   proto.focus = () => {}; proto.blur = () => {}; proto.select = () => {}; proto.scrollIntoView = () => {};
   proto.click = function () { return this.triggerAsync('click'); };
 }
@@ -72,6 +71,7 @@ function buildAppBundle() {
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );
@@ -112,10 +112,8 @@ function mountGlobals() {
   return ctx.document;
 }
 
-async function verifyColdReloadUniqueSlotAllocation(doc, mod) {
+async function verifyColdReloadUniqueSlotAllocation(mod) {
   const cr = globalThis.ChronicleRuntime;
-  const sbc = mod.UiShell.SanctuaryBuildAndCodex;
-  const { hasDuplicateHostSlotsV43 } = mod.CoreSim;
 
   await mod.V41Sanctuary.wipeDomainOrAllSavesV41('all');
 
@@ -305,7 +303,7 @@ try {
   const doc = mountGlobals();
   const mod = await import(pathToFileURL(outMjs).href);
   await mod.UiShell.bootPerpetualDuskBrowserApp();
-  await verifyColdReloadUniqueSlotAllocation(doc, mod);
+  await verifyColdReloadUniqueSlotAllocation(mod);
   await verifyCorrupted7HeroSelfHealAndSingleDelete(doc, mod);
   verifyCodexWikiOverhaulAndSearch(doc, mod);
   console.log('[V4.3.0.15 Gate GREEN] Campfire Roster Unique slotId + 7-Hero Duplicate Self-Heal + Single-Row Preview/Delete + Codex Wiki Full Overhaul ALL PASSED.');

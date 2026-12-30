@@ -31,8 +31,19 @@ try {
         btnDockFeedMerc, friendlyPanelHeaderTitle, expeditionBagCount, lockboxCountHud, dirtyBagCountHud]) {
         watch.observe(el, { childList: true, attributes: true });
       }
+      for (const bar of [battleGambitQuickBar, tacticalActiveSkillStrip]) {
+        watch.observe(bar, { subtree: true, attributes: true, childList: true });
+      }
       for (let i = 0; i < 20; i++) renderAll();
       const writes = watch.takeRecords().length;
+      const skill = tacticalActiveSkillStrip.querySelector('[data-manual-skill]');
+      const pulse = Game.combat.instantSkillPulseV48;
+      Game.combat.instantSkillPulseV48 = { skKey: skill.dataset.manualSkill, untilFrame: Number.MAX_SAFE_INTEGER };
+      renderBattleDynamic();
+      const active = skill.dataset.instantPulse === '1';
+      Game.combat.instantSkillPulseV48 = pulse;
+      renderBattleDynamic();
+      if (!active || skill.hasAttribute('data-instant-pulse') || !skill.isConnected) throw Error('skill pulse transition failed');
       hero.hp = 0;
       merc.hp = 0;
       renderBattleDynamic();
@@ -48,6 +59,15 @@ try {
     }
   })()`);
   assert.deepEqual(hud, { writes: 0, dead: true, revived: true });
+  const navWrites = await tab.evalJs(`(() => {
+    const watch = new MutationObserver(() => {});
+    watch.observe(document.getElementById('view-workshop'), { subtree: true, attributes: true, attributeFilter: ['data-ws-active', 'data-ws-cat-active', 'data-ws-vis-idx', 'data-ws-vis-count', 'aria-current'] });
+    for (let i = 0; i < 10; i++) renderAll({ passiveBackgroundTick: true });
+    const count = watch.takeRecords().length;
+    watch.disconnect();
+    return count;
+  })()`);
+  assert.equal(navWrites, 0, 'passive battle tick wrote hidden workshop navigation');
   await tab.evalJs(`(() => {
     const cr = ChronicleRuntime;
     if (!cr.setBattleTrackMode('waypoint')) {

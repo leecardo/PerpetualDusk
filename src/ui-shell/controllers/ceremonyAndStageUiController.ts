@@ -237,13 +237,14 @@ export const ProgressiveUiRuntime: any = {
     if (btn) btn.textContent = this.expertShowAll ? '界面：全部显示' : '界面：按进度显示';
   },
 
-  sync() {
+  sync(skipWorkshopNavigation = false) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl) return;
     const hasHero = ChronicleRuntime.hasActiveCharacter();
     const wpInfo = ensureSlotWaypointFields(sl);
     const isEndgame = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer' || sl.startMode === 'pure_zero_legacy_lv1') || (sl.level || 1) >= 70 || (sl.clearedDifficulties && sl.clearedDifficulties.length > 0);
+    const needsAltarUnlock = hasHero && !isEndgame && (sl.level || 1) < 6;
     const v41Sess = (globalThis as any).PerpetualDuskV41?.session?.getSession?.() ?? null;
     const v41Wallet = v41Sess?.wallet ?? null;
     const hasV41Runes = v41Wallet ? Object.values<number>(v41Wallet.runes || {}).some(v => v > 0) : false;
@@ -251,20 +252,19 @@ export const ProgressiveUiRuntime: any = {
       v41Wallet &&
       ((v41Wallet.arcaneDust || 0) > 0 || (v41Wallet.forgeShards || 0) > 0 || (v41Wallet.worldstoneEmbers || 0) > 0 || (Array.isArray(v41Wallet.jewels) && v41Wallet.jewels.length > 0) || Object.values<number>(v41Wallet.gems || {}).some(v => v > 0))
     );
-    const hasV41RareGear = Boolean(
-      v41Sess && [...(v41Sess.inventory || []), ...(v41Sess.stash || [])].some((it: any) => it && ['rare', 'unique', 'set', 'crafted', 'monster_infrequent'].includes(it.rarity))
-    );
+    const isCraftGear = (it: { rarity: string }) => it && ['rare', 'unique', 'set', 'crafted', 'monster_infrequent'].includes(it.rarity);
+    const hasV41RareGear = needsAltarUnlock && (v41Sess?.inventory?.some(isCraftGear) || v41Sess?.stash?.some(isCraftGear));
     const v41GrailCnt = Number(v41Sess?.grail?.discoveredCatalogIds?.length || 0);
 
     const hasRunes = hasV41Runes || Object.values<number>((Game.drawer && Game.drawer.runes) || {}).some(v => v > 0);
     const mats = (Game.drawer && Game.drawer.materials) || {};
     const hasCraftMat = hasV41CraftMat || (mats.arcane_dust || 0) > 0 || (mats.blacksmith_shard || 0) > 0 || (mats.worldstone_shard || 0) > 0 || (mats.eternal_ember || 0) > 0;
-    const allItems = typeof getAllOwnedItems === 'function' ? getAllOwnedItems() : [];
     const hasJewels = Object.values<number>((Game.drawer && Game.drawer.jewels) || {}).some(v => v > 0) || (Array.isArray(Game.drawer?.customJewels) && Game.drawer.customJewels.length > 0);
-    const hasCraftGear = hasV41RareGear || hasJewels || (mats.gold || 0) >= 5000 || allItems.some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality));
+    const hasCraftGear = needsAltarUnlock && (hasV41RareGear || hasJewels || (mats.gold || 0) >= 5000 ||
+      (typeof getAllOwnedItems === 'function' && getAllOwnedItems().some(x => x.item && ['rare', 'unique', 'set', 'crafted'].includes(x.item.quality))));
 
-    const unlockAltar = this.expertShowAll || !hasHero || isEndgame || (sl.level || 1) >= 6 || hasRunes || hasCraftMat || hasCraftGear || v41GrailCnt > 0 || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
-    if (unlockAltar && hasHero && !isEndgame && (sl.level || 1) < 6 && (hasRunes || hasCraftMat || hasCraftGear) && !this._notifiedAltarSlotIds.has(sl.slotId)) {
+    const unlockAltar = this.expertShowAll || !needsAltarUnlock || hasRunes || hasCraftMat || hasCraftGear || v41GrailCnt > 0 || (Game.grail && (Game.grail.uniques.size > 0 || Game.grail.runes.size > 0));
+    if (unlockAltar && needsAltarUnlock && (hasRunes || hasCraftMat || hasCraftGear) && !this._notifiedAltarSlotIds.has(sl.slotId)) {
       this._notifiedAltarSlotIds.add(sl.slotId);
       showToast('⚒ 已解锁顶栏【祭坛】：可随时进行符文之语镶嵌、打孔与底材打造！', 'gold');
     }
@@ -300,7 +300,7 @@ export const ProgressiveUiRuntime: any = {
     if (sunderWrap) sunderWrap.classList.toggle('hidden', !showSunder);
 
     // v102 §2.1：复用统一里程碑判定同步四分类与十子页可见性（mid / late 独立计算，隐藏空分类，保留当前页可见例外，不抢焦点）
-    WorkshopWorkspace.syncNavigationUI(this.expertShowAll);
+    if (!skipWorkshopNavigation) WorkshopWorkspace.syncNavigationUI(this.expertShowAll);
   }
 };
 

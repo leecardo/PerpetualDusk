@@ -19,6 +19,7 @@ import {
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { renderAll, showToast } from './hudAndViewsController';
 import { escHtmlV41, rarityTextClassV41 } from './v41ItemFormatterZh';
+import { renderSafeHtml, renderSafeHtmlIfChanged } from './renderSafeHtml';
 
 export interface V41HuntFilterState {
   actorFit: 'all' | 'hero' | 'merc';
@@ -169,17 +170,17 @@ export function renderV41ActiveConditionsBar(params: {
 
   if (tags.length === 0) {
     bar.classList.add('hidden');
-    bar.innerHTML = '';
+    bar.replaceChildren();
     return;
   }
   bar.classList.remove('hidden');
-  bar.innerHTML = `
+  renderSafeHtmlIfChanged(bar, `
     <div class="flex flex-wrap items-center gap-1.5 text-[#e6d5b8]">
       <span class="text-amber-300 font-semibold">命中 ${params.matchedCount} / ${params.totalCount} 件</span>
       ${tags.map((t) => `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-700/50 text-amber-100">${escHtmlV41(t)}</span>`).join('')}
     </div>
     <button id="btnV41ResetAllInvFilters" type="button" class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200">清除全部条件</button>
-  `;
+  `);
 }
 
 export function renderV41MultiSelectBar(params: {
@@ -204,7 +205,7 @@ export function renderV41MultiSelectBar(params: {
   if (!bar) return;
   if (!params.active) {
     bar.classList.add('hidden');
-    bar.innerHTML = '';
+    bar.replaceChildren();
     return;
   }
   const selCnt = params.selectedUids.size;
@@ -217,7 +218,7 @@ export function renderV41MultiSelectBar(params: {
     ? `<span class="px-1.5 py-0.5 rounded bg-amber-950/85 border border-amber-500/75 text-amber-200 font-semibold">⚠ 其中 ${hiddenCnt} 件不在当前筛选结果中</span>`
     : '';
   bar.classList.remove('hidden');
-  bar.innerHTML = `
+  renderSafeHtmlIfChanged(bar, `
     <div class="w-full flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="font-bold text-amber-200">已选择 ${selCnt} 件 · 已锁 ${lockedCnt} 件 · 未锁 ${unlockedCnt} 件</span>
@@ -241,7 +242,7 @@ export function renderV41MultiSelectBar(params: {
         <button id="btnV41MultiSalvagePreview" type="button" ${disAttr} class="px-2.5 py-1 ruin-btn text-[11px] text-rose-200 border-rose-700/60 disabled:opacity-35 pd-touch-chip">♻ 批量拆解预览</button>
       </div>
     </div>
-  `;
+  `);
 }
 
 export function openV41HuntModal(
@@ -264,7 +265,7 @@ export function openV41HuntModal(
       return `<button type="button" data-v41-hunt-group="${group}" data-v41-hunt-val="${val}" class="px-2.5 py-1 rounded text-xs ${on ? 'ruin-btn-ember font-bold' : 'ruin-btn'}">${label}</button>`;
     };
 
-    body.innerHTML = `
+    renderSafeHtml(body, `
       <div class="space-y-1.5">
         <div class="text-[11px] font-semibold text-amber-200">1. 适用配装对象</div>
         <div class="flex flex-wrap gap-1.5">
@@ -303,7 +304,7 @@ export function openV41HuntModal(
           ${mkPill('statFocus', 'skills', '技能等级与传世特效')}
         </div>
       </div>
-    `;
+    `);
   };
 
   paint();
@@ -339,7 +340,7 @@ export function openV41ViewModeModal(
   const body = document.getElementById('invContextModalBody');
   if (!modal || !body) return;
   if (title) title.textContent = '切换装备列表视图模式';
-  body.innerHTML = `
+  renderSafeHtml(body, `
     <button type="button" data-v41-pick-view="gallery" class="w-full p-2.5 rounded-lg text-left border ${currentMode === 'gallery' ? 'border-amber-500 bg-amber-950/35 text-amber-100' : 'border-stone-800 bg-[#14100c] text-stone-300'}">
       <div class="font-bold">❖ 双列博物架紧凑网格 ${currentMode === 'gallery' ? '(当前)' : ''}</div>
       <div class="text-[11px] opacity-80">同屏浏览更多战利品，显示品质、等级、孔位与快捷穿戴/祭坛操作</div>
@@ -348,7 +349,7 @@ export function openV41ViewModeModal(
       <div class="font-bold">📜 单列完整词缀详单视图 ${currentMode === 'detail' ? '(当前)' : ''}</div>
       <div class="text-[11px] opacity-80">在卡片上直接展开装备完整中文词缀数值与套装/符语详情，方便逐条对比</div>
     </button>
-  `;
+  `);
   modal.classList.remove('hidden');
   _contextBodyAction = (ev) => {
     const btn = (ev.target as HTMLElement | null)?.closest('[data-v41-pick-view]') as HTMLElement | null;
@@ -401,14 +402,14 @@ export function openV41BatchSalvagePreviewModal(params: {
             .join('')}
         </div>`;
 
-  bodyEl.innerHTML = `
+  renderSafeHtml(bodyEl, `
     <div class="p-2.5 rounded bg-amber-950/35 border border-amber-600/50 space-y-1 text-xs">
       <div>待拆解件数：<strong class="text-amber-200">${safeCandidates.length} 件</strong>${skippedLockedOrSocketed > 0 ? `（已自动跳过保护 ${skippedLockedOrSocketed} 件上锁/已镶嵌装备）` : ''}</div>
       ${(params.keeperUidsToLock?.length ?? 0) > 0 ? `<div class="text-emerald-300">去重保护：将自动为 ${params.keeperUidsToLock!.length} 件最高品质首选藏品加上 🔒 锁定保护</div>` : ''}
       <div>预计回收通货：<strong class="text-amber-300">+${sumGold} 金币</strong> · <strong class="text-sky-300">+${sumDust} 奥术粉尘</strong></div>
     </div>
     ${listHtml}
-  `;
+  `);
 
   confirmBtn.disabled = safeCandidates.length === 0 && (params.keeperUidsToLock?.length ?? 0) === 0;
   modal.classList.remove('hidden');
@@ -474,11 +475,11 @@ export function openV41ClearStashConfirmModal(v41: V41LiveSession, onCommitted: 
       g += y.goldReturned;
       d += y.dustReturned;
     }
-    sumBox.innerHTML = `
+    renderSafeHtml(sumBox, `
       <div>当前共享仓库总藏品：<strong>${stash.length} 件</strong></div>
       <div>本次将清理过渡装：<strong class="text-amber-300">${eligible.length} 件</strong>（保留保护 ${stash.length - eligible.length} 件）</div>
       <div>折算通货收益：<strong class="text-amber-200">+${g} 金币</strong> · <strong class="text-sky-200">+${d} 奥术粉尘</strong></div>
-    `;
+    `);
     return eligible;
   };
 
@@ -560,7 +561,7 @@ export function openV41BatchMenuModal(params: {
         it.rarity === 'crafted'),
   );
 
-  body.innerHTML = `
+  renderSafeHtml(body, `
     <button type="button" data-v41-batch-op="salvage_transition" class="w-full p-2.5 rounded-lg text-left border border-stone-800 hover:border-amber-600/70 bg-[#14100c] space-y-0.5">
       <div class="font-bold text-amber-200">♻ 批量拆解当前列表过渡装 (${transitionItems.length} 件)</div>
       <div class="text-[11px] text-stone-400">打开只读预览核对无孔白板/蓝装/黄装回收明细，自动保护 ≥2 孔符语底材与全部珍品</div>
@@ -581,7 +582,7 @@ export function openV41BatchMenuModal(params: {
           </button>`
         : ''
     }
-  `;
+  `);
   modal.classList.remove('hidden');
 
   _contextBodyAction = (ev) => {

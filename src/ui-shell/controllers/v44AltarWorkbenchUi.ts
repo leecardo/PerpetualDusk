@@ -19,6 +19,7 @@ import {
   type StaticAltarQuoteV44,
   type V41LiveSession,
 } from '../../core-sim';
+import { renderSafeHtmlIfChanged } from './renderSafeHtml';
 import { getV41RuneIconUri, renderV41InlineMiniIconHtml } from './v41IconRenderer';
 import { translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
@@ -302,6 +303,6 @@ export function tryApplyAltarQuoteWithTokenGuardV44(
     return false;
   }
   boxEl.setAttribute('data-preview-token', quote.previewToken);
-  boxEl.innerHTML = htmlContent;
+  renderSafeHtmlIfChanged(boxEl, htmlContent);
   return true;
 }

@@ -171,6 +171,7 @@ export * as CodexCtrl from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/contro
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022', `--outfile=${outMjs}`,
       '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubMjs}`,
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ],
     { stdio: 'pipe' },
   );

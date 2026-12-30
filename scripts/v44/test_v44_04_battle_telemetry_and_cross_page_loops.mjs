@@ -222,7 +222,6 @@ function installDomPatches() {
   proto.getBoundingClientRect = function () { return { left: 0, top: 0, right: 960, bottom: 300, width: 960, height: 300, x: 0, y: 0 }; };
   proto.removeAttribute = function (n) { delete this.attributes[n]; };
   proto.hasAttribute = function (n) { return n in this.attributes; };
-  proto.replaceChildren = function (...ch) { this.textContent = ''; for (const c of ch) this.appendChild(c); };
   proto.focus = function () {};
   proto.blur = function () {};
   proto.select = function () {};
@@ -268,6 +267,7 @@ function buildFullAppBundle() {
       entryTs, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
       `--outfile=${outMjs}`, '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.css=empty',
       `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      `--alias:dompurify=${path.join(ROOT, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ],
     { cwd: ROOT, stdio: 'pipe' },
   );

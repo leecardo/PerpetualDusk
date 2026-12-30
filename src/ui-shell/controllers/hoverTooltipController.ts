@@ -1,3 +1,4 @@
+import { renderSafeHtmlIfChanged } from './renderSafeHtml';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
 /**
  * Global Diablo II Floating Detail Hover Tooltip (`src/ui-shell/controllers/hoverTooltipController.ts`)
@@ -726,7 +727,7 @@ export const HoradricHoverTooltip = {
     const modal = document.getElementById('mobileTouchTooltipModal');
     const body = document.getElementById('mobileTouchTooltipBody');
     if (!modal || !body) return;
-    body.innerHTML = html;
+    renderSafeHtmlIfChanged(body, html);
     modal.classList.remove('hidden');
   },
 
@@ -881,7 +882,7 @@ export const HoradricHoverTooltip = {
         return;
       }
       this._activeKey = desc.key;
-      el.innerHTML = html;
+      renderSafeHtmlIfChanged(el, html);
       el.classList.remove('hidden');
       const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
       this._cachedTipW = (rect && rect.width) || 330;
@@ -919,6 +920,10 @@ export const HoradricHoverTooltip = {
       const ev = this._lastHoverEvent;
       this._lastHoverEvent = null;
       if (!ev || this.isScrollOrDragLocked()) return;
+      if (!(ev.target as Node | null)?.isConnected) {
+        this.hide();
+        return;
+      }
       this.showForEvent(ev);
     }, delayMs);
   },
@@ -1000,21 +1005,15 @@ export const HoradricHoverTooltip = {
     }, { passive: true });
 
     document.addEventListener('mousemove', (e: MouseEvent) => {
-      if (this.isTouchEnvironment() || this.isScrollOrDragLocked()) return;
-      if (this._pendingHoverKey) {
-        this._lastHoverEvent = e;
-      }
-      if (!this._activeKey) return;
-      const desc = this.resolveTargetDescriptor(e.target as HTMLElement | null);
-      if (!desc) {
-        this.hide();
-        return;
-      }
-      if (desc.key !== this._activeKey) {
-        this.scheduleHoverForEvent(e);
-        return;
-      }
-      this.positionAt(e.clientX, e.clientY);
+      // mouseover handles target changes; mousemove only updates pointer coordinates.
+      if (!this._pendingHoverKey && !this._activeKey) return;
+      if (this.isScrollOrDragLocked() || this.isTouchEnvironment()) return;
+      if (this._pendingHoverKey) this._lastHoverEvent = e;
+      else this.positionAt(e.clientX, e.clientY);
+    }, { passive: true });
+
+    document.addEventListener('mouseout', (e: MouseEvent) => {
+      if (!e.relatedTarget && (this._pendingHoverKey || this._activeKey)) this.hide();
     }, { passive: true });
 
     document.addEventListener('mousedown', () => {

@@ -21,6 +21,7 @@ import {
   type WorkshopTabId,
   type WorkshopVisibilitySnapshot,
 } from '../../core-sim';
+import { renderSafeHtmlIfChanged } from './renderSafeHtml';
 import type { AltarCraftKind } from './inventoryWorkspaceController';
 
 export interface WorkshopUiDeps {
@@ -201,7 +202,7 @@ export const WorkshopWorkspace = {
     if (!listEl) return;
     const prevScroll = listEl.scrollTop || 0;
 
-    listEl.innerHTML = model.groups
+    renderSafeHtmlIfChanged(listEl, model.groups
       .map(
         grp => `
         <div class="space-y-2">
@@ -245,7 +246,7 @@ export const WorkshopWorkspace = {
         </div>
       `,
       )
-      .join('');
+      .join(''));
 
     if (prevScroll > 0) {
       listEl.scrollTop = prevScroll;

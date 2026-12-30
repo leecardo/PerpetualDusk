@@ -188,7 +188,6 @@ function installDomPatchesForShard10() {
   proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: 960, bottom: 300, width: 960, height: 300, x: 0, y: 0 });
   proto.removeAttribute = function (n) { delete this.attributes[n]; };
   proto.hasAttribute = function (n) { return n in this.attributes; };
-  proto.replaceChildren = function (...ch) { this.textContent = ''; for (const c of ch) this.appendChild(c); };
   proto.focus = () => {}; proto.blur = () => {}; proto.select = () => {}; proto.scrollIntoView = () => {};
   proto.contains = function (o) { for (let c = o; c; c = c.parentNode) if (c === this) return true; return false; };
   proto.removeChild = function (ch) { this.children = this.children.filter((c) => c !== ch); if (ch) ch.parentNode = null; return ch; };
@@ -212,6 +211,7 @@ async function verifyUiOverflowBadgesAndSmartAutoEquip(api) {
       entry, '--bundle', '--format=esm', '--platform=browser', '--target=es2022', `--outfile=${outMjs}`,
       '--loader:.woff2=empty', '--loader:.webp=empty', '--loader:.png=empty', '--loader:.css=empty',
       '--define:__APP_RELEASE_VERSION__="4.3.0.10"', `--alias:virtual:perpetual-dusk-inline-sprites=${stubSprites}`,
+      `--alias:dompurify=${path.join(ROOT_V43, 'scripts/v41/mini_dom_purify_stub.mjs')}`,
     ], { cwd: ROOT_V43, stdio: 'pipe' });
 
     const ctx = createIsolatedViewportContext('', 1280, 800);
