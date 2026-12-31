@@ -11,7 +11,7 @@
     "build:esbuild": "node scripts/build_targets.mjs --target=web",
     "build:esbuild:singlefile": "node scripts/build_targets.mjs --target=singlefile",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict-storage.json && node scripts/v4/check_strict_core.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict-storage.json && tsc --noEmit -p tsconfig.strict-core.json",
     "check:v4-hygiene": "node scripts/check_v4_code_hygiene.mjs",
     "test:v4-p0": "node scripts/v4/test_p0_contracts_and_hygiene.mjs",
     "test:v4-p1a": "node scripts/v4/test_p1a_foundation_progression_storage.mjs",

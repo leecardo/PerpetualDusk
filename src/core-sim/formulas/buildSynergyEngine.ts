@@ -31,7 +31,16 @@ import {
 import { computeHostSlotPrimaryHardSumV4, getMasteryDualBranchSpecsV4, resolveMasteryCodeForHostSlotV4 } from '../v4/hostSession/v4BranchIdentityV4';
 import { getClassExpertiseViewV4, inspectHostAllocationV4, prepareHostAllocationV4, emptyHostAllocationV4 } from '../v4/hostSession/v41BuildSyncHelperV4';
 
-export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal, heroStats = null, heroLvl = 85) {
+type BuildSlot = {
+  primaryMastery: string;
+  secondaryMastery: string;
+  realm?: string;
+  level?: number;
+  charBuild?: { secSkills?: number[] };
+  charBuildV2?: { priRanks?: Record<string, number> };
+};
+
+export function calcSecondaryCrossSkillProfile(secKey: string, secDoc: string, s3Rank: number, secTotal: number, heroStats: Record<string, number> | null = null, heroLvl = 85) {
   const s3 = Math.max(0, Math.min(12, Math.floor(s3Rank || 0)));
   const tot = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
   const doc = secDoc === 'B' ? 'B' : 'A';
@@ -153,14 +162,14 @@ export function calcSecondaryCrossSkillProfile(secKey, secDoc, s3Rank, secTotal,
   return { active, s3, effRank, awakenBonus, manifestBonus, periodTicks, cooldownSec, ksBonusFromS3, baseCross, spec };
 }
 
-export function formatSecondaryPassiveLiveLine(secKey, secDoc, idx, rk) {
+export function formatSecondaryPassiveLiveLine(secKey: string, secDoc: string, idx: number, rk: number) {
   const secSpecV2 = getSecondaryDoctrineV2(secKey || 'horadric_arcanist', secDoc || 'A');
   const node = secSpecV2.passiveNodes[Math.max(0, Math.min(2, idx || 0))];
   return formatSecondaryNodeLiveTextV2(node, rk);
 }
 
 
-export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', secDoc = 'A', liveSlot = null) {
+export function buildDualMasteryAllocationPlan(priInput: string, secInput: string, doc = 'A', secDoc = 'A', liveSlot: BuildSlot | null = null) {
   const pri = MASTERY_DEFS[priInput] ? priInput : 'storm_sorcery';
   const sec = (MASTERY_DEFS[secInput] && secInput !== pri)
     ? secInput
@@ -180,7 +189,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
   const aoeSk = ov ? ov.aoe : baseKit.skills.chain_light;
   const sinSk = ov ? ov.single : baseKit.skills.light_bolt;
   const secDocSpec = getSecondaryDoctrineSpec(sec, dS);
-  const secSkills = secDocSpec.skills;
+  const secSkills: { name: string; isActiveCross?: boolean }[] = secDocSpec.skills;
 
   const isMatchingLive = Boolean(liveSlot && liveSlot.primaryMastery === pri && liveSlot.secondaryMastery === sec);
   const liveSt = isMatchingLive ? getHeroAggregatedStats() : null;
@@ -478,7 +487,7 @@ export function buildDualMasteryAllocationPlan(priInput, secInput, doc = 'A', se
   };
 }
 
-export function buildDynamicDualMasteryGuide(pri, sec, doc = 'A', secDoc = 'A') {
+export function buildDynamicDualMasteryGuide(pri: string, sec: string, doc = 'A', secDoc = 'A') {
   const docInfo = (MASTERY_DOCTRINES[pri] && MASTERY_DOCTRINES[pri][doc]) || MASTERY_DOCTRINES.storm_sorcery.A;
   const secDocSpec = getSecondaryDoctrineSpec(sec, secDoc);
   const secSkills = secDocSpec.skills;
@@ -486,7 +495,7 @@ export function buildDynamicDualMasteryGuide(pri, sec, doc = 'A', secDoc = 'A') 
   const ks = KEYSTONE_MAP[`${pri}+${sec}`] || { name: '双专精基石', desc: '' };
 
   // 按 主专精×流派路线(A/B) 生成主核心武器/胸甲/专武底盘
-  const coreBisByPriDoc = {
+  const coreBisByPriDoc: Record<string, string> = {
     'storm_sorcery:A': '主手【死亡深度(镶5/5刻面)】· 头盔【格里风之眼】· 胸甲【谜团】· 副手【精神统盾】',
     'storm_sorcery:B': '主手【脾气棒/橡树之心】· 头盔【时间撕裂者·奥术棱镜冠(原创)】· 胸甲【塔·拉夏漆甲/谜团】· 副手【星界超频(原创符语)】',
     'necrotic_artifice:A': '主手【寂静骨钟图腾杖】· 副手【拉斯玛的发条魔像魂炉(原创·自带狂热)】· 胸甲【构装神机(原创符语)/谜团】· 铁魔【吞噬眼光】',
@@ -506,7 +515,7 @@ export function buildDynamicDualMasteryGuide(pri, sec, doc = 'A', secDoc = 'A') 
   };
 
   // 按 副专精 (30%) 动态拼装跨界联动散件、随从契约与指环搭配！
-  const secGearAddon = {
+  const secGearAddon: Record<string, string> = {
     storm_sorcery: '戒指【伊纳瑞斯的跨界共鸣圣戒(原创)+乔丹】· 随从【A2米山持无形无限撕裂元素抗】',
     necrotic_artifice: '戒指【伊纳瑞斯的跨界共鸣圣戒+婚戒】· 护符【召唤统御大板】· 随从【A5蛮卫破甲战嚎协同蚀骨魂爆】',
     horadric_arcanist: '项链【Lv.93手工2/20施法橙链】· 戒指【伊纳瑞斯的跨界共鸣圣戒+灰烬双生(拉满超频与跨界急速)】· 随从【A3铁狼军团附魔】',
@@ -575,7 +584,7 @@ export const BuildSynergyCore: any = {
   SEC_TIER1_REQ: 6,
   SEC_TIER2_REQ: 18,
 
-  ensureBuild(sl) {
+  ensureBuild(sl: BuildSlot | null) {
     if (!sl) return emptyHostAllocationV4({});
     const b = prepareHostAllocationV4(sl);
     b.allocationVersion = 1;
@@ -585,7 +594,7 @@ export const BuildSynergyCore: any = {
     return b;
   },
 
-  getPointPools(sl) {
+  getPointPools(sl: BuildSlot | null) {
     this.ensureBuild(sl);
     const {budget,spentPrimary,spentSecondary,spentStat} = inspectHostAllocationV4(sl ?? {});
     const unspentPrimary = budget.maxPrimaryPoints - spentPrimary;
@@ -659,8 +668,8 @@ export const BuildSynergyCore: any = {
     primal_druid:      { A: ['🌪💚 物理狂风回血 + 20%橡木飓风环', 'border-emerald-400/60 text-emerald-200'], B: ['⚔🩸 双狂狼物理压碎扑杀 + 24%护主', 'border-amber-500/60 text-amber-200'] }
   },
 
-  getPrimarySkillDamageBadge(masteryKey, nodeIdx, curDoc = 'A') {
-    const table = {
+  getPrimarySkillDamageBadge(masteryKey: string, nodeIdx: number, curDoc = 'A') {
+    const table: Record<string, [string, string][]> = {
       storm_sorcery: [
         ['⚡ 闪电护盾+落雷削抗', 'text-sky-300 border-sky-700/60 bg-sky-950/70'],
         ['⚡ 闪电百分比削血 · 全场范围', 'text-sky-200 border-sky-500/60 bg-sky-950/80'],
@@ -796,7 +805,7 @@ export const BuildSynergyCore: any = {
     poison: '☣剧毒'
   },
 
-  getDualMasteryResonanceProfile(pri, sec, doc = 'A', secDoc = 'A', secTotal = 0) {
+  getDualMasteryResonanceProfile(pri: string, sec: string, doc = 'A', secDoc = 'A', secTotal = 0) {
     const pts = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
     const priDocV2 = getPrimaryDoctrineV2(pri || 'storm_sorcery', doc || 'A');
     const secDocV2 = getSecondaryDoctrineV2(sec || 'horadric_arcanist', secDoc || 'A');
@@ -822,7 +831,7 @@ export const BuildSynergyCore: any = {
     const secElems = [primarySecElem];
     const isSameType = domPriElem === primarySecElem;
     const sharedElems = isSameType ? [domPriElem] : [];
-    const elemToLabel = (arr) => arr.map(e => this.ELEMENT_NAMES_CN[e] || e).join('/');
+    const elemToLabel = (arr: string[]) => arr.map(e => this.ELEMENT_NAMES_CN[e] || e).join('/');
 
     // Core-Sim v2 Four-Bucket Firewall: single capped Sub-Mastery More slot (1.00x -> 1.30x) & 6-pt 25%->30% Native Conversion
     // Zero artificial FCR/IAS, DR, Keystone Synergy, or extra 34.4% hit subsidies!
@@ -906,13 +915,13 @@ export const BuildSynergyCore: any = {
     };
   },
 
-  getSynergyProfileForSlot(sl) {
+  getSynergyProfileForSlot(sl: BuildSlot | null) {
     const pri = sl?.primaryMastery || 'storm_sorcery';
     const sec = sl?.secondaryMastery || 'horadric_arcanist';
     const b = this.ensureBuild(sl);
     const doc = b.doctrine || 'A';
     const secDoc = b.secDoctrine || 'A';
-    const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
+    const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s: number, x: number) => s + (x || 0), 0)));
     const pTbl = this.PRI_DOCTRINE_SYNERGY[pri];
     const v2PriDoc = getPrimaryDoctrineV2(pri, doc);
     const pRow = (pTbl && pTbl[doc])
@@ -941,7 +950,7 @@ export const BuildSynergyCore: any = {
   },
 
   // 计算本分支核心机制技 (槽位1) 受本路线两项主攻基础投入点反哺的协同倍率 (+1.2%/级 + 槽位0 +0.8%/级，仅计基础硬点数！)
-  calcUtilityCoreSynergyMultiplier(sl) {
+  calcUtilityCoreSynergyMultiplier(sl: BuildSlot | null) {
     const b = this.ensureBuild(sl);
     const [r0, , r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
     let mainHardPts = 0;
@@ -960,11 +969,11 @@ export const BuildSynergyCore: any = {
   },
 
   // Core-Sim v2 Bucket 3 Slot 1: Pure Primary Hard-Point Tree Synergy (eliminates double-dipped secondary multipliers!)
-  calcPrimarySkillMultiplier(sl, skillKind, includeKeystoneDisplay = false) {
+  calcPrimarySkillMultiplier(sl: BuildSlot | null, skillKind: string, includeKeystoneDisplay = false) {
     const b = this.ensureBuild(sl);
     const prof = this.getSynergyProfileForSlot(sl);
     const [r0, r1, r2, r3, r4, r5] = b.priSkills || [0, 0, 0, 0, 0, 0];
-    const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s, x) => s + (x || 0), 0)));
+    const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s: number, x: number) => s + (x || 0), 0)));
     let activeAoeRk = 0;
     let activeSinRk = 0;
     if (prof.doc === 'A') {
@@ -1085,7 +1094,7 @@ export const BuildSynergyCore: any = {
     renderAll();
   },
 
-  switchSecDoctrine(secDocCode) {
+  switchSecDoctrine(secDocCode: string) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl || sl.isFallenHardcore) return;
@@ -1093,7 +1102,7 @@ export const BuildSynergyCore: any = {
     const secPlugV2 = getMasteryPluginV2(sl.secondaryMastery || 'horadric_arcanist');
     const next = (secDocCode && secPlugV2.secDoctrines[secDocCode]) ? secDocCode : 'A';
     if (b.secDoctrine === next) return;
-    const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
+    const secSpentNow = (b.secSkills || []).reduce((a: number, x: number) => a + (x || 0), 0);
     if (secSpentNow > 0) {
       const curV2 = getSecondaryDoctrineV2(sl.secondaryMastery, b.secDoctrine || 'A');
       SoundFx.socketClink();
@@ -1121,7 +1130,7 @@ export const BuildSynergyCore: any = {
     renderAll();
   },
 
-  switchDoctrine(docCode) {
+  switchDoctrine(docCode: string) {
     const hasCr = typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0));
     if (!hasCr) return;
     const sl = ChronicleRuntime.getActiveSlot();
@@ -1137,7 +1146,7 @@ export const BuildSynergyCore: any = {
       return;
     }
     const poolsNow = this.getPointPools(sl);
-    const secSpentNow = (b.secSkills || []).reduce((a, x) => a + (x || 0), 0);
+    const secSpentNow = (b.secSkills || []).reduce((a: number, x: number) => a + (x || 0), 0);
     const priSpentNow = Math.max(0, poolsNow.spentSkill - secSpentNow);
     if (priSpentNow > 0) {
       const curPriSpecV2 = getPrimaryDoctrineV2(sl.primaryMastery, b.doctrine || 'A');
@@ -1172,7 +1181,7 @@ export const BuildSynergyCore: any = {
     renderAll();
   },
 
-  allocateAttr(attrKey, amount = 1) {
+  allocateAttr(attrKey: string, amount = 1) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl || sl.isFallenHardcore) return;
@@ -1261,7 +1270,7 @@ export const BuildSynergyCore: any = {
     // 若主/副修当前尚未投点（0点未定契状态），允许从圣典第3页一键带入正在检视的 A/B 路线
     if (sl.allocationReview) return showToast('请先确认历史分配差异','warn');
     const priSpentBefore = computeHostSlotPrimaryHardSumV4(sl);
-    const secSpentBefore = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+    const secSpentBefore = (b.secSkills || []).reduce((s: number, v: number) => s + (v || 0), 0);
     let routeLockWarn = '';
     const canPriTargetDoc = opts.targetDoc === 'A' || opts.targetDoc === 'B' || (opts.targetDoc === 'C' && Boolean(getMasteryPluginV2(sl.primaryMastery)?.doctrines?.C));
     if (opts.targetDoc && canPriTargetDoc && b.doctrine !== opts.targetDoc) {
@@ -1306,7 +1315,7 @@ export const BuildSynergyCore: any = {
       const route = b.doctrine === 'C' ? sl.charBuildV2.priRanks : b.priSkills;
       const qi = b.doctrine === 'C' ? slots.aoe.id : q;
       const ui = b.doctrine === 'C' ? slots.single.id : q+1;
-      const bump = (arr, key, target) => {
+      const bump = <K extends string | number>(arr: Record<K, number>, key: K, target: number) => {
         const secondary = arr === b.secSkills;
         const room = secondary ? pools.unspentSecondary-addedSec : pools.unspentPrimary-addedPri;
         const delta = Math.min(room, Math.max(0,target-(arr[key] || 0)));
@@ -1374,7 +1383,7 @@ export const BuildSynergyCore: any = {
       }
     }
 
-    const secSumAfter = (b.secSkills || []).reduce((s, v) => s + (v || 0), 0);
+    const secSumAfter = (b.secSkills || []).reduce((s: number, v: number) => s + (v || 0), 0);
     const stAfter = getHeroAggregatedStats();
     if (Game.combat && Game.combat.hero) {
       Game.combat.hero.maxHp = stAfter.maxHp;
@@ -1420,7 +1429,7 @@ export const BuildSynergyCore: any = {
   },
 
 
-  allocateSkill(treeKind, idx, amount = 1) {
+  allocateSkill(treeKind: string, idx: number, amount = 1) {
     if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized) return;
     const sl = ChronicleRuntime.getActiveSlot();
     if (!sl || sl.isFallenHardcore) return;
@@ -1428,7 +1437,7 @@ export const BuildSynergyCore: any = {
     const pools = this.getPointPools(sl);
     const isSec = treeKind === 'sec';
     if (!['pri','sec'].includes(treeKind) || !Number.isInteger(idx) || !Number.isInteger(amount) || amount <= 0) return;
-    const arr = isSec ? b.secSkills : b.priSkills;
+    const arr: number[] = isSec ? b.secSkills : b.priSkills;
     if (idx < 0 || idx >= arr.length) return;
     const priSumBefore = pools.spentPrimary;
     const proposed = {...b, [isSec ? 'secSkills' : 'priSkills']:arr.map((n,i)=>i===idx ? n+amount : n)};

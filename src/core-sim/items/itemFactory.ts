@@ -10,6 +10,7 @@ import {
   rollProceduralRareJewel, rollVariableHoradricJewel, isItemBowQuiverOnly, isItemQuiverOffhand, isItemTwoHandedNoOffhand, checkWeaponOffhandPairCompat, checkMasteryRouteWeaponEquipAllowed, matchesRunewordBase, calcRuneEquipLevelByOrder
 } from '../data';
 import { Game } from '../state';
+import type { ItemEntity, ItemQuality } from '../types';
 import {
   SoundFx, StageBridge, showToast, pushLog, renderAll,
   refreshAutoEquipButtonsUI, getUiHooks
@@ -35,10 +36,10 @@ export function isT0DropItem(item: any, base?: any): boolean {
   return false;
 }
 
-export function createItemFromSet(setItemId, identified = true) {
+export function createItemFromSet(setItemId: string, identified = true) {
   const def = SET_ITEMS.find(x => x.id === setItemId);
   const base = BASES[def.baseId];
-  const mods = def.mods.map(([st, mn, mx]) => ({ stat: st, value: randInt(mn, mx), source: 'unique_set' }));
+  const mods = def.mods.map(([st, mn, mx]: [string, number, number]) => ({ stat: st, value: randInt(mn, mx), source: 'unique_set' }));
   const natSoc = typeof def.fixedSockets === 'number' ? Math.min(base.maxSoc || 0, def.fixedSockets) : 0;
   return finalizeItemDefenseAndDamage({
     uid: uid('set'),
@@ -64,7 +65,7 @@ export function createItemFromSet(setItemId, identified = true) {
 // 38 条 T3(开荒 alvl 1~24) -> T2(噩梦 alvl 25~58) -> T1(地狱崇高 alvl 60~85) 全部位全流派词缀池
 // 100% 覆盖剑/锤/弓弩/法球骨杖/头盔/头环/胸甲/盾牌/箭袋/魂匣/腰带/戒指/项链/米山三件套，彻底激活亮金刷宝、FP洗练与瓦尔终局腐化！
 
-export function rollBaseImplicitAutomods(base, ilvl = 50) {
+export function rollBaseImplicitAutomods(base: { id: string; subType: string; qlvl: number }, ilvl = 50) {
   if (!base) return [];
   const auto = [];
   if (base.id === 'zakarum_shield') {
@@ -97,7 +98,7 @@ export const RARE_NAME_PREFIX_POOL = [
   '风暴', '毁灭', '骸骨', '恶魔', '乌鸦', '痛苦', '灰烬', '冥河', '血月', '裂隙',
   '深渊', '荆棘', '苍穹', '暗影', '寒霜', '劫火', '亡魂', '铁血', '狂猎', '秘法'
 ];
-export const RARE_NAME_SUFFIX_BY_SLOT = {
+export const RARE_NAME_SUFFIX_BY_SLOT: Record<string, string[]> = {
   weapon: ['断罪', '撕裂者', '哀歌', '裁决', '噬魂', '之锋', '狂怒', '破城锤', '穿心刺', '挽歌'],
   shield: ['壁垒', '圣盾', '塔楼', '偏折镜', '铁幕', '棱镜', '守护', '脊骨', '庇护', '誓约'],
   helm: ['王冠', '面纱', '凝视', '角盔', '额饰', '颅骨', '视界', '天启', '残冠', '低语'],
@@ -108,7 +109,7 @@ export const RARE_NAME_SUFFIX_BY_SLOT = {
   jewelry: ['指环', '圣印', '之眼', '挂坠', '心核', '契约', '星环', '魂结']
 };
 
-export function buildThematicRareTitle(base) {
+export function buildThematicRareTitle(base: { slot: string; name: string }) {
   const p = RARE_NAME_PREFIX_POOL[randInt(0, RARE_NAME_PREFIX_POOL.length - 1)];
   const slotKey = (base.slot === 'amulet' || base.slot === 'ring') ? 'jewelry'
     : (RARE_NAME_SUFFIX_BY_SLOT[base.slot] ? base.slot : 'weapon');
@@ -118,12 +119,12 @@ export function buildThematicRareTitle(base) {
   return `${p}${s} · ${shortBase}`;
 }
 
-export function createItemFromUnique(uniqId, identified = true) {
+export function createItemFromUnique(uniqId: string, identified = true) {
   const u = UNIQUES.find(x => x.id === uniqId) || UNIQUES.find(x => x.id === 'uniq_' + uniqId) || UNIQUES[0];
   const base = BASES[u.baseId];
   let varCount = 0;
   let varRatioSum = 0;
-  const mods = u.mods.map(([stat, min, max]) => {
+  const mods = u.mods.map(([stat, min, max]: [string, number, number]) => {
     const val = randInt(min, max);
     if (max > min) {
       varCount += 1;
@@ -132,7 +133,7 @@ export function createItemFromUnique(uniqId, identified = true) {
     return { stat, value: val, source: 'unique_set' };
   });
   const isPerfect = varCount > 0 && (varRatioSum / varCount) >= 0.95;
-  const eth = Boolean(base.canEth && !u.mods.some(m => m[0] === 'indestructible') && Math.random() < 0.05);
+  const eth = Boolean(base.canEth && !u.mods.some((m: [string, number, number]) => m[0] === 'indestructible') && Math.random() < 0.05);
   const natSoc = typeof u.fixedSockets === 'number' ? u.fixedSockets : 0;
   return finalizeItemDefenseAndDamage({
     uid: uid('unq'),
@@ -157,7 +158,7 @@ export function createItemFromUnique(uniqId, identified = true) {
   });
 }
 
-export function createRareItem(baseId, ilvl = 87, identified = true, minAffixes = 4) {
+export function createRareItem(baseId: string, ilvl = 87, identified = true, minAffixes = 4) {
   const base = BASES[baseId];
   const alvl = calcAlvl(ilvl, base);
   const count = randInt(minAffixes, 6);
@@ -206,7 +207,7 @@ export function createRareItem(baseId, ilvl = 87, identified = true, minAffixes 
 }
 
 
-export function createSocketedBase(baseId, sockets, quality = 'normal', ethereal = false, ilvl = 87) {
+export function createSocketedBase(baseId: string, sockets: number, quality: ItemQuality = 'normal', ethereal = false, ilvl = 87) {
   const base = BASES[baseId];
   const mods = [...rollBaseImplicitAutomods(base, ilvl)];
   const shortBase = base.name.replace(/\s*\(.*?\)/g, '');
@@ -237,7 +238,7 @@ export function createSocketedBase(baseId, sockets, quality = 'normal', ethereal
   });
 }
 
-export function isItemIndestructible(item) {
+export function isItemIndestructible(item: ItemEntity) {
   if (!item) return false;
   const base = BASES[item.baseId];
   // v75 仅精华级【幻化之刃】天生具备不灭属性；低级弓/戒指/项链/头环/箭袋等不可无形部位不再误判为“永不磨损”
@@ -247,7 +248,7 @@ export function isItemIndestructible(item) {
 }
 
 
-export function finalizeItemDefenseAndDamage(item) {
+export function finalizeItemDefenseAndDamage(item: ItemEntity) {
   const base = BASES[item.baseId];
   if (!base) return item;
   if (item.ethereal) {
@@ -278,12 +279,12 @@ export function finalizeItemDefenseAndDamage(item) {
   return item;
 }
 
-export function getUsedSocketCount(item) {
+export function getUsedSocketCount(item: ItemEntity) {
   if (!item) return 0;
   return (item.socketedRunes ? item.socketedRunes.length : 0) + (item.socketedJewels ? item.socketedJewels.length : 0);
 }
 
-export function calcRuneReqLevelForHost(host, rune) {
+export function calcRuneReqLevelForHost(host: ItemEntity | null, rune: { order: number } | null) {
   if (!rune || rune.order === 15) return 1;
   if (host && (host.ilvl || 1) <= 5 && rune.order <= 13) return 1;
   return calcRuneEquipLevelByOrder(rune.order);
@@ -361,7 +362,8 @@ export function resolveRunewordModifierRange(item: any, mod: any): [number, numb
 }
 
 // 执行符文镶嵌与原版四重符文之语校验（含 P2-1 在穿装备防卡手等级保护 & P2-2 圣杯变量下限抬升特权）
-export function socketRuneIntoItem(host, runeId, silent = false) {
+export function socketRuneIntoItem(host: ItemEntity, runeId: string | null, silent = false) {
+  if (!runeId) return false;
   if (host.corrupted) {
     if (!silent) showToast('已腐化装备结构已封锁，无法更改镶嵌', 'error');
     return false;
@@ -408,7 +410,7 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
       const matchedRw = RUNEWORDS.find(rw =>
         rw.seq.length === host.sockets &&
         matchesRunewordBase(rw, base) &&
-        rw.seq.every((rid, idx) => rid === host.socketedRunes[idx])
+        rw.seq.every((rid: string, idx: number) => rid === host.socketedRunes[idx])
       );
       if (matchedRw) {
         const { rollPct, isPerfRw } = applyRandomRunewordToHost(host, matchedRw);
@@ -424,7 +426,7 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
             kind: 'runeword',
             title: host.displayName,
             subtitle: `符文序列共鸣完成 · 变量品级 ${rollPct}%${isPerfRw ? ' ★神品满变' : (rollPct >= 88 ? ' · 高变精品' : '')}`,
-            runes: matchedRw.seq.map(rid => RUNE_MAP[rid]?.name || rid),
+            runes: matchedRw.seq.map((rid: string) => RUNE_MAP[rid]?.name || rid),
             itemUid: host.uid
           });
         }
@@ -443,7 +445,7 @@ export function socketRuneIntoItem(host, runeId, silent = false) {
 }
 
 // 赫拉迪姆宝珠镶嵌（支持静态暗金刻面、★基石机制宝珠与程序化随机亮金宝珠！）
-export function resolveSocketedJewelLabel(host, jToken) {
+export function resolveSocketedJewelLabel(host: ItemEntity | null, jToken: string) {
   if (JEWEL_MAP[jToken]) return JEWEL_MAP[jToken].name;
   if (host && host.socketedJewelMetas && host.socketedJewelMetas[jToken]) {
     return host.socketedJewelMetas[jToken].name;
@@ -451,7 +453,8 @@ export function resolveSocketedJewelLabel(host, jToken) {
   return '亮金赫拉迪姆宝珠';
 }
 
-export function socketJewelIntoItem(host, jewelId, silent = false) {
+export function socketJewelIntoItem(host: ItemEntity, jewelId: string | null, silent = false) {
+  if (!jewelId) return false;
   if (!host || host.corrupted) {
     if (!silent) showToast('已腐化装备无法更改镶嵌', 'error');
     return false;
@@ -464,14 +467,14 @@ export function socketJewelIntoItem(host, jewelId, silent = false) {
   // 分支 A：收纳匣内的随机变量宝珠（含 rjwl_ 亮金珠 & vjwl_ 暗金刻面/★基石变量珠）
   if (typeof jewelId === 'string' && (jewelId.startsWith('rjwl_') || jewelId.startsWith('vjwl_'))) {
     if (!Array.isArray(Game.drawer.customJewels)) Game.drawer.customJewels = [];
-    const cIdx = Game.drawer.customJewels.findIndex(x => x && x.uid === jewelId);
+    const cIdx = Game.drawer.customJewels.findIndex((x: { uid: string }) => x && x.uid === jewelId);
     if (cIdx < 0) {
       if (!silent) showToast('未在宝珠收纳匣中找到该宝珠', 'warn');
       return false;
     }
     const cJwl = Game.drawer.customJewels[cIdx];
     const hostSlotNameA = (BASES[host.baseId] && BASES[host.baseId].slot) || '';
-    const isHeroOnlyKsA = Array.isArray(cJwl.mods) && cJwl.mods.some(([stK]) => ['ks_elem_overload', 'ks_mind_over_matter', 'ks_charge_preserve_pct', 'ks_blood_magic'].includes(stK));
+    const isHeroOnlyKsA = Array.isArray(cJwl.mods) && cJwl.mods.some(([stK]: [string, number]) => ['ks_elem_overload', 'ks_mind_over_matter', 'ks_charge_preserve_pct', 'ks_blood_magic'].includes(stK));
     if (hostSlotNameA.startsWith('merc_') && isHeroOnlyKsA) {
       if (!silent) showToast('该★基石宝珠仅作用于主角技能/法力池！随从装备可镶嵌【★授印同心】【★铁壁反震】、元素刻面或亮金宝珠', 'warn');
       return false;
@@ -511,7 +514,7 @@ export function socketJewelIntoItem(host, jewelId, silent = false) {
     return false;
   }
   const hostSlotName = (BASES[host.baseId] && BASES[host.baseId].slot) || '';
-  const isHeroOnlyKeystone = Array.isArray(jwl.mods) && jwl.mods.some(([stK]) => ['ks_elem_overload', 'ks_mind_over_matter', 'ks_charge_preserve_pct', 'ks_blood_magic'].includes(stK));
+  const isHeroOnlyKeystone = Array.isArray(jwl.mods) && jwl.mods.some(([stK]: [string, number]) => ['ks_elem_overload', 'ks_mind_over_matter', 'ks_charge_preserve_pct', 'ks_blood_magic'].includes(stK));
   if (hostSlotName.startsWith('merc_') && isHeroOnlyKeystone) {
     if (!silent) showToast('该★基石宝珠仅作用于主角技能/法力池！随从装备可镶嵌【★授印同心】【★铁壁反震】、元素刻面或亮金宝珠', 'warn');
     return false;
@@ -706,7 +709,7 @@ export function salvageUnlockedCustomJewels() {
 
 export function salvageSingleCustomJewel(jewelUid: string): boolean {
   if (!Array.isArray(Game.drawer.customJewels)) return false;
-  const idx = Game.drawer.customJewels.findIndex(x => x && x.uid === jewelUid);
+  const idx = Game.drawer.customJewels.findIndex((x: { uid: string }) => x && x.uid === jewelUid);
   if (idx < 0) return false;
   const cj = Game.drawer.customJewels[idx];
   if (cj.locked) {
@@ -811,7 +814,7 @@ export function bulkCombineRunesWithReserve(keepReserve = 2) {
   return totalBatches;
 }
 
-export function unsocketWithHel(host) {
+export function unsocketWithHel(host: ItemEntity) {
   if (host.corrupted) {
     showToast('已腐化装备无法洗孔', 'error');
     return;
@@ -854,7 +857,7 @@ export function autoEquipHigherIlvlFromBag(): { replacedCount: number; details: 
   return { replacedCount: 0, details: [], totalGainPct: 0 };
 }
 
-export function getBaseUpgradeRecipeSpec(item) {
+export function getBaseUpgradeRecipeSpec(item: ItemEntity) {
   if (!item || !item.identified || item.corrupted) return null;
   if (!['unique', 'rare', 'crafted', 'set'].includes(item.quality)) return null;
   const step = BASE_TIER_UPGRADE_CHAIN[item.baseId];
@@ -887,12 +890,12 @@ export function getBaseUpgradeRecipeSpec(item) {
   };
 }
 
-export function getEligibleEliteUpgradeBaseId(item) {
+export function getEligibleEliteUpgradeBaseId(item: ItemEntity) {
   const spec = getBaseUpgradeRecipeSpec(item);
   return spec ? spec.to : null;
 }
 
-export function upgradeItemBaseToElite(itemUid) {
+export function upgradeItemBaseToElite(itemUid: string) {
   const found = findItemAnywhere(itemUid);
   if (!found) return false;
   const item = found.item;

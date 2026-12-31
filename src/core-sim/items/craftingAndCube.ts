@@ -9,6 +9,7 @@ import {
   CLAW_BASE_IDS, MASTERY_DAMAGE_PROFILES, MASTERY_DEFS, formatStatLine
 } from '../data';
 import { Game } from '../state';
+import type { ItemEntity } from '../types';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
 import { randInt, uid, calcAlvl, shuffleArrayUniform } from '../formulas/animBreakpoints';
 import {
@@ -35,9 +36,9 @@ export function findItemAnywhere(itemUid: string | null | undefined): FoundItemA
       return { item: Game.equipped[slot], loc: 'equipped', slot };
     }
   }
-  const bIdx = Game.bag.findIndex(x => x && x.uid === itemUid);
+  const bIdx = Game.bag.findIndex((x: ItemEntity) => x && x.uid === itemUid);
   if (bIdx >= 0) return { item: Game.bag[bIdx], loc: 'bag', idx: bIdx };
-  const sIdx = Game.stash.findIndex(x => x && x.uid === itemUid);
+  const sIdx = Game.stash.findIndex((x: ItemEntity) => x && x.uid === itemUid);
   if (sIdx >= 0) return { item: Game.stash[sIdx], loc: 'stash', idx: sIdx };
   return null;
 }
@@ -52,7 +53,7 @@ export function getAllOwnedItems() {
   return list;
 }
 
-export function isCraftableRareOrOrange(item) {
+export function isCraftableRareOrOrange(item: ItemEntity | null) {
   return Boolean(item && (item.quality === 'rare' || item.quality === 'crafted'));
 }
 
@@ -61,20 +62,33 @@ export function runFpCraft(_itemUid: string, _mode?: string): void {}
 export function corruptWithWorldstone(_itemUid: string): void {}
 export function runWorldstoneCorrupt(_itemUid: string): void {}
 
-export const Stage6Runtime: any = {
+type Charm = {
+  uid: string; name: string; short: string; w: number; h: number; color: string; desc: string;
+  stats: { skills?: number; [key: string]: number | string | boolean | undefined }; uniqueGroup?: string; sunderType?: string;
+  locked?: boolean; ilvl?: number; rollQualityPct?: number; isPerfect?: boolean;
+};
+type PlacedCharm = { charm: Charm; col: number; row: number; uniqueGroup?: string };
+type CharmCell = null | { kind: 'cube' } | { kind: 'charm'; charm: Charm; isHead: boolean };
+type CharmSlot = {
+  seasonId?: string; level?: number; primaryMastery: string; slotId: string; sunderEnabled?: boolean;
+  charmState?: { carriesCubeInBag: boolean; placedCharms: PlacedCharm[] };
+};
+type CharmRealm = { realmKey?: string; reserveCharms?: Charm[]; materials?: Record<string, number> };
+
+export const Stage6Runtime = {
   carriesCubeInBag: true,
-  placedCharms: [],   // [{ charm, col, row }]
-  reserveCharms: [],  // 备用护身符匣（不占 10x4 背包，不生效）
+  placedCharms: [] as PlacedCharm[],
+  reserveCharms: [] as Charm[],
   lastCraftedAmulet: null,
 
-  buildDefaultPlacedCharmsForSlot(sl) {
+  buildDefaultPlacedCharmsForSlot(sl: CharmSlot) {
     const isPure = !sl || (sl.seasonId || 'standard').startsWith('pioneer') || (sl.level || 85) < 70;
     if (isPure) {
       // 纯净零遗产 Lv.1 开荒：背包无预设暗金火炬/毁灭/破免板，真正白手起家通过战斗与粉尘鉴定收集！
       return [];
     }
     const mName = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[sl.primaryMastery]) ? MASTERY_DEFS[sl.primaryMastery].name : '专精';
-    const list: any[] = [
+    const list: PlacedCharm[] = [
       {
         col: 1, row: 0,
         charm: { uid: `ch_sk1_${sl.slotId}`, name: `${mName}技能肉板 #1`, short: '技能GC', w: 1, h: 3, color: 'bg-amber-950/80 border-amber-500/70 text-amber-200', stats: { skills: 1, life: 41 }, desc: `1×3 超大板：+1 ${mName}技能，+41 生命` }
@@ -113,7 +127,7 @@ export const Stage6Runtime: any = {
     return list;
   },
 
-  buildDefaultReserveCharmsForRealm(realmObj) {
+  buildDefaultReserveCharmsForRealm(realmObj: CharmRealm): Charm[] {
     if (!realmObj || (realmObj.realmKey || '').includes('pioneer')) return [];
     return [
       { uid: 'ch_sk2', name: '专精技能肉板 #2 (+1技/+39命)', short: '技能GC', w: 1, h: 3, color: 'bg-amber-950/80 border-amber-500/70 text-amber-200', stats: { skills: 1, life: 39 }, desc: '1×3 超大板：+1 主专精技能，+39 生命' },
@@ -122,7 +136,7 @@ export const Stage6Runtime: any = {
     ];
   },
 
-  restoreCharmStateForSlot(sl, realmObj) {
+  restoreCharmStateForSlot(sl: CharmSlot, realmObj: CharmRealm) {
     if (!sl.charmState) {
       sl.charmState = {
         carriesCubeInBag: true,
@@ -168,7 +182,7 @@ export const Stage6Runtime: any = {
       }
     }
 
-    const keptReserve: any[] = [];
+    const keptReserve: Charm[] = [];
     let removedDupSunders = 0;
     for (const ch of (this.reserveCharms || [])) {
       if (!ch) continue;
@@ -323,8 +337,8 @@ export const Stage6Runtime: any = {
     Game.drawer.runes.rune_29_sur = Math.max(2, Game.drawer.runes.rune_29_sur || 2);
   },
 
-  buildGridMap(includeCube = this.carriesCubeInBag) {
-    const grid = Array.from({ length: 4 }, () => Array.from({ length: 10 }, () => null));
+  buildGridMap(this: { carriesCubeInBag: boolean; placedCharms: PlacedCharm[] }, includeCube = this.carriesCubeInBag) {
+    const grid: CharmCell[][] = Array.from({ length: 4 }, () => Array.from({ length: 10 }, () => null));
     if (includeCube) {
       for (let r = 0; r < 2; r++) for (let c = 8; c < 10; c++) grid[r][c] = { kind: 'cube' };
     }
@@ -389,7 +403,7 @@ export const Stage6Runtime: any = {
     return this.getCharmSummary().bagCap;
   },
 
-  applyCharmBonusesToHero(st) {
+  applyCharmBonusesToHero(st: Record<string, number>) {
     const { agg } = this.getCharmSummary();
     st.all_skills += agg.allSkills;
     st.charm_skills = (st.charm_skills || 0) + agg.skills;
@@ -411,7 +425,7 @@ export const Stage6Runtime: any = {
     st.flat_grief_damage = (st.flat_grief_damage || 0) + (agg.flatDmg || 0);
   },
 
-  unequipCharmToReserve(charmUid) {
+  unequipCharmToReserve(charmUid: string) {
     const idx = this.placedCharms.findIndex(p => p.charm.uid === charmUid);
     if (idx < 0) return;
     const [removed] = this.placedCharms.splice(idx, 1);
@@ -426,7 +440,7 @@ export const Stage6Runtime: any = {
     renderAll();
   },
 
-  autoPlaceFromReserve(charmUid) {
+  autoPlaceFromReserve(charmUid: string) {
     const rIdx = this.reserveCharms.findIndex(c => c.uid === charmUid);
     if (rIdx < 0) return;
     const charm = this.reserveCharms[rIdx];
@@ -469,7 +483,7 @@ export const Stage6Runtime: any = {
     showToast(`10×4 背包内没有连续 ${charm.h} 格竖向空位放下【${charm.name}】！请先点击网格卸下其他护身符。`, 'warn');
   },
 
-  generateProceduralCharm(forcedHeight = null, ilvlOpt = null, gcCubeBonus = false) {
+  generateProceduralCharm(forcedHeight: number | null = null, ilvlOpt: number | null = null, gcCubeBonus = false) {
     const sl = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveSlot() : null;
     const ilvl = Math.max(12, Number(ilvlOpt) || (sl ? (sl.level || 85) : 85));
     const sizeRoll = Math.random();
@@ -609,7 +623,7 @@ export const Stage6Runtime: any = {
     return { dust: 12, shard: 3, ember: 0, label: '奥术粉尘 +12 · 铁匠碎块 +3' };
   },
 
-  salvageReserveCharm(charmUid) {
+  salvageReserveCharm(charmUid: string) {
     const idx = this.reserveCharms.findIndex(c => c.uid === charmUid);
     if (idx < 0) return false;
     const ch = this.reserveCharms[idx];
@@ -662,7 +676,7 @@ export const Stage6Runtime: any = {
       if (!cur || sc > cur.bestScore) bestScoreByKey.set(gk, { bestUid: ch.uid, bestScore: sc, count: (cur?.count || 0) + 1 });
       else cur.count += 1;
     }
-    const kept: any[] = [];
+    const kept: Charm[] = [];
     let salvaged = 0, dustGain = 0, shardGain = 0, emberGain = 0;
     for (const ch of this.reserveCharms) {
       const gk = groupKeyOf(ch);
@@ -695,10 +709,10 @@ export const Stage6Runtime: any = {
     return salvaged;
   },
 
-  canRerollGrandCharm(ch) {
+  canRerollGrandCharm(ch: Charm | null) {
     return !!ch && !ch.locked && !ch.uniqueGroup && ch.w === 1 && ch.h === 3;
   },
-  rerollGrandCharmInReserve(charmUid) {
+  rerollGrandCharmInReserve(charmUid: string) {
     const idx = this.reserveCharms.findIndex(c => c.uid === charmUid);
     if (idx < 0) return false;
     const ch = this.reserveCharms[idx];

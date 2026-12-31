@@ -14,6 +14,10 @@ import {
   calcRunewordEquipLevelInfo, matchesRunewordBase
 } from '../data';
 import { Game } from '../state';
+import type { DifficultyId, ItemEntity } from '../types';
+import type { ElementV4 } from '../v4/contracts/elements';
+import type { WaypointActV42 } from '../v4/hostSession/endgameRealmsDataV42';
+import type { SpawnedUiEnemyV42 } from '../v4/hostSession/zoneEcologyTypesV42';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll } from '../ports';
 import { calcSorcCastFrames, calcSorcFhrFrames, calcMercJabFrames, probeNextBp, calcEffectiveUniqueMf, calcHyperbolicEias, calcBowSpeedScore, calcMartialSpeedScore, SHIELD_BASE_BLOCK_MAP, calcD2ShieldBlockPct } from './animBreakpoints';
 import { BuildSynergyCore, calcSecondaryCrossSkillProfile } from './buildSynergyEngine';
@@ -242,7 +246,18 @@ export function getGrailBonuses() {
 }
 
 
-export function ensureSlotWaypointFields(sl) {
+type ProgressSlot = {
+  seasonId?: string; startMode?: string; level?: number;
+  difficulty?: DifficultyId; unlockedDifficulties?: DifficultyId[]; clearedDifficulties?: DifficultyId[];
+  unlockedActsByDiff?: Record<DifficultyId, WaypointActV42[]>;
+  battleTrackMode?: string; activeWaypointId?: string; autoFollowTzWaypoint?: boolean; expeditionStreak?: number;
+  questRewards?: {
+    completed: string[]; akaraAllStats: number; bonusSkillPts: number;
+    bonusBaseLife: number; anyaAllRes: number; larzukVouchers: number;
+  };
+};
+
+export function ensureSlotWaypointFields(sl: ProgressSlot | null) {
   if (!sl) return { unlockedActs: [], mode: 'expedition', wp: WAYPOINT_HUNT_ZONES_V42[0] };
   ensureSlotDifficultyFields(sl);
   if (!sl.unlockedActsByDiff || typeof sl.unlockedActsByDiff !== 'object') {
@@ -256,7 +271,7 @@ export function ensureSlotWaypointFields(sl) {
   sl.autoFollowTzWaypoint = Boolean(sl.autoFollowTzWaypoint);
   sl.expeditionStreak = Math.max(0, Math.min(15, Number(sl.expeditionStreak) || 0));
 
-  const curActs = sl.unlockedActsByDiff[sl.difficulty] || [];
+  const curActs = sl.unlockedActsByDiff[sl.difficulty ?? 'hell'] || [];
   if (sl.battleTrackMode === 'waypoint' && curActs.length === 0) {
     sl.battleTrackMode = 'expedition';
   }
@@ -268,7 +283,7 @@ export function ensureSlotWaypointFields(sl) {
   return { unlockedActs: curActs, mode: sl.battleTrackMode, wp: wpObj };
 }
 
-export function ensureSlotDifficultyFields(sl) {
+export function ensureSlotDifficultyFields(sl: ProgressSlot | null) {
   if (!sl) return DIFFICULTY_TIERS.hell;
   const isLowPioneer = ((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 1) < 70;
   if (!sl.difficulty) {
@@ -292,7 +307,7 @@ export function getActiveDifficultySpec() {
   return DIFFICULTY_TIERS.hell;
 }
 
-export function ensureSlotQuestRewards(sl) {
+export function ensureSlotQuestRewards(sl: ProgressSlot | null) {
   if (!sl) return { completed: [], akaraAllStats: 0, bonusSkillPts: 0, bonusBaseLife: 0, anyaAllRes: 0, larzukVouchers: 0 };
   if (!sl.questRewards) {
     const isEndgameSandbox = !((sl.seasonId || 'standard').startsWith('pioneer') || sl.startMode === 'lv1_pioneer') && (sl.level || 85) >= 75;
@@ -327,7 +342,7 @@ export function ensureSlotQuestRewards(sl) {
   return qr;
 }
 
-export function getItemEquipRequirements(item) {
+export function getItemEquipRequirements(item: ItemEntity) {
   if (!item) return { reqLvl: 1, reqStr: 0, reqDex: 0 };
   const maxSocRuneOrder = Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0
     ? Math.max(...item.socketedRunes.map(rid => RUNE_MAP[rid]?.order || 1))
@@ -484,7 +499,7 @@ export function resolveRunewordEquipStatus(rwOrId: any, clvlRaw = 85, ownedItems
 
 // v60：经典硬核法则职业专属底材穿戴限制映射表（覆盖狼头/兽神杖、死灵干瘪颅骨/魂炉、刺客腕爪、圣骑全抗圣盾、游侠大院长弓/雷标/箭袋、法师法球/星盘、苦修链刃）
 
-export function getItemAllowedClasses(item) {
+export function getItemAllowedClasses(item: ItemEntity) {
   if (!item) return null;
   if (item.uniqueId && Object.prototype.hasOwnProperty.call(ITEM_CLASS_RESTRICTION_OVERRIDES, item.uniqueId)) {
     return ITEM_CLASS_RESTRICTION_OVERRIDES[item.uniqueId];
@@ -496,7 +511,7 @@ export function getItemAllowedClasses(item) {
   return Array.isArray(baseClasses) && baseClasses.length > 0 ? baseClasses : null;
 }
 
-export function formatAllowedClassesLabel(allowedClasses, shortMode = false) {
+export function formatAllowedClassesLabel(allowedClasses: readonly string[] | null, shortMode = false) {
   if (!Array.isArray(allowedClasses) || allowedClasses.length === 0) return '';
   return allowedClasses.map(mk => {
     const d = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mk]) ? MASTERY_DEFS[mk] : null;
@@ -504,7 +519,7 @@ export function formatAllowedClassesLabel(allowedClasses, shortMode = false) {
   }).join(' / ');
 }
 
-export function checkCanEquipToTarget(item, targetSlot) {
+export function checkCanEquipToTarget(item: ItemEntity, targetSlot: string) {
   const req = getItemEquipRequirements(item);
   const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
   const heroLvl = sl ? (sl.level || 85) : 85;
@@ -641,7 +656,7 @@ export function syncLiveVitalsToAggregatedCaps() {
 }
 
 // 裂隙内换装防“隔空飞箱”安全回退：仅在营地/古路点/已净空魔神殿才允许旧装备入公共箱，危险裂隙内一律退回随身行囊！
-export function returnReplacedGearToSafeContainer(prevItem) {
+export function returnReplacedGearToSafeContainer(prevItem: ItemEntity | null) {
   if (!prevItem) return;
   const canStash = typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized || ChronicleRuntime.canAccessSharedStashHere();
   if (canStash) {
@@ -704,7 +719,12 @@ export function rechargeTeleportItemsAtCamp() {
   }
 }
 
-export function getMobilityProfile(heroStats) {
+type SkillStats = {
+  all_skills?: number; charm_skills?: number; sorceress_skills?: number; v41_class_skill_bonus?: number;
+  v41_slot_soft?: { T?: number; P?: number };
+};
+
+export function getMobilityProfile(heroStats: { teleport_oskill?: number; faster_cast_rate?: number; faster_run_walk?: number; shadow_ambush?: number } | null) {
   const st = heroStats || getHeroAggregatedStats();
   const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
   const pri = sl ? sl.primaryMastery : 'storm_sorcery';
@@ -716,7 +736,7 @@ export function getMobilityProfile(heroStats) {
   const hasTeleport = hasPermanentTeleport || chargesLeft > 0;
 
   // 计算第 II 套副手武器栏若切出时的等效飞图 FCR（承袭经典副手双精神/巫师刺凑高FCR飞图、主手切悔恨/风之力输出！）
-  const sumFcrOn = (it) => (!it || !it.identified) ? 0 : (it.modifiers || []).filter(m => m.stat === 'faster_cast_rate').reduce((s, m) => s + m.value, 0);
+  const sumFcrOn = (it: ItemEntity | null) => (!it || !it.identified) ? 0 : (it.modifiers || []).filter(m => m.stat === 'faster_cast_rate').reduce((s, m) => s + m.value, 0);
   const mainSetWepFcr = sumFcrOn(Game.equipped.weapon) + sumFcrOn(Game.equipped.shield);
   const altSetWepFcr = sumFcrOn(Game.equipped.alt_weapon) + sumFcrOn(Game.equipped.alt_shield);
   const swapTotalFcr = Math.max(0, (st.faster_cast_rate || 0) - mainSetWepFcr + altSetWepFcr);
@@ -798,7 +818,7 @@ export function getMobilityProfile(heroStats) {
   };
 }
 
-export function consumeTeleportChargeIfNeeded(prof) {
+export function consumeTeleportChargeIfNeeded(prof: ReturnType<typeof getMobilityProfile> | null) {
   if (!prof || prof.hasPermanentTeleport) return true;
   if (prof.chargeObj && prof.chargeObj.item.curTeleCharges > 0) {
     prof.chargeObj.item.curTeleCharges -= 1;
@@ -818,13 +838,13 @@ export function getActiveMercSpec() {
 
 export function ensureValidMercStance() {
   const spec = getActiveMercSpec();
-  if (!spec.stances.some(s => s[0] === Game.mercAura)) {
+  if (!spec.stances.some((s: readonly string[]) => s[0] === Game.mercAura)) {
     Game.mercAura = spec.stances[0][0];
   }
   return Game.mercAura;
 }
 
-export function isItemCompatibleWithActiveMercWeapon(item) {
+export function isItemCompatibleWithActiveMercWeapon(item: ItemEntity) {
   if (!item) return false;
   const base = BASES[item.baseId];
   if (!base) return false;
@@ -837,7 +857,7 @@ export function isItemCompatibleWithActiveMercWeapon(item) {
   return (base.slot === 'merc_weapon' || base.slot === 'weapon') && spec.allowedWeaponSubs.includes(base.subType);
 }
 
-export function getMercTargetSlotForHeroGear(item) {
+export function getMercTargetSlotForHeroGear(item: ItemEntity) {
   if (!item) return null;
   const base = BASES[item.baseId];
   if (!base) return null;
@@ -852,8 +872,8 @@ export function getMercTargetSlotForHeroGear(item) {
   return null;
 }
 
-export function switchMercenaryContract(newType) {
-  if (!MERC_ARCHETYPES[newType] || newType === Game.mercType) return;
+export function switchMercenaryContract(newType: string | null) {
+  if (!newType || !MERC_ARCHETYPES[newType] || newType === Game.mercType) return;
   const prevSpec = getActiveMercSpec();
   Game.mercType = newType;
   const nextSpec = getActiveMercSpec();
@@ -1007,7 +1027,7 @@ export function getActiveDamageProfile() {
 }
 
 // 暗黑2经典命中率公式：CtH = clamp(2 * AR / (AR + Def) * mlvl / (mlvl + tlvl), 12%, 95%)
-export function calcMonsterHitChance(mlvl, targetLvl, targetDef, isBoss = false, isElite = false) {
+export function calcMonsterHitChance(mlvl: number, targetLvl: number, targetDef: number, isBoss = false, isElite = false) {
   const mL = Math.max(1, mlvl || 10);
   const tL = Math.max(1, targetLvl || 10);
   const def = Math.max(0, targetDef || 0);
@@ -1016,7 +1036,7 @@ export function calcMonsterHitChance(mlvl, targetLvl, targetDef, isBoss = false,
   return Math.max(0.12, Math.min(0.95, cth));
 }
 
-export function getEffectiveHeroSkillBonus(heroStats, slOpt = null) {
+export function getEffectiveHeroSkillBonus(heroStats: SkillStats | null, slOpt: { primaryMastery?: string; secondaryMastery?: string } | null = null) {
   if (!heroStats) return 0;
   if (typeof heroStats.v41_class_skill_bonus === 'number') {
     return (heroStats.all_skills || 0) + (heroStats.charm_skills || 0) + heroStats.v41_class_skill_bonus;
@@ -1134,7 +1154,7 @@ function computeHeroAggregatedStatsUncachedV43() {
     if (def) setCountsByFamily[def.setId] = (setCountsByFamily[def.setId] || 0) + 1;
   }
   const grandeurBonus = (st.set_req_reduce || 0) > 0 ? 1 : 0;
-  const effSetCount = (rawCnt) => (rawCnt >= 2 ? rawCnt + grandeurBonus : rawCnt);
+  const effSetCount = (rawCnt: number) => (rawCnt >= 2 ? rawCnt + grandeurBonus : rawCnt);
   const curDocForSet = typeof getActiveDoctrineCode === 'function' ? getActiveDoctrineCode() : 'A';
   st.talRashaCount = effSetCount(setCountsByFamily.tal_rasha || 0);
   st.activeSetSummary = '';
@@ -1288,15 +1308,15 @@ function computeHeroAggregatedStatsUncachedV43() {
     const hasRealShield = isRealBlockShieldEquipped();
     const mainEq = Game.equipped ? Game.equipped.weapon : null;
     const offEq = Game.equipped ? Game.equipped.shield : null;
-    const mainValidWep = Boolean(mainEq && mainEq.identified && !mainEq.ethBroken && BASES[mainEq.baseId]?.slot === 'weapon');
-    const offValidWep = Boolean(offEq && offEq.identified && !offEq.ethBroken && BASES[offEq.baseId]?.slot === 'weapon');
+    const mainValidWep = !!mainEq && mainEq.identified && !mainEq.ethBroken && BASES[mainEq.baseId]?.slot === 'weapon';
+    const offValidWep = !!offEq && offEq.identified && !offEq.ethBroken && BASES[offEq.baseId]?.slot === 'weapon';
     const isAsnDualClaw = activeMastery === 'shadow_assassin' && mainValidWep && offValidWep && CLAW_BASE_IDS.includes(mainEq.baseId) && CLAW_BASE_IDS.includes(offEq.baseId);
     const isZealotDualWep = activeMastery === 'zealot_penitent' && mainValidWep && offValidWep && WARRIOR_DUAL_WIELD_BASE_IDS.includes(mainEq.baseId) && WARRIOR_DUAL_WIELD_BASE_IDS.includes(offEq.baseId);
     const isRangerDualXbow = activeMastery === 'valkyrie_ranger' && mainValidWep && offValidWep && HAND_XBOW_BASE_IDS.includes(mainEq.baseId) && HAND_XBOW_BASE_IDS.includes(offEq.baseId);
 
     st.dual_wield_active = Boolean(isAsnDualClaw || isZealotDualWep || isRangerDualXbow);
     st.dual_wield_mode = isAsnDualClaw ? 'dual_claw' : (isZealotDualWep ? 'warrior_twin' : (isRangerDualXbow ? 'dual_xbow' : ''));
-    st.offhand_weapon_damage = (st.dual_wield_active && Array.isArray(offEq.weaponDamage)) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
+    st.offhand_weapon_damage = (st.dual_wield_active && Array.isArray(offEq?.weaponDamage)) ? [offEq.weaponDamage[0], offEq.weaponDamage[1]] : null;
 
     if (isAsnDualClaw) {
       // 古修会正统刺客【十字双爪武器格挡 Weapon Block】：需高敏/技能积累逼近 56% 上限
@@ -1724,7 +1744,7 @@ export function buildExpeditionMap() {
   spawnWaveForCurrentNode();
 }
 
-export function getPrimaryUtilitySkillRanks(heroStats) {
+export function getPrimaryUtilitySkillRanks(heroStats: SkillStats | null) {
   const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
   const b = (Boolean(BuildSynergyCore) && sl) ? BuildSynergyCore.ensureBuild(sl) : null;
   const rawR0 = b ? (b.priSkills?.[0] || 0) : 0;
@@ -1752,11 +1772,25 @@ export function getPrimaryUtilitySkillRanks(heroStats) {
   };
 }
 
-export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOverride = null, attackerWho: 'hero' | 'merc' = 'hero') {
+type CombatTarget = Pick<SpawnedUiEnemyV42, 'hp' | 'lowerResistTicks'> & {
+  resistances?: readonly number[]; resProfile?: Partial<Record<ElementV4, number>>;
+  physRes?: number; rawLightRes?: number; huntersMarkTicks?: number; decrepifySlowTicks?: number;
+};
+type GambitTarget = CombatTarget & Pick<SpawnedUiEnemyV42, 'maxHp' | 'isBoss' | 'isElite' | 'isUber' | 'poisonDotTicks'> & { _staticCastCount?: number };
+type PierceStats = {
+  conviction_aura_lvl?: number; sanctuary_aura_lvl?: number; enemy_light_res_pierce?: number;
+};
+type HeroPierce = PierceStats & SkillStats & {
+  v41_sunder_mask?: readonly (boolean | number)[]; sunderBadgeTag?: string; _syncedMainPierce?: number;
+  pierce_by_elem?: Partial<Record<ElementV4, number>>; pierce_all_elem?: number; ks_blood_magic?: number;
+};
+type MercPierce = PierceStats & { aura?: string; enemyPhysResStrip?: number };
+
+export function calcEnemyEffectiveLightRes(enemy: CombatTarget, heroStats: HeroPierce | null, mercStats: MercPierce | null, elemOverride: ElementV4 | 'tri_elem' | null = null, attackerWho: 'hero' | 'merc' = 'hero') {
   const prof = getActiveDamageProfile();
   const rp = enemy.resProfile || {};
   const elemIdxMap: Record<string, number> = { phys: 0, fire: 1, cold: 2, light: 3, poison: 4, magic: 5 };
-  const readRawElem = (el) => {
+  const readRawElem = (el: ElementV4) => {
     const idx = elemIdxMap[el];
     if (Array.isArray(enemy.resistances) && idx !== undefined && typeof enemy.resistances[idx] === 'number') {
       return enemy.resistances[idx];
@@ -1765,13 +1799,13 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
       ? (rp.phys ?? enemy.physRes ?? 25)
       : (el === 'magic' ? (rp.magic ?? 25) : (rp[el] ?? enemy.rawLightRes ?? 50));
   };
-  let elem = prof.elem;
+  let elem: ElementV4 = prof.elem;
   let rawBase = readRawElem(elem);
   if (elemOverride) {
     if (elemOverride === 'tri_elem') {
-      let bestEl = 'fire';
+      let bestEl: ElementV4 = 'fire';
       let bestVal = readRawElem('fire');
-      for (const cand of ['cold', 'light']) {
+      for (const cand of ['cold', 'light'] as const) {
         const cv = readRawElem(cand);
         if (cv < bestVal) { bestEl = cand; bestVal = cv; }
       }
@@ -1839,8 +1873,10 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   }
 
   const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
-  const heroConvLvl = (heroStats && heroStats.conviction_aura_lvl > 0) ? heroStats.conviction_aura_lvl : 0;
-  const mercConvLvl = (mercStats && mercStats.conviction_aura_lvl > 0 && Game.combat.merc.hp > 0) ? mercStats.conviction_aura_lvl : 0;
+  const heroAura = heroStats?.conviction_aura_lvl ?? 0;
+  const mercAura = mercStats?.conviction_aura_lvl ?? 0;
+  const heroConvLvl = heroAura > 0 ? heroAura : 0;
+  const mercConvLvl = mercAura > 0 && Game.combat.merc.hp > 0 ? mercAura : 0;
   const golemConvLvl = (sl && sl.ironGolem && (sl.ironGolem.convictionLvl || 0) > 0) ? sl.ironGolem.convictionLvl : 0;
   const effConvLvl = Math.max(heroConvLvl, mercConvLvl, golemConvLvl);
 
@@ -1917,7 +1953,7 @@ export function calcEnemyEffectiveLightRes(enemy, heroStats, mercStats, elemOver
   return { res: working, rawBase, elem, elemLabel: ovLblOk, sunderTag: prof.sunderTag, immune: false, sunderApplied, brokenByAura };
 }
 
-export function calcSkillMitigatedDamage(enemy, rawDmg, heroStats, mercStats, elemSpec: any = null, attackerWho: 'hero' | 'merc' = 'hero') {
+export function calcSkillMitigatedDamage(enemy: CombatTarget | null, rawDmg: number, heroStats: HeroPierce | null, mercStats: MercPierce | null, elemSpec: any = null, attackerWho: 'hero' | 'merc' = 'hero') {
   if (!enemy || enemy.hp <= 0 || !(rawDmg > 0)) {
     return { dmg: 0, immune: true, res: 100, elem: 'phys', sunderApplied: false };
   }
@@ -2008,7 +2044,9 @@ export function getActiveMasteryKit() {
   return Object.assign({ doctrine: 'A', isDualAoeRoute: Boolean(baseKit.isDualAoeRoute) }, baseKit);
 }
 
-export function getDynamicGambitLabel(g) {
+type Gambit = { kind: string; enabled: boolean; label?: string };
+
+export function getDynamicGambitLabel(g: Gambit) {
   if (!g) return '';
   const sl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0))) ? ChronicleRuntime.getActiveSlot() : null;
   if (g.kind === 'self_heal') return `${sl ? sl.heroName : '先驱'}濒危秒喝腰带大紫/超红药水`;
@@ -2020,7 +2058,10 @@ export function getDynamicGambitLabel(g) {
   return g.label;
 }
 
-export function calcMasteryActionFrames(skillKind, heroStats, ignoreTempCombatDebuffs = false) {
+export function calcMasteryActionFrames(skillKind: string, heroStats: {
+  faster_cast_rate?: number; increased_attack_speed?: number; fanaticism_active?: boolean;
+  fanaticism_aura_lvl?: number; v41_deploy_speed_pct?: number; cannot_be_frozen?: number;
+}, ignoreTempCombatDebuffs = false) {
   const mKey = getActiveMasteryKey();
   const activeKit = getActiveMasteryKit();
   const fcr = heroStats.faster_cast_rate || 0;
@@ -2171,7 +2212,7 @@ export function validateHeroSkillCastEligibility(
   return { ok: true, sk };
 }
 
-export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
+export function pickHeroSkillFromGambit(aliveEnemies: GambitTarget[], heroStats: HeroPierce | null, mercStats: MercPierce | null) {
   const primary = aliveEnemies[0];
   const resInfo = calcEnemyEffectiveLightRes(primary, heroStats, mercStats);
   const mKey = getActiveMasteryKey();
@@ -2179,7 +2220,7 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
   const c = Game.combat;
   const cr = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime : null;
   const hasBloodMagic = Boolean(heroStats && (heroStats.ks_blood_magic || 0) > 0);
-  const canPayMana = (cost) => hasBloodMagic || c.hero.mana >= (cost || 0);
+  const canPayMana = (cost: number) => hasBloodMagic || c.hero.mana >= (cost || 0);
 
   // v68+v88 主动战术瞬发指令队列优先消费（严格校验 8 帧防连点间隔、技能独立冷却与怒气/聚气/炉温资源！）
   if (c && c.queuedManualSkill) {
@@ -2316,7 +2357,7 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     } else if (g.kind === 'chain_light') {
       if (kit.isDualAoeRoute) {
         const tacSk = kit.skills.light_bolt;
-        const tacGambitOn = Game.gambits.some(x => x.kind === 'light_bolt' && x.enabled);
+        const tacGambitOn = Game.gambits.some((x: Gambit) => x.kind === 'light_bolt' && x.enabled);
         if (tacSk && tacSk.isTacticalAoe && tacGambitOn && (c.dualAoeTacticalCd || 0) <= 0 && canPayMana(tacSk.mana)) {
           return { kind: 'light_bolt', name: tacSk.name, mana: tacSk.mana, isBasicFallback: false };
         }
@@ -2326,7 +2367,7 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
       } else {
         // v88 修复 B1：激进速刷模式 (threshold <= 1) 面对孤立单首领/魔神时自动让位给已启用的单点融王主攻技 (light_bolt)
         const loneBossPreferSingle = aliveEnemies.length === 1 && isBossOrUber && (g.threshold || 1) <= 1 &&
-          Game.gambits.some(x => x.kind === 'light_bolt' && x.enabled) &&
+          Game.gambits.some((x: Gambit) => x.kind === 'light_bolt' && x.enabled) &&
           Boolean(kit.skills.light_bolt && canPayMana(kit.skills.light_bolt.mana));
         if (loneBossPreferSingle) {
           continue;
@@ -2339,7 +2380,7 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
     } else if (g.kind === 'light_bolt') {
       if (kit.isDualAoeRoute && sk.isTacticalAoe && (c.dualAoeTacticalCd || 0) > 0) {
         // v88 修复 B6：若玩家在战术序列中禁用了高频范围主攻 (chain_light)，冷却窗口期绝不强行越权施放被禁用技能！
-        const mainAoeGambitOn = Game.gambits.some(x => x.kind === 'chain_light' && x.enabled);
+        const mainAoeGambitOn = Game.gambits.some((x: Gambit) => x.kind === 'chain_light' && x.enabled);
         const mainAoe = kit.skills.chain_light;
         if (mainAoeGambitOn && mainAoe && canPayMana(mainAoe.mana)) {
           return { kind: 'chain_light', name: mainAoe.name, mana: mainAoe.mana, isBasicFallback: false };
@@ -2357,7 +2398,7 @@ export function pickHeroSkillFromGambit(aliveEnemies, heroStats, mercStats) {
   return { kind: 'light_bolt', name: fb.fallback || fb.name, mana: 0, isBasicFallback: true };
 }
 
-export function calcHeroLevelDamageScale(lvl) {
+export function calcHeroLevelDamageScale(lvl: number) {
   const clamped = Math.max(1, Math.min(99, lvl || 1));
   return 0.16 + 0.84 * Math.pow(clamped / 85, 1.15);
 }

@@ -280,7 +280,7 @@ function hashDirectoryTree(dirAbs) {
 
 function computeWorkspaceTrackedDigest() {
   const h = crypto.createHash('sha256');
-  for (const rel of ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.strict-storage.json', 'src-tauri/tauri.conf.json']) {
+  for (const rel of ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json', 'src-tauri/tauri.conf.json']) {
     const p = path.join(ROOT, rel);
     if (fs.existsSync(p)) { h.update(rel); h.update(fs.readFileSync(p)); }
   }
@@ -296,9 +296,10 @@ function runHygieneSync() {
 
 async function runTscNoEmitAsync() {
   const tsc = 'node_modules/typescript/bin/tsc';
-  for (const [script, ...args] of [[tsc, '--noEmit'], [tsc, '--noEmit', '-p', 'tsconfig.strict-storage.json'], ['scripts/v4/check_strict_core.mjs']]) {
-    const label = script === tsc ? `tsc ${args.join(' ')}` : script;
-    const res = await runNodeScriptAsync(script, args);
+  for (const project of ['tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json']) {
+    const args = ['--noEmit', '-p', project];
+    const label = `tsc ${args.join(' ')}`;
+    const res = await runNodeScriptAsync(tsc, args);
     if (!res.ok) throw new Error(`${label} failed (exit ${res.code})\n${res.stdout}\n${res.stderr}`);
     console.log(`  [PASS] ${label.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
   }

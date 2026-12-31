@@ -339,7 +339,7 @@ export {
 
 export const MONSTER_ECOLOGY_DATA = monstersJson;
 
-export function formatStatLine(stat, val, hostItem = null) {
+export function formatStatLine(stat: string, val: number, hostItem: import('../types').ItemEntity | null = null) {
   if (stat === 'convert_phys_to_cold') return `★跨系转伤【凛冬夜刃】：物理与武学主攻 ${val}% 转化为【❄️冰冷伤害】(吃破冰/冰增伤/元素超载并附加霜冻)`;
   if (stat === 'convert_to_poison') return `★跨系转伤【蚀骨毒舞】：物理/武学/炎雷主攻 ${val}% 转化为【☣️剧毒酸蚀伤害】(吃破毒/元素超载并禁疗)`;
   if (stat === 'convert_phys_to_fire') return `★跨系转伤【炎誓裁决】：物理旋风/盾击主攻 ${val}% 转化为【🔥神圣烈焰伤害】(吃破火/火增伤/元素超载)`;
@@ -408,7 +408,7 @@ export function formatStatLine(stat, val, hostItem = null) {
 }
 
 
-export function rollWeightedRuneFromPool(pool) {
+export function rollWeightedRuneFromPool(pool: typeof RUNES | null) {
   const list = (Array.isArray(pool) && pool.length > 0) ? pool : RUNES;
   let sum = 0;
   for (let i = 0; i < list.length; i++) sum += (list[i].dropWeight || 1);
@@ -422,7 +422,7 @@ export function rollWeightedRuneFromPool(pool) {
 }
 
 
-export function rollProceduralRareJewel(affixCount = null) {
+export function rollProceduralRareJewel(affixCount: number | null = null) {
   const cnt = affixCount || (Math.random() < 0.48 ? 4 : 3);
   const shuffled = shuffleArrayUniform(RARE_JEWEL_AFFIX_POOL).slice(0, cnt);
   let ratioSum = 0;
@@ -719,7 +719,7 @@ export function formatStatRangeLine(stat: string, mnRaw: number, mxRaw: number, 
   return `${hiStr} [${lo}~${hi}]`;
 }
 
-export function matchesRunewordBase(rw, base) {
+export function matchesRunewordBase(rw: { allowedBaseIds?: string[]; strictBaseIdsOnly?: boolean; allowedSubTypes?: string[] }, base: { id: string; subType: string }) {
   if (!rw || !base) return false;
   if (Array.isArray(rw.allowedBaseIds) && rw.allowedBaseIds.length > 0) {
     if (rw.allowedBaseIds.includes(base.id)) return true;
@@ -729,13 +729,13 @@ export function matchesRunewordBase(rw, base) {
 }
 
 
-export function getDualClassTitle(pri, sec) {
+export function getDualClassTitle(pri: string, sec: string) {
   if (!pri || !sec || pri === sec) return (MASTERY_DEFS[pri]?.name || '异端先驱');
   return getDualClassTitleV4(pri, sec) || DUAL_CLASS_TITLES[`${pri}+${sec}`] || `${MASTERY_DEFS[pri]?.short || ''}·${MASTERY_DEFS[sec]?.short || ''}行者`;
 }
 
 
-export function getKeystoneInfo(pri, sec) {
+export function getKeystoneInfo(pri: string, sec: string) {
   const base = KEYSTONE_MAP[`${pri}+${sec}`] || {
     name: `【${MASTERY_DEFS[pri]?.short || ''}·${MASTERY_DEFS[sec]?.short || ''}秘契】`,
     desc: `${getDualClassTitle(pri, sec)}（主${MASTERY_DEFS[pri]?.name || ''}[65%] · 辅${MASTERY_DEFS[sec]?.name || ''}[35%]）：跨系硬点协同生效（A+B ≠ B+A）`

@@ -283,7 +283,8 @@ async function runLockedBrowserGameBootOnce(
     subscribeSimSnapshot(() => {
       refreshAutoEquipButtonsUI();
     });
-    Stage6Runtime.bindStage6Events();
+    // ceremonyAndStageUiController installs this UI hook on the simulation object.
+    (Stage6Runtime as typeof Stage6Runtime & { bindStage6Events(): void }).bindStage6Events();
     Stage7Runtime.bindStage7Events();
     Stage8Runtime.bindStage8Events();
     Stage9Runtime.bindStage9Events();
