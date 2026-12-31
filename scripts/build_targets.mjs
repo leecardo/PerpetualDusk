@@ -168,7 +168,12 @@ async function buildSingleFileTarget() {
     jsxFragment: 'Fragment',
     define: RELEASE_DEFINE,
     loader: { '.woff2': 'dataurl' },
-    plugins: [makeSpritePlugin(true)],
+    plugins: [makeSpritePlugin(true), {
+      name: 'offline-serif',
+      setup(build) {
+        build.onResolve({ filter: /\/serif-web\.css$/ }, () => ({ path: path.join(ROOT, 'src/ui-shell/styles/serif-offline.css') }));
+      },
+    }],
   });
 
   const jsFile = res.outputFiles.find(f => f.path.endsWith('.js'));

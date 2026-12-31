@@ -51,6 +51,21 @@ try {
   const errors = [];
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   await page.goto(origin);
+  await page.waitForSelector('[data-camp-pri][aria-checked="true"]');
+  await page.evaluate(async () => {
+    for (const { dataset } of document.querySelectorAll('[data-camp-pri]')) {
+      document.querySelector(`[data-camp-pri="${dataset.campPri}"]`).click();
+      await new Promise(requestAnimationFrame);
+    }
+    await document.fonts.ready;
+  });
+  const serifRequests = () => page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(e => e.name.includes('/serif-')).map(e => new URL(e.name).pathname));
+  const camp = await serifRequests();
+  assert.equal(camp.length, 1, camp.join('\n'));
+  assert.match(camp[0], /\/serif-camp-/);
+  await expectLoaded(page, '700 16px "PD Serif SC"', '永暮装备');
+  assert.ok((await serifRequests()).some(name => name.includes('/serif-rest-')));
   // Isolate typography from gameplay so each theme always exercises all three roles.
   await page.evaluate(() => {
     document.body.innerHTML = '<div class="gothic-title">永暮 Perpetual Dusk</div><div>生命 魔力 Attack</div><div class="mono-num">12345 +48.75%</div>';
@@ -77,6 +92,8 @@ try {
     const html = fs.readFileSync(path.resolve('dist-singlefile', filename), 'utf8');
     assert(html.includes('data:font/woff2') || html.includes('data:application/font-woff2'));
     assert(html.includes('OPEN FONT LICENSE'), `${filename}: embedded license missing`);
+    assert.ok(html.includes(fs.readFileSync('src/ui-shell/assets/fonts/serif-sc.woff2', 'base64')),
+      `${filename}: expected the original unsplit Serif SC`);
     const offline = await browser.newPage();
     await offline.route('http://**/*', route => route.abort());
     await offline.route('https://**/*', route => route.abort());
@@ -87,6 +104,7 @@ try {
     });
     await offline.evaluate(() => document.fonts.ready);
     await expectLoaded(offline, '12px "PD Pixel SC"', '装备');
+    await expectLoaded(offline, '700 16px "PD Serif SC"', '永暮装备');
     await offline.close();
   }
   console.log('PASS: local fonts, lazy pixel loading, theme switch, offline single-file fonts and licenses');

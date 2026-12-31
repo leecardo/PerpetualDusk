@@ -1,5 +1,6 @@
 /* PerpetualDusk Tri-Theme Gothic / FC 8-Bit / HD-2D Responsive Stylesheet */
 @import "./fonts.css";
+@import "./serif-web.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

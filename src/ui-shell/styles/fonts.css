@@ -2,7 +2,6 @@
 @font-face { font-family: "PD Cinzel"; src: url("../assets/fonts/cinzel.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 @font-face { font-family: "PD Mono"; src: url("../assets/fonts/jetbrains-mono.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "PD Inter"; src: url("../assets/fonts/inter.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
-@font-face { font-family: "PD Serif SC"; src: url("../assets/fonts/serif-sc.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 @font-face { font-family: "PD Pixel SC"; src: url("../assets/fonts/pixel-sc.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "PD Pixel Mono SC"; src: url("../assets/fonts/pixel-mono-sc.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "PD Press Start"; src: url("../assets/fonts/press-start.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }

@@ -53,6 +53,7 @@ export default defineConfig(({ command }): import('vite').UserConfig => {
     },
     resolve: {
       alias: {
+        ...(isSingleFile ? { './serif-web.css': path.resolve(__dirname, 'src/ui-shell/styles/serif-offline.css') } : {}),
         '@core-sim': path.resolve(__dirname, 'src/core-sim'),
         '@render-stage': path.resolve(__dirname, 'src/render-stage'),
         '@storage-adapter': path.resolve(__dirname, 'src/storage-adapter'),

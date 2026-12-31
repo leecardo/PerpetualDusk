@@ -14,6 +14,7 @@ from pathlib import Path
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
+from split_serif import split_serif
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "font"
@@ -49,10 +50,10 @@ def main():
             axes = {a.axisTag: weight if a.axisTag == 'wght' else a.defaultValue for a in font['fvar'].axes}
             font = instantiateVariableFont(font, axes, inplace=True)
         font.recalcTimestamp = False
-        supported = set(font.getBestCmap())
-        options = subset.Options()
-        options.flavor = 'woff2'
-        sub = subset.Subsetter(options=options)
+        cmap = font.getBestCmap()
+        assert cmap, origin
+        supported = set(cmap)
+        sub = subset.Subsetter()
         sub.populate(unicodes=wanted & supported)
         sub.subset(font)
         # Distinct names for modified subsets, including fonts with Reserved Font Names.
@@ -66,10 +67,15 @@ def main():
         target = OUT / f'{key}.woff2'
         font.save(target)
         with TTFont(target) as check:
-            assert set(check.getBestCmap()) >= wanted & supported
+            assert set(check.getBestCmap() or {}) >= wanted & supported
         data = target.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        css.append(f'@font-face {{ font-family: "{family}"; src: url("../assets/fonts/{key}.woff2") format("woff2"); font-style: normal; font-weight: {weight}; font-display: swap; }}')
+        rule = f'@font-face {{ font-family: "{family}"; src: url("../assets/fonts/{key}.woff2") format("woff2"); font-style: normal; font-weight: {weight}; font-display: swap; }}'
+        if key == 'serif-sc':
+            (ROOT / 'src/ui-shell/styles/serif-offline.css').write_text(rule + '\n')
+            split_serif(OUT)
+        else:
+            css.append(rule)
         manifest.append({'file': target.name, 'source': source, 'sha256': digest, 'bytes': len(data),
                          'glyphs': len(wanted & supported), 'sourceSha256': hashlib.sha256(origin.read_bytes()).hexdigest()})
         print(f'{key}: {len(data) / 1024:.1f} KiB, {len(wanted & supported)} characters')
