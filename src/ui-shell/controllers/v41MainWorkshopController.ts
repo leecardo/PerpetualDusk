@@ -212,7 +212,7 @@ export function exportAltarUiSnapshotV44(): AltarUiContextSnapshotV44 {
   };
 }
 
-let _lastPreviewDomParamSigV47 = '';
+let _lastWorkshopQuoteSignature = '';
 let _wsCommitInFlightV47 = false;
 
 export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void {
@@ -714,7 +714,7 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
 export function renderV41QuotePreviewDom(v41Opt?: V41LiveSession | null): void {
   const v41 = v41Opt ?? getActiveV41LiveSession();
   if (!v41 || !document.getElementById('v41WsPreviewDiffBox')) return;
-  applyWorkshopPreview(v41, readWorkshopQuote(v41));
+  applyWorkshopPreview(readWorkshopQuote(v41));
 }
 
 function readWorkshopQuote(v41: V41LiveSession) {
@@ -732,22 +732,6 @@ function readWorkshopQuote(v41: V41LiveSession) {
     confirmDestroySocketed: p.confirmDestroySocketed,
     catalog: FORMAL_CATALOG_V41,
   });
-  const signature = JSON.stringify([p.itemUid, p.mode, p.affixId, p.gemId, p.runeId, p.jewelUid, _wsTargetSockets,
-    p.confirmDestroySocketed, p.confirmDisableRisk, p.confirmCrimsonHazard]);
-  return { p, quote, signature };
-}
-
-function applyWorkshopPreview(v41: V41LiveSession, { p, quote, signature }: ReturnType<typeof readWorkshopQuote>): void {
-  const box = document.getElementById('v41WsPreviewDiffBox');
-  if (!box) return;
-  _activeAltarPreviewToken = '';
-
-  const crimsonPanel = document.getElementById('wsCrimsonRiskConfirmPanel');
-  const crimsonTxt = document.getElementById('txtV44WsCrimsonWorstCase');
-  const showCrimson = quote.requiresCrimsonConfirm && p.mode !== 'W10' && Boolean(p.itemUid);
-  if (crimsonPanel) crimsonPanel.classList.toggle('hidden', !showCrimson);
-  if (crimsonTxt && quote.worstCaseDisclosureZh) crimsonTxt.textContent = quote.worstCaseDisclosureZh;
-
   let disableRiskSlotsZh: string | null = null;
   let disableRiskCode: string | null = null;
   if (quote.ok && p.mode === 'W08') {
@@ -760,6 +744,30 @@ function applyWorkshopPreview(v41: V41LiveSession, { p, quote, signature }: Retu
       }
     }
   }
+  const { sess } = p;
+  const target = p.itemUid && !p.mode.startsWith('W07_')
+    ? locateWorkshopItemV41(sess, p.itemUid, FORMAL_CATALOG_V41).found : null;
+  const jewel = p.mode === 'W05_JEWEL' ? sess.wallet.jewels.find(j => j.jewelUid === p.jewelUid) : null;
+  // 挂机结算会更新提交令牌；只比较实际报价、角色及参与锻造的物品。
+  const signature = JSON.stringify([
+    sess.accountId, sess.domain, sess.slotId, sess.heroMeta.createdLogicalMs,
+    target?.item, target?.location.container, jewel, { ...quote, previewToken: undefined },
+    p.mode, p.affixId, p.gemId, p.runeId, _wsTargetSockets, p.confirmDestroySocketed,
+    disableRiskSlotsZh, disableRiskCode,
+  ]);
+  return { p, quote, signature, disableRiskSlotsZh, disableRiskCode };
+}
+
+function applyWorkshopPreview({ p, quote, signature, disableRiskSlotsZh, disableRiskCode }: ReturnType<typeof readWorkshopQuote>): void {
+  const box = document.getElementById('v41WsPreviewDiffBox');
+  if (!box) return;
+  _activeAltarPreviewToken = '';
+
+  const crimsonPanel = document.getElementById('wsCrimsonRiskConfirmPanel');
+  const crimsonTxt = document.getElementById('txtV44WsCrimsonWorstCase');
+  const showCrimson = quote.requiresCrimsonConfirm && p.mode !== 'W10' && Boolean(p.itemUid);
+  if (crimsonPanel) crimsonPanel.classList.toggle('hidden', !showCrimson);
+  if (crimsonTxt && quote.worstCaseDisclosureZh) crimsonTxt.textContent = quote.worstCaseDisclosureZh;
 
   const crimsonGateBlocked = showCrimson && !p.confirmCrimsonHazard;
   const html = renderStaticAltarQuoteBoxHtmlV44({
@@ -771,7 +779,7 @@ function applyWorkshopPreview(v41: V41LiveSession, { p, quote, signature }: Retu
 
   if (tryApplyAltarQuoteWithTokenGuardV44(box, quote, quote.previewToken, html)) {
     _activeAltarPreviewToken = quote.previewToken;
-    _lastPreviewDomParamSigV47 = signature;
+    _lastWorkshopQuoteSignature = signature;
   }
   const commitBtn = document.getElementById('btnV41WsCommitCraft') as HTMLButtonElement | null;
   if (commitBtn) {
@@ -1444,30 +1452,26 @@ export function bindV41MainWorkshopEvents(): void {
         if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
 
         const preview = readWorkshopQuote(v41);
-        const { p: liveParams, quote: liveQuote, signature: curDomParamSig } = preview;
+        const { p: liveParams, quote: liveQuote } = preview;
         const banner = document.getElementById('v41WsCommitResultBanner');
 
         if (liveQuote.requiresCrimsonConfirm && liveParams.mode !== 'W10' && !liveParams.confirmCrimsonHazard) {
-          applyWorkshopPreview(v41, preview);
+          applyWorkshopPreview(preview);
           if (banner) {
             renderSafeHtml(banner, `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('CRIMSON_CONFIRM_REQUIRED'))}（原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">CRIMSON_CONFIRM_REQUIRED</span>`);
           }
           return;
         }
 
-        if (
-          _activeAltarPreviewToken &&
-          _lastPreviewDomParamSigV47 === curDomParamSig &&
-          !isAltarPreviewTokenFreshV44(_activeAltarPreviewToken, liveQuote.previewToken)
-        ) {
-          applyWorkshopPreview(v41, preview);
+        if (_activeAltarPreviewToken && _lastWorkshopQuoteSignature !== preview.signature) {
+          applyWorkshopPreview(preview);
           if (banner) {
             renderSafeHtml(banner, `⚠ 锻造未执行：${escHtmlV41(translateV41ErrorCodeZh('STALE_PREVIEW_TOKEN'))}（已刷新最新零消耗报价，原装备与材料未发生任何变动）。<span class="hidden" aria-hidden="true">STALE_PREVIEW_TOKEN</span>`);
           }
           return;
         }
         if (!isAltarPreviewTokenFreshV44(_activeAltarPreviewToken, liveQuote.previewToken)) {
-          applyWorkshopPreview(v41, preview);
+          applyWorkshopPreview(preview);
         }
 
         const selectedUidBefore = liveParams.itemUid;

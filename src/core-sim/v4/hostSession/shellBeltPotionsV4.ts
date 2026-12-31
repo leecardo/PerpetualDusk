@@ -2,6 +2,28 @@
 import { SoundFx } from '../../ports.js';
 
 type PotionKind = 'heal' | 'mana' | 'rejuv';
+
+export function supplyClearedWavesV4(
+  belt: Record<PotionKind, number>,
+  waves: readonly { isBossWave: boolean; killedEliteCount: number }[],
+  count = 1, nextIndex = 0,
+): void {
+  // 离线模板循环使用，从下一波往回数本次实际结算的波次。
+  let index = nextIndex;
+  for (let i = 0; i < count; i++) {
+    index = (index + waves.length - 1) % waves.length;
+    const wave = waves[index];
+    if (wave.isBossWave) {
+      belt.heal = belt.mana = belt.rejuv = 4;
+      return;
+    }
+    const elite = wave.killedEliteCount > 0;
+    belt.heal = Math.min(4, belt.heal + (elite ? 2 : 1));
+    belt.mana = Math.min(4, belt.mana + 2);
+    if (elite) belt.rejuv = Math.min(4, belt.rejuv + 1);
+    if (belt.heal === 4 && belt.mana === 4 && belt.rejuv === 4) return;
+  }
+}
 type PotionFailure = 'invalid_target' | 'dead' | 'invalid_kind' | 'full' | 'empty' | 'cooldown';
 export type BeltPotionResultV4 = { ok: true; kind: PotionKind } | { ok: false; reason: PotionFailure };
 

@@ -434,6 +434,7 @@ export const ChronicleRuntime: any = {
     const sl = this.getActiveSlot();
     if (sl && !sl.isStandbyPreview) {
       depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); holdSlotAtCampV4(sl);
+      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
       AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes();
       spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave();
     }

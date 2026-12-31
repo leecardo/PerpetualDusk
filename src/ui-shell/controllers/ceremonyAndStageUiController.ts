@@ -99,7 +99,7 @@ import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
   showToastUi as showToast, renderAllUi as renderAll,
   renderBattleDynamic, renderInventoryView,
-  qualityCssClass
+  qualityCssClass, beltInBattle
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 import { RuinsUxRuntime } from './ruinsUxController';
@@ -1903,8 +1903,7 @@ export const Stage9Runtime: any = {
         return;
       }
       if ((e.target as HTMLElement).closest('#btnDrawerRefill')) {
-        const c = Game.combat;
-        if ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime as any)?.activeRealmEncounter) || (c && !c.inRestPhase && Array.isArray(c.enemies) && c.enemies.some((en: any) => en && en.hp > 0))) {
+        if (beltInBattle()) {
           showToast('交战中无法免费补药，请清波整备或回城补给', 'warn');
           return;
         }

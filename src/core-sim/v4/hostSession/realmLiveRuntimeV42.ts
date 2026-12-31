@@ -121,6 +121,7 @@ async function publishRealmV42(state: RealmCharacterStateV42, valid: () => boole
     const sl = cr.getActiveSlot();
     Object.assign(sl, state.lastTerminal.returnLocation);
     sl.waveTicks = 0;
+    if (state.lastTerminal.outcome === 'victory') Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     if (state.lastTerminal.outcome === 'defeat') {
       sl.isFallenHardcore = sl.realm === 'hardcore';
       if (sl.isFallenHardcore) { Game.paused = true; Game.combat.hero.hp = 0; }

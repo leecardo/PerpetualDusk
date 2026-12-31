@@ -8,6 +8,7 @@ import {
 
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
+import { supplyClearedWavesV4 } from './shellBeltPotionsV4.js';
 import { drawUint32V4 } from '../foundation/rng.js';
 import { creditWaveXpV4 } from './waveProgressionV4.js';
 import {
@@ -209,6 +210,8 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     SoundFx.levelUpChime();
     pushLog(`★ 等级提升！${sl.heroName} 晋升至 Lv.${sl.level}（+5 属性点 / +1 技能点，生命法力全满）！`, 'q-unique font-bold');
+  } else {
+    supplyClearedWavesV4(Game.combat.belt, [waveInput]);
   }
   recordActUnlockOnBossClearV42(sl, curr, waveInput.isBossWave);
 

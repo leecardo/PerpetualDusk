@@ -33,7 +33,7 @@ function loadBundle() {
         export * from './src/core-sim/v4/hostSession/waypointAndRealmCatalogV42';
         export * from './src/core-sim/v4/hostSession/enemyAffixAndCurseRuntimeV42';
         export * from './src/core-sim/v4/hostSession/shellLiveDefenseAndPotionsV4';
-        export { useBeltPotionV4 } from './src/core-sim/v4/hostSession/shellBeltPotionsV4';
+        export { useBeltPotionV4, supplyClearedWavesV4 } from './src/core-sim/v4/hostSession/shellBeltPotionsV4';
         export { calcLevelXpEfficiencyV4, HELL_TORMENT_OATHS_V4 } from './src/core-sim/v4/hostSession/shellDagAndSlotsV4';
         export { V4LiveRuntimeSession } from './src/core-sim/v4/hostSession/v4LiveSession';
         export { Game } from './src/core-sim/state';
@@ -297,6 +297,18 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   convElite.hp = 0;
   assert.equal(api.getLiveEnemyConvictionStripV42(c1), 0);
 
+  const belt = { heal: 0, mana: 0, rejuv: 0 };
+  const normal = { killedEliteCount: 0, isBossWave: false };
+  const elite = { ...normal, killedEliteCount: 2 };
+  const boss = { ...elite, isBossWave: true };
+  api.supplyClearedWavesV4(belt, [normal]);
+  assert.deepEqual(belt, { heal: 1, mana: 2, rejuv: 0 });
+  api.supplyClearedWavesV4(belt, [elite]);
+  assert.deepEqual(belt, { heal: 3, mana: 4, rejuv: 1 });
+  api.supplyClearedWavesV4(belt, [boss, elite, normal], 2, 0);
+  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 2 });
+  api.supplyClearedWavesV4(belt, [boss]);
+  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 4 });
   // 2. Hit applies poison DoT + mana burn respecting floor, poison reduces belt potion heal by 35%, cleanse runs BEFORE same-frame DoT tick
   const c2 = makeCombat();
   const soulPoisoner = {

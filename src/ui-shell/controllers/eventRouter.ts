@@ -26,7 +26,7 @@ import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
   showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll,
   renderHud, renderBattleDynamic, renderCombatLogs, renderInventoryView,
-  renderGambitAndAtlasView, renderGrailView
+  renderGambitAndAtlasView, renderGrailView, beltInBattle
 } from './hudAndViewsController';
 import {
   ProgressiveUiRuntime, Stage9Runtime, syncLootFilterControlsUI
@@ -467,8 +467,7 @@ export function bindAllEvents() {
     btnQuickBuyMercEl.addEventListener('click', () => { reviveMercenaryWithGold(); });
   }
   document.getElementById('btnRefillBelt').addEventListener('click', () => {
-    const c = Game.combat;
-    if ((typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime as any)?.activeRealmEncounter) || (c && !c.inRestPhase && Array.isArray(c.enemies) && c.enemies.some((en: any) => en && en.hp > 0))) {
+    if (beltInBattle()) {
       showToast('交战中无法免费补药，请清波整备或回城补给', 'warn');
       return;
     }
