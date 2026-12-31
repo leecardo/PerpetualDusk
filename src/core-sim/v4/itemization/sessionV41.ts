@@ -87,6 +87,10 @@ export class V41LiveSession {
     this.lastCommitError = null;
   }
 
+  public hasPendingWrites(): boolean {
+    return this.pendingWriteCount > 0;
+  }
+
   public async waitForPendingWrites(): Promise<void> {
     while (this.pendingWriteCount > 0) {
       await this.writes;

@@ -287,7 +287,7 @@ async function verifyAltarAndGrailEdgesInTab(tab) {
     const postLockTarget = live.getSession().inventory.find((x) => x.itemUid === craftTarget.itemUid);
     postLockTarget.rarity = 'magic';
     postLockTarget.itemLevel = 58;
-    postLockTarget.remainingFp = 18;
+    postLockTarget.maxInitialFp = Math.max(postLockTarget.maxInitialFp || 0, 28); postLockTarget.remainingFp = 28;
     postLockTarget.affixes = [{ affixId: 'v41_aff_core_life', scope: 'core_defense', tier: 1, reqLevel: 1, payload: { flatLife: 20 } }];
     live.getSession().wallet.miasmaEssence = 6;
     document.querySelector('[data-ws-submode="W11_DEFENSE"]')?.click(); // renders enabled button & locks previewToken
@@ -299,16 +299,12 @@ async function verifyAltarAndGrailEdgesInTab(tab) {
       && (document.getElementById('v41WsCommitResultBanner')?.textContent || '').includes('STALE_PREVIEW_TOKEN');
     // 无关库存变更推进 rev，不应要求再次确认相同的报价。
     const prevRev = live.getSession().rev;
-    const unrelated = await live.commitIntent({ kind: 'buy_vendor_base_v41', expectedRev: prevRev,
-      baseId: 'v41_base_26_body_armor_norm', guaranteedOpenSockets: 0 });
+    const unrelated = await live.commitIntent({ kind: 'buy_vendor_base_v41', expectedRev: prevRev, baseId: 'v41_base_26_body_armor_norm', guaranteedOpenSockets: 0 });
     if (!unrelated.ok || live.getSession().rev <= prevRev) throw new Error('unrelated commit failed: ' + unrelated.errorCode);
-    const commitBtn = document.getElementById('btnV41WsCommitCraft');
-    const banner = document.getElementById('v41WsCommitResultBanner');
-    banner.textContent = '';
-    commitBtn?.click();
+    const commitBtn = document.getElementById('btnV41WsCommitCraft'), banner = document.getElementById('v41WsCommitResultBanner');
+    banner.textContent = ''; commitBtn?.click();
     if (banner.textContent.includes('STALE_PREVIEW_TOKEN')) throw new Error('unrelated revision blocked forge');
-    commitBtn?.click();
-    await live.waitForPendingWrites();
+    commitBtn?.click(); await live.waitForPendingWrites();
     const doubleClickSingleDeduct = live.getSession().wallet.miasmaEssence === miasmaPreStale - 2;
     document.querySelector('[data-ws-submode="W11_MASTERY"]')?.click();
     const switchedToMastery = document.getElementById('selV41WsCraftId')?.value === 'W11_MASTERY';

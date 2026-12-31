@@ -58,6 +58,8 @@ export function stepTacticalEscapeV46(c: any, chronicle: any, sl: any): boolean 
       Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true, waveStatusV46: null });
       c.enemies = [];
       c.hero.hp = c.hero.maxHp;
+      c.hero.mp = c.hero.mana = c.hero.maxMana;
+      c.belt = { rejuv: 4, heal: 4, mana: 4 };
       c.enemyStatusV42 = createEnemyStatusRuntimeStateV42(c.tick ?? 0);
       chronicle.syncDagToLegacyMapNodes?.();
       pushLog('🚪 触发濒危自动回城：生命跌破安全线且腰带告罄，已安全撤回营地！', 'text-amber-300 font-bold');
@@ -82,8 +84,10 @@ export function stepSafeCampTickHelperV46(params: {
   const { c, chronicle, sess, sl, curr } = params;
   c.tick = (c.tick || 0) + 1;
   const isManualHold = Boolean(sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual');
+  const beltFull = Boolean(c.belt && c.belt.rejuv === 4 && c.belt.heal === 4 && c.belt.mana === 4);
   const alreadyRested = isManualHold
     && (!Array.isArray(c.enemies) || c.enemies.length === 0)
+    && beltFull
     && c.hero.maxHp > 0 && c.hero.hp >= c.hero.maxHp
     && c.hero.maxMana > 0 && c.hero.mana >= c.hero.maxMana
     && c.liveTotalDps === 0
@@ -92,6 +96,7 @@ export function stepSafeCampTickHelperV46(params: {
   const heroStCamp = params.syncLiveHeroStats(sess, sl);
   params.syncVitalsCaps(c, heroStCamp, getMercAggregatedStats(), true);
   params.syncHeroVitals(c, sess.getLiveWorld());
+  if (!beltFull) c.belt = { rejuv: 4, heal: 4, mana: 4 };
   if (c.enemies.length > 0) c.enemies = [];
   if (c.recentDmgWindow.length > 0 || c.liveTotalDps !== 0 || c.liveHeroDps !== 0 || c.liveMercDps !== 0) {
     Object.assign(c, { recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0 });

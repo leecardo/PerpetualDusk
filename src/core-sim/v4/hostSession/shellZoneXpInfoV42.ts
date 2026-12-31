@@ -1,5 +1,6 @@
 import { ensureSlotDifficultyFields } from '../../formulas/statsAndPierce.js';
 import { renderAll, showToast, StageBridge } from '../../ports.js';
+import { Game } from '../../state.js';
 import { isEquipmentStorageFullV41 } from '../itemization/index.js';
 import { flushCoalescedOnlineWavesNowV43 } from './onlineWaveCoalescerV43.js';
 import { calcLevelXpEfficiencyV4, generate15LayerDagV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
@@ -187,6 +188,7 @@ export function executeSwitchSlotDifficultyV43(cr: any, diff: string, extractFir
   sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff);
   sl.currentNodeId = 'd0_camp';
   sl.waveTicks = 0;
+  if (Game.combat) Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
   finalizeHostNavigationRefreshV43(cr, 'd0_camp');
   return true;
 }

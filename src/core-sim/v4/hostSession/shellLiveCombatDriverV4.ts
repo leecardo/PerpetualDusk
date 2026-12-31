@@ -210,9 +210,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     SoundFx.levelUpChime();
     pushLog(`★ 等级提升！${sl.heroName} 晋升至 Lv.${sl.level}（+5 属性点 / +1 技能点，生命法力全满）！`, 'q-unique font-bold');
-  } else {
-    supplyClearedWavesV4(Game.combat.belt, [waveInput]);
-  }
+  } else supplyClearedWavesV4(Game.combat.belt, [waveInput]);
   recordActUnlockOnBossClearV42(sl, curr, waveInput.isBossWave);
 
   const originDiff = sl.difficulty || 'normal';
@@ -221,10 +219,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     sl.waypointWaveNumber = plan.nextWaypointWaveNumber;
     sl.waypointCycleIndex = plan.nextWaypointCycleIndex;
     AutoCruiseCore.wavesClearedInCurrentNode = waveInput.isFinalWave ? 0 : waveInput.waveNumber;
-    pushLog(
-      `⚔ 清剿【${curr?.name || '古路点'}】第 ${waveInput.waveNumber}/${WAYPOINT_WAVE_COUNT_V42} 波敌群，经验 +${plan.xpGain}。`,
-      'text-emerald-300',
-    );
+    pushLog(`⚔ 清剿【${curr?.name || '古路点'}】第 ${waveInput.waveNumber}/${WAYPOINT_WAVE_COUNT_V42} 波敌群，经验 +${plan.xpGain}。`, 'text-emerald-300');
   } else {
     AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
     const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
@@ -253,8 +248,6 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     if (!StageBridge.isVsyncActivelyDriving?.()) StageBridge.paintBattleFrameIfDue?.(0);
   }
 }
-
-
 
 export function applyHeroHitSustainV4(
   c: any,
@@ -499,7 +492,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
     return;
   }
-  // 保持约 12.5 次/秒（HUD 约 2.5 次/秒），避免倍速同时放大 DOM 刷新频率。
+  // 按倍速缩放，保持约 12.5/2.5 Hz DOM 刷新。
   if (c.tick % (2 * Game.speedMult) === 0) getUiHooks().renderBattleDynamic(true);
   if (c.tick % (10 * Game.speedMult) === 0) getUiHooks().renderHud();
 }

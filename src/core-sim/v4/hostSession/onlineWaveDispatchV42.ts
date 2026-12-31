@@ -86,7 +86,10 @@ function handleFailedOnlineWaveCommitV42(
     if (v41 === getRegisteredV41SessionForHostV4() && chronicle.getActiveSlot?.() === sl) {
       holdSlotAtCampV4(sl);
       AutoCruiseCore.wavesClearedInCurrentNode = 0;
-      if (Game.combat) Game.combat.enemies = [];
+      if (Game.combat) {
+        Game.combat.enemies = [];
+        Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+      }
       chronicle.syncDagToLegacyMapNodes();
       chronicle.syncLedgerScopesAndSave?.();
       renderAll();

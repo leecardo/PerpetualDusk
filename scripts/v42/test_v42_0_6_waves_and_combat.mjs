@@ -297,18 +297,7 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   convElite.hp = 0;
   assert.equal(api.getLiveEnemyConvictionStripV42(c1), 0);
 
-  const belt = { heal: 0, mana: 0, rejuv: 0 };
-  const normal = { killedEliteCount: 0, isBossWave: false };
-  const elite = { ...normal, killedEliteCount: 2 };
-  const boss = { ...elite, isBossWave: true };
-  api.supplyClearedWavesV4(belt, [normal]);
-  assert.deepEqual(belt, { heal: 1, mana: 2, rejuv: 0 });
-  api.supplyClearedWavesV4(belt, [elite]);
-  assert.deepEqual(belt, { heal: 3, mana: 4, rejuv: 1 });
-  api.supplyClearedWavesV4(belt, [boss, elite, normal], 2, 0);
-  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 2 });
-  api.supplyClearedWavesV4(belt, [boss]);
-  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 4 });
+  testBeltSupplyAfterClearedWaves(api);
   // 2. Hit applies poison DoT + mana burn respecting floor, poison reduces belt potion heal by 35%, cleanse runs BEFORE same-frame DoT tick
   const c2 = makeCombat();
   const soulPoisoner = {
@@ -365,6 +354,23 @@ function testM13LiveDefenseCounterStatusIntegration(api) {
   assert.equal(bm.hpLost, 4);
 
   verifyM13CleanseCheckpointReplayAndDeathCleanup(api, makeCombat, sl, heroSt);
+}
+
+function testBeltSupplyAfterClearedWaves(api) {
+  const belt = { heal: 0, mana: 0, rejuv: 0 };
+  const normal = { killedEliteCount: 0, isBossWave: false };
+  const elite = { ...normal, killedEliteCount: 2 };
+  const boss = { ...elite, isBossWave: true };
+  api.supplyClearedWavesV4(belt, [normal]);
+  assert.deepEqual(belt, { heal: 1, mana: 2, rejuv: 0 });
+  api.supplyClearedWavesV4(belt, [elite]);
+  assert.deepEqual(belt, { heal: 3, mana: 4, rejuv: 1 });
+  api.supplyClearedWavesV4(belt, [boss, elite, normal], 2, 0);
+  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 2 });
+  api.supplyClearedWavesV4(belt, [boss]);
+  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 4 });
+  api.supplyClearedWavesV4(belt, []);
+  assert.deepEqual(belt, { heal: 4, mana: 4, rejuv: 4 });
 }
 
 function verifyM13CleanseCheckpointReplayAndDeathCleanup(api, makeCombat, sl, heroSt) {

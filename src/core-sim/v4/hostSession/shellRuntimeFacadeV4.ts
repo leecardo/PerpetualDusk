@@ -461,7 +461,7 @@ export const ChronicleRuntime: any = {
       }
       renderAll();
       return;
-    } else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; }
+    } else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 }; }
     this.syncLedgerScopesAndSave(); renderAll();
   },
   openWipeAllChronicleModal() {},

@@ -4,10 +4,11 @@ import { SoundFx } from '../../ports.js';
 type PotionKind = 'heal' | 'mana' | 'rejuv';
 
 export function supplyClearedWavesV4(
-  belt: Record<PotionKind, number>,
+  belt: Record<PotionKind, number> | null | undefined,
   waves: readonly { isBossWave: boolean; killedEliteCount: number }[],
   count = 1, nextIndex = 0,
 ): void {
+  if (!belt || waves.length === 0 || count <= 0) return;
   // 离线模板循环使用，从下一波往回数本次实际结算的波次。
   let index = nextIndex;
   for (let i = 0; i < count; i++) {

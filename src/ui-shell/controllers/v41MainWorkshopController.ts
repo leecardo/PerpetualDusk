@@ -390,6 +390,7 @@ export function resetAltarWorkbenchUiStateV44(): void {
   _wsRwFilter = 'all';
   _wsBatchGemColor = 'all';
   _activeAltarPreviewToken = '';
+  _lastWorkshopQuoteSignature = '';
   _lastRenderedAltarItemUid = '';
   _wsActiveRunewordId = '';
   _wsDefeatGemElement = null;
@@ -1076,6 +1077,13 @@ export function bindV41MainWorkshopEvents(): void {
   if (!sec || (sec as any)._v41MainWsBound) return;
   (sec as any)._v41MainWsBound = true;
 
+  const drainWorkshopWritesBeforeCommit = async (v41: V41LiveSession) => {
+    for (let step = 0; step < 8 && (hasPendingV41SettlementsV4() || v41.hasPendingWrites()); step += 1) {
+      if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+      if (v41.hasPendingWrites()) await v41.waitForPendingWrites();
+    }
+  };
+
   const refreshAllViews = (v41: V41LiveSession) => {
     projectV41LoadoutToHostGameV4(v41);
     renderV41MainInventoryWorkspace(v41);
@@ -1115,7 +1123,7 @@ export function bindV41MainWorkshopEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wsToggleJewelLock.getAttribute('data-v48-ws-toggle-jewel-lock') || '';
         const locked = wsToggleJewelLock.getAttribute('data-v48-lock-target') === '1';
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
         const res = await v41.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: v41.getSession().rev, jewelUids: [uid], locked });
         _wsFocusedJewelUid = uid;
         showToast(res.ok ? (locked ? '🔒 已锁定该宝珠' : '🔓 已解锁该宝珠') : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
@@ -1127,7 +1135,7 @@ export function bindV41MainWorkshopEvents(): void {
       if (wsReforgeJewel) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wsReforgeJewel.getAttribute('data-v48-ws-reforge-jewel') || '';
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
         const res = await v41.commitIntent({ kind: 'reforge_jewel_v48', expectedRev: v41.getSession().rev, mode: 'reroll_rare', jewelUids: [uid] });
         _wsFocusedJewelUid = uid;
         if (res.ok) {
@@ -1298,7 +1306,7 @@ export function bindV41MainWorkshopEvents(): void {
       const quickRuneBtn = target.closest('[data-v44-ws-quick-rune]') as HTMLElement | null;
       if (quickRuneBtn) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
         const outputRuneId = (quickRuneBtn.getAttribute('data-v44-ws-quick-rune') || 'R02') as RuneIdV41;
         const res = await v41.commitIntent({
           kind: 'workshop_craft_v41',
@@ -1373,7 +1381,7 @@ export function bindV41MainWorkshopEvents(): void {
 
       if (target.closest('#btnV41BuyVendorBase')) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
         const raw = (sec.querySelector('#selV41VendorBase') as HTMLSelectElement | null)?.value || _wsVendorSpec;
         _wsVendorSpec = raw;
         const [baseId, socStr] = raw.split(':');
@@ -1401,7 +1409,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (_wsCommitInFlightV47) return;
         _wsCommitInFlightV47 = true;
         try {
-          if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+          if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
           const uids = v41
             .getSession()
             .inventory.filter((x) => !x.locked && x.sockets.every((s) => s.kind === 'empty'))
@@ -1426,7 +1434,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (_wsCommitInFlightV47) return;
         _wsCommitInFlightV47 = true;
         try {
-          if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+          if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
           const sess = v41.getSession();
           const relicUid = (document.getElementById('selV41WsQuickRelic') as HTMLSelectElement | null)?.value ?? '';
           const res = await v41.commitIntent({ kind: 'equip_relic', expectedRev: sess.rev, relicUid });
@@ -1449,7 +1457,7 @@ export function bindV41MainWorkshopEvents(): void {
         if (_wsCommitInFlightV47) return;
         _wsCommitInFlightV47 = true;
         try {
-        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
 
         const preview = readWorkshopQuote(v41);
         const { p: liveParams, quote: liveQuote } = preview;

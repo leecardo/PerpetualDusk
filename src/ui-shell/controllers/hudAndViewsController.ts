@@ -272,7 +272,8 @@ export function renderBattleDynamic(passive = false) {
   syncHudText('potCountMana', `${c.belt.mana}/4`);
   const fighting = beltInBattle();
   const full = c.belt.rejuv === 4 && c.belt.heal === 4 && c.belt.mana === 4;
-  const supply = c.enemies?.some((e: any) => e?.isBoss) ? '击败首领补满'
+  const supply = hasLiveRealmV42() ? '秘境胜利补满'
+    : c.enemies?.some((e: any) => e?.isBoss) ? '击败首领补满'
     : c.enemies?.some((e: any) => e?.isElite) ? '清波：红+2 蓝+2 紫+1' : '清波：红+1 蓝+2';
   for (const id of ['btnRefillBelt', 'btnDrawerRefill']) {
     const button = document.getElementById(id) as HTMLButtonElement | null;
