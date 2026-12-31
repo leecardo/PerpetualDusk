@@ -562,7 +562,7 @@ export function buildDynamicDualMasteryGuide(pri: string, sec: string, doc = 'A'
   };
 }
 
-export const BuildSynergyCore: any = {
+export const BuildSynergyCore = {
   syncUnspentBadges() {},
   openCampfireHall() { getUiHooks().openCampfireHall(); },
   renderCampfireSelectorUI() { getUiHooks().renderCampfireAndCharIfActive(); },
@@ -666,7 +666,7 @@ export const BuildSynergyCore: any = {
     shadow_assassin:   { A: ['🔥⚡ 火雷诡雷连爆 + 双雷塔协射', 'border-teal-400/60 text-teal-200'], B: ['⚔🩸 物理龙爪碎骨流血 + 暗影分身', 'border-orange-400/60 text-amber-200'] },
     valkyrie_ranger:   { A: ['⚔ 物理穿云齐射 + 金翼女武神CB', 'border-amber-400/60 text-amber-200'], B: ['⚡ 闪电裂变雷标 + 内视破抗雷矢', 'border-sky-400/60 text-yellow-200'] },
     primal_druid:      { A: ['🌪💚 物理狂风回血 + 20%橡木飓风环', 'border-emerald-400/60 text-emerald-200'], B: ['⚔🩸 双狂狼物理压碎扑杀 + 24%护主', 'border-amber-500/60 text-amber-200'] }
-  },
+  } satisfies Record<string, Record<string, [string, string]>>,
 
   getPrimarySkillDamageBadge(masteryKey: string, nodeIdx: number, curDoc = 'A') {
     const table: Record<string, [string, string][]> = {
@@ -763,7 +763,7 @@ export const BuildSynergyCore: any = {
     shadow_assassin:   { A: [0.042, 0.020, 0.030, 0.014, 0.008, '五塔齐射阵地火力'], B: [0.033, 0.015, 0.047, 0.022, 0.009, '凤凰双爪五连终结'] },
     valkyrie_ranger:   { A: [0.040, 0.017, 0.033, 0.015, 0.008, '满穿排箭扇面覆盖'], B: [0.039, 0.019, 0.047, 0.022, 0.009, '裂变雷标+四重雷矛'] },
     primal_druid:      { A: [0.037, 0.018, 0.033, 0.015, 0.008, '极地风火持续席卷'], B: [0.033, 0.015, 0.043, 0.020, 0.008, '狼熊狂怒撕裂碎颅'] }
-  },
+  } as Record<string, Record<string, [number, number, number, number, number, string]>>,
   // 8副专精跨界被动对主攻的差异化协同增幅: [对群每点%, 对单每点%, 副修倾向]
   SEC_PASSIVE_SYNERGY: {
     storm_sorcery:     [0.0060, 0.0045, '感电破抗偏群'],
@@ -774,7 +774,7 @@ export const BuildSynergyCore: any = {
     shadow_assassin:   [0.0052, 0.0072, '武学致命偏单'],
     valkyrie_ranger:   [0.0068, 0.0058, '穿刺暴击双优'],
     primal_druid:      [0.0038, 0.0052, '兽灵压碎厚血']
-  },
+  } as Record<string, [number, number, string]>,
   // v60：主专精 16 条路线与副专精 16 套支援倾向的伤害系别矩阵（用于严格判定【★同系元素/物理共鸣】与【❖异系破壁互补】对称平衡！）
   PRI_ROUTE_ELEMENTS: {
     storm_sorcery:     { A: ['light'],              B: ['cold', 'fire'] },
@@ -803,7 +803,7 @@ export const BuildSynergyCore: any = {
     light: '⚡闪电',
     magic: '✦纯魔法',
     poison: '☣剧毒'
-  },
+  } as Record<string, string>,
 
   getDualMasteryResonanceProfile(pri: string, sec: string, doc = 'A', secDoc = 'A', secTotal = 0) {
     const pts = Math.max(0, Math.min(24, Math.floor(secTotal || 0)));
@@ -924,7 +924,7 @@ export const BuildSynergyCore: any = {
     const secTotal = Math.min(24, Math.max(0, (b.secSkills || []).reduce((s: number, x: number) => s + (x || 0), 0)));
     const pTbl = this.PRI_DOCTRINE_SYNERGY[pri];
     const v2PriDoc = getPrimaryDoctrineV2(pri, doc);
-    const pRow = (pTbl && pTbl[doc])
+    const pRow: (typeof pTbl)[string] = (pTbl && pTbl[doc])
       ? pTbl[doc]
       : [
           v2PriDoc.synergy.mainSelfPerHardPt,
@@ -1422,7 +1422,7 @@ export const BuildSynergyCore: any = {
     const msgSummary = [statParts.join('/'), skParts.join('/')].filter(Boolean).join(' · ');
     showToast(`★【${plan.archetypeTitle}】智能配点完成：${msgSummary}${routeLockWarn}`, 'gold');
     renderAll();
-    if (typeof this.evaluateAndCelebrateBreakpoints === 'function') {
+    if ('evaluateAndCelebrateBreakpoints' in this && typeof this.evaluateAndCelebrateBreakpoints === 'function') {
       this.evaluateAndCelebrateBreakpoints(false);
     }
     return { addedStat: addedStr + addedDex + addedVit + addedEne, addedSkill: addedPri + addedSec, plan };

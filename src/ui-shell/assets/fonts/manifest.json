@@ -32,6 +32,22 @@
     "sourceSha256": "706b8c0de2deff6cbc0c87e2cdedfd33a78b7ffd76cebb4549012f197ba611fe"
   },
   {
+    "file": "serif-camp.woff2",
+    "source": "serif-sc.woff2",
+    "sha256": "ec7fb56aeb26fe6383f96593c6dba512f0d81f5c9e8b3024b8e0d091ed8b5347",
+    "bytes": 33612,
+    "glyphs": 220,
+    "sourceSha256": "88fafd10f9cea0a92189ac5164d1d765e8e4e561ce39c881938797c54de653b6"
+  },
+  {
+    "file": "serif-rest.woff2",
+    "source": "serif-sc.woff2",
+    "sha256": "f7c3fb42a43ad30510519360ccab499222130dc3aafb3f8021a9bcaa11f4f64e",
+    "bytes": 1028380,
+    "glyphs": 2115,
+    "sourceSha256": "88fafd10f9cea0a92189ac5164d1d765e8e4e561ce39c881938797c54de653b6"
+  },
+  {
     "file": "pixel-sc.woff2",
     "source": "fusion-pixel/fusion-pixel-12px-proportional-zh_hans.ttf.woff2",
     "sha256": "d26cf0e289e71772e8bc136e30f4638b97f1fb9eeceb218951c24a8f79a55edb",

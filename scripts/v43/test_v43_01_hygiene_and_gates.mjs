@@ -27,6 +27,14 @@ import {
   auditNoCheat300CardsV43,
   loadCoreSimBundleV43,
 } from './_auditHelpersV43.mjs';
+import { typecheckWorkers } from './run_gates_v43.mjs';
+
+const GiB = 2 ** 30;
+assert.equal(typecheckWorkers(4, 0), 1);
+assert.equal(typecheckWorkers(4, 2 * GiB - 1), 1);
+assert.equal(typecheckWorkers(4, 2 * GiB), 2);
+assert.equal(typecheckWorkers(1, 8 * GiB), 1);
+assert.equal(typecheckWorkers(4, 8 * GiB), 4);
 
 const SIX_CRITICAL_PRE_SPLIT_FILES = [
   'src/core-sim/v4/hostSession/v41BridgeCombatProjectionV4.ts',

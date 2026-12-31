@@ -29,9 +29,26 @@ type CodexSlot = {
   charBuild?: { doctrine?: string; secDoctrine?: string; secSkills?: number[] };
 };
 
+export interface CodexPresentationHost {
+  codexTab: string;
+  codexQuery: string;
+  codexRwFilter: string;
+  codexPropSection: string;
+  codexSelectedPri: string | null;
+  codexSelectedSec: string | null;
+  codexSelectedDoc: string | null;
+  codexSelectedSecDoc: string | null;
+  _lastCodexRenderSig: string;
+  ROUTE_DAMAGE_GUIDE: Record<string, Record<string, { dmgTag: string; cls: string; pattern: string; isDualAoe?: boolean; scaling: string }>>;
+  SEC_ROUTE_DAMAGE_GUIDE: Record<string, Record<string, [string, string]>>;
+  syncCodexTabButtonsUI(): void;
+  getPrimarySkillDamageBadge(masteryKey: string, nodeIdx: number, curDoc?: string): [string, string];
+  getPointPools(sl: unknown): { unspentStat: number; unspentSkill: number };
+}
+
 // Mixed into the existing controller so rendering and event handlers share one state.
-export const codexPresentation = {
-  renderCodexView(forceRedraw = false) {
+const codexView = {
+  renderCodexView(this: CodexPresentationHost & typeof chapters & typeof search, forceRedraw = false): void {
     if (Game.activeTab !== 'codex') return;
     const box = document.getElementById('codexContentContainer');
     if (!box) return;
@@ -764,8 +781,10 @@ export const codexPresentation = {
       `);
     }
   },
+};
 
-  renderCodexRunewordsHtml(filterStr = '') {
+const chapters = {
+  renderCodexRunewordsHtml(this: CodexPresentationHost, filterStr = '') {
     const activeSl = (typeof ChronicleRuntime !== 'undefined' && (ChronicleRuntime.initialized || (Array.isArray(ChronicleRuntime.slots) && ChronicleRuntime.slots.length > 0)))
       ? ChronicleRuntime.getActiveSlot()
       : null;
@@ -909,7 +928,7 @@ export const codexPresentation = {
     `;
   },
 
-  renderCodexBuildMasterGuideHtml(sl: CodexSlot | null, _clvl: number) {
+  renderCodexBuildMasterGuideHtml(this: CodexPresentationHost, sl: CodexSlot | null, _clvl: number) {
     const curPri = sl?.primaryMastery || 'storm_sorcery';
     const bisMatrix = [
       {
@@ -1087,7 +1106,7 @@ export const codexPresentation = {
     `;
   },
 
-  renderCodexProprietarySystemsHtml(sl: CodexSlot | null, clvl: number) {
+  renderCodexProprietarySystemsHtml(this: CodexPresentationHost, sl: CodexSlot | null, clvl: number) {
     const pri = sl?.primaryMastery || 'storm_sorcery';
     const sec = (!sl?.secondaryMastery || sl.secondaryMastery === pri)
       ? (Object.keys(MASTERY_DEFS).find(k => k !== pri) || 'horadric_arcanist')
@@ -1483,8 +1502,10 @@ export const codexPresentation = {
       </div>
     `;
   },
+};
 
-  renderCodexGlobalSearchHtml(q: string, _clvl: number) {
+const search = {
+  renderCodexGlobalSearchHtml(this: CodexPresentationHost & typeof chapters, q: string, _clvl: number): string {
     const rwHtml = this.renderCodexRunewordsHtml(q);
     const uniqHits = UNIQUES.filter(u =>
       u.name.toLowerCase().includes(q) ||
@@ -1571,3 +1592,5 @@ export const codexPresentation = {
     `;
   },
 };
+
+export const codexPresentation = { ...codexView, ...chapters, ...search };

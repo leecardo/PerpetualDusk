@@ -327,6 +327,7 @@ function verifyFix04DeleteAndPermadeathCopyConsistency(api) {
     'src/ui-shell/components/CampfireLobbyModal.tsx',
     'src/ui-shell/controllers/ceremonyAndStageUiController.ts',
     'src/ui-shell/controllers/codexAndBuildController.ts',
+    'src/ui-shell/controllers/codexPresentation.ts',
     'src/ui-shell/controllers/v41MainCodexController.ts',
     'src/ui-shell/controllers/v44BattleTelemetryAndDefeatUi.ts',
   ];

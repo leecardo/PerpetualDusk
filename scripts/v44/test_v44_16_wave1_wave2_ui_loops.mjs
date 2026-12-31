@@ -441,6 +441,13 @@ async function main() {
     await verifyDomWave1DefeatAndGrail(mod, doc);
     await verifyDomWave1InvAndAltar(mod, doc);
     await verifyDomWave2Loops(mod, doc);
+    const camp = doc.getElementById('campfireHallModal');
+    camp.classList.add('hidden');
+    const confirm = doc.createElement('button');
+    confirm.setAttribute('data-v44-defeat-act', 'confirm_expert_archive');
+    doc.getElementById('v44DefeatPostMortemContainer').appendChild(confirm);
+    await confirm.click();
+    assert.ok(!camp.classList.contains('hidden'), 'Expert archive action must reopen the campfire hall');
     console.log('[V4.4.0.16 Gate GREEN] Wave 1 (UI-01..UI-09, UI-11 + 7A/7B offhand & Hell resist eval) & Wave 2 (UI-10, UI-14, UI-15, UI-16, UI-17) ALL PASSED.');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

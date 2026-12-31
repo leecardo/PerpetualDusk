@@ -71,13 +71,13 @@ def main():
         data = target.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         rule = f'@font-face {{ font-family: "{family}"; src: url("../assets/fonts/{key}.woff2") format("woff2"); font-style: normal; font-weight: {weight}; font-display: swap; }}'
-        if key == 'serif-sc':
-            (ROOT / 'src/ui-shell/styles/serif-offline.css').write_text(rule + '\n')
-            split_serif(OUT)
-        else:
-            css.append(rule)
         manifest.append({'file': target.name, 'source': source, 'sha256': digest, 'bytes': len(data),
                          'glyphs': len(wanted & supported), 'sourceSha256': hashlib.sha256(origin.read_bytes()).hexdigest()})
+        if key == 'serif-sc':
+            (ROOT / 'src/ui-shell/styles/serif-offline.css').write_text(rule + '\n')
+            manifest.extend(split_serif(OUT))
+        else:
+            css.append(rule)
         print(f'{key}: {len(data) / 1024:.1f} KiB, {len(wanted & supported)} characters')
         license_dir = ROOT / 'public/licenses/fonts' / source.split('/')[0]
         license_dir.mkdir(parents=True, exist_ok=True)

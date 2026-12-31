@@ -242,9 +242,9 @@ async function runPool(items, concurrency, extraEnv = {}) {
       const idx = cursor++;
       const entry = typeof items[idx] === 'string' ? { script: items[idx], args: [] } : items[idx];
       const res = await runNodeScriptAsync(entry.script, entry.args, extraEnv);
-      results[idx] = res;
+      results[idx] = entry.label ? { ...res, label: entry.label } : res;
       const tag = res.ok ? 'PASS' : 'FAIL';
-      console.log(`  [${tag}] ${entry.script.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
+      console.log(`  [${tag}] ${(entry.label ?? entry.script).padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
     }
   }
   const workers = Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, () => worker());
@@ -252,7 +252,7 @@ async function runPool(items, concurrency, extraEnv = {}) {
   const failed = results.filter((r) => !r.ok);
   if (failed.length > 0) {
     for (const f of failed) {
-      console.error(`\n=== FAILED: ${f.script} (exit ${f.code}) ===\n${f.stdout}\n${f.stderr}`);
+      console.error(`\n=== FAILED: ${f.label ?? f.script} (exit ${f.code}) ===\n${f.stdout}\n${f.stderr}`);
     }
     throw new Error(`${failed.length} suite(s) failed`);
   }
@@ -294,15 +294,17 @@ function runHygieneSync() {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/check_v4_code_hygiene.mjs')], { cwd: ROOT, stdio: 'inherit' });
 }
 
-async function runTscNoEmitAsync() {
-  const tsc = 'node_modules/typescript/bin/tsc';
-  for (const project of ['tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json']) {
-    const args = ['--noEmit', '-p', project];
-    const label = `tsc ${args.join(' ')}`;
-    const res = await runNodeScriptAsync(tsc, args);
-    if (!res.ok) throw new Error(`${label} failed (exit ${res.code})\n${res.stdout}\n${res.stderr}`);
-    console.log(`  [PASS] ${label.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
-  }
+const tscJobs = ['tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json'].map(project => ({
+  script: 'node_modules/typescript/bin/tsc', args: ['--noEmit', '-p', project], label: `tsc --noEmit -p ${project}`,
+}));
+
+// Main tsc peaks near 620 MiB. Budget 1 GiB per worker, including concurrent fast suites.
+export function typecheckWorkers(workers, available = process.availableMemory?.() ?? 0) {
+  return Math.max(1, Math.min(workers, Math.floor(available / 2 ** 30)));
+}
+
+function runTypecheckPool(workers, suites = []) {
+  return runPool([...tscJobs, ...suites], typecheckWorkers(workers));
 }
 
 const MIME_MAP = Object.freeze({
@@ -372,7 +374,7 @@ async function executeReleasePipeline(opts, workers) {
   console.log('[Stage A] Running 5-source version check, hygiene, typecheck & single clean dual build...');
   verifyFiveSourcesAndHeavyReceiptsV48('A', vMeta, gitHead);
   runHygieneSync();
-  await runTscNoEmitAsync();
+  await runTypecheckPool(workers);
   const smokeTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-v43-smoke-'));
   try {
     execFileSync(process.execPath, [path.join(ROOT, 'scripts/build_targets.mjs'), '--target=web', `--out-dir=${path.join(smokeTmp, 'dist')}`], { cwd: ROOT, stdio: 'pipe' });
@@ -459,11 +461,8 @@ async function main() {
   if (opts.tier === 'fast') {
     runHygieneSync();
     const suites = resolveFastSuites(opts.shard);
-    console.log(`[V4.3 verify:fast] Running tsc --noEmit + ${suites.length} targeted suite(s) in parallel (shard=${opts.shard ?? 'auto'})...`);
-    await Promise.all([
-      runTscNoEmitAsync(),
-      runPool(suites, Math.min(4, workers)),
-    ]);
+    console.log(`[V4.3 verify:fast] Running tsc --noEmit + ${suites.length} targeted suite(s) (shard=${opts.shard ?? 'auto'})...`);
+    await runTypecheckPool(Math.min(4, workers), suites);
     const sec = ((performance.now() - t0) / 1000).toFixed(2);
     console.log(`[V4.3 verify:fast GREEN] Completed in ${sec}s.`);
     return;
@@ -474,7 +473,7 @@ async function main() {
     const beforeDigest = computeWorkspaceTrackedDigest();
     const coreSuites = resolveCoreSuites();
     console.log(`[V4.3 verify:core] Running tsc --noEmit + ${coreSuites.length} deterministic suites across ${workers} worker(s)...`);
-    await runTscNoEmitAsync();
+    await runTypecheckPool(workers);
     await runCorePool(coreSuites, workers, { PD_NO_TRACKED_REPORT_WRITE: '1' });
     const afterDigest = computeWorkspaceTrackedDigest();
     assert.equal(afterDigest, beforeDigest, 'verify:core violated zero-write rule on tracked src/scripts/docs files');

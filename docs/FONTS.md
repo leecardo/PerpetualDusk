@@ -22,11 +22,13 @@
 uv run scripts/prepare_fonts.py
 # 可指定其他原库路径：
 uv run scripts/prepare_fonts.py /path/to/font
+# 仅基于已提交的 serif-sc.woff2 重新切分 Web 营地/其余子集：
+uv run scripts/split_serif.py
 ```
 
-脚本通过 PEP 723 固定 FontTools 版本，从 `src/`、`docs/` 与入口 HTML 收集字符，生成 `src/ui-shell/assets/fonts/` 和 `src/ui-shell/styles/fonts.css`。新增游戏文本后显式重新运行；普通 `npm run build` 不联网下载字体、不依赖 Python 或本机共享目录。发布时携带这些生成文件。用户输入和字库不支持的字符使用回退字体；本子集不是完整汉字库。
+脚本通过 PEP 723 固定 FontTools 版本，从 `src/`、`docs/` 与入口 HTML 收集字符，生成 `src/ui-shell/assets/fonts/`、`src/ui-shell/styles/fonts.css`、`src/ui-shell/styles/serif-offline.css` 与 `src/ui-shell/styles/serif-web.css`。新增游戏文本后显式重新运行；普通 `npm run build` 不联网下载字体、不依赖 Python 或本机共享目录。发布时携带这些生成文件。用户输入和字库不支持的字符使用回退字体；本子集不是完整汉字库。
 
-当前全部 7 文件约 1.22 MiB，其中中文宋体约 1.01 MiB，像素比例和等宽合计约 161 KiB。中文宋体仍大于此前 300 KB 的建议预算；当前保留源码与设计词汇覆盖，未通过严格标题专用字表或 Unicode 分片进一步缩减。精确大小及源文件/产物 SHA-256 见 `src/ui-shell/assets/fonts/manifest.json`。
+基础 7 个字库文件约 1.22 MiB（含完整离线宋体 `serif-sc.woff2` 约 1.01 MiB，像素比例和等宽合计约 161 KiB）。Web 目标通过 `scripts/split_serif.py` 将宋体按 CSS `unicode-range` 切分为首屏营地子集 `serif-camp.woff2`（约 33 KiB）与按需加载的 `serif-rest.woff2`（约 1.00 MiB），离线单文件目标则通过构建别名保留未切分的 `serif-sc.woff2` 以避免体积膨胀。全部 9 个生成文件的精确大小及源文件/产物 SHA-256 见 `src/ui-shell/assets/fonts/manifest.json`。
 
 ## 构建与部署
 

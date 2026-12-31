@@ -14,7 +14,7 @@ import { buildLiveSkillEvalContextV43, MASTERY_ALLOC_ORDER_ZH_V43 } from './skil
 import { secondaryOptionsV4, inspectHostAllocationV4 } from '../../core-sim/v4/hostSession/v41BuildSyncHelperV4';
 import { CAMPFIRE_8_ARC_ORDER_V4, CAMPFIRE_8_PIONEER_PROFILES_V3, validateCampfireHeroNameV3, buildCampfireOrderedPairPreviewV3 } from '../../core-sim/v4/hostSession/campfireProfilesV4';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
-import { codexPresentation } from './codexPresentation';
+import { codexPresentation, type CodexPresentationHost } from './codexPresentation';
 import { renderActiveSessionCapBadgesCardHtmlV43 } from './v41EquipCompareAndSmartWear';
 import { renderV4BuildTelemetryDom } from './v4UiBridgeController';
 import { renderCharacterOverviewAndSourceTreeV44 } from './v44CharacterDiagnosticsUi';
@@ -70,7 +70,7 @@ function campfireProfile(key: string) {
   return Object.prototype.hasOwnProperty.call(profiles, key) ? profiles[key as keyof typeof profiles] : undefined;
 }
 
-export const SanctuaryBuildAndCodex: any = Object.assign(BuildSynergyCore, {
+const controller = Object.assign(BuildSynergyCore, {
   _bpSnapshotsBySlot: Object.create(null) as Record<string, ReturnType<typeof computeHeroBreakpointLadder>>,
   _bpHighWaterBySlot: Object.create(null) as Record<string, {
     bestActionFrames: number;
@@ -2852,4 +2852,10 @@ ${v3PriProf.twoLineStory[1]}`
       });
     }
   }
-});
+}) satisfies CodexPresentationHost & typeof codexPresentation;
+
+export const SanctuaryBuildAndCodex: typeof controller & {
+  campfirePreviewIndex?: number;
+  campfireArmedDeleteSlotId?: string | null;
+  campfireArmedDeleteIndex?: number;
+} = controller;

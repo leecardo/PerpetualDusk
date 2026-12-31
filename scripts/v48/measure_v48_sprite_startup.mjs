@@ -12,6 +12,10 @@ assert.equal(coveredBytes('中🙂AB文', [
   { ranges: [range(1, 3, 1)] },
   { ranges: [range(0, 6, 1), range(1, 4, 0), range(4, 5, 0)] },
 ]), Buffer.byteLength('中🙂文'));
+assert.equal(coveredBytes('中🙂AB文', [
+  { ranges: [range(1, 4, 1)] },
+  { ranges: [range(0, 6, 1), range(1, 4, 0)] },
+]), Buffer.byteLength('中🙂AB文'));
 
 async function* measureStartup() {
   const transfers = () => {
@@ -104,6 +108,8 @@ try {
       result.scriptMs = Math.round((end.ScriptDuration - baseline.ScriptDuration) * 1000);
       result.heapUsedBytes = end.JSHeapUsedSize;
       assert.ok(result.scriptMs > 0 && result.heapUsedBytes > 0);
+      assert.ok(result.interactiveTransfers.fontFiles.every(f => !f.startsWith('serif-rest-')),
+        `Unexpected rest serif font during cold start: ${result.interactiveTransfers.fontFiles.join(', ')}`);
       if (profileOnly) {
         assert.deepEqual(tab.pageErrors, []);
         assert.equal(chunks.reduce((n, c) => n + c.bytes, 0), result.interactiveTransfers.js.decodedBytes);
@@ -114,6 +120,10 @@ try {
       console.log(JSON.stringify({ chromium: browser.version.product, viewport, ...result }));
       assert.deepEqual(tab.pageErrors, []);
       assert.deepEqual(result.failures, []);
+      assert.ok(result.fullTransfers.fontFiles.some(f => f.startsWith('serif-camp-')),
+        `Expected camp serif font in: ${result.fullTransfers.fontFiles.join(', ')}`);
+      assert.ok(result.fullTransfers.fontFiles.every(f => !f.startsWith('serif-rest-')),
+        `Unexpected rest serif font on camp screen: ${result.fullTransfers.fontFiles.join(', ')}`);
       assert.equal(result.attempts, result.cached);
       assert.equal(result.hdLast, 10, 'first batch: Act 1, fire and eight pioneers');
       assert.ok(result.fcLast <= result.hdLast + 12, '8-bit camp must fit in the first background batch');

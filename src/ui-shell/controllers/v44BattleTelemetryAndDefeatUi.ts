@@ -646,7 +646,7 @@ export function bindV44BattleTelemetryAndDefeatEvents(): void {
       renderAll();
       showToast(`已重返【${origin.labelZh}】继续征战！`, 'gold');
     } else if (act === 'confirm_expert_archive') {
-      SanctuaryBuildAndCodex.openCampfireModal?.();
+      SanctuaryBuildAndCodex.openCampfireHall();
     }
   });
 }

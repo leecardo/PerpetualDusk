@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 // nested inside a skipped block. Count each span once in UTF-8 source bytes.
 export function coveredBytes(source, functions) {
   const ranges = functions.flatMap(f => f.ranges).sort((a, b) =>
-    a.startOffset - b.startOffset || b.endOffset - a.endOffset);
+    a.startOffset - b.startOffset || b.endOffset - a.endOffset || Number(Boolean(a.count)) - Number(Boolean(b.count)));
   const stack = [];
   let cursor = 0, bytes = 0;
   function advance(end) {
