@@ -232,9 +232,9 @@ export function renderHud() {
   }
 }
 
-export function renderBattleDynamic() {
+export function renderBattleDynamic(passive = false) {
   if (Game.activeTab !== 'battle') return;
-  if (Game.paused) StageBridge.invalidateBattleFrame();
+  if (StageBridge.isBattleStageStaticIdle?.() ?? Game.paused) StageBridge.invalidateBattleFrame();
   (Game as any)._lastBgHudSyncMsV43 = nowMonotonicMs();
   const c = Game.combat;
   const heroStats = getHeroAggregatedStats();
@@ -538,6 +538,12 @@ export function renderBattleDynamic() {
       wavesClearedInNode: typeof RuinsUxRuntime !== 'undefined' ? Number(RuinsUxRuntime.wavesClearedInCurrentNode || 0) : 0,
     });
   }
+  const detailsDrawerEl = document.getElementById('battleDetailsDrawer');
+  const detailsDrawerHidden = Boolean(detailsDrawerEl?.classList.contains('hidden'));
+  const skipHiddenDrawerCards = passive
+    && detailsDrawerHidden
+    && (Boolean(StageBridge.powerSaveMode) || (c.tick % (10 * Math.max(1, Game.speedMult || 1)) !== 0));
+  if (!skipHiddenDrawerCards) {
   const clampedHeroElapsed = Math.max(0, c.hero.elapsed || 0);
   const hFramePct = c.hero.totalF > 0 ? Math.max(0, Math.min(100, Math.round((clampedHeroElapsed / c.hero.totalF) * 100))) : 0;
   patchInteractiveHtmlV43(document.getElementById('heroBattleCard'), `
@@ -737,11 +743,13 @@ export function renderBattleDynamic() {
       <div class="h-1.5 rounded bg-stone-950 overflow-hidden" title="契约随从攻击蓄力帧进度条：从 0% 蓄满至 100% 时发动一次射击或近战攻击"><div class="h-full bg-emerald-400" style="width:${mFramePct}%"></div></div>
     </div>
   `);
+  }
 
   syncV48TriggerContributionPanelsDom();
   if (typeof RuinsUxRuntime !== 'undefined' && typeof RuinsUxRuntime.renderExpeditionAutoGuide === 'function') {
     RuinsUxRuntime.renderExpeditionAutoGuide();
   }
+  if (!skipHiddenDrawerCards) {
   // 怪物列表与实时破免抗性计算展示（含纯文字哥特 25F 熔火余烬等价目标/危险/剩余逻辑帧预警）
   const dangerBannerHtml = formatGothicTextDangerBannerHtmlV48(c.enemyStatusV42?.pendingDeathEventsV46, c.tick || 0);
   patchInteractiveHtmlV43(document.getElementById('enemiesContainer'), dangerBannerHtml + c.enemies.map((e: SpawnedUiEnemyV42) => {
@@ -772,6 +780,7 @@ export function renderBattleDynamic() {
       </div>
     `;
   }).join(''));
+  }
   renderBattleTelemetryAndDefeatUiV44();
 }
 
@@ -1575,7 +1584,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
   renderHud();
   if (activeTab !== 'battle' && typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
   if (!passive || tabChanged || activeTab === 'battle') renderRoguelikeMap();
-  renderBattleDynamic();
+  renderBattleDynamic(passive && !tabChanged);
   if (!passive || tabChanged || activeTab === 'battle') renderCombatLogs();
 
   const runTabView = (viewDomIds: readonly string[], allowedTabs: readonly string[], fn: () => void) => {

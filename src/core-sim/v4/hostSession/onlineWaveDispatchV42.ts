@@ -245,7 +245,7 @@ export function dispatchOnlineWaveSettlementV42(
         if (chronicle.getActiveSlot?.() === sl) onWaveDrained?.();
       }
       getUiHooks().renderHud?.();
-      getUiHooks().renderBattleDynamic?.();
+      getUiHooks().renderBattleDynamic?.(true);
     }).then(ok => {
       if (!published) abortWave();
       if (!ok && chronicle.getActiveSlot?.() === sl && v41 === getRegisteredV41SessionForHostV4()) Game.paused = true;

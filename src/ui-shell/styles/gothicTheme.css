@@ -1518,3 +1518,11 @@ input:focus-visible {
   animation: none !important;
   transition: none !important;
 }
+html[data-power-save="1"] .pd-topbar-shell,
+html[data-power-save="1"] #bottomTacticalDock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-power-save="1"] .animate-pulse {
+  animation: none !important;
+}

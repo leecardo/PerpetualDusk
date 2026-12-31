@@ -94,9 +94,14 @@ try {
   const frozenFrame = await tab.evalJs('StageBridge.frameSeq');
   await tab.evalJs(`stageRenderCanvas.width = 1; StageBridge.resizeCanvas()`);
   await tab.waitFor(`StageBridge.frameSeq > ${frozenFrame}`);
+  const afterResizeFrame = await tab.evalJs('StageBridge.frameSeq');
+  await tab.evalJs(`StageBridge.toggleHd2dSpriteStyle()`);
+  await tab.waitFor(`StageBridge.frameSeq > ${afterResizeFrame}`);
+  await tab.evalJs(`StageBridge.toggleHd2dSpriteStyle()`);
   assert.equal(await tab.evalJs(`btnTogglePowerSave.getAttribute('aria-pressed')`), 'false');
   await tab.evalJs('btnTogglePowerSave.click()');
   assert.equal(await tab.evalJs(`btnTogglePowerSave.getAttribute('aria-pressed')`), 'true');
+  assert.equal(await tab.evalJs(`document.documentElement.getAttribute('data-power-save')`), '1');
   await tab.evalJs(`(() => {
     const cr = ChronicleRuntime;
     if (!cr.setBattleTrackMode('waypoint')) {
@@ -144,17 +149,29 @@ try {
   assert.ok(storage.reads > 0 && storage.writes > 0);
   await tab.evalJs(`(() => {
     let writes = 0;
+    let hiddenDrawerWrites = 0;
     const observer = new MutationObserver(records => { writes += records.length; });
     observer.observe(tickCounterBadge, { childList: true, characterData: true, subtree: true });
-    window.finishHudProbe = () => { observer.disconnect(); delete window.finishHudProbe; return writes; };
+    const hiddenObs = new MutationObserver(records => { hiddenDrawerWrites += records.length; });
+    for (const el of [heroBattleCard, mercBattleCard, enemiesContainer]) {
+      hiddenObs.observe(el, { childList: true, characterData: true, subtree: true });
+    }
+    window.finishHudProbe = () => {
+      observer.disconnect();
+      hiddenObs.disconnect();
+      delete window.finishHudProbe;
+      return { writes, hiddenDrawerWrites };
+    };
   })()`);
   const saving = await sampleStage('5x power saving', 2500);
-  const hudWrites = await tab.evalJs('finishHudProbe()');
-  assert.ok(hudWrites > 0 && hudWrites < 60, `unexpected 5x tick counter writes in 2.5s: ${hudWrites}`);
+  const hudProbe = await tab.evalJs('finishHudProbe()');
+  assert.ok(hudProbe.writes > 0 && hudProbe.writes < 60, `unexpected 5x tick counter writes in 2.5s: ${hudProbe.writes}`);
+  assert.equal(hudProbe.hiddenDrawerWrites, 0, `power saving rewrote hidden battle drawer cards: ${hudProbe.hiddenDrawerWrites}`);
   assert.ok(saving.fps > 0 && saving.fps <= 16, 'battle exceeded power saving frame budget');
   assert.ok(saving.ticksPerSec > saving.fps, 'power saving throttled simulation to paint rate');
   await tab.evalJs('btnTogglePowerSave.click()');
   assert.equal(await tab.evalJs(`localStorage.getItem('pd_power_save')`), '0');
+  assert.equal(await tab.evalJs(`document.documentElement.getAttribute('data-power-save')`), '0');
   const samples = [];
   for (let i = 0; i <= 5; i++) {
     if (i) await sleep(seconds * 200);

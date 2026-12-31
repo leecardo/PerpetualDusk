@@ -1471,6 +1471,7 @@ ${v3PriProf.twoLineStory[1]}`
   startCampfireLoop() {
     if (this.campfireRaf) cancelAnimationFrame(this.campfireRaf);
     let lastPaintMs = -Infinity;
+    let lastStaticSig = '';
     const tickDraw = (nowMs = performance.now()) => {
       const modal = document.getElementById('campfireHallModal');
       if (!modal || modal.classList.contains('hidden')) return;
@@ -1485,9 +1486,26 @@ ${v3PriProf.twoLineStory[1]}`
       const cDpr = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1));
       const targetW = Math.round(cW * cDpr);
       const targetH = Math.round(cH * cDpr);
-      if (cvs.width !== targetW || cvs.height !== targetH) {
+      const resized = cvs.width !== targetW || cvs.height !== targetH;
+      if (resized) {
         cvs.width = targetW;
         cvs.height = targetH;
+      }
+      if (this.campfireReducedMotion) {
+        const tierNow = typeof StageBridge !== 'undefined' ? StageBridge.tier : '';
+        const powerSaveNow = typeof StageBridge !== 'undefined' ? Boolean(StageBridge.powerSaveMode) : false;
+        const unitBank = typeof StageBridge !== 'undefined' ? (tierNow === 'fc_8bit' ? StageBridge.imgCache?.fc8_units : StageBridge.imgCache?.hd2d_units) : null;
+        const readyUnits = unitBank
+          ? Object.values(unitBank).reduce((n: number, s: any) => n + (s?.img?.complete && s.img.naturalWidth > 0 ? 1 : 0), 0)
+          : 0;
+        const staticSig = `${this.campfirePri}|${this.campfireHoveredPri || ''}|${targetW}x${targetH}|${tierNow}|${powerSaveNow ? 1 : 0}|${readyUnits}`;
+        if (!resized && staticSig === lastStaticSig) {
+          lastPaintMs = nowMs;
+          return;
+        }
+        lastStaticSig = staticSig;
+      } else {
+        lastStaticSig = '';
       }
       const ctx = cvs.getContext('2d');
       if (!ctx) return;

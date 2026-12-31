@@ -86,7 +86,7 @@ export interface UiPortHooks {
   pushLog: (msg: string, cls?: string) => void;
   renderAll: () => void;
   renderInventoryView: () => void;
-  renderBattleDynamic: () => void;
+  renderBattleDynamic: (passive?: boolean) => void;
   renderCombatLogs: () => void;
   renderGambitAndAtlasView: () => void;
   renderHud: () => void;
@@ -237,8 +237,8 @@ export function renderInventoryView(): void {
   _snapshotNotifyFn();
 }
 
-export function renderBattleDynamic(): void {
-  _uiHooks.renderBattleDynamic();
+export function renderBattleDynamic(passive = false): void {
+  _uiHooks.renderBattleDynamic(passive);
 }
 
 export function renderCombatLogs(): void {

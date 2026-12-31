@@ -17,7 +17,7 @@ import {
   BuildSynergyCore, Stage6Runtime, uid,
   getActiveSlotBranchProfileV4, resolveEffectiveBranchChoiceV4
 } from '../core-sim';
-import { ChronicleRuntime, MonsterEcologyRuntime, Stage7Runtime, Stage8Runtime } from '../core-sim/v4/hostSession/shellRuntimeFacadeV4';
+import { AutoCruiseCore, ChronicleRuntime, MonsterEcologyRuntime, Stage7Runtime, Stage8Runtime } from '../core-sim/v4/hostSession/shellRuntimeFacadeV4';
 import { offlineRuntimeBlockedV42 } from '../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 import { hasPendingV41SettlementsV4 } from '../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { activeStageUnits, renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
@@ -345,6 +345,7 @@ export const RealStageBridge: any = {
   powerSaveMode: false,
   _lastBattlePaintMs: -Infinity,
   _pausedFramePainted: false,
+  _lastMasteryKitTitle: '',
   _deferTopDangerOverlaysV47: false,
   v47Feedback: new StageFeedbackAggregatorV47(),
   v48Stage: new StageRuntimeControllerV48(),
@@ -1694,7 +1695,7 @@ export const RealStageBridge: any = {
     ctx.save();
     ctx.imageSmoothingEnabled = !is8Bit;
     if (opts.alpha != null) ctx.globalAlpha = Math.max(0, Math.min(1, opts.alpha));
-    if (opts.filter) ctx.filter = opts.filter;
+    if (opts.filter && !is8Bit && !this.powerSaveMode) ctx.filter = opts.filter;
     ctx.translate(Math.round(x), Math.round(y));
     if (opts.flipX) ctx.scale(-1, 1);
     ctx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
@@ -2093,9 +2094,12 @@ export const RealStageBridge: any = {
     this.invalidateBattleFrame();
     this.lastTickTimeMs = nowMonotonicMs();
     const kit = getActiveMasteryKit();
-    const badgeEl = document.getElementById('stageMasteryKitBadge');
-    if (badgeEl && badgeEl.textContent !== `专精武技: ${kit.kitTitle}`) {
-      badgeEl.textContent = `专精武技: ${kit.kitTitle}`;
+    if (this._lastMasteryKitTitle !== kit.kitTitle) {
+      this._lastMasteryKitTitle = kit.kitTitle;
+      const badgeEl = document.getElementById('stageMasteryKitBadge');
+      if (badgeEl && badgeEl.textContent !== `专精武技: ${kit.kitTitle}`) {
+        badgeEl.textContent = `专精武技: ${kit.kitTitle}`;
+      }
     }
     const heroSt = getHeroAggregatedStats();
     const mercSt = getMercAggregatedStats();
@@ -2114,8 +2118,7 @@ export const RealStageBridge: any = {
         }, this.lastTickTimeMs);
       }
     }
-    if (!this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
-    this.syncStageBudgetsV48();
+    if (!this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle' || (typeof document !== 'undefined' && document.hidden)) return;
     const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
     const resolveTargetCoord = (tid: string) => this.resolveEnemyCoordV48(tid, Game.combat.enemies);
     this.v47Feedback.ingestWorldStep({
@@ -2373,18 +2376,38 @@ export const RealStageBridge: any = {
     return this._lastActiveVsyncWallMs > 0 && nowMs >= this._lastActiveVsyncWallMs && (nowMs - this._lastActiveVsyncWallMs) < 52;
   },
 
+  isBattleStageStaticIdle(): boolean {
+    if (Game.paused) return true;
+    if (typeof ChronicleRuntime === 'undefined' || !ChronicleRuntime.initialized || !ChronicleRuntime.hasActiveCharacter()) return false;
+    const sl = ChronicleRuntime.getActiveSlot?.();
+    if (!sl || (!sl._manualCampHold && AutoCruiseCore.cruiseMode !== 'manual')) return false;
+    if (sl.battleTrackMode === 'waypoint') return false;
+    const curr = ChronicleRuntime.getCurrentDagNode?.();
+    const isCamp = Boolean(curr ? (curr.depth === 0 || curr.type === 'camp') : sl.currentNodeId === 'd0_camp');
+    if (!isCamp) return false;
+    const enemies = Game.combat?.enemies;
+    if (Array.isArray(enemies) && enemies.some((e: any) => e && e.hp > 0)) return false;
+    return (this.lootBeams?.length || 0) === 0
+      && (this.burstFx?.length || 0) === 0
+      && (this.vfxParticles?.length || 0) === 0
+      && (this.portalFrames || 0) <= 0
+      && (this.breakFlashFrames || 0) <= 0
+      && (this.impactShakeFrames || 0) <= 0;
+  },
+
   invalidateBattleFrame() {
     this._pausedFramePainted = false;
   },
 
   // rAF 和补偿时钟共用绘制预算；逻辑步进和显式重绘不受限。
   paintBattleFrameIfDue(alpha: number, nowMs = nowMonotonicMs()) {
-    if (Game.paused && this._pausedFramePainted) return;
-    if (!Game.paused && this.powerSaveMode && nowMs - this._lastBattlePaintMs < 80) return;
-    this.paintBattleCanvasNow(alpha);
+    const staticIdle = this.isBattleStageStaticIdle();
+    if (staticIdle && this._pausedFramePainted) return;
+    if (!staticIdle && this.powerSaveMode && nowMs - this._lastBattlePaintMs < 80) return;
+    this.paintBattleCanvasNow(alpha, nowMs);
   },
 
-  paintBattleCanvasNow(alpha = 0): void {
+  paintBattleCanvasNow(alpha = 0, paintNowMs?: number): void {
     if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
     if (typeof document !== 'undefined' && document.hidden) return;
     const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
@@ -2400,7 +2423,7 @@ export const RealStageBridge: any = {
     const w = this.logicalW || cvs.clientWidth || cvs.width || 960;
     const h = this.logicalH || cvs.clientHeight || cvs.height || 272;
     const dpr = this.dpr || 1;
-    this._lastBattlePaintMs = nowMonotonicMs();
+    this._lastBattlePaintMs = typeof paintNowMs === 'number' && Number.isFinite(paintNowMs) ? paintNowMs : nowMonotonicMs();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.frameSeq += 1;
     if (this.frameSeq % 6 === 0) {
@@ -2411,7 +2434,7 @@ export const RealStageBridge: any = {
     const units = this.buildSnapshot(alpha);
     if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
     else this.drawHd2dDiorama(ctx, w, h, units);
-    this._pausedFramePainted = Game.paused;
+    this._pausedFramePainted = this.isBattleStageStaticIdle();
   },
 
   triggerPaperDollPosePreview() {
@@ -2427,25 +2450,27 @@ export const RealStageBridge: any = {
     }
     this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
     try {
-      const nowMs = nowMonotonicMs();
-      if (Game.activeTab === 'character' || (Game.activeTab === 'inventory' && (this.paperDollActionFrames || 0) > 0)) {
-        const campModalChk = document.getElementById('campfireHallModal');
-        const campOpen = campModalChk && !campModalChk.classList.contains('hidden');
-        const intervalMs = (this.paperDollActionFrames || 0) > 0 ? 70 : 160;
-        if (!campOpen && (this.paperDoll8BitAnimEnabled !== false || (this.paperDollActionFrames || 0) > 0) && (nowMs - (this._lastPaperDoll8BitMs || 0)) >= intervalMs) {
-          this._lastPaperDoll8BitMs = nowMs;
-          this._paperDollFrameTick = ((this._paperDollFrameTick || 0) + 1) % 240;
-          if ((this.paperDollActionFrames || 0) > 0) this.paperDollActionFrames -= 1;
-          this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
-        }
-      }
       if (typeof document !== 'undefined' && document.hidden) {
         this._lastRafMs = 0;
         return;
       }
+      const nowMs = nowMonotonicMs();
+      const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
+      const campOpen = Boolean(campModal && !campModal.classList.contains('hidden'));
+      if (campOpen) return;
+
+      if (Game.activeTab === 'character' || (Game.activeTab === 'inventory' && (this.paperDollActionFrames || 0) > 0)) {
+        const hasActionPreview = (this.paperDollActionFrames || 0) > 0;
+        const allowIdleAnim = !Game.paused && !this.powerSaveMode && this.paperDoll8BitAnimEnabled !== false;
+        const intervalMs = hasActionPreview ? 70 : 160;
+        if ((allowIdleAnim || hasActionPreview) && (nowMs - (this._lastPaperDoll8BitMs || 0)) >= intervalMs) {
+          this._lastPaperDoll8BitMs = nowMs;
+          this._paperDollFrameTick = ((this._paperDollFrameTick || 0) + 1) % 240;
+          if (hasActionPreview) this.paperDollActionFrames -= 1;
+          this.renderHero8BitPaperDollCanvases(this._paperDollFrameTick);
+        }
+      }
       if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
-      const campModal = document.getElementById('campfireHallModal');
-      if (campModal && !campModal.classList.contains('hidden')) return;
       if (offlineRuntimeBlockedV42() || hasPendingV41SettlementsV4()) return;
 
       const rawDt = this._lastRafMs && nowMs >= this._lastRafMs ? (nowMs - this._lastRafMs) : 16.67;
@@ -2454,8 +2479,7 @@ export const RealStageBridge: any = {
       this.smoothTimeSec = (this.smoothTimeSec || 0) + (Game.paused ? 0 : this.frameDtSec);
 
       let alpha = 0;
-      const campOpen = typeof document !== 'undefined' && Boolean(document.getElementById('campfireHallModal') && !document.getElementById('campfireHallModal')?.classList.contains('hidden'));
-      if (!campOpen && typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
+      if (typeof Stage8Runtime !== 'undefined' && typeof Stage8Runtime.stepFromVsync === 'function') {
         const rawAlpha = Stage8Runtime.stepFromVsync(nowMs);
         alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha) ? Math.max(0, Math.min(0.99, rawAlpha)) : 0;
       } else {
@@ -3289,7 +3313,7 @@ export const RealStageBridge: any = {
       if (u.isNamedMiElite) {
         ctx.strokeStyle = '#c084fc';
         ctx.shadowColor = '#a855f7';
-        ctx.shadowBlur = is8Bit ? 0 : 5;
+        ctx.shadowBlur = (is8Bit || this.powerSaveMode) ? 0 : 5;
         ctx.beginPath();
         ctx.ellipse(cx, y + 2, width * 0.65, 6, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -3642,6 +3666,7 @@ export const RealStageBridge: any = {
 
   toggleHd2dSpriteStyle() {
     this.hd2dSpriteStyle = this.hd2dSpriteStyle === 'etched_grimdark' ? 'octopath_pixel' : 'etched_grimdark';
+    this.invalidateBattleFrame();
     const btn = document.getElementById('btnToggleHd2dSpriteStyle');
     if (btn) {
       btn.textContent = this.hd2dSpriteStyle === 'octopath_pixel' ? '⚔ 立绘: 八方高精像素' : '⚔ 立绘: 哥特冷铁写实';
@@ -3998,7 +4023,7 @@ export const RealStageBridge: any = {
 
 
   renderHd2dVolumetricSkillSpectacle(sCtx, eCtx, _w, _h, sorc, enemies, projPt, kit) {
-    if (this.lowFxMode) return;
+    if (this.lowFxMode || this.powerSaveMode) return;
     const pose = this.resolveSkillPose(sorc, enemies, projPt, kit, false);
     if (!pose) return;
     const { key, placement, hero, target, x, y, t } = pose;
@@ -4113,13 +4138,15 @@ export const RealStageBridge: any = {
     const shadowSkew = Math.max(-0.85, Math.min(0.85, ((cx - bestL.x) / 180) * 0.68));
 
     // 1. 潮湿黑石地面角色平面微倒影 (Wet-Stone Planar Reflection)
-    sCtx.save();
-    sCtx.globalAlpha = 0.13;
-    sCtx.imageSmoothingEnabled = !useOctoPixel;
-    sCtx.translate(cx, footY + 1);
-    sCtx.scale(dir, -0.32);
-    sCtx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
-    sCtx.restore();
+    if (!this.powerSaveMode) {
+      sCtx.save();
+      sCtx.globalAlpha = 0.13;
+      sCtx.imageSmoothingEnabled = !useOctoPixel;
+      sCtx.translate(cx, footY + 1);
+      sCtx.scale(dir, -0.32);
+      sCtx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
+      sCtx.restore();
+    }
 
     // 2. 真实轮廓透视斜切投射长影 (Skewed Silhouette Cast Shadow · 紧凑脏矩形清理省去 75% 空像素填充)
     if (!this.powerSaveMode && this._unitShadowCvs) {
@@ -4373,7 +4400,7 @@ export const RealStageBridge: any = {
     const kit = getActiveMasteryKit();
     const bufs = this.ensureOffscreenBuffers(w, h);
     const sCtx = (bufs && bufs.sCtx) ? bufs.sCtx : ctx;
-    const eCtx = (bufs && bufs.eCtx) ? bufs.eCtx : null;
+    const eCtx = (!this.powerSaveMode && bufs && bufs.eCtx) ? bufs.eCtx : null;
 
     if (sCtx !== ctx) sCtx.clearRect(0, 0, w, h);
     if (eCtx) {
@@ -4534,8 +4561,13 @@ export const RealStageBridge: any = {
     this.drawCultArchitecturalOverlay(sCtx, w, h, 0, false);
 
     // 7. WebGL GLSL 光学移轴散景 + 局部软膝 HDR Bloom + ACES 冷铁电影级色调映射上屏
-    if (sCtx !== ctx && eCtx) {
-      this.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
+    if (sCtx !== ctx) {
+      if (eCtx) {
+        this.compositeHd2dToScreen(ctx, bufs.sCvs, bufs.eCvs, w, h);
+      } else {
+        ctx.drawImage(bufs.sCvs, 0, 0, w, h);
+        this.applyCultPostGrading(ctx, w, h, false);
+      }
     } else {
       this.applyCultPostGrading(ctx, w, h, false);
     }
@@ -5388,10 +5420,14 @@ export const RealStageBridge: any = {
     const charCvs = document.getElementById('charHero8BitShrineCanvas');
     const invCvs = document.getElementById('invHero8BitPaperDollCanvas');
     if (!charCvs && !invCvs) return null;
+    const isVisible = (el: HTMLElement | null) => Boolean(el && !(typeof el.closest === 'function' && el.closest('.hidden')));
+    const drawChar = isVisible(charCvs);
+    const drawInv = isVisible(invCvs);
+    if (!drawChar && !drawInv) return null;
     const prof = this.computeHero8BitPaperDollProfile();
     const fStep = typeof frameStepOverride === 'number' ? frameStepOverride : (this._paperDollFrameTick || 0);
-    if (charCvs) this.drawHero8BitPaperDollToCanvas(charCvs, prof, fStep);
-    if (invCvs) this.drawHero8BitPaperDollToCanvas(invCvs, prof, fStep);
+    if (drawChar) this.drawHero8BitPaperDollToCanvas(charCvs, prof, fStep);
+    if (drawInv) this.drawHero8BitPaperDollToCanvas(invCvs, prof, fStep);
     return prof;
   },
 

@@ -81,12 +81,22 @@ export function stepSafeCampTickHelperV46(params: {
 }): number {
   const { c, chronicle, sess, sl, curr } = params;
   c.tick = (c.tick || 0) + 1;
+  const isManualHold = Boolean(sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual');
+  const alreadyRested = isManualHold
+    && (!Array.isArray(c.enemies) || c.enemies.length === 0)
+    && c.hero.maxHp > 0 && c.hero.hp >= c.hero.maxHp
+    && c.hero.maxMana > 0 && c.hero.mana >= c.hero.maxMana
+    && c.liveTotalDps === 0
+    && (!Array.isArray(c.recentDmgWindow) || c.recentDmgWindow.length === 0);
+  if (alreadyRested) return params.campMusterTicks;
   const heroStCamp = params.syncLiveHeroStats(sess, sl);
   params.syncVitalsCaps(c, heroStCamp, getMercAggregatedStats(), true);
   params.syncHeroVitals(c, sess.getLiveWorld());
-  c.enemies = [];
-  Object.assign(c, { recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0 });
-  if (sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual') return params.campMusterTicks;
+  if (c.enemies.length > 0) c.enemies = [];
+  if (c.recentDmgWindow.length > 0 || c.liveTotalDps !== 0 || c.liveHeroDps !== 0 || c.liveMercDps !== 0) {
+    Object.assign(c, { recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0 });
+  }
+  if (isManualHold) return params.campMusterTicks;
   const nextTicks = params.campMusterTicks + 1;
   const musterReq = computeCampDepartureFramesV48(baseCampFramesV48(heroStCamp), equipmentMoveSpeedPctV48(heroStCamp));
   const nextIds: string[] = Array.isArray(curr?.nextNodeIds) ? curr.nextNodeIds : [];

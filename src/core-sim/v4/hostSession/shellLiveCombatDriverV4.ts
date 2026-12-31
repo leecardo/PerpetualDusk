@@ -239,10 +239,14 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   if (!autoPromoteTo && !Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
     spawnZoneWaveV4(chronicle, sess);
   }
-  if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') renderAll();
-  else {
+  if (leveledUp || curr?.depth === 15) renderAll();
+  else if (Game.activeTab !== 'battle') {
+    const t = Game.combat?.tick ?? 0, last = (Game as any)._lastBgWaveTick ?? -Infinity;
+    if (t < last || t - last >= 25 * (Game.speedMult || 1)) { (Game as any)._lastBgWaveTick = t; renderAll(); }
+    else getUiHooks().renderHud();
+  } else {
     const ui = getUiHooks();
-    ui.renderHud(); ui.renderExpeditionAndSlotsUI(); ui.renderBattleDynamic(); ui.renderCombatLogs();
+    ui.renderHud(); ui.renderExpeditionAndSlotsUI(); ui.renderBattleDynamic(true); ui.renderCombatLogs();
     if (!StageBridge.isVsyncActivelyDriving?.()) StageBridge.paintBattleFrameIfDue?.(0);
   }
 }
@@ -492,7 +496,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
     return;
   }
-  // 保持约 12.5 次/秒，避免倍速同时放大 DOM 刷新频率。
-  if (c.tick % (2 * Game.speedMult) === 0) getUiHooks().renderBattleDynamic();
-  if (c.tick % 10 === 0) getUiHooks().renderHud();
+  // 保持约 12.5 次/秒（HUD 约 2.5 次/秒），避免倍速同时放大 DOM 刷新频率。
+  if (c.tick % (2 * Game.speedMult) === 0) getUiHooks().renderBattleDynamic(true);
+  if (c.tick % (10 * Game.speedMult) === 0) getUiHooks().renderHud();
 }

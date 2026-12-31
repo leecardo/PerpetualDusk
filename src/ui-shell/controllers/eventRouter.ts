@@ -187,8 +187,9 @@ export function restartLoopTimer() {
   if (Game.timerId) clearInterval(Game.timerId);
   const bgIntervalMs = Game.speedMult === 5 ? 16 : Game.speedMult === 2 ? 20 : 32;
   Game.timerId = setInterval(() => {
-    const campOpen = Boolean(document.getElementById('campfireHallModal') && !document.getElementById('campfireHallModal')?.classList.contains('hidden'));
-    if (document.hidden || Game.paused || campOpen || !isTabLeaseActiveForClocks()) return;
+    if (document.hidden || Game.paused || !isTabLeaseActiveForClocks()) return;
+    const campModal = document.getElementById('campfireHallModal');
+    if (campModal && !campModal.classList.contains('hidden')) return;
     kickPendingOfflineIfIdleV43(Date.now());
     if (typeof StageBridge !== 'undefined' && !StageBridge.rafId && !StageBridge.pausedByTabLease) {
       StageBridge.startLoopOnce();
@@ -222,7 +223,7 @@ export function restartLoopTimer() {
       if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 100 : 200)) {
         (Game as any)._lastBgHudSyncMsV43 = nowMs;
         renderHud();
-        if (Game.activeTab === 'battle') renderBattleDynamic();
+        if (Game.activeTab === 'battle') renderBattleDynamic(true);
       }
     }
     if (Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
@@ -295,6 +296,7 @@ export function bindAllEvents() {
   if (powerBtn) {
     const applyPowerSave = (enabled: boolean) => {
       StageBridge.powerSaveMode = enabled;
+      if (typeof document !== 'undefined') document.documentElement.setAttribute('data-power-save', enabled ? '1' : '0');
       StageBridge.invalidateBattleFrame();
       powerBtn.textContent = enabled ? '省电挂机: 开' : '省电挂机: 关';
       powerBtn.setAttribute('aria-pressed', String(enabled));
