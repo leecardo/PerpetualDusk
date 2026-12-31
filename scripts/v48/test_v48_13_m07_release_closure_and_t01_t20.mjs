@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * PerpetualDusk V4.8 · M07 (W10) Deterministic Release Closure & T01..T20 Traceability Gate 13
- * Verifies 4.8.2 five-source sync, 732 WebP disk sprite bytes, M00..M06 deliverables & T01..T20 zero-skip mapping.
+ * Verifies 4.8.2 five-source sync, 772 WebP disk sprite bytes, M00..M06 deliverables & T01..T20 zero-skip mapping.
  */
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -27,7 +27,7 @@ export const T01_TO_T20_TRACEABILITY_V48 = Object.freeze({
   T09: { wo: 'W09', scripts: ['scripts/v48/test_v48_12_m06_stage_projection_and_t08_t20.mjs', 'scripts/v48/verify_v48_m06_browser_stage_closure.mjs', 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs'], samples: '55/110ms闪白<=1/3 + >=95ms音效 + 25F三模式预警' },
   T10: { wo: 'W01/W08', scripts: ['scripts/v41/benchmark_v41_balance_matrix.mjs', 'scripts/v48/test_v48_11_m05_balance_and_economy.mjs'], samples: '矩阵A 1,260场 + 矩阵B 756场 + 裸装百波 840场' },
   T11: { wo: 'W08', scripts: ['scripts/v46/test_v46_07_dual_balance_and_wt0_survival.mjs', 'scripts/v48/test_v48_11_m05_balance_and_economy.mjs'], samples: '405/405构筑卡 + 384x2x3配对<=22% + WT0 8,400场' },
-  T12: { wo: 'W03/W07', scripts: ['scripts/v48/test_v48_01_atlas.mjs', 'scripts/v48/verify_v48_m02_browser_atlas_anchors.mjs', 'scripts/v48/verify_v48_m04_browser_w07_ui.mjs'], samples: 'Web三视口+Singlefile 732/732解码 + 足底0px + F1..F6' },
+  T12: { wo: 'W03/W07', scripts: ['scripts/v48/test_v48_01_atlas.mjs', 'scripts/v48/verify_v48_m02_browser_atlas_anchors.mjs', 'scripts/v48/verify_v48_m04_browser_w07_ui.mjs'], samples: 'Web三视口+Singlefile 772/772解码 + 足底0px + F1..F6' },
   T13: { wo: 'W06', scripts: ['scripts/v48/test_v48_09_m04_catalog_and_legacy.mjs', 'scripts/v45/test_v45_01_save_reopen.mjs'], samples: '24项scope_A/B改造 + V4.5..4.7双域旧档守恒' },
   T14: { wo: 'W04', scripts: ['scripts/v48/test_v48_07_m03_triggers_and_defense.mjs', 'scripts/v48/test_v48_05_m02_contracts.mjs'], samples: '§5.2多实例/同帧双钩子/无蓝拒付零耗骰/深度<=1' },
   T15: { wo: 'W01/W08', scripts: ['scripts/v48/test_v48_02_wave_trace.mjs', 'scripts/v48/test_v48_03_probe_replay.mjs', 'scripts/v48/test_v48_11_m05_balance_and_economy.mjs'], samples: '八类无动作主因守恒 + 3A-R/4A-L三子对照 + 探针零副作用' },
@@ -85,15 +85,15 @@ function verifyFiveSource480AndPlannedDocs() {
   }
 }
 
-function verify732SpritesAndT01ToT20Traceability() {
+function verify772SpritesAndT01ToT20Traceability() {
   const allWebp = collectWebpFiles(path.join(root, 'public/assets/sprites'));
   const totalBytes = allWebp.reduce((s, p) => s + fs.statSync(p).size, 0);
-  assert.equal(allWebp.length, 732);
+  assert.equal(allWebp.length, 772);
   assert.equal(allWebp.length, atlasStage.totalSprites);
-  assert.equal(totalBytes, 3694548);
+  assert.equal(totalBytes, 3804050);
   assert.equal(totalBytes, atlasStage.totalBinaryBytes);
   const stageManifest = JSON.parse(fs.readFileSync(path.join(root, 'docs/v4.8/V48_ASSET_STAGE_MANIFEST.json'), 'utf8'));
-  assert.equal(stageManifest.sprites.length, 52);
+  assert.equal(stageManifest.sprites.length, 92);
   for (const sp of stageManifest.sprites) {
     const diskPath = path.join(root, 'public', sp.relPath);
     assert.equal(fs.existsSync(diskPath), true, `Missing V4.8 sprite ${sp.relPath}`);
@@ -121,5 +121,5 @@ function verify732SpritesAndT01ToT20Traceability() {
 }
 
 verifyFiveSource480AndPlannedDocs();
-verify732SpritesAndT01ToT20Traceability();
-console.log('[V4.8-M07 Gate 13 GREEN] v4.8.2 5-source sync, 732 WebP (3,694,548 B), M00..M06 artifacts & T01..T20 (20/20) active gate mapping verified.');
+verify772SpritesAndT01ToT20Traceability();
+console.log('[V4.8-M07 Gate 13 GREEN] v4.8.2 5-source sync, 772 WebP (3,804,050 B), M00..M06 artifacts & T01..T20 (20/20) active gate mapping verified.');

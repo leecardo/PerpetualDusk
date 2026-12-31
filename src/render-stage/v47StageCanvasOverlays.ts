@@ -5,7 +5,7 @@
 
 import type { SimBattleWorldV4 } from '../core-sim/v4/index.js';
 import { projectLiveEnemyDotBreakdownV47 } from '../core-sim/v4/uiProjection/allPagesAndOfflineSummaryV47.js';
-import type { StageFeedbackAggregatorV47 } from './v47StageFeedbackAggregator.js';
+import { DOT_CHIPS_V47, type StageFeedbackAggregatorV47 } from './v47StageFeedbackAggregator.js';
 
 export function drawPlagueSeedWithFallbackV47(
   ctx: CanvasRenderingContext2D,
@@ -257,22 +257,10 @@ export function drawV47EnemyAilmentPlateChips(params: {
   if (!world || !enemyId) return 0;
   const sum = projectLiveEnemyDotBreakdownV47(world, enemyId);
   if (!sum) return 0;
-  const chips: { iconKey: 'status_plague_stack' | 'status_bleed_stack'; text: string; borderCol: string; expiring: boolean }[] = [];
-  if (sum.plagueStacks > 0) {
-    chips.push({
-      iconKey: 'status_plague_stack',
-      text: `瘟毒×${sum.plagueStacks}`,
-      borderCol: '#84cc16',
-      expiring: sum.plagueExpiringSoon,
-    });
-  }
-  if (sum.bleedStacks > 0) {
-    chips.push({
-      iconKey: 'status_bleed_stack',
-      text: `流血×${sum.bleedStacks}`,
-      borderCol: '#f43f5e',
-      expiring: sum.bleedExpiringSoon,
-    });
+  const chips = [];
+  for (const { kind, iconKey, label, borderCol } of DOT_CHIPS_V47) {
+    const stacks = sum[`${kind}Stacks`];
+    if (stacks) chips.push({ iconKey, text: `${label}×${stacks}`, borderCol, expiring: sum[`${kind}ExpiringSoon`] });
   }
   if (chips.length === 0) return 0;
 

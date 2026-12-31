@@ -411,8 +411,15 @@ export function appendPopsBoundedV47(popsArray: any[], incoming: readonly Aggreg
   }
 }
 
+export const DOT_CHIPS_V47 = [
+  { kind: 'plague', iconKey: 'status_plague_stack', label: '瘟毒', borderCol: '#84cc16', colors: 'border-lime-500/80 bg-lime-950/75 text-lime-200' },
+  { kind: 'bleed', iconKey: 'status_bleed_stack', label: '流血', borderCol: '#f43f5e', colors: 'border-rose-500/80 bg-rose-950/75 text-rose-200' },
+  { kind: 'burn', iconKey: 'status_burn_stack', label: '灼烧', borderCol: '#f97316', colors: 'border-orange-500/80 bg-orange-950/75 text-orange-200' },
+  { kind: 'frostbite', iconKey: 'status_frostbite_stack', label: '冻伤', borderCol: '#38bdf8', colors: 'border-sky-500/80 bg-sky-950/75 text-sky-200' },
+] as const;
+
 export function resolveStatusIconUriV47(
-  iconKey: 'status_plague_stack' | 'status_bleed_stack',
+  iconKey: typeof DOT_CHIPS_V47[number]['iconKey'],
   is8Bit: boolean,
   nanoBananaRaw: Record<string, Record<string, any>> | null | undefined,
 ): string {

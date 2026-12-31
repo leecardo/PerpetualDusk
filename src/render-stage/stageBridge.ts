@@ -22,7 +22,7 @@ import { offlineRuntimeBlockedV42 } from '../core-sim/v4/hostSession/offlineLive
 import { hasPendingV41SettlementsV4 } from '../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { activeStageUnits, renderV4StageActionOverlays } from './v4ActionVisualAndAudioMap';
 import { skillVisual, inheritedTactics } from './skillVisuals';
-import { StageFeedbackAggregatorV47 } from './v47StageFeedbackAggregator';
+import { DOT_CHIPS_V47, StageFeedbackAggregatorV47 } from './v47StageFeedbackAggregator';
 import {
   drawPlagueSeedWithFallbackV47,
   drawV47EnemyAilmentPlateChips,
@@ -679,7 +679,7 @@ export const RealStageBridge: any = {
       }
     }
     const hd2dIconMap = this.nanoBananaRaw.hd2d_icons || {};
-    for (const ik of ['status_plague_stack', 'status_bleed_stack']) {
+    for (const { iconKey: ik } of DOT_CHIPS_V47) {
       const rawVal = hd2dIconMap[ik];
       const uri = typeof rawVal === 'string' ? rawVal : (rawVal && (rawVal as any).uri ? (rawVal as any).uri : '');
       if (uri && !this.v48Stage.failedSpriteKeys.has(`hd2d_icons:${ik}`)) {
@@ -1402,15 +1402,15 @@ export const RealStageBridge: any = {
       v41_base_30_ring_norm: 'eq_ring',
       v41_base_30_ring_exc: 'eq_obsidian_ring',
       v41_base_30_ring_eli: 'eq_unique_band',
-      v41_base_31_hex_skull_norm: 'eq_bone_shield',
-      v41_base_31_hex_skull_exc: 'eq_bone_grim_shield',
-      v41_base_31_hex_skull_eli: 'eq_horadric_prism',
-      v41_base_32_herald_shield_norm: 'eq_round_shield',
-      v41_base_32_herald_shield_exc: 'eq_royal_shield',
-      v41_base_32_herald_shield_eli: 'eq_zakarum_shield',
-      v41_base_33_shadow_claw_norm: 'eq_wrist_blade',
-      v41_base_33_shadow_claw_exc: 'eq_greater_talons',
-      v41_base_33_shadow_claw_eli: 'eq_phoenix_talon'
+      v41_base_31_hex_skull_norm: 'eq_hex_skull_norm',
+      v41_base_31_hex_skull_exc: 'eq_hex_skull_exc',
+      v41_base_31_hex_skull_eli: 'eq_hex_skull_eli',
+      v41_base_32_herald_shield_norm: 'eq_herald_shield',
+      v41_base_32_herald_shield_exc: 'eq_herald_shield',
+      v41_base_32_herald_shield_eli: 'eq_herald_shield',
+      v41_base_33_shadow_claw_norm: 'eq_shadow_claw',
+      v41_base_33_shadow_claw_exc: 'eq_shadow_claw',
+      v41_base_33_shadow_claw_eli: 'eq_shadow_claw'
   } as Record<string, string>,
 
   resolveRelicIconKey(item: any = null, slotHint = '') {

@@ -22,7 +22,7 @@ import {
 import { readLiveOfflineEligibilityV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 import { readOfflineClaimDropsV47 } from '../../core-sim/v4/hostSession/offlineReportLogV43';
 import { RealStageBridge } from '../../render-stage/stageBridge';
-import { resolveStatusIconUriV47 } from '../../render-stage/v47StageFeedbackAggregator';
+import { DOT_CHIPS_V47, resolveStatusIconUriV47 } from '../../render-stage/v47StageFeedbackAggregator';
 import { escHtmlV41 as esc } from './v41ItemFormatterZh';
 import { getAlignedV41SessionV4 } from '../../core-sim/v4/hostSession/v41SingleSourceBridgeV4';
 
@@ -138,22 +138,16 @@ export function renderLiveEnemyDotStatusHtmlV47(
   const is8Bit = RealStageBridge.tier === 'fc_8bit';
   const chips: string[] = [];
 
-  if (sum.plagueStacks > 0) {
-    const uri = resolveStatusIconUriV47('status_plague_stack', is8Bit, RealStageBridge.nanoBananaRaw);
+  for (const { kind, iconKey, label, colors } of DOT_CHIPS_V47) {
+    const stacks = sum[`${kind}Stacks`];
+    if (!stacks) continue;
+    const expiring = sum[`${kind}ExpiringSoon`];
+    const uri = resolveStatusIconUriV47(iconKey, is8Bit, RealStageBridge.nanoBananaRaw);
     const imgTag = uri
       ? `<img src="${esc(uri)}" alt="" width="14" height="14" class="inline-block w-3.5 h-3.5 mr-1 align-text-bottom" onerror="this.style.display='none'" />`
       : '';
     chips.push(
-      `<span data-v47-enemy-status="plague" data-v47-expiring="${sum.plagueExpiringSoon ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${sum.plagueExpiringSoon ? 'border-dashed' : 'border-solid'} border-lime-500/80 bg-lime-950/75 text-lime-200 text-[11px] font-semibold mono-num">${imgTag}<span>瘟毒 ×${sum.plagueStacks}</span></span>`,
-    );
-  }
-  if (sum.bleedStacks > 0) {
-    const uri = resolveStatusIconUriV47('status_bleed_stack', is8Bit, RealStageBridge.nanoBananaRaw);
-    const imgTag = uri
-      ? `<img src="${esc(uri)}" alt="" width="14" height="14" class="inline-block w-3.5 h-3.5 mr-1 align-text-bottom" onerror="this.style.display='none'" />`
-      : '';
-    chips.push(
-      `<span data-v47-enemy-status="bleed" data-v47-expiring="${sum.bleedExpiringSoon ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${sum.bleedExpiringSoon ? 'border-dashed' : 'border-solid'} border-rose-500/80 bg-rose-950/75 text-rose-200 text-[11px] font-semibold mono-num">${imgTag}<span>流血 ×${sum.bleedStacks}</span></span>`,
+      `<span data-v47-enemy-status="${kind}" data-v47-expiring="${expiring ? '1' : '0'}" class="inline-flex items-center px-1.5 py-0.5 rounded border ${expiring ? 'border-dashed' : 'border-solid'} ${colors} text-[11px] font-semibold mono-num">${imgTag}<span>${label} ×${stacks}</span></span>`,
     );
   }
 

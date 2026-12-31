@@ -127,15 +127,15 @@ export const V41_BASE_EXACT_ICON_MAP: Readonly<Record<string, string>> = Object.
   v41_base_30_ring_norm: 'eq_ring',
   v41_base_30_ring_exc: 'eq_obsidian_ring',
   v41_base_30_ring_eli: 'eq_unique_band',
-  v41_base_31_hex_skull_norm: 'eq_bone_shield',
-  v41_base_31_hex_skull_exc: 'eq_bone_grim_shield',
-  v41_base_31_hex_skull_eli: 'eq_horadric_prism',
-  v41_base_32_herald_shield_norm: 'eq_round_shield',
-  v41_base_32_herald_shield_exc: 'eq_royal_shield',
-  v41_base_32_herald_shield_eli: 'eq_zakarum_shield',
-  v41_base_33_shadow_claw_norm: 'eq_wrist_blade',
-  v41_base_33_shadow_claw_exc: 'eq_greater_talons',
-  v41_base_33_shadow_claw_eli: 'eq_phoenix_talon',
+  v41_base_31_hex_skull_norm: 'eq_hex_skull_norm',
+  v41_base_31_hex_skull_exc: 'eq_hex_skull_exc',
+  v41_base_31_hex_skull_eli: 'eq_hex_skull_eli',
+  v41_base_32_herald_shield_norm: 'eq_herald_shield',
+  v41_base_32_herald_shield_exc: 'eq_herald_shield',
+  v41_base_32_herald_shield_eli: 'eq_herald_shield',
+  v41_base_33_shadow_claw_norm: 'eq_shadow_claw',
+  v41_base_33_shadow_claw_exc: 'eq_shadow_claw',
+  v41_base_33_shadow_claw_eli: 'eq_shadow_claw',
 });
 
 export const V41_RELIC_ICON_MAP: Readonly<Record<string, string>> = Object.freeze({
@@ -154,13 +154,13 @@ export const V41_RELIC_ICON_MAP: Readonly<Record<string, string>> = Object.freez
   v41_relic_grand_stalker: 'eq_large_charm',
   v41_relic_grand_command: 'eq_charm_torch',
   v41_relic_grand_prismatic: 'eq_anni_soulstone',
-  v41_relic_small_vitality: 'relic_reaper_casket',
+  v41_relic_small_vitality: 'relic_small_vitality',
   v41_relic_small_ward: 'relic_small_ward_talisman',
   v41_relic_small_stride: 'relic_small_stride_fetish',
-  v41_relic_small_meditation: 'eq_keystone_jewel',
+  v41_relic_small_meditation: 'relic_small_meditation',
   v41_relic_small_fortune_mf: 'relic_small_fortune_coin',
-  v41_relic_small_tri_elem: 'eq_jewel_facet',
-  v41_relic_small_venom_arcane: 'gem_emerald_g3',
+  v41_relic_small_tri_elem: 'relic_small_tri_elem',
+  v41_relic_small_venom_arcane: 'relic_small_venom_arcane',
   v41_relic_small_dual_haste: 'relic_small_haste_gear',
   v41_relic_small_crimson_edge: 'relic_small_crimson_fang',
 });
@@ -170,8 +170,8 @@ export const V41_CURRENCY_ICON_MAP: Readonly<Record<string, string>> = Object.fr
   arcaneDust: 'cur_arcane_dust',
   forgeShards: 'cur_forge_shards',
   worldstoneEmbers: 'cur_worldstone_ember',
-  miasmaEssence: 'gem_emerald_g4',
-  stygianSigil: 'eq_anni_soulstone',
+  miasmaEssence: 'cur_miasma_essence',
+  stygianSigil: 'cur_stygian_sigil',
 });
 
 export function isV41PixelIconMode(): boolean {

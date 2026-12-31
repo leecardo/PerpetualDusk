@@ -21,6 +21,14 @@
     "totalBinaryBytes": 3694548,
     "atlasIntegritySha256": "7b0e64f7f8977f74a32ee21168393c561c81f8e5ac81a55f02d4f50a2426e6e1"
   },
+  "v483": {
+    "totalSprites": 772,
+    "totalBinaryBytes": 3804050,
+    "addedSprites": 40,
+    "addedBinaryBytes": 109502,
+    "estimatedSinglefileInlineDeltaBytes": 146972,
+    "atlasIntegritySha256": "34cee49727a2f3d81ed333d822ac7c38eefd97304ce210080b278fdcaa50e599"
+  },
   "sprites": [
     {
       "category": "A",
@@ -1521,6 +1529,1024 @@
       "binding": "招架反击/4A.T (proc_parry_riposte)",
       "fallback": "回退十字星和斜线",
       "notes": "冷白交格与赤红刃芒；回退十字星和斜线"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "cur_miasma_essence",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/cur_miasma_essence.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 1890,
+      "sha256": "713a9061e5182db865f40a64ec287c29f3603bfbc232b72f80dde63a9a142a77",
+      "margins": {
+        "left": 19,
+        "top": 6,
+        "right": 20,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-1 通货",
+      "fallback": null,
+      "notes": "渊瘴凝粹 (miasmaEssence)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "cur_miasma_essence",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/cur_miasma_essence.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 702,
+      "sha256": "eff5d15da2fdc91d6dd97337002a750871658d6f6e76dba17f58e59ed9446641",
+      "margins": {
+        "left": 14,
+        "top": 4,
+        "right": 15,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-1 通货",
+      "fallback": null,
+      "notes": "渊瘴凝粹 (miasmaEssence)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "cur_stygian_sigil",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/cur_stygian_sigil.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2850,
+      "sha256": "f622e90cf563e1913b5c47da4eb7f7ad0b6474f09b650074288abe5379d8a00a",
+      "margins": {
+        "left": 7,
+        "top": 6,
+        "right": 8,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-1 通货",
+      "fallback": null,
+      "notes": "冥河咒印 (stygianSigil)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "cur_stygian_sigil",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/cur_stygian_sigil.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 1096,
+      "sha256": "9e3048e9d6e92579a8b9b73b8b51e20940b53be0c685150628a20688dabbcadf",
+      "margins": {
+        "left": 5,
+        "top": 4,
+        "right": 6,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-1 通货",
+      "fallback": null,
+      "notes": "冥河咒印 (stygianSigil)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "status_burn_stack",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/status_burn_stack.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2236,
+      "sha256": "63cf649141b82079f40b2608cb65bbce9801ee96e206af6527007747c4d44314",
+      "margins": {
+        "left": 14,
+        "top": 5,
+        "right": 14,
+        "bottom": 5
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-2 状态",
+      "fallback": null,
+      "notes": "灼烧叠层 (burn DoT)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "status_burn_stack",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/status_burn_stack.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 650,
+      "sha256": "26c3d2f16e8ef3db95582add87ad201633c3dc444e2c719ceb6ba060293bf225",
+      "margins": {
+        "left": 11,
+        "top": 4,
+        "right": 11,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-2 状态",
+      "fallback": null,
+      "notes": "灼烧叠层 (burn DoT)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "status_frostbite_stack",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/status_frostbite_stack.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2584,
+      "sha256": "10083454e539bdf9b1ae4a0f0eced5edfce1ce9ba371b45ffd96205340742470",
+      "margins": {
+        "left": 12,
+        "top": 5,
+        "right": 13,
+        "bottom": 5
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-2 状态",
+      "fallback": null,
+      "notes": "冻伤叠层 (frostbite DoT)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "status_frostbite_stack",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/status_frostbite_stack.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 700,
+      "sha256": "dcc9fea8f1d4c7d4b8f903ad0ed89176435b18b5a6f7a80cae123a0646a37223",
+      "margins": {
+        "left": 10,
+        "top": 5,
+        "right": 10,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-2 状态",
+      "fallback": null,
+      "notes": "冻伤叠层 (frostbite DoT)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_hex_skull_norm",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/eq_hex_skull_norm.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2956,
+      "sha256": "3f476957b5329d0fceeee400f187e5a2a78f460798b5ab3ae329ee60ca8ddd48",
+      "margins": {
+        "left": 13,
+        "top": 6,
+        "right": 13,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "咒颅·普通 (base_31_norm)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_hex_skull_norm",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/eq_hex_skull_norm.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 864,
+      "sha256": "a17017763e5d9c688403530e34683a57d564719dfb837f5d513bdc32b134c22b",
+      "margins": {
+        "left": 9,
+        "top": 4,
+        "right": 12,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "咒颅·普通 (base_31_norm)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_hex_skull_exc",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/eq_hex_skull_exc.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 3160,
+      "sha256": "3403ffc23509681d649b02af887f4309f3f55c677953fe2ef6f3f4570dd77181",
+      "margins": {
+        "left": 9,
+        "top": 6,
+        "right": 9,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "咒颅·扩展 (base_31_exc)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_hex_skull_exc",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/eq_hex_skull_exc.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 904,
+      "sha256": "b4501ec82ab9f7ff98a38d4f54ae7835863c3df7df2ce2bf708253da5b880747",
+      "margins": {
+        "left": 6,
+        "top": 5,
+        "right": 9,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "咒颅·扩展 (base_31_exc)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_hex_skull_eli",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/eq_hex_skull_eli.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 3302,
+      "sha256": "b6d7b74c1b642c893f46ace0b020b93dbf904ed7dbd07cbd4e46ae914caf5365",
+      "margins": {
+        "left": 14,
+        "top": 6,
+        "right": 14,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "咒颅·精华 (base_31_eli)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_hex_skull_eli",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/eq_hex_skull_eli.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 834,
+      "sha256": "3c95cd3bc2bb5f0f8d8e66cfd525e2a77925804dc05a43a531bcdff122232996",
+      "margins": {
+        "left": 10,
+        "top": 5,
+        "right": 12,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "咒颅·精华 (base_31_eli)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_herald_shield",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/eq_herald_shield.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2808,
+      "sha256": "cb8c2b7fc78bedde1336d733780f4cfb22cb3affc04836b803a3daa1ba5a3fb1",
+      "margins": {
+        "left": 10,
+        "top": 6,
+        "right": 10,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "圣纹圆盾 (base_32)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_herald_shield",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/eq_herald_shield.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 1052,
+      "sha256": "2d707cde06ab52dffc1653d6fb5ee21d678bbac57edb183e128cf22a36ed59b5",
+      "margins": {
+        "left": 7,
+        "top": 4,
+        "right": 8,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "圣纹圆盾 (base_32)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_shadow_claw",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/eq_shadow_claw.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2040,
+      "sha256": "605ec32b1632c5b3b6890fdca35ee56ce18745bf4d3352709473292f551974c4",
+      "margins": {
+        "left": 6,
+        "top": 6,
+        "right": 7,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "影牙腕刃 (base_33)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "eq_shadow_claw",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/eq_shadow_claw.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 636,
+      "sha256": "b3ebb0f48d4140a94e255f57ab5c0916d8ff8d73d74b2830c446b3dc1bc96416",
+      "margins": {
+        "left": 4,
+        "top": 4,
+        "right": 5,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 底材",
+      "fallback": null,
+      "notes": "影牙腕刃 (base_33)"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_vitality",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/relic_small_vitality.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2566,
+      "sha256": "7a55b0c8760a3569375c518d483a18a3969e57f13411fa5ffc988596bba5e7d1",
+      "margins": {
+        "left": 15,
+        "top": 6,
+        "right": 15,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "生命辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_vitality",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/relic_small_vitality.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 788,
+      "sha256": "ca8f13febd7c2cc78499af88f6599c60754c3035d094d56d47b4cde9834f9d1f",
+      "margins": {
+        "left": 11,
+        "top": 4,
+        "right": 12,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "生命辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_meditation",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/relic_small_meditation.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 1914,
+      "sha256": "60e9bdd0415f090d52733909a2bbe37e415b7ee2b3b6efbf90fd984a18881945",
+      "margins": {
+        "left": 18,
+        "top": 6,
+        "right": 18,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "冥思辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_meditation",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/relic_small_meditation.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 558,
+      "sha256": "5754a3efaf4f2d3bb9ffc759e9e15198519bc23f50e8c6cafcb422daaddebca4",
+      "margins": {
+        "left": 13,
+        "top": 4,
+        "right": 14,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "冥思辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_tri_elem",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/relic_small_tri_elem.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2100,
+      "sha256": "c1e2bedbbe584e8940021a808298a7f7e136bbca11cf7fc998da3a04ee2ec0b4",
+      "margins": {
+        "left": 10,
+        "top": 6,
+        "right": 11,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "三元辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_tri_elem",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/relic_small_tri_elem.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 738,
+      "sha256": "6958427d3ea0cf763fafe4df796eeafd99d191621fb7006a8654890c9b1c8bc9",
+      "margins": {
+        "left": 7,
+        "top": 4,
+        "right": 8,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "三元辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_venom_arcane",
+      "bank": "hd2d_icons",
+      "relPath": "assets/sprites/hd2d_icons/relic_small_venom_arcane.webp",
+      "w": 72,
+      "h": 72,
+      "bytes": 2262,
+      "sha256": "5a233f68dcce481998d25b4e334edb3e6c7a5d4479bac32a631a73b32539962b",
+      "margins": {
+        "left": 11,
+        "top": 6,
+        "right": 12,
+        "bottom": 6
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "毒秘辟邪小护符"
+    },
+    {
+      "category": "UI_P1",
+      "stage": "V4.8.3",
+      "key": "relic_small_venom_arcane",
+      "bank": "fc8_icons",
+      "relPath": "assets/sprites/fc8_icons/relic_small_venom_arcane.webp",
+      "w": 56,
+      "h": 56,
+      "bytes": 654,
+      "sha256": "25e7cecd51fb83a4cf34b06ebdefde39175a03c7821db47d9d27b0394c9125ca",
+      "margins": {
+        "left": 8,
+        "top": 4,
+        "right": 9,
+        "bottom": 4
+      },
+      "anchor": null,
+      "baseKey": null,
+      "footOffsetPx": null,
+      "binding": "P1-3 小圣物",
+      "fallback": null,
+      "notes": "毒秘辟邪小护符"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "assassin_martial_6b_strike",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/assassin_martial_6b_strike.webp",
+      "w": 132,
+      "h": 132,
+      "bytes": 7848,
+      "sha256": "13c3c5b40af55a11ad10cdd97cf768e27f27b26d4588f137e6f88c2961c54af2",
+      "margins": {
+        "left": 13,
+        "top": 2,
+        "right": 15,
+        "bottom": 2
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 58,
+        "y": 129
+      },
+      "baseKey": "assassin_martial_6b",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "shadow_assassin B (6B 凤凰武学动作关键帧)",
+      "fallback": "assassin_martial_6b",
+      "notes": "前冲双腕刃挥斩、火凤刃弧"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "assassin_martial_6b_strike",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/assassin_martial_6b_strike.webp",
+      "w": 80,
+      "h": 80,
+      "bytes": 1390,
+      "sha256": "538af0dee63c450b8f6ce7b62341f5a2d34746d9f5a440990304c02419059a00",
+      "margins": {
+        "left": 8,
+        "top": 1,
+        "right": 10,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 35,
+        "y": 78
+      },
+      "baseKey": "assassin_martial_6b",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "shadow_assassin B (6B 凤凰武学动作关键帧)",
+      "fallback": "assassin_martial_6b",
+      "notes": "前冲双腕刃挥斩、火凤刃弧"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "druid_werebear_strike",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/druid_werebear_strike.webp",
+      "w": 127,
+      "h": 132,
+      "bytes": 10396,
+      "sha256": "c55c9d556702eb5b17e1b0c0778e6c0a097c1e59fd3119ee26d09405f470f1d6",
+      "margins": {
+        "left": 7,
+        "top": 12,
+        "right": 0,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 60,
+        "y": 130
+      },
+      "baseKey": "druid_werebear",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "primal_druid B-R (8B 撼地熊形动作关键帧)",
+      "fallback": "druid_werebear",
+      "notes": "重甲巨熊咆哮前扑、巨爪拍地"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "druid_werebear_strike",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/druid_werebear_strike.webp",
+      "w": 75,
+      "h": 80,
+      "bytes": 2006,
+      "sha256": "dde6e8e1d64d9143da19e1bcb6f64ff77cecc2d996b77ed9229dee319ae17f04",
+      "margins": {
+        "left": 7,
+        "top": 13,
+        "right": 1,
+        "bottom": 0
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 37,
+        "y": 79
+      },
+      "baseKey": "druid_werebear",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "primal_druid B-R (8B 撼地熊形动作关键帧)",
+      "fallback": "druid_werebear",
+      "notes": "重甲巨熊咆哮前扑、巨爪拍地"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "holy_crusader_cast",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/holy_crusader_cast.webp",
+      "w": 92,
+      "h": 132,
+      "bytes": 7964,
+      "sha256": "a3ffc0d599b07d58f9c8ead588caa42a4338eb38339d1630e3e475851344d850",
+      "margins": {
+        "left": 2,
+        "top": 8,
+        "right": 8,
+        "bottom": 2
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 44,
+        "y": 129
+      },
+      "baseKey": "holy_crusader",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "holy_crusader A (5A 祝锤圣骑动作关键帧)",
+      "fallback": "holy_crusader",
+      "notes": "左盾护胸、高举圣锤聚光施法"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "holy_crusader_cast",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/holy_crusader_cast.webp",
+      "w": 52,
+      "h": 80,
+      "bytes": 1262,
+      "sha256": "46c06640bac5ad36f85cc245d379854be36deebdcccaf972fb06146b70776c1c",
+      "margins": {
+        "left": 1,
+        "top": 11,
+        "right": 4,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 25,
+        "y": 78
+      },
+      "baseKey": "holy_crusader",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "holy_crusader A (5A 祝锤圣骑动作关键帧)",
+      "fallback": "holy_crusader",
+      "notes": "左盾护胸、高举圣锤聚光施法"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "crusader_hymn_5c_cast",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/crusader_hymn_5c_cast.webp",
+      "w": 128,
+      "h": 132,
+      "bytes": 9584,
+      "sha256": "a75dba378b70ec0ad587f4824b8538e0c34a1690f9c765f871a3af783c40ab69",
+      "margins": {
+        "left": 8,
+        "top": 2,
+        "right": 3,
+        "bottom": 2
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 58,
+        "y": 129
+      },
+      "baseKey": "crusader_hymn_5c",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "holy_crusader C (5C 圣歌骑士动作关键帧)",
+      "fallback": "crusader_hymn_5c",
+      "notes": "展开金色圣咏卷轴、前伸手掌释放圣歌金环"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "crusader_hymn_5c_cast",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/crusader_hymn_5c_cast.webp",
+      "w": 78,
+      "h": 80,
+      "bytes": 1724,
+      "sha256": "af89d940a44052c492ca2c10f7dcef85df338e692ac167d8b81a5d5ebd15af3a",
+      "margins": {
+        "left": 5,
+        "top": 1,
+        "right": 2,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 35,
+        "y": 78
+      },
+      "baseKey": "crusader_hymn_5c",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "holy_crusader C (5C 圣歌骑士动作关键帧)",
+      "fallback": "crusader_hymn_5c",
+      "notes": "展开金色圣咏卷轴、前伸手掌释放圣歌金环"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "sorceress_icefire_1b_cast",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/sorceress_icefire_1b_cast.webp",
+      "w": 102,
+      "h": 132,
+      "bytes": 7482,
+      "sha256": "262c7ef3133945212e4fce5a445ddd5a098585ce9c69362fb4a0d8cf6094482f",
+      "margins": {
+        "left": 12,
+        "top": 25,
+        "right": 2,
+        "bottom": 2
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 44,
+        "y": 129
+      },
+      "baseKey": "sorceress_icefire_1b",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "storm_sorcery B (1B 冰火法师动作关键帧)",
+      "fallback": "sorceress_icefire_1b",
+      "notes": "双掌齐推、左凝寒霜冰刺右燃烈焰"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "sorceress_icefire_1b_cast",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/sorceress_icefire_1b_cast.webp",
+      "w": 62,
+      "h": 80,
+      "bytes": 1252,
+      "sha256": "c6a8b0f254a693d6e6205ddcfb2070999eb430c249c3404090b27be1eb73f76a",
+      "margins": {
+        "left": 8,
+        "top": 15,
+        "right": 0,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 27,
+        "y": 78
+      },
+      "baseKey": "sorceress_icefire_1b",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "storm_sorcery B (1B 冰火法师动作关键帧)",
+      "fallback": "sorceress_icefire_1b",
+      "notes": "双掌齐推、左凝寒霜冰刺右燃烈焰"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "valkyrie_javazon_throw",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/valkyrie_javazon_throw.webp",
+      "w": 109,
+      "h": 132,
+      "bytes": 7216,
+      "sha256": "71a56111cb9ac5893bf26e2b230a1b66e2a075db519317c822aed0f5888f9338",
+      "margins": {
+        "left": 2,
+        "top": 4,
+        "right": 15,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 52,
+        "y": 130
+      },
+      "baseKey": "valkyrie_javazon",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "valkyrie_ranger B-L (7B-L 雷霆标枪动作关键帧)",
+      "fallback": "valkyrie_javazon",
+      "notes": "收盾拧身、右臂高举前掷雷电长标枪"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "valkyrie_javazon_throw",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/valkyrie_javazon_throw.webp",
+      "w": 66,
+      "h": 80,
+      "bytes": 1372,
+      "sha256": "1d1df2eec417579776de0236b9c26d042f9c6cf98e7cd9645de4d3bc63d56515",
+      "margins": {
+        "left": 7,
+        "top": 2,
+        "right": 6,
+        "bottom": 0
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 33,
+        "y": 79
+      },
+      "baseKey": "valkyrie_javazon",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "valkyrie_ranger B-L (7B-L 雷霆标枪动作关键帧)",
+      "fallback": "valkyrie_javazon",
+      "notes": "收盾拧身、右臂高举前掷雷电长标枪"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "ranger_thrower_7b_throw",
+      "bank": "hd2d_units",
+      "relPath": "assets/sprites/hd2d_units/ranger_thrower_7b_throw.webp",
+      "w": 109,
+      "h": 132,
+      "bytes": 6036,
+      "sha256": "912ea66c733d50dcee04bbe0c87f498ba41a5d6eb16a1f6e0a02d2756bbc5b65",
+      "margins": {
+        "left": 8,
+        "top": 26,
+        "right": 2,
+        "bottom": 2
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 48,
+        "y": 129
+      },
+      "baseKey": "ranger_thrower_7b",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "valkyrie_ranger B-R (7B-R 双持飞掷动作关键帧)",
+      "fallback": "ranger_thrower_7b",
+      "notes": "前跨挥臂掷出旋刃飞斧、左手持副斧待发"
+    },
+    {
+      "category": "B",
+      "stage": "V4.8.3",
+      "key": "ranger_thrower_7b_throw",
+      "bank": "fc8_units",
+      "relPath": "assets/sprites/fc8_units/ranger_thrower_7b_throw.webp",
+      "w": 66,
+      "h": 80,
+      "bytes": 1126,
+      "sha256": "c354df497c4aef606ab745b5969e5c6b3dcc84c73eddf8534756160fb21f2dfb",
+      "margins": {
+        "left": 5,
+        "top": 17,
+        "right": 1,
+        "bottom": 1
+      },
+      "anchor": {
+        "kind": "foot",
+        "x": 29,
+        "y": 78
+      },
+      "baseKey": "ranger_thrower_7b",
+      "footOffsetPx": {
+        "dx": 0,
+        "dy": 0
+      },
+      "binding": "valkyrie_ranger B-R (7B-R 双持飞掷动作关键帧)",
+      "fallback": "ranger_thrower_7b",
+      "notes": "前跨挥臂掷出旋刃飞斧、左手持副斧待发"
     }
   ]
 }

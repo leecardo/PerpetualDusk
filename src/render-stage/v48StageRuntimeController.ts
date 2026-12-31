@@ -15,7 +15,6 @@ import {
 } from './v48UnifiedPopAggregator.js';
 import {
   VisualActionCadenceGovernorV48,
-  type AccentKindV48,
   type CadenceAccentFactV48,
   type CadenceActionStartFactV48,
   type UnitCadenceSnapshotV48,
@@ -42,6 +41,13 @@ const SIMPLE_POSE_BY_BASE_V48: Readonly<Record<string, string>> = Object.freeze(
   crusader_zeal_sword: 'crusader_zeal_sword_strike',
   assassin_shadow_6c: 'assassin_shadow_6c_strike',
   druid_werewolf: 'druid_werewolf_strike',
+  assassin_martial_6b: 'assassin_martial_6b_strike',
+  druid_werebear: 'druid_werebear_strike',
+  holy_crusader: 'holy_crusader_cast',
+  crusader_hymn_5c: 'crusader_hymn_5c_cast',
+  sorceress_icefire_1b: 'sorceress_icefire_1b_cast',
+  valkyrie_javazon: 'valkyrie_javazon_throw',
+  ranger_thrower_7b: 'ranger_thrower_7b_throw',
 });
 
 export const GEAR_EFFECT_TO_VFX_KEY_V48: Readonly<Record<string, string>> = Object.freeze({
@@ -100,7 +106,6 @@ export function resolveUnitPoseAssetKeyV48(
   isPoseSpriteReady: (poseKey: string) => boolean,
 ): string | null {
   if (!baseKey || !unit || unit.kind !== 'sorc' || !snap) return baseKey;
-  if (baseKey === 'druid_werebear') return baseKey;
   let candidate: string | null = null;
   if (baseKey === 'zealot_berserker_2h') {
     if (snap.discreteSubphase === 'windup') candidate = 'zealot_berserker_2h_ready';

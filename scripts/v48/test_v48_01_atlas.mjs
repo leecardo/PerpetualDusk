@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { additions, atlasStage, poseAdditionsB } from './atlasStage.mjs';
+import { additions, atlasStage, poseAdditionsB, stageManifestV48 } from './atlasStage.mjs';
 import banks from '../../src/render-stage/assets/spriteAtlasMeta.json' with { type: 'json' };
 
 function decodeWebpHeader(buf, label, requirePureVp8l = true) {
@@ -26,15 +26,19 @@ function decodeWebpHeader(buf, label, requirePureVp8l = true) {
   };
 }
 
-assert.equal(atlasStage.totalSprites, 732);
-assert.equal(atlasStage.totalBinaryBytes, 3694548);
-assert.ok(atlasStage.estimatedSinglefileInlineDeltaBytes <= atlasStage.singlefileBudgetCapBytes);
+assert.equal(atlasStage.totalSprites, 772);
+assert.equal(atlasStage.totalBinaryBytes, 3804050);
+assert.equal(atlasStage.estimatedSinglefileInlineDeltaBytes, 146972);
+const m02 = stageManifestV48.m02_732;
+assert.ok(m02.estimatedSinglefileInlineDeltaBytes <= m02.singlefileBudgetCapBytes);
+assert.equal(additions.filter(r => r.stage === 'V4.8.3').reduce((n, r) => n + 23 + 4 * Math.ceil(r.bytes / 3), 0), atlasStage.estimatedSinglefileInlineDeltaBytes);
 
 const paths = new Set(additions.map(row => row.relPath));
 assert.equal(paths.size, additions.length);
 assert.equal(paths.size + 680, atlasStage.totalSprites);
 assert.equal(additions.filter(row => row.category === 'A').length, 8);
-assert.equal(poseAdditionsB.length, 24);
+assert.equal(poseAdditionsB.length, 38);
+assert.equal(additions.filter(row => row.category === 'UI_P1').length, 26);
 assert.equal(additions.filter(row => row.category === 'C').length, 20);
 
 const addedByBankKey = new Map(additions.map(row => [`${row.bank}/${row.key}`, row]));
@@ -83,6 +87,11 @@ for (const row of additions) {
       baseFootAnchors.set(sharedKey, anchor);
     }
   }
+  if (category === 'UI_P1') {
+    assert.ok(bank === 'hd2d_icons' || bank === 'fc8_icons');
+    assert.equal(w, bank === 'hd2d_icons' ? 72 : 56);
+    assert.equal(h, w);
+  }
   if (category === 'C') {
     assert.equal(w, bank === 'hd2d_vfx' ? 104 : 72);
     assert.equal(h, w);
@@ -91,4 +100,4 @@ for (const row of additions) {
   total += image.length;
 }
 assert.equal(total, atlasStage.totalBinaryBytes);
-console.log(`[T12] ${additions.length} paired additions (A=8, B=24, C=20), 0px foot-anchor verified, ${total} B total`);
+console.log(`[T12] ${additions.length} paired additions (A=8, B=38, C=20, UI_P1=26), 0px foot-anchor verified, ${total} B total`);

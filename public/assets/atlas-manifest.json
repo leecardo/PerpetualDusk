@@ -1,7 +1,7 @@
 {
   "engineVersion": "v4.2.0-assets",
-  "totalSprites": 732,
-  "totalBinaryBytes": 3694548,
+  "totalSprites": 772,
+  "totalBinaryBytes": 3804050,
   "banks": {
     "hd2d_units": {
       "storm_sorcery": {
@@ -681,6 +681,55 @@
         "w": 109,
         "h": 132,
         "bytes": 5918,
+        "isStage": false
+      },
+      "assassin_martial_6b_strike": {
+        "relPath": "assets/sprites/hd2d_units/assassin_martial_6b_strike.webp",
+        "w": 132,
+        "h": 132,
+        "bytes": 7848,
+        "isStage": false
+      },
+      "druid_werebear_strike": {
+        "relPath": "assets/sprites/hd2d_units/druid_werebear_strike.webp",
+        "w": 127,
+        "h": 132,
+        "bytes": 10396,
+        "isStage": false
+      },
+      "holy_crusader_cast": {
+        "relPath": "assets/sprites/hd2d_units/holy_crusader_cast.webp",
+        "w": 92,
+        "h": 132,
+        "bytes": 7964,
+        "isStage": false
+      },
+      "crusader_hymn_5c_cast": {
+        "relPath": "assets/sprites/hd2d_units/crusader_hymn_5c_cast.webp",
+        "w": 128,
+        "h": 132,
+        "bytes": 9584,
+        "isStage": false
+      },
+      "sorceress_icefire_1b_cast": {
+        "relPath": "assets/sprites/hd2d_units/sorceress_icefire_1b_cast.webp",
+        "w": 102,
+        "h": 132,
+        "bytes": 7482,
+        "isStage": false
+      },
+      "valkyrie_javazon_throw": {
+        "relPath": "assets/sprites/hd2d_units/valkyrie_javazon_throw.webp",
+        "w": 109,
+        "h": 132,
+        "bytes": 7216,
+        "isStage": false
+      },
+      "ranger_thrower_7b_throw": {
+        "relPath": "assets/sprites/hd2d_units/ranger_thrower_7b_throw.webp",
+        "w": 109,
+        "h": 132,
+        "bytes": 6036,
         "isStage": false
       }
     },
@@ -1362,6 +1411,55 @@
         "w": 70,
         "h": 80,
         "bytes": 1234,
+        "isStage": false
+      },
+      "assassin_martial_6b_strike": {
+        "relPath": "assets/sprites/fc8_units/assassin_martial_6b_strike.webp",
+        "w": 80,
+        "h": 80,
+        "bytes": 1390,
+        "isStage": false
+      },
+      "druid_werebear_strike": {
+        "relPath": "assets/sprites/fc8_units/druid_werebear_strike.webp",
+        "w": 75,
+        "h": 80,
+        "bytes": 2006,
+        "isStage": false
+      },
+      "holy_crusader_cast": {
+        "relPath": "assets/sprites/fc8_units/holy_crusader_cast.webp",
+        "w": 52,
+        "h": 80,
+        "bytes": 1262,
+        "isStage": false
+      },
+      "crusader_hymn_5c_cast": {
+        "relPath": "assets/sprites/fc8_units/crusader_hymn_5c_cast.webp",
+        "w": 78,
+        "h": 80,
+        "bytes": 1724,
+        "isStage": false
+      },
+      "sorceress_icefire_1b_cast": {
+        "relPath": "assets/sprites/fc8_units/sorceress_icefire_1b_cast.webp",
+        "w": 62,
+        "h": 80,
+        "bytes": 1252,
+        "isStage": false
+      },
+      "valkyrie_javazon_throw": {
+        "relPath": "assets/sprites/fc8_units/valkyrie_javazon_throw.webp",
+        "w": 66,
+        "h": 80,
+        "bytes": 1372,
+        "isStage": false
+      },
+      "ranger_thrower_7b_throw": {
+        "relPath": "assets/sprites/fc8_units/ranger_thrower_7b_throw.webp",
+        "w": 66,
+        "h": 80,
+        "bytes": 1126,
         "isStage": false
       }
     },
@@ -2895,6 +2993,97 @@
         "h": 72,
         "bytes": 3228,
         "isStage": false
+      },
+      "cur_miasma_essence": {
+        "relPath": "assets/sprites/hd2d_icons/cur_miasma_essence.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 1890,
+        "isStage": false
+      },
+      "cur_stygian_sigil": {
+        "relPath": "assets/sprites/hd2d_icons/cur_stygian_sigil.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2850,
+        "isStage": false
+      },
+      "status_burn_stack": {
+        "relPath": "assets/sprites/hd2d_icons/status_burn_stack.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2236,
+        "isStage": false
+      },
+      "status_frostbite_stack": {
+        "relPath": "assets/sprites/hd2d_icons/status_frostbite_stack.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2584,
+        "isStage": false
+      },
+      "eq_hex_skull_norm": {
+        "relPath": "assets/sprites/hd2d_icons/eq_hex_skull_norm.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2956,
+        "isStage": false
+      },
+      "eq_hex_skull_exc": {
+        "relPath": "assets/sprites/hd2d_icons/eq_hex_skull_exc.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 3160,
+        "isStage": false
+      },
+      "eq_hex_skull_eli": {
+        "relPath": "assets/sprites/hd2d_icons/eq_hex_skull_eli.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 3302,
+        "isStage": false
+      },
+      "eq_herald_shield": {
+        "relPath": "assets/sprites/hd2d_icons/eq_herald_shield.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2808,
+        "isStage": false
+      },
+      "eq_shadow_claw": {
+        "relPath": "assets/sprites/hd2d_icons/eq_shadow_claw.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2040,
+        "isStage": false
+      },
+      "relic_small_vitality": {
+        "relPath": "assets/sprites/hd2d_icons/relic_small_vitality.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2566,
+        "isStage": false
+      },
+      "relic_small_meditation": {
+        "relPath": "assets/sprites/hd2d_icons/relic_small_meditation.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 1914,
+        "isStage": false
+      },
+      "relic_small_tri_elem": {
+        "relPath": "assets/sprites/hd2d_icons/relic_small_tri_elem.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2100,
+        "isStage": false
+      },
+      "relic_small_venom_arcane": {
+        "relPath": "assets/sprites/hd2d_icons/relic_small_venom_arcane.webp",
+        "w": 72,
+        "h": 72,
+        "bytes": 2262,
+        "isStage": false
       }
     },
     "fc8_icons": {
@@ -4240,6 +4429,97 @@
         "w": 56,
         "h": 56,
         "bytes": 494,
+        "isStage": false
+      },
+      "cur_miasma_essence": {
+        "relPath": "assets/sprites/fc8_icons/cur_miasma_essence.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 702,
+        "isStage": false
+      },
+      "cur_stygian_sigil": {
+        "relPath": "assets/sprites/fc8_icons/cur_stygian_sigil.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 1096,
+        "isStage": false
+      },
+      "status_burn_stack": {
+        "relPath": "assets/sprites/fc8_icons/status_burn_stack.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 650,
+        "isStage": false
+      },
+      "status_frostbite_stack": {
+        "relPath": "assets/sprites/fc8_icons/status_frostbite_stack.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 700,
+        "isStage": false
+      },
+      "eq_hex_skull_norm": {
+        "relPath": "assets/sprites/fc8_icons/eq_hex_skull_norm.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 864,
+        "isStage": false
+      },
+      "eq_hex_skull_exc": {
+        "relPath": "assets/sprites/fc8_icons/eq_hex_skull_exc.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 904,
+        "isStage": false
+      },
+      "eq_hex_skull_eli": {
+        "relPath": "assets/sprites/fc8_icons/eq_hex_skull_eli.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 834,
+        "isStage": false
+      },
+      "eq_herald_shield": {
+        "relPath": "assets/sprites/fc8_icons/eq_herald_shield.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 1052,
+        "isStage": false
+      },
+      "eq_shadow_claw": {
+        "relPath": "assets/sprites/fc8_icons/eq_shadow_claw.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 636,
+        "isStage": false
+      },
+      "relic_small_vitality": {
+        "relPath": "assets/sprites/fc8_icons/relic_small_vitality.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 788,
+        "isStage": false
+      },
+      "relic_small_meditation": {
+        "relPath": "assets/sprites/fc8_icons/relic_small_meditation.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 558,
+        "isStage": false
+      },
+      "relic_small_tri_elem": {
+        "relPath": "assets/sprites/fc8_icons/relic_small_tri_elem.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 738,
+        "isStage": false
+      },
+      "relic_small_venom_arcane": {
+        "relPath": "assets/sprites/fc8_icons/relic_small_venom_arcane.webp",
+        "w": 56,
+        "h": 56,
+        "bytes": 654,
         "isStage": false
       }
     },

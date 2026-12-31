@@ -39,10 +39,10 @@ function assertNear(actual, expected, tol = 1e-6, label = '') {
   assert.ok(Math.abs(actual - expected) / denom <= tol, `${label}: actual=${actual} expected=${expected}`);
 }
 
-// 1. Atlas M02 732 & single-file 3-part volume contract (§1 / §7.3 / T12)
-assert.equal(atlasStage.totalSprites, 732);
-assert.equal(atlasStage.totalBinaryBytes, 3694548);
-assert.equal(atlasStage.atlasIntegritySha256, '7b0e64f7f8977f74a32ee21168393c561c81f8e5ac81a55f02d4f50a2426e6e1');
+// 1. Current atlas and original M02 single-file contract (§1 / §7.3 / T12)
+assert.equal(atlasStage.totalSprites, 772);
+assert.equal(atlasStage.totalBinaryBytes, 3804050);
+assert.equal(atlasStage.atlasIntegritySha256, '34cee49727a2f3d81ed333d822ac7c38eefd97304ce210080b278fdcaa50e599');
 for (const token of [
   '732', '3,694,548 B', '7b0e64f7f8977f74a32ee21168393c561c81f8e5ac81a55f02d4f50a2426e6e1',
   '+194,572 B', 'dist-singlefile/index.html', '286,720 B',
@@ -180,4 +180,4 @@ for (const id of EXPECTED_24_IDS) {
   assert.ok(validCatalogIds.has(id), `Unknown catalog ID in M02 list: ${id}`);
   assert.ok(doc.includes(`\`${id}\``), `Missing ${id} in M02_CONTRACTS.md`);
 }
-console.log(`[V4.8-M02 Contracts GREEN] 732 sprites, §5.1 EX-01..11, §5.3 13 breakpoints, §6.4 budgets & ${EXPECTED_24_IDS.length}/24 live catalog IDs verified.`);
+console.log(`[V4.8-M02 Contracts GREEN] 772 sprites, §5.1 EX-01..11, §5.3 13 breakpoints, §6.4 budgets & ${EXPECTED_24_IDS.length}/24 live catalog IDs verified.`);

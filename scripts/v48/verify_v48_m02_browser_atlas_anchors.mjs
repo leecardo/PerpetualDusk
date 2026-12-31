@@ -9,8 +9,8 @@ const root = path.resolve(import.meta.dirname, '../..');
 const atlas = JSON.parse(fs.readFileSync(path.join(root, 'public/assets/atlas-manifest.json'), 'utf8'));
 const stageManifest = JSON.parse(fs.readFileSync(path.join(root, 'docs/v4.8/V48_ASSET_STAGE_MANIFEST.json'), 'utf8'));
 const posesB = stageManifest.sprites.filter(s => s.category === 'B');
-assert.equal(atlas.totalSprites, 732);
-assert.equal(posesB.length, 24);
+assert.equal(atlas.totalSprites, 772);
+assert.equal(posesB.length, 38);
 
 const rows = Object.entries(atlas.banks).flatMap(([bank, entries]) =>
   Object.entries(entries).map(([key, { w, h }]) => {
@@ -20,9 +20,9 @@ const rows = Object.entries(atlas.banks).flatMap(([bank, entries]) =>
     return [bank, key, w, h];
   }),
 );
-assert.equal(rows.length, 732);
+assert.equal(rows.length, 772);
 
-async function browserVerify732AndPoseAnchors(allRows, poseRows, expectInline) {
+async function browserVerify772AndPoseAnchors(allRows, poseRows, expectInline) {
   const sb = window.StageBridge;
   await sb.preloadNanoBananaAssets();
   const decodeErrors = [];
@@ -86,7 +86,7 @@ async function checkTarget(url, width, height, checkPoses) {
     browser = await launchChromiumCdp(profile);
     const tab = await browser.openTab(url, { width, height, mobile: width < 500 });
     await tab.waitFor('window.ChronicleRuntime?.initialized && window.StageBridge && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot?.().phase === "ACTIVE"', 20000);
-    const res = await tab.evalJs(`(${browserVerify732AndPoseAnchors})(${JSON.stringify(rows)}, ${JSON.stringify(checkPoses ? posesB : [])}, ${url.startsWith('file:')})`);
+    const res = await tab.evalJs(`(${browserVerify772AndPoseAnchors})(${JSON.stringify(rows)}, ${JSON.stringify(checkPoses ? posesB : [])}, ${url.startsWith('file:')})`);
     assert.equal(res.decodeErrors.length, 0, `Decode failures at ${width}x${height}: ${JSON.stringify(res.decodeErrors.slice(0, 3))}`);
     assert.equal(res.anchorErrors.length, 0, `Anchor failures at ${width}x${height}: ${JSON.stringify(res.anchorErrors.slice(0, 3))}`);
     assert.equal(res.overflowPx, 0, `Horizontal overflow ${res.overflowPx}px at ${width}x${height}`);
@@ -105,7 +105,7 @@ try {
     await checkTarget(origin || preview.url, w, h, w === 1280);
   }
   await checkTarget(pathToFileURL(path.join(root, 'dist-singlefile/index.html')).href, 1280, 800, true);
-  console.log('[V4.8-M02 T12 Browser Atlas & 0px Foot-Anchor GREEN] 732/732 decoded on Web (3 viewports, 0px overflow) & Singlefile + 24 Class B poses verified at 1x/1.5x.');
+  console.log('[V4.8-M02 T12 Browser Atlas & 0px Foot-Anchor GREEN] 772/772 decoded on Web (3 viewports, 0px overflow) & Singlefile + 38 Class B poses verified at 1x/1.5x.');
 } finally {
   await preview?.close();
 }

@@ -189,6 +189,8 @@ function testFix13DotHudMitigationImmunityHasteAndSeparateExpiry(api) {
     { instanceId: 'plague_own', element: 'poison', unamplifiedBasePerSec: 100, remainingFrames: 80, dotMultiplier: 1.0, tickProgress: 0 },
     { instanceId: 'bleed_exp', element: 'phys', unamplifiedBasePerSec: 80, remainingFrames: 20, dotMultiplier: 1.0, tickProgress: 0 },
     { instanceId: 'inh_2b_extract_ext', element: 'poison', unamplifiedBasePerSec: 80, remainingFrames: 90, dotMultiplier: 1.0, tickProgress: 0 },
+    { instanceId: 'burn_short', element: 'fire', unamplifiedBasePerSec: 40, remainingFrames: 15, dotMultiplier: 1 },
+    { instanceId: 'cold_long', element: 'cold', unamplifiedBasePerSec: 40, remainingFrames: 60, dotMultiplier: 1 },
   ];
   const projMix = api.projectLiveEnemyDotBreakdownV47(w, 'e_hud');
   assert.equal(projMix.plagueStacks, 1, 'External toxin extract poison must NOT be counted as own plague stack');
@@ -199,6 +201,8 @@ function testFix13DotHudMitigationImmunityHasteAndSeparateExpiry(api) {
   const htmlMix = api.renderLiveEnemyDotStatusHtmlV47(w, 'e_hud');
   assert.ok(htmlMix.includes('data-v47-enemy-status="plague" data-v47-expiring="0"'));
   assert.ok(htmlMix.includes('data-v47-enemy-status="bleed" data-v47-expiring="1"'));
+  assert.ok(htmlMix.includes('data-v47-enemy-status="burn" data-v47-expiring="1"'));
+  assert.ok(htmlMix.includes('data-v47-enemy-status="frostbite" data-v47-expiring="0"'));
 }
 
 const api = loadStageHudApi();

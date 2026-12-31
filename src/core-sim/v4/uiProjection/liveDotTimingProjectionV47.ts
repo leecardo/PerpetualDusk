@@ -25,6 +25,8 @@ export interface LiveEnemyAilmentSummaryV47 {
   readonly enemyId: string;
   readonly plagueStacks: number;
   readonly bleedStacks: number;
+  readonly burnStacks: number;
+  readonly frostbiteStacks: number;
   readonly otherDotStacks: number;
   readonly totalRemainingDamageEst: number;
   readonly nextTickSec: number | null;
@@ -32,6 +34,8 @@ export interface LiveEnemyAilmentSummaryV47 {
   readonly isExpiringSoon: boolean;
   readonly plagueExpiringSoon: boolean;
   readonly bleedExpiringSoon: boolean;
+  readonly burnExpiringSoon: boolean;
+  readonly frostbiteExpiringSoon: boolean;
   readonly isReadyForCatalysisOrRend: boolean;
 }
 
@@ -83,6 +87,8 @@ export function projectLiveEnemyDotBreakdownV47(
   let bleedStacks = 0;
   let plagueEnd = 0;
   let bleedEnd = 0;
+  let burnStacks = 0, burnEnd = 0;
+  let frostbiteStacks = 0, frostbiteEnd = 0;
   let totalRemEst = 0;
   let minFramesToTick = Infinity;
   let maxRemFrames = 0;
@@ -97,6 +103,12 @@ export function projectLiveEnemyDotBreakdownV47(
     } else if (is4BRendableBleedAilmentV47(ail)) {
       bleedStacks++;
       bleedEnd = Math.max(bleedEnd, end);
+    } else if (ail.element === 'fire') {
+      burnStacks++;
+      burnEnd = Math.max(burnEnd, end);
+    } else if (ail.element === 'cold') {
+      frostbiteStacks++;
+      frostbiteEnd = Math.max(frostbiteEnd, end);
     }
     const raw = computeAilmentEffectiveStandardDpsV47(ail, context) * (ail.remainingFrames / LOGIC_FPS_V4);
     totalRemEst += resolveSubEntityDamageAgainstEnemyV4(world, enemy, raw, ail.element, world.hero.sourcePenetration, true);
@@ -113,13 +125,17 @@ export function projectLiveEnemyDotBreakdownV47(
     enemyId,
     plagueStacks,
     bleedStacks,
-    otherDotStacks: active.length - plagueStacks - bleedStacks,
+    burnStacks,
+    frostbiteStacks,
+    otherDotStacks: active.length - plagueStacks - bleedStacks - burnStacks - frostbiteStacks,
     totalRemainingDamageEst: Math.round(totalRemEst),
     nextTickSec: Number((minFramesToTick / LOGIC_FPS_V4).toFixed(2)),
     estimatedEndSec: Number((maxRemFrames / LOGIC_FPS_V4).toFixed(1)),
     isExpiringSoon: expiring(maxRemFrames),
     plagueExpiringSoon: expiring(plagueEnd),
     bleedExpiringSoon: expiring(bleedEnd),
+    burnExpiringSoon: expiring(burnEnd),
+    frostbiteExpiringSoon: expiring(frostbiteEnd),
     isReadyForCatalysisOrRend: ready,
   };
 }

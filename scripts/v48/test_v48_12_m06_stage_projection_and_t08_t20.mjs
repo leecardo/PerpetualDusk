@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { poseAdditionsB } from './atlasStage.mjs';
 import { buildCanonicalHeroBuild, buildTierLoadoutForMastery } from '../v41/balance_loadout_presets.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -98,6 +99,10 @@ function verifyT01Assassin6CAndAssetRouting(m) {
   assert.deepEqual(afterRemoveFirst.get('cl_2'), c2Before, 'T01 W03 remaining clone must keep slot');
 
   const hasAll = () => true;
+  for (const { baseKey, key } of poseAdditionsB.filter(row => row.stage === 'V4.8.3' && row.bank === 'hd2d_units')) {
+    assert.equal(m.resolveUnitPoseAssetKeyV48(baseKey, { kind: 'sorc' }, { showAttackPose: true }, hasAll), key);
+    assert.equal(m.resolveUnitPoseAssetKeyV48(baseKey, { kind: 'sorc' }, { showAttackPose: true }, () => false), baseKey);
+  }
   assert.equal(m.resolveUnitPoseAssetKeyV48('assassin_shadow_6c', { kind: 'sorc' }, { showAttackPose: true }, hasAll), 'assassin_shadow_6c_strike');
   assert.equal(m.resolveUnitPoseAssetKeyV48('necromancer_hex_2c', { kind: 'sorc' }, { showAttackPose: true }, hasAll), 'necromancer_hex_2c_cast');
   assert.equal(m.resolveUnitPoseAssetKeyV48('zealot_berserker_2h', { kind: 'sorc' }, { discreteSubphase: 'windup', showAttackPose: false }, hasAll), 'zealot_berserker_2h_ready');
