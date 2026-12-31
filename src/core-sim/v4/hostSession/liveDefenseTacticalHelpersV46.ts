@@ -202,6 +202,6 @@ export function handleWaveDrainedAfterSettleV46(params: {
   const cNow = Game.combat;
   if ((!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) && !hasPendingWaveDeathEventsV46(cNow)) {
     spawnZoneWave(chronicle, sess);
-    StageBridge.paintBattleCanvasNow?.(0);
+    StageBridge.paintBattleFrameIfDue?.(0);
   }
 }

@@ -342,6 +342,9 @@ installSafeCanvasGeometryGuard();
 export const RealStageBridge: any = {
   tier: 'hd2d_diorama',
   lowFxMode: false,
+  powerSaveMode: false,
+  _lastBattlePaintMs: -Infinity,
+  _pausedFramePainted: false,
   _deferTopDangerOverlaysV47: false,
   v47Feedback: new StageFeedbackAggregatorV47(),
   v48Stage: new StageRuntimeControllerV48(),
@@ -381,6 +384,7 @@ export const RealStageBridge: any = {
   },
   setLowFxMode(enabled: boolean, showFeedback = false) {
     this.lowFxMode = Boolean(enabled);
+    this.invalidateBattleFrame();
     this.syncStageBudgetsV48();
     if (this.lowFxMode) {
       this.impactShakeFrames = 0;
@@ -491,6 +495,7 @@ export const RealStageBridge: any = {
 
   _scheduleAssetReadyPaint() {
     if (this._assetRepaintPending || this.tier === 'text_gothic') return;
+    this.invalidateBattleFrame();
     if (typeof this.isVsyncActivelyDriving === 'function' && this.isVsyncActivelyDriving()) return;
     this._assetRepaintPending = true;
     const flush = () => {
@@ -1989,6 +1994,7 @@ export const RealStageBridge: any = {
   },
 
   resizeCanvas() {
+    this.invalidateBattleFrame();
     const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs || cvs.clientWidth === 0) return;
     const dpr = this.getEffectiveStageDpr();
@@ -2016,6 +2022,7 @@ export const RealStageBridge: any = {
     const xPos = 6.5 + ((this.lootBeams.length * 1.15 + Math.random() * 0.8) % 3.8);
     const lanePos = (this.lootBeams.length + (tier === 'rune' ? 1 : 0)) % 3;
     const dur = isT0 ? 560 : 440;
+    this.invalidateBattleFrame();
     this.lootBeams.push({
       id: uid('beam'),
       tier,
@@ -2083,6 +2090,7 @@ export const RealStageBridge: any = {
     `;
   },
   notifyTick(steppedInfo?: any) {
+    this.invalidateBattleFrame();
     this.lastTickTimeMs = nowMonotonicMs();
     const kit = getActiveMasteryKit();
     const badgeEl = document.getElementById('stageMasteryKitBadge');
@@ -2365,6 +2373,17 @@ export const RealStageBridge: any = {
     return this._lastActiveVsyncWallMs > 0 && nowMs >= this._lastActiveVsyncWallMs && (nowMs - this._lastActiveVsyncWallMs) < 52;
   },
 
+  invalidateBattleFrame() {
+    this._pausedFramePainted = false;
+  },
+
+  // rAF 和补偿时钟共用绘制预算；逻辑步进和显式重绘不受限。
+  paintBattleFrameIfDue(alpha: number, nowMs = nowMonotonicMs()) {
+    if (Game.paused && this._pausedFramePainted) return;
+    if (!Game.paused && this.powerSaveMode && nowMs - this._lastBattlePaintMs < 80) return;
+    this.paintBattleCanvasNow(alpha);
+  },
+
   paintBattleCanvasNow(alpha = 0): void {
     if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
     if (typeof document !== 'undefined' && document.hidden) return;
@@ -2381,6 +2400,7 @@ export const RealStageBridge: any = {
     const w = this.logicalW || cvs.clientWidth || cvs.width || 960;
     const h = this.logicalH || cvs.clientHeight || cvs.height || 272;
     const dpr = this.dpr || 1;
+    this._lastBattlePaintMs = nowMonotonicMs();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.frameSeq += 1;
     if (this.frameSeq % 6 === 0) {
@@ -2391,6 +2411,7 @@ export const RealStageBridge: any = {
     const units = this.buildSnapshot(alpha);
     if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
     else this.drawHd2dDiorama(ctx, w, h, units);
+    this._pausedFramePainted = Game.paused;
   },
 
   triggerPaperDollPosePreview() {
@@ -2443,7 +2464,7 @@ export const RealStageBridge: any = {
       }
 
       this._lastActiveVsyncWallMs = nowMs;
-      this.paintBattleCanvasNow(alpha);
+      this.paintBattleFrameIfDue(alpha, nowMs);
     } catch {
       // Keep rAF alive across transient DOM/Canvas states.
     }
@@ -3635,7 +3656,7 @@ export const RealStageBridge: any = {
   ensureOffscreenBuffers(w, h) {
     if (typeof document === 'undefined') return null;
     // WebGL 38-tap 光学景深与辉光离屏缓冲上限锁定 1.5x 超采样（在 2x~2.5x 4K/Retina 屏上立省 64% 纹理上传带宽与着色器负载，而头顶铭牌与伤害跳字仍保持原生 2.5x 满物理像素锐度！）
-    const glDpr = Math.min(1.5, this.dpr || 1);
+    const glDpr = this.powerSaveMode ? 1 : Math.min(1.5, this.dpr || 1);
     const pw = Math.max(1, Math.round(w * glDpr));
     const ph = Math.max(1, Math.round(h * glDpr));
     if (!this._hdSceneCvs) {
@@ -4101,7 +4122,7 @@ export const RealStageBridge: any = {
     sCtx.restore();
 
     // 2. 真实轮廓透视斜切投射长影 (Skewed Silhouette Cast Shadow · 紧凑脏矩形清理省去 75% 空像素填充)
-    if (this._unitShadowCvs) {
+    if (!this.powerSaveMode && this._unitShadowCvs) {
       const shCvs = this._unitShadowCvs;
       const shCtx = shCvs.getContext('2d');
       const clW = Math.min(shCvs.width, drawW + 4);
@@ -4164,7 +4185,15 @@ export const RealStageBridge: any = {
     sCtx.restore();
 
     // 3. 离屏雕塑化受光合成：连续仿射骨骼形变 + 紧凑脏矩形裁剪 + 零 ctx.filter 硬件加速受击闪白与金属边缘受光
-    if (this._unitLitCvs) {
+    if (this.powerSaveMode) {
+      sCtx.save();
+      sCtx.imageSmoothingEnabled = !useOctoPixel;
+      sCtx.globalAlpha = u.spectralAlpha ?? 1;
+      sCtx.translate(cx, footY);
+      sCtx.scale(dir, 1);
+      sCtx.drawImage(sp.img, -Math.round(drawW / 2), -drawH, drawW, drawH);
+      sCtx.restore();
+    } else if (this._unitLitCvs) {
       const uCvs = this._unitLitCvs;
       const uCtx = uCvs.getContext('2d');
       const ox = 128, oy = 224;
@@ -4283,7 +4312,8 @@ export const RealStageBridge: any = {
     const glDpr = Math.min(1.5, dpr);
     const pw = Math.max(1, Math.round(w * glDpr));
     const ph = Math.max(1, Math.round(h * glDpr));
-    const glSt = this.initWebGLCompositor(pw, ph);
+    const simple = this.lowFxMode || this.powerSaveMode;
+    const glSt = simple ? null : this.initWebGLCompositor(pw, ph);
     if (glSt && !glSt.failed) {
       const gl = glSt.gl;
       gl.viewport(0, 0, pw, ph);
@@ -4323,14 +4353,16 @@ export const RealStageBridge: any = {
       return;
     }
 
-    // 无 WebGL 环境（如纯 Node VM 测试桩）自动优雅回退至多通道 Canvas2D 线性加法 HDR 合成
+    // 精简和省电模式仅叠加发光层，跳过全屏模糊。
     outCtx.save();
     outCtx.drawImage(sCvs, 0, 0, w, h);
     outCtx.globalCompositeOperation = 'lighter';
-    outCtx.filter = 'blur(8px)';
-    outCtx.globalAlpha = 0.85;
-    outCtx.drawImage(eCvs, 0, 0, w, h);
-    outCtx.filter = 'none';
+    if (!simple) {
+      outCtx.filter = 'blur(8px)';
+      outCtx.globalAlpha = 0.85;
+      outCtx.drawImage(eCvs, 0, 0, w, h);
+      outCtx.filter = 'none';
+    }
     outCtx.globalAlpha = 0.95;
     outCtx.drawImage(eCvs, 0, 0, w, h);
     outCtx.restore();

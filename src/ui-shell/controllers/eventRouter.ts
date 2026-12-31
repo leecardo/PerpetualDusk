@@ -219,14 +219,14 @@ export function restartLoopTimer() {
     }
     if (advanced) {
       const lastDomMs = (Game as any)._lastBgHudSyncMsV43 || 0;
-      if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 56 : 200)) {
+      if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 100 : 200)) {
         (Game as any)._lastBgHudSyncMsV43 = nowMs;
         renderHud();
         if (Game.activeTab === 'battle') renderBattleDynamic();
       }
     }
     if (Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
-      StageBridge.paintBattleCanvasNow?.(alpha);
+      StageBridge.paintBattleFrameIfDue(alpha, nowMs);
     }
   }, bgIntervalMs);
 }
@@ -290,6 +290,22 @@ export function bindAllEvents() {
     (e.currentTarget as HTMLElement).textContent = Game.paused ? '▶ 继续' : '暂停';
     showToast(Game.paused ? '已暂停 25fps 帧引擎' : '已恢复 25fps 帧引擎运行', 'info');
   });
+
+  const powerBtn = document.getElementById('btnTogglePowerSave');
+  if (powerBtn) {
+    const applyPowerSave = (enabled: boolean) => {
+      StageBridge.powerSaveMode = enabled;
+      StageBridge.invalidateBattleFrame();
+      powerBtn.textContent = enabled ? '省电挂机: 开' : '省电挂机: 关';
+      powerBtn.setAttribute('aria-pressed', String(enabled));
+    };
+    try { applyPowerSave(localStorage.getItem('pd_power_save') === '1'); } catch { applyPowerSave(false); }
+    powerBtn.addEventListener('click', () => {
+      applyPowerSave(!StageBridge.powerSaveMode);
+      try { localStorage.setItem('pd_power_save', StageBridge.powerSaveMode ? '1' : '0'); }
+      catch { showToast('浏览器无法保存设置，刷新后需重新选择。', 'info'); }
+    });
+  }
 
   document.getElementById('btnCycleSpeed').addEventListener('click', e => {
     Game.speedMult = Game.speedMult === 1 ? 2 : Game.speedMult === 2 ? 5 : 1;

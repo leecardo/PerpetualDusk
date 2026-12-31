@@ -14,6 +14,20 @@ try {
   browser = await launchChromiumCdp(profile);
   const tab = await browser.openTab(server.url);
   await tab.waitFor(`window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === 'ACTIVE'`);
+  await tab.sendCdp('Performance.enable', { timeDomain: 'threadTicks' });
+  async function sampleStage(label, ms = 1500) {
+    const cpu = async () => (await tab.sendCdp('Performance.getMetrics')).metrics.find(m => m.name === 'ThreadTime').value;
+    const state = () => tab.evalJs('({ now: performance.now(), tick: Game.combat?.tick ?? 0, frames: StageBridge.frameSeq })');
+    const before = await state(), startCpu = await cpu();
+    await sleep(ms);
+    const after = await state(), elapsed = (after.now - before.now) / 1000;
+    const sample = { label, mainThreadCpuPct: Math.round(100 * (await cpu() - startCpu) / elapsed),
+      fps: (after.frames - before.frames) / elapsed, ticksPerSec: (after.tick - before.tick) / elapsed };
+    console.log(sample);
+    return sample;
+  }
+  await tab.waitFor('StageBridge.frameSeq > 2');
+  const lobby = await sampleStage('campfire');
   await tab.evalJs(`inpV41HeroName.value = '挂机测试'; btnV41CreateFreshHero.click()`);
   await tab.waitFor(`ChronicleRuntime.hasActiveCharacter()`);
   const hud = await tab.evalJs(`(() => {
@@ -68,6 +82,21 @@ try {
     return count;
   })()`);
   assert.equal(navWrites, 0, 'passive battle tick wrote hidden workshop navigation');
+  await tab.evalJs('StageBridge.preloadNanoBananaAssets().then(() => true)');
+  await sleep(500);
+  await tab.evalJs('Game.paused = true');
+  await tab.waitFor('!hasPendingV41SettlementsV4()');
+  await sleep(200);
+  const paused = await sampleStage('paused');
+  assert.equal(paused.ticksPerSec, 0);
+  assert.equal(paused.fps, 0, 'idle pause kept painting');
+  assert.ok(lobby.fps > 0 && lobby.fps <= 16, 'campfire exceeded idle frame budget');
+  const frozenFrame = await tab.evalJs('StageBridge.frameSeq');
+  await tab.evalJs(`stageRenderCanvas.width = 1; StageBridge.resizeCanvas()`);
+  await tab.waitFor(`StageBridge.frameSeq > ${frozenFrame}`);
+  assert.equal(await tab.evalJs(`btnTogglePowerSave.getAttribute('aria-pressed')`), 'false');
+  await tab.evalJs('btnTogglePowerSave.click()');
+  assert.equal(await tab.evalJs(`btnTogglePowerSave.getAttribute('aria-pressed')`), 'true');
   await tab.evalJs(`(() => {
     const cr = ChronicleRuntime;
     if (!cr.setBattleTrackMode('waypoint')) {
@@ -113,6 +142,19 @@ try {
   console.log({ storage });
   assert.equal(storage.scans, 0, 'wave settlement scanned the whole V4 store');
   assert.ok(storage.reads > 0 && storage.writes > 0);
+  await tab.evalJs(`(() => {
+    let writes = 0;
+    const observer = new MutationObserver(records => { writes += records.length; });
+    observer.observe(tickCounterBadge, { childList: true, characterData: true, subtree: true });
+    window.finishHudProbe = () => { observer.disconnect(); delete window.finishHudProbe; return writes; };
+  })()`);
+  const saving = await sampleStage('5x power saving', 2500);
+  const hudWrites = await tab.evalJs('finishHudProbe()');
+  assert.ok(hudWrites > 0 && hudWrites < 60, `unexpected 5x tick counter writes in 2.5s: ${hudWrites}`);
+  assert.ok(saving.fps > 0 && saving.fps <= 16, 'battle exceeded power saving frame budget');
+  assert.ok(saving.ticksPerSec > saving.fps, 'power saving throttled simulation to paint rate');
+  await tab.evalJs('btnTogglePowerSave.click()');
+  assert.equal(await tab.evalJs(`localStorage.getItem('pd_power_save')`), '0');
   const samples = [];
   for (let i = 0; i <= 5; i++) {
     if (i) await sleep(seconds * 200);

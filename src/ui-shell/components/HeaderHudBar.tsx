@@ -126,6 +126,9 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
           <button id="btnToggleLowFx" type="button" className="ruin-btn px-2.5 py-1 text-sky-200" title="低特效/减动态开关：关闭震屏、频闪与拖尾，保留清晰轮廓、数字与预警（绝不改变战斗结算）">
             特效: 标准
           </button>
+          <button id="btnTogglePowerSave" type="button" aria-pressed="false" className="ruin-btn px-2.5 py-1 text-sky-200" title="降低战斗画面帧率和辉光效果，不改变战斗倍速和收益">
+            省电挂机: 关
+          </button>
           <button id="btnToggleAudio" type="button" className="ruin-btn px-2.5 py-1">
             音效: 关
           </button>

@@ -1470,10 +1470,12 @@ ${v3PriProf.twoLineStory[1]}`
   },
   startCampfireLoop() {
     if (this.campfireRaf) cancelAnimationFrame(this.campfireRaf);
-    const tickDraw = () => {
+    let lastPaintMs = -Infinity;
+    const tickDraw = (nowMs = performance.now()) => {
       const modal = document.getElementById('campfireHallModal');
       if (!modal || modal.classList.contains('hidden')) return;
       this.campfireRaf = requestAnimationFrame(tickDraw);
+      if (nowMs - lastPaintMs < 80) return;
       if ((typeof document !== 'undefined' && document.hidden) || offlineRuntimeBlockedV42() || hasPendingV41SettlementsV4()) return;
       const cvs = document.querySelector<HTMLCanvasElement>('#campfireHallCanvas');
       if (!cvs) return;
@@ -1492,6 +1494,7 @@ ${v3PriProf.twoLineStory[1]}`
       ctx.setTransform(cDpr, 0, 0, cDpr, 0, 0);
       if (typeof StageBridge !== 'undefined') StageBridge.dpr = cDpr;
       if (!this.campfireReducedMotion) this.campfireFrame += 1;
+      lastPaintMs = nowMs;
       this.drawCampfireScene(ctx, cW, cH);
     };
     tickDraw();

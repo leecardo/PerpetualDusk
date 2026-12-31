@@ -47,6 +47,7 @@ import {
   getMasteryPluginV2, getPrimaryDoctrineV2, getActiveSlotBranchProfileV4
 } from '../../core-sim';
 import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
+import { nowMonotonicMs } from '../../core-sim/ports';
 import { ProgressiveUiRuntime, Stage9Runtime, refreshAutoEquipButtonsUI, syncHudText } from './ceremonyAndStageUiController';
 import { RuinsUxRuntime } from './ruinsUxController';
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
@@ -233,6 +234,8 @@ export function renderHud() {
 
 export function renderBattleDynamic() {
   if (Game.activeTab !== 'battle') return;
+  if (Game.paused) StageBridge.invalidateBattleFrame();
+  (Game as any)._lastBgHudSyncMsV43 = nowMonotonicMs();
   const c = Game.combat;
   const heroStats = getHeroAggregatedStats();
   const mercStats = getMercAggregatedStats();

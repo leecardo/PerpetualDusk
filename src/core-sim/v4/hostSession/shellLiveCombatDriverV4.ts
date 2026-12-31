@@ -22,7 +22,6 @@ import {
   isEquipmentStorageFullV41,
   projectV41LoadoutToHostGameV4,
   resolveEffectiveZoneAndDropLevelsV4,
-  syncV41HeroProgressionFromHostSlotV4,
 } from './v41SingleSourceBridgeV4.js';
 import {
   applyBloodManaOnHeroSpendV42,
@@ -244,7 +243,7 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   else {
     const ui = getUiHooks();
     ui.renderHud(); ui.renderExpeditionAndSlotsUI(); ui.renderBattleDynamic(); ui.renderCombatLogs();
-    if (!StageBridge.isVsyncActivelyDriving?.()) StageBridge.paintBattleCanvasNow?.(0);
+    if (!StageBridge.isVsyncActivelyDriving?.()) StageBridge.paintBattleFrameIfDue?.(0);
   }
 }
 
@@ -491,9 +490,9 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   StageBridge.notifyTick(notifyPayload);
   if (!c.enemies.some((e: any) => e.hp > 0) && !hasPendingWaveDeathEventsV46(c) && c.hero.hp > 0) {
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
-    getUiHooks().renderBattleDynamic();
     return;
   }
-  if (c.tick % 2 === 0) getUiHooks().renderBattleDynamic();
+  // 保持约 12.5 次/秒，避免倍速同时放大 DOM 刷新频率。
+  if (c.tick % (2 * Game.speedMult) === 0) getUiHooks().renderBattleDynamic();
   if (c.tick % 10 === 0) getUiHooks().renderHud();
 }
