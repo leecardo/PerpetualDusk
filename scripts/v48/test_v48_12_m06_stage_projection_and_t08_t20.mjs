@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-/**
- * PerpetualDusk V4.8 · M06 (W09) Deterministic Stage Closure Gate 12
- * Covers T01, T06, T07, T08 (1,500F x 7 variants), T09, T17, and T20 conservation.
- */
+// PerpetualDusk V4.8 · M06 (W09) Deterministic Stage Closure Gate 12
+// Covers T01, T06, T07, T08 (1,500F x 7 variants), T09, T17, and T20 conservation.
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
 import fs from 'node:fs';

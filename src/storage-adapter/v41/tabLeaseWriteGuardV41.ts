@@ -253,7 +253,10 @@ export class TabLeaseWriteGateV41 {
     opName: string,
     fn: () => Promise<T>,
     capturedCtx?: TabLeaseWriteContextV41 | null,
-  ): Promise<{ readonly allowed: boolean; readonly value?: T; readonly errorCode?: string }> {
+  ): Promise<
+    | { readonly allowed: true; readonly value: T; readonly errorCode?: never }
+    | { readonly allowed: false; readonly errorCode: string; readonly value?: never }
+  > {
     const chk = this.assertWriteAllowed(opName, capturedCtx);
     if (!chk.ok) {
       return { allowed: false, errorCode: chk.errorCode ?? 'LEASE_CONTENTION' };

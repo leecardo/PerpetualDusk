@@ -280,7 +280,7 @@ function hashDirectoryTree(dirAbs) {
 
 function computeWorkspaceTrackedDigest() {
   const h = crypto.createHash('sha256');
-  for (const rel of ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json']) {
+  for (const rel of ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.strict-storage.json', 'src-tauri/tauri.conf.json']) {
     const p = path.join(ROOT, rel);
     if (fs.existsSync(p)) { h.update(rel); h.update(fs.readFileSync(p)); }
   }
@@ -295,12 +295,14 @@ function runHygieneSync() {
 }
 
 async function runTscNoEmitAsync() {
-  const res = await runNodeScriptAsync('node_modules/typescript/bin/tsc', ['--noEmit']);
-  if (!res.ok) {
-    console.error(`\n=== FAILED: tsc --noEmit (exit ${res.code}) ===\n${res.stdout}\n${res.stderr}`);
-    throw new Error('TypeScript check failed');
+  for (const project of ['tsconfig.json', 'tsconfig.strict-storage.json']) {
+    const label = `tsc --noEmit -p ${project}`;
+    const res = await runNodeScriptAsync('node_modules/typescript/bin/tsc', ['--noEmit', '-p', project]);
+    if (!res.ok) {
+      throw new Error(`${label} failed (exit ${res.code})\n${res.stdout}\n${res.stderr}`);
+    }
+    console.log(`  [PASS] ${label.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
   }
-  console.log(`  [PASS] ${'tsc --noEmit'.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
 }
 
 const MIME_MAP = Object.freeze({

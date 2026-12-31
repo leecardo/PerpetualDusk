@@ -4,6 +4,12 @@
  * with zero external runtime weight, while remaining 100% compatible with Preact (`h`, `Fragment`).
  */
 
+declare global {
+  namespace JSX {
+    type IntrinsicElements = Record<keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap, Record<string, unknown>>;
+  }
+}
+
 export interface VNode {
   type: string | typeof Fragment | ((props: any) => VNode | null);
   props: Record<string, any>;

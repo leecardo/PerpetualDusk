@@ -5,6 +5,8 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": false,
+    "alwaysStrict": true,
+    "strictBindCallApply": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
