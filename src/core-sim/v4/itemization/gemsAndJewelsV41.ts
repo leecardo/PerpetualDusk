@@ -358,6 +358,7 @@ export function rollRareJewelV41(params: {
   readonly rngStreams: RngFourStreamsStateV4;
   readonly jewelUid: string;
   readonly itemLevel: number;
+  readonly minAffixes?: 2 | 3;
 }): { readonly jewel: JewelInstanceV41; readonly nextRng: RngFourStreamsStateV4 } {
   let rng = params.rngStreams;
   const pull = (): number => {
@@ -365,7 +366,7 @@ export function rollRareJewelV41(params: {
     rng = d.streams;
     return d.value;
   };
-  const affixCount = 2 + Math.floor(pull() * 2);
+  const affixCount = params.minAffixes === 3 ? 3 : 2 + Math.floor(pull() * 2);
   const available = [...RARE_JEWEL_POOLS];
   let payload: EquipmentStatPayloadV41 = {};
 

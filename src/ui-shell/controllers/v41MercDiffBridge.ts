@@ -11,12 +11,16 @@ import {
   checkCanEquipToTarget,
   compareMercSlotCandidateV41,
   FORMAL_CATALOG_V41,
+  formatEquipmentDisplayNameV41,
+  getAffixFamilyByIdV41,
+  getEndgameCatalogEntryByIdV41,
   getActiveMercSpec,
   getMercAggregatedStats,
   type EquipmentInstanceV41,
   type MercEquipSlotV41,
   type V41LiveSession,
 } from '../../core-sim';
+import { formatAffixTierLabelZhV43, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 function summarizeLegacyItem(it: ItemEntity | null, roleBadge: string, isCandidate: boolean): MercSideItemSummary {
   if (!it) {
@@ -51,17 +55,24 @@ function summarizeV41Item(
   if (!it) return summarizeLegacyItem(null, roleBadge, isCandidate);
   const base = FORMAL_CATALOG_V41.getBaseById(it.baseId);
   const usedSoc = it.sockets.filter((s) => s.kind !== 'empty').length;
+  const entry = !it.affixes.length && !it.runewordPayload && it.catalogRefId ? getEndgameCatalogEntryByIdV41(it.catalogRefId) : null;
+  const catalogPayload = entry && 'implicitPayload' in entry ? entry.implicitPayload as typeof entry.mechanismPayload : entry?.mechanismPayload;
   return {
     exists: true,
     roleBadge,
     isCandidate,
-    displayName: base ? `${base.label} (${it.rarity})` : it.baseId,
+    displayName: formatEquipmentDisplayNameV41(it, FORMAL_CATALOG_V41),
     qualityClassTag: it.rarity === 'monster_infrequent' ? 'rare' : it.rarity,
     ilvl: it.itemLevel,
     primaryMetric: base?.basePhys ? `基础物伤 ${base.basePhys}` : `基础护甲 ${base?.baseArmor ?? 0}`,
     etherealState: 'none',
     socketText: it.sockets.length > 0 ? `[${usedSoc}/${it.sockets.length}孔]` : '',
-    topModLines: it.affixes.slice(0, 5).map((a) => `${a.affixId} (T${Math.max(1, Math.min(5, 6 - (a.tier || 1)))})`),
+    topModLines: it.affixes.length > 0
+      ? it.affixes.map((a) => {
+          const label = getAffixFamilyByIdV41(a.affixId)?.label.split('（')[0] ?? formatPayloadLinesZhV41(a.payload)[0] ?? '词缀增益';
+          return `${label} (${formatAffixTierLabelZhV43(a.tier, a.affixId === it.naturalT0AffixId)})`;
+        })
+      : formatPayloadLinesZhV41(it.runewordPayload ?? catalogPayload).slice(0, 4),
     extraModCount: Math.max(0, it.affixes.length - 5),
   };
 }

@@ -76,10 +76,10 @@ export const CLASS_LABELS_ZH_V41: Readonly<Record<ClassIdV4, string>> = Object.f
 });
 
 const SLOT_SKILL_LABELS_ZH_V41: Readonly<Record<PrimarySlotIdV4, string>> = {
-  T: '战术槽技能',
-  P: '建势槽技能',
-  Q: '主攻槽技能',
-  U: '终极槽技能',
+  T: '战术技能',
+  P: '起手技能',
+  Q: '主攻技能',
+  U: '终极强化技能',
 };
 
 export function escHtmlV41(raw: unknown): string {

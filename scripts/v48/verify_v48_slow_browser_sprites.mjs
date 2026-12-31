@@ -156,6 +156,64 @@ try {
   assert.match(warnings, /已精简特效.*无法保存/);
   assert.match(warnings, /画面已切换.*无法保存/);
   assert.deepEqual(tab.pageErrors, []);
+
+  // WO-01: Cold-start pure text_gothic mode must load Act 1 backdrop, 8 campfire heroes & campfire prop
+  // without switching theme and without triggering full battle sprite preload.
+  const textProfile = mkdtempSync(join(tmpdir(), 'pd-text-cold-'));
+  let textBrowser;
+  try {
+    textBrowser = await launchChromiumCdp(textProfile);
+    const seedTab = await textBrowser.openTab(server.url);
+    await seedTab.waitFor('window.StageBridge && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === "ACTIVE"');
+    await seedTab.evalJs(`StageBridge.applyThemeToDom('text_gothic', true)`);
+    await seedTab.close();
+    const coldTab = await textBrowser.openTab(server.url);
+    await coldTab.waitFor('window.StageBridge && window.PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot()?.phase === "ACTIVE"');
+    const coldCheck = await coldTab.evalJs(`(async () => {
+      const s = StageBridge;
+      if (s._campfireAssetLoad) await s._campfireAssetLoad;
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const heroes = ['necrotic_artifice','valkyrie_ranger','zealot_penitent','horadric_arcanist','primal_druid','holy_crusader','storm_sorcery','shadow_assassin'];
+      const readyHeroes = heroes.filter(k => {
+        const entry = s.imgCache.hd2d_units[k];
+        const img = entry && entry.img;
+        return img && Number(img.naturalWidth || img.width || 0) > 0;
+      });
+      const cvs = document.getElementById('campfireHallCanvas');
+      const modal = document.getElementById('campfireHallModal');
+      return {
+        tier: s.tier,
+        assetsPreloaded: s.assetsPreloaded,
+        act1Ready: Number(s.imgCache.hd2d_stages['1']?.naturalWidth || 0) > 0,
+        campfireReady: Number(s.imgCache.hd2d_units.campfire_prop?.img?.naturalWidth || 0) > 0,
+        readyHeroesCount: readyHeroes.length,
+        hd2dUnitKeys: Object.keys(s.imgCache.hd2d_units).length,
+        hd2dStageKeys: Object.keys(s.imgCache.hd2d_stages).length,
+        fc8UnitKeys: Object.keys(s.imgCache.fc8_units).length,
+        hd2dVfxKeys: Object.keys(s.imgCache.hd2d_vfx).length,
+        modalVisible: Boolean(modal && !modal.classList.contains('hidden')),
+        canvasReady: Boolean(cvs && cvs.width > 0 && cvs.height > 0),
+      };
+    })()`);
+    console.log('text_gothic cold-start campfire:', coldCheck);
+    assert.deepEqual(coldCheck, {
+      tier: 'text_gothic',
+      assetsPreloaded: false,
+      act1Ready: true,
+      campfireReady: true,
+      readyHeroesCount: 8,
+      hd2dUnitKeys: 9,
+      hd2dStageKeys: 1,
+      fc8UnitKeys: 0,
+      hd2dVfxKeys: 0,
+      modalVisible: true,
+      canvasReady: true,
+    });
+    assert.deepEqual(coldTab.pageErrors, []);
+  } finally {
+    await textBrowser?.close();
+    removeBrowserProfile(textProfile);
+  }
 } finally {
   await browser?.close();
   removeBrowserProfile(profile);

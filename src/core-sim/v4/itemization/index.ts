@@ -10,6 +10,7 @@ export * from './loadoutV46StatsHelper.js';
 export * from './equipmentNamingAndTierWeightsV43.js';
 export * from './gemsAndJewelsV41.js';
 export * from './gemBatchCombineV44.js';
+export * from './jewelManagementV48.js';
 export * from './relicSatchelAndSunderV41.js';
 export * from './socketAndRelicIntentsV41.js';
 export * from './stashAndCombatIntentsV41.js';

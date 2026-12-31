@@ -109,7 +109,7 @@ export const ALL_18_MONSTER_INFREQUENTS_V41: readonly MonsterInfrequentDefinitio
     ['v41_aff_loop_global_fcr', 'v41_aff_core_max_mana'],
     '定向词条：星界热量生成 +18%、秘法法术平伤 +24 且秘法穿透 +6%',
     { heatGenEfficiencyPct: 18, spellAddedFlat: [0, 0, 0, 0, 0, 24] as const, sourcePenetration: [0, 0, 0, 0, 0, 6] as const },
-    '精华底材满 46 FP 上限，苦痛难度掉落还可自然携带单条 ★T0 词缀',
+    '精华底材满 46 锻造潜能上限，折磨难度掉落还可自然携带单条 ★T0 词缀',
   ),
   mkMi(
     'v41_mi_crimson_cleaver', '特绿·渴血断界斧', 'c4_bloodsworn', '4A',

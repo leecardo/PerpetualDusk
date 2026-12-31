@@ -17,7 +17,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c5_zakarum_herald', '撒卡兰姆圣垒盾', 'c5_paladin', ['5B'], ['B'],
-    'v41_base_21_shield_tower_eli', 'hell', '地狱第3章圣城议会首领与苦痛掉落', 1,
+    'v41_base_21_shield_tower_eli', 'hell', '地狱第3章圣城议会首领与折磨掉落', 1,
     ['v41_aff_local_shield_ed', 'v41_aff_local_shield_block', 'v41_aff_grant_onblock_pulse'],
     '盾击局部附加高额雷火点伤并在格挡时回血',
     { localFlat: [35, 42, 0, 42, 0, 0] as const, onBlockHealFlat: 48, maxResBonus: [0, 2, 2, 2, 0, 0] as const },
@@ -41,7 +41,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c5_archon_crown', '圣堂统帅皇冠', 'c5_paladin', ['5A', '5B', '5C'], ['W', 'B'],
-    'v41_base_24_helm_heavy_eli', 'hell', '地狱第5章圣山卫戍首领与苦痛掉落', 1,
+    'v41_base_24_helm_heavy_eli', 'hell', '地狱第5章圣山卫戍首领与折磨掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_loop_resv_eff', 'v41_aff_loop_phys_dr'],
     '光环保留效率与元素最大抗性上限协同',
     { manaReservationEfficiency: 0.10, maxResBonus: [0, 2, 0, 2, 0, 2] as const },
@@ -49,7 +49,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c5_templar_cuirass', '圣殿骑士金甲', 'c5_paladin', ['5A', '5B', '5C'], ['armor'],
-    'v41_base_26_body_armor_eli', 'hell', '地狱与苦痛全域首领掉落', 1,
+    'v41_base_26_body_armor_eli', 'hell', '地狱与折磨全域首领掉落', 1,
     ['v41_aff_core_res_all_elem', 'v41_aff_loop_phys_dr', 'v41_aff_max_fire_res'],
     '全元素抗上限同步 +3% 且授权随从共享护甲祝福',
     { maxResBonus: [0, 3, 3, 3, 3, 3] as const, allyAuraAuthorized: true, flatArmor: 140 },
@@ -83,7 +83,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   // === C6 Assassin (6A Shadow Blades & Traps / 6B Martial Kick K) · 9 Uniques ===
   mkUniqueV41(
     'v41_uniq_c6_bartuc_talon', '幽影裂魂凤爪', 'c6_assassin', ['6A', '6B', '6C'], ['W', 'K'],
-    'v41_base_04_claw_eli', 'hell', '地狱第3章影宗密室首领与苦痛掉落', 1,
+    'v41_base_04_claw_eli', 'hell', '地狱第3章影宗密室首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_soft_martial_triad'],
     '拳爪招架触发裂刃反击并协同强化陷阱与武学循环速度',
     {
@@ -153,7 +153,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c6_lotus_sash', '青莲聚气织带', 'c6_assassin', ['6B'], ['K', 'W'],
-    'v41_base_28_belt_eli', 'hell', '地狱第4章影武圣坛与苦痛掉落', 1,
+    'v41_base_28_belt_eli', 'hell', '地狱第4章影武圣坛与折磨掉落', 1,
     ['v41_aff_loop_dodge', 'v41_aff_core_max_life', 'v41_aff_core_res_poison'],
     '全局攻速与移动速度双加成强化贴身连踢循环',
     { globalIasPct: 12, moveSpeedPct: 14, physDrPct: 0.06 },
@@ -171,7 +171,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   // === C7 Ranger (7A Bow/Dual-Xbow / 7B Returning Thrown & Javelin) · 9 Uniques ===
   mkUniqueV41(
     'v41_uniq_gale_twin_axe', '朔风双子折返刃', 'c7_ranger', ['7B'], ['W'],
-    'v41_base_15_throw_axe_eli', 'hell', '地狱第5章风暴山巅首领与苦痛掉落', 1,
+    'v41_base_15_throw_axe_eli', 'hell', '地狱第5章风暴山巅首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_grant_onhit_arc'],
     '回旋飞斧弹道极速化并大幅强化流血与感电回程伤害',
     { projectileSpeedPct: 28, ailmentMagnitudePct: 24, sourcePenetration: [8, 0, 0, 8, 0, 0] as const },
@@ -179,7 +179,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c7_starfall_bow', '星陨穿云神木弓', 'c7_ranger', ['7A'], ['W'],
-    'v41_base_09_bow_eli', 'hell', '地狱第1章翡翠林地首领与苦痛掉落', 1,
+    'v41_base_09_bow_eli', 'hell', '地狱第1章翡翠林地首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_soft_wild_duad'],
     '箭矢高速飞行并附加冰电复合局部点伤',
     { projectileSpeedPct: 30, localFlat: [0, 0, 46, 46, 0, 0] as const, chillBuildUpPct: 22 },
@@ -242,7 +242,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c7_horizon_ring', '远星追猎指环', 'c7_ranger', ['7A', '7B'], ['W'],
-    'v41_base_30_ring_eli', 'hell', '地狱与苦痛全域首领掉落', 1,
+    'v41_base_30_ring_eli', 'hell', '地狱与折磨全域首领掉落', 1,
     ['v41_aff_loop_slot_p_focus', 'v41_aff_grant_oncrit_frost', 'v41_aff_core_res_all_elem'],
     '弹道提速并降低暴击触发冰星的独立蓝耗',
     { projectileSpeedPct: 18, triggerManaCostReductionPct: 18 },
@@ -260,7 +260,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c8_alpha_pelt', '荒原狼王图腾铠', 'c8_druid', ['8B'], ['C'],
-    'v41_base_26_body_armor_eli', 'hell', '地狱第5章先祖雪峰首领与苦痛掉落', 1,
+    'v41_base_26_body_armor_eli', 'hell', '地狱第5章先祖雪峰首领与折磨掉落', 1,
     ['v41_aff_body_claw_scale', 'v41_aff_loop_phys_dr', 'v41_aff_core_max_life'],
     '大幅放大兽形身体基础、赋予物火穿透，闪避时按兽爪载体发射暗影毒镖',
     {
@@ -307,7 +307,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c8_primal_talisman', '远古兽神圣徽', 'c8_druid', ['8A', '8B', '8C'], ['C', 'S'],
-    'v41_base_29_amulet_eli', 'hell', '地狱第5章荒野圣坛与苦痛掉落', 1,
+    'v41_base_29_amulet_eli', 'hell', '地狱第5章荒野圣坛与折磨掉落', 1,
     ['v41_aff_soft_wild_duad', 'v41_aff_body_claw_scale', 'v41_aff_sum_command_perm'],
     '同时补正兽爪身体基础与兽群统御上限',
     { clawBodyScale: 0.28, commandPerm: 22, physDrPct: 0.05 },
@@ -323,7 +323,7 @@ export const V41_UNIQUES_C5_TO_C8_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c8_moonfang_ring', '月牙猎群指环', 'c8_druid', ['8B', '8C'], ['C'],
-    'v41_base_30_ring_eli', 'hell', '地狱与苦痛全域首领掉落', 1,
+    'v41_base_30_ring_eli', 'hell', '地狱与折磨全域首领掉落', 1,
     ['v41_aff_body_claw_flat_phys', 'v41_aff_sum_command_perm', 'v41_aff_core_all_attributes'],
     '为兽爪 C 补充身体火焰点伤并提供稳定秒回',
     { clawBodyFlat: [18, 24, 0, 0, 0, 0] as const, lifeRegenPerSec: 16 },

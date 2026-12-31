@@ -30,6 +30,12 @@ import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from '
 import { M0_TEST_FIXTURE_CATALOG_V41, type ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { applyBatchCombineRunesIntentV44 } from './runeBatchCombineV44.js';
 import {
+  applyReforgeJewelIntentV48,
+  applySalvageJewelsIntentV48,
+  applySetJewelLocksIntentV48,
+  type JewelReforgeModeV48,
+} from './jewelManagementV48.js';
+import {
   applyCombineGems3To1IntentV41,
   applyRecordDifficultyClearIntentV41,
   applySocketItemIntentV41,
@@ -87,6 +93,9 @@ export type IntentV41 =
   | { readonly kind: 'combine_gems_3to1_v41'; readonly expectedRev: number; readonly gemId: GemIdV41 }
   | { readonly kind: 'batch_combine_gems_v44'; readonly expectedRev: number; readonly mode: GemBatchCombineModeV44; readonly targetColor?: GemColorV41 }
   | { readonly kind: 'batch_combine_runes_v44'; readonly expectedRev: number; readonly reserveEach?: number }
+  | { readonly kind: 'set_jewel_locks_v48'; readonly expectedRev: number; readonly jewelUids: readonly string[]; readonly locked: boolean }
+  | { readonly kind: 'salvage_jewels_v48'; readonly expectedRev: number; readonly jewelUids: readonly string[] }
+  | { readonly kind: 'reforge_jewel_v48'; readonly expectedRev: number; readonly mode: JewelReforgeModeV48; readonly jewelUids: readonly string[] }
   | { readonly kind: 'socket_item_v41'; readonly expectedRev: number; readonly itemUid: string; readonly insert: { readonly kind: 'gem'; readonly gemId: GemIdV41 } | { readonly kind: 'jewel'; readonly jewelUid: string } }
   | { readonly kind: 'unsocket_clean_v41'; readonly expectedRev: number; readonly itemUid: string; readonly goldCost: number; readonly confirmDisableRisk?: boolean }
   | { readonly kind: 'workshop_craft_v41'; readonly expectedRev: number; readonly craft: WorkshopCraftSpecV41; readonly confirmDisableRisk?: boolean }
@@ -227,6 +236,9 @@ function applyIntentToClonedSession(
   if (intent.kind === 'combine_gems_3to1_v41') return applyCombineGems3To1IntentV41(cur, intent.gemId);
   if (intent.kind === 'batch_combine_gems_v44') return applyBatchCombineGemsIntentV44(cur, intent.mode, intent.targetColor);
   if (intent.kind === 'batch_combine_runes_v44') return applyBatchCombineRunesIntentV44(cur, intent.reserveEach ?? 2);
+  if (intent.kind === 'set_jewel_locks_v48') return applySetJewelLocksIntentV48(cur, intent.jewelUids, intent.locked);
+  if (intent.kind === 'salvage_jewels_v48') return applySalvageJewelsIntentV48(cur, intent.jewelUids);
+  if (intent.kind === 'reforge_jewel_v48') return applyReforgeJewelIntentV48(cur, intent.mode, intent.jewelUids);
   if (intent.kind === 'socket_item_v41') return applySocketItemIntentV41(cur, intent.itemUid, intent.insert, catalog);
   if (intent.kind === 'unsocket_clean_v41') return applyUnsocketCleanIntentV41(cur, intent.itemUid, intent.goldCost);
   if (intent.kind === 'workshop_craft_v41') return applyWorkshopCraftV41(cur, intent.craft, catalog);

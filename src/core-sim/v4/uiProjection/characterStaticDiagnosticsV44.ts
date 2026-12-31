@@ -120,7 +120,7 @@ export function evaluatePrimarySpeedTrackV44(
     const curFrames = computeDeployFramesV4(sk.baseFrames, deploy);
     const next = findNextSpeedStepV44(deploy, DEPLOY_SPEED_BREAKPOINTS_V4, curFrames, 5);
     const mismatch = mhIas + fcr >= 35 && deploy < 15
-      ? `当前机关技能仅读取「机关部署速度」（武器 IAS +${Math.round(mhIas)}% / 施法 FCR +${fcr}% 不缩短布设动作帧）`
+      ? `当前机关技能仅读取「机关部署速度」（武器攻速 +${Math.round(mhIas)}% / 施法速度 +${fcr}% 不缩短布设动作帧）`
       : null;
     return {
       primarySlot: slot, timeDomain: sk.timeDomain, baseKind, trackLabelZh: '机关部署速度轨',
@@ -135,10 +135,10 @@ export function evaluatePrimarySpeedTrackV44(
     const curFrames = computeCastFramesV4(adjBase, fcr);
     const next = findNextSpeedStepV44(fcr, CAST_FCR_BREAKPOINTS_V4, curFrames, 4);
     const mismatch = globalIas + mhIas >= 35 && fcr < 10
-      ? `当前法术技能仅读取「施法速度 FCR」（攻速 IAS +${Math.round(globalIas + mhIas)}% 不缩短施法帧）`
+      ? `当前法术技能仅读取「施法速度」（攻速 +${Math.round(globalIas + mhIas)}% 不缩短施法帧）`
       : null;
     return {
-      primarySlot: slot, timeDomain: sk.timeDomain, baseKind, trackLabelZh: '施法速度 FCR 轨',
+      primarySlot: slot, timeDomain: sk.timeDomain, baseKind, trackLabelZh: '施法速度轨',
       currentSpeedPct: fcr, currentFrames: curFrames, nextBreakpointPct: next,
       deltaToNextPct: next !== null ? next - fcr : null, mismatchedHighTrackWarningZh: mismatch,
     };
@@ -149,14 +149,14 @@ export function evaluatePrimarySpeedTrackV44(
     dualClawOrDagger: isDualClawOrDaggerSnapshotV48(snap),
   }) : computeAttackFramesV4(sk.baseFrames, effIas);
   const next = findNextSpeedStepV44(effIas, ATTACK_IAS_BREAKPOINTS_V4, curFrames, 4);
-  const trackLbl = baseKind === 'B' ? '圣盾攻击速度轨 (全局+盾局部IAS)'
-    : baseKind === 'K' ? '战靴踢击攻速轨 (全局+靴局部IAS)'
-      : baseKind === 'C' ? '变形兽爪攻速轨 (仅读全局IAS)'
-        : '武器攻击速度轨 (全局+主手局部IAS)';
+  const trackLbl = baseKind === 'B' ? '圣盾攻击速度轨（全局+盾牌局部攻速）'
+    : baseKind === 'K' ? '战靴踢击攻速轨（全局+战靴局部攻速）'
+      : baseKind === 'C' ? '变形兽爪攻速轨（仅读全局攻速）'
+        : '武器攻击速度轨（全局+主手局部攻速）';
   let mismatch: string | null = null;
-  if (baseKind === 'B' && mhIas >= 20) mismatch = `圣盾裁决不读取主手武器局部攻速（+${Math.round(mhIas)}% 武器局部 IAS 不生效）`;
-  else if (baseKind === 'K' && mhIas >= 20 && slot === 'Q') mismatch = `战靴主攻踢击仅读取全局与战靴局部攻速（主手武器局部 IAS +${Math.round(mhIas)}% 不加速踢击）`;
-  else if (baseKind === 'C' && mhIas >= 20) mismatch = `野性变形兽爪仅读取全局攻速（武器局部 IAS +${Math.round(mhIas)}% 不加速变身爪击）`;
+  if (baseKind === 'B' && mhIas >= 20) mismatch = `圣盾裁决不读取主手武器局部攻速（+${Math.round(mhIas)}% 武器局部攻速不生效）`;
+  else if (baseKind === 'K' && mhIas >= 20 && slot === 'Q') mismatch = `战靴主攻踢击仅读取全局与战靴局部攻速（主手武器局部攻速 +${Math.round(mhIas)}% 不加速踢击）`;
+  else if (baseKind === 'C' && mhIas >= 20) mismatch = `野性变形兽爪仅读取全局攻速（武器局部攻速 +${Math.round(mhIas)}% 不加速变身爪击）`;
   return {
     primarySlot: slot, timeDomain: sk.timeDomain, baseKind, trackLabelZh: trackLbl,
     currentSpeedPct: effIas, currentFrames: curFrames, nextBreakpointPct: next,

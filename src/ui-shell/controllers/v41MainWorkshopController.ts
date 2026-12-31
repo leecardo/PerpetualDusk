@@ -80,6 +80,11 @@ import {
   formatW11CommitSuccessBannerHtmlV46,
   renderAltarW11DualPoolSubBenchHtmlV46,
 } from './v46ThreatAndAltarUi';
+import {
+  buildWorkshopJewelSelectOptionsHtmlV48,
+  renderWorkshopJewelPickerHtmlV48,
+  type JewelRarityFilterV48,
+} from './v48JewelOrganizationUi';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 const workshopHost = globalThis as { PerpetualDuskV41?: { focusedWorkshopItemUid?: string } };
@@ -140,20 +145,20 @@ const CRAFT_MODE_TO_NAV_TAB: Readonly<Record<string, string>> = {
 const CRAFT_MODE_GUIDES_ZH: Readonly<Record<string, { readonly title: string; readonly costRule: string }>> = {
   W01: { title: '添加或强化词缀', costRule: '消耗锻造潜能、金币、奥术粉尘和 1 个铁匠碎块。下方只列出这件装备可用的词缀。' },
   W02: { title: '重置词缀数值', costRule: '消耗锻造潜能、80 金币和 6 份奥术粉尘。词缀阶位不变，数值重新随机，数值可能低于当前。' },
-  W03: { title: '赫拉迪姆手工橙装铸造', costRule: '消耗 120 金币 + 25 奥术粉尘 + 对应色系完美宝石 + 符文 R09~R14，重铸为最高 22 潜能橙装' },
+  W03: { title: '赫拉迪姆手工橙装铸造', costRule: '消耗 120 金币 + 25 奥术粉尘 + 对应色系完美宝石 + 符文 索尔(R09)~法尔(R14)，重铸为最高 22 潜能橙装' },
   W04: { title: '铁匠定向打孔', costRule: '消耗 100 金币 + 2 铁匠碎块，按底材与品质上限确定性开启指定镶孔（零随机）' },
   W05_RUNE: { title: '符文镶嵌与符文之语激活', costRule: '将符文按序填入灰白有孔底材；最后一枚孔填满且匹配符语序列时即刻激活符文之语' },
   W05_GEM: { title: '六色宝石镶嵌', costRule: '将六色四阶宝石嵌入空孔，按兵刃 / 法器 / 圣盾 / 战靴 / 甲饰五类载体赋予常驻增益' },
   W05_JEWEL: { title: '亮金与刻面宝珠镶嵌', costRule: '嵌入变量宝珠或独特彩虹刻面（同穿戴者同元素系唯一）' },
   W06: { title: '清空镶孔', costRule: clearSocketsWarning },
-  W07_GEM: { title: '六色宝石一键合并与 3 合 1 升阶', costRule: '支持一键向上级联（默认每色预留 2 颗 G2/G3 供符文升阶）或单步确定性 3 合 1' },
+  W07_GEM: { title: '六色宝石一键合并与 3 合 1 升阶', costRule: '支持一键向上级联（默认每色预留 2 颗普通/无瑕宝石供符文升阶）或单步确定性 3 合 1' },
   W07_RUNE: { title: '符文向上合成', costRule: '低阶 3 合 1、中阶 3 合 1 + 无瑕宝石、高阶 2 合 1 + 完美宝石 + 奥术粉尘，100% 确定性合成' },
-  W08: { title: '装备底材阶梯晋升（普通→扩展→精华）', costRule: '普通→扩展耗 250 金币 + R09 + 完美宝石；扩展→精华耗 600 金币 + R17 + 完美宝石' },
+  W08: { title: '装备底材阶梯晋升（普通→扩展→精华）', costRule: '普通→扩展耗 250 金币 + 索尔(R09) + 完美宝石；扩展→精华耗 600 金币 + 乌姆(R17) + 完美宝石' },
   W09: { title: '瓦尔腐化（不可撤销）', costRule: corruptionWarning },
   W10: { title: '装备拆解与铁匠底材铺', costRule: '拆解装备回收金币与奥术粉尘；或在下方铁匠铺直购灰白符语底材' },
-  W11: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
-  W11_DEFENSE: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T5 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
-  W11_MASTERY: { title: '咒印直铸 · 专精池', costRule: '空词位直铸 T3~T5 专精循环词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 1×冥河咒印）' },
+  W11: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T1 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
+  W11_DEFENSE: { title: '咒印直铸 · 防御池', costRule: '空词位直铸 T3~T1 防御词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 2×渊瘴凝粹）' },
+  W11_MASTERY: { title: '咒印直铸 · 专精池', costRule: '空词位直铸 T3~T1 专精循环词缀（权重 55/35/10，固定 10 潜能 + 2×金币/粉尘 + 2 碎块 + 1×冥河咒印）' },
 };
 
 const WORKSHOP_RISK_CHECKBOX_IDS_V44 = [
@@ -171,6 +176,8 @@ let _wsBatchGemColor: 'all' | GemColorV41 = 'all';
 let _activeAltarPreviewToken = '';
 let _wsActiveRunewordId = '';
 let _wsDefeatGemElement: ElementV4 | null = null;
+let _wsJewelRarityFilter: JewelRarityFilterV48 = 'all';
+let _wsFocusedJewelUid = '';
 
 export interface AltarUiContextSnapshotV44 {
   readonly workshopTab: string;
@@ -368,6 +375,16 @@ function resetAllWorkshopRiskConfirmationsDom(): void {
   }
 }
 
+export function focusAltarSocketJewelUidV48(jewelUid: string): void {
+  _wsFocusedJewelUid = jewelUid;
+  _wsJewelRarityFilter = 'all';
+  Game.workshopTab = 'runeword';
+  if (typeof document !== 'undefined') {
+    const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
+    if (craftSel) craftSel.value = 'W05_JEWEL';
+  }
+}
+
 export function resetAltarWorkbenchUiStateV44(): void {
   _wsRwFilter = 'all';
   _wsBatchGemColor = 'all';
@@ -375,6 +392,8 @@ export function resetAltarWorkbenchUiStateV44(): void {
   _lastRenderedAltarItemUid = '';
   _wsActiveRunewordId = '';
   _wsDefeatGemElement = null;
+  _wsJewelRarityFilter = 'all';
+  _wsFocusedJewelUid = '';
   resetAllWorkshopRiskConfirmationsDom();
 }
 
@@ -660,6 +679,31 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
     return;
   }
 
+  if (mode === 'W05_JEWEL') {
+    const selVal = (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null)?.value || '';
+    const selUid = selVal.startsWith('jewel:') ? selVal.slice(6) : '';
+    const equippedFacetFamilies = new Set<string>();
+    const wornGear = [
+      ...Object.values(sess.equippedBySlot),
+      ...Object.values(sess.mercEquippedBySlot),
+    ];
+    for (const eq of wornGear) {
+      if (!eq) continue;
+      for (const s of eq.sockets) {
+        if (s.kind === 'jewel' && s.jewel.uniqueJewelFamilyId) equippedFacetFamilies.add(s.jewel.uniqueJewelFamilyId);
+      }
+    }
+    const pickerHtml = renderWorkshopJewelPickerHtmlV48({
+      jewels: w.jewels,
+      selectedJewelUid: selUid,
+      rarityFilter: _wsJewelRarityFilter,
+      equippedFacetFamilies,
+      selectedItem,
+    });
+    renderSafeHtml(subBox, `<div class="space-y-3">${matrixHtml}${pickerHtml}</div>`);
+    return;
+  }
+
   if (mode === 'W11' || mode === 'W11_DEFENSE' || mode === 'W11_MASTERY') {
     const curAffId = (document.getElementById('selV41WsAffixOrGemParam') as HTMLSelectElement | null)?.value || '';
     renderSafeHtml(subBox, renderAltarW11DualPoolSubBenchHtmlV46({
@@ -893,12 +937,16 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
 
   const runeJewelSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
   if (runeJewelSel) {
-    const prev = runeJewelSel.value;
+    const prev = _wsFocusedJewelUid && mode === 'W05_JEWEL' ? `jewel:${_wsFocusedJewelUid}` : runeJewelSel.value;
     let nextRuneJewelOpts = '';
+    let preferredVal = prev;
+    let forceSelect = false;
     if (mode === 'W05_JEWEL') {
-      nextRuneJewelOpts = w.jewels.length === 0
-        ? '<option value="">当前尚未持有可镶嵌宝珠</option>'
-        : w.jewels.map((j) => `<option value="jewel:${escHtmlV41(j.jewelUid)}">${escHtmlV41(j.label)}</option>`).join('');
+      const built = buildWorkshopJewelSelectOptionsHtmlV48(w.jewels, prev);
+      nextRuneJewelOpts = built.html;
+      preferredVal = built.resolvedValue;
+      forceSelect = Boolean(_wsFocusedJewelUid);
+      if (_wsFocusedJewelUid) _wsFocusedJewelUid = '';
     } else if (mode === 'W07_RUNE') {
       nextRuneJewelOpts = ALL_24_RUNES_V41.filter((r) => V41_RUNE_UPGRADE_RECIPES.some((x) => x.outputRuneId === r.runeId))
         .map((r) => {
@@ -911,7 +959,7 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
         (r) => `<option value="${escHtmlV41(r.runeId)}">${escHtmlV41(r.label)}（库存×${w.runes[r.runeId] ?? 0}）</option>`,
       ).join('');
     }
-    syncSelectOptionsPreservingOpenV43(runeJewelSel, nextRuneJewelOpts, prev);
+    syncSelectOptionsPreservingOpenV43(runeJewelSel, nextRuneJewelOpts, preferredVal, forceSelect);
   }
 
   const cardBox = document.getElementById('v41WsSelectedItemCard');
@@ -1043,6 +1091,54 @@ export function bindV41MainWorkshopEvents(): void {
       if (!v41) return;
       const target = ev.target as HTMLElement | null;
       if (!target) return;
+
+      const wsJewelRarityBtn = target.closest('[data-v48-ws-jewel-rarity]') as HTMLElement | null;
+      if (wsJewelRarityBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsJewelRarityFilter = (wsJewelRarityBtn.getAttribute('data-v48-ws-jewel-rarity') || 'all') as JewelRarityFilterV48;
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const wsPickJewelBtn = target.closest('[data-v48-ws-pick-jewel]') as HTMLElement | null;
+      if (wsPickJewelBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = wsPickJewelBtn.getAttribute('data-v48-ws-pick-jewel') || '';
+        const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
+        if (runeSel && uid) runeSel.value = `jewel:${uid}`;
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const wsToggleJewelLock = target.closest('[data-v48-ws-toggle-jewel-lock]') as HTMLElement | null;
+      if (wsToggleJewelLock) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = wsToggleJewelLock.getAttribute('data-v48-ws-toggle-jewel-lock') || '';
+        const locked = wsToggleJewelLock.getAttribute('data-v48-lock-target') === '1';
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        const res = await v41.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: v41.getSession().rev, jewelUids: [uid], locked });
+        _wsFocusedJewelUid = uid;
+        showToast(res.ok ? (locked ? '🔒 已锁定该宝珠' : '🔓 已解锁该宝珠') : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
+        refreshAllViews(v41);
+        return;
+      }
+
+      const wsReforgeJewel = target.closest('[data-v48-ws-reforge-jewel]') as HTMLElement | null;
+      if (wsReforgeJewel) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const uid = wsReforgeJewel.getAttribute('data-v48-ws-reforge-jewel') || '';
+        if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
+        const res = await v41.commitIntent({ kind: 'reforge_jewel_v48', expectedRev: v41.getSession().rev, mode: 'reroll_rare', jewelUids: [uid] });
+        _wsFocusedJewelUid = uid;
+        if (res.ok) {
+          const updated = v41.getSession().wallet.jewels.find((j) => j.jewelUid === uid);
+          showToast(`🎲 宝珠重铸完成：${updated ? formatPayloadLinesZhV41(updated.payload).join(' · ') : ''}`, 'gold');
+        } else {
+          showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
+        }
+        refreshAllViews(v41);
+        return;
+      }
 
       const rwFilterBtn = target.closest('[data-v44-rw-filter]') as HTMLElement | null;
       if (rwFilterBtn) {
@@ -1471,7 +1567,7 @@ export function bindV41MainWorkshopEvents(): void {
       ) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const curModeNow = (document.getElementById('selV41WsCraftId') as HTMLSelectElement | null)?.value || '';
-        if ((t.id === 'selV41WsRuneOrJewelParam' && _wsActiveRunewordId) || (t.id === 'selV41WsAffixOrGemParam' && curModeNow.startsWith('W11'))) {
+        if ((t.id === 'selV41WsRuneOrJewelParam' && (_wsActiveRunewordId || curModeNow === 'W05_JEWEL')) || (t.id === 'selV41WsAffixOrGemParam' && curModeNow.startsWith('W11'))) {
           renderV41MainWorkshopBench(v41);
         } else {
           renderV41QuotePreviewDom(v41);

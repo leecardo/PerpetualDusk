@@ -107,7 +107,7 @@ export function resolveBestDropWaypointForEntryV44(
         waypointLabelZh: `第${src.act}幕 · ${src.waypointLabel}`,
         act: src.act,
         recommendedDifficulty: diffPick,
-        targetMonsterOrSourceZh: `${src.targetName}（定向特绿 85% 锁定池 · alvl≥${entry.minAreaLevel}）`,
+        targetMonsterOrSourceZh: `${src.targetName}（定向特绿 85% 锁定池 · 区域等级 ≥${entry.minAreaLevel}）`,
         unlockedNow: unlock.unlocked,
         unlockHintZh: unlock.reason,
       };
@@ -136,7 +136,7 @@ export function resolveBestDropWaypointForEntryV44(
     waypointLabelZh: `第${picked.act}幕 · ${picked.label}`,
     act: picked.act,
     recommendedDifficulty: recDiff,
-    targetMonsterOrSourceZh: `${diffZh} Lv.${picked.levels[recDiff]}（要求 ${diffZh} alvl≥${entry.minAreaLevel} · ${entry.acquisitionSource}）`,
+    targetMonsterOrSourceZh: `${diffZh} Lv.${picked.levels[recDiff]}（要求 ${diffZh} 区域等级 ≥${entry.minAreaLevel} · ${entry.acquisitionSource}）`,
     unlockedNow: unlock.unlocked,
     unlockHintZh: unlock.reason,
   };

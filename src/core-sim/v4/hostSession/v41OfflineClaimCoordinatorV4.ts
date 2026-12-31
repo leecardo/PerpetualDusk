@@ -27,6 +27,18 @@ import {
 import { resumeOfflineClaimV42 } from './offlineClaimV42.js';
 import { captureOfflinePreClaimSnapshotV43, emitOfflineBattleReportLogV43 } from './offlineReportLogV43.js';
 import { formatOfflineClaimOutcomeBannerV47 } from '../uiProjection/allPagesAndOfflineSummaryV47.js';
+import { getWaypointByIdV42 } from './waypointAndRealmCatalogV42.js';
+
+export function offlineSourceLabelV42({ waypointId, difficulty, tormentTier = 0 }: {
+  waypointId?: string | null; difficulty: string; tormentTier?: number | null;
+}) {
+  const name = getWaypointByIdV42(waypointId ?? '')?.label ?? waypointId ?? '深渊远征';
+  const wt = Math.max(0, Math.floor(tormentTier ?? 0));
+  const tier = ['I', 'II', 'III'][wt - 1] ?? wt;
+  const diff = difficulty === 'hell' ? (wt > 0 ? `地狱·折磨 ${tier}` : '地狱')
+    : difficulty === 'nightmare' ? '噩梦' : difficulty === 'torment' ? '折磨' : '普通';
+  return `${name} · ${diff}`;
+}
 
 export type OfflineSettlementStopReasonV41 =
   | 'completed'
@@ -384,7 +396,7 @@ async function applySettledReceiptToHostV41(
     if (stage8) {
       const p = v41.getSession().offlinePlan!;
       const source = p.snapshotV42!.templates[0];
-      const label = String(source.waypointId ?? '远征').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const label = offlineSourceLabelV42(source).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const v42Banner = formatOfflineClaimOutcomeBannerV47({
         stopReason: receipt.stopReason,
         settledBatches: receipt.settledBatches,
@@ -397,7 +409,7 @@ async function applySettledReceiptToHostV41(
         errorCode: receipt.errorCode,
         sealed: pNow.done >= pNow.batches && receipt.stopReason !== 'completed',
       });
-      stage8.lastReportHtml = `${v42Banner.reportHtmlZh}<p class="text-[11px] text-stone-400 mt-1">离线来源：${label} · ${source.difficulty} WT${source.tormentTier}</p>`;
+      stage8.lastReportHtml = `${v42Banner.reportHtmlZh}<p class="text-[11px] text-stone-400 mt-1">离线来源：${label}</p>`;
       if (!receipt.ok) showToast(v42Banner.toastMessageZh, v42Banner.toastTone);
       stage8.renderOfflineModalContent?.();
     }

@@ -168,6 +168,75 @@ try {
     assert.deepEqual(['normal', 'nightmare', 'hell', 'torment'].map(d => m.resolveDynamicAffixSpawnWeightV44(id, 100, d)), [18, 32, 42, 42], id);
   }
 
+  // Random damage-conversion affix weight scaling & drop-rate caps (Normal M<=1%, Normal R<=2%, NM R<=4%, Hell/Torment R<=6%)
+  const convAffixIds = m.ALL_AFFIX_FAMILIES_V43
+    .filter((f) => (f.buildPayload(f.tierRanges[0][0]).stage2Conversions?.length ?? 0) > 0)
+    .map((f) => f.affixId);
+  assert.equal(convAffixIds.length, 6, `Unexpected conversion affix count: ${JSON.stringify(convAffixIds)}`);
+  const convAffixSet = new Set(convAffixIds);
+  for (const id of convAffixIds) {
+    assert.deepEqual(
+      ['normal', 'nightmare', 'hell', 'torment'].map((d) => Number(m.resolveDynamicAffixSpawnWeightV44(id, 100, d).toFixed(6))),
+      [7, 14, 21, 21],
+      `conversion weight mismatch for ${id}`,
+    );
+  }
+
+  let rngConv = m.createRngStreamsV4(48501);
+  const pullConv = () => {
+    const d = m.drawFloat01V4(rngConv, 'lootAndForge');
+    rngConv = d.streams;
+    return d.value;
+  };
+  const hasConv = (item) => item.affixes.some((af) => convAffixSet.has(af.affixId));
+  for (const [diff, alvl, maxMagicPct, maxRarePct] of [
+    ['normal', 28, 1.0, 2.0],
+    ['nightmare', 58, 2.5, 4.0],
+    ['hell', 84, 3.5, 6.0],
+    ['torment', 92, 3.5, 6.0],
+  ]) {
+    let mTot = 0, mConv = 0, rTot = 0, rConv = 0;
+    for (let i = 1; i <= 25000; i++) {
+      const r = m.rollExpeditionLootV41({
+        rngStreams: rngConv,
+        difficulty: diff,
+        areaLevel: alvl,
+        nextItemSequence: i,
+        lootProgress: { normalUniqueMissCount: 0, highRuneMissCount: 0 },
+        grail: { domain: 'normal', discoveredCatalogIds: [], discoveredNaturalT0Count: 0 },
+        magicFind: 0,
+      });
+      rngConv = r.nextRng;
+      if (r.item.rarity === 'magic') { mTot++; if (hasConv(r.item)) mConv++; }
+      else if (r.item.rarity === 'rare') { rTot++; if (hasConv(r.item)) rConv++; }
+    }
+    const actMPct = (mConv / mTot) * 100;
+    const actRPct = (rConv / rTot) * 100;
+    assert.ok(actMPct > 0 && actMPct <= maxMagicPct, `${diff} actual magic conv=${actMPct.toFixed(2)}% (cap ${maxMagicPct}%)`);
+    assert.ok(actRPct > 0 && actRPct <= maxRarePct, `${diff} actual rare conv=${actRPct.toFixed(2)}% (cap ${maxRarePct}%)`);
+
+    const bases = m.selectEligibleBasesV41(diff, alvl);
+    let uMConv = 0, uRConv = 0;
+    for (let i = 1; i <= 10000; i++) {
+      const bM = bases[Math.floor(pullConv() * bases.length)];
+      if (hasConv(m.instantiateEquipmentDropV41({ difficulty: diff, alvl, seq: i, rarity: 'magic', base: bM, pull: pullConv }))) uMConv++;
+      const bR = bases[Math.floor(pullConv() * bases.length)];
+      if (hasConv(m.instantiateEquipmentDropV41({ difficulty: diff, alvl, seq: i, rarity: 'rare', base: bR, pull: pullConv }))) uRConv++;
+    }
+    const uMPct = (uMConv / 10000) * 100;
+    const uRPct = (uRConv / 10000) * 100;
+    assert.ok(uMPct > 0 && uMPct <= maxMagicPct, `${diff} uniform magic conv=${uMPct.toFixed(2)}% (cap ${maxMagicPct}%)`);
+    assert.ok(uRPct > 0 && uRPct <= maxRarePct, `${diff} uniform rare conv=${uRPct.toFixed(2)}% (cap ${maxRarePct}%)`);
+  }
+  // Fixed catalog conversion affixes (e.g. Unique/Set/MI) must remain unaffected by random weight scaling
+  const fixedConvEntry = m.ALL_144_ENDGAME_CATALOG_ITEMS_V41.find((c) => c.fixedAffixIds.some((id) => convAffixSet.has(id)));
+  assert.ok(fixedConvEntry, 'Must find catalog item with fixed conversion affix');
+  const fixedConvItem = m.instantiateEquipmentDropV41({
+    difficulty: 'normal', alvl: 85, seq: 99999, rarity: fixedConvEntry.rarity,
+    base: m.getFormalBaseByIdV41(fixedConvEntry.baseId), catalogEntry: fixedConvEntry, pull: pullConv,
+  });
+  assert.equal(hasConv(fixedConvItem), true, 'Fixed catalog conversion affix must remain intact');
+
   let rngPqtu = m.createRngStreamsV4(441204);
   let rareCnt = 0;
   const hitSlot = { P: 0, Q: 0, T: 0, U: 0 };

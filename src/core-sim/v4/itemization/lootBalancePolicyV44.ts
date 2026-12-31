@@ -48,6 +48,15 @@ const ENDGAME_DAMPENED_BASIC_AFFIX_IDS_V44: ReadonlySet<string> = new Set<string
   'v41_aff_core_max_mana',
 ]);
 
+const CONVERSION_AFFIX_IDS_V48: ReadonlySet<string> = new Set<string>([
+  'v41_aff_conv_s2_phys_fire',
+  'v41_aff_conv_s2_phys_cold',
+  'v41_aff_conv_s2_phys_light',
+  'v41_aff_conv_s2_phys_poison',
+  'v41_aff_conv_s2_phys_magic',
+  'v43_aff_conv_s2_elem_phys',
+]);
+
 export function makeEmptySocketsV41(count: number): readonly SocketSlotStateV41[] {
   return Array.from({ length: Math.max(0, count) }, () => ({ kind: 'empty' as const }));
 }
@@ -156,6 +165,10 @@ export function resolveDynamicAffixSpawnWeightV44(
   // P/Q 同样加技能等级，但归在 mastery_loop；仅调整随机抽取，不改固定词缀。
   if (scope === 'soft_skill_bonus' || affixId === 'v41_aff_loop_slot_p_focus' || affixId === 'v41_aff_loop_slot_q_focus') {
     baseSpawnWeight *= difficulty === 'normal' ? 0.18 : difficulty === 'nightmare' ? 0.32 : 0.42;
+  }
+  // 随机转伤词缀按难度调权，控制蓝/黄装转伤掉率上限（普通蓝<=1%、普通黄<=2%、噩梦黄<=4%、地狱/苦痛黄<=6%）；不改固定词缀。
+  if (CONVERSION_AFFIX_IDS_V48.has(affixId)) {
+    baseSpawnWeight *= difficulty === 'normal' ? 0.07 : difficulty === 'nightmare' ? 0.14 : 0.21;
   }
   const isWildOrClawAff = DRUID_PELT_AFFIX_IDS_V48.has(affixId) || scope === 'claw_body_special';
   if (isDruidBeastHelmBaseV48(base, heroClassId)) {

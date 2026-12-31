@@ -305,12 +305,12 @@ export function renderBattleTriggerContributionPanelHtmlV48(hostScope: 'battle' 
             <span>有效治疗：<strong class="text-emerald-300">${Math.round(r.effectiveHeal).toLocaleString()}</strong></span>
             <span>护盾吸收：<strong class="text-cyan-200">${Math.round(r.shieldAbsorbed).toLocaleString()}</strong></span>
             <span>控制次数：<strong class="text-indigo-200">${r.controlCount}</strong></span>
-            <span>实际魔力消耗：<strong class="text-blue-300">${Number(r.actualManaPaid.toFixed(1))}</strong></span>
+            <span>实际法力消耗：<strong class="text-blue-300">${Number(r.actualManaPaid.toFixed(1))}</strong></span>
           </div>
           <details data-detail-key="v48-tb-${hostScope}-${idx}" data-v48-trigbook-detail="1" class="pt-0.5 text-[10px] text-[#b9a789]">
             <summary class="cursor-pointer select-none text-amber-300/90 hover:text-amber-200">展开机会、合格与拦截明细</summary>
             <div class="mt-1 p-1.5 rounded bg-[#0f0c0a] border border-[#2c2319]">
-              理论机会 ${r.theoreticalOpportunities} → 合格候选 ${r.qualifiedCandidates} → 成功执行 ${r.actualExecuted} ｜ 未触发拆分：概率未中 ${r.lossByProcMiss} · 冷却拦截 ${r.lossByCooldown} · 预算上限 ${r.lossByBudget} · 魔力不足 ${r.lossByInsufficientCost} · 无效目标 ${r.lossByReentrancyOrInvalidTarget}
+              理论机会 ${r.theoreticalOpportunities} → 合格候选 ${r.qualifiedCandidates} → 成功执行 ${r.actualExecuted} ｜ 未触发拆分：概率未中 ${r.lossByProcMiss} · 冷却拦截 ${r.lossByCooldown} · 预算上限 ${r.lossByBudget} · 法力不足 ${r.lossByInsufficientCost} · 无效目标 ${r.lossByReentrancyOrInvalidTarget}
             </div>
           </details>
         </div>`;

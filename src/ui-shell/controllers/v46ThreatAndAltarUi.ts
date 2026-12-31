@@ -24,7 +24,7 @@ import {
   type WaypointCatalogEntryV42,
 } from '../../core-sim';
 import { liveOfflineFingerprintV42 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
-import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
+import { escHtmlV41, formatAffixTierLabelZhV43, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 
 const DOT_BADGE_CLASSES_V46: Readonly<Record<'emerald' | 'rose' | 'orange' | 'sky', string>> = Object.freeze({
   emerald: 'bg-emerald-950/85 border-emerald-500/75 text-emerald-200',
@@ -190,7 +190,7 @@ function renderW11PathfindingPanelHtmlV47(diag: W11PathfindingDiagnosisV47): str
       <div class="font-bold text-amber-200">↪ ${escHtmlV41(diag.headlineZh)}</div>
       <div class="text-[11px] text-[#e6d5b8]">${escHtmlV41(diag.guidanceZh)}</div>
       <div>
-        <button type="button" data-ws-submode="W01" class="px-2.5 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">⚒ 改用「附加/升阶词缀」（从 T1 起铸）</button>
+        <button type="button" data-ws-submode="W01" class="px-2.5 py-1 ruin-btn-ember text-xs font-bold pd-touch-chip">⚒ 改用「附加/升阶词缀」（从 T5 起铸）</button>
       </div>
     </div>`;
   }
@@ -283,11 +283,13 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
   const tierBadges = q11.eligibleTiers.length > 0
     ? q11.eligibleTiers
         .map(
-          (t) =>
-            `<span data-v46-w11-tier="T${t.tier}" class="px-2 py-1 rounded border border-amber-500/70 bg-[#1c150e] text-amber-100 text-[11px] mono-num font-semibold">T${t.tier}（权重 ${t.weight} · 概率 ${(t.probability * 100).toFixed(2)}% · 区间 [${t.scalarLo}..${t.scalarHi}] · 需ilvl ${t.reqLevel}）</span>`,
+          (t) => {
+            const dispTier = formatAffixTierLabelZhV43(t.tier);
+            return `<span data-v46-w11-tier="${dispTier}" class="px-2 py-1 rounded border border-amber-500/70 bg-[#1c150e] text-amber-100 text-[11px] mono-num font-semibold">${dispTier}（权重 ${t.weight} · 概率 ${(t.probability * 100).toFixed(2)}% · 区间 [${t.scalarLo}..${t.scalarHi}] · 需物等 ${t.reqLevel}）</span>`;
+          },
         )
         .join('')
-    : `<span class="text-xs text-rose-300">${escHtmlV41(q11.deficitSummaryZh ?? `当前物品等级 (ilvl ${selectedItem.itemLevel}) 或现有词缀不满足该词缀 T3 准入（建议改用「附加/升阶词缀」从 T1 起铸或更换词缀）`)}</span>`;
+    : `<span class="text-xs text-rose-300">${escHtmlV41(q11.deficitSummaryZh ?? `当前物品等级（物等 ${selectedItem.itemLevel}）或现有词缀不满足该词缀 T3 准入（建议改用「附加/升阶词缀」从 T5 起铸或更换词缀）`)}</span>`;
 
   const promoBadge = q11.willPromoteMagicToRare
     ? `<span data-v46-w11-magic-promote="1" class="px-2 py-0.5 rounded bg-yellow-950/85 border border-yellow-400/80 text-yellow-200 text-[11px] font-bold">✦ 蓝装直铸第 3 条词缀：完成后自动晋升亮金品质</span>`
@@ -303,7 +305,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
     <div class="p-3 rounded-lg bg-[#14100d] border border-amber-600/70 space-y-2.5 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="font-bold text-amber-200">🔮 咒印直铸 · ${defOn ? '防御池' : '专精池'}定向空位跳阶（T3/T4/T5 权重 55/35/10，不出 ★T0）</div>
+          <div class="font-bold text-amber-200">🔮 咒印直铸 · ${defOn ? '防御池' : '专精池'}定向空位跳阶（T3/T2/T1 权重 55/35/10，不出 ★T0）</div>
           <div class="text-[11px] text-[#cbb894]">只填空词位、不覆盖旧词；上方子模式栏可切换防御池与专精池</div>
         </div>
         <div data-v47-w11-pool-stock="${activePool}" class="flex flex-wrap items-center gap-1.5 mono-num text-[11px]">
@@ -333,5 +335,6 @@ export function formatW11CommitSuccessBannerHtmlV46(
   const promoted = prevItem?.rarity === 'magic' && afterItem.rarity === 'rare';
   const poolZh = pool === 'defense' ? '防御池' : '专精池';
   const itemName = formatEquipmentDisplayNameV41(afterItem, FORMAL_CATALOG_V41);
-  return `<span data-v46-w11-result="1" data-v46-w11-rolled-tier="T${newest.tier}">✓ 【咒印直铸·${poolZh}】成功为「${escHtmlV41(itemName)}」铸入 <strong>T${newest.tier} ${escHtmlV41(fam?.label ?? newest.affixId)}</strong>（${escHtmlV41(lines)}）${promoted ? ' · ✦ 蓝装满 3 词已晋升亮金！' : ''} · 剩余潜能 ${afterItem.remainingFp} FP</span>`;
+  const rolledTierZh = formatAffixTierLabelZhV43(newest.tier);
+  return `<span data-v46-w11-result="1" data-v46-w11-rolled-tier="${rolledTierZh}">✓ 【咒印直铸·${poolZh}】成功为「${escHtmlV41(itemName)}」铸入 <strong>${rolledTierZh} ${escHtmlV41(fam?.label ?? newest.affixId)}</strong>（${escHtmlV41(lines)}）${promoted ? ' · ✦ 蓝装满 3 词已晋升亮金！' : ''} · 剩余锻造潜能 ${afterItem.remainingFp}</span>`;
 }

@@ -17,7 +17,7 @@ const CASTER_CLASSES: readonly ClassIdV4[] = ['c1_elementalist', 'c2_necromancer
 export function pairEffect(primary: ClassIdV4, secondary: MasteryIdV4, template: KeystoneTemplateKindV4): string {
   const isCaster = CASTER_CLASSES.includes(primary);
   if (isCaster && (secondary === '4A' || secondary === '4C'))
-    return `主攻多蓄力 0.2 秒换取${secondary === '4C' ? '巨力崩解 1.42K' : '双刃蓄爆 1.24K'}高倍率，在场亡灵同步协击`;
+    return `主攻多蓄力 0.2 秒换取${secondary === '4C' ? '巨力崩解 1.42 倍' : '双刃蓄爆 1.24 倍'}高倍率，在场亡灵同步协击`;
   if (isCaster && secondary === '7A')
     return '冷却结束后，主攻施法同步激发风矢穿透齐射追加伤害';
   if (isCaster && (secondary === '5A' || secondary === '5B'))

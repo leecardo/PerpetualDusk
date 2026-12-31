@@ -147,7 +147,7 @@ function buildRuneTooltipHtml(runeId: string): string {
   const compatRws = RUNEWORDS.filter(rw => Array.isArray(rw.seq) && rw.seq.includes(r.id));
   const dropWhere = r.order <= 12
     ? '普通/噩梦/地狱全境 & 遗忘高塔女伯爵'
-    : (r.order <= 20 ? '噩梦/地狱女伯爵、地狱灵魂熔炉或 3合1 升阶' : '地狱 85 裂隙 / 秘密母牛关 / 恐怖地带或 2合1 升阶');
+    : (r.order <= 20 ? '噩梦/地狱女伯爵、地狱灵魂熔炉或 3合1 升阶' : '地狱高阶古路点 / 恐怖地带或 2合1 升阶');
 
   return `
     <div class="flex items-center gap-2.5 text-left border-b border-stone-800 pb-2">
@@ -164,7 +164,7 @@ function buildRuneTooltipHtml(runeId: string): string {
       <div><span class="text-stone-400">镶入盾/副手：</span><span class="q-magic">${formatRuneEffPairs(r.eff?.shield)}</span></div>
     </div>
     <div class="text-left text-[10px] space-y-1 border-t border-stone-800 pt-1.5 mono-num">
-      <div class="text-amber-200/90">方块升阶：${nextRune ? `${need} 枚合成 → <span class="q-rune font-bold">${escapeHtml(nextRune.name)}</span> (当前 ${cnt}/${need})` : '★ 已达 33# 萨德 (Zod) 最高阶不灭神符'}</div>
+      <div class="text-amber-200/90">方块升阶：${nextRune ? `${need} 枚合成 → <span class="q-rune font-bold">${escapeHtml(nextRune.name)}</span> (当前 ${cnt}/${need})` : '★ 已达最高阶不灭神符'}</div>
       ${compatRws.length > 0 ? `<div class="text-stone-300">可构筑符语 (${compatRws.length})：<span class="q-crafted">${compatRws.slice(0, 6).map(rw => escapeHtml(rw.name.split(' ')[0])).join(' · ')}${compatRws.length > 6 ? ` 等${compatRws.length}种` : ''}</span></div>` : ''}
       <div class="text-stone-400">掉落途径：${dropWhere}</div>
     </div>

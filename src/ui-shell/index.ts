@@ -228,13 +228,13 @@ export function wireFourLayerPorts(): void {
       body.removeAttribute('data-v43-offline-sig');
       renderSafeHtml(body, `
         <div class="p-3 rounded-lg bg-stone-900 border border-stone-800 space-y-1 mono-num">
-          <div>当前闪电施法档位：<span class="text-amber-300 font-bold">${rep.castF} 帧</span></div>
-          <div>单波精英平均清场耗时 (TTK)：<span class="text-emerald-300 font-bold">${rep.avgClearSec} 秒</span> · 2小时离线共扫荡 <span class="text-amber-200 font-bold">${rep.clearWaves} 波</span></div>
+          <div>当前主技能动作档位：<span class="text-amber-300 font-bold">${rep.castF} 帧</span></div>
+          <div>单波精英平均清场耗时：<span class="text-emerald-300 font-bold">${rep.avgClearSec} 秒</span> · 2小时离线共扫荡 <span class="text-amber-200 font-bold">${rep.clearWaves} 波</span></div>
         </div>
         <div class="p-3 rounded-lg bg-black/60 border border-amber-900/50 space-y-1.5">
-          <div class="q-unique font-semibold">★ 离线斩获未鉴定暗金装备：${rep.uniquesFound} 件（已自动安全存入赫拉迪姆永久箱）</div>
-          <div class="q-rune font-semibold">★ 自动吸入通货抽屉符文：${rep.runesFound} 颗</div>
-          <div class="q-corrupt">★ 世界之石碎片：+${rep.wsGained} 枚</div>
+          <div class="q-unique font-semibold">★ 离线斩获未鉴定暗金装备：${rep.uniquesFound} 件（已自动安全存入共享仓库）</div>
+          <div class="q-rune font-semibold">★ 自动吸入材料库符文：${rep.runesFound} 颗</div>
+          <div class="q-corrupt">★ 世界石余烬：+${rep.wsGained} 枚</div>
           <div class="text-sky-300">★ 过滤器现场自动分解产出：奥术粉尘 +${rep.dustGained} · 铁匠碎块 +${rep.shardsGained}</div>
         </div>
       `);
@@ -311,7 +311,9 @@ async function runLockedBrowserGameBootOnce(
     };
   }
 
-  if (RealStageBridge.tier !== 'text_gothic') {
+  if (RealStageBridge.tier === 'text_gothic') {
+    void RealStageBridge.preloadCampfireHallAssets('hd2d');
+  } else {
     void RealStageBridge.preloadNanoBananaAssets();
   }
   const v41Init = await initOrRestoreV41BrowserSession(handoffSummary);

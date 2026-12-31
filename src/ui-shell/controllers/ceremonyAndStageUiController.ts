@@ -577,7 +577,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     // 远征顶部指标条
     const rBadge = document.getElementById('dagRealmBadge');
     if (rBadge) {
-      rBadge.textContent = sl.realm === 'hardcore' ? 'HC 专家' : 'SC';
+      rBadge.textContent = sl.realm === 'hardcore' ? '专家模式' : '普通模式';
       rBadge.className = sl.realm === 'hardcore'
         ? 'text-[11px] px-2 py-0.5 rounded font-bold mono-num bg-red-950 border border-red-500/70 text-red-200'
         : 'text-[11px] px-2 py-0.5 rounded font-bold mono-num bg-emerald-950 border border-emerald-600/60 text-emerald-200';
@@ -585,7 +585,7 @@ export function attachStageAndChronicleUiExtensions(): void {
     const ppBtn = document.getElementById('btnCyclePlayersCount');
     if (ppBtn) {
       const pp = Game.playersCount || 1;
-      ppBtn.textContent = `👥 ${pp}PP`;
+      ppBtn.textContent = `👥 ${pp}人难度`;
     }
     const tormentBtn = document.getElementById('btnCycleHellTorment');
     const wt3PinBtn = document.getElementById('btnChallengeWt3Pinnacle');
@@ -596,7 +596,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       if (inHellNow) {
         tormentBtn.textContent = oathSpec.badge;
         tormentBtn.className = `px-2 py-0.5 rounded text-[11px] font-bold mono-num border transition ${oathSpec.pillCls}`;
-        tormentBtn.title = `【${oathSpec.short}】${oathSpec.desc}（点击切换下一阶地狱苦痛誓约）`;
+        tormentBtn.title = `【${oathSpec.short}】${oathSpec.desc}（点击切换下一阶地狱折磨誓约）`;
       }
       if (wt3PinBtn) {
         const showPin = inHellNow && oathSpec.tier === 3;
@@ -612,8 +612,8 @@ export function attachStageAndChronicleUiExtensions(): void {
       const tzUnlocked = this.isTerrorZoneUnlockedForSlot(sl);
       const onTzHere = tzUnlocked && curr && curr.depth > 0 && curr.act === this.activeTerrorAct;
       tzBtn.textContent = tzUnlocked
-        ? `⚡ TZ:第${this.activeTerrorAct}幕${onTzHere ? '★' : ''}`
-        : `🔒 TZ:杀巴尔开启`;
+        ? `⚡ 恐怖地带:第${this.activeTerrorAct}幕${onTzHere ? '★' : ''}`
+        : `🔒 恐怖地带:击败巴尔开启`;
       tzBtn.className = tzUnlocked
         ? 'px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-purple-950/85 hover:bg-purple-900 border border-purple-500/70 text-purple-200 transition'
         : 'px-2 py-0.5 rounded text-[11px] font-semibold mono-num bg-stone-950 border border-stone-700 text-stone-400 opacity-85 transition';

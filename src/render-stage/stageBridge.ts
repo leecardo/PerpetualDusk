@@ -480,6 +480,8 @@ export const RealStageBridge: any = {
   imgCache: { hd2d_units: {}, fc8_units: {}, hd2d_stages: {}, fc8_stages: {}, hd2d_vfx: {}, fc8_vfx: {}, hd2d_icons: {}, fc8_icons: {} },
   assetsPreloaded: false,
   assetLoad: null as Promise<void> | null,
+  _campfireAssetLoad: null as Promise<void> | null,
+  _campfireAssetLoadStyle: '' as '' | 'hd2d' | 'fc8',
   _failedAssetTasks: new Map<string, { run: () => Promise<void>; due: number }>(),
   _spriteRetryTimer: null as ReturnType<typeof setTimeout> | null,
   _spriteRetryWorkers: 0,
@@ -534,6 +536,98 @@ export const RealStageBridge: any = {
     }
     this._scheduleSpriteRetry();
     await Promise.all(pending);
+  },
+
+  _prepareUnitSpriteImage(grp: string, k: string, im: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
+    // HD 德鲁伊人形原图朝左；加载时统一为朝右，不改战斗与特效方向。
+    if (grp === 'hd2d_units' && k === 'primal_druid' && typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = im.naturalWidth;
+      canvas.height = im.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(im, 0, 0);
+        return canvas;
+      }
+    }
+    return im;
+  },
+
+  _isImgCacheEntryReady(entry: any): boolean {
+    const img = entry && typeof entry === 'object' && 'img' in entry ? entry.img : entry;
+    if (!img) return false;
+    return Number(img.naturalWidth || img.width || 0) > 0;
+  },
+
+  preloadCampfireHallAssets(style?: 'hd2d' | 'fc8') {
+    if (typeof Image === 'undefined') return Promise.resolve();
+    const prefix: 'hd2d' | 'fc8' = style ?? (this.tier === 'fc_8bit' ? 'fc8' : 'hd2d');
+    const stageGrp = `${prefix}_stages`;
+    const unitGrp = `${prefix}_units`;
+    const stageMap = this.nanoBananaRaw?.[stageGrp] || {};
+    const unitMap = this.nanoBananaRaw?.[unitGrp] || {};
+    const stageUri = stageMap['1'];
+    const castKeys = ['campfire_prop', ...Object.keys(MASTERY_DEFS)];
+    const pending: Array<() => Promise<void>> = [];
+
+    const loadCampImage = (uri: string, failId: string, assignFn: (im: HTMLImageElement) => void) => () => new Promise<void>(resolve => {
+      const canRetry = !String(uri || '').startsWith('data:');
+      const attemptLoad = (attempt: number) => {
+        try {
+          this.v48Stage.textureDecodeRequests += 1;
+          const im = new Image();
+          im.onload = () => {
+            im.onload = im.onerror = null;
+            try {
+              assignFn(im);
+              this.v48Stage.failedSpriteKeys.delete(failId);
+            } catch {
+              this.v48Stage.markSpriteFailedOnce(failId);
+            }
+            resolve();
+          };
+          im.onerror = () => {
+            im.onload = im.onerror = null;
+            if (canRetry && attempt < 2) {
+              setTimeout(() => attemptLoad(attempt + 1), attempt === 0 ? 150 : 400);
+              return;
+            }
+            this.v48Stage.markSpriteFailedOnce(failId);
+            resolve();
+          };
+          im.src = uri;
+        } catch {
+          this.v48Stage.markSpriteFailedOnce(failId);
+          resolve();
+        }
+      };
+      attemptLoad(0);
+    });
+
+    if (stageUri && !this._isImgCacheEntryReady(this.imgCache[stageGrp]?.['1'])) {
+      pending.push(loadCampImage(String(stageUri), `${stageGrp}:1`, im => { this.imgCache[stageGrp]['1'] = im; }));
+    }
+    for (const k of castKeys) {
+      const meta = unitMap[k];
+      if (meta && meta.uri && !this._isImgCacheEntryReady(this.imgCache[unitGrp]?.[k])) {
+        pending.push(loadCampImage(String(meta.uri), `${unitGrp}:${k}`, im => {
+          this.imgCache[unitGrp][k] = { img: this._prepareUnitSpriteImage(unitGrp, k, im), w: meta.w, h: meta.h };
+        }));
+      }
+    }
+    if (pending.length === 0) return Promise.resolve();
+    if (this._campfireAssetLoad && this._campfireAssetLoadStyle === prefix) return this._campfireAssetLoad;
+    this._campfireAssetLoadStyle = prefix;
+    const loadPromise = Promise.all(pending.map(run => run())).then(() => undefined).finally(() => {
+      if (this._campfireAssetLoad === loadPromise) {
+        this._campfireAssetLoad = null;
+        this._campfireAssetLoadStyle = '';
+      }
+    });
+    this._campfireAssetLoad = loadPromise;
+    return loadPromise;
   },
 
   preloadNanoBananaAssets() {
@@ -618,7 +712,7 @@ export const RealStageBridge: any = {
         entries.sort(([a], [b]) => (priSet.has(b) ? 1 : 0) - (priSet.has(a) ? 1 : 0));
       }
       for (const [actK, uri] of entries) {
-        if (uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
+        if (uri && !this._isImgCacheEntryReady(this.imgCache[grp]?.[actK]) && !this.v48Stage.failedSpriteKeys.has(`${grp}:${actK}`)) {
           (actK === '1' ? alternateCamp : tasks).push(loadOne(String(uri), `${grp}:${actK}`, im => { this.imgCache[grp][actK] = im; }));
         }
       }
@@ -626,24 +720,10 @@ export const RealStageBridge: any = {
     const pushSpriteGrp = (grp: string, castQueue = tasks) => {
       const srcMap = this.nanoBananaRaw[grp] || {};
       for (const [k, meta] of Object.entries<any>(srcMap)) {
-        if (meta && meta.uri && !this.v48Stage.failedSpriteKeys.has(`${grp}:${k}`)) {
+        if (meta && meta.uri && !this._isImgCacheEntryReady(this.imgCache[grp]?.[k]) && !this.v48Stage.failedSpriteKeys.has(`${grp}:${k}`)) {
           const queue = k === 'campfire_prop' || MASTERY_DEFS[k] ? castQueue : tasks;
           queue.push(loadOne(meta.uri, `${grp}:${k}`, im => {
-            let img: HTMLImageElement | HTMLCanvasElement = im;
-            // HD 德鲁伊人形原图朝左；加载时统一为朝右，不改战斗与特效方向。
-            if (grp === 'hd2d_units' && k === 'primal_druid') {
-              const canvas = document.createElement('canvas');
-              canvas.width = im.naturalWidth;
-              canvas.height = im.naturalHeight;
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.translate(canvas.width, 0);
-                ctx.scale(-1, 1);
-                ctx.drawImage(im, 0, 0);
-                img = canvas;
-              }
-            }
-            this.imgCache[grp][k] = { img, w: meta.w, h: meta.h };
+            this.imgCache[grp][k] = { img: this._prepareUnitSpriteImage(grp, k, im), w: meta.w, h: meta.h };
           }));
         }
       }
@@ -653,7 +733,7 @@ export const RealStageBridge: any = {
     const priorityStageKeys = Array.from(new Set([activeStageKey, activeActKey]));
     for (const pk of priorityStageKeys) {
       const uri = activeStageMap[pk];
-      if (uri && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${pk}`)) {
+      if (uri && !this._isImgCacheEntryReady(this.imgCache[`${active}_stages`]?.[pk]) && !this.v48Stage.failedSpriteKeys.has(`${active}_stages:${pk}`)) {
         foreground.push(loadOne(String(uri), `${active}_stages:${pk}`, im => { this.imgCache[`${active}_stages`][pk] = im; }));
       }
     }
@@ -4702,11 +4782,10 @@ export const RealStageBridge: any = {
       });
     }
     if (st.hasFullSetAura) {
-      const hasRorg = hasUniq('uniq_royal_grandeur');
       activeRelicFx.push({
         id: 'fx_dual_full_set',
         slotGroup: '脚底圣坛',
-        name: hasRorg ? '👑2+3华戒双满套圣环' : '👑职业全套金翠共鸣',
+        name: '👑职业三件套金翠共鸣',
         badgeCls: 'bg-emerald-950/90 border-amber-400 text-amber-200',
         hex: '#fbbf24',
         desc: `${st.activeSetSummary || '套装满阶共鸣'}：石座旋转八芒金翠符文阵，头顶悬浮镶翠五尖皇家金冠`

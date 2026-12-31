@@ -86,6 +86,16 @@ const ELEM_SHORT_ZH: Readonly<Record<ElementV4, string>> = {
   magic: '秘',
 };
 
+const MASTERY_SHORT_ZH_V42: Readonly<Record<string, string>> = {
+  '1A': '雷霆', '1B': '冰火',
+  '2A': '亡灵', '2B': '瘟毒', '2C': '厄咒',
+  '3A': '星轨', '3B': '引力',
+  '4A': '狂怒', '4B': '血誓', '4C': '重武',
+  '5A': '祝锤', '5B': '圣盾', '5C': '圣歌',
+  '6A': '机关', '6B': '武学', '6C': '暗影',
+  '7A': '穿云', '7B': '投掷',
+  '8A': '自然', '8B': '变形', '8C': '群兽',
+};
 
 const uiState: WaypointUiStateV42 = {
   browsingAct: 1,
@@ -201,7 +211,7 @@ export function validateWaypointSwitchCommitV42(params: {
   const curWt = curDiff === 'hell' ? normalizeTormentTierV42(currentTormentTier) : 0;
   const draftWt = draft.difficulty === 'hell' ? draft.tormentTier : 0;
   if (curDiff !== draft.difficulty || curWt !== draftWt) {
-    return { ok: false, reason: '当前难度或苦痛誓约已变更，请重新核对后再前往。' };
+    return { ok: false, reason: '当前难度或折磨誓约已变更，请重新核对后再前往。' };
   }
   const unlock = isWaypointUnlockedForSlotV42(sl, draft.waypointId, curDiff);
   if (!unlock.unlocked) {
@@ -359,7 +369,7 @@ export function renderWaypointDirectPanelHtmlV42(params: {
     const miTags = w.namedTargets.map((t) => {
       const lit = discoveredCatalogIds.has(t.miCatalogId);
       const hi = uiState.highlightedMiCatalogId === t.miCatalogId;
-      return `<span class="px-1 py-0.5 rounded text-[10px] border ${hi ? 'bg-amber-800/90 border-amber-300 text-amber-50 font-bold' : lit ? 'bg-emerald-950/80 border-emerald-600/70 text-emerald-200' : 'bg-stone-950 border-stone-700 text-stone-300'}">${escHtmlV41(t.masteryId)}${lit ? '★' : ''}</span>`;
+      return `<span class="px-1 py-0.5 rounded text-[10px] border ${hi ? 'bg-amber-800/90 border-amber-300 text-amber-50 font-bold' : lit ? 'bg-emerald-950/80 border-emerald-600/70 text-emerald-200' : 'bg-stone-950 border-stone-700 text-stone-300'}">${escHtmlV41(MASTERY_SHORT_ZH_V42[t.masteryId] ?? t.masteryId)}${lit ? '★' : ''}</span>`;
     }).join('');
     const borderCls = isBrowsingHere
       ? 'border-2 border-amber-400 bg-[#201912]'

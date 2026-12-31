@@ -37,7 +37,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
   ),
   mkUniqueV41(
     'v41_uniq_c2_pus_spitter_arbalest', '腐毒冥渊巨弩', 'c2_necromancer', ['2B', '7A'], ['W', 'S'],
-    'v41_base_10_arbalest_eli', 'hell', '地狱第3章腐化神庙首领与苦痛掉落', 1,
+    'v41_base_10_arbalest_eli', 'hell', '地狱第3章腐化神庙首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_flat_poison', 'v41_aff_conv_s2_phys_magic'],
     '重弩毒蚀箭矢大幅加速毒跳伤并贯通毒秘抗性，游侠与第一幕罗格随从可共享穿戴',
     { poisonFasterTickPct: 26, sourcePenetration: [0, 0, 0, 0, 11, 9] as const, globalIncByElement: [0, 0, 0, 0, 0.28, 0.18] as const },
@@ -83,7 +83,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
   // === C5 Paladin (+2: Hell Death-Cleaver 1H Axe & Normal Goblin-Toe Iron Boots) ===
   mkUniqueV41(
     'v41_uniq_c5_seraph_cleaver_axe', '神罚破界战斧', 'c5_paladin', ['5A', '4A'], ['W'],
-    'v41_base_02_waraxe_eli', 'hell', '地狱第4章混沌避难所首领与苦痛掉落', 1,
+    'v41_base_02_waraxe_eli', 'hell', '地狱第4章混沌避难所首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_conv_s2_phys_magic'],
     '裁决战斧附带高额全局暴击与物理/秘法双系穿透，命中恢复生命',
     { globalCritChance: 0.07, globalCritMultiBonus: 0.22, sourcePenetration: [8, 0, 0, 0, 0, 10] as const, lifeOnHit: 24 },
@@ -109,7 +109,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
   ),
   mkUniqueV41(
     'v41_uniq_c6_warshrike_knife', '裂空瞬狱飞刀', 'c6_assassin', ['6A', '7B'], ['W'],
-    'v41_base_14_throw_knife_eli', 'hell', '地狱第5章世界之石要塞首领与苦痛掉落', 1,
+    'v41_base_14_throw_knife_eli', 'hell', '地狱第5章世界之石要塞首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_grant_onhit_arc'],
     '终局穿云飞刀赋予高额全局暴击率、暴击伤害与物理闪电双穿透',
     { globalCritChance: 0.08, globalCritMultiBonus: 0.24, projectileSpeedPct: 30, sourcePenetration: [9, 0, 0, 9, 0, 0] as const },
@@ -119,7 +119,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
   // === C7 Ranger (+2: Hell Eclipse Hand-Crossbow & Normal Scalper Throwing Axe) ===
   mkUniqueV41(
     'v41_uniq_c7_eclipse_handxbow', '灾厄猎星手弩', 'c7_ranger', ['7A'], ['W'],
-    'v41_base_11_hand_xbow_eli', 'hell', '地狱第4章绝望平原首领与苦痛掉落', 1,
+    'v41_base_11_hand_xbow_eli', 'hell', '地狱第4章绝望平原首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_sustain_life_leech'],
     '双持终局手弩兼具生命法力双吸续航与物理冰冷双系本源穿透',
     { manaLeechPct: 5, globalCritChance: 0.06, sourcePenetration: [10, 0, 10, 0, 0, 0] as const, localFlat: [0, 0, 38, 0, 0, 0] as const },
@@ -137,7 +137,7 @@ export const V41_UNIQUES_WEAPON_LADDER_16: readonly EndgameUniqueDefinitionV41[]
   // === C8 Druid (+2: Hell Tomb-Reaver Polearm & Normal Bonesnap Maul) ===
   mkUniqueV41(
     'v41_uniq_c8_tomb_reaver_halberd', '荒古盗墓苍穹戟', 'c8_druid', ['8B', '4C'], ['C', 'W'],
-    'v41_base_08_halberd_eli', 'hell', '地狱第2章远古王陵首领与苦痛掉落', 1,
+    'v41_base_08_halberd_eli', 'hell', '地狱第2章远古王陵首领与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_ias', 'v41_aff_soft_wild_duad'],
     '终局毕业长戟同时放大变形兽爪倍率、雷冰兽爪点伤、全抗与寻宝率，亦为沙漠佣兵毕业神兵',
     {

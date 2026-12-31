@@ -194,9 +194,9 @@ export function quoteW11DirectForgeV46(
   if (eligibleTiers.length === 0) {
     return fail(
       'ITEM_LEVEL_TOO_LOW_FOR_W11_USE_W01',
-      '物品等级不足 T3 准入，请改用「附加/升阶词缀」从 T1 起铸',
+      '物品等级不足 T3 准入，请改用「附加/升阶词缀」从 T5 起铸',
       [],
-      `物品等级 (ilvl ${item.itemLevel}) 未达「${fam.label}」T3 门槛 (需 ilvl ${fam.tierReqLevels[2]})，请改用「附加/升阶词缀」从 T1 起铸`,
+      `物品等级（物等 ${item.itemLevel}）未达「${fam.label}」T3 门槛（需物等 ${fam.tierReqLevels[2]}），请改用「附加/升阶词缀」从 T5 起铸`,
     );
   }
 
@@ -225,7 +225,7 @@ export function quoteW11DirectForgeV46(
   const willPromoteMagicToRare = item.rarity === 'magic' && item.affixes.length + 1 >= 3;
   const probZh = guaranteedT3
     ? '必出 T3 (100%)'
-    : eligibleTiers.map((e) => `T${e.tier} ${(e.probability * 100).toFixed(2)}% [${e.scalarLo}..${e.scalarHi}]`).join(' / ');
+    : eligibleTiers.map((e) => `T${6 - e.tier} ${(e.probability * 100).toFixed(2)}% [${e.scalarLo}..${e.scalarHi}]`).join(' / ');
   return {
     ok: true, previewToken, itemUid: input.itemUid, pool: input.pool, affixId: input.affixId,
     fpCost: W11_FIXED_FP_COST_V46, goldCost, dustCost, shardCost: W11_FIXED_SHARD_COST_V46,

@@ -272,7 +272,7 @@ function verifyCodexWikiOverhaulAndSearch(doc, mod) {
   assert.equal(guideTxt.split('主属性：').length - 1, 21, 'All 21 primary mastery cards must render 主属性 badge');
   assert.equal(guideTxt.split('载体：').length - 1, 21, 'All 21 primary mastery cards must render 载体 badge');
   assert.equal(guideTxt.split('速度：').length - 1, 21, 'All 21 primary mastery cards must render 速度 badge');
-  for (const token of ['每0.48秒造成一次魔法伤害', '左哨卫12帧/次', '右地雷第8帧首次触发，之后每13帧一次', '凝神持续 3 秒', '物理风伤', '火焰火山伤', '1.58+min(150,护甲×0.16)÷180']) {
+  for (const token of ['每0.48秒造成一次秘法伤害', '左哨卫12帧/次', '右地雷第8帧首次触发，之后每13帧一次', '凝神持续 3 秒', '物理风伤', '火焰火山伤', '1.58+min(150,护甲×0.16)÷180']) {
     assert.ok(guideTxt.includes(token), `Missing calibrated formula in Build Master Guide: ${token}`);
   }
 

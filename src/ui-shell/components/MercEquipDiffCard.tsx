@@ -62,7 +62,7 @@ export function MercEquipDiffCard({ diff }: { diff: MercEquipComparisonResult })
         <span className="text-stone-400">
           ⇄ {diff.headerTitle}（{diff.mercShortTab}在穿）：
           <strong className={qualityCssForTag(oldCard.qualityClassTag)}>{oldCard.displayName}</strong>{' '}
-          <span className="text-[10px] text-stone-500">(iLvl {oldCard.ilvl})</span>
+          <span className="text-[10px] text-stone-500">(物等 {oldCard.ilvl})</span>
         </span>
         <span className="text-stone-400 flex flex-wrap items-center gap-1">
           <span>{oldCard.primaryMetric}</span>

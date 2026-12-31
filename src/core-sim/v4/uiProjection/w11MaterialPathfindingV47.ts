@@ -207,10 +207,10 @@ export function evaluateW11MaterialPathfindingV47(params: {
     return {
       kind: 'redirect_w01',
       headlineZh: isLowIlvl
-        ? `物品等级不足 T3 准入（当前 ilvl ${item?.itemLevel ?? 0} / 需 ilvl ${minT3Ilvl}），无需去刷直铸材料`
+        ? `物品等级不足 T3 准入（当前物等 ${item?.itemLevel ?? 0} / 需物等 ${minT3Ilvl}），无需去刷直铸材料`
         : `该装备已拥有「${targetFam?.label ?? affixId}」，咒印直铸只填空位不升旧词`,
       guidanceZh: isLowIlvl
-        ? '请改用「附加/升阶词缀」从 T1 起逐步锻造，或更换更高物品等级的装备底材。'
+        ? '请改用「附加/升阶词缀」从 T5 起逐步锻造，或更换更高物品等级的装备底材。'
         : '请改用「附加/升阶词缀」对该已有词缀继续升阶。',
       conflictingAffixLabelZh: null, suggestSwitchToW01: true, deficits: [],
     };

@@ -159,7 +159,7 @@ const slotNames: Record<string, string> = {
 const categoriesZh = (ids: readonly string[]) => ids.map(id => categoryNames[id] ?? id).join('、');
 const ALL_KINDS: readonly (BaseKindV4 | 'armor')[] = ['W', 'S', 'B', 'K', 'C', 'armor'];
 const NO_CLAW_KINDS: readonly (BaseKindV4 | 'armor')[] = ['W', 'S', 'B', 'K', 'armor'];
-const DIFF_ZH: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱', torment: '苦痛' };
+const DIFF_ZH: Record<string, string> = { normal: '普通', nightmare: '噩梦', hell: '地狱', torment: '折磨' };
 const TIER_ZH: Record<string, string> = { normal: '普通', exceptional: '扩展', elite: '精英' };
 const RUNE_BAND_ZH: Record<string, string> = { low: '低阶', mid: '中阶', high: '高阶' };
 

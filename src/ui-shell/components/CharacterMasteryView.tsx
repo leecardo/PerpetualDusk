@@ -213,28 +213,28 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#D6AC61] font-semibold"
                     >
-                      双职推荐配点（预览明细）
+                      智能推荐配点（预览明细）
                     </button>
                     <button
                       id="btnSmartAlloc156Vit"
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#E9D8B7]"
                     >
-                      力量预设（目标156，非奖励门槛）
+                      重甲力量配点（力量补至 156，其余体力）
                     </button>
                     <button
                       id="btnSmartAlloc136DexVit"
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#E9D8B7]"
                     >
-                      敏捷预设（目标136，非奖励门槛）
+                      敏捷达标配点（敏捷补至 136，其余体力）
                     </button>
                     <button
                       id="btnSmartAlloc120EneVit"
                       type="button"
                       className="w-full min-h-[40px] text-left px-2.5 py-1.5 hover:bg-[#1B1814] text-[#E9D8B7]"
                     >
-                      精力预设（目标120，非奖励门槛）
+                      施法续航配点（精力补至 120，其余体力）
                     </button>
                     <div className="border-t border-[#332C23] my-1"></div>
                     <button

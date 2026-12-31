@@ -92,7 +92,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c1_griffon_diadem', '风暴鹰眼灵契冠', 'c1_elementalist', ['1A', '1B'], ['S', 'W'],
-    'v41_base_25_spirit_crown_eli', 'hell', '地狱第5章世界之石要塞与苦痛秘境掉落', 1,
+    'v41_base_25_spirit_crown_eli', 'hell', '地狱第5章世界之石要塞与折磨秘境掉落', 1,
     ['v41_aff_soft_caster_triad', 'v41_aff_loop_global_fcr', 'v41_aff_pen_light'],
     '本源闪电穿透与全局施法档位冲刺',
     { sourcePenetration: [0, 0, 0, 10, 0, 0] as const, globalFcrPct: 15, globalIncByElement: [0, 0, 0, 0.20, 0, 0] as const },
@@ -137,7 +137,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c1_tempest_talisman', '极光奇点圣徽', 'c1_elementalist', ['1A', '1B'], ['S'],
-    'v41_base_29_amulet_eli', 'hell', '地狱首领议会与苦痛腐化裂隙掉落', 1,
+    'v41_base_29_amulet_eli', 'hell', '地狱首领议会与折磨腐化裂隙掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_loop_mana_shield', 'v41_aff_core_res_all_elem'],
     '元素三系本源穿透均衡补正',
     { sourcePenetration: [0, 6, 6, 6, 0, 0] as const, triggerManaCostReductionPct: 15 },
@@ -194,7 +194,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c2_lich_crown', '巫妖永寂灵冠', 'c2_necromancer', ['2A', '2B', '2C'], ['S'],
-    'v41_base_25_spirit_crown_eli', 'hell', '地狱第4章魂火圣所首领与苦痛掉落', 1,
+    'v41_base_25_spirit_crown_eli', 'hell', '地狱第4章魂火圣所首领与折磨掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_sum_command_perm', 'v41_aff_core_mana_regen'],
     '秘法与毒素全局增伤并附加魔力上限',
     { globalIncByElement: [0, 0, 0, 0, 0.22, 0.22] as const, incMaxManaPct: 0.14 },
@@ -233,7 +233,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c2_pallid_signet', '苍白契约圣戒', 'c2_necromancer', ['2A', '2B', '2C'], ['S'],
-    'v41_base_30_ring_eli', 'hell', '地狱与苦痛全域首领掉落', 1,
+    'v41_base_30_ring_eli', 'hell', '地狱与折磨全域首领掉落', 1,
     ['v41_aff_sum_command_perm', 'v41_aff_soft_inheritance', 'v41_aff_core_res_all_elem'],
     '永久统御与秘法法术平伤并存',
     { commandPerm: 22, spellAddedFlat: [0, 0, 0, 0, 14, 14] as const },
@@ -251,7 +251,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c3_zenith_pillar', '天顶星轨长杖', 'c3_astromancer', ['3A', '3B'], ['S'],
-    'v41_base_17_staff_eli', 'hell', '地狱第4章星界断层首领与苦痛掉落', 1,
+    'v41_base_17_staff_eli', 'hell', '地狱第4章星界断层首领与折磨掉落', 1,
     ['v41_aff_soft_all_primary', 'v41_aff_loop_global_fcr', 'v41_aff_pen_magic_poison'],
     '大幅强化星轨天体领域与秘法点伤并加快散热',
     { fieldAndConstructInc: 0.34, heatDissipationPct: 26, spellAddedFlat: [0, 0, 0, 0, 0, 28] as const },
@@ -275,7 +275,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c3_event_horizon_plate', '视界坍缩圣铠', 'c3_astromancer', ['3A', '3B'], ['armor'],
-    'v41_base_26_body_armor_eli', 'hell', '地狱第5章天穹裂口与苦痛秘境掉落', 1,
+    'v41_base_26_body_armor_eli', 'hell', '地狱第5章天穹裂口与折磨秘境掉落', 1,
     ['v41_aff_loop_mana_shield', 'v41_aff_loop_phys_dr', 'v41_aff_core_res_all_elem'],
     '合并法盾与秘法最大抗性上限协同',
     { manaShieldRatio: 0.14, maxResBonus: [0, 0, 0, 0, 0, 4] as const },
@@ -307,7 +307,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c3_nebula_band', '星云坍缩指环', 'c3_astromancer', ['3A', '3B'], ['S'],
-    'v41_base_30_ring_eli', 'hell', '地狱与苦痛全域掉落', 1,
+    'v41_base_30_ring_eli', 'hell', '地狱与折磨全域掉落', 1,
     ['v41_aff_loop_global_fcr', 'v41_aff_core_all_attributes', 'v41_aff_grant_onhit_arc'],
     '星域弹道提速并增幅星轨领域输出与奇点秘法穿透',
     { projectileSpeedPct: 18, fieldAndConstructInc: 0.16, sourcePenetration: [0, 0, 0, 0, 0, 6] as const },
@@ -333,7 +333,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c4_earthshaker_maul', '裂岳泰坦重槌', 'c4_bloodsworn', ['4C'], ['W'],
-    'v41_base_07_maul_eli', 'hell', '地狱第5章远古祭坛与苦痛掉落', 1,
+    'v41_base_07_maul_eli', 'hell', '地狱第5章远古祭坛与折磨掉落', 1,
     ['v41_aff_local_wep_ed', 'v41_aff_local_wep_flat_phys', 'v41_aff_conv_s2_phys_fire'],
     '重锤蓄势猛击附带高额本源物理与火焰穿透',
     { sourcePenetration: [12, 10, 0, 0, 0, 0] as const, physDrPct: 0.08 },
@@ -387,7 +387,7 @@ export const V41_UNIQUES_C1_TO_C4_36: readonly EndgameUniqueDefinitionV41[] = Ob
   ),
   mkUniqueV41(
     'v41_uniq_c4_undying_girdle', '不灭血誓重带', 'c4_bloodsworn', ['4B', '4C'], ['armor'],
-    'v41_base_28_belt_eli', 'hell', '地狱全章首领与苦痛秘境掉落', 1,
+    'v41_base_28_belt_eli', 'hell', '地狱全章首领与折磨秘境掉落', 1,
     ['v41_aff_loop_phys_dr', 'v41_aff_max_fire_res', 'v41_aff_core_life_regen'],
     '高额秒回与自燃扣血缓释支撑高压攻坚',
     { lifeRegenPerSec: 26, selfBurnDrainReductionPct: 18, physDrPct: 0.05 },

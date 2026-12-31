@@ -273,6 +273,7 @@ export interface JewelInstanceV41 {
   readonly reqLevel: number;
   readonly uniqueJewelFamilyId?: string;
   readonly payload: EquipmentStatPayloadV41;
+  readonly locked?: boolean;
   readonly isTestFixture?: boolean;
 }
 

@@ -10,7 +10,7 @@ import { hasMatchingExpeditionSampleV42 } from './offlinePlanV42.js';
 import { buildOnlineWaveInputFromCombatV42 } from './onlineWaveSettlementV42.js';
 import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
 import { enqueueTrackedSettlementV4, getShellLeaseHooksV4 } from './shellLeaseRuntimeHooksV4.js';
-import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from './v41OfflineClaimCoordinatorV4.js';
+import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4, offlineSourceLabelV42 } from './v41OfflineClaimCoordinatorV4.js';
 
 let cr: any;
 let preparing: Promise<void> | null = null;
@@ -55,7 +55,7 @@ export function readLiveOfflineV42() {
     ticks %= cycle;
     while (ticks >= snapshot.templates[index].ticks) { ticks -= snapshot.templates[index].ticks; pendingWaves++; index = (index + 1) % snapshot.templates.length; }
     const t = snapshot.templates[0];
-    return { qualificationText: '历史来源已冻结', sourceLabel: `${t.waypointId ?? '远征'} · ${t.difficulty} WT${t.tormentTier}`,
+    return { qualificationText: '历史来源已冻结', sourceLabel: offlineSourceLabelV42(t),
       settledWaves: p.waves ?? 0, pendingWaves, reason: snapshot.durationPending ? '正在核验离线时长' : '按离开时的来源逐波续领',
       canClaim: !snapshot.durationPending && !preparing && !away && !hasPendingOnlineWaveSettlementsV42() };
   }
@@ -66,7 +66,7 @@ export function readLiveOfflineV42() {
   if (input.sourceKind === 'expedition') return { qualificationText: unlocked ? '远征实测样本已匹配' : '远征尚无匹配的实测样本',
     sourceLabel: '远征', settledWaves: 0, pendingWaves: 0, reason: '', canClaim: false };
   return { qualificationText: unlocked ? '已解锁离线收益' : `首次需连续三轮；已完成 ${q?.completedRounds ?? 0}/3 轮；复验 ${q?.reverifyCompletedWaves ?? 0}/5 波`,
-    sourceLabel: input.waypointId ?? '远征', settledWaves: 0, pendingWaves: 0,
+    sourceLabel: offlineSourceLabelV42(input), settledWaves: 0, pendingWaves: 0,
     reason: q?.status ?? '尚无完整在线样本', canClaim: false };
 }
 function waveInputV42(slot: any, curr: any) {

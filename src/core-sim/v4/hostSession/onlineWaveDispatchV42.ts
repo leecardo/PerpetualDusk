@@ -188,6 +188,7 @@ export function dispatchOnlineWaveSettlementV42(
   const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
   if (!canCrossStore || !v41 || !v41Adapter || !captured) {
     beforeClear?.(sl);
+    if (Game.combat) Game.combat._awaitingWaveClearSettle = false;
     Game.paused = true;
     pushLog('无法安全结算本波，已暂停。请恢复存储和角色绑定后重新读档。', 'text-red-300');
     return;
@@ -196,7 +197,11 @@ export function dispatchOnlineWaveSettlementV42(
   const leaseValid = () => wave.current() && captured() && v41 === getRegisteredV41SessionForHostV4()
     && v41Adapter === getRegisteredV41StorageAdapterForHostV4() && (!chronicle.getActiveSlot || chronicle.getActiveSlot() === sl)
     && sl._v41SlotId === v41.getSession().slotId;
-  const abortWave = () => { wave.abort(); if (chronicle.getActiveSlot?.() === sl) restoreCombatStatusFromSlotSnapshotV46(Game.combat, sl); };
+  const abortWave = () => {
+    wave.abort();
+    if (Game.combat) Game.combat._awaitingWaveClearSettle = false;
+    if (chronicle.getActiveSlot?.() === sl) restoreCombatStatusFromSlotSnapshotV46(Game.combat, sl);
+  };
   let published = false;
   _pendingOnlineWaves += 1;
   let released = false;
@@ -215,6 +220,7 @@ export function dispatchOnlineWaveSettlementV42(
       if (!res.ok) { abortWave(); handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sl, v41, releasePending); return; }
       published = true;
       if (v41 !== getRegisteredV41SessionForHostV4() || res.idempotentReplay) {
+        if (Game.combat) Game.combat._awaitingWaveClearSettle = false;
         releasePending();
         return;
       }

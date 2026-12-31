@@ -12,7 +12,7 @@ export function renderMobilityTimingsV48(st: MobilityStatsV48): string {
   const recovery = st.v41Effects?.dodgeRecoveryPct ?? 0;
   const timing = (label: string, frames: number, baseline: number) =>
     `<span class="whitespace-nowrap">${label} ${formatMobilityDurationV48(frames)}${frames < baseline ? ` · 省${(baseline - frames) / LOGIC_FPS_V4}s` : ''}</span>`;
-  return `<span>高跑 ${total}%（含装备 ${gearPct}%）</span>
+  return `<span>移动速度 ${total}%（含装备 ${gearPct}%）</span>
     ${timing('自动拔营', computeCampDepartureFramesV48(baseCamp, gearPct), baseCamp)}
     ${timing('机动冷却', computeTacticalManeuverCooldownFramesV48(gearPct), computeTacticalManeuverCooldownFramesV48(0))}
     ${timing('闪避后恢复', computeDodgeRecoveryFramesV48(recovery, gearPct), computeDodgeRecoveryFramesV48(recovery))}`;
@@ -25,8 +25,8 @@ export function syncManeuverButtonV48(button: HTMLButtonElement, combat: {
   const cd = combat.tacticalManeuverCd ?? 0;
   const buff = combat.tacticalManeuverBuffTicks ?? 0;
   const next = formatMobilityDurationV48(computeTacticalManeuverCooldownFramesV48(equipmentMoveSpeedPctV48(st)));
-  const title = `快捷键 F / Q：恢复最大生命的 6%，闪避率 +35% ${formatMobilityDurationV48(MANEUVER_BUFF_FRAMES_V48)}。下次施放冷却 ${next}`;
-  const label = `[F/Q] 机动${cd > 0 ? `冷却剩 ${formatMobilityDurationV48(cd)}` : `就绪 · 冷却 ${next}`}`
+  const title = `快捷键 F（兼容 Q）：恢复最大生命的 6%，闪避率 +35% ${formatMobilityDurationV48(MANEUVER_BUFF_FRAMES_V48)}。下次施放冷却 ${next}`;
+  const label = `[F] 机动${cd > 0 ? `冷却剩 ${formatMobilityDurationV48(cd)}` : `就绪 · 冷却 ${next}`}`
     + (buff > 0 ? ` · 闪避+35% ${buff / LOGIC_FPS_V4}s` : '');
   const cls = `px-2.5 py-0.5 rounded border transition cursor-pointer select-none ${buff > 0
     ? 'bg-cyan-900/90 border-cyan-300 text-cyan-100 font-bold'

@@ -49,7 +49,7 @@ const ELEM_LABELS_ZH_V47: Readonly<Record<ElementV4, string>> = Object.freeze({
   cold: '冰冷',
   light: '闪电',
   poison: '毒素',
-  magic: '奥术',
+  magic: '秘法',
 });
 
 export type PrimaryDefeatRemediationKindV47 = 'swap_gear' | 'socket_gem' | 'direct_forge' | 'none';

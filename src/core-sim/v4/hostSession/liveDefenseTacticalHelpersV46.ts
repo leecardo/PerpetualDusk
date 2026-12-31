@@ -5,8 +5,10 @@
 
 import { getMercAggregatedStats } from '../../formulas/statsAndPierce.js';
 import { Stage6Runtime } from '../../items/craftingAndCube.js';
-import { BAG_CAPACITY_V41, getRegisteredV41SessionForHostV4 } from './v41SingleSourceBridgeV4.js';
-import { pushLog, renderAll } from '../../ports.js';
+import { BAG_CAPACITY_V41, getRegisteredV41SessionForHostV4, syncV41HeroProgressionFromHostSlotV4 } from './v41SingleSourceBridgeV4.js';
+import { pushLog, renderAll, StageBridge } from '../../ports.js';
+import { isEquipmentStorageFullV41 } from '../itemization/index.js';
+import { hasPendingWaveDeathEventsV46 } from './enemyThreatLiveRuntimeV46.js';
 import { Game } from '../../state.js';
 import { baseCampFramesV48, equipmentMoveSpeedPctV48 } from './mobilityV48.js';
 import { computeCampDepartureFramesV48 } from '../foundation/breakpoints.js';
@@ -102,19 +104,32 @@ export function stepSafeCampTickHelperV46(params: {
   return nextTicks;
 }
 
-export function advanceExpeditionNodeIfClearedV46(chronicle: any, sl: any, curr: any, minWaves: number): void {
-  if (AutoCruiseCore.wavesClearedInCurrentNode < minWaves) return;
+export interface AdvanceExpeditionNodeResultV46 {
+  readonly autoPromoteTo: 'nightmare' | 'hell' | null;
+}
+
+export function advanceExpeditionNodeIfClearedV46(
+  chronicle: any,
+  sl: any,
+  curr: any,
+  minWaves: number,
+): AdvanceExpeditionNodeResultV46 {
+  if (AutoCruiseCore.wavesClearedInCurrentNode < minWaves) return { autoPromoteTo: null };
   curr.cleared = true;
   sl.expeditionStreak = (sl.expeditionStreak || 0) + 1;
   if (curr.depth === 15) {
     const curDiff = sl.difficulty || 'normal';
     if (!Array.isArray(sl.clearedDifficulties)) sl.clearedDifficulties = [];
     if (!sl.clearedDifficulties.includes(curDiff)) sl.clearedDifficulties.push(curDiff);
+    if (!Array.isArray(sl.unlockedDifficulties)) sl.unlockedDifficulties = ['normal'];
     const nextDiff = curDiff === 'normal' ? 'nightmare' : curDiff === 'nightmare' ? 'hell' : null;
-    if (nextDiff && Array.isArray(sl.unlockedDifficulties) && !sl.unlockedDifficulties.includes(nextDiff)) {
+    if (nextDiff && !sl.unlockedDifficulties.includes(nextDiff)) {
       sl.unlockedDifficulties.push(nextDiff);
     }
     pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
+    // 结算保护：D15 通关时不提前切难度或重建 DAG，待跨仓波次结算提交成功后再触发自动晋升。
+    const autoPromoteTo = nextDiff && AutoCruiseCore.cruiseMode !== 'manual' && !sl._manualCampHold ? nextDiff : null;
+    return { autoPromoteTo };
   }
   const nextIds: string[] = Array.isArray(curr.nextNodeIds) ? curr.nextNodeIds : [];
   const activeV41 = getRegisteredV41SessionForHostV4();
@@ -129,5 +144,64 @@ export function advanceExpeditionNodeIfClearedV46(chronicle: any, sl: any, curr:
     chronicle.syncDagToLegacyMapNodes();
     const nextNode = chronicle.getCurrentDagNode();
     pushLog(`🧭 自动推进至 D${nextNode?.depth}【${nextNode?.name}】(Lv.${nextNode?.lvl})`, 'text-amber-200 font-semibold');
+  }
+  return { autoPromoteTo: null };
+}
+
+export function tryAutoPromoteDifficultyAfterClearV46(params: {
+  readonly chronicle: any;
+  readonly sl: any;
+  readonly originDiff: string;
+  readonly targetDiff: 'nightmare' | 'hell';
+  readonly isStorageFull: boolean;
+  readonly inRealm: boolean;
+}): boolean {
+  const { chronicle, sl, originDiff, targetDiff, isStorageFull, inRealm } = params;
+  if (
+    Game.paused || inRealm || isStorageFull ||
+    sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual' ||
+    sl.battleTrackMode === 'waypoint' ||
+    (sl.difficulty || 'normal') !== originDiff ||
+    !Array.isArray(sl.clearedDifficulties) || !sl.clearedDifficulties.includes(originDiff) ||
+    !Array.isArray(sl.unlockedDifficulties) || !sl.unlockedDifficulties.includes(targetDiff)
+  ) {
+    return false;
+  }
+  const switched = typeof chronicle?.switchSlotDifficulty === 'function'
+    ? Boolean(chronicle.switchSlotDifficulty(targetDiff))
+    : false;
+  if (!switched) return false;
+  sl._manualCampHold = false;
+  const diffZh = targetDiff === 'nightmare' ? '噩梦' : '地狱';
+  pushLog(`🚀 终章结算完成，自动晋升至【${diffZh}】难度（罗格先祖营地 D0 整备出征）！`, 'q-unique font-bold');
+  return true;
+}
+
+export function handleWaveDrainedAfterSettleV46(params: {
+  readonly chronicle: any;
+  readonly sess: V4LiveRuntimeSession;
+  readonly sl: any;
+  readonly curr: any;
+  readonly originDiff: string;
+  readonly autoPromoteTo: 'nightmare' | 'hell' | null;
+  readonly inRealm: boolean;
+  readonly spawnZoneWave: (chronicle: any, sess: V4LiveRuntimeSession) => void;
+}): void {
+  const { chronicle, sess, sl, curr, originDiff, autoPromoteTo, inRealm, spawnZoneWave } = params;
+  if (Game.combat) Game.combat._awaitingWaveClearSettle = false;
+  const activeNow = getRegisteredV41SessionForHostV4();
+  const storageFull = Boolean(activeNow && isEquipmentStorageFullV41(activeNow.getSession()));
+  if (autoPromoteTo && tryAutoPromoteDifficultyAfterClearV46({
+    chronicle, sl, originDiff, targetDiff: autoPromoteTo, isStorageFull: storageFull, inRealm,
+  })) {
+    return;
+  }
+  const role = activeNow?.getSession();
+  if (role && (role.build.level !== sl.level || curr?.depth === 15)) void syncV41HeroProgressionFromHostSlotV4(sl);
+  if (Game.paused) return;
+  const cNow = Game.combat;
+  if ((!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) && !hasPendingWaveDeathEventsV46(cNow)) {
+    spawnZoneWave(chronicle, sess);
+    StageBridge.paintBattleCanvasNow?.(0);
   }
 }

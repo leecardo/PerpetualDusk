@@ -38,7 +38,11 @@ import {
   syncEnemyDamageAffixesAndDeathsV46,
 } from './enemyThreatLiveRuntimeV46.js';
 import { createEnemyStatusRuntimeStateV42 } from './enemyAffixAndCurseRuntimeV42.js';
-import { advanceExpeditionNodeIfClearedV46, stepSafeCampTickHelperV46 } from './liveDefenseTacticalHelpersV46.js';
+import {
+  advanceExpeditionNodeIfClearedV46,
+  handleWaveDrainedAfterSettleV46,
+  stepSafeCampTickHelperV46,
+} from './liveDefenseTacticalHelpersV46.js';
 import {
   applySpawnedWaveToCombatHostV42,
   calcHeroEffectiveLeechHealV42,
@@ -209,6 +213,8 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   }
   recordActUnlockOnBossClearV42(sl, curr, waveInput.isBossWave);
 
+  const originDiff = sl.difficulty || 'normal';
+  let autoPromoteTo: 'nightmare' | 'hell' | null = null;
   if (waveInput.sourceKind === 'waypoint') {
     sl.waypointWaveNumber = plan.nextWaypointWaveNumber;
     sl.waypointCycleIndex = plan.nextWaypointCycleIndex;
@@ -221,21 +227,17 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
     const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
     pushLog(`⚔ 清剿【${curr?.name || '荒野'}】第 ${AutoCruiseCore.wavesClearedInCurrentNode}/${minWaves} 波敌群，经验 +${plan.xpGain}。`, 'text-emerald-300');
-    advanceExpeditionNodeIfClearedV46(chronicle, sl, curr, minWaves);
+    autoPromoteTo = advanceExpeditionNodeIfClearedV46(chronicle, sl, curr, minWaves).autoPromoteTo;
   }
 
+  if (autoPromoteTo && Game.combat) Game.combat._awaitingWaveClearSettle = true;
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
-    const role = getRegisteredV41SessionForHostV4()?.getSession();
-    if (role && (role.build.level !== sl.level || curr?.depth === 15)) void syncV41HeroProgressionFromHostSlotV4(sl);
-    if (Game.paused) return;
-    const cNow = Game.combat;
-    if ((!Array.isArray(cNow?.enemies) || !cNow.enemies.some((e: any) => e && e.hp > 0)) && !hasPendingWaveDeathEventsV46(cNow)) {
-      spawnZoneWaveV4(chronicle, sess);
-      StageBridge.paintBattleCanvasNow?.(0);
-    }
+    handleWaveDrainedAfterSettleV46({
+      chronicle, sess, sl, curr, originDiff, autoPromoteTo, inRealm: hasLiveRealmV42(), spawnZoneWave: spawnZoneWaveV4,
+    });
   }, true, before);
   const activeV41 = getRegisteredV41SessionForHostV4();
-  if (!Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
+  if (!autoPromoteTo && !Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
     spawnZoneWaveV4(chronicle, sess);
   }
   if (leveledUp || curr?.depth === 15 || Game.activeTab !== 'battle') renderAll();
@@ -443,6 +445,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     stepSafeCampTickV4(c, chronicle, sess, sl, curr);
     return;
   }
+  if (!inRealm && c._awaitingWaveClearSettle) return;
 
   if ((!Array.isArray(c.enemies) || !c.enemies.some((e: any) => e && e.hp > 0)) && !hasPendingWaveDeathEventsV46(c)) {
     spawnZoneWaveV4(chronicle, sess);

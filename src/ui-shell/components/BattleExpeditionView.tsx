@@ -63,7 +63,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                     <span id="deliriumMetricsHud">深渊远征 D0/15</span>
                     <span>·</span>
                     <span id="dagRealmBadge" className="text-[#79AD89] font-semibold">
-                      普通 SC
+                      普通模式
                     </span>
                   </div>
                 </div>
@@ -365,7 +365,7 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               <span className="text-[11px] text-[#A4937D] mono-num">选定后恢复推进</span>
             </div>
 
-            {/* [调整远征] 折叠抽屉：低频切图、古路点面板、苦痛誓约、恐怖地带与巡航寻路 */}
+            {/* [调整远征] 折叠抽屉：低频切图、古路点面板、折磨誓约、恐怖地带与巡航寻路 */}
             <div id="battleAdjustExpeditionDrawer" className="hidden pt-2.5 border-t border-[#403427] space-y-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button id="btnToggleAutoCruise" type="button" className="min-h-[36px] ruin-btn-ember px-2.5 py-1 text-xs font-semibold">
@@ -379,10 +379,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                   寻路: 开
                 </button>
                 <button id="btnCyclePlayersCount" type="button" className="min-h-[34px] px-2 py-1 ruin-btn text-xs mono-num">
-                  1PP
+                  1人难度
                 </button>
                 <button id="btnRotateTerrorZone" type="button" className="min-h-[34px] px-2 py-1 ruin-btn text-xs mono-num">
-                  TZ:第1幕
+                  恐怖地带:第1幕
                 </button>
                 <button id="btnCycleHellTorment" type="button" className="hidden min-h-[34px] px-2 py-1 ruin-btn text-xs mono-num">
                   誓约:标准

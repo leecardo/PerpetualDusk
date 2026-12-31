@@ -165,7 +165,7 @@ function resolveW01MatrixReasonV44(
 }
 
 function formatW06MatrixSummaryV44(w06Pol: W06CleanSocketsPolicyV44): { titleZh: string; costZh: string } {
-  if (w06Pol.isRunewordWipe) return { titleZh: '洗白符语底材（销毁符文）', costZh: '120 金币 + 1×R08' };
+  if (w06Pol.isRunewordWipe) return { titleZh: '洗白符语底材（销毁符文）', costZh: '120 金币 + 1×奥特(R08)' };
   if (w06Pol.destroysRunes) {
     const costZh = w06Pol.refundableNonRuneCount > 0 ? '40 金币（退还宝石/宝珠，永久销毁符文）' : '40 金币（永久销毁已嵌符文，0 退还）';
     return { titleZh: '清孔（永久销毁孔内符文）', costZh };
@@ -244,16 +244,16 @@ export function evaluateAltarItemCraftMatrixV44(
       item.rarity === 'unique' || item.rarity === 'set' ? '60 金币 + 1 碎块 + 1 余烬' : '100 金币 + 2 铁匠碎块'),
     mkRow('W05_RUNE', '镶嵌材料', '符文 / 宝石 / 宝珠镶嵌', w05Reason, '消耗 1 枚所选符文/宝石/宝珠'),
     mkRow('W01', '强化词缀', '定向附加或升阶词缀', w01Reason, '消耗潜能 + 金币 + 粉尘 + 1 碎块'),
-    mkRow('W11', '咒印直铸', '空位直铸 T3~T5 防御/专精词缀',
+    mkRow('W11', '咒印直铸', '空位直铸 T3~T1 防御/专精词缀',
       isCorruptedReason
         ?? (!['magic', 'rare', 'crafted', 'monster_infrequent'].includes(item.rarity) ? '仅蓝/黄/橙/特绿空词位可咒印直铸' : null)
         ?? (item.affixes.length >= 4 ? '词缀槽已满 4 条，不可直铸' : null)
         ?? (item.remainingFp < 10 ? `需 10 点锻造潜能 (当前 ${item.remainingFp})` : null),
       '固定 10 潜能 + 2×金币/粉尘/碎块 + 专项材料'),
     mkRow('W08', '升级底材', '底材阶梯晋升（普通→扩展→精华）', w08Reason,
-      nextBase?.tier === 'elite' ? '600 金币 + R17 + 完美宝石' : '250 金币 + R09 + 完美宝石'),
+      nextBase?.tier === 'elite' ? '600 金币 + 乌姆(R17) + 完美宝石' : '250 金币 + 索尔(R09) + 完美宝石'),
     mkRow('W02', '重洗数值', '重置词缀数值区间', w02Reason, '4 潜能 + 80 金币 + 6 奥术粉尘'),
-    mkRow('W03', '手工橙装', '赫拉迪姆手工橙装重铸', w03Reason, '120 金币 + 25 粉尘 + 完美宝石 + R09~R14'),
+    mkRow('W03', '手工橙装', '赫拉迪姆手工橙装重铸', w03Reason, '120 金币 + 25 粉尘 + 完美宝石 + 索尔(R09)~法尔(R14)'),
     mkRow('W09', '腐化装备', '世界之石瓦尔腐化洗礼', w09Reason, '150 金币 + 1 世界石余烬'),
     mkRow('W10', '拆解回收', soc.hasAnySocketed ? '带镶嵌物强制拆解' : '拆解回收金币与粉尘', w10Reason,
       `回收 +${y.goldReturned} 金币 / +${y.dustReturned} 奥术粉尘`),

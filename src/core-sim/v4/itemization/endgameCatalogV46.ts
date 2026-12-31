@@ -204,7 +204,7 @@ export const V46_UNIQUES_15: readonly EndgameUniqueDefinitionV41[] = Object.free
   ),
   mkUniqueV41(
     'v46_uni_5C_armor_guardian_templar', '圣堂守护铠', 'c5_paladin', ['5C', '5A', '5B'], ['armor'],
-    'v41_base_26_body_armor_eli', 'torment', '苦痛誓约与巴尔追逐暗金池高权掉落', 1,
+    'v41_base_26_body_armor_eli', 'torment', '折磨誓约与巴尔追逐暗金池高权掉落', 1,
     ['v41_aff_core_flat_armor', 'v41_aff_core_max_life', 'v46_aff_overcap_regen'],
     '火/冰/电三系最大抗性上限各 +5%（不含毒/魔最大抗与友军光环授权）',
     { maxResBonus: [0, 5, 5, 5, 0, 0] as const, flatArmor: 165 },

@@ -77,10 +77,10 @@ export function V4BuildTelemetryPanel() {
               三阶段元素伤害转化构成（技能自带转化 → 装备词条转化 → 副专精转化）
             </span>
             <div id="v4ConversionSlotTabs" className="inline-flex items-center gap-1 text-[11px]">
-              <button type="button" data-v4-preview-slot="P" className="px-2 py-0.5 ruin-btn-ember">主攻一</button>
-              <button type="button" data-v4-preview-slot="Q" className="px-2 py-0.5 ruin-btn">主攻二</button>
-              <button type="button" data-v4-preview-slot="T" className="px-2 py-0.5 ruin-btn">战术技</button>
-              <button type="button" data-v4-preview-slot="U" className="px-2 py-0.5 ruin-btn">终极技</button>
+              <button type="button" data-v4-preview-slot="P" className="px-2 py-0.5 ruin-btn-ember">起手</button>
+              <button type="button" data-v4-preview-slot="Q" className="px-2 py-0.5 ruin-btn">主攻</button>
+              <button type="button" data-v4-preview-slot="T" className="px-2 py-0.5 ruin-btn">战术</button>
+              <button type="button" data-v4-preview-slot="U" className="px-2 py-0.5 ruin-btn">终极强化</button>
             </div>
           </div>
           <div className="overflow-x-auto border border-[#332B21] bg-[#0F0D0B]">

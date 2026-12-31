@@ -289,7 +289,7 @@ const controller = Object.assign(BuildSynergyCore, {
     const sess = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.v3Session : null;
     if (!sess || !sl || sl.isStandbyPreview) {
       if (slotsRow) {
-        slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">创建或选择正式先驱后可使用 V3 方案槽与 PD3.1 目标分享码。</div>`;
+        slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">创建或选择正式先驱后可使用配装方案槽与流派目标分享码。</div>`;
       }
       diagRow?.replaceChildren();
       return;
@@ -300,7 +300,7 @@ const controller = Object.assign(BuildSynergyCore, {
     const v3Slot = snap.slots[sl.slotId];
     if (!v3Slot) {
       if (slotsRow) {
-        slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">当前角色为隔离测试档案，不写入正式 V3 先驱方案槽。</div>`;
+        slotsRow.innerHTML = `<div class="col-span-full text-[11px] text-[#8F8270]">当前角色为隔离测试档案，不写入正式先驱方案槽。</div>`;
       }
       diagRow?.replaceChildren();
       return;
@@ -350,7 +350,7 @@ const controller = Object.assign(BuildSynergyCore, {
       const firstGap = diag?.codexGap?.[0]?.gapSummaryZh || '核心机制与抗性基线正常';
       renderSafeHtml(diagRow, `
         <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <span class="text-[#D9C7A7] font-semibold">📈 V3 边际收益 Top3：<span class="text-amber-200 mono-num">${top3 || '待采样'}</span></span>
+          <span class="text-[#D9C7A7] font-semibold">📈 边际收益前三：<span class="text-amber-200 mono-num">${top3 || '待采样'}</span></span>
           <button type="button" data-v3-goto-codex-gap="1" class="ruin-btn px-2 py-0.5 text-[10px] text-[#E3C678]">📖 定位圣典缺口 ›</button>
         </div>
         <div class="text-[10px] text-[#A89B87]">🎯 ${goalTitle} · 诊断：${firstGap}</div>
@@ -508,7 +508,7 @@ const controller = Object.assign(BuildSynergyCore, {
             return `<button type="button" data-relic-fx-id="${fx.id}" class="px-2 py-0.5 rounded border text-[11px] font-semibold transition ${fx.badgeCls} ${isHl ? 'ring-2 ring-amber-300 scale-[1.02]' : 'hover:brightness-110'}" title="${fx.desc}">${fx.name}</button>`;
           }).join(''));
         } else {
-          chipsEl.innerHTML = `<span class="text-[11px] text-[#9f917d] bg-[#14110e] border border-[#2d251d] rounded px-2 py-1">尚未激活核心神装光效 · 穿戴◆T1转伤专武 / ★T0圣物 / 凑齐2+3华戒双满套即可点亮专属像素光翼与法阵！</span>`;
+          chipsEl.innerHTML = `<span class="text-[11px] text-[#9f917d] bg-[#14110e] border border-[#2d251d] rounded px-2 py-1">尚未激活核心神装光效 · 穿戴暗金专武 / ★T0太古装备 / 凑齐职业三件套即可点亮专属像素光翼与法阵！</span>`;
         }
       }
     }
@@ -606,7 +606,7 @@ const controller = Object.assign(BuildSynergyCore, {
         <div class="flex flex-wrap gap-x-3 gap-y-1 text-sky-200">
           ${renderMobilityTimingsV48(st)}
         </div>
-        <div class="text-[11px] text-[#a89984]">节省时间以装备高跑为 0 时为准。手动停驻和波次间隔不变。机动冷却在施放时确定，闪避成功后才需恢复。</div>
+        <div class="text-[11px] text-[#a89984]">节省时间以装备移动速度为 0 时为准。手动停驻和波次间隔不变。机动冷却在施放时确定，闪避成功后才需恢复。</div>
       </div>
       <!-- Zone 2: 四系抗性与地狱深渊溢出储备可视化矩阵 -->
       <div class="col-span-2 p-2.5 rounded-lg bg-[#111310] border ${isFreshAsc('res_cap') ? 'border-amber-400' : (bp.allResCapped ? 'border-emerald-700/60' : 'border-[#2c251d]')} space-y-1.5">
@@ -1105,6 +1105,9 @@ const controller = Object.assign(BuildSynergyCore, {
     }
     if (typeof SoundFx !== 'undefined' && typeof SoundFx.setCampfireAmbience === 'function') {
       SoundFx.setCampfireAmbience(true);
+    }
+    if (typeof StageBridge !== 'undefined' && typeof StageBridge.preloadCampfireHallAssets === 'function') {
+      void StageBridge.preloadCampfireHallAssets();
     }
     this.renderCampfireSelectorUI();
     this.startCampfireLoop();
@@ -2790,7 +2793,7 @@ ${v3PriProf.twoLineStory[1]}`
             ChronicleRuntime.applyV3SessionPatchToChronicle();
             ChronicleRuntime.loadSlotIntoLiveGame(sl.slotId, true);
             await ChronicleRuntime.flushToIdb(true);
-            showToast('已按 V3 方案槽规则完成切换！', 'gold');
+            showToast('已按方案槽规则完成切换！', 'gold');
             this.renderCharacterSheetView();
           } else {
             showToast(res.reason || '方案切换条件未满足', 'warn');
@@ -2817,8 +2820,8 @@ ${v3PriProf.twoLineStory[1]}`
           const inp = document.getElementById('inpCharPd31ShareCode') as HTMLInputElement | null;
           if (inp) inp.value = enc.shareCode;
           const copied = await copyTextSafe(enc.shareCode);
-          showMsg(`✓ 已导出标准 PD3.1 构筑分享码（纯目标描述，不含任何造物指令）。${copied ? '已复制。' : '请手动复制。'}`, true);
-          showToast(copied ? '已复制 PD3.1 构筑目标分享码！' : '请从文本框手动复制分享码。', copied ? 'gold' : 'info');
+          showMsg(`✓ 已导出流派目标分享码（纯配点参考，不会凭空生成装备）。${copied ? '已复制。' : '请手动复制。'}`, true);
+          showToast(copied ? '已复制流派目标分享码！' : '请从文本框手动复制分享码。', copied ? 'gold' : 'info');
           return;
         }
 
@@ -2843,7 +2846,7 @@ ${v3PriProf.twoLineStory[1]}`
               `✓ 已导入为构筑目标草稿（需求 Lv.${dec.payload.reqLevel} · 本地缺件 ${missCnt} 项 · 零造物写入）。`,
               true
             );
-            showToast('已将 PD3.1 分享码导入为当前角色构筑目标草稿！', 'gold');
+            showToast('已将分享码导入为当前角色流派目标参考！', 'gold');
             this.renderV3CharacterPresetsAndSharePanel(sl);
           } else {
             showMsg(`✕ ${commitGoal.reason}`, false);

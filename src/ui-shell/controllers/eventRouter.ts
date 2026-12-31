@@ -1456,7 +1456,7 @@ export function bindAllEvents() {
       errEl.textContent = '';
       errEl.classList.add('hidden');
     }
-    showToast('已填入标准 PD3.1 满配电法构筑码，点击下方按钮即可召唤切磋！', 'info');
+    showToast('已填入示例满配雷霆秘术流派码，点击下方按钮即可召唤切磋！', 'info');
   });
   document.getElementById('btnChallengeBuildCode')?.addEventListener('click', () => {
     const txtEl = document.querySelector<HTMLTextAreaElement>('#txtBuildCode');

@@ -36,10 +36,10 @@ const ELEMENT_LABELS_ZH: Readonly<Record<string, string>> = {
 };
 
 const MARGINAL_SLOT_LABELS_ZH: Readonly<Record<string, string>> = {
-  '主槽 P (+1 投入点数)': '主攻一 (+1 技能点)',
-  '主槽 Q (+1 投入点数)': '主攻二 (+1 技能点)',
-  '战术 T (+1 投入点数)': '战术技 (+1 技能点)',
-  '终极 U (+1 投入点数)': '终极技 (+1 技能点)',
+  '主槽 P (+1 投入点数)': '起手 (+1 技能点)',
+  '主槽 Q (+1 投入点数)': '主攻 (+1 技能点)',
+  '战术 T (+1 投入点数)': '战术 (+1 技能点)',
+  '终极 U (+1 投入点数)': '终极强化 (+1 技能点)',
   '副系共鸣 r (+1 投入点数)': '副修共鸣 (+1 技能点)',
   '副系转译 t (+1 投入点数)': '副修转伤 (+1 技能点)',
   '副系传承 inh (+1 投入点数)': '副修传承 (+1 技能点)',
@@ -156,7 +156,7 @@ export function renderV4BuildTelemetryDom(): void {
           });
           return `<div class="flex flex-wrap items-center justify-between gap-1 border-b border-[#27211A] pb-0.5">
                 <span class="text-amber-200">${escHtmlV41(lbl)}</span>
-                <span>累计释放 ${t.firedCount} 次 · 冷却拦截 ${t.missedCooldownCount} · 魔力不足 ${t.missedManaCount} · 无效目标 ${t.missedTargetCount}</span>
+                <span>累计释放 ${t.firedCount} 次 · 冷却拦截 ${t.missedCooldownCount} · 法力不足 ${t.missedManaCount} · 无效目标 ${t.missedTargetCount}</span>
               </div>`;
         })
         .join('');

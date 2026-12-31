@@ -304,7 +304,7 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     }
     case '3A': {
       const uM = 1 + 0.02 * u;
-      if (slot === 'P') return `约 ${r0(ctx.spellScalar * g * synP)} 魔法伤 + 22热量`;
+      if (slot === 'P') return `约 ${r0(ctx.spellScalar * g * synP)} 秘法伤 + 22热量`;
       if (slot === 'Q') {
         const base = ctx.spellScalar * 1.45 * g * synQ * uM;
         return br === 'R' ? `常规 ${r0(base)} / 过载 ${r0(base * 2.35)}` : `常规 ${r0(base)} / 控温区 ${r0(base * 1.28)}`;
@@ -319,10 +319,10 @@ function evalSlotAtLevelV43(ctx: SkillEvalContextV43, slot: PrimarySlotIdV4, lvR
     }
     case '3B': {
       const uM = 1 + 0.025 * u;
-      if (slot === 'P') return `约 ${r0(ctx.spellScalar * g * synP * uM)} 魔法伤 + 28热量`;
+      if (slot === 'P') return `约 ${r0(ctx.spellScalar * g * synP * uM)} 秘法伤 + 28热量`;
       if (slot === 'Q') {
         const base = ctx.spellScalar * 1.45 * g * synQ * uM;
-        return `空热 ${r0(base)} ～ 蓄热 ${r0(base * (br === 'R' ? 2.45 : 1.225))} 魔伤`;
+        return `空热 ${r0(base)} ～ 蓄热 ${r0(base * (br === 'R' ? 2.45 : 1.225))} 秘法伤`;
       }
       if (slot === 'T') {
         const rad = Number(compute3BPullRadiusV44(lv).toFixed(2));

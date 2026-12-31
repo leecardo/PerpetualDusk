@@ -34,7 +34,7 @@ for (const [gear, camp, maneuver, dodge] of [
   assert.deepEqual(st, stats(gear));
 }
 assert.equal(renderMobilityTimingsV48({}), renderMobilityTimingsV48(stats(0)));
-assert.match(renderMobilityTimingsV48(stats(40, 15)), /高跑 55%（含装备 40%）[\s\S]*自动拔营 7帧 \(0.28s\) · 省0.04s/);
+assert.match(renderMobilityTimingsV48(stats(40, 15)), /移动速度 55%（含装备 40%）[\s\S]*自动拔营 7帧 \(0.28s\) · 省0.04s/);
 assert.match(renderMobilityTimingsV48(stats(40, 20, 20)), /自动拔营 6帧 \(0.24s\) · 省0.04s[\s\S]*闪避后恢复 8帧 \(0.32s\) · 省0.04s/);
 assert.match(renderMobilityTimingsV48(stats(40.25, 20)), /自动拔营 6帧/);
 assert.doesNotMatch(renderMobilityTimingsV48(stats(-30)), /· 省/);
@@ -92,7 +92,7 @@ for (const key of ['f', 'F', 'q', 'Q', null]) {
   assert.equal(c.tacticalManeuverCd, 126);
   assert.equal(w.hero.tacticalManeuverCdFramesV48, 126);
   assert.match(logs.at(-1).msg, /冷却 126帧 \(5.04s\)/);
-  assert.match(button.textContent, /\[F\/Q\] 机动冷却剩 126帧 \(5.04s\) · 闪避\+35% 2s/);
+  assert.match(button.textContent, /\[F\] 机动冷却剩 126帧 \(5.04s\) · 闪避\+35% 2s/);
   assert.match(button.title, /最大生命的 6%.*闪避率 \+35%.*50帧/);
 }
 const result = await v41.commitIntent({ kind: 'unequip_hero_slot', expectedRev: v41.getSession().rev, slot: 'boots', confirmDisableRisk: true });
