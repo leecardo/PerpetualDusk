@@ -298,6 +298,25 @@ function verifyCodexWikiOverhaulAndSearch(doc, mod) {
   sbc.codexQuery = '';
 }
 
+function verifyNoHeroCampfireCodexFallback(doc, mod) {
+  mod.CoreSim.Game.activeTab = 'codex';
+  const sbc = mod.UiShell.SanctuaryBuildAndCodex;
+  const box = doc.getElementById('codexContentContainer');
+  const savedSession = globalThis.PerpetualDuskV41?.session;
+  try {
+    if (globalThis.PerpetualDuskV41) globalThis.PerpetualDuskV41.session = null;
+    sbc.codexTab = 'proprietary_systems';
+    sbc.renderCodexView(true);
+    assert.ok((box.textContent || '').includes('没有额外阈值奖励'), 'Campfire no-hero codex must render V4.1 FAQ');
+    sbc.codexTab = 'catalog_search';
+    sbc.renderCodexView(true);
+    assert.equal(doc.getElementById('codexCatalogSearchPane')?.classList.contains('hidden'), false);
+    assert.ok((doc.getElementById('v41CodexResultCount')?.textContent || '').includes('共匹配'));
+  } finally {
+    if (globalThis.PerpetualDuskV41) globalThis.PerpetualDuskV41.session = savedSession;
+  }
+}
+
 const { tmpDir, outMjs } = buildAppBundle();
 try {
   const doc = mountGlobals();
@@ -306,6 +325,7 @@ try {
   await verifyColdReloadUniqueSlotAllocation(mod);
   await verifyCorrupted7HeroSelfHealAndSingleDelete(doc, mod);
   verifyCodexWikiOverhaulAndSearch(doc, mod);
+  verifyNoHeroCampfireCodexFallback(doc, mod);
   console.log('[V4.3.0.15 Gate GREEN] Campfire Roster Unique slotId + 7-Hero Duplicate Self-Heal + Single-Row Preview/Delete + Codex Wiki Full Overhaul ALL PASSED.');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

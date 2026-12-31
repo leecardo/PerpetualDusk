@@ -1836,7 +1836,7 @@ export const RealStageBridge: any = {
       if (Game.activeTab === 'inventory' && typeof renderInventoryView === 'function') renderInventoryView();
       if (Game.activeTab === 'character' && Boolean(BuildSynergyCore)) BuildSynergyCore.renderCharacterSheetView();
       if (Game.activeTab === 'gambit' && typeof renderGambitAndAtlasView === 'function') renderGambitAndAtlasView();
-      if (Game.activeTab === 'codex') getUiHooks().renderAll();
+      if (Game.activeTab === 'workshop' || Game.activeTab === 'grail' || Game.activeTab === 'codex') getUiHooks().renderAll();
     }
   },
 

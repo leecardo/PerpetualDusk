@@ -144,16 +144,18 @@ export function isValuableRunewordBaseV41(item: EquipmentInstanceV41): boolean {
 
 export function magicSkillQualityV41(item: EquipmentInstanceV41): 'none' | 'ordinary' | 'premium' {
   if (item.rarity !== 'magic') return 'none';
-  let hasSkill = false;
+  let skillCount = 0;
   let hasHighTierCompanion = false;
   for (const { payload: p, tier } of item.affixes) {
     if ((p.allPrimarySkills ?? 0) > 0) return 'premium';
     const bonus = Math.max(p.inheritanceSkillBonus ?? 0, ...Object.values(p.classPrimarySkills ?? {}), ...Object.values(p.primarySlotSkills ?? {}));
     if (bonus >= 2) return 'premium';
-    if (bonus > 0) hasSkill = true;
-    else if (tier >= 4) hasHighTierCompanion = true;
+    if (bonus > 0) {
+      skillCount += 1;
+      if (skillCount >= 2) return 'premium';
+    } else if (tier >= 4) hasHighTierCompanion = true;
   }
-  if (!hasSkill) return 'none';
+  if (skillCount === 0) return 'none';
   return hasHighTierCompanion ? 'premium' : 'ordinary';
 }
 
@@ -161,7 +163,8 @@ export function isSalvageProtectedV41(item: EquipmentInstanceV41): boolean {
   if (item.locked || item.sockets.some((s) => s.kind !== 'empty')) return true;
   if (item.isNaturalT0 || isValuableRunewordBaseV41(item)) return true;
   if (item.rarity === 'magic') return item.sockets.length >= 4 || magicSkillQualityV41(item) === 'premium';
-  if (item.affixes.some((a) => (a.payload.allPrimarySkills ?? 0) > 0 || Boolean(a.payload.classPrimarySkills))) return true;
+  if (item.affixes.some(({ payload: p }) => (p.allPrimarySkills ?? 0) > 0 || Boolean(p.classPrimarySkills) ||
+    Boolean(p.primarySlotSkills) || (p.inheritanceSkillBonus ?? 0) > 0)) return true;
   if (
     item.rarity === 'unique' ||
     item.rarity === 'set' ||
@@ -287,22 +290,26 @@ function applySettleWaveLoot(
   let bonusSalvageDust = 0;
   let bonusSalvageShard = 0;
 
+  const salvageDrop = (item: EquipmentInstanceV41) => {
+    bonusSalvageGold += item.dropSalvageGold;
+    bonusSalvageDust += Math.max(1, item.dropSalvageDust);
+    if (item.rarity === 'rare' && item.itemLevel >= 45) bonusSalvageShard += 1;
+  };
+  const pushStash = (item: EquipmentInstanceV41) => {
+    const merged = [...(nextStash ?? []), item];
+    nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
+  };
   const routeDrop = (rawItem: EquipmentInstanceV41) => {
     const item = scopeMintedItemV43(cur, rawItem);
-    if (shouldAutoSalvageDroppedItem(item, flt)) {
-      bonusSalvageGold += item.dropSalvageGold;
-      bonusSalvageDust += Math.max(1, item.dropSalvageDust);
-      if (item.rarity === 'rare' && item.itemLevel >= 45) bonusSalvageShard += 1;
-    } else if (nextInv.length >= BAG_CAPACITY_V41 ||
-               (flt?.autoStashValuableBases && isValuableRunewordBaseV41(item))) {
-      const merged = [...(nextStash ?? []), item];
-      nextStash = flt?.autoSortStash !== false ? sortEquipmentListDeterministic(merged) : merged;
-    } else {
-      nextInv = [...nextInv, item];
-    }
+    if (shouldAutoSalvageDroppedItem(item, flt)) salvageDrop(item);
+    else if (flt?.autoStashValuableBases && isValuableRunewordBaseV41(item) && (nextStash?.length ?? 0) < STASH_CAPACITY_V41) pushStash(item);
+    else if (nextInv.length < BAG_CAPACITY_V41) nextInv = [...nextInv, item];
+    else if ((nextStash?.length ?? 0) < STASH_CAPACITY_V41) pushStash(item);
+    else salvageDrop(item);
   };
 
   const obtainedMiIds: string[] = [];
+  let primaryDrop: EquipmentInstanceV41 | null = null;
   if (intent.rollEquipmentDrop) {
     const rolled = rollExpeditionLootV41({
       rngStreams: rng, magicFind, difficulty: cur.difficulty, areaLevel: intent.areaLevel,
@@ -319,7 +326,7 @@ function applySettleWaveLoot(
     if (rolled.item.rarity === 'monster_infrequent' && rolled.item.catalogRefId) {
       obtainedMiIds.push(rolled.item.catalogRefId);
     }
-    routeDrop(rolled.item);
+    primaryDrop = rolled.item;
   }
 
   let nextRunes = cur.wallet.runes;
@@ -370,6 +377,7 @@ function applySettleWaveLoot(
     nextRelics = mat.nextRelics;
   }
 
+  if (primaryDrop) routeDrop(primaryDrop);
   if ((nextStash?.length ?? 0) > STASH_CAPACITY_V41) return { errorCode: 'STASH_CAPACITY_FULL' };
 
   return {

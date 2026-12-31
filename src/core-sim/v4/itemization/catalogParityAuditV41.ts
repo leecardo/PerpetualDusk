@@ -97,7 +97,7 @@ function auditPayloadAgainstMasteriesV43(
   if (payload.shapeshiftStanceCyclePct && !anyProf((p) => Boolean(p.claw))) errors.push(`${sourceTag}: dead shapeshiftStanceCyclePct on [${targetMasteries.join(',')}]`);
   if (payload.dualAilmentReactionPct && !anyProf((p) => Boolean(p.dualAilment))) errors.push(`${sourceTag}: dead dualAilmentReactionPct on [${targetMasteries.join(',')}]`);
 
-  for (const vecKey of ['globalIncByElement', 'sourcePenetration', 'spellAddedFlat'] as const) {
+  for (const vecKey of ['globalIncByElement', 'sourcePenetration', 'spellAddedFlat', 'localFlat', 'clawBodyFlat'] as const) {
     const vec = payload[vecKey];
     if (!vec) continue;
     const activeIndices = [0, 1, 2, 3, 4, 5].filter((idx) => (vec[idx] ?? 0) > 0);
@@ -105,7 +105,7 @@ function auditPayloadAgainstMasteriesV43(
     const matched = activeIndices.filter((idx) => anyProf((p) => p.elems.includes(idx)));
     if (matched.length === 0) {
       errors.push(`${sourceTag}: ${vecKey} [${activeIndices.join(',')}] has zero overlap with [${targetMasteries.join(',')}]`);
-    } else if (strictAllPayloadElements && matched.length < activeIndices.length) {
+    } else if (strictAllPayloadElements && vecKey !== 'localFlat' && vecKey !== 'clawBodyFlat' && matched.length < activeIndices.length) {
       errors.push(`${sourceTag}: ${vecKey} [${activeIndices.join(',')}] contains dead element index for [${targetMasteries.join(',')}]`);
     }
   }

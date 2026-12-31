@@ -22,6 +22,8 @@ import type { PrimarySlotIdV4 } from '../../core-sim/v4';
 import { switchMainTab } from './eventRouter';
 import { showToast } from './hudAndViewsController';
 import { renderCapOverflowBadgesHtmlV43 } from './v41EquipCompareAndSmartWear';
+import { renderSafeHtml } from './renderSafeHtml';
+import { escHtmlV41 } from './v41ItemFormatterZh';
 import { renderV41AllPanelsDom, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 
 const ELEMENT_LABELS_ZH: Readonly<Record<string, string>> = {
@@ -72,9 +74,12 @@ export function renderV41LoadoutSummaryDom(): void {
   const ovBox = document.getElementById('v43OverflowWarningsList');
   if (ovBox) {
     const warnings = evaluateLoadoutCapWarningsV43(snap, sess.build);
-    ovBox.innerHTML = warnings.length > 0
-      ? renderCapOverflowBadgesHtmlV43(warnings)
-      : '✓ 当前全身词缀均处于有效收益区间，无上限截断或帧底线溢出。';
+    renderSafeHtml(
+      ovBox,
+      warnings.length > 0
+        ? renderCapOverflowBadgesHtmlV43(warnings)
+        : '✓ 当前全身词缀均处于有效收益区间，无上限截断或帧底线溢出。',
+    );
   }
   renderV41AllPanelsDom();
 }
@@ -103,9 +108,12 @@ export function renderV4BuildTelemetryDom(): void {
     if (model.conflictRemediationHints.length === 0) {
       hintsList.textContent = '✓ 当前武器、伤害转换和技能搭配没有冲突。';
     } else {
-      hintsList.innerHTML = model.conflictRemediationHints
-        .map((d) => `<div class="${d.severity === 'illegal' ? 'text-red-300' : 'text-amber-300'}">${d.remediation}</div>`)
-        .join('');
+      renderSafeHtml(
+        hintsList,
+        model.conflictRemediationHints
+          .map((d) => `<div class="${d.severity === 'illegal' ? 'text-red-300' : 'text-amber-300'}">${escHtmlV41(d.remediation)}</div>`)
+          .join(''),
+      );
     }
   }
 
@@ -114,7 +122,7 @@ export function renderV4BuildTelemetryDom(): void {
     tbody.innerHTML = model.conversionLedgerRows
       .map(
         (r) => `<tr class="border-b border-[#241E17]">
-          <td class="px-2 py-1 font-semibold">${ELEMENT_LABELS_ZH[r.element] ?? r.element}</td>
+          <td class="px-2 py-1 font-semibold">${escHtmlV41(ELEMENT_LABELS_ZH[r.element] ?? r.element)}</td>
           <td class="px-2 py-1 text-right">${r.b0}</td>
           <td class="px-2 py-1 text-right">${r.r1}</td>
           <td class="px-2 py-1 text-right">${r.r2}</td>
@@ -147,7 +155,7 @@ export function renderV4BuildTelemetryDom(): void {
             labelSnapshot: world.triggerContribWindowV48.labelSnapshotsByTriggerId[t.triggerId],
           });
           return `<div class="flex flex-wrap items-center justify-between gap-1 border-b border-[#27211A] pb-0.5">
-                <span class="text-amber-200">${lbl}</span>
+                <span class="text-amber-200">${escHtmlV41(lbl)}</span>
                 <span>累计释放 ${t.firedCount} 次 · 冷却拦截 ${t.missedCooldownCount} · 魔力不足 ${t.missedManaCount} · 无效目标 ${t.missedTargetCount}</span>
               </div>`;
         })
@@ -155,21 +163,24 @@ export function renderV4BuildTelemetryDom(): void {
     }
     if ((trigBox as any).__v48LastTrigHtml !== nextTrigHtml) {
       (trigBox as any).__v48LastTrigHtml = nextTrigHtml;
-      trigBox.innerHTML = nextTrigHtml;
+      renderSafeHtml(trigBox, nextTrigHtml);
     }
   }
 
   const margBox = document.getElementById('v4PlusOneMarginalTable');
   if (margBox) {
-    margBox.innerHTML = model.plusOneMarginalRows
-      .map((m) => {
-        const cleanLbl = MARGINAL_SLOT_LABELS_ZH[m.labelZh] ?? m.labelZh;
-        return `<div class="flex items-center justify-between border-b border-[#27211A] pb-0.5">
-          <span>${cleanLbl}（当前 ${m.currentPoints} 点）</span>
+    renderSafeHtml(
+      margBox,
+      model.plusOneMarginalRows
+        .map((m) => {
+          const cleanLbl = MARGINAL_SLOT_LABELS_ZH[m.labelZh] ?? m.labelZh;
+          return `<div class="flex items-center justify-between border-b border-[#27211A] pb-0.5">
+          <span>${escHtmlV41(cleanLbl)}（当前 ${m.currentPoints} 点）</span>
           <span class="${m.deltaValue > 0 ? 'text-emerald-300' : 'text-stone-500'}">${m.beforeValue} → ${m.afterValue} (+${m.deltaValue})</span>
         </div>`;
-      })
-      .join('');
+        })
+        .join(''),
+    );
   }
 }
 

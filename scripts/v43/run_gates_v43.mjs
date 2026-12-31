@@ -180,7 +180,7 @@ function resolveFastSuites(shard) {
   if (latestV48) set.add(latestV48);
   const latestV47 = dynamicSuites.filter((s) => s.startsWith('scripts/v47/')).at(-1);
   if (latestV47) set.add(latestV47);
-  const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/')).at(-1);
+  const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/') && !s.endsWith('_07_dual_balance_and_wt0_survival.mjs')).at(-1);
   if (latestV46) set.add(latestV46);
   let changed = [];
   try {

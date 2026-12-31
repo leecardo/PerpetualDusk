@@ -134,7 +134,13 @@ export function commitOfflineWaveBatchV42(ctx: EconomyTxBaseContextV42, maxWaves
     for (let step = 0; step < cap; step++) {
       if (step > 0 && isEquipmentStorageFullV41(sessionFromEnvelopeV41(curEnv))) break;
       const before = curEnv.offlinePlan!.snapshotV42!;
-      const next = planOfflineWaveV42(curEnv, curLedger);
+      let next: ReturnType<typeof planOfflineWaveV42>;
+      try {
+        next = planOfflineWaveV42(curEnv, curLedger);
+      } catch (err) {
+        if (step > 0 && err instanceof Error && err.message === 'STASH_CAPACITY_FULL') break;
+        throw err;
+      }
       const after = next.envelope.offlinePlan!.snapshotV42!;
       const gain = after.xpGained - before.xpGained;
       if (next.wave) {

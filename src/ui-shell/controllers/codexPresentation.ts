@@ -72,6 +72,7 @@ const codexView = {
 
     const runeSig = Object.entries((Game.drawer && Game.drawer.runes) || {}).map(([k, v]) => `${k}:${v}`).join(',');
     const renderSig = [
+      typeof StageBridge !== 'undefined' ? StageBridge.tier : 'hd2d_diorama',
       this.codexTab,
       rawQ,
       this.codexRwFilter,

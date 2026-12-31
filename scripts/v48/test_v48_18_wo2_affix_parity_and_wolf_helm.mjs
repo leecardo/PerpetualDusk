@@ -10,7 +10,8 @@ const bundle = await build({
   stdin: {
     resolveDir: fileURLToPath(new URL('../..', import.meta.url)),
     contents: `export * from './src/core-sim/index.ts';
-      export { isDruidBeastHelmBaseV48, DRUID_PELT_AFFINITY_MULT_V48 } from './src/core-sim/v4/itemization/lootBalancePolicyV44.ts';`,
+      export { isDruidBeastHelmBaseV48, DRUID_PELT_AFFINITY_MULT_V48 } from './src/core-sim/v4/itemization/lootBalancePolicyV44.ts';
+      export { applyStashOrCombatIntentV41 } from './src/core-sim/v4/itemization/stashAndCombatIntentsV41.ts';`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
 });
@@ -105,7 +106,8 @@ const plusOne = skill(caster.buildPayload(1));
 for (const [affixes, keep] of [
   [[plusOne], false], [[skill(martial.buildPayload(1))], false],
   [[skill({ primarySlotSkills: { P: 1 } })], false], [[skill({ inheritanceSkillBonus: 1 })], false],
-  [[plusOne, skill({ globalFcrPct: 0.05 }, 3)], false],
+  [[plusOne, skill({ flatMaxLife: 25 }, 3)], false],
+  [[plusOne, skill({ inheritanceSkillBonus: 1 }, 1)], true],
   [[skill({ globalFcrPct: 0.1 }, 4), plusOne], true], [[skill({ allPrimarySkills: 1 })], true],
   [[skill(martial.buildPayload(2))], true], [[skill({ primarySlotSkills: { U: 2 } })], true],
   [[skill({ inheritanceSkillBonus: 2 })], true],
@@ -114,7 +116,33 @@ for (const [affixes, keep] of [
   assert.equal(api.isSalvageProtectedV41(item), keep);
   assert.equal(api.evaluatePostRunLootTriageV44([item], ctx).safeSalvageCandidates.length, keep ? 0 : 1);
 }
-for (const override of [{ locked: true }, { sockets: [{ kind: 'gem' }] }, { sockets: Array(4).fill({ kind: 'empty' }) }, { rarity: 'rare' }]) {
+const fcrOnlyBlue = { ...blue, itemUid: 'fcr_only', affixes: [skill({ globalFcrPct: 10 }, 3)] };
+const fcrPlusOneBlue = { ...blue, itemUid: 'fcr_plus1', affixes: [plusOne, skill({ globalFcrPct: 10 }, 3)] };
+assert.equal(api.isSalvageProtectedV41(fcrPlusOneBlue), false);
+assert.equal(api.evaluatePostRunLootTriageV44([fcrOnlyBlue], ctx).worthCompareUids.length, 1);
+assert.equal(api.evaluatePostRunLootTriageV44([fcrPlusOneBlue], ctx).worthCompareUids.length, 1);
+for (const override of [
+  { locked: true }, { sockets: [{ kind: 'gem' }] }, { sockets: Array(4).fill({ kind: 'empty' }) }, { rarity: 'rare' },
+  { rarity: 'rare', affixes: [skill({ primarySlotSkills: { Q: 1 } })] },
+  { rarity: 'rare', affixes: [skill({ inheritanceSkillBonus: 1 })] },
+]) {
   assert.ok(api.isSalvageProtectedV41({ ...blue, affixes: [plusOne], ...override }));
 }
-console.log('[PASS] test_v48_18 10k amulet 55/55/55 parity, 10k wolf-helm 0% caster & 2.2x wild/claw affinity, legacy save 100% compatible');
+
+const mkFiller = (i) => ({ ...legacyCrown, itemUid: `fill_${i}`, locked: true });
+const stash499 = Array.from({ length: api.STASH_CAPACITY_V41 - 1 }, (_, i) => mkFiller(i));
+const bag48 = Array.from({ length: api.BAG_CAPACITY_V41 }, (_, i) => mkFiller(600 + i));
+const miId = api.ALL_144_ENDGAME_CATALOG_ITEMS_V41.find((c) => c.rarity === 'monster_infrequent').catalogId;
+const multiDropIntent = {
+  kind: 'settle_wave_loot_v41', expectedRev: initSess.rev, claimId: initSess.claimWatermark + 1,
+  areaLevel: 85, rollEquipmentDrop: true, rollMaterialDrop: false, goldGain: 100,
+  lootFilter: { autoStashValuableBases: true },
+  lootContextV42: { sourceKind: 'waypoint', namedMiCatalogIds: [miId], miDropMult: 50, specialtyBias: { namedMiBaseChance: 1 } },
+};
+const overflowBossRes = api.applyStashOrCombatIntentV41({ ...initSess, difficulty: 'hell', inventory: bag48, stash: stash499 }, multiDropIntent, 100);
+assert.ok(overflowBossRes.next, '499/500 stash + 48/48 bag multi-drop wave must not fail with STASH_CAPACITY_FULL');
+assert.equal(overflowBossRes.next.stash.length, api.STASH_CAPACITY_V41);
+assert.equal(overflowBossRes.next.stash.some((it) => it.rarity === 'monster_infrequent'), true, 'Named MI extra drop must claim the 500th stash slot');
+const bagFallbackRes = api.applyStashOrCombatIntentV41({ ...initSess, difficulty: 'hell', inventory: [mkFiller(900)], stash: stash499 }, multiDropIntent, 100);
+assert.ok(bagFallbackRes.next && bagFallbackRes.next.stash.length + bagFallbackRes.next.inventory.length === api.STASH_CAPACITY_V41 + 2);
+console.log('[PASS] test_v48_18 10k amulet 55/55/55 parity, 10k wolf-helm, blue/rare protection & 499/500 multi-drop parity');

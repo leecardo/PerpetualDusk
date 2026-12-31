@@ -33,6 +33,7 @@ import {
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { showToast } from './hudAndViewsController';
 import { executeSmartHeroEquipV41, translateV41ErrorCodeZh } from './v41EquipCompareAndSmartWear';
+import { renderSafeHtml } from './renderSafeHtml';
 import { openV41BatchSalvagePreviewModal } from './v41InventoryP2Overlays';
 import { escHtmlV41, rarityTextClassV41, renderFullItemTooltipHtmlV41 } from './v41ItemFormatterZh';
 import { getItemWearDiagnosticV41 } from './v41ItemRequirements';
@@ -141,7 +142,7 @@ export function closeHarvestTriageModalV44(): boolean {
   if (root && !root.classList.contains('hidden') && root.getAttribute('data-v44-modal-kind') === 'harvest_triage') {
     _activeHarvestTriageV44 = null;
     root.classList.add('hidden');
-    root.innerHTML = '';
+    renderSafeHtml(root, '');
     root.removeAttribute('data-v44-modal-kind');
     return true;
   }
@@ -172,7 +173,7 @@ function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {
     for (const it of triage.safeSalvageCandidates) safeMap.set(it.itemUid, it);
     for (const it of markedItems) safeMap.set(it.itemUid, it);
     const totalSalvageList = Array.from(safeMap.values());
-    root.innerHTML = `
+    renderSafeHtml(root, `
       <div id="v44HarvestTriageDialog" role="dialog" aria-modal="true" aria-label="本次收获连续整理完成" class="w-full max-w-xl p-4 rounded-xl bg-[#16120E] border-2 border-amber-500/85 shadow-2xl space-y-3 text-xs text-[#E8D8BC]">
         <div class="flex items-center justify-between gap-2 border-b border-[#3A2F22] pb-2">
           <span class="gothic-title text-sm font-bold text-amber-200">✦ 本次收获整理完成</span>
@@ -192,7 +193,7 @@ function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {
           ${totalSalvageList.length > 0 ? `<button id="btnV44TriageConfirmSalvage" type="button" data-v44-triage-act="open_salvage_preview" class="px-3.5 py-1.5 ruin-btn-ember text-xs font-bold pd-touch-target">♻ 预览并批量拆解 (${totalSalvageList.length} 件)</button>` : ''}
         </div>
       </div>
-    `;
+    `);
     return;
   }
 
@@ -214,7 +215,7 @@ function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {
       ? '⚒ 优质符语底材'
       : '✦ 值得比较';
 
-  root.innerHTML = `
+  renderSafeHtml(root, `
     <div id="v44HarvestTriageDialog" role="dialog" aria-modal="true" aria-label="本次收获连续整理" class="w-full max-w-2xl max-h-[90dvh] flex flex-col p-4 rounded-xl bg-[#16120E] border-2 border-amber-500/85 shadow-2xl space-y-3 text-xs text-[#E8D8BC]">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3A2F22] pb-2 shrink-0">
         <div class="flex items-center gap-2">
@@ -243,7 +244,7 @@ function renderHarvestTriageModalDomV44(v41: V41LiveSession): void {
         </div>
       </div>
     </div>
-  `;
+  `);
 }
 
 export function openHarvestContinuousTriageModalV44(params: {

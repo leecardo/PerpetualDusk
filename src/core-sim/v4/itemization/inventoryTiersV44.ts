@@ -291,7 +291,7 @@ export function evaluateInventoryItemL2V44(
   if (item.rarity === 'normal' && item.sockets.every((s) => s.kind === 'empty')) {
     return { worthComparing: false, reasonsZh: [] };
   }
-  if (magicSkillQualityV41(item) === 'ordinary') return { worthComparing: false, reasonsZh: [] };
+  const ordinaryMagic = magicSkillQualityV41(item) === 'ordinary';
   const reasons: string[] = [];
   if (item.isNaturalT0) reasons.push('★T0太古词缀');
   if (item.rarity === 'unique' || item.rarity === 'set' || item.rarity === 'runeword' || item.rarity === 'monster_infrequent' || item.rarity === 'crafted') {
@@ -306,7 +306,7 @@ export function evaluateInventoryItemL2V44(
   for (const af of item.affixes) {
     const p = af.payload;
     if (af.tier >= 4) hitHighTier = true;
-    if ((p.allPrimarySkills ?? 0) > 0 || (p.classPrimarySkills?.[ctx.build.primaryClassId] ?? 0) > 0 || p.primarySlotSkills || (p.inheritanceSkillBonus ?? 0) > 0) {
+    if (!ordinaryMagic && ((p.allPrimarySkills ?? 0) > 0 || (p.classPrimarySkills?.[ctx.build.primaryClassId] ?? 0) > 0 || p.primarySlotSkills || (p.inheritanceSkillBonus ?? 0) > 0)) {
       hitSkill = true;
     }
     if ((track === 'cast_fcr' && ((p.globalFcrPct ?? 0) > 0 || p.spellAddedFlat)) ||
@@ -343,8 +343,7 @@ export function evaluatePostRunLootTriageV44(
   for (const it of items) {
     const l1 = evaluateInventoryItemL1V44(it, ctx);
     const l2 = evaluateInventoryItemL2V44(it, l1, ctx);
-    const hasSlotSkills = it.rarity !== 'magic' && it.affixes.some((a) => Boolean(a.payload.primarySlotSkills) || (a.payload.inheritanceSkillBonus ?? 0) > 0);
-    const protectedKeep = isSalvageProtectedV41(it) || hasSlotSkills || l1.isFirstGrail || l1.isRunewordBase || l1.isCrossClassTreasure;
+    const protectedKeep = isSalvageProtectedV41(it) || l1.isFirstGrail || l1.isRunewordBase || l1.isCrossClassTreasure;
     if (l2.worthComparing) worthCompareUids.push(it.itemUid);
     else if (protectedKeep || it.locked || !it.sockets.every((s) => s.kind === 'empty')) keepProtectedUids.push(it.itemUid);
     else {

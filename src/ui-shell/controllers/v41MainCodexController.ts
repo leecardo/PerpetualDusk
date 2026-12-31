@@ -29,7 +29,7 @@ import {
 import { RealStageBridge } from '../../render-stage/stageBridge';
 import { escHtmlV41, formatPayloadLinesZhV41 } from './v41ItemFormatterZh';
 import { dropText, playerCatalog, searchText } from './playerCatalog';
-import { getActiveV41LiveSession, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
+import { getActiveV41LiveSession, renderV41GrailAndCodexDom, V41_MASTERY_LABELS_ZH } from './v41SanctuaryDomRender';
 import { getWaypointUiStateV42, renderCodexMiSourceButtonHtmlV42 } from './waypointAndCodexUiV42';
 import {
   buildCodexCombatAndMasterySearchEntriesV43,
@@ -111,8 +111,8 @@ function pairEffects(p: typeof V4_STATIC_REGISTRY_BUNDLE.dualPairs[number]) {
   return p.variants.map(v => `${V41_MASTERY_LABELS_ZH[v.secondaryMasteryId]}：${pairEffect(p.primaryClassId, v.secondaryMasteryId, v.template)}`).join('；');
 }
 
-function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
-  const foundSet = new Set(v41.getSession().grail.discoveredCatalogIds);
+function renderBuildMasterGuideHtml(v41: V41LiveSession | null): string {
+  const foundSet = new Set(v41?.getSession().grail.discoveredCatalogIds ?? []);
   const cards = ALL_18_THREE_PIECE_SETS_V41.map((s) => {
     const masZh = V41_MASTERY_LABELS_ZH[s.primaryMasteryId] ?? s.primaryMasteryId;
     const route = routes.find(r => r.id === s.primaryMasteryId)!;
@@ -138,8 +138,8 @@ function renderBuildMasterGuideHtml(v41: V41LiveSession): string {
   </div>`;
 }
 
-function renderRunewordsChapterHtml(v41: V41LiveSession): string {
-  const runes = v41.getSession().wallet.runes;
+function renderRunewordsChapterHtml(v41: V41LiveSession | null): string {
+  const runes: Readonly<Record<string, number>> = v41?.getSession().wallet.runes ?? {};
   const rwCards = ALL_36_RUNEWORDS_V41.map((rw) => {
     const ready = rw.sequence.every((rid, i) => (runes[rid] ?? 0) >= rw.sequence.slice(0, i + 1).filter(id => id === rid).length);
     const seqHtml = rw.sequence
@@ -177,8 +177,8 @@ function renderRunewordsChapterHtml(v41: V41LiveSession): string {
   </div>`;
 }
 
-function renderClassSetsChapterHtml(v41: V41LiveSession): string {
-  const found = new Set(v41.getSession().grail.discoveredCatalogIds);
+function renderClassSetsChapterHtml(v41: V41LiveSession | null): string {
+  const found = new Set(v41?.getSession().grail.discoveredCatalogIds ?? []);
   const cards = ALL_18_THREE_PIECE_SETS_V41.map((s) => {
     const masZh = V41_MASTERY_LABELS_ZH[s.primaryMasteryId] ?? s.primaryMasteryId;
     const piecesHtml = s.pieces
@@ -315,7 +315,7 @@ const renderedChapters = new WeakMap<HTMLElement, { key: string; first: Element 
 
 export function renderV41MainCodexChapter(tab: string, rawQuery: string, forceRedraw = false): boolean {
   const v41 = getActiveV41LiveSession();
-  if (!v41 || typeof document === 'undefined') return false;
+  if (typeof document === 'undefined') return false;
   const box = document.getElementById('codexContentContainer');
   if (!box) return false;
 
@@ -324,12 +324,13 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string, forceRe
   const q = rawQuery.trim();
   const breadcrumb = q ? `全局圣典检索 / 关键词「${q}」` : (CHAPTER_BREADCRUMBS_ZH[tab] ?? CHAPTER_BREADCRUMBS_ZH.walkthrough);
   if (bc && bc.textContent !== breadcrumb) bc.textContent = breadcrumb;
-  const session = v41.getSession();
+  const session = v41?.getSession() ?? null;
+  const heroLevel = session?.build.level ?? 1;
   const returnedMi = q ? getWaypointUiStateV42().lastReturnedMiId : null;
   const key = JSON.stringify(q ? [RealStageBridge.tier, 'search', q, returnedMi] : [RealStageBridge.tier, tab,
-    tab === 'walkthrough' ? session.build.level :
-    tab === 'runewords' ? session.wallet.runes :
-    tab === 'class_sets' || tab === 'build_master_guide' ? session.grail.discoveredCatalogIds : null]);
+    tab === 'walkthrough' ? heroLevel :
+    tab === 'runewords' ? (session?.wallet.runes ?? null) :
+    tab === 'class_sets' || tab === 'build_master_guide' ? (session?.grail.discoveredCatalogIds ?? null) : null]);
   const last = renderedChapters.get(box);
   if (!forceRedraw && last?.key === key && last.first === box.firstElementChild) return true;
   renderedChapters.delete(box);
@@ -392,9 +393,12 @@ export function renderV41MainCodexChapter(tab: string, rawQuery: string, forceRe
   const showCatalogSearch = tab === 'catalog_search';
   box.classList.toggle('hidden', showCatalogSearch);
   if (catalogPane) catalogPane.classList.toggle('hidden', !showCatalogSearch);
-  if (showCatalogSearch) return true;
+  if (showCatalogSearch) {
+    renderV41GrailAndCodexDom();
+    return true;
+  }
 
-  if (tab === 'walkthrough') renderSafeHtml(box, renderWalkthroughHtml(session.build.level));
+  if (tab === 'walkthrough') renderSafeHtml(box, renderWalkthroughHtml(heroLevel));
   else if (tab === 'build_master_guide') replaceHtmlPreservingDetails(box, renderBuildMasterGuideHtml(v41));
   else if (tab === 'runewords') renderSafeHtml(box, renderRunewordsChapterHtml(v41));
   else if (tab === 'class_sets') renderSafeHtml(box, renderClassSetsChapterHtml(v41));
