@@ -54,18 +54,30 @@ try {
       return [theme,...[...root.children].map(el=>getComputedStyle(el).color)];
     });
     const full = new m.V41LiveSession({initialSession:{...initial,inventory:[bow,...Array.from({length:50},(_,i)=>({...claw,itemUid:'filler-'+i,locked:true}))]},catalog:m.FORMAL_CATALOG_V41});
+    const button = document.createElement('button');
+    button.id = 'btnAutoEquipBag';
+    button.textContent = '⚡ 一键换装 (4)';
+    document.getElementById('view-inventory').append(button);
+    m.renderV41MainInventoryWorkspace(full);
+    const beforeWear = button.textContent;
     const equipped = await m.autoEquipBestFromV41BagSmart(full);
     const successToasts = document.getElementById('toastContainer').children.length;
+    m.renderV41MainInventoryWorkspace(full);
+    const afterWear = button.textContent;
+    const secondWear = await m.autoEquipBestFromV41BagSmart(full);
     document.getElementById('toastContainer').replaceChildren();
     const rejected = new m.V41LiveSession({initialSession:{...initial,inventory:[bow]},catalog:m.FORMAL_CATALOG_V41});
     const dryRun = rejected.dryRunIntent.bind(rejected);
     rejected.dryRunIntent = intent => ({...dryRun(intent),candidateSession:undefined,errorCode:'BAG_CAPACITY_FULL'});
     const failed = await m.autoEquipBestFromV41BagSmart(rejected);
     const failureToasts = [...document.getElementById('toastContainer').children].map(el=>el.textContent);
-    return {equipped,successToasts,failed,failureToasts,craftOpen,keptOpen,keptClosed,independent,restored,tip,lowTip,diagnostic,themes,
+    return {beforeWear,afterWear,secondWear,equipped,successToasts,failed,failureToasts,craftOpen,keptOpen,keptClosed,independent,restored,tip,lowTip,diagnostic,themes,
       bow:m.formatCompactItemSubtitleZhV41(bow),sword:m.formatCompactItemSubtitleZhV41(sword),claw:m.formatCompactItemSubtitleZhV41(claw)};
   `);
   assert.equal(result.equipped,1,'overfull bag autoequip succeeds');
+  assert.equal(result.secondWear, 0);
+  assert.equal(result.afterWear, '⚡ 一键换装');
+  assert.equal(result.beforeWear, '⚡ 一键换装 (1)');
   assert.equal(result.successToasts,1);
   assert.equal(result.failed,0);
   assert.equal(result.failureToasts.length,1,'failure emits only its specific error');

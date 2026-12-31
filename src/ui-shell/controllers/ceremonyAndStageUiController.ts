@@ -138,8 +138,7 @@ export function syncLootFilterControlsUI() {
 }
 
 
-export function refreshAutoEquipButtonsUI() {
-  const v41 = getActiveV41LiveSession();
+export function refreshAutoEquipButtonsUI(v41 = getActiveV41LiveSession()) {
   const cnt = v41 ? countV41BagAutoEquipUpgrades(v41) : countAutoEquipUpgradesInBag();
   const b1 = document.getElementById('btnAutoEquipBag');
   const b2 = document.getElementById('btnAutoEquipBagRight');

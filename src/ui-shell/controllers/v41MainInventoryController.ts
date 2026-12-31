@@ -51,6 +51,7 @@ import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { hasPendingV41SettlementsV4, waitForV41SettlementDrainV4 } from '../../core-sim/v4/hostSession/shellLeaseRuntimeHooksV4';
 import { switchMainTab } from './eventRouter';
 import { renderAll, showToast } from './hudAndViewsController';
+import { refreshAutoEquipButtonsUI } from './ceremonyAndStageUiController';
 import {
   createDefaultV41HuntState,
   matchesV41HuntFilter,
@@ -1582,6 +1583,7 @@ export function renderV41MainInventoryWorkspace(v41Opt?: V41LiveSession | null, 
   const viewBtn = document.getElementById('btnOpenInvViewMenu');
   if (viewBtn) viewBtn.textContent = uiState.viewMode === 'detail' ? '视图:详单 ▾' : '视图:网格 ▾';
 
+  refreshAutoEquipButtonsUI(v41);
   const bagCnt = document.getElementById('bagCountLabel');
   if (bagCnt) bagCnt.textContent = String(sess.inventory.length);
   const bagCap = document.getElementById('bagMaxCapLabel');
