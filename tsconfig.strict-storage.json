@@ -3,5 +3,5 @@
   "compilerOptions": {
     "strict": true
   },
-  "include": ["src/storage-adapter/**/*"]
+  "include": ["src/storage-adapter/**/*", "src/ui-shell/controllers/inventory/**/*"]
 }

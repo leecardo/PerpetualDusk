@@ -27,9 +27,12 @@ export async function verifyLargeStashProgressiveUiAndCapacity(mod, doc, width) 
     await doc.querySelector('[data-v41-page="1"]').click();
     assert.notEqual(grid.querySelector('[data-v41-select-uid]').getAttribute('data-v41-select-uid'), firstUid);
     assert.equal(grid.querySelectorAll('[data-v41-select-uid]').length, 48);
+    const secondPage = mod.InventoryUi.exportV41InventoryUiSnapshotV44();
     await doc.querySelector('[data-v41-decision="collection"]').click();
     assert.equal(grid.querySelectorAll('[data-v41-select-uid]').length, 1);
     assert.ok(doc.getElementById('invEquipmentPager').textContent.includes('第 1/1 页'));
+    mod.InventoryUi.restoreV41InventoryUiSnapshotV44(secondPage);
+    assert.equal(grid.querySelector('[data-v41-select-uid]').getAttribute('data-v41-select-uid'), 'legacy_ui_48', 'Restore page after changing filters');
     const filterStart = performance.now();
     await doc.querySelector('[data-v41-decision="upgrade"]').click();
     const coldUpgradeFilterMs = performance.now() - filterStart;

@@ -383,6 +383,9 @@ export function runV4HygieneAudit(rootDir = ROOT) {
       enforceZeroLpAndLegacy: true,
       enforceV41Isolation: true,
     })),
+    ...collectFiles(path.join(rootDir, 'src/ui-shell/controllers/inventory'), ['.ts', '.tsx']).map((abs) => ({
+      abs, isTestScript: false, enforceZeroDom: true, enforceZeroLpAndLegacy: true, enforceV41Isolation: false,
+    })),
     ...SCRIPT_DIRS.flatMap((dir) =>
       collectFiles(path.join(rootDir, dir), ['.mjs', '.js']).map((f) => ({
         abs: f,

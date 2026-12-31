@@ -164,6 +164,21 @@ try {
   })()`);
   console.log({ character });
   assert.ok(character.writes <= 10 && character.stable && character.empty && character.restored);
+  await tab.evalJs(`(() => {
+    document.querySelector('[data-tab="inventory"]').click();
+    btnToggleInvMultiSelect.click();
+    for (const uid of ['scroll_2', 'scroll_0']) inventoryItemsGrid.querySelector('[data-v41-multi-uid="' + uid + '"]').click();
+    btnV41MultiToggleOnlySelected.click();
+    if (inventoryItemsGrid.querySelectorAll('[data-v41-multi-uid]').length !== 2) throw Error('deposit selection');
+    btnV41MultiMoveContainer.click();
+  })()`);
+  await tab.waitFor(`invMultiSelectBar.textContent.includes('已选择 0 件')`);
+  assert.equal(await tab.evalJs(`(() => {
+    const s = PerpetualDuskV41.session.getSession();
+    btnToggleInvMultiSelect.click();
+    return ['scroll_0', 'scroll_2'].every(uid => s.stash.filter(it => it.itemUid === uid).length === 1 && !s.inventory.some(it => it.itemUid === uid))
+      && s.inventory.some(it => it.itemUid === 'scroll_1');
+  })()`), true, 'deposit moves only selected equipment');
   const stash = await tab.evalJs(`(async () => {
     const s = PerpetualDuskV41.session.getSession();
     const glove = s.inventory[0];
@@ -177,6 +192,16 @@ try {
     const firstPage = cards().length === 48 && invEquipmentPager.textContent.includes('1/11');
     const safeUid = cards()[1] === probeUid && !inventoryItemsGrid.querySelector('[data-probe], #unexpectedInventoryNode');
     const equipped = equippedSlotsGrid.firstElementChild;
+    inventoryItemsGrid.querySelector('[data-v41-multi-uid="bulk_0"]').click();
+    document.querySelector('[data-v41-page="1"]').click();
+    btnV41MultiSelectPage.click();
+    btnV41MultiToggleOnlySelected.click();
+    if (cards()[0] !== 'bulk_0' || !invEquipmentPager.textContent.includes('1/2')) throw Error('lost cross-page selection');
+    document.querySelector('[data-v41-page="1"]').click();
+    if (cards().join() !== 'bulk_95') throw Error('wrong selected tail page');
+    btnV41MultiInvertPage.click();
+    if (cards().length !== 48 || cards()[0] !== 'bulk_0' || !invEquipmentPager.textContent.includes('1/1')) throw Error('page not clamped');
+    btnV41MultiClearSelection.click();
     document.querySelector('[data-v41-page="1"]').click();
     btnV41MultiSelectPage.click();
     btnV41MultiToggleOnlySelected.click();
