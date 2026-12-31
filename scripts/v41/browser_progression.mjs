@@ -40,12 +40,15 @@ export async function runProgression(cdp) {
           await gear.waitForPendingWrites();
           await window.waitForV41SettlementDrainV4();
         }
-        if (tick % 100 === 0) await window.syncV41HeroProgressionFromHostSlotV4(sl);
+        if (sl.difficulty === origin && tick % 100 === 0) await window.syncV41HeroProgressionFromHostSlotV4(sl);
       }
       await window.waitForV41SettlementDrainV4();
-      await window.syncV41HeroProgressionFromHostSlotV4(sl);
+      await gear.waitForPendingWrites();
+      if (sl.difficulty !== next || gear.getSession().difficulty !== next) {
+        throw Error('Auto-promotion mismatch: ' + JSON.stringify({ origin, next, host: sl.difficulty, gear: gear.getSession().difficulty }));
+      }
       stages.push([origin, sl.difficulty, sl.level, sl.currentNodeId, sl.clearedDifficulties.slice(), gear.getSession().difficulty, gear.getSession().claimWatermark, sl._manualCampHold]);
-      if (sl.difficulty !== next || !sl.unlockedDifficulties.includes(next) || !sl.clearedDifficulties.includes(origin)) break;
+      if (!sl.unlockedDifficulties.includes(next) || !sl.clearedDifficulties.includes(origin)) throw Error(JSON.stringify(stages));
     }
     return { stages, level: sl.level, difficulty: sl.difficulty, buildLevel: gear.getSession().build.level, v41Difficulty: gear.getSession().difficulty };
   `);

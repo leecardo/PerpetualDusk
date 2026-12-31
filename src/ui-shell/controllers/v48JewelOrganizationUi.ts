@@ -373,12 +373,28 @@ export function renderJewelDrawerCardsHtmlV48(
   return proj.filteredGroups.map(renderGroupedJewelCardHtml).join('');
 }
 
+export function facetFamiliesForTargetV48(
+  target: EquipmentInstanceV41 | null,
+  hero: readonly (EquipmentInstanceV41 | null | undefined)[],
+  merc: readonly (EquipmentInstanceV41 | null | undefined)[],
+): ReadonlySet<string> {
+  const families = new Set<string>();
+  if (!target) return families;
+  // 未穿戴的目标只检查自身，不能预设将由谁穿戴。
+  const gear = [hero, merc].find(items => items.some(item => item?.itemUid === target.itemUid)) ?? [target];
+  for (const item of gear) {
+    for (const socket of item?.sockets ?? []) {
+      if (socket.kind === 'jewel' && socket.jewel.uniqueJewelFamilyId) families.add(socket.jewel.uniqueJewelFamilyId);
+    }
+  }
+  return families;
+}
+
 export function renderWorkshopJewelPickerHtmlV48(params: {
   readonly jewels: readonly JewelInstanceV41[];
   readonly selectedJewelUid: string;
   readonly rarityFilter: JewelRarityFilterV48;
   readonly equippedFacetFamilies: ReadonlySet<string>;
-  readonly selectedItem: EquipmentInstanceV41 | null;
 }): string {
   const proj = projectJewelDrawerV48(params.jewels, {
     rarity: params.rarityFilter,

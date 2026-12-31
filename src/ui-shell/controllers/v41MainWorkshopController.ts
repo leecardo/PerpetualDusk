@@ -82,6 +82,7 @@ import {
 } from './v46ThreatAndAltarUi';
 import {
   buildWorkshopJewelSelectOptionsHtmlV48,
+  facetFamiliesForTargetV48,
   renderWorkshopJewelPickerHtmlV48,
   type JewelRarityFilterV48,
 } from './v48JewelOrganizationUi';
@@ -682,23 +683,14 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
   if (mode === 'W05_JEWEL') {
     const selVal = (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null)?.value || '';
     const selUid = selVal.startsWith('jewel:') ? selVal.slice(6) : '';
-    const equippedFacetFamilies = new Set<string>();
-    const wornGear = [
-      ...Object.values(sess.equippedBySlot),
-      ...Object.values(sess.mercEquippedBySlot),
-    ];
-    for (const eq of wornGear) {
-      if (!eq) continue;
-      for (const s of eq.sockets) {
-        if (s.kind === 'jewel' && s.jewel.uniqueJewelFamilyId) equippedFacetFamilies.add(s.jewel.uniqueJewelFamilyId);
-      }
-    }
+    const equippedFacetFamilies = facetFamiliesForTargetV48(
+      selectedItem, Object.values(sess.equippedBySlot), Object.values(sess.mercEquippedBySlot),
+    );
     const pickerHtml = renderWorkshopJewelPickerHtmlV48({
       jewels: w.jewels,
       selectedJewelUid: selUid,
       rarityFilter: _wsJewelRarityFilter,
       equippedFacetFamilies,
-      selectedItem,
     });
     renderSafeHtml(subBox, `<div class="space-y-3">${matrixHtml}${pickerHtml}</div>`);
     return;
