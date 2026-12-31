@@ -191,6 +191,29 @@ try {
   const [start] = samples, end = samples.at(-1);
   assert.ok(samples.slice(1).every((s, i) => s.tick !== samples[i].tick || s.rev !== samples[i].rev), 'battle stalled');
   assert.ok(end.heapMiB - start.heapMiB < 16 && end.nodes - start.nodes < 3000 && end.jsEventListeners - start.jsEventListeners < 100, 'retained resources grew beyond soak budget');
+  const loot = await tab.evalJs(`(() => {
+    const sb = StageBridge;
+    const original = sb.lootBeams;
+    sb.lootBeams = [];
+    try {
+      for (let i = 0; i < 8; i++) sb.spawnLootBeam({ label: 'drop' + i, isT0: i === 1, isPreview: true });
+      const ctx = document.createElement('canvas').getContext('2d');
+      const labels = [];
+      ctx.fillText = text => labels.push(text);
+      const project = x => ({ sx: x * 30, sy: 200, sc: 1 });
+      sb.drawLootBeamsLayer(ctx, 400, 240, project);
+      const beams = sb.lootBeams.map(b => b.label);
+      const positions = new Set(sb.lootBeams.map(b => b.x)).size;
+      for (const b of sb.lootBeams) b.expiresAt -= 5000;
+      sb.drawLootBeamsLayer(ctx, 400, 240, project, true);
+      return { beams, positions, labels, remaining: sb.lootBeams.length };
+    } finally { sb.lootBeams = original; }
+  })()`);
+  assert.deepEqual(loot.beams, ['drop1', 'drop7']);
+  assert.equal(loot.positions, 2);
+  assert.equal(loot.labels.length, 1);
+  assert.match(loot.labels[0], /drop1/);
+  assert.equal(loot.remaining, 0);
   // 同步推进时存储回调无法执行，模拟慢盘；不能让未落盘的波次无限领先。
   await tab.evalJs('Game.paused = true');
   await tab.waitFor('!hasPendingV41SettlementsV4()', 15000);

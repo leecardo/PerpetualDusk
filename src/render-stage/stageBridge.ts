@@ -2020,9 +2020,8 @@ export const RealStageBridge: any = {
       : tier === 'keystone'
       ? { main: '#e879f9', core: '#fae8ff', glow: 'rgba(217,70,239,0.46)', badgeCls: 'border-[#a21caf] bg-[#210d26] text-[#f5d0fe]', icon: '★❖' }
       : { main: isT0 ? '#facc15' : '#d4af37', core: '#fef9c3', glow: isT0 ? 'rgba(250,204,21,0.48)' : 'rgba(212,175,55,0.35)', badgeCls: isT0 ? 'border-[#eab308] bg-[#29200e] text-[#fef08a] font-bold' : 'border-[#6e5829] bg-[#211b10] text-[#e3c678]', icon: isT0 ? '👑' : '★' };
-    const xPos = 6.5 + ((this.lootBeams.length * 1.15 + Math.random() * 0.8) % 3.8);
-    const lanePos = (this.lootBeams.length + (tier === 'rune' ? 1 : 0)) % 3;
-    const dur = isT0 ? 560 : 440;
+    const startedAt = nowMonotonicMs();
+    this.lootBeams = this.lootBeams.filter(b => b.expiresAt > startedAt);
     this.invalidateBattleFrame();
     this.lootBeams.push({
       id: uid('beam'),
@@ -2032,13 +2031,20 @@ export const RealStageBridge: any = {
       fullLabel: label,
       subTag,
       itemUid,
-      x: xPos,
-      lane: lanePos,
-      ttl: dur,
-      maxTtl: dur,
+      startedAt,
+      expiresAt: startedAt + (isT0 ? 4200 : 2600),
       ...palette
     });
-    if (this.lootBeams.length > 5) this.lootBeams.shift();
+    // 两个固定落点，优先替换较早的非 T0 光柱，不影响下方掉落记录。
+    if (this.lootBeams.length > 2) {
+      const ordinary = this.lootBeams.findIndex(b => !b.isT0);
+      this.lootBeams.splice(Math.max(0, ordinary), 1);
+    }
+    const newest = this.lootBeams[this.lootBeams.length - 1];
+    if (newest.x == null) {
+      newest.x = this.lootBeams[0].x === 7 ? 9.5 : 7;
+      newest.lane = newest.x === 7 ? 1 : 2;
+    }
 
     if (!isPreview) {
       this.recentRelicDrops.unshift({
@@ -3601,32 +3607,31 @@ export const RealStageBridge: any = {
   },
 
   // 绘制暗金 / 塔·拉夏绿装 / 高号符文通天爆装光柱层
-  drawLootBeamsLayer(ctx, w, _h, projPt, is8Bit = false, advanceTtl = true) {
-    if (!this.lootBeams || this.lootBeams.length === 0) return;
+  drawLootBeamsLayer(ctx, w, _h, projPt, is8Bit = false) {
+    if (!this.lootBeams.length) return;
+    const now = nowMonotonicMs();
+    this.lootBeams = this.lootBeams.filter(b => b.expiresAt > now);
+    const [first, last] = this.lootBeams;
+    const featured = last && (last.isT0 || !first.isT0) ? last : first;
     ctx.save();
-    this.lootBeams = this.lootBeams.filter((b, idx) => {
-      if (advanceTtl) b.ttl -= 1;
-      if (b.ttl <= 0) return false;
-      const fade = b.ttl < 55 ? (b.ttl / 55) : Math.min(1, (b.maxTtl - b.ttl + 6) / 14);
+    for (const b of this.lootBeams) {
+      const fade = Math.min(1, (b.expiresAt - now) / 600, (now - b.startedAt + 40) / 180);
       const p = projPt(b.x, b.lane);
-      const colW = Math.round((is8Bit ? (b.isT0 ? 20 : 12) : (b.isT0 ? 32 : 18)) * p.sc);
-
-      ctx.globalAlpha = fade;
-      // v76 移除光柱底部彩色椭圆圈与半空 3x3 黄色小方块，仅保留纯粹垂直渐变光柱与黑曜铭牌
-      const grad = ctx.createLinearGradient(0, p.sy, 0, 4);
+      const colW = Math.round((b.isT0 ? 14 : 8) * p.sc);
+      const top = Math.round(p.sy * (b.isT0 ? 0.28 : 0.48));
+      ctx.globalAlpha = fade * (this.lootBeams.length > 1 ? 0.4 : 0.6);
+      const grad = ctx.createLinearGradient(0, p.sy, 0, top);
       grad.addColorStop(0, b.glow);
       grad.addColorStop(0.6, b.isT0 ? b.glow : 'rgba(212,175,55,0.12)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
-      ctx.fillRect(p.sx - Math.floor(colW / 2), 4, colW, p.sy - 2);
-
-      ctx.fillStyle = b.core;
-      ctx.globalAlpha = fade * (b.isT0 ? 0.92 : 0.82);
-      const coreW = b.isT0 ? 3 : 2;
-      ctx.fillRect(p.sx - Math.floor(coreW / 2), 6, coreW, p.sy - 4);
-
-      // 3. 悬浮切角黑曜石碑刻铭牌（古典衬线 + 风化低饱和金属色，错落排布避免重叠）
-      if (!is8Bit) {
+      ctx.fillRect(p.sx - Math.floor(colW / 2), top, colW, p.sy - top);
+      const core = ctx.createLinearGradient(0, p.sy, 0, top);
+      core.addColorStop(0, b.core);
+      core.addColorStop(1, 'transparent');
+      ctx.fillStyle = core;
+      ctx.fillRect(p.sx, top, is8Bit || !b.isT0 ? 1 : 2, p.sy - top);
+      if (!is8Bit && b === featured) {
         ctx.globalAlpha = fade * 0.90;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
@@ -3634,7 +3639,7 @@ export const RealStageBridge: any = {
         const cleanIcon = this.formatCultBattleText(b.icon || '❖');
         const tagText = `${cleanIcon} ${b.label}`;
         const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
-        const tagY = Math.max(18, p.sy - 64 - (idx % 3) * 20);
+        const tagY = Math.max(18, p.sy - 64);
         const tagX = Math.max(8, Math.min(w - tw - 8, Math.round(p.sx - tw / 2)));
         const pal = this.temperCultTextColor(b.main || b.core, true);
         ctx.fillStyle = 'rgba(11, 9, 8, 0.90)';
@@ -3645,8 +3650,7 @@ export const RealStageBridge: any = {
         ctx.fillStyle = pal.top;
         ctx.fillText(tagText, tagX + 6, tagY);
       }
-      return true;
-    });
+    }
     ctx.restore();
   },
 
@@ -4456,13 +4460,6 @@ export const RealStageBridge: any = {
       if (this.breakFlashFrames <= 0) this._breakFlashPeak = 14;
     }
 
-    // 登记爆装通天光柱局部光源
-    this.lootBeams.forEach(b => {
-      const pb = projPt(b.x, b.lane);
-      const rgb = b.tier === 'set' ? [40, 210, 108] : (b.tier === 'rune' ? [245, 132, 46] : [228, 186, 68]);
-      this.addDynamicLight(pb.sx, pb.sy - 14, 90, rgb[0], rgb[1], rgb[2], 1.0);
-    });
-
     const sorc = units.find(u => u.id === 'sorc');
     const mercUnit = units.find(u => u.id === 'merc');
     const enemies = units.filter(u => u.team === 'enemy').sort((a, b) => Number(b.isTarget) - Number(a.isTarget));
@@ -4474,11 +4471,8 @@ export const RealStageBridge: any = {
       agg: this.v47Feedback, projPt, is8Bit: false,
     });
 
-    // 2b. 爆装通天光柱
-    this.drawLootBeamsLayer(sCtx, w, h, projPt, false, true);
-    if (eCtx && this.lootBeams.length > 0) {
-      this.drawLootBeamsLayer(eCtx, w, h, projPt, false, false);
-    }
+    // 掉落提示仅画在场景层，避免 HDR 辉光和局部照明叠加遮挡战斗。
+    this.drawLootBeamsLayer(sCtx, w, h, projPt);
 
     // 3. 八专精精准锚点局部 HDR 体积法术与潮湿石板地面微反光（受击硬直 hit_stun 或跑图 idle 时严禁悬停残影弹道！）
     const hasHeroSkillFx = Boolean(sorc && (sorc.phase === 'windup' || sorc.phase === 'active') && enemies.length > 0 && sorc.prog >= 0.08 && sorc.prog <= 0.95);
