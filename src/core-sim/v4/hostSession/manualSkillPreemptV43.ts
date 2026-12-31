@@ -38,13 +38,17 @@ export function isManualSkillGraceExpiredV43(c: any): boolean {
   return (Number(c?.tick) || 0) > exp;
 }
 
+function isHotbarKey(key: string): key is keyof typeof HOTBAR_TO_V4_SLOT {
+  return Object.hasOwn(HOTBAR_TO_V4_SLOT, key);
+}
+
 export function prepareManualSkillPreemptionBeforeStepV43(
   w: SimBattleWorldV4,
   c: any,
 ): PrimarySlotIdV4 | null {
   const rawKey = c?.queuedManualSkill;
   if (typeof rawKey !== 'string' || !rawKey) return null;
-  if (!Object.hasOwn(HOTBAR_TO_V4_SLOT, rawKey)) {
+  if (!isHotbarKey(rawKey)) {
     clearManualHeroSkillQueueV43(c);
     return null;
   }

@@ -357,6 +357,10 @@ function verifyLegacyV42RealmCheckpointRestore(api) {
   delete cp.world.hero.finalPermStats;
   delete cp.world.hero.attackLeechRate;
   delete cp.world.hero.manaLeechRate;
+  const panel = {};
+  api.projectAuthoritativeWorldHeroToHostV44({ hero: { ...cp.world.hero, v41DefenseWired: true } }, panel, 'hell');
+  assert.equal(panel.life_leech_pct, 0, 'Legacy checkpoint without life leech must not display NaN');
+  assert.equal(panel.mana_leech_pct, 0, 'Legacy checkpoint without mana leech must not display NaN');
   delete cp.world.hero.lifeOnHitFlat;
   delete cp.world.hero.healEfficiencyMult;
   delete cp.world.hero.lastFhrScaledControlEndFrame;
@@ -384,6 +388,7 @@ function verifyLegacyV42RealmCheckpointRestore(api) {
 }
 
 const bundle = loadCoreSimBundleV43(`
+  export { projectAuthoritativeWorldHeroToHostV44 } from './src/core-sim/v4/hostSession/v4WorldHeroSyncV43';
   export { buildIsolatedCarrierVectorV41 } from './src/core-sim/v4/hostSession/v41CarrierAndSoftCurveProjectionV43';
   export { applyHeroHitSustainV4 } from './src/core-sim/v4/hostSession/shellLiveCombatDriverV4';
   export { offlineBuildFingerprintV42 } from './src/core-sim/v4/hostSession/offlineQualificationV42';

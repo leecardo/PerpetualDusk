@@ -67,7 +67,7 @@ export function inspectHostAllocationV4(sl: any) {
   const c = ROUTE_C_CLASS_NUMS_V46.includes(pri?.num) ? getPrimaryDoctrineV2(sl.primaryMastery,'C').slots : null;
   const ranks = sl.charBuildV2?.priRanks;
   const a = Array.isArray(b.priSkills) ? b.priSkills : [];
-  const s = Array.isArray(b.secSkills) ? b.secSkills : [];
+  const s: number[] = Array.isArray(b.secSkills) ? b.secSkills : [];
   const idx = doc === 'B' ? 4 : 2;
   const cq = c ? ranks?.[c.aoe.id] ?? 0 : 0;
   const cu = c ? ranks?.[c.single.id] ?? 0 : 0;

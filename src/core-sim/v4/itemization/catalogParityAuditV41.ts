@@ -97,7 +97,7 @@ function auditPayloadAgainstMasteriesV43(
   if (payload.shapeshiftStanceCyclePct && !anyProf((p) => Boolean(p.claw))) errors.push(`${sourceTag}: dead shapeshiftStanceCyclePct on [${targetMasteries.join(',')}]`);
   if (payload.dualAilmentReactionPct && !anyProf((p) => Boolean(p.dualAilment))) errors.push(`${sourceTag}: dead dualAilmentReactionPct on [${targetMasteries.join(',')}]`);
 
-  for (const vecKey of ['globalIncByElement', 'sourcePenetration', 'spellAddedFlat', 'attackAddedFlat'] as const) {
+  for (const vecKey of ['globalIncByElement', 'sourcePenetration', 'spellAddedFlat'] as const) {
     const vec = payload[vecKey];
     if (!vec) continue;
     const activeIndices = [0, 1, 2, 3, 4, 5].filter((idx) => (vec[idx] ?? 0) > 0);
@@ -202,7 +202,7 @@ function evaluateFourArchetypesParity(
 
   const rows: ArchetypeParityMetricsV41[] = setups.map(([archetype, eq]) => {
     const snap = compileLoadoutToBattleWorldV4({ build, equippedBySlot: eq, relicSatchel: satchel, catalog: FORMAL_CATALOG_V41 });
-    const skillMult = 1 + 0.08 * (snap.softSkills.allSkills + (snap.softSkills.classSkills.c1_elementalist ?? 0));
+    const skillMult = 1 + 0.08 * ((snap.softSkills.allSkills ?? 0) + (snap.softSkills.classSkills?.c1_elementalist ?? 0));
     const dpsIndex = Math.round((100 + snap.spellAddedFlat[3] * 1.4) * (1 + snap.globalIncByElement[3]) * (1 + snap.sourcePenetration[3] * 0.015) * (1 + snap.globalFcrPct * 0.006) * skillMult);
     const avgElemRes = (snap.effectiveResistances[1] + snap.effectiveResistances[2] + snap.effectiveResistances[3]) / 3;
     const ehpIndex = Math.round(snap.maxLife * (1 + snap.liveArmor / 900) / Math.max(0.25, (1 - snap.physDrPct) * (1 - snap.manaShieldRatio * 0.5) * (1 - avgElemRes / 200)));

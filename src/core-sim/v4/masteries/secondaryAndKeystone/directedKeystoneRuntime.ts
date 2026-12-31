@@ -102,7 +102,7 @@ export function isPrimaryCombatZoneActiveV43(world: SimBattleWorldV4, draft?: Cr
 function isSecondaryCombatZoneActiveV43(world: SimBattleWorldV4, pools: EvaluatedSkillPoolsV4): boolean {
   const h = world.hero;
   return Boolean(
-    h.activeAuraId || h.shield > 0 || h.manaShieldRatio > 0 || h.shieldBlockChance > 0 || h.dodgeChance > 0 ||
+    h.activeAuraId || h.shield > 0 || h.manaShieldRatio > 0 || h.shieldBlockChance > 0 || (h.dodgeChance ?? 0) > 0 ||
     world.persistentObjects.some((o) => o.terminationReason === null) || world.companions.some((u) => u.state === 'ACTIVE') ||
     world.triggers.length > 0 || pools.effectiveInheritanceLevel > 0 || pools.effectiveSecondaryColumns.r > 0,
   );

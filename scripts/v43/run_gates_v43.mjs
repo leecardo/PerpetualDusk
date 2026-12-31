@@ -295,12 +295,11 @@ function runHygieneSync() {
 }
 
 async function runTscNoEmitAsync() {
-  for (const project of ['tsconfig.json', 'tsconfig.strict-storage.json']) {
-    const label = `tsc --noEmit -p ${project}`;
-    const res = await runNodeScriptAsync('node_modules/typescript/bin/tsc', ['--noEmit', '-p', project]);
-    if (!res.ok) {
-      throw new Error(`${label} failed (exit ${res.code})\n${res.stdout}\n${res.stderr}`);
-    }
+  const tsc = 'node_modules/typescript/bin/tsc';
+  for (const [script, ...args] of [[tsc, '--noEmit'], [tsc, '--noEmit', '-p', 'tsconfig.strict-storage.json'], ['scripts/v4/check_strict_core.mjs']]) {
+    const label = script === tsc ? `tsc ${args.join(' ')}` : script;
+    const res = await runNodeScriptAsync(script, args);
+    if (!res.ok) throw new Error(`${label} failed (exit ${res.code})\n${res.stdout}\n${res.stderr}`);
     console.log(`  [PASS] ${label.padEnd(54)} ${String(res.durationMs).padStart(6)}ms`);
   }
 }

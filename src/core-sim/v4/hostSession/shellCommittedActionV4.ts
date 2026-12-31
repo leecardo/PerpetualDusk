@@ -21,7 +21,7 @@ const decisions = new WeakMap<ActiveActionInstanceV4, ClassSkillDecisionV4>();
 
 // Projectile impacts and later segments can arrive after the casting decision was consumed.
 export function groupHeroHitsV4(enemies: any[], hits: IndependentEffectsV4['hits']) {
-  const groups = new Map<string, { targets: any[]; ids: Set<string>; damage: number; baseKind?: string }>();
+  const groups = new Map<string | undefined, { targets: any[]; ids: Set<string>; damage: number; baseKind?: string }>();
   for (const hit of hits) {
     if (hit.source !== 'action' || hit.damage <= 0) continue;
     const enemy = enemies.find(e => e.id === hit.targetId);

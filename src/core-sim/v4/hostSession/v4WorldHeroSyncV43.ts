@@ -130,7 +130,7 @@ export function snapshotSessionTriggerSourceLabelsV48(
       const rel = sess.relicSatchel.equippedRelics.find((r) => r.relicUid === parts[2]);
       registerTriggerSourceLabelSnapshotV48(world.triggerContribWindowV48, { triggerId: tid, effectId: effId, sourceNameZh: rel?.label ?? '圣物契石', slotOrOriginZh: '圣物匣' });
     } else if (tid.startsWith('hero:mercAura:')) {
-      const mItem = (sess.mercEquippedBySlot as Record<string, any> | undefined)?.[parts[2] ?? ''];
+      const mItem = Object.entries(sess.mercEquippedBySlot ?? {}).find(([slot]) => slot === parts[2])?.[1];
       const nm = mItem ? formatEquipmentDisplayNameV41(mItem, FORMAL_CATALOG_V41) : '随从光环装备';
       registerTriggerSourceLabelSnapshotV48(world.triggerContribWindowV48, { triggerId: tid, effectId: effId, sourceNameZh: nm, slotOrOriginZh: '随从协同' });
     } else {
@@ -271,6 +271,6 @@ export function projectAuthoritativeWorldHeroToHostV44(
   heroSt.v41Res = h.effectiveResistances;
   heroSt.v41_life_on_hit = h.lifeOnHitFlat;
   const baseDiffLeech = Math.max(0.05, resolveBaseDifficultyLeechMultV43(difficulty as any));
-  heroSt.life_leech_pct = (h as any).baseSyncedLeechPctV46 ?? Math.max(0, (h.attackLeechRate / (0.35 * baseDiffLeech)) * 100);
-  heroSt.mana_leech_pct = Math.max(0, (h.manaLeechRate / 0.22) * 100);
+  heroSt.life_leech_pct = (h as any).baseSyncedLeechPctV46 ?? Math.max(0, ((h.attackLeechRate ?? 0) / (0.35 * baseDiffLeech)) * 100);
+  heroSt.mana_leech_pct = Math.max(0, ((h.manaLeechRate ?? 0) / 0.22) * 100);
 }
