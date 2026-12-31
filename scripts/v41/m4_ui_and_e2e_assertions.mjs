@@ -156,43 +156,48 @@ async function exerciseMainAltarWorkshopTenCraftsUi(uiMod, doc, idbAdapter) {
     x.baseId === 'v41_base_15_throw_axe_norm' && !provisioned.inventory.some((prev) => prev.itemUid === x.itemUid));
   assert.ok(axe);
 
+  // 直接设置 value/checked 不触发浏览器 change 事件，需显式刷新当前报价。
+  const previewAndCommit = async () => {
+    await doc.getElementById('btnV41WsPreviewQuote').triggerAsync('click');
+    await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  };
   // Switch to Main Altar Runeword tab (#wsNavBtn_runeword) & craft R04 + R09 runeword -> W06 wipe -> W05 gem -> W09 corrupt -> W10 salvage
   await doc.getElementById('wsNavBtn_runeword').triggerAsync('click');
   doc.getElementById('selV41WsTargetItem').value = axe.itemUid;
   doc.getElementById('selV41WsCraftId').value = 'W05_RUNE';
   doc.getElementById('selV41WsRuneOrJewelParam').value = 'R04';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   doc.getElementById('selV41WsRuneOrJewelParam').value = 'R09';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).rarity, 'runeword');
 
   doc.getElementById('selV41WsCraftId').value = 'W06';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).rarity, 'runeword');
   doc.getElementById('chkV44WsConfirmIrreversibleRisk').checked = true;
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).rarity, 'normal');
 
   doc.getElementById('selV41WsCraftId').value = 'W05_GEM';
   doc.getElementById('selV41WsAffixOrGemParam').value = 'gem_ruby_g1';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   doc.getElementById('selV41WsCraftId').value = 'W06';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   doc.getElementById('selV41WsCraftId').value = 'W05_GEM';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   doc.getElementById('selV41WsCraftId').value = 'W09';
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).corrupted, false);
   doc.getElementById('chkV44WsConfirmIrreversibleRisk').checked = true;
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.find((x) => x.itemUid === axe.itemUid).corrupted, true);
 
   doc.getElementById('selV41WsCraftId').value = 'W10';
   doc.getElementById('chkV41WsConfirmDestroySocketed').checked = false;
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.ok(doc.getElementById('v41WsCommitResultBanner').textContent.includes('SOCKETED_ITEM_REQUIRES_UNSOCKET_OR_CONFIRM'));
   doc.getElementById('chkV41WsConfirmDestroySocketed').checked = true;
-  await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
+  await previewAndCommit();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().inventory.some((x) => x.itemUid === axe.itemUid), false);
 }
 
@@ -217,6 +222,7 @@ async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdap
   assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.disabledSlots.length, 0);
 
   doc.getElementById('chkV41WsConfirmDisableRisk').checked = true;
+  await doc.getElementById('btnV41WsPreviewQuote').triggerAsync('click');
   await doc.getElementById('btnV41WsCommitCraft').triggerAsync('click');
   assert.equal(globalThis.PerpetualDuskV41.session.getCompiledLoadout().heroWear.disabledSlots.includes('mainHand'), true);
   assert.ok(doc.getElementById('equippedSlotsGrid').textContent.includes('未生效：还差'));
