@@ -192,6 +192,7 @@ async function openCdpTab(cdp, url, viewport = { width: 1280, height: 800, mobil
   };
   return {
     targetId, sessionId, bfcacheEvents, pageErrors, evalJs, waitFor,
+    sendCdp: (method, params) => cdp.send(method, params, sessionId),
     lifecycle: (state) => cdp.send('Page.setWebLifecycleState', { state }, sessionId),
     bringToFront: () => cdp.send('Page.bringToFront', {}, sessionId),
     screenshot: async (opts = {}) => (await cdp.send('Page.captureScreenshot', { format: 'png', ...opts }, sessionId)).data,

@@ -4,9 +4,31 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getFreePort, launchChromiumCdp, removeBrowserProfile, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
+import { captureCoverage, coveredBytes, metrics, startMetrics } from './startupCoverage.mjs';
 
-async function measureStartup() {
-  performance.setResourceTimingBufferSize(3000);
+// npm run measure:v48-sprite-startup -- --coverage runs a separate, instrumented cold start.
+const range = (startOffset, endOffset, count) => ({ startOffset, endOffset, count });
+assert.equal(coveredBytes('中🙂AB文', [
+  { ranges: [range(1, 3, 1)] },
+  { ranges: [range(0, 6, 1), range(1, 4, 0), range(4, 5, 0)] },
+]), Buffer.byteLength('中🙂文'));
+
+async function* measureStartup() {
+  const transfers = () => {
+    const resources = performance.getEntriesByType('resource');
+    const sum = entries => ({
+      count: entries.length,
+      transferBytes: entries.reduce((n, e) => n + e.transferSize, 0),
+      encodedBytes: entries.reduce((n, e) => n + e.encodedBodySize, 0),
+      decodedBytes: entries.reduce((n, e) => n + e.decodedBodySize, 0),
+    });
+    const match = pattern => resources.filter(e => pattern.test(new URL(e.name).pathname));
+    const fonts = match(/\.woff2$/);
+    return {
+      js: sum(match(/\.js$/)), sprites: sum(match(/\/assets\/sprites\//)), fonts: sum(fonts),
+      fontFiles: fonts.map(e => new URL(e.name).pathname.split('/').pop()),
+    };
+  };
   const now = () => Math.round(performance.now());
   const until = async (check, label) => {
     while (!check()) {
@@ -34,6 +56,8 @@ async function measureStartup() {
     button.click();
     return selected() === button.dataset.campPri && selected() !== before;
   }, 'pioneer selection');
+  // Completed requests only. Take the snapshot before switching themes.
+  yield { interactiveMs, interactiveTransfers: transfers() };
   const first = await actors;
   const start = now();
   s.applyThemeToDom('fc_8bit');
@@ -41,6 +65,7 @@ async function measureStartup() {
   const fullMs = await Promise.race([full, new Promise((_, reject) => {
     setTimeout(() => reject(new Error('Timeout: full preload')), 30000);
   })]);
+  await document.fonts.ready;
   const entries = performance.getEntriesByType('resource');
   const sprites = entries.filter(e => e.name.includes('/assets/sprites/'));
   const sceneUrls = sprites.filter(e => !e.name.includes('_icons/')).map(e => e.name);
@@ -54,7 +79,8 @@ async function measureStartup() {
   // RGBA8 surface estimate only; excludes browser eviction, GPU copies and non-cache UI images.
   const images = Object.values(cache).flatMap(group => Object.values(group).map(item => item.img || item));
   const rgbaBytes = images.reduce((sum, img) => sum + (img.naturalWidth || img.width) * (img.naturalHeight || img.height) * 4, 0);
-  return { first, interactiveMs, switchMs, fullMs, hdLast: lastRequest('hd2d'), fcLast: lastRequest('fc8'),
+  return { first, switchMs, fullMs, hdLast: lastRequest('hd2d'), fcLast: lastRequest('fc8'),
+    fullTransfers: transfers(),
     resources: entries.length, sprites: sprites.length, attempts: s.v48Stage.textureDecodeRequests,
     cached: images.length, rgbaMiB: +(rgbaBytes / 1048576).toFixed(2), failures: [...s.v48Stage.failedSpriteKeys] };
 }
@@ -66,8 +92,25 @@ try {
     let browser;
     try {
       browser = await launchChromiumCdp(profile);
-      const tab = await browser.openTab(server.url, viewport);
-      const result = await tab.evalJs(`(${measureStartup})()`);
+      const tab = await browser.openTab('about:blank', viewport);
+      const profileOnly = process.argv.includes('--coverage');
+      await tab.sendCdp('Page.addScriptToEvaluateOnNewDocument', {
+        source: 'performance.setResourceTimingBufferSize(3000)',
+      });
+      const baseline = await startMetrics(tab, profileOnly);
+      await tab.navigate(server.url);
+      const { value: result } = await tab.evalJs(`window.startupProbe = (${measureStartup})(); startupProbe.next()`);
+      const [end, chunks] = await Promise.all([metrics(tab), profileOnly && captureCoverage(tab, server.url)]);
+      result.scriptMs = Math.round((end.ScriptDuration - baseline.ScriptDuration) * 1000);
+      result.heapUsedBytes = end.JSHeapUsedSize;
+      assert.ok(result.scriptMs > 0 && result.heapUsedBytes > 0);
+      if (profileOnly) {
+        assert.deepEqual(tab.pageErrors, []);
+        assert.equal(chunks.reduce((n, c) => n + c.bytes, 0), result.interactiveTransfers.js.decodedBytes);
+        console.log(JSON.stringify({ chromium: browser.version.product, viewport, ...result, chunks }));
+        continue;
+      }
+      Object.assign(result, (await tab.evalJs('startupProbe.next()')).value);
       console.log(JSON.stringify({ chromium: browser.version.product, viewport, ...result }));
       assert.deepEqual(tab.pageErrors, []);
       assert.deepEqual(result.failures, []);
