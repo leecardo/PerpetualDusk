@@ -114,5 +114,10 @@ export async function importSingleV42(cr: Host, adapter: IV41StorageAdapter, env
   if (!valid()) throw new Error('提交后租约已转移，请重新加载');
   nextLogicalClockMsV4(bundle.savedAt);
   Object.assign(cr, core, { lastCrc32: bundle.checksumCrc32, activeBufferTag: bundle.bufferTag === 'A' ? 'B' : 'A' });
-  return next;
+  // 写入时共享仓库会拆分存储；按冷加载路径恢复会话，避免保留导入前的仓库元数据。
+  const saved = await adapter.loadSlot(coord);
+  if (!valid() || saved.status !== 'OK' || saved.envelope?.rev !== next.rev) {
+    throw new Error('存档已写入，但无法确认最新角色状态，请重新加载');
+  }
+  return saved.envelope;
 }

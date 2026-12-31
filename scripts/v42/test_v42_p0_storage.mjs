@@ -57,6 +57,17 @@ function fixture() {
   return { cr, banks, adapter, io, run, cold, host };
 }
 const env = archive('expert', '2');
+{
+  const shared = fixture();
+  const item = { itemUid: 'stash_1', baseId: 'v41_base_15_throw_axe_norm', tier: 'normal', rarity: 'normal',
+    itemLevel: 3, maxSockets: 2, sockets: [], activeRunewordId: null, remainingFp: 22, maxInitialFp: 22,
+    corrupted: false, isNaturalT0: false, naturalT0AffixId: null, locked: false, affixes: [],
+    totalGoldInvested: 0, totalDustInvested: 0, dropSalvageGold: 24, dropSalvageDust: 0 };
+  const imported = await shared.run(api.sealEnvelopeV41({ ...env, stash: [item] }));
+  const cold = (await shared.adapter.loadSlot(env)).envelope;
+  assert.deepEqual(imported.stash, [item]);
+  assert.deepEqual(api.sessionFromEnvelopeV41(imported), api.sessionFromEnvelopeV41(cold));
+}
 for (const prefix of ['PD-CHRONICLE-V2-', 'D2CHRONICLE-V2-']) {
   assert.equal(api.decodeAndValidateChronicleArchiveV4(api.encodeChronicleArchiveStringV4({
     slots: [], realms: {}, itemsLedger: {}, activeSlotId: '',
