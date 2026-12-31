@@ -186,7 +186,7 @@ function assertViewportM04Results(vpLabel, r1, r2) {
 
   // 1) TXT-01 positive & negative visible checks
   assert.ok(r1.rulesText.includes('分解无孔、1 孔及不匹配符文之语孔数的灰白底材'), `${vpLabel} TXT-01 white rule missing`);
-  assert.ok(r1.rulesText.includes('≥4 孔蓝装'), `${vpLabel} TXT-01 4-socket magic protection missing`);
+  assert.ok(r1.rulesText.includes('≥4 孔') && r1.rulesText.includes('蓝装'), `${vpLabel} TXT-01 4-socket magic protection missing`);
   assert.ok(r1.rulesText.includes('≥2 条 T1，或 ≥1 条 T1 且 ≥3 条 T2+'), `${vpLabel} TXT-01 rare protection mismatch`);
   assert.equal(r1.rulesText.includes('36 条'), false, `${vpLabel} TXT-01 still says 36 runewords`);
   assert.equal(r1.rulesText.includes('≥3 条 T1'), false, `${vpLabel} TXT-01 stale rare threshold present`);

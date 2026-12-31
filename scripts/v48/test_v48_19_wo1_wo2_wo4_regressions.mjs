@@ -207,6 +207,40 @@ function mountMiniDom(width = 1280, height = 800) {
   return ctx.document;
 }
 
+async function verifyArmedJewelSalvageGuards(doc, strip, live, sampleRare) {
+  const salvage = (scope) => strip.querySelector(`[data-v48-batch-salvage-jewels="${scope}"]`);
+  const search = doc.getElementById('inpInvJewelSearch');
+  await salvage('filtered_rare').click();
+  assert.match(salvage('filtered_rare').textContent, /确认回收/);
+  search.value = '狂热';
+  await search.triggerAsync('input');
+  assert.doesNotMatch(salvage('filtered_rare').textContent, /确认回收/);
+  await strip.querySelector('#btnClearInvJewelSearch').click();
+
+  // A settlement can change candidates without a drawer redraw. Swap the kept facet at equal count.
+  const lock = (locked) => live.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: live.getSession().rev, jewelUids: ['j_u2'], locked });
+  await salvage('duplicate_unique').click();
+  assert.ok((await lock(true)).ok);
+  await salvage('duplicate_unique').click();
+  assert.deepEqual(live.getSession().wallet.jewels.map(j => j.jewelUid), ['j_u1', 'j_u2', 'j_r1']);
+  assert.ok((await lock(false)).ok);
+
+  // Simulate a newly settled drop between preview and confirmation, without a drawer refresh.
+  await salvage('filtered_rare').click();
+  const beforeDrop = live.getSession();
+  const afterDrop = { ...beforeDrop.wallet, jewels: [...beforeDrop.wallet.jewels, { ...sampleRare, jewelUid: 'new_drop' }] };
+  const getSession = live.getSession;
+  try {
+    live.getSession = () => ({ ...beforeDrop, wallet: afterDrop });
+    await salvage('filtered_rare').click();
+    assert.doesNotMatch(salvage('filtered_rare').textContent, /确认回收/);
+    assert.match(salvage('filtered_rare').textContent, /2枚/);
+  } finally {
+    live.getSession = getSession;
+  }
+  assert.equal(live.getSession().rev, beforeDrop.rev);
+}
+
 async function exerciseWo04DomFlow(mod, doc) {
   await mod.UiShell.bootPerpetualDuskBrowserApp();
   doc.getElementById('inpV41HeroName').value = '宝珠整理师';
@@ -245,37 +279,7 @@ async function exerciseWo04DomFlow(mod, doc) {
   assert.ok(strip.querySelector('[data-v48-jewel-stack-count="2"]'), 'Identical facets must show ×2 stack badge');
   assert.equal(strip.querySelectorAll('[data-v48-jewel-group-count]').length, 2);
 
-  const salvage = (scope) => strip.querySelector(`[data-v48-batch-salvage-jewels="${scope}"]`);
-  const search = doc.getElementById('inpInvJewelSearch');
-  await salvage('filtered_rare').click();
-  assert.match(salvage('filtered_rare').textContent, /确认回收/);
-  search.value = '狂热';
-  await search.triggerAsync('input');
-  assert.doesNotMatch(salvage('filtered_rare').textContent, /确认回收/);
-  await strip.querySelector('#btnClearInvJewelSearch').click();
-
-  // A settlement can change candidates without a drawer redraw. Swap the kept facet at equal count.
-  const lock = (locked) => live.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: live.getSession().rev, jewelUids: ['j_u2'], locked });
-  await salvage('duplicate_unique').click();
-  assert.ok((await lock(true)).ok);
-  await salvage('duplicate_unique').click();
-  assert.deepEqual(live.getSession().wallet.jewels.map(j => j.jewelUid), ['j_u1', 'j_u2', 'j_r1']);
-  assert.ok((await lock(false)).ok);
-
-  // Simulate a newly settled drop between preview and confirmation, without a drawer refresh.
-  await salvage('filtered_rare').click();
-  const beforeDrop = live.getSession();
-  const afterDrop = { ...beforeDrop.wallet, jewels: [...beforeDrop.wallet.jewels, { ...jewels[2], jewelUid: 'new_drop' }] };
-  const getSession = live.getSession;
-  try {
-    live.getSession = () => ({ ...beforeDrop, wallet: afterDrop });
-    await salvage('filtered_rare').click();
-    assert.doesNotMatch(salvage('filtered_rare').textContent, /确认回收/);
-    assert.match(salvage('filtered_rare').textContent, /2枚/);
-  } finally {
-    live.getSession = getSession;
-  }
-  assert.equal(live.getSession().rev, beforeDrop.rev);
+  await verifyArmedJewelSalvageGuards(doc, strip, live, jewels[2]);
   await strip.querySelector('[data-v48-jewel-rarity="rare"]').click();
   assert.equal(strip.querySelectorAll('[data-v48-jewel-group-count]').length, 1);
   await strip.querySelector('[data-v48-jewel-rarity="all"]').click();
@@ -303,8 +307,9 @@ async function exerciseWo04DomFlow(mod, doc) {
   await mod.UiShell.switchMainTab('inventory');
   await doc.getElementById('btnShowMaterialsTab').click();
   await doc.querySelector('[data-mat-subtab="jewels"]').click();
-  await salvage('filtered_rare').click();
-  await salvage('filtered_rare').click();
+  const salvageRare = () => strip.querySelector('[data-v48-batch-salvage-jewels="filtered_rare"]');
+  await salvageRare().click();
+  await salvageRare().click();
   assert.deepEqual(live.getSession().wallet.jewels.map(j => j.jewelUid), ['j_u1']);
 }
 
