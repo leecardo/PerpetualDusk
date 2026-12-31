@@ -46,7 +46,7 @@ export function SystemModalsAndBanners(_props: SystemModalsAndBannersProps) {
         <input id="chkFilterMagic" type="checkbox" className="mt-0.5 rounded bg-stone-900 border-stone-600" />
         <div>
           <div className="font-semibold text-sky-200">自动分解普通魔法蓝装（化为奥术粉尘）</div>
-          <div className="text-[11px] text-stone-400">分解普通魔法蓝装；自动保护带全技能/职业技能、天然 ★T0、≥4 孔蓝装及已锁定或含镶嵌物装备。</div>
+          <div className="text-[11px] text-stone-400">保留全主专精 +1 及以上、单条技能 +2 及以上，或技能 +1 另带 T1/T2 词缀的蓝装。仅有职业、技能槽或传承 +1 不保留。≥4 孔、天然 ★T0、已锁定或已镶嵌装备始终保护。</div>
         </div>
       </label>
       <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-stone-800 cursor-pointer">

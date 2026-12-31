@@ -152,7 +152,12 @@ export function resolveDynamicAffixSpawnWeightV44(
   base?: Pick<ItemBaseDefinitionV41, 'baseId' | 'category' | 'implicitPayload'> | null,
   heroClassId?: ClassIdV4,
 ): number {
-  const isWildOrClawAff = DRUID_PELT_AFFIX_IDS_V48.has(affixId) || getAffixFamilyByIdV41(affixId)?.scope === 'claw_body_special';
+  const scope = getAffixFamilyByIdV41(affixId)?.scope;
+  // P/Q 同样加技能等级，但归在 mastery_loop；仅调整随机抽取，不改固定词缀。
+  if (scope === 'soft_skill_bonus' || affixId === 'v41_aff_loop_slot_p_focus' || affixId === 'v41_aff_loop_slot_q_focus') {
+    baseSpawnWeight *= difficulty === 'normal' ? 0.18 : difficulty === 'nightmare' ? 0.32 : 0.42;
+  }
+  const isWildOrClawAff = DRUID_PELT_AFFIX_IDS_V48.has(affixId) || scope === 'claw_body_special';
   if (isDruidBeastHelmBaseV48(base, heroClassId)) {
     if (affixId === 'v41_aff_soft_caster_triad') return 0;
     if (isWildOrClawAff) return baseSpawnWeight * DRUID_PELT_AFFINITY_MULT_V48;

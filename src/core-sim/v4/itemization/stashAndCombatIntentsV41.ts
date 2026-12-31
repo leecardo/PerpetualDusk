@@ -142,10 +142,25 @@ export function isValuableRunewordBaseV41(item: EquipmentInstanceV41): boolean {
   );
 }
 
+export function magicSkillQualityV41(item: EquipmentInstanceV41): 'none' | 'ordinary' | 'premium' {
+  if (item.rarity !== 'magic') return 'none';
+  let hasSkill = false;
+  let hasHighTierCompanion = false;
+  for (const { payload: p, tier } of item.affixes) {
+    if ((p.allPrimarySkills ?? 0) > 0) return 'premium';
+    const bonus = Math.max(p.inheritanceSkillBonus ?? 0, ...Object.values(p.classPrimarySkills ?? {}), ...Object.values(p.primarySlotSkills ?? {}));
+    if (bonus >= 2) return 'premium';
+    if (bonus > 0) hasSkill = true;
+    else if (tier >= 4) hasHighTierCompanion = true;
+  }
+  if (!hasSkill) return 'none';
+  return hasHighTierCompanion ? 'premium' : 'ordinary';
+}
+
 export function isSalvageProtectedV41(item: EquipmentInstanceV41): boolean {
   if (item.locked || item.sockets.some((s) => s.kind !== 'empty')) return true;
   if (item.isNaturalT0 || isValuableRunewordBaseV41(item)) return true;
-  if (item.rarity === 'magic' && item.sockets.length >= 4) return true;
+  if (item.rarity === 'magic') return item.sockets.length >= 4 || magicSkillQualityV41(item) === 'premium';
   if (item.affixes.some((a) => (a.payload.allPrimarySkills ?? 0) > 0 || Boolean(a.payload.classPrimarySkills))) return true;
   if (
     item.rarity === 'unique' ||

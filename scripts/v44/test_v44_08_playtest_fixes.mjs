@@ -2,7 +2,7 @@
 /**
  * PerpetualDusk V4.4 (`v4.4.0.8`) Playtest Hotfix Verification Gate:
  *  1. Issue 1: Equalized `+1~3` single-class skill affix drop rates across all 8 canonical classes
- *     (`max/min <= 1.30` over 12,000 Hell expedition rolls vs old `2.65x` martial skew) while keeping `allowedCategories` intact.
+ *     (`max/min <= 1.30` on amulets from 30,000 Hell drops plus 10,000 targeted rolls) while keeping `allowedCategories` intact.
  *  2. Issue 2: Atomic 24-Rune Upward Cascade (`batch_combine_runes_v44`) — 100% `R01`-equivalence conservation,
  *     single `rev + 1` CAS commit (no `guard < 64` cap, automatic `STALE_REV` reload-and-retry under concurrent wave writes),
  *     explicit `▲ +N` card gain highlight badges, required G3/G4 gem labels on per-rune buttons, and missing-gem stop hints.
@@ -44,7 +44,7 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
   let lootProgress = { normalUniqueMissCount: 0 };
   let grail = { domain: 'normal', discoveredCatalogIds: [] };
 
-  for (let i = 0; i < 12000; i++) {
+  for (let i = 0; i < 30000; i++) {
     const out = api.rollExpeditionLootV41({
       rngStreams: rng, difficulty: 'hell', areaLevel: 76, nextItemSequence: seq,
       lootProgress, grail, magicFind: 120, isBossEncounter: false,
@@ -71,7 +71,7 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
   const minCount = Math.min(...vals);
   assert.ok(minCount >= 25, `Expected meaningful sample per class, got ${JSON.stringify(counts)}`);
   const amuletBase = api.FORMAL_CATALOG_V41.getBaseById('v41_base_29_amulet_eli');
-  for (let i = 0; i < 3000; i++) {
+  for (let i = 0; i < 10000; i++) {
     const rolled = api.rollScopedAffixesV41({ base: amuletBase, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull: () => { const d = api.drawFloat01V4(rng, 'lootAndForge'); rng = d.streams; return d.value; } });
     for (const aff of rolled) if (amulet.has(aff.affixId)) amulet.set(aff.affixId, amulet.get(aff.affixId) + 1);
   }
@@ -274,7 +274,6 @@ async function exerciseUiDualWieldRuneBadgesAnd7ACopy(mod, doc) {
   // Issue 4: Equip 1st 1H weapon to mainHand, then 2nd 1H weapon directly to offHand from Bag list without opening detail!
   mod.UiShell.switchMainTab('inventory');
   await doc.getElementById('btnShowBagTab').click();
-  const grid = doc.getElementById('inventoryItemsGrid');
   const findEquipBtn = (uid, slot) =>
     doc.getElementById('inventoryItemsGrid').querySelectorAll(`[data-v41-equip-hero="${uid}"]`)
       .find((b) => b.getAttribute('data-v41-slot') === slot);

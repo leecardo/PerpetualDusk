@@ -164,11 +164,14 @@ try {
   assert.equal(m.resolveDynamicAffixSpawnWeightV44('v41_aff_core_perm_str', 100, 'normal'), 100);
   assert.equal(m.resolveDynamicAffixSpawnWeightV44('v41_aff_core_perm_str', 100, 'hell'), 85);
   assert.equal(m.resolveDynamicAffixSpawnWeightV44('v41_aff_core_max_mana', 100, 'torment'), 85);
+  for (const id of ['v41_aff_soft_all_primary', 'v41_aff_soft_inheritance', 'v41_aff_loop_slot_p_focus', 'v41_aff_loop_slot_q_focus', 'v43_aff_loop_slot_t_focus', 'v43_aff_loop_slot_u_focus']) {
+    assert.deepEqual(['normal', 'nightmare', 'hell', 'torment'].map(d => m.resolveDynamicAffixSpawnWeightV44(id, 100, d)), [18, 32, 42, 42], id);
+  }
 
   let rngPqtu = m.createRngStreamsV4(441204);
   let rareCnt = 0;
   const hitSlot = { P: 0, Q: 0, T: 0, U: 0 };
-  for (let i = 1; i <= 12000; i++) {
+  for (let i = 1; i <= 36000; i++) {
     const r = m.rollExpeditionLootV41({
       rngStreams: rngPqtu,
       difficulty: 'hell',
@@ -195,10 +198,10 @@ try {
   const qPct = (hitSlot.Q / rareCnt) * 100;
   const tPct = (hitSlot.T / rareCnt) * 100;
   const uPct = (hitSlot.U / rareCnt) * 100;
-  assert.ok(pPct >= 1.6 && pPct <= 2.9, `P rate=${pPct.toFixed(2)}%`);
-  assert.ok(qPct >= 1.2 && qPct <= 2.4, `Q rate=${qPct.toFixed(2)}%`);
-  assert.ok(tPct >= 1.6 && tPct <= 2.9, `T rate=${tPct.toFixed(2)}%`);
-  assert.ok(uPct >= 1.2 && uPct <= 2.4, `U rate=${uPct.toFixed(2)}%`);
+  assert.ok(pPct >= 0.65 && pPct <= 1.5, `P rate=${pPct.toFixed(2)}%`);
+  assert.ok(qPct >= 0.5 && qPct <= 1.2, `Q rate=${qPct.toFixed(2)}%`);
+  assert.ok(tPct >= 0.65 && tPct <= 1.5, `T rate=${tPct.toFixed(2)}%`);
+  assert.ok(uPct >= 0.5 && uPct <= 1.2, `U rate=${uPct.toFixed(2)}%`);
 
   // 5. Normal speed-farm economy convergence & endgame-only 800 unique soft pity
   for (const diff of ['normal', 'nightmare']) {

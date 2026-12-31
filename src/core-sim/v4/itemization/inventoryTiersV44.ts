@@ -26,7 +26,7 @@ import type { V41SessionState } from './intentPlannerV41.js';
 import { compileLoadoutToBattleWorldV4, type CompiledLoadoutSnapshotV41 } from './loadoutAggregatorV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { filterComparisonCapWarningsV43, type CapOverflowWarningV43 } from './overflowCapWarningsV43.js';
-import { isSalvageProtectedV41, isValuableRunewordBaseV41 } from './stashAndCombatIntentsV41.js';
+import { isSalvageProtectedV41, isValuableRunewordBaseV41, magicSkillQualityV41 } from './stashAndCombatIntentsV41.js';
 import { computeItemEffectiveReqsAndPermV41, validateLoadoutHardConstraintsV41 } from './wearFixedPointV41.js';
 import { computeSalvageYieldV41 } from './workshopRitualsAndSalvageV41.js';
 
@@ -242,7 +242,7 @@ export function evaluateInventoryItemL1V44(
   const isRunewordBase = isValuableRunewordBaseV41(item);
   const isMercUsable = Boolean(base && (base.allowedMercSlots?.length ?? 0) > 0);
   const isCrossClassTreasure =
-    (hasOtherClassSkill && !hasOwnClassSkill) ||
+    (hasOtherClassSkill && !hasOwnClassSkill && magicSkillQualityV41(item) !== 'ordinary') ||
     (classRestrictedOut && (item.rarity === 'unique' || item.rarity === 'set' || item.rarity === 'monster_infrequent' || item.isNaturalT0));
 
   const roleTagsZh: InventoryRoleTagV44[] = [];
@@ -291,6 +291,7 @@ export function evaluateInventoryItemL2V44(
   if (item.rarity === 'normal' && item.sockets.every((s) => s.kind === 'empty')) {
     return { worthComparing: false, reasonsZh: [] };
   }
+  if (magicSkillQualityV41(item) === 'ordinary') return { worthComparing: false, reasonsZh: [] };
   const reasons: string[] = [];
   if (item.isNaturalT0) reasons.push('★T0太古词缀');
   if (item.rarity === 'unique' || item.rarity === 'set' || item.rarity === 'runeword' || item.rarity === 'monster_infrequent' || item.rarity === 'crafted') {
@@ -342,7 +343,7 @@ export function evaluatePostRunLootTriageV44(
   for (const it of items) {
     const l1 = evaluateInventoryItemL1V44(it, ctx);
     const l2 = evaluateInventoryItemL2V44(it, l1, ctx);
-    const hasSlotSkills = it.affixes.some((a) => Boolean(a.payload.primarySlotSkills) || (a.payload.inheritanceSkillBonus ?? 0) > 0);
+    const hasSlotSkills = it.rarity !== 'magic' && it.affixes.some((a) => Boolean(a.payload.primarySlotSkills) || (a.payload.inheritanceSkillBonus ?? 0) > 0);
     const protectedKeep = isSalvageProtectedV41(it) || hasSlotSkills || l1.isFirstGrail || l1.isRunewordBase || l1.isCrossClassTreasure;
     if (l2.worthComparing) worthCompareUids.push(it.itemUid);
     else if (protectedKeep || it.locked || !it.sockets.every((s) => s.kind === 'empty')) keepProtectedUids.push(it.itemUid);

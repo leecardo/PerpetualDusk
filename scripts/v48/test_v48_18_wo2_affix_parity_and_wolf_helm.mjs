@@ -43,7 +43,7 @@ for (let i = 0; i < 10000; i++) {
   }
 }
 const amuVals = Object.values(amuCounts);
-assert.ok(Math.min(...amuVals) >= 380, `Expected >=380 hits per triad on 10k amulets: ${JSON.stringify(amuCounts)}`);
+assert.ok(amuVals.every(n => n >= 150 && n <= 280), `Expected 1.5–2.8% per triad on Hell amulets: ${JSON.stringify(amuCounts)}`);
 assert.ok(Math.max(...amuVals) / Math.min(...amuVals) <= 1.18, `Amulet triad skew > 1.18: ${JSON.stringify(amuCounts)}`);
 
 // 2. 10,000 Monte Carlo rolls across Druid beast/wolf spirit_crown bases: 0% caster triad & 2.2x wild/claw affinity
@@ -97,4 +97,24 @@ const snap = api.compileLoadoutToBattleWorldV4({
   ...initSess, equippedBySlot: { ...initSess.equippedBySlot, helm: legacyCrown }, catalog: api.FORMAL_CATALOG_V41,
 });
 assert.equal(snap.softSkills.classSkills?.c1_elementalist, 2, 'Legacy saved spirit_crown caster triad must stay 100% active');
+
+const ctx = api.createInventoryL1ContextV44(initSess, snap);
+const skill = (payload, tier = 1) => ({ ...legacyCrown.affixes[0], tier, reqLevel: 1, payload });
+const blue = { ...legacyCrown, rarity: 'magic', baseId: 'v41_base_29_amulet_norm', sockets: [] };
+const plusOne = skill(caster.buildPayload(1));
+for (const [affixes, keep] of [
+  [[plusOne], false], [[skill(martial.buildPayload(1))], false],
+  [[skill({ primarySlotSkills: { P: 1 } })], false], [[skill({ inheritanceSkillBonus: 1 })], false],
+  [[plusOne, skill({ globalFcrPct: 0.05 }, 3)], false],
+  [[skill({ globalFcrPct: 0.1 }, 4), plusOne], true], [[skill({ allPrimarySkills: 1 })], true],
+  [[skill(martial.buildPayload(2))], true], [[skill({ primarySlotSkills: { U: 2 } })], true],
+  [[skill({ inheritanceSkillBonus: 2 })], true],
+]) {
+  const item = { ...blue, affixes };
+  assert.equal(api.isSalvageProtectedV41(item), keep);
+  assert.equal(api.evaluatePostRunLootTriageV44([item], ctx).safeSalvageCandidates.length, keep ? 0 : 1);
+}
+for (const override of [{ locked: true }, { sockets: [{ kind: 'gem' }] }, { sockets: Array(4).fill({ kind: 'empty' }) }, { rarity: 'rare' }]) {
+  assert.ok(api.isSalvageProtectedV41({ ...blue, affixes: [plusOne], ...override }));
+}
 console.log('[PASS] test_v48_18 10k amulet 55/55/55 parity, 10k wolf-helm 0% caster & 2.2x wild/claw affinity, legacy save 100% compatible');
