@@ -134,7 +134,7 @@ async function evalCombatGrailCodexInTab(tab) {
       return {
         batDefaultCollapsed,
         stayedOpen,
-        contribOk: activeContribText.includes('感电脉搏护手') && activeContribText.includes('理论机会') && activeContribText.includes('概率未中'),
+        contribOk: activeContribText.includes('感电脉搏护手') && activeContribText.includes('触发机会') && activeContribText.includes('满足条件') && activeContribText.includes('概率未中'),
         grailOk: grailPinText.includes('凛霜护盾新星'),
         codexOk: codexText.includes('凛霜护盾新星'),
         overflow34: Math.max(overflowBat, overflowGrail),

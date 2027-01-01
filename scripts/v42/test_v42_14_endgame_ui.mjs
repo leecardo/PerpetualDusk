@@ -149,7 +149,7 @@ async function verifySettlingChoiceOfflineAndXss(cdp, h, viewport) {
     await click('sunder:skill');
     await js('fixture.throwOnce = true;');
     await click('commit');
-    await cdp.waitFor('document.body.textContent.includes("提交结果待确认")');
+    await cdp.waitFor('document.body.textContent.includes("上次操作的结果尚未确认，请勿重复支付")');
     const id = await js('return fixture.calls.at(-1).context.operationId;');
     await click('commit');
     await cdp.waitFor('!document.querySelector("[role=dialog]")');
@@ -196,7 +196,7 @@ async function productionChecks(browser, origin, viewport) {
     await cdp.evalAsync(`document.querySelector('[data-tab="workshop"]')?.click(); document.querySelector('[data-ws="pandemonium"]')?.click();`);
     await cdp.waitFor('document.querySelector("#v42EndgameWorkbench [data-endgame-owner]")');
     assert.equal(await cdp.evalAsync('return document.getElementById("v41WorkshopCraftBench").classList.contains("hidden");'), true);
-    assert.match(await cdp.evalAsync('return document.getElementById("v42EndgameWorkbench").textContent;'), /单活租约已失效|每场单独确认/);
+    assert.match(await cdp.evalAsync('return document.getElementById("v42EndgameWorkbench").textContent;'), /游戏正在另一窗口运行|每场单独确认/);
     assert.equal(await cdp.evalAsync('return !!document.querySelector("#v42EndgameWorkbench button:not(:disabled)");'), false);
     assert.equal(await cdp.evalAsync('return !!document.getElementById("selV41WsQuickRelic");'), true, 'Keep existing relic equip controls');
     await cdp.evalAsync(`document.querySelector('[data-ws="runeword"]').click();`);

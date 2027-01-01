@@ -198,26 +198,27 @@ export function evaluateLoadoutCapWarningsV43(
   const maxSlvl = V4_POINT_BUDGET.maxEffectiveSkillLevel;
 
   if (ov.stage2ConversionOverflowRatio > 1e-4) {
-    out.push(mkWarning('stage2_conversion', '阶段2转伤', '100%', fmtPctClean(ov.stage2ConversionOverflowRatio * 100), ov.stage2ConversionOverflowRatio));
+    out.push(mkWarning('stage2_conversion', '装备伤害转化', '100%', fmtPctClean(ov.stage2ConversionOverflowRatio * 100), ov.stage2ConversionOverflowRatio));
   }
   if ((sp.usesCastFcr && snap.globalFcrPct >= sp.fcrCapPct) || snap.globalFcrPct > 280) {
     const cap = sp.usesCastFcr ? sp.fcrCapPct : 280;
     const over = Math.max(0, snap.globalFcrPct - cap);
-    out.push(mkWarning('speed_fcr', `施法速度(${sp.minCastFrames}帧底线)`, `${cap}%`, fmtPctClean(over), over));
+    out.push(mkWarning('speed_fcr', '施法速度(最快上限)', `${cap}%`, fmtPctClean(over), over));
   }
   if (sp.usesAttackIas && sp.activeCarrierIasPct >= sp.iasCapPct) {
     const over = Math.max(0, sp.activeCarrierIasPct - sp.iasCapPct);
-    out.push(mkWarning('speed_ias', `攻击速度(${sp.minAttackFrames}帧底线)`, `${sp.iasCapPct}%`, fmtPctClean(over), over));
+    out.push(mkWarning('speed_ias', '攻击速度(最快上限)', `${sp.iasCapPct}%`, fmtPctClean(over), over));
   }
   if ((sp.usesDeploy && snap.deploySpeedPct >= sp.deployCapPct) || snap.deploySpeedPct > 195) {
     const cap = sp.usesDeploy ? sp.deployCapPct : 195;
     const over = Math.max(0, snap.deploySpeedPct - cap);
-    out.push(mkWarning('speed_deploy', `部署速度(${sp.minDeployFrames}帧底线)`, `${cap}%`, fmtPctClean(over), over));
+    out.push(mkWarning('speed_deploy', '机关部署速度(最快上限)', `${cap}%`, fmtPctClean(over), over));
   }
+  const slotRoleZh: Readonly<Record<PrimarySlotIdV4, string>> = { P: '起手[6]', Q: '主攻[7]', T: '战术[5]', U: '终极强化[8]' };
   for (const s of ['P', 'Q', 'T', 'U'] as const) {
     if (pools.slotUnlocked[s] && pools.effectiveSlotLevels[s] >= maxSlvl) {
       const over = ov.skillLevelOverflowBySlot[s];
-      out.push(mkWarning(`skill_slot_${s}`, `主技能[${s}槽]`, `Lv.${maxSlvl}`, `${over}级`, over));
+      out.push(mkWarning(`skill_slot_${s}`, `主技能(${slotRoleZh[s]})`, `Lv.${maxSlvl}`, `${over}级`, over));
     }
   }
   if (pools.inheritanceMilestoneTier > 0 && pools.effectiveInheritanceLevel >= maxSlvl) {

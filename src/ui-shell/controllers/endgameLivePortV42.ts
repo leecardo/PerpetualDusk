@@ -29,9 +29,9 @@ export const endgameLivePortV42: EndgameUiPortV42 = {
   },
   async execute(command, context) {
     const hooks = getShellLeaseHooksV4();
-    if (hooks && !hooks.isActiveForNewWork?.()) return { ok: false, message: '单活租约已失效，请恢复写权后重试。' };
+    if (hooks && !hooks.isActiveForNewWork?.()) return { ok: false, message: '游戏正在另一窗口运行，请回到原窗口或切换至当前窗口后再试。' };
     const recovering = command.kind === 'resume' || command.kind === 'settle' || command.kind === 'abandon';
-    if (!context.scopeId || context.scopeId !== realmScopeV42() || (!recovering && realmRuntimeBusyV42())) return { ok: false, message: '角色、租约或事务状态已变化，请重新加载后确认。' };
+    if (!context.scopeId || context.scopeId !== realmScopeV42() || (!recovering && realmRuntimeBusyV42())) return { ok: false, message: '角色、窗口状态或秘境场次已变化，请关闭后重新核对，请勿重复支付。' };
     let ok = false;
     switch (command.kind) {
       case 'open': ok = await openLiveRealmV42(command.quote, context.operationId); break;
@@ -42,10 +42,10 @@ export const endgameLivePortV42: EndgameUiPortV42 = {
       case 'claim_sunder': ok = await claimLiveSunderV42(command, context.operationId); break;
       case 'claim_offline': {
         const result = await claimRealOfflineRewardsUnifiedV4({ source: 'button' });
-        return { ok: result.ok, message: result.ok ? '已提交离线结算。' : '离线结算未完成，请查看离线战报与待结算时长。' };
+        return { ok: result.ok, message: result.ok ? '已领取离线收益。' : '离线收益领取尚未完成，请查看离线收益面板与剩余时长。' };
       }
     }
-    return { ok, message: ok ? '已提交并恢复最新状态。' : '尚未完成；权益已保留，请检查仓库、报价或恢复状态。' };
+    return { ok, message: ok ? '操作已完成并更新进度。' : '操作尚未完成；已支付场次或待领奖励仍会保留，请在上方恢复栏或背包仓库核对状态。' };
   },
 };
 export function bindProductionEndgameV42(): void {

@@ -81,11 +81,23 @@ import {
   renderAltarW11DualPoolSubBenchHtmlV46,
 } from './v46ThreatAndAltarUi';
 import {
-  buildWorkshopJewelSelectOptionsHtmlV48,
   facetFamiliesForTargetV48,
-  renderWorkshopJewelPickerHtmlV48,
+  renderWorkshopJewelPickerHtmlV49,
   type JewelRarityFilterV48,
+  type JewelSortModeV49,
+  type JewelStatTagV48,
 } from './v48JewelOrganizationUi';
+import {
+  buildJewelFilterOnlyKeyV49,
+  createJewelConfirmSnapshotV49,
+  locateJewelInProjectionV49,
+  projectJewelBoxCachedV49,
+} from './inventory/jewelBoxProjectionV49';
+import {
+  buildV41HeroSessionKeyV49,
+  closeJewelConfirmModalV49,
+  openJewelConfirmModalV49,
+} from './v49JewelConfirmModalUi';
 import { WorkshopWorkspace } from './workshopWorkspaceController';
 
 const workshopHost = globalThis as { PerpetualDuskV41?: { focusedWorkshopItemUid?: string } };
@@ -178,7 +190,18 @@ let _activeAltarPreviewToken = '';
 let _wsActiveRunewordId = '';
 let _wsDefeatGemElement: ElementV4 | null = null;
 let _wsJewelRarityFilter: JewelRarityFilterV48 = 'all';
+let _wsJewelStatFilter: JewelStatTagV48 = 'all';
+let _wsJewelOnlyLocked = false;
+let _wsJewelSearchKw = '';
+let _wsJewelSortMode: JewelSortModeV49 = 'default';
+let _wsJewelPage = 0;
+let _wsJewelPrevFilterSortKey = '';
+let _wsSelectedJewelUid = '';
+let _wsJewelClearedNoticeZh = '';
+let _wsExpandedGroupKey = '';
+let _wsJewelMemberPage = 0;
 let _wsFocusedJewelUid = '';
+let _wsJewelImeComposingV49 = false;
 
 export interface AltarUiContextSnapshotV44 {
   readonly workshopTab: string;
@@ -225,6 +248,9 @@ export function restoreAltarUiSnapshotV44(snap: AltarUiContextSnapshotV44): void
     !snap.targetItemUid || (v41 && locateWorkshopItemV41(v41.getSession(), snap.targetItemUid, FORMAL_CATALOG_V41).found),
   );
   const safeUid = itemStillExists ? (snap.targetItemUid || '') : '';
+  if (snap.craftMode === 'W05_JEWEL') {
+    _wsSelectedJewelUid = snap.runeOrJewelParam.startsWith('jewel:') ? snap.runeOrJewelParam.slice(6) : '';
+  }
   const g = workshopHost;
   if (g.PerpetualDuskV41) g.PerpetualDuskV41.focusedWorkshopItemUid = safeUid;
   resetAllWorkshopRiskConfirmationsDom();
@@ -376,9 +402,25 @@ function resetAllWorkshopRiskConfirmationsDom(): void {
   }
 }
 
-export function focusAltarSocketJewelUidV48(jewelUid: string): void {
-  _wsFocusedJewelUid = jewelUid;
+function resetWorkshopJewelFiltersV49(): void {
   _wsJewelRarityFilter = 'all';
+  _wsJewelStatFilter = 'all';
+  _wsJewelOnlyLocked = false;
+  _wsJewelSearchKw = '';
+  _wsJewelSortMode = 'default';
+  _wsJewelPage = 0;
+  _wsJewelPrevFilterSortKey = '';
+  _wsExpandedGroupKey = '';
+  _wsJewelMemberPage = 0;
+}
+
+export function focusAltarSocketJewelUidV48(jewelUid: string): void {
+  resetWorkshopJewelFiltersV49();
+  _wsFocusedJewelUid = jewelUid;
+  _wsSelectedJewelUid = jewelUid;
+  _wsJewelClearedNoticeZh = '';
+  _wsExpandedGroupKey = '';
+  closeJewelConfirmModalV49(false);
   Game.workshopTab = 'runeword';
   if (typeof document !== 'undefined') {
     const craftSel = document.getElementById('selV41WsCraftId') as HTMLSelectElement | null;
@@ -394,8 +436,13 @@ export function resetAltarWorkbenchUiStateV44(): void {
   _lastRenderedAltarItemUid = '';
   _wsActiveRunewordId = '';
   _wsDefeatGemElement = null;
-  _wsJewelRarityFilter = 'all';
+  resetWorkshopJewelFiltersV49();
+  _wsSelectedJewelUid = '';
+  _wsJewelClearedNoticeZh = '';
+  _wsExpandedGroupKey = '';
   _wsFocusedJewelUid = '';
+  _wsJewelImeComposingV49 = false;
+  closeJewelConfirmModalV49(false);
   resetAllWorkshopRiskConfirmationsDom();
 }
 
@@ -438,7 +485,7 @@ function readAltarDomParams(v41: V41LiveSession) {
   const gemColor: GemColorV41 = (gemId.split('_')[1] as GemColorV41 | undefined) ?? 'ruby';
   const affixId = /^v4\d_aff_/.test(paramA) ? paramA : 'v41_aff_core_max_life';
   const runeId: RuneIdV41 = paramB.startsWith('R') ? (paramB as RuneIdV41) : 'R01';
-  const jewelUid = paramB.startsWith('jewel:') ? paramB.slice('jewel:'.length) : (sess.wallet.jewels[0]?.jewelUid ?? '');
+  const jewelUid = paramB.startsWith('jewel:') ? paramB.slice('jewel:'.length) : '';
 
   return {
     sess, itemUid, mode, gemId, gemColor, affixId, runeId, jewelUid,
@@ -682,18 +729,54 @@ function renderDynamicSubBench(v41: V41LiveSession, selectedItem: EquipmentInsta
   }
 
   if (mode === 'W05_JEWEL') {
-    const selVal = (document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null)?.value || '';
-    const selUid = selVal.startsWith('jewel:') ? selVal.slice(6) : '';
+    const proj = projectJewelBoxCachedV49('ws', buildV41HeroSessionKeyV49(v41), w.jewels, {
+      rarity: _wsJewelRarityFilter,
+      statTag: _wsJewelStatFilter,
+      onlyLocked: _wsJewelOnlyLocked,
+      keyword: _wsJewelSearchKw,
+      sortMode: _wsJewelSortMode,
+      page: _wsJewelPage,
+      prevFilterSortKey: _wsJewelPrevFilterSortKey,
+    });
+    _wsJewelPage = proj.page;
+    _wsJewelPrevFilterSortKey = proj.filterSortKey;
+
+    const selectedJewel = _wsSelectedJewelUid && proj.matchedUidSet.has(_wsSelectedJewelUid)
+      ? (w.jewels.find((j) => j.jewelUid === _wsSelectedJewelUid) ?? null)
+      : null;
+
     const equippedFacetFamilies = facetFamiliesForTargetV48(
       selectedItem, Object.values(sess.equippedBySlot), Object.values(sess.mercEquippedBySlot),
     );
-    const pickerHtml = renderWorkshopJewelPickerHtmlV48({
-      jewels: w.jewels,
-      selectedJewelUid: selUid,
+    const pickerHtml = renderWorkshopJewelPickerHtmlV49({
+      proj,
+      selectedJewel,
+      clearedNoticeZh: _wsJewelClearedNoticeZh,
       rarityFilter: _wsJewelRarityFilter,
+      statFilter: _wsJewelStatFilter,
+      onlyLocked: _wsJewelOnlyLocked,
+      keyword: _wsJewelSearchKw,
+      sortMode: _wsJewelSortMode,
+      expandedGroupKey: _wsExpandedGroupKey,
+      memberPage: _wsJewelMemberPage,
       equippedFacetFamilies,
     });
+    const activeInp = document.activeElement as HTMLInputElement | null;
+    const preserveSearchFocus = Boolean(activeInp && activeInp.id === 'inpWsJewelSearch');
+    const caretStart = preserveSearchFocus ? activeInp!.selectionStart : null;
+    const caretEnd = preserveSearchFocus ? activeInp!.selectionEnd : null;
     renderSafeHtml(subBox, `<div class="space-y-3">${matrixHtml}${pickerHtml}</div>`);
+    if (preserveSearchFocus && !_wsJewelImeComposingV49) {
+      const nextInp = document.getElementById('inpWsJewelSearch') as HTMLInputElement | null;
+      if (nextInp) {
+        nextInp.focus();
+        try {
+          if (caretStart !== null && caretEnd !== null) nextInp.setSelectionRange(caretStart, caretEnd);
+        } catch {
+          // ignore search input without setSelectionRange support
+        }
+      }
+    }
     return;
   }
 
@@ -889,7 +972,7 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
   const needTargetItem = mode !== 'W07_GEM' && mode !== 'W07_RUNE';
   const isW11Mode = mode === 'W11_DEFENSE' || mode === 'W11_MASTERY' || mode === 'W11';
   const needAffixOrGem = mode === 'W01' || isW11Mode || mode === 'W03' || mode === 'W05_GEM' || mode === 'W07_GEM' || mode === 'W08';
-  const needRuneOrJewel = mode === 'W05_RUNE' || mode === 'W05_JEWEL' || mode === 'W07_RUNE';
+  const needRuneOrJewel = mode === 'W05_RUNE' || mode === 'W07_RUNE';
   document.getElementById('wsParamWrapTargetItem')?.classList.toggle('hidden', !needTargetItem);
   document.getElementById('wsParamWrapAffixOrGem')?.classList.toggle('hidden', !needAffixOrGem);
   document.getElementById('wsParamWrapRuneOrJewel')?.classList.toggle('hidden', !needRuneOrJewel);
@@ -938,16 +1021,70 @@ export function renderV41MainWorkshopBench(v41Opt?: V41LiveSession | null): bool
 
   const runeJewelSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
   if (runeJewelSel) {
-    const prev = _wsFocusedJewelUid && mode === 'W05_JEWEL' ? `jewel:${_wsFocusedJewelUid}` : runeJewelSel.value;
+    const prev = runeJewelSel.value;
     let nextRuneJewelOpts = '';
     let preferredVal = prev;
     let forceSelect = false;
     if (mode === 'W05_JEWEL') {
-      const built = buildWorkshopJewelSelectOptionsHtmlV48(w.jewels, prev);
-      nextRuneJewelOpts = built.html;
-      preferredVal = built.resolvedValue;
-      forceSelect = Boolean(_wsFocusedJewelUid);
-      if (_wsFocusedJewelUid) _wsFocusedJewelUid = '';
+      if (_wsFocusedJewelUid) {
+        const fullProj = projectJewelBoxCachedV49('ws', buildV41HeroSessionKeyV49(v41), w.jewels, {
+          rarity: _wsJewelRarityFilter,
+          statTag: _wsJewelStatFilter,
+          onlyLocked: _wsJewelOnlyLocked,
+          keyword: _wsJewelSearchKw,
+          sortMode: _wsJewelSortMode,
+          page: 0,
+          prevFilterSortKey: '',
+        });
+        const loc = locateJewelInProjectionV49(fullProj, _wsFocusedJewelUid);
+        if (loc) {
+          _wsSelectedJewelUid = _wsFocusedJewelUid;
+          _wsJewelPage = loc.page;
+          _wsJewelPrevFilterSortKey = fullProj.filterSortKey;
+          if (loc.group.count > 1) {
+            _wsExpandedGroupKey = loc.group.groupKey;
+            _wsJewelMemberPage = loc.memberPage;
+          }
+          _wsJewelClearedNoticeZh = '';
+        } else {
+          _wsSelectedJewelUid = '';
+          _wsJewelClearedNoticeZh = '原指定宝珠已不在材料匣内，请重新选择一枚待镶嵌宝珠。';
+        }
+        _wsFocusedJewelUid = '';
+      } else if (!_wsSelectedJewelUid && prev.startsWith('jewel:')) {
+        _wsSelectedJewelUid = prev.slice(6);
+      }
+
+      const checkProj = projectJewelBoxCachedV49('ws', buildV41HeroSessionKeyV49(v41), w.jewels, {
+        rarity: _wsJewelRarityFilter,
+        statTag: _wsJewelStatFilter,
+        onlyLocked: _wsJewelOnlyLocked,
+        keyword: _wsJewelSearchKw,
+        sortMode: _wsJewelSortMode,
+        page: _wsJewelPage,
+        prevFilterSortKey: _wsJewelPrevFilterSortKey,
+      });
+      _wsJewelPage = checkProj.page;
+      _wsJewelPrevFilterSortKey = checkProj.filterSortKey;
+
+      if (_wsSelectedJewelUid && !checkProj.matchedUidSet.has(_wsSelectedJewelUid)) {
+        const stillInWallet = w.jewels.some((j) => j.jewelUid === _wsSelectedJewelUid);
+        _wsSelectedJewelUid = '';
+        _wsJewelClearedNoticeZh = stillInWallet
+          ? '当前筛选条件已排除原选宝珠，已清除选择，请重新点选或重置筛选。'
+          : '原选宝珠已镶嵌或移出材料匣，请在下方重新点选一枚宝珠。';
+      }
+      const validSel = _wsSelectedJewelUid ? w.jewels.find((j) => j.jewelUid === _wsSelectedJewelUid) : undefined;
+      if (validSel) {
+        const val = `jewel:${validSel.jewelUid}`;
+        nextRuneJewelOpts = `<option value="${escHtmlV41(val)}">${escHtmlV41(validSel.label)} (Lv.${validSel.reqLevel})</option>`;
+        preferredVal = val;
+      } else {
+        _wsSelectedJewelUid = '';
+        nextRuneJewelOpts = '<option value="">— 未选定待镶嵌宝珠 —</option>';
+        preferredVal = '';
+      }
+      forceSelect = true;
     } else if (mode === 'W07_RUNE') {
       nextRuneJewelOpts = ALL_24_RUNES_V41.filter((r) => V41_RUNE_UPGRADE_RECIPES.some((x) => x.outputRuneId === r.runeId))
         .map((r) => {
@@ -1104,6 +1241,59 @@ export function bindV41MainWorkshopEvents(): void {
       if (wsJewelRarityBtn) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         _wsJewelRarityFilter = (wsJewelRarityBtn.getAttribute('data-v48-ws-jewel-rarity') || 'all') as JewelRarityFilterV48;
+        _wsJewelPage = 0;
+        closeJewelConfirmModalV49(false);
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      const wsJewelStatBtn = target.closest('[data-v49-ws-jewel-stat]') as HTMLElement | null;
+      if (wsJewelStatBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsJewelStatFilter = (wsJewelStatBtn.getAttribute('data-v49-ws-jewel-stat') || 'all') as JewelStatTagV48;
+        _wsJewelPage = 0;
+        closeJewelConfirmModalV49(false);
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      if (target.closest('[data-v49-reset-jewel-filters="ws"]')) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        resetWorkshopJewelFiltersV49();
+        _wsJewelClearedNoticeZh = '';
+        closeJewelConfirmModalV49(false);
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+        return;
+      }
+
+      const wsJewelPageBtn = target.closest('[data-v49-jewel-page]') as HTMLElement | null;
+      if (wsJewelPageBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const [scope, rawPage] = (wsJewelPageBtn.getAttribute('data-v49-jewel-page') || '').split(':');
+        if (scope === 'ws') {
+          _wsJewelPage = Math.max(0, Number(rawPage) || 0);
+          renderV41MainWorkshopBench(v41);
+        }
+        return;
+      }
+
+      const wsToggleGroupBtn = target.closest('[data-v49-ws-toggle-group]') as HTMLElement | null;
+      if (wsToggleGroupBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        const gKey = wsToggleGroupBtn.getAttribute('data-v49-ws-toggle-group') || '';
+        _wsExpandedGroupKey = _wsExpandedGroupKey === gKey ? '' : gKey;
+        _wsJewelMemberPage = 0;
+        renderV41MainWorkshopBench(v41);
+        return;
+      }
+
+      const wsMemberPageBtn = target.closest('[data-v49-ws-member-page]') as HTMLElement | null;
+      if (wsMemberPageBtn) {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsJewelMemberPage = Math.max(0, Number(wsMemberPageBtn.getAttribute('data-v49-ws-member-page')) || 0);
         renderV41MainWorkshopBench(v41);
         return;
       }
@@ -1112,9 +1302,12 @@ export function bindV41MainWorkshopEvents(): void {
       if (wsPickJewelBtn) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wsPickJewelBtn.getAttribute('data-v48-ws-pick-jewel') || '';
+        _wsSelectedJewelUid = uid;
+        _wsJewelClearedNoticeZh = '';
         const runeSel = document.getElementById('selV41WsRuneOrJewelParam') as HTMLSelectElement | null;
-        if (runeSel && uid) runeSel.value = `jewel:${uid}`;
+        if (runeSel) runeSel.value = uid ? `jewel:${uid}` : '';
         renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
         return;
       }
 
@@ -1123,9 +1316,10 @@ export function bindV41MainWorkshopEvents(): void {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wsToggleJewelLock.getAttribute('data-v48-ws-toggle-jewel-lock') || '';
         const locked = wsToggleJewelLock.getAttribute('data-v48-lock-target') === '1';
+        closeJewelConfirmModalV49(false);
         if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
         const res = await v41.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: v41.getSession().rev, jewelUids: [uid], locked });
-        _wsFocusedJewelUid = uid;
+        _wsSelectedJewelUid = uid;
         showToast(res.ok ? (locked ? '🔒 已锁定该宝珠' : '🔓 已解锁该宝珠') : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
         refreshAllViews(v41);
         return;
@@ -1135,16 +1329,33 @@ export function bindV41MainWorkshopEvents(): void {
       if (wsReforgeJewel) {
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const uid = wsReforgeJewel.getAttribute('data-v48-ws-reforge-jewel') || '';
-        if (hasPendingV41SettlementsV4() || v41.hasPendingWrites()) await drainWorkshopWritesBeforeCommit(v41);
-        const res = await v41.commitIntent({ kind: 'reforge_jewel_v48', expectedRev: v41.getSession().rev, mode: 'reroll_rare', jewelUids: [uid] });
-        _wsFocusedJewelUid = uid;
-        if (res.ok) {
-          const updated = v41.getSession().wallet.jewels.find((j) => j.jewelUid === uid);
-          showToast(`🎲 宝珠重铸完成：${updated ? formatPayloadLinesZhV41(updated.payload).join(' · ') : ''}`, 'gold');
-        } else {
-          showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
-        }
-        refreshAllViews(v41);
+        const sess = v41.getSession();
+        const targetJewel = sess.wallet.jewels.find((j) => j.jewelUid === uid);
+        if (!targetJewel || targetJewel.locked || targetJewel.rarity !== 'rare') return;
+        const getWsFilterKey = () => buildJewelFilterOnlyKeyV49({
+          rarity: _wsJewelRarityFilter,
+          statTag: _wsJewelStatFilter,
+          onlyLocked: _wsJewelOnlyLocked,
+          keyword: _wsJewelSearchKw,
+        });
+        openJewelConfirmModalV49({
+          snapshot: createJewelConfirmSnapshotV49({
+            opKind: 'reroll_rare',
+            origin: 'workshop',
+            heroKey: buildV41HeroSessionKeyV49(v41),
+            heroNameZh: sess.heroMeta.heroName,
+            filterOnlyKey: getWsFilterKey(),
+            walletJewels: sess.wallet.jewels,
+            orderedTargets: [targetJewel],
+          }),
+          triggerEl: wsReforgeJewel,
+          getCurrentFilterOnlyKey: getWsFilterKey,
+          onCommitted: (_uids, keptUid) => {
+            if (keptUid) _wsSelectedJewelUid = keptUid;
+            refreshAllViews(v41);
+          },
+          onInvalidated: () => refreshAllViews(v41),
+        });
         return;
       }
 
@@ -1547,6 +1758,58 @@ export function bindV41MainWorkshopEvents(): void {
   );
 
   sec.addEventListener(
+    'compositionstart',
+    (ev) => {
+      const t = ev.target as HTMLElement | null;
+      if (t && t.id === 'inpWsJewelSearch') _wsJewelImeComposingV49 = true;
+    },
+    true,
+  );
+  sec.addEventListener(
+    'compositionend',
+    (ev) => {
+      const t = ev.target as HTMLElement | null;
+      if (t && t.id === 'inpWsJewelSearch') {
+        _wsJewelImeComposingV49 = false;
+        const v41 = getActiveV41LiveSession();
+        if (!v41) return;
+        _wsJewelSearchKw = (t as HTMLInputElement).value || '';
+        _wsJewelPage = 0;
+        closeJewelConfirmModalV49(false);
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+      }
+    },
+    true,
+  );
+  sec.addEventListener(
+    'keydown',
+    (ev) => {
+      const t = ev.target as HTMLElement | null;
+      if (t && t.id === 'inpWsJewelSearch') ev.stopPropagation();
+    },
+    true,
+  );
+  sec.addEventListener(
+    'input',
+    (ev) => {
+      const v41 = getActiveV41LiveSession();
+      if (!v41) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && t.id === 'inpWsJewelSearch') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        if (_wsJewelImeComposingV49 || (ev as InputEvent).isComposing) return;
+        _wsJewelSearchKw = (t as HTMLInputElement).value || '';
+        _wsJewelPage = 0;
+        closeJewelConfirmModalV49(false);
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+      }
+    },
+    true,
+  );
+
+  sec.addEventListener(
     'change',
     (ev) => {
       const v41 = getActiveV41LiveSession();
@@ -1561,6 +1824,20 @@ export function bindV41MainWorkshopEvents(): void {
           if (mappedTab) Game.workshopTab = mappedTab;
         }
         resetAllWorkshopRiskConfirmationsDom();
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+      } else if (t.id === 'chkWsJewelOnlyLocked') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsJewelOnlyLocked = Boolean((t as HTMLInputElement).checked);
+        _wsJewelPage = 0;
+        closeJewelConfirmModalV49(false);
+        renderV41MainWorkshopBench(v41);
+        renderV41QuotePreviewDom(v41);
+      } else if (t.id === 'selWsJewelSort') {
+        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        _wsJewelSortMode = ((t as HTMLSelectElement).value || 'default') as JewelSortModeV49;
+        _wsJewelPage = 0;
+        closeJewelConfirmModalV49(false);
         renderV41MainWorkshopBench(v41);
       } else if (
         t.id === 'selV41WsAffixOrGemParam' ||

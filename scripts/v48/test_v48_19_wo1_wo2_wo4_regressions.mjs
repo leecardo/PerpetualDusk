@@ -154,21 +154,18 @@ function verifyWo04PureJewelOrganization(api) {
   assert.deepEqual(iasStack.jewelUids, ['j_rare_ias_a', 'j_rare_ias_b']);
   assert.equal(iasStack.count, 2);
 
-  // Filtering: rarity, stat tag, keyword
+  // Filtering: rarity, stat tag, keyword (zero UID in searchText)
   const onlyUnique = api.projectJewelDrawerV48(jewels, { rarity: 'unique', statTag: 'all', keyword: '' });
   assert.equal(onlyUnique.matchedJewels, 3);
   assert.equal(onlyUnique.filteredGroups.length, 2);
   const speedOnly = api.projectJewelDrawerV48(jewels, { rarity: 'all', statTag: 'speed', keyword: '' });
   assert.equal(speedOnly.matchedJewels, 2);
   const kwFire = api.projectJewelDrawerV48(jewels, { rarity: 'all', statTag: 'all', keyword: '火焰' });
-  assert.equal(kwFire.matchedJewels, 3);
-
-  // Workshop option formatting includes full attributes & preserves explicit UID
-  const built = api.buildWorkshopJewelSelectOptionsHtmlV48(jewels, 'jewel:j_rare_ias_b');
-  assert.equal(built.resolvedValue, 'jewel:j_rare_ias_b');
-  assert.ok(built.html.includes('×2'), 'Stacked count must show in Workshop select');
-  assert.ok(built.html.includes('攻速') || built.html.includes('速度'), `Workshop select must show attributes: ${built.html}`);
-  assert.ok(built.html.includes('火焰伤害') && built.html.includes('无视敌人'), `Workshop select must show facet attributes: ${built.html}`);
+  assert.equal(kwFire.matchedJewels, 5, 'Merged all-resist jewels must still match individual Fire stat search');
+  const kwFireDmg = api.projectJewelDrawerV48(jewels, { rarity: 'all', statTag: 'all', keyword: '火焰伤害' });
+  assert.equal(kwFireDmg.matchedJewels, 3);
+  const kwUid = api.projectJewelDrawerV48(jewels, { rarity: 'all', statTag: 'all', keyword: 'j_rare_ias_b' });
+  assert.equal(kwUid.matchedJewels, 0, 'Internal jewelUid must never appear in search index');
 }
 
 function mountMiniDom(width = 1280, height = 800) {
@@ -208,37 +205,48 @@ function mountMiniDom(width = 1280, height = 800) {
 }
 
 async function verifyArmedJewelSalvageGuards(doc, strip, live, sampleRare) {
-  const salvage = (scope) => strip.querySelector(`[data-v48-batch-salvage-jewels="${scope}"]`);
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
+  const modal = doc.getElementById('v49JewelConfirmModal');
+  const openBatchConfirm = () => strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]');
   const search = doc.getElementById('inpInvJewelSearch');
-  await salvage('filtered_rare').click();
-  assert.match(salvage('filtered_rare').textContent, /确认回收/);
+
+  // 1) Filter change clears selection & closes pending confirmation
+  await strip.querySelector('[data-v49-toggle-select-jewel="j_r1"]').click();
+  await openBatchConfirm().click();
+  assert.equal(modal.classList.contains('hidden'), false);
+  assert.match(modal.textContent, /确认回收/);
   search.value = '狂热';
   await search.triggerAsync('input');
-  assert.doesNotMatch(salvage('filtered_rare').textContent, /确认回收/);
+  assert.equal(modal.classList.contains('hidden'), true, 'Filter change must invalidate pending confirmation');
   await strip.querySelector('#btnClearInvJewelSearch').click();
 
-  // A settlement can change candidates without a drawer redraw. Swap the kept facet at equal count.
+  // 2) Settlement lock change between preview and confirm rejects stale confirmation without salvaging
   const lock = (locked) => live.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: live.getSession().rev, jewelUids: ['j_u2'], locked });
-  await salvage('duplicate_unique').click();
+  await strip.querySelector('[data-v49-jewel-select-excess-facets]').click();
+  await openBatchConfirm().click();
+  assert.equal(modal.classList.contains('hidden'), false);
   assert.ok((await lock(true)).ok);
-  await salvage('duplicate_unique').click();
-  assert.deepEqual(live.getSession().wallet.jewels.map(j => j.jewelUid), ['j_u1', 'j_u2', 'j_r1']);
+  await doc.getElementById('btnV49JewelConfirmSubmit').click();
+  assert.equal(modal.classList.contains('hidden'), true);
+  assert.deepEqual(live.getSession().wallet.jewels.map((j) => j.jewelUid), ['j_u1', 'j_u2', 'j_r1']);
   assert.ok((await lock(false)).ok);
 
-  // Simulate a newly settled drop between preview and confirmation, without a drawer refresh.
-  await salvage('filtered_rare').click();
+  // 3) Newly settled drop between preview and confirm invalidates stale confirmation
+  await strip.querySelector('[data-v49-jewel-clear-selection]').click();
+  await strip.querySelector('[data-v49-toggle-select-jewel="j_r1"]').click();
+  await openBatchConfirm().click();
   const beforeDrop = live.getSession();
   const afterDrop = { ...beforeDrop.wallet, jewels: [...beforeDrop.wallet.jewels, { ...sampleRare, jewelUid: 'new_drop' }] };
   const getSession = live.getSession;
   try {
     live.getSession = () => ({ ...beforeDrop, wallet: afterDrop });
-    await salvage('filtered_rare').click();
-    assert.doesNotMatch(salvage('filtered_rare').textContent, /确认回收/);
-    assert.match(salvage('filtered_rare').textContent, /2枚/);
+    await doc.getElementById('btnV49JewelConfirmSubmit').click();
+    assert.equal(modal.classList.contains('hidden'), true);
   } finally {
     live.getSession = getSession;
   }
   assert.equal(live.getSession().rev, beforeDrop.rev);
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
 }
 
 async function exerciseWo04DomFlow(mod, doc) {
@@ -275,29 +283,32 @@ async function exerciseWo04DomFlow(mod, doc) {
   await doc.getElementById('btnShowMaterialsTab').click();
   await doc.querySelector('[data-mat-subtab="jewels"]').click();
   const strip = doc.getElementById('jewelDrawerStrip');
-  assert.ok(strip.textContent.includes('共 3 枚 · 归并 2 组'), `Expected 3 jewels / 2 groups summary: ${strip.textContent}`);
+  assert.ok(strip.textContent.includes('持有 3 枚'), `Expected concise 3 jewels summary: ${strip.textContent}`);
+  assert.ok(!strip.textContent.includes('j_u1') && !strip.textContent.includes('j_r1'), 'Jewel UID must never appear in visible text');
   assert.ok(strip.querySelector('[data-v48-jewel-stack-count="2"]'), 'Identical facets must show ×2 stack badge');
   assert.equal(strip.querySelectorAll('[data-v48-jewel-group-count]').length, 2);
 
   await verifyArmedJewelSalvageGuards(doc, strip, live, jewels[2]);
   await strip.querySelector('[data-v48-jewel-rarity="rare"]').click();
   assert.equal(strip.querySelectorAll('[data-v48-jewel-group-count]').length, 1);
+  assert.ok(strip.textContent.includes('匹配 1 枚'));
   await strip.querySelector('[data-v48-jewel-rarity="all"]').click();
-  await strip.querySelector('[data-v48-jewel-stack-toggle]').click();
-  assert.equal(strip.querySelectorAll('[data-v48-jewel-uid]').length, 3, 'Expanded mode must list all 3 individual jewel UIDs');
 
+  // Expand ×2 duplicate facet group to manage individual copies by index (no global stack toggle)
+  await strip.querySelector('[data-v49-toggle-group-expand]').click();
+  assert.equal(strip.querySelectorAll('[data-v49-group-member-index]').length, 2);
   await strip.querySelector('[data-v48-socket-jewel-uid="j_u2"]').click();
   assert.equal(doc.getElementById('selV41WsCraftId').value, 'W05_JEWEL');
   const jSel = doc.getElementById('selV41WsRuneOrJewelParam');
   assert.equal(jSel.value, 'jewel:j_u2');
-  assert.ok(jSel.innerHTML.includes('×2') && jSel.innerHTML.includes('火焰伤害'), `Workshop jewel select must show stack & attrs: ${jSel.innerHTML}`);
 
   const tSel = doc.getElementById('selV41WsTargetItem');
   tSel.value = 'wo04_armor';
   await tSel.triggerAsync('change');
   const sub = doc.getElementById('v41WsDynamicSubBench');
-  assert.ok(sub.querySelector('[data-v48-ws-selected-jewel="j_u2"]'), 'Workshop sub-bench must show selected jewel attribute preview');
+  assert.ok(sub.querySelector('[data-v48-ws-selected-jewel="j_u2"]'), 'Workshop sub-bench must show selected copy #2 preview');
   assert.ok(sub.textContent.includes('火焰伤害') && sub.textContent.includes('无视敌人'));
+  assert.ok(!sub.textContent.includes('j_u2'), 'Workshop preview must not expose internal jewelUid');
 
   const sockRes = await live.commitIntent({
     kind: 'socket_item_v41', expectedRev: live.getSession().rev, itemUid: 'wo04_armor', insert: { kind: 'jewel', jewelUid: 'j_u2' },
@@ -307,10 +318,9 @@ async function exerciseWo04DomFlow(mod, doc) {
   await mod.UiShell.switchMainTab('inventory');
   await doc.getElementById('btnShowMaterialsTab').click();
   await doc.querySelector('[data-mat-subtab="jewels"]').click();
-  const salvageRare = () => strip.querySelector('[data-v48-batch-salvage-jewels="filtered_rare"]');
-  await salvageRare().click();
-  await salvageRare().click();
-  assert.deepEqual(live.getSession().wallet.jewels.map(j => j.jewelUid), ['j_u1']);
+  await strip.querySelector('[data-v48-salvage-jewel-uid="j_r1"]').click();
+  await doc.getElementById('btnV49JewelConfirmSubmit').click();
+  assert.deepEqual(live.getSession().wallet.jewels.map((j) => j.jewelUid), ['j_u1']);
 }
 
 async function verifyWo04UiDomEndToEnd() {

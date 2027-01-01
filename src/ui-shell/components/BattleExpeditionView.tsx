@@ -124,7 +124,27 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
               <div id="graphicalStageCanvasBlock" className="relative w-full overflow-hidden border border-[#403427] bg-[#0B0908]">
                 <canvas id="stageRenderCanvas" className="w-full h-48 sm:h-64 md:h-80 block"></canvas>
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 px-3 py-1.5 flex items-center justify-between text-xs mono-num"
+                  id="stagePowerSaveFreezeOverlay"
+                  role="region"
+                  aria-label="省电挂机画面冻结提示"
+                  className="hidden absolute inset-0 z-10 bg-[#0B0908]/88 flex flex-col items-center justify-center gap-2 px-4 pb-8 text-center"
+                >
+                  <div id="stagePowerSaveFreezeTitle" className="gothic-title text-sm sm:text-base font-bold text-[#E4C99B]">
+                    省电挂机中 · 画面已冻结
+                  </div>
+                  <p id="stagePowerSaveFreezeSub" className="text-xs text-[#BFB09A] max-w-md">
+                    在线战斗与波次结算正常推进中，危险预警与重要掉落即时提示
+                  </p>
+                  <button
+                    id="btnResumeStageFromPowerSave"
+                    type="button"
+                    className="min-h-[36px] px-3.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-target"
+                  >
+                    恢复画面
+                  </button>
+                </div>
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 py-1.5 flex items-center justify-between text-xs mono-num"
                   style="background: linear-gradient(to top, rgba(11,9,8,0.86), rgba(11,9,8,0));"
                 >
                   <span id="dpsReadout" className="text-[#FFD18A] font-bold">
@@ -494,10 +514,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
           <div data-mob-bdet-pane="allies" className="lg:col-span-5 d2-card bg-[#15110E] border border-[#403427] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between border-b border-[#403427] pb-1.5">
               <span id="friendlyPanelHeaderTitle" className="gothic-title text-xs font-bold text-[#E4C99B]">
-                先驱与随从状态及三维分账（战斗 / 近60秒 / 挂机）
+                先驱与随从
               </span>
-              <span id="tickCounterBadge" className="text-[11px] mono-num text-[#A4937D]">
-                Tick #0
+              <span id="tickCounterBadge" title="当前场次战斗内推进时间（区别于实际挂机时长与画面帧率）" className="text-[11px] mono-num text-[#A4937D]">
+                战斗时间 0.0 秒
               </span>
             </div>
             <div id="heroBattleCard" className="p-2.5 bg-[#1C1713] border border-[#403427] space-y-2 text-xs"></div>

@@ -35,8 +35,8 @@ export async function importBundleArchiveV42(host: IStorageAdapter, adapter: IV4
   const incoming = decodeBundleArchiveV42(code);
   const local = await readConsistentArchiveV42(host, adapter, valid);
   rejectUnsafeReplacementV42(decodeBundleArchiveV42(local.code), incoming);
-  if (!valid() || !confirm(`确认恢复双库整档：${incoming.host.slots.length} 位先驱，包含普通/专家、装备、地图、待领权益和离线水位？`)) {
-    throw new Error('已取消或租约失效');
+  if (!valid() || !confirm(`确认恢复完整存档备份：共 ${incoming.host.slots.length} 位先驱，包含普通与专家模式进度、装备、地图、待领奖励与上次保存的离线进度？`)) {
+    throw new Error('已取消导入');
   }
   const checked = await readConsistentArchiveV42(host, adapter, valid);
   if (checked.code !== local.code || checked.snapshot.hash !== local.snapshot.hash ||

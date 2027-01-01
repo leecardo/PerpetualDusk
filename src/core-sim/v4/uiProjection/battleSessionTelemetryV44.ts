@@ -198,14 +198,14 @@ export class BattleEfficiencyTrackerV44 {
     const efficiencyDeltaPct = hasValid
       ? Math.round(((prev!.avgClearSec! - cur.avgClearSec!) / prev!.avgClearSec!) * 1000) / 10
       : null;
-    let headlineZh = `当前构筑清波样本 ${cur.clearCount}/${MIN_COMPARISON_SAMPLES_V44} 轮`;
+    let headlineZh = `当前配装清波记录 ${cur.clearCount}/${MIN_COMPARISON_SAMPLES_V44} 轮`;
     if (hasValid) {
       const sign = efficiencyDeltaPct! >= 0 ? '+' : '';
-      headlineZh = `调整前均时 ${prev!.avgClearSec!.toFixed(2)}s → 调整后均时 ${cur.avgClearSec!.toFixed(2)}s（效率变化 ${sign}${efficiencyDeltaPct!.toFixed(1)}%）`;
+      headlineZh = `调整前平均用时 ${prev!.avgClearSec!.toFixed(2)}s → 当前配装平均用时 ${cur.avgClearSec!.toFixed(2)}s（效率变化 ${sign}${efficiencyDeltaPct!.toFixed(1)}%）`;
     } else if (cur.avgClearSec !== null) {
-      headlineZh = `当前均时 ${cur.avgClearSec.toFixed(2)}s（样本 ${cur.clearCount}/${MIN_COMPARISON_SAMPLES_V44}${prev && prev.clearCount >= MIN_COMPARISON_SAMPLES_V44 ? ` · 前序基线 ${prev.avgClearSec!.toFixed(2)}s` : ''}）`;
+      headlineZh = `当前配装平均用时 ${cur.avgClearSec.toFixed(2)}s（已完成 ${cur.clearCount}/${MIN_COMPARISON_SAMPLES_V44} 轮${prev && prev.clearCount >= MIN_COMPARISON_SAMPLES_V44 ? ` · 调整前平均用时 ${prev.avgClearSec!.toFixed(2)}s` : ''}）`;
     }
-    const detailZh = `指纹 #${cur.buildFingerprint.slice(0, 6)} · 成功 ${cur.clearCount} 轮 / 阵亡 ${cur.defeatCount} 次（失败率 ${cur.failureRatePct.toFixed(1)}%，阵亡不计入均时）`;
+    const detailZh = `当前配装 · 成功 ${cur.clearCount} 轮 / 阵亡 ${cur.defeatCount} 次（失败率 ${cur.failureRatePct.toFixed(1)}%，阵亡不计入平均用时）`;
     return {
       envKey: cur.envKey,
       current: cur,
@@ -315,10 +315,10 @@ export function evaluateBossImmunityAndSunderDiagnosticV44(params: {
       sunderStatus === 'in_wallet_ready'
         ? `背包已持有【${relicDef.label}】，可立即前往圣物匣佩戴（Lv.60 地狱解锁，限佩 2 枚异元素契石，目前已佩 ${equippedSunders.length}/2）。`
         : sunderStatus === 'equipped_needs_pierce'
-          ? `【${relicDef.label}】已将免疫压至 95% 基底，建议补充${elZh}系穿透暗金刻面、降抗技能或启用副系阶段 3 跨元素转化。`
+          ? `【${relicDef.label}】已解除免疫，基础抗性仍为 95%，建议补充${elZh}系穿透刻面、降抗技能或启用副专精跨元素转化。`
           : sunderStatus === 'missing_unlockable'
-            ? `可在地狱路点/秘境追猎【${relicDef.label}】（限佩 2 枚异元素，已佩 ${equippedSunders.length}/2），或先启用副系阶段 3 跨元素转化与随从破甲分担。`
-            : `破免契石【${relicDef.label}】需 Lv.60 地狱难度解锁（限佩 2 枚异元素）；当前建议通过副系阶段 3 跨元素转化或随从异元素武器绕过。`;
+            ? `可在地狱路点/秘境追猎【${relicDef.label}】（限佩 2 枚异元素，已佩 ${equippedSunders.length}/2），或先启用副专精跨元素转化与随从破甲分担。`
+            : `破免契石【${relicDef.label}】需 Lv.60 地狱难度解锁（限佩 2 枚异元素）；当前建议通过副专精跨元素转化或随从异元素武器绕过。`;
     return {
       targetNameZh: focus.name,
       suppressedElement: el,
@@ -392,7 +392,7 @@ export interface DefeatPostMortemReportV44 {
 
 const ELEM_GEM_REMEDIATION_V44: Readonly<Record<ElementV4, { readonly color: GemColorV41; readonly labelZh: string }>> =
   Object.freeze({
-    phys: { color: 'bonestone', labelZh: '骨石 / 物免护甲' },
+    phys: { color: 'bonestone', labelZh: '骨石 / 物理减伤护甲' },
     fire: { color: 'ruby', labelZh: '红宝石（火抗防具镶嵌）' },
     cold: { color: 'sapphire', labelZh: '蓝宝石（冰抗防具镶嵌）' },
     light: { color: 'topaz', labelZh: '黄宝石（电抗防具镶嵌）' },
@@ -496,7 +496,7 @@ export class PreDeathDamageRingBufferV44 {
     const windowContributorAffixLabelsZh = mapAffixLabelsZh(contributorAffixIdSet);
     const shortfallPostMortemZh =
       dominant.element === 'phys'
-        ? `致死前 10s 内物理承伤占比 ${dominant.sharePct}%（当前物免 ${dominant.effectiveResPct}%，距 50% 上限差 ${dominant.resDeficitPct}%）。`
+        ? `致死前 10s 内物理承伤占比 ${dominant.sharePct}%（当前物理减伤 ${dominant.effectiveResPct}%，距 50% 上限差 ${dominant.resDeficitPct}%）。`
         : `致死前 10s 内${dominant.elementZh}系承伤占比 ${dominant.sharePct}%（当前${dominant.elementZh}抗 ${dominant.effectiveResPct}% / 上限 ${dominant.resCapPct}%，缺口 ${dominant.resDeficitPct}%）。`;
     const dotDiagnosticsV46 = evaluateDefeatDotDiagnosticsV46({
       windowHits,

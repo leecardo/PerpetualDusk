@@ -103,7 +103,7 @@ const routes = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.map(m => {
   const skills = Object.values(m.slots).map(s => `${s.label}（${skillRoles[m.masteryId][s.slot]}）：${guide[s.slot]}`);
   const choices = [branches.L, branches.R].map(b =>
     `${b.titleZh}：${guide[b.branch]}（${Object.values(b.skillNames).join('、')}）`);
-  const refLine = qRef ? `主属性：${qRef.attrZh} · 载体：${qRef.carrierZh} · 速度：${qRef.speedZh} · ${qRef.noteZh}` : '';
+  const refLine = qRef ? `主属性：${qRef.attrZh} · 攻击方式：${qRef.carrierZh} · 速度：${qRef.speedZh} · ${qRef.noteZh}` : '';
   return { id: m.masteryId, title: V41_MASTERY_LABELS_ZH[m.masteryId], style: guide.style, refLine, lines: [...skills, ...choices] };
 });
 
@@ -133,7 +133,7 @@ function renderBuildMasterGuideHtml(v41: V41LiveSession | null): string {
     </div>`;
   }).join('');
   return `<div class="space-y-2.5">
-    <div class="text-xs text-[#cbb894]">每张流派卡顶部直接标明「主加属性 · 伤害载体 · 动作速度」。点亮代表曾经收集过，只有穿上套装才能获得套装加成。</div>
+    <div class="text-xs text-[#cbb894]">每张流派卡顶部直接标明「主加属性 · 攻击方式 · 出手速度」。点亮代表曾经收集过，只有穿上套装才能获得套装加成。</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${cards}</div>
   </div>`;
 }
@@ -301,7 +301,7 @@ const commonQuestions = [
   { title: '伤害转化会增加总伤害吗？', summaryText: '转化只改变伤害类型。比如把 100 点物理伤害的 40% 转为火焰，就剩 60 点物理和 40 点火焰，再分别计算加成和抗性。技能、装备、副专精依次转化，已转化的部分不会再转一次；法系转物理路线还会额外附带巨武碎甲或燃血沸血汲取。' },
   { title: '符文之语没生效，怎么检查？', summaryText: '对照配方核对底材（用来镶嵌的装备）、孔数和符文顺序。不要急着清孔：清孔会毁掉已经镶入的符文。' },
   { title: '换角色后为什么找不到仓库里的装备？', summaryText: '普通模式和专家模式各有独立的共享仓库和圣杯进度，钱包通货归角色个人所有。先确认两个角色是否在同一模式。' },
-  { title: '换设备前怎么备份存档？', summaryText: '在选人厅导出双库整档码（PD-CHRONICLE-V41-BUNDLE-），包含全部角色进度、地图、装备、通货、仓库、圣杯与待领权益。新设备可整档恢复；本地已有不同记录时拒绝覆盖，避免回滚死亡或重复领取。确认备份可用前，不要清除原设备的数据。' },
+  { title: '换设备前怎么备份存档？', summaryText: '在选人厅导出完整存档备份码（PD-CHRONICLE-V41-BUNDLE-），包含全部角色进度、地图、装备、通货、仓库、圣杯与待领权益。新设备可完整恢复；本地已有不同记录时拒绝覆盖，避免回滚死亡或重复领取。确认备份可用前，不要清除原设备的数据。' },
 ];
 
 function renderCoreTheoryChapterHtml(tab: string): string {

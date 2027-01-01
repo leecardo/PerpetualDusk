@@ -64,7 +64,7 @@ for (const [script, meta] of detEntries) {
   if (meta.status === 'migrated') assert.ok(meta.reason?.length > 0, script);
 }
 for (const s of liveCore) {
-  if (!s.startsWith('scripts/v48/')) assert.ok(ledger.deterministic[s], `Unregistered legacy core suite: ${s}`);
+  if (!s.startsWith('scripts/v48/') && !s.startsWith('scripts/v49/')) assert.ok(ledger.deterministic[s], `Unregistered legacy core suite: ${s}`);
 }
 assert.deepEqual(Object.keys(ledger.statistical).sort(), [...liveStat].sort());
 for (const [script] of Object.entries(ledger.browser)) {

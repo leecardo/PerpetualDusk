@@ -108,7 +108,7 @@ function renderBossImmunityHtmlV44(diag: BossImmunityDiagnosticV44): string {
     diag.sunderStatus === 'in_wallet_ready'
       ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950/85 border border-emerald-400/75 text-emerald-200 text-[11px] font-bold">可立即佩戴【${esc(diag.sunderRelicLabelZh)}】</span>`
       : diag.sunderStatus === 'equipped_needs_pierce'
-        ? `<span class="px-1.5 py-0.5 rounded bg-sky-950/85 border border-sky-400/75 text-sky-200 text-[11px]">已破免至95%基底 · 需补穿透/转化</span>`
+        ? `<span class="px-1.5 py-0.5 rounded bg-sky-950/85 border border-sky-400/75 text-sky-200 text-[11px]">已解除免疫，基础抗性仍为 95% · 需补穿透/转化</span>`
         : `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-700/60 text-amber-200 text-[11px]">破免契石 ${diag.equippedSunderCount}/2（Lv.60地狱解锁）</span>`;
   return `
     <div class="p-2.5 border ${toneCls} text-xs space-y-1.5">
@@ -164,7 +164,7 @@ function renderElementShareChipsHtmlV44(rep: DefeatPostMortemReportV44): string 
         : 'border-[#3D3124] bg-[#14110E] text-[#C8BBA5]';
       const capTag =
         r.element === 'phys'
-          ? `物免 ${r.effectiveResPct}%/${r.resCapPct}%`
+          ? `物理减伤 ${r.effectiveResPct}%/${r.resCapPct}%`
           : `${r.elementZh}抗 ${r.effectiveResPct}%/${r.resCapPct}%${r.resDeficitPct > 0 ? `(差${r.resDeficitPct}%)` : ''}`;
       return `<span class="px-2 py-0.5 rounded border text-[11px] mono-num ${cls}">
         ${esc(r.elementZh)} ${r.sharePct.toFixed(1)}% (${r.totalDamage}) · ${esc(capTag)}

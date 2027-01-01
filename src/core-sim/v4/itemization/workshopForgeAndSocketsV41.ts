@@ -413,9 +413,21 @@ export function applyCraftW05SocketInsertV41(
     nextWallet = { ...cur.wallet, runes: { ...cur.wallet.runes, [insert.runeId]: cnt - 1 } };
     newSlot = { kind: 'rune', runeId: insert.runeId };
   } else {
+    if (!insert.jewelUid) return { errorCode: 'NO_JEWELS_SELECTED' };
     const jIdx = cur.wallet.jewels.findIndex((j) => j.jewelUid === insert.jewelUid);
     if (jIdx < 0) return { errorCode: 'JEWEL_NOT_IN_WALLET' };
     const jewel = cur.wallet.jewels[jIdx];
+    if (jewel.uniqueJewelFamilyId) {
+      const ownerGear = location.container === 'hero'
+        ? Object.values(cur.equippedBySlot)
+        : location.container === 'merc'
+          ? Object.values(cur.mercEquippedBySlot)
+          : [item];
+      const conflict = ownerGear.some((it) =>
+        it?.sockets.some((s) => s.kind === 'jewel' && s.jewel.uniqueJewelFamilyId === jewel.uniqueJewelFamilyId),
+      );
+      if (conflict) return { errorCode: 'DUPLICATE_UNIQUE_FACET_FAMILY' };
+    }
     nextWallet = { ...cur.wallet, jewels: cur.wallet.jewels.filter((_, i) => i !== jIdx) };
     newSlot = { kind: 'jewel', jewel };
   }

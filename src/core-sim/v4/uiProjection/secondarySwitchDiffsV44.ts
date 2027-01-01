@@ -30,19 +30,39 @@ const PERM_INPUT_ZH_V44: Readonly<Record<string, string>> = Object.freeze({
 const OUTPUT_STAT_ZH_V44: Readonly<Record<string, string>> = Object.freeze({
   pressure_mitigation: '物理减伤折算', unit_life_survive: '召唤同伴生命增幅',
   proc_chance_elem: '元素触发概率补正', proc_chance_construct: '机关触发概率补正',
-  limited_chain_bonus: '连锁弹射次数上限', cd_recovery: '技能主动冷却缩减',
-  charge_retain_rate: '二阶资源保留率', field_period_speed: '持续场脉冲提速',
+  limited_chain_bonus: '连锁弹射次数上限', cd_recovery: '主动技能冷却恢复速度',
+  charge_retain_rate: '二阶资源保留率', field_period_speed: '自然领域触发间隔缩短',
 });
 
 const pct1 = (v: number) => `${Number((v * 100).toFixed(1))}%`;
 
+export function formatFieldTargetKindsZhV49(kinds: readonly string[]): string {
+  const set = new Set(kinds);
+  const parts: string[] = [];
+  if (set.has('orbit')) parts.push('星轨');
+  if (set.has('hammer')) parts.push('祝锤');
+  if (set.has('sentry') && set.has('mine')) parts.push('哨卫与地雷');
+  else {
+    if (set.has('sentry')) parts.push('哨卫');
+    if (set.has('mine')) parts.push('地雷');
+    if (set.has('trap')) parts.push('陷阱');
+  }
+  if (set.has('field_hit') || set.has('field_dot') || set.has('delayed_sigil')) parts.push('领域');
+  if (parts.length === 0) return '持续技能';
+  return parts.length === 2 && !parts[0].includes('与') && !parts[1].includes('与')
+    ? `${parts[0]}与${parts[1]}`
+    : parts.join('、');
+}
+
 function pushResonanceOffenseLines(prof: EvaluatedResonanceProfileV44, lines: string[]): void {
-  if (prof.resonanceIncDamage > 0) lines.push(`全动作基础增伤 +${pct1(prof.resonanceIncDamage)}`);
+  if (prof.resonanceIncDamage > 0) lines.push(`全技能基础增伤 +${pct1(prof.resonanceIncDamage)}`);
   for (let i = 0; i < V4_ELEMENTS.length; i++) {
     if (prof.resonanceIncByElement[i] > 0) lines.push(`${ELEM_ZH_V44[V4_ELEMENTS[i]]}伤害 +${pct1(prof.resonanceIncByElement[i])}`);
   }
-  if (prof.resonanceFieldPulseMult > 1) lines.push(`匹配持续物/场域脉冲 ×${Number(prof.resonanceFieldPulseMult.toFixed(3))}`);
-  if (prof.resonanceFieldPeriodBonus > 0) lines.push(`持续场脉冲频率 +${pct1(prof.resonanceFieldPeriodBonus)}`);
+  if (prof.resonanceFieldPulseMult > 1) {
+    lines.push(`${formatFieldTargetKindsZhV49(prof.resonanceFieldTargetKinds)}伤害 +${pct1(prof.resonanceFieldPulseMult - 1)}`);
+  }
+  if (prof.resonanceFieldPeriodBonus > 0) lines.push(`自然领域触发间隔缩短 ${pct1(prof.resonanceFieldPeriodBonus)}`);
   if (prof.resonanceAilmentMult > 1) lines.push(`异常状态持续伤害 ×${Number(prof.resonanceAilmentMult.toFixed(3))}`);
   if (prof.resonanceDetonateMult > 1) lines.push(`异常提取/引爆倍率 ×${Number(prof.resonanceDetonateMult.toFixed(3))}`);
   if (prof.resonanceCorpseBlastMult > 1) lines.push(`遗骸爆破倍率 ×${Number(prof.resonanceCorpseBlastMult.toFixed(3))}`);
@@ -59,11 +79,11 @@ function pushResonanceOffenseLines(prof: EvaluatedResonanceProfileV44, lines: st
 function pushResonanceSpeedDefenseAndSummonLines(prof: EvaluatedResonanceProfileV44, lines: string[]): void {
   if (prof.resonanceUnitDamageMult > 1) lines.push(`召唤同伴伤害 ×${Number(prof.resonanceUnitDamageMult.toFixed(3))}`);
   if (prof.resonanceUnitLifeBonusPct > 0) lines.push(`召唤同伴生命 +${pct1(prof.resonanceUnitLifeBonusPct)}`);
-  if (prof.resonanceUnitIasPct > 0) lines.push(`召唤同伴攻速 +${Math.round(prof.resonanceUnitIasPct)}%`);
-  if (prof.resonanceFcrPct > 0) lines.push(`施法速度 FCR +${Math.round(prof.resonanceFcrPct)}%`);
-  if (prof.resonanceIasPct > 0) lines.push(`全局攻速 IAS +${Math.round(prof.resonanceIasPct)}%`);
+  if (prof.resonanceUnitIasPct > 0) lines.push(`召唤同伴攻击速度 +${Math.round(prof.resonanceUnitIasPct)}%`);
+  if (prof.resonanceFcrPct > 0) lines.push(`施法速度 +${Math.round(prof.resonanceFcrPct)}%`);
+  if (prof.resonanceIasPct > 0) lines.push(`攻击速度 +${Math.round(prof.resonanceIasPct)}%`);
   if (prof.resonanceDeployPct > 0) lines.push(`机关部署速度 +${Math.round(prof.resonanceDeployPct)}%`);
-  if (prof.resonanceCooldownRecoveryBonus > 0) lines.push(`主动技能冷却缩减 +${pct1(prof.resonanceCooldownRecoveryBonus)}`);
+  if (prof.resonanceCooldownRecoveryBonus > 0) lines.push(`主动技能冷却恢复速度 +${pct1(prof.resonanceCooldownRecoveryBonus)}`);
   if (prof.resonanceMaxLifePct > 0) lines.push(`最大生命 +${pct1(prof.resonanceMaxLifePct)}`);
   if (prof.resonanceArmorPct > 0) lines.push(`护甲加成 +${pct1(prof.resonanceArmorPct)}`);
   if (prof.resonanceBlockBonus > 0) lines.push(`格挡率 +${pct1(prof.resonanceBlockBonus)}`);

@@ -96,6 +96,7 @@ export const BROWSER_SUITES = [
   { script: 'scripts/v47/verify_v47_m06_browser_all_pages_and_stage.mjs', args: [] },
   { script: 'scripts/v47/verify_v47_m07_browser_release_evidence.mjs', args: [] },
   ...discoverSuitesByPrefix('scripts/v48', /^verify_v48_.*_browser_.*\.mjs$/).map(script => ({ script, args: [] })),
+  ...discoverSuitesByPrefix('scripts/v49', /^verify_v49_.*_browser_.*\.mjs$/).map(script => ({ script, args: [] })),
 ];
 
 const SHARD_TEST_MAP = Object.freeze({
@@ -116,21 +117,13 @@ const SHARD_TEST_MAP = Object.freeze({
 function discoverSuitesByPrefix(subDir, regex) {
   const dir = path.join(ROOT, subDir);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir)
-    .filter((n) => regex.test(n))
-    .sort()
-    .map((n) => `${subDir}/${n}`);
+  return fs.readdirSync(dir).filter((n) => regex.test(n)).sort().map((n) => `${subDir}/${n}`);
 }
 
 function discoverDeterministicSuites() {
-  return [
-    ...discoverSuitesByPrefix('scripts/v43', /^test_v43_.*\.mjs$/),
-    ...discoverSuitesByPrefix('scripts/v44', /^test_v44_.*\.mjs$/),
-    ...discoverSuitesByPrefix('scripts/v45', /^test_v45_.*\.mjs$/),
-    ...discoverSuitesByPrefix('scripts/v46', /^test_v46_.*\.mjs$/),
-    ...discoverSuitesByPrefix('scripts/v47', /^test_v47_.*\.mjs$/),
-    ...discoverSuitesByPrefix('scripts/v48', /^test_v48_.*\.mjs$/),
-  ].filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
+  return ['v43', 'v44', 'v45', 'v46', 'v47', 'v48', 'v49']
+    .flatMap((v) => discoverSuitesByPrefix(`scripts/${v}`, new RegExp(`^test_${v}_.*\\.mjs$`)))
+    .filter((s) => !BROWSER_SUITES.some(({ script }) => script === s));
 }
 
 export function resolveCoreSuites() {
@@ -142,8 +135,10 @@ export function resolveCoreSuites() {
   const all = [...V4_CORE_SUITES, ...V41_CORE_SUITES, ...V42_CORE_SUITES, ...discoverDeterministicSuites()];
   const scripts = [...all, ...STATISTICAL_SUITES, ...BROWSER_SUITES.map(b => b.script)];
   assert.equal(new Set(scripts).size, scripts.length, 'Duplicate suite registration');
-  assert.ok(all.some(s => s.startsWith('scripts/v48/')), 'No V4.8 deterministic suites');
-  assert.ok(BROWSER_SUITES.some(b => b.script.startsWith('scripts/v48/')), 'No V4.8 browser suites');
+  for (const dir of ['scripts/v48/', 'scripts/v49/']) {
+    assert.ok(all.some(s => s.startsWith(dir)), `No ${dir} deterministic suites`);
+    assert.ok(BROWSER_SUITES.some(b => b.script.startsWith(dir)), `No ${dir} browser suites`);
+  }
   return [...heavyFirst.filter((s) => all.includes(s)), ...all.filter((s) => !heavyFirst.includes(s))];
 }
 
@@ -156,12 +151,11 @@ async function runCorePool(suites, workers, env) {
 }
 
 function parseCliOptions(argv) {
-  const tierArg = argv.find((a) => a.startsWith('--tier='))?.split('=')[1] ?? 'fast';
+  const tier = argv.find((a) => a.startsWith('--tier='))?.split('=')[1] ?? 'fast';
   const shardRaw = argv.find((a) => a.startsWith('--shard='))?.split('=')[1] ?? null;
-  const shard = shardRaw ? shardRaw.padStart(2, '0') : null;
   return {
-    tier: tierArg,
-    shard,
+    tier,
+    shard: shardRaw ? shardRaw.padStart(2, '0') : null,
     noBrowser: argv.includes('--no-browser'),
     writeReports: argv.includes('--write-reports'),
   };
@@ -172,23 +166,21 @@ function resolveFastSuites(shard) {
   const dynamicSuites = discoverDeterministicSuites();
   if (shard && SHARD_TEST_MAP[shard]) {
     for (const s of SHARD_TEST_MAP[shard]) if (fs.existsSync(path.join(ROOT, s))) set.add(s);
-    const prefix = new RegExp(`^test_v4[345678]_${shard}_`);
+    const prefix = new RegExp(`^test_v4[3456789]_${shard}_`);
     for (const s of dynamicSuites) if (prefix.test(path.basename(s))) set.add(s);
     return [...set];
   }
-  const latestV48 = dynamicSuites.filter(s => s.startsWith('scripts/v48/')).at(-1);
-  if (latestV48) set.add(latestV48);
-  const latestV47 = dynamicSuites.filter((s) => s.startsWith('scripts/v47/')).at(-1);
-  if (latestV47) set.add(latestV47);
+  for (const dir of ['scripts/v49/', 'scripts/v48/', 'scripts/v47/']) {
+    const latest = dynamicSuites.filter((s) => s.startsWith(dir)).at(-1);
+    if (latest) set.add(latest);
+  }
   const latestV46 = dynamicSuites.filter((s) => s.startsWith('scripts/v46/') && !s.endsWith('_07_dual_balance_and_wt0_survival.mjs')).at(-1);
   if (latestV46) set.add(latestV46);
   let changed = [];
   try {
     const out = execSync('git diff --name-only HEAD', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     changed = out.split(/\r?\n/).filter(Boolean);
-  } catch {
-    changed = [];
-  }
+  } catch { changed = []; }
   for (const f of changed) {
     if (f.includes('itemization/')) {
       set.add('scripts/v41/test_v41_m1_bases_affixes_loot.mjs');
@@ -278,16 +270,18 @@ function hashDirectoryTree(dirAbs) {
   return h.digest('hex');
 }
 
-function computeWorkspaceTrackedDigest() {
+function computeSourceCodeDigest() {
   const h = crypto.createHash('sha256');
-  for (const rel of ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json', 'src-tauri/tauri.conf.json']) {
+  for (const rel of ['package.json', 'package-lock.json', 'index.html', 'vite.config.ts', 'tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json', 'src-tauri/tauri.conf.json']) {
     const p = path.join(ROOT, rel);
     if (fs.existsSync(p)) { h.update(rel); h.update(fs.readFileSync(p)); }
   }
-  for (const dir of ['src', 'scripts', 'docs']) {
-    h.update(`${dir}:${hashDirectoryTree(path.join(ROOT, dir))}`);
-  }
+  for (const dir of ['src', 'scripts']) h.update(`${dir}:${hashDirectoryTree(path.join(ROOT, dir))}`);
   return h.digest('hex');
+}
+
+function computeWorkspaceTrackedDigest() {
+  return crypto.createHash('sha256').update(`${computeSourceCodeDigest()}|docs:${hashDirectoryTree(path.join(ROOT, 'docs'))}`).digest('hex');
 }
 
 function runHygieneSync() {
@@ -423,10 +417,9 @@ async function executeReleasePipeline(opts, workers) {
   assert.equal(sfAfter, sfBefore, 'Stage E FAILED: dist-singlefile/index.html hash was mutated!');
   verifyFiveSourcesAndHeavyReceiptsV48('E', vMeta, gitHead);
   const auditPayload = {
-    version: vMeta.rawVersion,
-    displayVersion: vMeta.displayVersion,
+    version: vMeta.rawVersion, displayVersion: vMeta.displayVersion,
     generatedAt: new Date().toISOString(),
-    gitHead,
+    gitHead, sourceCodeSha256: computeSourceCodeDigest(),
     workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
     nodeVersion: process.version,
     platform: `${process.platform}-${process.arch}`,
@@ -441,7 +434,8 @@ async function executeReleasePipeline(opts, workers) {
     hostL4Command: 'npm run verify:release -- --write-reports',
     l4ReleaseReady: skippedRequiresHostChromium.length === 0,
   };
-  const trackedAudit = vMeta.rawVersion.startsWith('4.8.') ? 'docs/v4.8/V48_RELEASE_AUDIT.json' : 'docs/v4.7/V47_RELEASE_AUDIT.json';
+  const trackedAudit = vMeta.rawVersion.startsWith('4.9.') ? 'docs/v4.9/V49_RELEASE_AUDIT.json'
+    : vMeta.rawVersion.startsWith('4.8.') ? 'docs/v4.8/V48_RELEASE_AUDIT.json' : 'docs/v4.7/V47_RELEASE_AUDIT.json';
   const auditFiles = opts.writeReports
     ? [reportPath('RELEASE_AUDIT.json', ROOT), path.join(ROOT, trackedAudit)]
     : [reportPath('RELEASE_AUDIT.json', ROOT), reportPath('V43_RELEASE_AUDIT.json', ROOT), reportPath('V44_RELEASE_AUDIT.json', ROOT)];

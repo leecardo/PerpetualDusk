@@ -105,7 +105,7 @@ function testPureEfficiencyAndImmunityProjections(core) {
   assert.equal(pAfter.previous.avgClearSec, 10);
   assert.equal(pAfter.current.avgClearSec, 8);
   assert.equal(pAfter.efficiencyDeltaPct, 20);
-  assert.match(pAfter.headlineZh, /调整前均时 10\.00s → 调整后均时 8\.00s（效率变化 \+20\.0%）/);
+  assert.match(pAfter.headlineZh, /调整前平均用时 10\.00s → 当前配装平均用时 8\.00s（效率变化 \+20\.0%）/);
 
   const fireSunder = core.instantiateRelicByDefIdV41('v41_relic_sunder_fire', 'rel_sunder_f1');
   const sWithWalletSunder = mkMockSession(core, { wallet: { ...s1.wallet, relics: [fireSunder] } });

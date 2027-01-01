@@ -13,6 +13,7 @@ import {
   BuildSynergyCore,
   ChronicleRuntime,
   evaluateLoadoutCapWarningsV43,
+  evaluatePrimarySpeedTrackV44,
   resolveTriggerInstanceDisplayTitleZhV48,
   snapshotSessionTriggerSourceLabelsV48,
   type V41LiveSession,
@@ -64,12 +65,21 @@ export function renderV41LoadoutSummaryDom(): void {
   const snap = v41.getCompiledLoadout();
   const plan = v41.getCompiledBuild();
   if (line) {
+    const disabledCount = snap.heroWear.disabledSlots.length;
+    const disabledStatusZh = disabledCount > 0
+      ? `${disabledCount} 件装备属性要求未满足`
+      : '全部穿戴装备已满足属性要求';
+    const speed = evaluatePrimarySpeedTrackV44(sess.build, snap);
+    const speedStatusZh = speed.nextBreakpointPct === null
+      ? `${speed.trackLabelZh}已达最快速度上限`
+      : `距下一速度档位还差 +${Math.ceil(speed.deltaToNextPct ?? 0)}%`;
     line.textContent =
-      `存档进度 Rev #${sess.rev} · 激活槽 ${snap.heroWear.activeSlots.length}/10` +
-      ` · 属性不足失活 ${snap.heroWear.disabledSlots.length}` +
+      `装备生效 ${snap.heroWear.activeSlots.length}/10` +
+      ` · ${disabledStatusZh}` +
+      ` · ${speedStatusZh}` +
       ` · 背包 ${sess.inventory.length} 件 / 共享仓库 ${(sess.stash ?? []).length} 件` +
-      ` · 武器基数 ${Math.round(snap.mainHandCarrier?.effectivePhys ?? 0)} · 护甲 ${snap.liveArmor}` +
-      ` · 出征：${plan.canStartExpedition ? '就绪' : '需调整失活装备'}`;
+      ` · 护甲 ${snap.liveArmor}` +
+      ` · 出征：${plan.canStartExpedition ? '就绪' : '需调整未满足属性要求的装备'}`;
   }
   const ovBox = document.getElementById('v43OverflowWarningsList');
   if (ovBox) {
@@ -78,7 +88,7 @@ export function renderV41LoadoutSummaryDom(): void {
       ovBox,
       warnings.length > 0
         ? renderCapOverflowBadgesHtmlV43(warnings)
-        : '✓ 当前全身词缀均处于有效收益区间，无上限截断或帧底线溢出。',
+        : '✓ 当前全身词缀均处于有效收益区间，未超出属性或速度上限。',
     );
   }
   renderV41AllPanelsDom();

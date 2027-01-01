@@ -168,29 +168,47 @@ async function exerciseWo05UiDom(mod, doc) {
   await doc.querySelector('[data-mat-subtab="jewels"]').click();
   const strip = doc.getElementById('jewelDrawerStrip');
 
-  // Lock j_r4 -> 3 unlocked rares remain -> fuse 3 unlocked rares -> j_r4 survives untouched
+  // Lock j_r4 -> explicitly select 3 unlocked rares in order -> two-step confirm fuse -> j_r4 survives untouched
   await strip.querySelector('[data-v48-toggle-jewel-lock-uids="j_r4"]').click();
   assert.equal(live.getSession().wallet.jewels.find((j) => j.jewelUid === 'j_r4')?.locked, true);
-  await strip.querySelector('[data-v48-fuse-3-rare-jewels]').click();
+
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
+  await strip.querySelector('[data-v49-toggle-select-jewel="j_r1"]').click();
+  await strip.querySelector('[data-v49-toggle-select-jewel="j_r2"]').click();
+  assert.equal(strip.querySelector('[data-v49-open-jewel-confirm="fuse_3_rare"]').hasAttribute('disabled'), true, '2/3 selected must disable fuse');
+  await strip.querySelector('[data-v49-toggle-select-jewel="j_r3"]').click();
+
+  const rngBeforePreview = mod.CoreSim.sha256CanonicalV4(live.getSession().runtime.rng);
+  const goldBeforeFuse = live.getSession().wallet.gold;
+  await strip.querySelector('[data-v49-open-jewel-confirm="fuse_3_rare"]').click();
+  assert.equal(mod.CoreSim.sha256CanonicalV4(live.getSession().runtime.rng), rngBeforePreview, 'Preview must consume 0 RNG');
+  assert.equal(live.getSession().wallet.gold, goldBeforeFuse, 'Preview must charge 0 gold');
+  await doc.getElementById('btnV49JewelConfirmSubmit').click();
   assert.equal(live.getSession().wallet.jewels.filter((j) => j.rarity === 'rare').length, 2, '3 unlocked rares fuse into 1, plus 1 locked rare = 2');
   assert.equal(live.getSession().wallet.jewels.find((j) => j.jewelUid === 'j_r4')?.locked, true);
+  assert.equal(live.getSession().wallet.gold, goldBeforeFuse - 60);
 
-  // 2-step batch salvage excess duplicate unique facet (keeps 1 fire facet + 1 cold facet)
-  await strip.querySelector('[data-v48-batch-salvage-jewels="duplicate_unique"]').click();
-  assert.equal(live.getSession().wallet.jewels.filter((j) => j.rarity === 'unique').length, 3, 'First click only arms confirmation');
-  await strip.querySelector('[data-v48-batch-salvage-jewels="duplicate_unique"]').click();
-  assert.equal(live.getSession().wallet.jewels.filter((j) => j.rarity === 'unique').length, 2, 'Second click salvages excess duplicate unique facet');
+  // Explicit excess duplicate unique facet selection + 2-step confirmation (keeps 1 fire facet + 1 cold facet)
+  await strip.querySelector('[data-v49-jewel-select-excess-facets]').click();
+  await strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').click();
+  assert.equal(live.getSession().wallet.jewels.filter((j) => j.rarity === 'unique').length, 3, 'Opening confirm modal does not salvage yet');
+  await doc.getElementById('btnV49JewelConfirmSubmit').click();
+  assert.equal(live.getSession().wallet.jewels.filter((j) => j.rarity === 'unique').length, 2, 'Confirm submit salvages excess duplicate unique facet');
   assert.equal(live.getSession().wallet.forgeShards, 1);
 
-  // Jump unlocked fused rare (j_r1) to Workshop W05_JEWEL -> reforge in place -> lock in place
+  // Jump unlocked fused rare (j_r1) to Workshop W05_JEWEL -> 2-step confirmed reforge in place -> lock in place
   await strip.querySelector('[data-v48-socket-jewel-uid="j_r1"]').click();
   const tSel = doc.getElementById('selV41WsTargetItem');
   tSel.value = 'wo05_armor';
   await tSel.triggerAsync('change');
   const sub = doc.getElementById('v41WsDynamicSubBench');
   const goldPreWs = live.getSession().wallet.gold;
+  const combatRngPreWs = JSON.stringify(live.getSession().runtime.rng.combat);
   await sub.querySelector('[data-v48-ws-reforge-jewel="j_r1"]').click();
+  assert.equal(live.getSession().wallet.gold, goldPreWs, 'Workshop single reroll must require two-step confirmation');
+  await doc.getElementById('btnV49JewelConfirmSubmit').click();
   assert.equal(live.getSession().wallet.gold, goldPreWs - 80);
+  assert.equal(JSON.stringify(live.getSession().runtime.rng.combat), combatRngPreWs, 'Reforge must only advance lootAndForge RNG');
   await sub.querySelector('[data-v48-ws-toggle-jewel-lock="j_r1"]').click();
   assert.equal(live.getSession().wallet.jewels.find((j) => j.jewelUid === 'j_r1')?.locked, true);
   assert.equal(sub.querySelector('[data-v48-ws-reforge-jewel="j_r1"]'), null, 'Locked jewel must hide reforge button');

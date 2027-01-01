@@ -92,16 +92,22 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
       try { tx = this.beginTx(db, storeName, 'readonly'); } catch (err) { reject(err); return; }
       const st = tx.objectStore(storeName);
       const map = new Map<string, DualBankSlotRecordV4>();
-      const cursorReq = st.openCursor(onlyKey);
-      cursorReq.onsuccess = () => {
-        const cur = cursorReq.result;
-        if (cur) {
-          map.set(String(cur.key), cur.value as DualBankSlotRecordV4);
-          if (onlyKey === undefined) return cur.continue();
-        }
-        try { resolve(fn(map)); } catch (err) { reject(err); }
-      };
-      cursorReq.onerror = () => reject(cursorReq.error);
+      if (onlyKey !== undefined) {
+        const getReq = st.get(onlyKey);
+        getReq.onsuccess = () => {
+          if (getReq.result !== undefined) map.set(onlyKey, getReq.result as DualBankSlotRecordV4);
+          try { resolve(fn(map)); } catch (err) { reject(err); }
+        };
+        getReq.onerror = () => reject(getReq.error);
+      } else {
+        const cursorReq = st.openCursor();
+        cursorReq.onsuccess = () => {
+          const cur = cursorReq.result;
+          if (cur) { map.set(String(cur.key), cur.value as DualBankSlotRecordV4); return cur.continue(); }
+          try { resolve(fn(map)); } catch (err) { reject(err); }
+        };
+        cursorReq.onerror = () => reject(cursorReq.error);
+      }
       tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
       tx.onabort = () => reject(tx.error ?? new Error('IDB_READ_TX_ABORTED'));
     });
@@ -116,27 +122,32 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
       const map = new Map<string, DualBankSlotRecordV4>();
       const initialKeys = new Set<string>();
       let out!: T;
-      const cursorReq = st.openCursor(onlyKey);
-      cursorReq.onsuccess = () => {
-        const cur = cursorReq.result;
-        if (cur) {
-          const k = String(cur.key);
-          initialKeys.add(k);
-          map.set(k, cur.value as DualBankSlotRecordV4);
-          if (onlyKey === undefined) return cur.continue();
-        }
+      const finish = () => {
         try {
           out = fn(map);
-          for (const oldKey of initialKeys) {
-            if (!map.has(oldKey)) st.delete(oldKey);
-          }
+          for (const oldKey of initialKeys) { if (!map.has(oldKey)) st.delete(oldKey); }
           for (const [k, v] of map.entries()) st.put(v, k);
         } catch (err) {
           try { tx.abort(); } catch {}
           reject(err);
         }
       };
-      cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB_RW_CURSOR_ERROR'));
+      if (onlyKey !== undefined) {
+        const getReq = st.get(onlyKey);
+        getReq.onsuccess = () => {
+          if (getReq.result !== undefined) { initialKeys.add(onlyKey); map.set(onlyKey, getReq.result as DualBankSlotRecordV4); }
+          finish();
+        };
+        getReq.onerror = () => reject(getReq.error ?? new Error('IDB_RW_GET_ERROR'));
+      } else {
+        const cursorReq = st.openCursor();
+        cursorReq.onsuccess = () => {
+          const cur = cursorReq.result;
+          if (cur) { const k = String(cur.key); initialKeys.add(k); map.set(k, cur.value as DualBankSlotRecordV4); return cur.continue(); }
+          finish();
+        };
+        cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB_RW_CURSOR_ERROR'));
+      }
       tx.oncomplete = () => resolve(out);
       tx.onerror = () => reject(tx.error ?? new Error('IDB_RW_TX_ERROR'));
       tx.onabort = () => reject(tx.error ?? new Error('IDB_RW_TX_ABORTED'));

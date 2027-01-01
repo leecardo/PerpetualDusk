@@ -34,7 +34,12 @@ import {
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 import { autoEquipBestFromV41BagSmart } from './v41EquipCompareAndSmartWear';
-import { focusV41MercenaryInventoryPane, renderV41MainInventoryWorkspace } from './v41MainInventoryController';
+import {
+  exitInventoryJewelManagementV49,
+  focusV41MercenaryInventoryPane,
+  renderV41MainInventoryWorkspace,
+} from './v41MainInventoryController';
+import { closeJewelConfirmModalV49 } from './v49JewelConfirmModalUi';
 import { renderV41GrailAndCodexDom } from './v41SanctuaryDomRender';
 import {
   cancelWaypointSwitchConfirmV42,
@@ -61,6 +66,11 @@ import { WorkshopWorkspace } from './workshopWorkspaceController';
 import { isTabLeaseActiveForClocks, setTabLeaseRestartClockHook } from './v41TabLeaseUiController';
 import { kickPendingOfflineIfIdleV43 } from '../../core-sim/v4/hostSession/offlineLiveRuntimeV42';
 import { bindOnlineWaveFlushSchedulerV43, flushCoalescedOnlineWavesNowV43, isOnlineWaveQueueFullV42 } from '../../core-sim/v4/hostSession/onlineWaveDispatchV42';
+import {
+  markActiveUiInteractionV49,
+  requestPassiveUiChannelV49,
+  syncStagePowerSaveFreezeOverlayV49,
+} from './powerSaveUiSchedulerV49';
 
 
 function SanctuaryBuildAndexHasSuspended(sbc: any): boolean {
@@ -106,6 +116,7 @@ export function switchMainTab(tabId: string) {
   }
   const noActiveHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter();
   if (noActiveHero && resolvedTab !== 'codex') {
+    exitInventoryJewelManagementV49();
     Game.activeTab = 'battle';
     for (const sec of ALL_MAIN_SECTIONS) {
       const el = document.getElementById('view-' + sec);
@@ -118,11 +129,13 @@ export function switchMainTab(tabId: string) {
   if (Game.activeTab === 'inventory' && resolvedTab !== 'inventory') {
     InventoryWorkspace.saveCurrentGridScroll();
     InventoryWorkspace.closeAllInventoryOverlays(false);
+    exitInventoryJewelManagementV49();
   }
   const wasWorkshop = Game.activeTab === 'workshop';
   if (wasWorkshop && resolvedTab !== 'workshop') {
     WorkshopWorkspace.closeConfirmModal(false);
     WorkshopWorkspace.closePickerModal(false);
+    closeJewelConfirmModalV49(false);
     InventoryWorkspace.altarReturnContext = null;
   }
   if (resolvedTab === 'workshop') {
@@ -164,7 +177,7 @@ export function switchMainTab(tabId: string) {
       ? `tab-btn pd-tb-btn ${padCls} font-semibold ruin-btn-ember`
       : `tab-btn pd-tb-btn ${padCls} font-semibold ruin-btn` + (t === 'codex' ? ' text-[#d6be8a]' : t === 'grail' ? ' text-amber-200' : '')) + (wasHidden && !active ? ' hidden' : '');
   });
-  renderAll();
+  renderAll({ activeTabOnly: true });
   renderCrossPageDefeatRetryBarV44();
   syncCodexReturnButtonDomV44();
 }
@@ -219,11 +232,16 @@ export function restartLoopTimer() {
       StageBridge.smoothTimeSec = (StageBridge.smoothTimeSec || 0) + StageBridge.frameDtSec;
     }
     if (advanced) {
-      const lastDomMs = (Game as any)._lastBgHudSyncMsV43 || 0;
-      if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 100 : 200)) {
-        (Game as any)._lastBgHudSyncMsV43 = nowMs;
-        renderHud();
-        if (Game.activeTab === 'battle') renderBattleDynamic(true);
+      if (StageBridge.powerSaveMode) {
+        requestPassiveUiChannelV49('hud');
+        if (Game.activeTab === 'battle') requestPassiveUiChannelV49('battleDynamic');
+      } else {
+        const lastDomMs = (Game as any)._lastBgHudSyncMsV43 || 0;
+        if (nowMs - lastDomMs >= (Game.activeTab === 'battle' ? 100 : 200)) {
+          (Game as any)._lastBgHudSyncMsV43 = nowMs;
+          renderHud(true);
+          if (Game.activeTab === 'battle') renderBattleDynamic(true);
+        }
       }
     }
     if (Game.activeTab === 'battle' && typeof StageBridge !== 'undefined' && StageBridge.tier !== 'text_gothic') {
@@ -289,23 +307,36 @@ export function bindAllEvents() {
     flushCoalescedOnlineWavesNowV43();
     Game.paused = !Game.paused;
     (e.currentTarget as HTMLElement).textContent = Game.paused ? '▶ 继续' : '暂停';
-    showToast(Game.paused ? '已暂停 25fps 帧引擎' : '已恢复 25fps 帧引擎运行', 'info');
+    markActiveUiInteractionV49();
+    showToast(Game.paused ? '战斗已暂停' : '战斗已继续', 'info');
   });
 
-  const powerBtn = document.getElementById('btnTogglePowerSave');
-  if (powerBtn) {
-    const applyPowerSave = (enabled: boolean) => {
-      StageBridge.powerSaveMode = enabled;
-      if (typeof document !== 'undefined') document.documentElement.setAttribute('data-power-save', enabled ? '1' : '0');
-      StageBridge.invalidateBattleFrame();
-      powerBtn.textContent = enabled ? '省电挂机: 开' : '省电挂机: 关';
-      powerBtn.setAttribute('aria-pressed', String(enabled));
-    };
-    try { applyPowerSave(localStorage.getItem('pd_power_save') === '1'); } catch { applyPowerSave(false); }
-    powerBtn.addEventListener('click', () => {
-      applyPowerSave(!StageBridge.powerSaveMode);
+  const applyPowerSave = (enabled: boolean, persist = false) => {
+    StageBridge.setPowerSaveModeV49(enabled);
+    markActiveUiInteractionV49();
+    if (!enabled) {
+      renderHud();
+      if (Game.activeTab === 'battle') {
+        renderBattleDynamic();
+        renderCombatLogs();
+      }
+    }
+    if (persist) {
       try { localStorage.setItem('pd_power_save', StageBridge.powerSaveMode ? '1' : '0'); }
       catch { showToast('浏览器无法保存设置，刷新后需重新选择。', 'info'); }
+    }
+  };
+  try { applyPowerSave(localStorage.getItem('pd_power_save') === '1', false); } catch { applyPowerSave(false, false); }
+  const powerBtn = document.getElementById('btnTogglePowerSave');
+  if (powerBtn) {
+    powerBtn.addEventListener('click', () => {
+      applyPowerSave(!StageBridge.powerSaveMode, true);
+    });
+  }
+  const resumeStageBtn = document.getElementById('btnResumeStageFromPowerSave');
+  if (resumeStageBtn) {
+    resumeStageBtn.addEventListener('click', () => {
+      if (StageBridge.powerSaveMode) applyPowerSave(false, true);
     });
   }
 

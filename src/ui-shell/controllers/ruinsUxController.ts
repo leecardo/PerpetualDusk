@@ -27,7 +27,7 @@ import { RealStageBridge as StageBridge } from '../../render-stage/stageBridge';
 import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
   showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll,
-  renderInventoryView, renderCurrencyDrawer, qualityCssClass
+  renderHud, renderInventoryView, renderCurrencyDrawer, qualityCssClass
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab } from './eventRouter';
 import { InventoryWorkspace } from './inventoryWorkspaceController';
@@ -184,7 +184,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
         : `<button type="button" data-guide-act="open_bag_clean" class="ruin-btn-ember px-2.5 py-1 font-semibold">🎒 打开背包清理/捏卷轴</button>`;
     } else if (curr.type === 'waypoint' && dirtyCount > 0 && doneW >= minWaves) {
       statePill = `<span class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-400 text-emerald-200 font-bold">⏸ 古路点入库决策</span>`;
-      stateDetail = `已踩亮 D${curr.depth} 安全路点，随身有 ${dirtyCount} 件未入库风险脏包战利品！`;
+      stateDetail = `已抵达 D${curr.depth} 安全路点，还有 ${dirtyCount} 件随身战利品未入库（战败有损失风险，保险匣物品不受影响）！`;
       quickActionBtns = `
         <button type="button" data-guide-act="extract_now" class="px-2.5 py-1 rounded bg-emerald-800 hover:bg-emerald-700 border border-emerald-400 text-emerald-50 font-bold">🏛 100%完美入库回营</button>
         <button type="button" data-guide-act="force_step_next" class="ruin-btn-ember px-2.5 py-1 font-semibold">⚔ 携包继续推进 D${escHtmlV41(curr.depth + 1)} →</button>
@@ -298,7 +298,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
     this.syncCruiseButtonUI();
     const labels: Record<string, string> = {
       pause_on_choice: '已开启【智能巡航】：清完当前节点自动推进，遇岔路、古路点入库或魔神门前自动驻停',
-      full_auto: '已开启【全自动择优巡航】：普通岔路自动择优深入，仅在古路点携脏包或魔神前驻停',
+      full_auto: '已开启【全自动择优巡航】：普通岔路自动择优深入，仅在路点有未入库战利品或魔神前驻停',
       elite_snipe: '已开启【✦ 斩首金怪速刷】：具备传送能力时，击毙场上金怪/首领即刻传送跳过残余白怪直扑下一层！',
       manual: '已切换为【手动驻留】：留在当前层反复刷宝，点击石碑才推进'
     };
@@ -434,7 +434,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
   buildHeroSingleSlotDiffCard(item: ItemEntity, slot: EquipSlotId, titlePrefix = '主角同部位已穿戴') {
     const cur = Game.equipped[slot];
     if (!cur) {
-      return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ ${titlePrefix}（【${slot}】空置）：可直接穿戴，全部词缀为纯正向净增益</div>`;
+      return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ ${titlePrefix}（【${slot}】当前为空）：可直接穿戴并获得该装备属性</div>`;
     }
     const curBase = BASES[cur.baseId] || { name: '' };
     const curMetric = cur.weaponDamage ? `武器伤 ${cur.weaponDamage[0]}-${cur.weaponDamage[1]}` : (cur.defense ? `防御 ${cur.defense}` : curBase.name);
@@ -464,11 +464,11 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const r1 = Game.equipped.ring;
       const r2 = Game.equipped.ring_2;
       if (!r1 && !r2) {
-        return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ 换装预览：左右双戒指栏均为空，可直接穿戴享纯正向净增益</div>`;
+        return `<div class="mt-2 px-2.5 py-1.5 bg-[#161c14] border border-[#364a32] text-[11px] text-[#9ec796] mono-num">▲ 换装预览：左右戒指栏当前均为空，可直接穿戴并获得该戒指属性</div>`;
       }
       const blocks = [];
       if (!r1 || !r2) {
-        blocks.push(`<div class="text-[#9ec796]">▲ ${!r1 ? '左戒①' : '右戒②'}槽位空置可直接穿戴（纯净增益）</div>`);
+        blocks.push(`<div class="text-[#9ec796]">▲ ${!r1 ? '左戒①' : '右戒②'}槽位当前为空，可直接穿戴</div>`);
       }
       if (r1) blocks.push(this.buildSingleSlotDiffBlock(item, r1, 'ring', '左戒①'));
       if (r2) blocks.push(this.buildSingleSlotDiffBlock(item, r2, 'ring', '右戒②'));
@@ -765,6 +765,7 @@ export const RuinsUxRuntime: any = Object.assign(AutoCruiseCore, {
       const willOpen = engineDrawer.classList.contains('hidden');
       engineDrawer.classList.toggle('hidden', !willOpen);
       rosterDrawer.classList.add('hidden');
+      if (willOpen) renderHud();
     });
 
     // 切换角色后自动收起名册抽屉，保持视野干净

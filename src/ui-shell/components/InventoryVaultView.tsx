@@ -466,10 +466,10 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                 </div>
               </div>
 
-              {/* ==================== 子容器 D：材料（符文 / 宝珠 / 通货与底材铺 三子页） ==================== */}
+              {/* ==================== 子容器 D：材料（符文 / 宝石 / 宝珠 / 通货与底材 四子页） ==================== */}
               <div id="invMaterialsPane" className="hidden space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
-                  <div id="invMaterialSubTabsBar" className="inline-flex items-center gap-1" role="tablist" aria-label="材料分类">
+                  <div id="invMaterialSubTabsBar" className="flex flex-wrap items-center gap-1" role="tablist" aria-label="材料分类">
                     <button
                       type="button"
                       data-mat-subtab="runes"
@@ -481,12 +481,21 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                     </button>
                     <button
                       type="button"
+                      data-mat-subtab="gems"
+                      role="tab"
+                      aria-selected="false"
+                      className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                    >
+                      宝石 <span id="matGemCountBadge" className="mono-num text-[11px]">(0)</span>
+                    </button>
+                    <button
+                      type="button"
                       data-mat-subtab="jewels"
                       role="tab"
                       aria-selected="false"
                       className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
                     >
-                      宝石与宝珠 <span id="matJewelCountBadge" className="mono-num text-[11px]">(0)</span>
+                      宝珠 <span id="matJewelCountBadge" className="mono-num text-[11px]">(0)</span>
                     </button>
                     <button
                       type="button"
@@ -495,7 +504,7 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                       aria-selected="false"
                       className="ruin-btn px-2.5 py-1 text-xs font-semibold pd-touch-target"
                     >
-                      通货与底材铺
+                      通货与底材
                     </button>
                   </div>
                 </div>
@@ -511,9 +520,9 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                       id="btnBulkCombineRunes"
                       type="button"
                       className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
-                      title="为 R01~R23 每种符文保留 2 枚符语底材余量，单次原子向上级联合阶（R09~R16 需无瑕宝石 G3，R17~R24 需完美宝石 G4 与粉尘）"
+                      title="每种符文保留 2 枚，其余向上合成（R09~R16 需无瑕宝石 G3，R17~R24 需完美宝石 G4 与粉尘）"
                     >
-                      ⚡ 保留 2 枚批量合阶
+                      ⚡ 每种保留 2 枚，其余合成
                     </button>
                   </div>
                   <div id="invRuneCombineRuleBanner" className="px-2.5 py-1.5 rounded bg-[#14100c] border border-stone-800 text-[11px] text-[#b5a388]">
@@ -522,33 +531,40 @@ export function InventoryVaultView(_props: InventoryVaultViewProps) {
                   <div id="currencyDrawerGrid" className="pd-inv-scroll-list grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 pr-1"></div>
                 </div>
 
-                {/* 材料子页 2：宝珠（60槽占用 + 品质筛选 + 锁定/检视 + 祭坛雕琢/凝练入口） */}
+                {/* 材料子页 2：宝石（24种静态五宿主宝石 + 一键合成高阶宝石 + 祭坛宝石合成直达） */}
+                <div id="invMatGemsSection" className="hidden space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-xs text-[#cbb894] font-semibold">六色四阶宝石（24 种五部位属性 · 3 合 1 升阶）</span>
+                    <button
+                      type="button"
+                      data-goto-altar-create="gem_combine"
+                      className="px-2.5 py-1 text-xs font-semibold rounded border border-amber-600/60 bg-amber-950/70 hover:bg-amber-900 text-amber-200 transition pd-touch-target"
+                      title="前往赫拉迪姆祭坛将宝石镶嵌进装备空孔或合成升阶"
+                    >
+                      ★ 前往祭坛：宝石合成 →
+                    </button>
+                  </div>
+                  <div id="invGemsBatchBar"></div>
+                  <div id="invGemsGrid" className="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+                </div>
+
+                {/* 材料子页 3：宝珠（独立分页收纳匣 + 精确分组 + 批量管理与二次确认） */}
                 <div id="invMatJewelsSection" className="hidden space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-xs text-[#cbb894] font-semibold">60 槽变量宝珠收纳匣（选中查看属性与镶嵌引导）</span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-goto-altar-create="jewel_socket"
-                        className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
-                        title="前往赫拉迪姆祭坛将持有宝珠镶嵌进装备空孔"
-                      >
-                        ❖ 前往祭坛：镶嵌宝珠 →
-                      </button>
-                      <button
-                        type="button"
-                        data-goto-altar-create="gem_combine"
-                        className="px-2.5 py-1 text-xs font-semibold rounded border border-amber-600/60 bg-amber-950/70 hover:bg-amber-900 text-amber-200 transition pd-touch-target"
-                        title="前往赫拉迪姆祭坛将三颗同阶宝石 3 合 1 升阶"
-                      >
-                        ★ 前往祭坛：宝石合成 →
-                      </button>
-                    </div>
+                    <span id="jewelDrawerHeading" tabIndex={-1} className="text-xs text-[#cbb894] font-semibold focus:outline-none">宝珠匣（独特刻面与亮金宝珠）</span>
+                    <button
+                      type="button"
+                      data-goto-altar-create="jewel_socket"
+                      className="ruin-btn-ember px-2.5 py-1 text-xs font-semibold pd-touch-target"
+                      title="前往赫拉迪姆祭坛将持有宝珠镶嵌进装备空孔"
+                    >
+                      ❖ 前往祭坛：镶嵌宝珠 →
+                    </button>
                   </div>
                   <div id="jewelDrawerStrip" className="space-y-2"></div>
                 </div>
 
-                {/* 材料子页 3：通货与终局信物完整明细 */}
+                {/* 材料子页 4：通货与底材明细 */}
                 <div id="invMatCurrenciesSection" className="hidden space-y-2">
                   <div id="invCurrenciesDetailBox" className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mono-num"></div>
                 </div>

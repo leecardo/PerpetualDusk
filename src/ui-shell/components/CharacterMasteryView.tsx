@@ -392,7 +392,7 @@ export function CharacterMasteryView(_props: CharacterMasteryViewProps) {
         >
           <div id="charBreakpointAscensionBanner" className="hidden p-2.5 bg-[#1B1814] border border-[#D6AC61]/60 text-xs mono-num"></div>
           <div className="flex items-center justify-between border-b border-[#332C23] pb-2">
-            <span className="gothic-title text-sm font-bold text-[#E9D8B7]">战斗详情 · 六组属性来源树与档位面板</span>
+            <span className="gothic-title text-sm font-bold text-[#E9D8B7]">战斗详情 · 战斗属性与加成详情</span>
             <button
               id="btnCharJumpCodexConversionGap"
               type="button"

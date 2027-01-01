@@ -223,15 +223,15 @@ export function renderAltarStateBOverviewHtmlV44(params: {
       ${gemBarHtml}
       <div class="pt-1 space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs font-semibold text-[#d6c4a5]">当前可直接向上合成的符文（支持一键保留 2 枚原子级联合阶或单步合阶）：</div>
+          <div class="text-xs font-semibold text-[#d6c4a5]">当前可直接向上合成的符文（支持每种保留 2 枚其余合成，或单步合成）：</div>
           <button
             id="btnAltarBatchCombineRunes"
             type="button"
             data-v44-batch-runes="2"
             class="px-3 py-1 ruin-btn-ember text-xs font-bold pd-touch-target"
-          >⚡ 符文一键级联合阶（各留 2 枚）${runeBatchPreview.totalCombines > 0 ? ` · 可合 ${runeBatchPreview.totalCombines} 步` : ''}</button>
+          >⚡ 每种保留 2 枚，其余合成${runeBatchPreview.totalCombines > 0 ? ` · 可合 ${runeBatchPreview.totalCombines} 步` : ''}</button>
         </div>
-        ${runeBlockerZh ? `<div class="text-[11px] text-amber-300">⚠ 级联停驻提示：${escHtmlV41(runeBlockerZh)}</div>` : ''}
+        ${runeBlockerZh ? `<div class="text-[11px] text-amber-300">⚠ 合成缺少材料：${escHtmlV41(runeBlockerZh)}</div>` : ''}
         <div class="flex flex-wrap items-center gap-1.5">${runeQuickBtns}</div>
       </div>
     </div>

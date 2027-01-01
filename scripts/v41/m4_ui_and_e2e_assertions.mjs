@@ -264,7 +264,7 @@ async function exerciseDisableRiskMainGrailCodexAndArchiveUi(uiMod, doc, idbAdap
 
 async function exerciseConfirmedRestore(uiMod, doc, idbAdapter) {
   const status = () => doc.getElementById('v41ArchiveStatusBanner').textContent;
-  assert.match(status(), /租约/);
+  assert.match(status(), /游戏正在另一窗口运行|当前窗口/);
   const cr = uiMod.ChronicleRuntime;
   const prior = Object.getOwnPropertyDescriptors(cr);
   const session = globalThis.PerpetualDuskV41.session.getSession();

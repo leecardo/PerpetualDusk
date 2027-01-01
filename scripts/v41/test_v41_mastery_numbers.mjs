@@ -22,7 +22,7 @@ try {
   };
   for (const mastery of m.V4_STATIC_REGISTRY_BUNDLE.primaryMasteries) {
     validate(m.primaryNumbersHtml(mastery));
-    assert.ok(box.textContent.includes('本路线独立数值公式'));
+    assert.ok(box.textContent.includes('本流派详细计算公式'));
     assert.ok(box.textContent.includes('1+') || box.textContent.includes('1 +'));
     for (const slot of Object.values(mastery.slots)) assert.ok(box.textContent.includes(slot.label));
     const growth = rows().filter(row => row.length === 3 && /^\d+$/.test(row[0]));

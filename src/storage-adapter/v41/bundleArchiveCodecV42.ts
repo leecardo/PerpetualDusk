@@ -129,7 +129,7 @@ export function encodeBundleArchiveV42(
 
 export function decodeBundleArchiveV42(code: string): BundleArchiveV42 {
   const raw = code.trim();
-  if (!raw.startsWith(BUNDLE_PREFIX_V42)) throw new Error('请使用 PD-CHRONICLE-V41-BUNDLE- 双库整档码；旧宿主码不含装备，不能整档恢复');
+  if (!raw.startsWith(BUNDLE_PREFIX_V42)) throw new Error('备份码格式不支持：请粘贴 PD-CHRONICLE-V41-BUNDLE- 完整存档备份码');
   const parsed: unknown = JSON.parse(decodeBase64Utf8V4(raw.slice(BUNDLE_PREFIX_V42.length)));
   validateBundleArchiveV42(parsed);
   return parsed;

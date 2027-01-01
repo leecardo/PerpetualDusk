@@ -39,11 +39,12 @@ const primaryFormulas: Record<string, string> = {
 const BASE_KIND_ZH: Record<string, string> = { W: '兵刃', S: '法术', B: '盾牌', K: '战靴', C: '兽爪' };
 export function primaryNumbersHtml(m: MasteryDefinitionV4): string {
   const rows = Object.values(m.slots).map(s => [s.label, `${s.manaCost} 法力${s.lifeCost ? ` / ${s.lifeCost} 生命` : ''}`, `${s.baseFrames} 帧 (${num(s.baseFrames / 25)}秒) / ${s.baseCooldownFrames > 0 ? `${s.baseCooldownFrames} 帧 (${num(s.baseCooldownFrames / 25)}秒)` : '无冷却'}`, s.components.map(c => `${BASE_KIND_ZH[c.baseKind] ?? c.baseKind}：${num(c.routeMultiplier)}×路线 / ${pct(c.effectiveness)}效用 / ${num(c.segmentWeight)}段权`).join('；')]);
+  const formulaLegend = '符号与取整说明：1 秒 = 25 帧；L = 角色等级，p / q / t / u = 起手[6] / 主攻[7] / 战术[5] / 终极强化[8] 的当前有效等级（未解锁为 0），G(...) = 对应有效等级的通用伤害倍率；round(...) 表示四舍五入取整，floor / ceil 表示向下 / 向上取整，min / max 表示受上限或下限约束。';
   return renderWikiSkillPointTableHtmlV43(m)
-    + '<p>下表为注册基础值，职业公式可能覆盖消耗、动作和段数。1秒=25帧；L=角色等级，p/q/t/u=起手/主攻/战术/终极的有效等级（未解锁为0）。解锁所需主修总投入点数为0/2/4/6，分支需10点，觉醒需30点，战术槽[5]三阶里程碑仅读T手动投入点数5/10/15；软等级不提前解锁。按角色实际条件代入公式即可比较本级与下一级，原始伤害仍须经过抗性等结算。</p>'
-    + table(['技能', '基础消耗', '基础动作 / 冷却', '基础组件（非最终伤害）'], rows)
-    + detail(`primary-formula:${m.masteryId}`, '本路线独立数值公式（含分支、召唤与持续物）', `<p>${esc(primaryFormulas[m.masteryId])}</p>`)
-    + detail(`growth:${m.masteryId}`, '逐级伤害倍率（1～40级）', '<p>有效等级 = 1 + 投入点数 + 适用装备技能，最高40。1～26级每级增加基准的5.5%，27～35级每级增加3%，36～40级每级增加1.8%；不是每级把最终伤害乘1.055。P/Q交叉协同每5投入点数+3%独立协同乘区，最多9%（全战斗载体生效）。下表只描述通用伤害成长，姿态、召唤、蓄力、分支等独立机制不按此表同比增长。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 40 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 40 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));
+    + '<p>适用规则与例外：主专精累计已投入满 0 / 2 / 4 / 6 点依次解锁四项技能，满 10 点可选左右分支，满 30 点解锁流派觉醒；战术 [5] 的 5 / 10 / 15 点阶段效果与起手 [6] / 主攻 [7] 互相提供的 3% / 6% / 9% 独立伤害加成均只按已投入点数计算，装备额外技能等级不会提前解锁。详细计算公式与逐级倍率可在下方展开查阅。</p>'
+    + table(['技能', '基础消耗', '基础动作 / 冷却', '基础伤害构成（敌方减伤前）'], rows)
+    + detail(`primary-formula:${m.masteryId}`, '展开查看：本流派详细计算公式（含变量、取整与上限说明）', `<p class="text-[#b8a586]">${esc(formulaLegend)}</p><p>${esc(primaryFormulas[m.masteryId])}</p>`)
+    + detail(`growth:${m.masteryId}`, '展开查看：逐级伤害倍率表（1～40级）', '<p>有效等级 = 1 + 已投入点数 + 装备额外技能等级，上限 40 级。1～26 级每级提高基准的 5.5%，27～35 级每级提高 3%，36～40 级每级提高 1.8%（按基准累加，不是每级再乘 1.055）。起手 [6] 与主攻 [7] 已投入满 5 / 10 / 15 点时，分别使对方技能伤害总计独立提高 3% / 6% / 9%（所有攻击方式均适用）。召唤、姿态、蓄力等专属机制按上方流派公式独立计算。</p>' + table(['有效等级', '等级倍率', '再升1级增加基准'], Array.from({ length: 40 }, (_, i) => { const n = i + 1; const g = skillLevelGrowthMultiplierV4(n); return [String(n), pct(g), n === 40 ? '已满' : pct(skillLevelGrowthMultiplierV4(n + 1) - g)]; })));
 }
 
 function resonanceHtml(r: ResonanceOptionSpecV4): string {
@@ -183,9 +184,10 @@ function inheritanceFormula(spec: InheritanceOptionSpecV4): string {
 }
 
 export function secondaryNumbersHtml(spec: { resonanceChoices: readonly ResonanceOptionSpecV4[]; transmutationChannels: readonly TransmutationChannelSpecV4[]; inheritanceChoices: readonly InheritanceOptionSpecV4[] }): string {
-  return '<p>数值按当前战斗实现。副专精/本职精研需角色10级；每栏最高15投入点数。共鸣与传承各选一项，跨职双修（候选≥2）转化满10点起可选第二通道（本职精研固定单通道）且共用该栏点数预算。基石需主修≥10投入点数、副修合计≥6投入点数、基石栏≥1投入点数。传承有效等级=min(40,投入点数+专用软等级)。共鸣/转化/基石只算投入点数，传承只接受专用传承软等级。L=角色等级；F=阶段系数×(1+3%×min(39,有效传承等级−1))；阶段仅由投入点数1/5/10/15解锁，对应0.60/0.85/1.15/1.45。原始伤害还须经过抗性等结算，护盾/回复受容量限制。</p>'
+  const inhLegend = '变量与取整说明：L = 角色等级；F = 传承强度系数 = 档位系数 × (1 + 3% × 最高计至 39 的(有效传承等级 − 1))，其中 1 / 5 / 10 / 15 已投入点数档位分别对应 0.60 / 0.85 / 1.15 / 1.45；round 表示四舍五入取整，min / max 表示受上下限约束。';
+  return '<p>适用条件与例外：角色 10 级解锁副专精或本职精研，每栏最多投入 15 点。共鸣、转化、基石仅按已投入点数生效；传承技能投入至少 1 点后可享受「装备额外传承等级」（有效等级上限 40 级，但 1 / 5 / 10 / 15 点档位只看已投入点数）。跨职双修在转化栏满 10 点且候选≥2项时可分配第二通道（本职精研固定单通道）；基石需主专精已投≥10点、副专精合计已投≥6点且基石栏≥1点。展开下方各条目可查看详细计算公式与逐点数值。</p>'
     + spec.resonanceChoices.map(resonanceHtml).join('') + spec.transmutationChannels.map(transmuteHtml).join('')
-    + spec.inheritanceChoices.map(i => detail(`inh:${i.choiceId}`, `${i.label} · 公式与逐点成长`, `<p>${esc(inheritanceFormula(i))}</p>` + table(['投入点数（无软等级示例）', 'F'], levels.map(n => [String(n), num(inheritanceContinuousFactorV4(n >= 15 ? 15 : n >= 10 ? 10 : n >= 5 ? 5 : 1, n))])))).join('');
+    + spec.inheritanceChoices.map(i => detail(`inh:${i.choiceId}`, `${i.label} · 公式与逐点成长`, `<p class="text-[#b8a586]">${esc(inhLegend)}</p><p>${esc(inheritanceFormula(i))}</p>` + table(['已投入点数（无装备额外等级示例）', '强度系数 F'], levels.map(n => [String(n), num(inheritanceContinuousFactorV4(n >= 15 ? 15 : n >= 10 ? 10 : n >= 5 ? 5 : 1, n))])))).join('');
 }
 
 export function keystoneNumbersHtml(): string {

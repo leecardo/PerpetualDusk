@@ -188,7 +188,7 @@ export function renderMasteryHeaderTagsHtmlV43(masteryId: MasteryIdV4): string {
   if (!ref) return '';
   return `<div class="flex flex-wrap gap-1 pt-0.5 text-[10px]">
     <span class="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-700/50 text-amber-200">主属性：${esc(ref.attrZh)}</span>
-    <span class="px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-700/50 text-sky-200">载体：${esc(ref.carrierZh)}</span>
+    <span class="px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-700/50 text-sky-200">攻击方式：${esc(ref.carrierZh)}</span>
     <span class="px-1.5 py-0.5 rounded bg-teal-950/60 border border-teal-700/50 text-teal-200">速度：${esc(ref.speedZh)}</span>
   </div>`;
 }
@@ -231,24 +231,24 @@ function renderPanelAttributesAnd18RefHtmlV43(): string {
     ${renderSimpleTableV43(['属性名称', '增伤生效的技能标签', '生存 / 穿戴与常见误区说明'], attrMapRows)}
     ${renderSimpleTableV43(['对应属性区间', '边际折算效率', '每点实际加法增伤', '阶段累计总增伤'], softRows)}
     <details data-detail-key="bp:18-mastery-ref" class="pt-1">
-      <summary class="cursor-pointer font-bold text-sky-200">展开查看：全 21 专精「主加属性 · 伤害载体 · 动作速度」完整速查表</summary>
-      <div class="mt-1.5">${renderSimpleTableV43(['专精路线', '主加属性', '动作伤害载体', '动作速度来源', '配装与加点核心提示'], masteryRows)}</div>
+      <summary class="cursor-pointer font-bold text-sky-200">展开查看：全 21 专精「主加属性 · 攻击方式 · 出手速度」完整速查表</summary>
+      <div class="mt-1.5">${renderSimpleTableV43(['专精路线', '主加属性', '攻击方式与伤害来源', '出手速度来源', '配装与加点核心提示'], masteryRows)}</div>
     </details>
   </div>`;
 }
 
 function renderPanelCarriersAndLeechHtmlV43(): string {
   const carrierRows = [
-    ['武器载体', '主手或双手武器底伤（双刃为左右手交替）', '读取挥击手武器本地攻速 + 全局攻击速度', '可触发（生命/法力偷取 + 击中生命回复）'],
-    ['法术载体', '技能等级法术基准 + 装备「附加法术点伤」', '仅读取施法速度（武器攻速与武器底伤均无效）', '不可触发攻击偷取（靠每秒法力回复/护盾/法转物沸血汲取）'],
-    ['盾牌重击载体', '盾牌底材独立重击伤害（圣盾荆棘专属）', '读取盾牌本地攻速 + 全局攻击速度', '可触发（生命/法力偷取 + 击中生命回复）'],
-    ['战靴踢击载体', '战靴底材独立踢击伤害（凤凰武学主攻专属）', '读取战靴本地攻速 + 全局攻击速度', '可触发（生命/法力偷取 + 击中生命回复）'],
-    ['变形兽爪载体', '角色等级与荒野变形独立兽爪底伤（狼/熊）', '仅读取全局攻击速度（武器本地攻速不计入）', '可触发（生命/法力偷取 + 击中生命回复 + 终极每段回血）'],
+    ['武器攻击', '主手或双手武器基础伤害（双持为左右手交替）', '挥击手武器局部攻速 + 全局攻击速度', '可偷取生命/魔力，也可触发击中回复'],
+    ['法术施放', '技能等级基础伤害 + 装备「附加法术伤害」', '仅按施法速度（武器攻速与武器基础伤害均无效）', '不可触发攻击偷取（靠每秒恢复、护盾或法术转物理沸血汲取）'],
+    ['盾牌重击', '副手盾牌独立重击基础伤害（圣盾裁决专属）', '盾牌局部攻速 + 全局攻击速度', '可偷取生命/魔力，也可触发击中回复'],
+    ['战靴踢击', '战靴独立踢击基础伤害（凤凰武学主攻专属）', '战靴局部攻速 + 全局攻击速度', '可偷取生命/魔力，也可触发击中回复'],
+    ['变形兽爪', '角色等级与荒野变形兽爪基础伤害（狼/熊）', '仅按全局攻击速度（主手武器局部攻速不计入）', '可偷取生命/魔力，也可触发击中回复与终极每段回血'],
   ];
   return `<div class="p-3 rounded-lg bg-[#14100d] border border-[#3a2f22] space-y-2">
-    <div class="font-bold text-amber-200 text-sm">二、五大动作伤害载体隔离与「生命偷取 vs 击中回复」边界</div>
-    <p>每个技能在结算前都严格绑定一种<strong>动作伤害载体</strong>：武器点伤只进攻击载体，「法术附加点伤」只进法术载体与按比例吃法术点伤的持续物（圣辉祝锤 100%、机关诡术 72%、自然灾变 65%）。<strong>生命偷取（吸血）、法力偷取（吸蓝）与击中回复只对四大攻击载体生效</strong>；在<strong>地狱与折磨深渊难度下，生命/法力偷取效率乘以 0.45</strong>，而固定数值的「击中生命回复」与「每秒法力回复」不受难度惩罚。</p>
-    ${renderSimpleTableV43(['载体类型', '基础伤害来源', '速度计算口径', '偷取（吸血/吸蓝）与击中回复'], carrierRows)}
+    <div class="font-bold text-amber-200 text-sm">二、五种攻击方式的伤害来源与「哪些攻击可以偷取生命？」</div>
+    <p>每项技能固定采用五种<strong>攻击方式</strong>之一：武器附加伤害只对物理/元素攻击生效，「附加法术伤害」只对法术与按比例继承法术加成的持续技能生效（圣辉祝锤 100%、机关诡术 72%、自然灾变 65%）。<strong>哪些攻击可以偷取生命？武器、盾击、踢击与变形兽爪四类攻击均可触发攻击生命/魔力偷取与击中回复，纯法术不能偷取</strong>；在<strong>地狱与折磨难度下，生命与魔力偷取效果按 45% 折算</strong>，固定数值的「击中生命回复」与「每秒恢复」不受难度折减。</p>
+    ${renderSimpleTableV43(['攻击方式', '基础伤害来源', '出手速度来源', '能否偷取生命/魔力与击中回复'], carrierRows)}
   </div>`;
 }
 

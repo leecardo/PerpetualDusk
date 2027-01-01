@@ -84,6 +84,12 @@ export const V47_LEGACY_SEARCH_ALIASES: readonly LegacyTermAliasEntryV47[] = Obj
   { legacyTerm: 'ICD', canonicalTerm: '触发冷却', domain: 'mechanic' },
   { legacyTerm: '内置冷却', canonicalTerm: '触发冷却', domain: 'mechanic' },
   { legacyTerm: '装备触发', canonicalTerm: '装备特效', domain: 'mechanic' },
+  { legacyTerm: '伤害载体', canonicalTerm: '攻击方式', domain: 'mechanic' },
+  { legacyTerm: '五大动作', canonicalTerm: '五种攻击方式的伤害来源', domain: 'mechanic' },
+  { legacyTerm: 'FCR', canonicalTerm: '施法速度', domain: 'mechanic' },
+  { legacyTerm: 'IAS', canonicalTerm: '攻击速度', domain: 'mechanic' },
+  { legacyTerm: '物免', canonicalTerm: '物理减伤', domain: 'mechanic' },
+  { legacyTerm: '双库整档', canonicalTerm: '完整存档备份', domain: 'mechanic' },
 ]);
 
 /**

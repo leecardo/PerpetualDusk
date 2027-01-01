@@ -2015,7 +2015,7 @@ ${v3PriProf.twoLineStory[1]}`
         if (txt) txt.value = code;
         if (hint) {
           const cnt = Array.isArray(ChronicleRuntime.slots) ? ChronicleRuntime.slots.length : 0;
-          hint.textContent = `当前名册: ${cnt} 位先驱 · 双库整档 · SHA-256 校验`;
+          hint.textContent = `当前名册: ${cnt} 位先驱 · 完整存档备份 · SHA-256 校验`;
         }
       }
     };
@@ -2037,7 +2037,7 @@ ${v3PriProf.twoLineStory[1]}`
         txt.select();
       }
       const copied = await copyTextSafe(code);
-      showToast(copied ? '已复制带 SHA-256 校验的双库整档码！' : '已生成双库整档码，请从文本框手动复制。', copied ? 'gold' : 'info');
+      showToast(copied ? '已复制完整存档备份码！' : '已生成完整存档备份码，请从文本框手动复制。', copied ? 'gold' : 'info');
     });
     document.getElementById('btnCampfireImportArchive')?.addEventListener('click', async () => {
       const raw = document.querySelector<HTMLTextAreaElement>('#txtCampfireArchiveCode')?.value || '';

@@ -233,6 +233,21 @@ export const Stage8Runtime: any = {
   renderOfflineModalContent() {},
   _vsyncLastMs: 0,
   _vsyncAccumMs: 0,
+  _vsyncDroppedMs: 0,
+  _vsyncDroppedEvents: 0,
+  _vsyncClampedGapMs: 0,
+  getVsyncDiagnostics() {
+    return {
+      droppedMs: Number(this._vsyncDroppedMs.toFixed(2)),
+      droppedEvents: this._vsyncDroppedEvents,
+      clampedGapMs: Number(this._vsyncClampedGapMs.toFixed(2)),
+    };
+  },
+  resetVsyncDiagnostics() {
+    this._vsyncDroppedMs = 0;
+    this._vsyncDroppedEvents = 0;
+    this._vsyncClampedGapMs = 0;
+  },
   stepFromVsync(nowMs?: number): number {
     const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : nowMonotonicMs();
     const stepMs = Game.speedMult === 5 ? 8 : Game.speedMult === 2 ? 20 : 40;
@@ -243,14 +258,20 @@ export const Stage8Runtime: any = {
     }
     const prev = this._vsyncLastMs > 0 && now >= this._vsyncLastMs ? this._vsyncLastMs : now - stepMs;
     this._vsyncLastMs = now;
-    this._vsyncAccumMs = (this._vsyncAccumMs || 0) + Math.max(0, Math.min(200, now - prev));
+    const rawDelta = Math.max(0, now - prev);
+    if (rawDelta > 200) this._vsyncClampedGapMs += rawDelta - 200;
+    this._vsyncAccumMs = (this._vsyncAccumMs || 0) + Math.min(200, rawDelta);
     let steps = 0;
     while (this._vsyncAccumMs >= stepMs && steps < 5) {
       this._vsyncAccumMs -= stepMs;
       steps += 1;
       _hostBridge.stepTick();
     }
-    if (this._vsyncAccumMs >= stepMs) this._vsyncAccumMs = 0;
+    if (this._vsyncAccumMs >= stepMs) {
+      this._vsyncDroppedMs += this._vsyncAccumMs;
+      this._vsyncDroppedEvents += 1;
+      this._vsyncAccumMs = 0;
+    }
     return Math.max(0, Math.min(0.99, this._vsyncAccumMs / stepMs));
   },
 };

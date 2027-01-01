@@ -553,8 +553,8 @@ export function renderGemBatchCombineToolbarHtmlV44(
   return `<div data-v44-gem-batch-bar="${scope}" class="p-2.5 rounded-lg bg-[#17120d] border border-amber-700/55 space-y-2 text-xs">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <div class="font-bold text-amber-200">◆ 六色宝石一键原子向上合并（G1→G2→G3→G4 单次事务）</div>
-        <div class="text-[11px] text-[#b5a388]">默认每色保留 2 颗标准(G2)与无瑕(G3)宝石供中高阶符文合成，杜绝抽干卡死</div>
+        <div class="font-bold text-amber-200">◆ 一键合成高阶宝石（碎裂 → 标准 → 无瑕 → 完美）</div>
+        <div class="text-[11px] text-[#b5a388]">默认每种颜色保留 2 颗标准(G2)与无瑕(G3)宝石供中高阶符文合成，避免耗尽低阶宝石</div>
       </div>
       <button
         id="${btnKeepId}"
@@ -564,7 +564,7 @@ export function renderGemBatchCombineToolbarHtmlV44(
         ${keep2.ok ? '' : 'disabled'}
         class="px-3 py-1.5 ruin-btn-ember text-xs font-bold disabled:opacity-40 pd-touch-target"
       >
-        ⚡ 一键向上合并（每色留 2 颗 G2/G3 供合符文）${keep2.totalCombines > 0 ? ` · 可合 ${keep2.totalCombines} 步` : ''}
+        ⚡ 一键合成高阶宝石（每色保留 2 颗供合符文）${keep2.totalCombines > 0 ? ` · 可合 ${keep2.totalCombines} 步` : ''}
       </button>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-800/80">
@@ -626,8 +626,8 @@ export async function executeAtomicBatchCombineGemsUiV44(params: {
     .filter((s) => s.totalSteps > 0)
     .map((s) => `${s.labelZh}(${s.totalSteps}步)`)
     .join('、');
-  const reserveNote = params.mode === 'keep_2_for_runes' ? '（已保留每色 G2/G3 余量）' : '（已全量冲刺 G4）';
-  showToast(`⚡ 已单次原子完成 ${preview.totalCombines} 步宝石向上合并${reserveNote}：${changedColors}`, 'gold');
+  const reserveNote = params.mode === 'keep_2_for_runes' ? '（已保留每色 G2/G3 余量）' : '（已全部合至完美宝石）';
+  showToast(`⚡ 已完成 ${preview.totalCombines} 步高阶宝石合成${reserveNote}：${changedColors}`, 'gold');
   return true;
 }
 
@@ -649,9 +649,9 @@ export function formatRuneCombineBlockerSummaryZhV44(
   if (hints.length === 0) return '';
   const parts = hints.slice(0, maxItems).map((h) => {
     const lacks: string[] = [];
-    if (h.missingGemLabelZh) lacks.push(`缺${h.missingGemLabelZh}`);
-    if (h.missingDust > 0) lacks.push(`缺奥术粉尘×${h.missingDust}`);
-    return `${h.inputRuneId}(余${h.remainingRunes})→${h.outputRuneId} ${lacks.join('+') || '材料不足'}`;
+    if (h.missingGemLabelZh) lacks.push(`还缺${h.missingGemLabelZh} ×1`);
+    if (h.missingDust > 0) lacks.push(`还缺奥术粉尘 ×${h.missingDust}`);
+    return `${h.inputRuneId}(余${h.remainingRunes})→${h.outputRuneId} ${lacks.join('、') || '材料不足'}`;
   });
   return hints.length > maxItems ? `${parts.join('；')} 等${hints.length}项` : parts.join('；');
 }
@@ -673,8 +673,8 @@ export async function executeAtomicBatchCombineRunesUiV44(params: {
         const blockerZh = formatRuneCombineBlockerSummaryZhV44(preview.blockedSurplusHints, 3);
         showToast(
           blockerZh
-            ? `⚠ 符文余量充足但受材料门禁阻断：${blockerZh}（可先合并宝石补充无瑕 G3 / 完美 G4）`
-            : `当前各阶符文扣除 ${reserveEach} 枚保底余量后暂无可继续合阶项`,
+            ? `⚠ 符文数量充足，但缺少合成辅材：${blockerZh}（可前往宝石页合成补齐无瑕 G3 / 完美 G4）`
+            : `当前各阶符文保留 ${reserveEach} 枚后暂无可继续合成项`,
           blockerZh ? 'warn' : 'info',
         );
         return preview;
@@ -707,7 +707,7 @@ export async function executeAtomicBatchCombineRunesUiV44(params: {
         blockerZh ? `停于 ${blockerZh}` : '',
       ].filter(Boolean).join('；');
       showToast(
-        `⚡ 单次原子完成 ${preview.totalCombines} 步符文合阶（各留 ${reserveEach} 枚）｜新增：${gainZh || preview.highestCreatedLabelZh || '已合阶'}${tailZh ? `（${tailZh}）` : ''}`,
+        `⚡ 已完成 ${preview.totalCombines} 步符文合成（每种保留 ${reserveEach} 枚）｜新增：${gainZh || preview.highestCreatedLabelZh || '已合成'}${tailZh ? `（${tailZh}）` : ''}`,
         'gold',
       );
       return preview;

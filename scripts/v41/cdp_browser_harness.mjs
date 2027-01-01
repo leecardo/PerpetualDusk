@@ -89,10 +89,19 @@ export function registerSecureLoopbackOrigin(urlOrOrigin) {
 
 
 export function findLocalChromiumBinary() {
+  const pwRoots = [path.join(os.homedir(), '.cache/ms-playwright'), '/home/ubuntu/.cache/ms-playwright'];
+  const pwBins = [];
+  for (const root of pwRoots) {
+    if (!fs.existsSync(root)) continue;
+    const dirs = fs.readdirSync(root).filter((d) => d.startsWith('chromium-')).sort().reverse();
+    for (const d of dirs) {
+      pwBins.push(path.join(root, d, 'chrome-linux64/chrome'), path.join(root, d, 'chrome-linux/chrome'));
+    }
+  }
   const candidates = [
     process.env.CHROME_BIN,
     process.env.CHROMIUM_BIN,
-    path.join(os.homedir(), '.cache/ms-playwright/chromium-1223/chrome-linux/chrome'),
+    ...pwBins,
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
     '/usr/bin/google-chrome',

@@ -867,7 +867,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       cards.push(`
         <button type="button" data-recycle-diff="1" class="text-left p-2.5 rounded-lg border border-emerald-500 bg-emerald-950/40 hover:bg-emerald-900/50 transition">
           <div class="text-xs font-bold text-emerald-200 mb-1">★ 第五幕凯旋 → 100% 撤离入库并刷新【${diffSpecCur.name}】新轮次</div>
-          <p class="text-[11px] text-emerald-300/80">携带全部脏包与保险匣战利品存入大箱子，并立即生成新一轮 15 层远征地图！</p>
+          <p class="text-[11px] text-emerald-300/80">将随身未入库战利品与保险匣全部存入共享仓库，并立即生成新的五幕远征路线（共 15 层）！</p>
         </button>
       `);
     }
@@ -1059,7 +1059,7 @@ export function attachStageAndChronicleUiExtensions(): void {
         return;
       }
       if (Game.bag.length > 0 && !this.canAccessSharedStashHere()) {
-        showToast('当前随身携带未撤离脏包战利品！请先推进至路点入库或捏回城卷轴撤离后再重开新轮次。', 'warn');
+        showToast(`还有 ${Game.bag.length} 件战利品未入库，请先到路点或使用回城卷轴`, 'warn');
         return;
       }
       if (Game.bag.length > 0) this.extractAtWaypointOrCamp();
@@ -1073,7 +1073,7 @@ export function attachStageAndChronicleUiExtensions(): void {
       this.syncDagToLegacyMapNodes();
       spawnWaveForCurrentNode();
       this.syncLedgerScopesAndSave();
-      showToast('已用新确定性种子生成 15 层五幕远征 DAG 路线！', 'gold');
+      showToast('已生成新的五幕远征路线，共 15 层', 'gold');
       renderAll();
     }, true);
 
@@ -1835,7 +1835,7 @@ export const Stage9Runtime: any = {
       syncMercButton('btnFeedMerc', `喂${mSpec.shortTab}`, 'px-2 py-1 rounded bg-amber-950/70 hover:bg-amber-900/80 border border-amber-700/50 text-amber-200 text-[11px] transition', title);
     }
     const heroDisp = sl?.heroName || mDef?.name || '先驱';
-    syncHudText('friendlyPanelHeaderTitle', `${heroDisp} 与 ${mSpec.name.split('·')[0] || mSpec.shortTab}（25fps 帧进度）`);
+    syncHudText('friendlyPanelHeaderTitle', `${heroDisp} 与 ${mSpec.name.split('·')[0] || mSpec.shortTab}`);
     syncHudText('dockHeroHpPct', `${Math.max(0, Math.round((c.hero.hp / Math.max(1, c.hero.maxHp)) * 100))}%`);
     syncHudText('dockMercHpPct', c.merc.hp > 0 ? `${Math.max(0, Math.round((c.merc.hp / Math.max(1, c.merc.maxHp)) * 100))}%` : '重整中');
     if (this.drawerOpen) this.renderDrawerBranches();

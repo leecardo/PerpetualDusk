@@ -28,8 +28,8 @@ export function findChromiumBinary() {
   for (const envBin of [process.env.CHROMIUM_BIN, process.env.CHROME_BIN]) {
     if (envBin && fs.existsSync(envBin)) return envBin;
   }
-  const cacheRoot = path.join(os.homedir(), '.cache', 'ms-playwright');
-  if (fs.existsSync(cacheRoot)) {
+  for (const cacheRoot of [path.join(os.homedir(), '.cache', 'ms-playwright'), '/home/ubuntu/.cache/ms-playwright']) {
+    if (!fs.existsSync(cacheRoot)) continue;
     const dirs = fs.readdirSync(cacheRoot).filter((d) => d.startsWith('chromium-')).sort().reverse();
     for (const d of dirs) {
       for (const rel of ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium']) {

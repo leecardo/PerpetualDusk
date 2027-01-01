@@ -161,12 +161,12 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
     const diags = dynDiag ? [...staticDiags, dynDiag] : staticDiags;
     diagBox.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#332C23] pb-1.5">
-        <span class="gothic-title text-sm font-bold text-[#E9D8B7]">角色短板诊断（7项静态面板 + 实战资源遥测）</span>
-        <button type="button" data-char-nav-jump="details" class="min-h-[34px] px-2.5 py-1 ruin-btn text-xs text-[#D6AC61]">查看六组来源树 →</button>
+        <span class="gothic-title text-sm font-bold text-[#E9D8B7]">角色配装与战斗提示</span>
+        <button type="button" data-char-nav-jump="details" class="min-h-[34px] px-2.5 py-1 ruin-btn text-xs text-[#D6AC61]">查看战斗详情 →</button>
       </div>
       <div class="space-y-1.5">
         ${diags.length === 0
-          ? '<div class="p-3 bg-[#101612] border border-emerald-800/60 text-emerald-200 text-xs">✓ 当前抗性上限、穿戴属性、三轨速度档位、主载体与主副专精配置均处于有效区间，未检出静态短板或上限溢出。</div>'
+          ? '<div class="p-3 bg-[#101612] border border-emerald-800/60 text-emerald-200 text-xs">✓ 暂未发现配装问题：当前抗性、穿戴属性、出手速度、主攻部位与主副专精搭配均正常生效。</div>'
           : diags.map((d) => {
               const tone = d.severity === 'critical'
                 ? 'border-red-600/75 bg-red-950/35 text-red-200'
@@ -196,7 +196,7 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
               } else if (d.id === 'special_carrier_lag') {
                 actionBtns.push(
                   `<button type="button" data-v44-diag-act="altar_upgrade" class="px-2.5 py-1 ruin-btn-ember text-xs font-semibold pd-touch-chip">去祭坛升级底材 →</button>`,
-                  `<button type="button" data-v44-diag-act="inv_wearable" class="px-2.5 py-1 ruin-btn text-xs pd-touch-chip">去行囊选载体装备 →</button>`,
+                  `<button type="button" data-v44-diag-act="inv_wearable" class="px-2.5 py-1 ruin-btn text-xs pd-touch-chip">去行囊选对应装备 →</button>`,
                 );
               } else if (d.id === 'skill_level_overflow') {
                 actionBtns.push(
@@ -245,7 +245,7 @@ export function renderCharacterOverviewAndSourceTreeV44(params: {
                   <span class="text-[#C8BBA5] font-semibold">${esc(r.labelZh)}</span>
                   <span class="mono-num font-bold text-[#F3DFB9]">${esc(r.valueZh)}</span>
                 </div>
-                <div class="text-[11px] text-[#9C907E] leading-snug">来源：${esc(r.sourceZh)}</div>
+                ${r.sourceZh ? `<div class="text-[11px] text-[#9C907E] leading-snug">来源：${esc(r.sourceZh)}</div>` : ''}
                 ${r.technicalDetailZh ? `<details data-v47-exact-frames="1" class="pt-0.5 text-[11px] text-[#8F8372]"><summary class="cursor-pointer text-[#C6A46A]">查看精确帧档位</summary><div class="pt-0.5 mono-num">${esc(r.technicalDetailZh)}</div></details>` : ''}
               </div>
             `).join('')}

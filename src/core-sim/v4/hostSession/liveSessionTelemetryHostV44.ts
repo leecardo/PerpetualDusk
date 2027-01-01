@@ -303,7 +303,7 @@ export function captureOnlineDefeatPostMortemHostV44(
   const deathFrame = Math.max(0, Number(Game.combat?.tick ?? 0), ring.getLatestFrame());
   const buildId = v41 ? v41.getSession().build.primaryMasteryId : String(sl.primaryMastery || '1A');
   const secId = v41 ? (v41.getSession().build.secondary.secondaryMasteryId ?? (v41.getSession().build.secondary.kind === 'class_expertise' ? '本职深造' : '未选')) : String(sl.secondaryMastery || '无');
-  const finalBuildSnapshotZh = `Lv.${sl.level || 1} ${sl.heroName} · 主系 ${buildId} / 副路线 ${secId} · 生命上限 ${Game.combat?.hero?.maxHp ?? 140} · 构筑指纹 #${ctx.buildFingerprint.slice(0, 6)}`;
+  const finalBuildSnapshotZh = `Lv.${sl.level || 1} ${sl.heroName} · 主专精 ${buildId} / 副专精 ${secId} · 生命上限 ${Game.combat?.hero?.maxHp ?? 140} · 当前配装`;
   const enemies = Array.isArray(Game.combat?.enemies) ? Game.combat.enemies : [];
   const matchedByName = killerNameZh ? enemies.find((e: any) => e && e.name === killerNameZh) : undefined;
   const resolvedKiller = killerEnemy ?? (Game.combat as any)?._v44Killer ?? matchedByName;

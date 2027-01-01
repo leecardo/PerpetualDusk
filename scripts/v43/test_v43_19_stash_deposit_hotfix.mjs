@@ -184,7 +184,7 @@ async function readRawVaultSnapshot(api, backend) {
 }
 
 async function verifyDepositSurvivesCrossStoreCombatWaves(api) {
-  assert.equal(api.APP_VERSION_RAW, '4.8.9');
+  assert.equal(api.APP_VERSION_RAW, '4.9.0');
   const f = await createPairedCrossStoreFixture(api);
 
   assert.equal((await f.v41.commitIntent({ kind: 'claim_starter_provision', expectedRev: f.v41.getSession().rev })).ok, true);

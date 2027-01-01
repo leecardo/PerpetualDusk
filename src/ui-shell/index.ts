@@ -37,6 +37,13 @@ import { bindV41SanctuaryUiEvents, initOrRestoreV41BrowserSession, refreshAllV41
 import { renderV41AllPanelsDom } from './controllers/v41SanctuaryDomRender';
 import { initAndBindLowFxPreferenceV47 } from './controllers/v47AllPagesAndStageUi';
 import {
+  bindPowerSaveSchedulerTargetsV49,
+  getPowerSaveSchedulerTelemetryV49,
+  resetPowerSaveSchedulerTelemetryV49,
+  requestPassiveUiChannelV49,
+  syncStagePowerSaveFreezeOverlayV49,
+} from './controllers/powerSaveUiSchedulerV49';
+import {
   bindAllEvents, switchMainTab, closeTopHeaderDrawers,
   restartLoopTimer, syncWorkshopTabStyles
 } from './controllers/eventRouter';
@@ -105,6 +112,9 @@ export {
   setDeathSettlementInFlightForLease,
   stopAllGameClocksForLease,
   getGlobalFocusGuardStatsV43,
+  getPowerSaveSchedulerTelemetryV49,
+  resetPowerSaveSchedulerTelemetryV49,
+  syncStagePowerSaveFreezeOverlayV49,
 };
 
 export function renderAppShellSsrHtml(): string {
@@ -146,11 +156,22 @@ export function wireFourLayerPorts(): void {
   });
   attachStageAndChronicleUiExtensions();
   bindRenderStageToPorts(RealStageBridge, RealSoundFx);
+  bindPowerSaveSchedulerTargetsV49({
+    renderHud: () => renderHud(true),
+    renderBattleDynamic: (passive = true) => renderBattleDynamic(passive),
+    renderCombatLogs: (passive = true) => renderCombatLogs(passive),
+    renderExpeditionAndSlotsUI: () => {
+      if (typeof ChronicleRuntime.renderExpeditionAndSlotsUI === 'function') {
+        ChronicleRuntime.renderExpeditionAndSlotsUI();
+      }
+    },
+    renderAllPassive: () => renderAll({ passiveBackgroundTick: true }),
+  });
 
   bindUiShellToPorts({
     showToast,
     pushLog,
-    renderAll: () => renderAll({ passiveBackgroundTick: true }),
+    renderAll: () => requestPassiveUiChannelV49('all'),
     renderInventoryView: () => {
       if (typeof document !== 'undefined' && isInteractiveControlFocusedInsideV43(document.getElementById('view-inventory'))) {
         markPassiveFocusGuardDeferredV43();
@@ -158,8 +179,20 @@ export function wireFourLayerPorts(): void {
       }
       renderInventoryView();
     },
-    renderBattleDynamic,
-    renderCombatLogs,
+    renderBattleDynamic: (passive?: boolean) => {
+      if (passive && RealStageBridge.powerSaveMode) {
+        requestPassiveUiChannelV49('battleDynamic');
+        return;
+      }
+      renderBattleDynamic(passive);
+    },
+    renderCombatLogs: () => {
+      if (RealStageBridge.powerSaveMode) {
+        requestPassiveUiChannelV49('combatLogs');
+        return;
+      }
+      renderCombatLogs(true);
+    },
     renderGambitAndAtlasView: () => {
       if (typeof document !== 'undefined' && (isInteractiveControlFocusedInsideV43(document.getElementById('view-character')) || isInteractiveControlFocusedInsideV43(document.getElementById('view-gambit')))) {
         markPassiveFocusGuardDeferredV43();
@@ -167,12 +200,8 @@ export function wireFourLayerPorts(): void {
       }
       renderGambitAndAtlasView();
     },
-    renderHud,
-    renderExpeditionAndSlotsUI: () => {
-      if (typeof ChronicleRuntime.renderExpeditionAndSlotsUI === 'function') {
-        ChronicleRuntime.renderExpeditionAndSlotsUI();
-      }
-    },
+    renderHud: () => requestPassiveUiChannelV49('hud'),
+    renderExpeditionAndSlotsUI: () => requestPassiveUiChannelV49('expeditionSlots'),
     renderArchiveModalIfOpen: () => {
       if (typeof document === 'undefined') return;
       const archModal = document.getElementById('archiveManagerModal');
@@ -195,6 +224,7 @@ export function wireFourLayerPorts(): void {
       if (typeof document === 'undefined') return;
       const pauseBtn = document.getElementById('btnTogglePause');
       if (pauseBtn) pauseBtn.textContent = emptyRoster ? '继续挂机' : (paused ? '▶ 继续' : '暂停');
+      syncStagePowerSaveFreezeOverlayV49();
     },
     syncSunderCheckboxUI: (checked: boolean) => {
       if (typeof document === 'undefined') return;

@@ -159,7 +159,7 @@ export function renderItemTriggerIndependentBoxHtmlV48(
   return `${unkBanner}<div data-v48-gear-proc-box="1" class="mt-1.5 p-2 rounded-lg bg-[#120e0b] border border-amber-400/65 space-y-1.5 text-left">
     <div class="flex items-center justify-between border-b border-amber-800/45 pb-1">
       <span class="text-[11px] font-bold text-amber-300">⚡ 装备特效</span>
-      <span class="text-[10px] text-[#b8a586]">税前区间与生效条件</span>
+      <span class="text-[10px] text-[#b8a586]">预计伤害与生效条件</span>
     </div>
     ${cardsHtml}
   </div>`;
@@ -289,35 +289,39 @@ export function renderBattleTriggerContributionPanelHtmlV48(hostScope: 'battle' 
     ? '当前未穿戴装备触发特效'
     : `在身 ${activeCnt} 项 · 近30秒触发 ${totalExec} 次`;
   const rowsHtml = snap.rows.length === 0
-    ? '<div class="text-[11px] text-stone-400">最近 30 秒（750 逻辑帧）内暂无装备触发记录（副专精传承效果不计入装备特效统计）。</div>'
+    ? '<div class="text-[11px] text-stone-400">最近 30 秒战斗时间内暂无装备特效统计记录（副专精传承效果不计入装备特效统计）。</div>'
     : snap.rows.map((r, idx) => {
         const title = resolveTriggerInstanceDisplayTitleZhV48(r);
         const shareZh = formatTriggerRateOrNoSampleZhV48(r.postMitDamage, snap.totalAllyPostMitDamage);
         const trigRateZh = formatTriggerRateOrNoSampleZhV48(r.actualExecuted, r.theoreticalOpportunities);
         const condRateZh = formatTriggerRateOrNoSampleZhV48(r.actualExecuted, r.qualifiedCandidates);
+        const execStatusZh = r.theoreticalOpportunities === 0
+          ? `尚未出现触发机会（触发率 ${trigRateZh} · 条件命中率 ${condRateZh}）`
+          : `已统计 ${r.theoreticalOpportunities} 次机会，实际触发 ${r.actualExecuted} 次（触发率 ${trigRateZh} · 条件命中率 ${condRateZh}）`;
         return `<div data-v48-contrib-row="${esc(r.effectId)}" class="p-2 rounded bg-[#16120e] border border-[#3a2f22] space-y-1 text-[11px] mono-num">
           <div class="flex flex-wrap items-center justify-between gap-1">
             <span class="font-semibold text-amber-200">${esc(title)}</span>
-            <span class="text-sky-200">实际触发 ${r.actualExecuted} 次（触发率 ${esc(trigRateZh)} · 条件命中率 ${esc(condRateZh)}）</span>
+            <span class="text-sky-200">${esc(execStatusZh)}</span>
           </div>
           <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[#d8c7aa]">
-            <span>实扣伤害：<strong class="text-amber-100">${Math.round(r.postMitDamage).toLocaleString()}</strong>（占比 <strong class="text-amber-200">${esc(shareZh)}</strong>）</span>
+            <span>实际造成伤害：<strong class="text-amber-100">${Math.round(r.postMitDamage).toLocaleString()}</strong>（占比 <strong class="text-amber-200">${esc(shareZh)}</strong>）</span>
             <span>有效治疗：<strong class="text-emerald-300">${Math.round(r.effectiveHeal).toLocaleString()}</strong></span>
             <span>护盾吸收：<strong class="text-cyan-200">${Math.round(r.shieldAbsorbed).toLocaleString()}</strong></span>
             <span>控制次数：<strong class="text-indigo-200">${r.controlCount}</strong></span>
             <span>实际法力消耗：<strong class="text-blue-300">${Number(r.actualManaPaid.toFixed(1))}</strong></span>
           </div>
           <details data-detail-key="v48-tb-${hostScope}-${idx}" data-v48-trigbook-detail="1" class="pt-0.5 text-[10px] text-[#b9a789]">
-            <summary class="cursor-pointer select-none text-amber-300/90 hover:text-amber-200">展开机会、合格与拦截明细</summary>
-            <div class="mt-1 p-1.5 rounded bg-[#0f0c0a] border border-[#2c2319]">
-              理论机会 ${r.theoreticalOpportunities} → 合格候选 ${r.qualifiedCandidates} → 成功执行 ${r.actualExecuted} ｜ 未触发拆分：概率未中 ${r.lossByProcMiss} · 冷却拦截 ${r.lossByCooldown} · 预算上限 ${r.lossByBudget} · 法力不足 ${r.lossByInsufficientCost} · 无效目标 ${r.lossByReentrancyOrInvalidTarget}
+            <summary class="cursor-pointer select-none text-amber-300/90 hover:text-amber-200">展开查看未触发原因与触发率计算方式</summary>
+            <div class="mt-1 p-1.5 rounded bg-[#0f0c0a] border border-[#2c2319] space-y-0.5">
+              <div>触发机会 ${r.theoreticalOpportunities} → 满足条件 ${r.qualifiedCandidates} → 实际触发 ${r.actualExecuted} ｜ 未触发原因：概率未中 ${r.lossByProcMiss} · 冷却中 ${r.lossByCooldown} · 次数上限 ${r.lossByBudget} · 魔力不足 ${r.lossByInsufficientCost} · 无有效目标 ${r.lossByReentrancyOrInvalidTarget}</div>
+              <div class="text-[#9c8c73]">触发率 = 实际触发 ÷ 触发机会；条件命中率 = 实际触发 ÷ 满足条件次数。</div>
             </div>
           </details>
         </div>`;
       }).join('');
   return `<details data-detail-key="v48-750f-${hostScope}" data-v48-750f-panel="${hostScope}" class="rounded bg-[#120f0c] border border-amber-700/45 text-xs">
     <summary class="cursor-pointer select-none px-3 py-2 flex flex-wrap items-center justify-between gap-2 font-semibold text-amber-200 hover:text-amber-100">
-      <span>⚡ 最近 30 秒（750 逻辑帧）· 装备特效实战贡献</span>
+      <span>⚡ 最近 30 秒战斗时间 · 装备特效实战贡献</span>
       <span class="text-[11px] mono-num text-[#cbb894]">${esc(badgeText)}</span>
     </summary>
     <div class="p-2.5 border-t border-[#2d241b] space-y-1.5">${rowsHtml}</div>

@@ -11,6 +11,7 @@ import {
   type MasteryIdV4,
   type PrimarySlotIdV4,
 } from '../contracts/index.js';
+import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import {
   compute4AParryChanceV44,
   compute4AParryOverflowCounterBonusV44,
@@ -120,14 +121,14 @@ function mkGrowthResultV44(
 
 function classifyReplacedTSlotGrowthV44(hardT: number, slotCap: number): SkillGrowthClassificationV44 {
   if (hardT >= slotCap) {
-    return mkGrowthResultV44('reached_cap', '达到上限', '已达槽位投入上限（+40% 独立战术倍率 / -20% 冷却缩减）', 'disabled');
+    return mkGrowthResultV44('reached_cap', '达到上限', '已达槽位投入上限（+40% 独立战术伤害加成 / -20% 冷却缩减）', 'disabled');
   }
   const nextCdTier = nextHardMilestoneV44(hardT, [5, 10, 15]);
-  const cdrHint = nextCdTier !== null ? ` · 再投 ${nextCdTier - hardT} 点手动点（至 ${nextCdTier} 点）缩减替换技冷却` : '';
+  const cdrHint = nextCdTier !== null ? ` · 再投入 ${nextCdTier - hardT} 点（已投入达 ${nextCdTier} 点）可缩短替换技能冷却` : '';
   return mkGrowthResultV44(
     'continuous_growth',
     '连续成长',
-    `下一级：替换技独立战术倍率 +${hardT * 2}% → +${(hardT + 1) * 2}%（仅读手动投入，不双吃装备与技能加成）${cdrHint}`,
+    `下一级：替换技能伤害加成 +${hardT * 2}% → +${(hardT + 1) * 2}%（仅按已投入点数计算，不含装备额外等级）${cdrHint}`,
     'highlight',
     1,
     nextCdTier,
@@ -222,7 +223,7 @@ function classifyNativeTSlotGrowthV44(
 ): SkillGrowthClassificationV44 {
   const nextTier = nextHardMilestoneV44(hardPts, [5, 10, 15]);
   const tierNote = nextTier !== null
-    ? ` · 再投 ${nextTier - hardPts} 点手动点（至 ${nextTier} 点）：${describeTSlotMilestoneHintV44(masteryId, nextTier)}`
+    ? ` · 再投入 ${nextTier - hardPts} 点（已投入达 ${nextTier} 点，不含装备额外等级）：${describeTSlotMilestoneHintV44(masteryId, nextTier)}`
     : '';
 
   if (masteryId === '6A' && branch !== 'R') {
@@ -260,14 +261,14 @@ function classifyNativeTSlotGrowthV44(
       return mkGrowthResultV44(
         'milestone_growth',
         '阶段成长',
-        `连续成长项已达封顶 · 再投 ${nextTier - hardPts} 点手动点（至 ${nextTier} 点）：${describeTSlotMilestoneHintV44(masteryId, nextTier)}`,
+        `连续成长项已达上限 · 再投入 ${nextTier - hardPts} 点（已投入达 ${nextTier} 点，不含装备额外等级）：${describeTSlotMilestoneHintV44(masteryId, nextTier)}`,
         'normal',
         null,
         nextTier,
         nextTier - hardPts,
       );
     }
-    return mkGrowthResultV44('base_full_effect', '基础满效', '连续成长封顶与 5/10/15 阶战术里程碑均已拿满 · 继续投入无额外收益', 'muted');
+    return mkGrowthResultV44('base_full_effect', '基础满效', '连续成长上限与 5/10/15 点阶段效果均已解锁 · 继续投入无额外收益', 'muted');
   }
 
   return mkGrowthResultV44(
@@ -279,6 +280,14 @@ function classifyNativeTSlotGrowthV44(
     nextTier,
     nextTier !== null ? nextTier - hardPts : null,
   );
+}
+
+function resolveOppositePrimarySkillLabelZhV49(masteryId: MasteryIdV4, slot: PrimarySlotIdV4): string {
+  const oppSlot: PrimarySlotIdV4 = slot === 'P' ? 'Q' : 'P';
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === masteryId);
+  const label = pm?.slots[oppSlot]?.label;
+  if (label) return label;
+  return oppSlot === 'Q' ? '主攻 [7]' : '起手 [6]';
 }
 
 export function classifySkillGrowthStateV44(params: {
@@ -293,21 +302,24 @@ export function classifySkillGrowthStateV44(params: {
   const slotCap = V4_POINT_BUDGET.slotCaps[params.slot];
   const maxLv = V4_POINT_BUDGET.maxEffectiveSkillLevel;
   if (!params.unlocked) {
-    return mkGrowthResultV44('milestone_growth', '未解锁', `主专精累计投入满 ${V4_POINT_BUDGET.slotUnlockHardPoints[params.slot]} 点手动点后自动解锁 Lv.1`, 'disabled');
+    return mkGrowthResultV44('milestone_growth', '未解锁', `主专精累计已投入满 ${V4_POINT_BUDGET.slotUnlockHardPoints[params.slot]} 点（不含装备额外等级）后自动解锁 Lv.1`, 'disabled');
   }
   if (params.slot === 'T' && params.replacedTSlotActive) {
     return classifyReplacedTSlotGrowthV44(params.hardPoints, slotCap);
   }
   const pqSynTarget = params.slot === 'P' || params.slot === 'Q' ? nextHardMilestoneV44(params.hardPoints, [5, 10, 15]) : null;
+  const oppSkillName = params.slot === 'P' || params.slot === 'Q'
+    ? resolveOppositePrimarySkillLabelZhV49(params.masteryId, params.slot)
+    : '';
   if (params.hardPoints >= slotCap) {
-    return mkGrowthResultV44('reached_cap', '达到上限', `已达槽位手动投入上限（${slotCap}/${slotCap}）`, 'disabled');
+    return mkGrowthResultV44('reached_cap', '达到上限', `已达技能点数投入上限（${slotCap}/${slotCap}，不含装备额外等级）`, 'disabled');
   }
   if (params.slot === 'P' && params.masteryId === '8C') {
     if (params.effectiveLevel < 25) {
       const curPct = Number(((computeHunterMarkFocusMultV44(params.effectiveLevel) - 1) * 100).toFixed(1));
       const nxtPct = Number(((computeHunterMarkFocusMultV44(params.effectiveLevel + 1) - 1) * 100).toFixed(1));
       const synNote = pqSynTarget !== null
-        ? ` · 再投 ${pqSynTarget - params.hardPoints} 点手动点（至 ${pqSynTarget} 点）赋予 [7] 群兽奔袭 +${(pqSynTarget / 5) * 3}% 跨槽协同`
+        ? ` · 再投入 ${pqSynTarget - params.hardPoints} 点，${oppSkillName}伤害加成提高至 ${(pqSynTarget / 5) * 3}%`
         : '';
       return mkGrowthResultV44(
         'continuous_growth',
@@ -323,35 +335,35 @@ export function classifySkillGrowthStateV44(params: {
       ? mkGrowthResultV44(
           'milestone_growth',
           '阶段成长',
-          `猎手印记集火已达 +30% 封顶 · 再投 ${pqSynTarget - params.hardPoints} 点手动点（至 ${pqSynTarget} 点）：赋予 [7] 主攻 +${(pqSynTarget / 5) * 3}% 跨槽协同`,
+          `猎手印记集火已达 +30% 上限 · 再投入 ${pqSynTarget - params.hardPoints} 点，${oppSkillName}伤害加成提高至 ${(pqSynTarget / 5) * 3}%`,
           'normal',
           null,
           pqSynTarget,
           pqSynTarget - params.hardPoints,
         )
-      : mkGrowthResultV44('base_full_effect', '基础满效', '印记 +30% 集火与跨槽 +9% 协同均已拿满 · 继续投入无额外收益', 'muted');
+      : mkGrowthResultV44('base_full_effect', '基础满效', `猎手印记 +30% 集火与${oppSkillName} +9% 伤害加成均已拿满 · 继续投入无额外收益`, 'muted');
   }
   if (params.effectiveLevel >= maxLv) {
     const tMilestone = params.slot === 'T' ? nextHardMilestoneV44(params.hardPoints, [5, 10, 15]) : null;
     const target = pqSynTarget ?? tMilestone;
     if (target !== null) {
       const desc = pqSynTarget !== null
-        ? `赋予对向主槽 +${(target / 5) * 3}% 跨槽协同`
+        ? `${oppSkillName}伤害加成提高至 ${(target / 5) * 3}%`
         : describeTSlotMilestoneHintV44(params.masteryId, target);
-      return mkGrowthResultV44('milestone_growth', '阶段成长', `实际等级已达 Lv.40 封顶 · 再投 ${target - params.hardPoints} 点手动点（至 ${target} 点）：${desc}`, 'normal', null, target, target - params.hardPoints);
+      return mkGrowthResultV44('milestone_growth', '阶段成长', `有效等级已达 Lv.40 上限 · 再投入 ${target - params.hardPoints} 点（已投入达 ${target} 点，不含装备额外等级），${desc}`, 'normal', null, target, target - params.hardPoints);
     }
-    return mkGrowthResultV44('reached_cap', '达到上限', '实际等级已达 Lv.40 封顶且全部投入点数里程碑已解锁', 'disabled');
+    return mkGrowthResultV44('reached_cap', '达到上限', '有效等级已达 Lv.40 上限且全部已投入点数阶段加成均已解锁', 'disabled');
   }
   if (params.slot === 'T') {
     return classifyNativeTSlotGrowthV44(params.masteryId, params.branch, params.hardPoints, params.effectiveLevel);
   }
   const synNote = pqSynTarget !== null
-    ? ` · 再投 ${pqSynTarget - params.hardPoints} 点手动点（至 ${pqSynTarget} 点）额外激活对向主槽 +${(pqSynTarget / 5) * 3}% 协同`
+    ? ` · 再投入 ${pqSynTarget - params.hardPoints} 点，${oppSkillName}伤害加成提高至 ${(pqSynTarget / 5) * 3}%`
     : '';
   return mkGrowthResultV44(
     'continuous_growth',
     '连续成长',
-    `下一级（Lv.${params.effectiveLevel} → Lv.${params.effectiveLevel + 1}）：技能核心倍率与直伤持续提升${synNote}`,
+    `下一级（Lv.${params.effectiveLevel} → Lv.${params.effectiveLevel + 1}）：技能核心伤害倍率提升${synNote}`,
     'highlight',
     1,
     pqSynTarget,
@@ -386,7 +398,7 @@ export function evaluateJointKeystoneDeficitV44(
     return { active: false, needPri, needK, needExtraSec, totalSecActionsNeeded, summaryZh: `再投 ${needK} 点基石即可激活` };
   }
   const parts: string[] = [];
-  if (needPri > 0) parts.push(`主专精还差 ${needPri} 点手动点`);
+  if (needPri > 0) parts.push(`主专精还差 ${needPri} 点已投入点数`);
   if (needK > 0) parts.push(`基石栏需投 ${needK} 点`);
   if (needExtraSec > 0) parts.push(`副专精其余栏还需补 ${needExtraSec} 点`);
   return { active: false, needPri, needK, needExtraSec, totalSecActionsNeeded, summaryZh: `未激活：${parts.join('，')}` };
