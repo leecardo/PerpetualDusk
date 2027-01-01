@@ -138,14 +138,14 @@ function summarizeBranchTrialsV46(pm, branch, compList, defList) {
   };
 }
 
-function runWorkerBatch(m, jobs, seeds) {
+function runWorkerBatch(m, jobs, seeds, fixedBelt = true) {
   const rows = [];
   for (const job of jobs) {
     const pm = m.V4_PRIMARY_MASTERIES.find((x) => x.masteryId === job.mid);
     const compList = [], defList = [];
     for (const sd of seeds) {
-      compList.push(runSingle15WaveTrialV46(m, pm, job.branch, sd, 'compliant'));
-      defList.push(runSingle15WaveTrialV46(m, pm, job.branch, sd, 'deficit'));
+      compList.push(runSingle15WaveTrialV46(m, pm, job.branch, sd, 'compliant', { fixedBelt }));
+      defList.push(runSingle15WaveTrialV46(m, pm, job.branch, sd, 'deficit', { fixedBelt }));
     }
     rows.push(summarizeBranchTrialsV46(pm, job.branch, compList, defList));
   }
@@ -206,6 +206,8 @@ async function runFull8400Parallel(m) {
     }
   }
   return {
+    fixedBeltPerGroup: { rejuv: 4, heal: 4, mana: 4 },
+    liveRefillControl: runWorkerBatch(m, [{ mid: '2A', branch: 'L' }], seeds100, false)[0],
     totalTrials: branches.length * 100 * 2,
     minCompPct: Math.min(...branches.map((b) => b.compPct)),
     minDiffPctPts: Math.min(...branches.map((b) => b.diffPctPts)),
@@ -271,7 +273,7 @@ if (!isMainThread) {
       fs.writeFileSync(outDoc, md, 'utf8');
     }
     verifyFormal460VersionAndReport(vMeta, !skipReportCheck);
-    console.log(`[V4.6-M07 FULL 8,400 GREEN] 42/42 branches >=95% (min ${wt0.minCompPct}%), diff >=+25pp (min +${wt0.minDiffPctPts}pp), 0 one-shots, real cross-class peak +${speedSummary.peakSpeedGainPct}%!`);
+    console.log(`[V4.6-M07 FIXED BELT 8,400 GREEN; live refill 2A-L diff ${wt0.liveRefillControl.diffPctPts}pp] 42/42 branches >=95% (min ${wt0.minCompPct}%), diff >=+25pp (min +${wt0.minDiffPctPts}pp), 0 one-shots, real cross-class peak +${speedSummary.peakSpeedGainPct}%!`);
   } else {
     for (const mid of ['1A', '2A', '2C', '4A', '5B', '5C', '6C', '8C']) {
       const pm = m.V4_PRIMARY_MASTERIES.find((x) => x.masteryId === mid);

@@ -117,7 +117,7 @@ function buildOffHandAndSatchelV46(m, pm, tpl, suf, group, level, difficulty, ti
   let offHand = undefined;
   if (tpl.oh) {
     const ohBase = m.FORMAL_CATALOG_V41.getBaseById(`${tpl.oh}_${suf}`);
-    const [ sf, si ] = resolveSpellAffixes(pm.masteryId);
+    const [, si] = resolveSpellAffixes(pm.masteryId);
     let ohSpecs = tiers.mhSpecs;
     if (ohBase.category.includes('shield')) {
       const drOrRes = ohBase.category === 'tower_shield' ? 'v41_aff_loop_phys_dr' : 'v41_aff_core_res_all_elem';
@@ -268,6 +268,17 @@ function driveWaveLoopV46(m, ctx) {
   return { wavesCleared, curWaveNum, frames, maxSingleFrameLoss, mercAliveFrames };
 }
 
+function trialBeltV46(fixed) {
+  const belt = { rejuv: 4, heal: 4, mana: 4 };
+  // V4.6 配对试验只允许消耗初始药水，不计后续版本的清波补给。
+  return fixed ? new Proxy(belt, {
+    set(stock, kind, value) {
+      stock[kind] = Math.min(stock[kind], value);
+      return true;
+    },
+  }) : belt;
+}
+
 export function runSingle15WaveTrialV46(m, pm, branch, seed, group, opts = {}) {
   const level = opts.level ?? 80;
   const difficulty = opts.difficulty ?? 'hell';
@@ -301,7 +312,7 @@ export function runSingle15WaveTrialV46(m, pm, branch, seed, group, opts = {}) {
     tick: 0, _v46PotionsConsumed: 0,
     hero: { hp: 300, maxHp: 300, mana: 150, maxMana: 150, mp: 150, maxMp: 150, state: 'idle', skillName: '', elapsed: 0, totalF: 10, absorbShield: 0 },
     merc: { hp: 400, maxHp: 400, reviveTicks: 0, elapsed: 0, totalF: 12 },
-    belt: { rejuv: 4, heal: 4, mana: 4 }, enemies: [], recentDmgWindow: [], defenseEvents: [],
+    belt: trialBeltV46(opts.fixedBelt), enemies: [], recentDmgWindow: [], defenseEvents: [],
     _v46HitObserver: ({ lost, hpBefore, hpAfter, damageSourceKind }) => {
       totalIncomingDmg += lost;
       if (damageSourceKind === 'dot') dotIncomingDmg += lost;
@@ -339,11 +350,11 @@ export function runSingle15WaveTrialV46(m, pm, branch, seed, group, opts = {}) {
   w0.hero.life = c.hero.hp; w0.hero.maxLife = c.hero.maxHp; w0.hero.mana = c.hero.mana; w0.hero.maxMana = c.hero.maxMana;
   const immuneElems = ['phys', 'fire', 'cold', 'light', 'poison', 'magic'].filter((_, idx) =>
     idx > 0 && c.enemies.some((e) => (e.resistances?.[idx] ?? 0) >= 100));
-
   const { wavesCleared, curWaveNum, frames, maxSingleFrameLoss, mercAliveFrames } = driveWaveLoopV46(m, {
     slot, v41, chronicle, runtime, c, level, isExpBoss, targetWaves,
     maxFrames: opts.maxFrames ?? 18000, getInv: () => invReason,
   });
+  if (opts.fixedBelt) assert.ok(c._v46PotionsConsumed <= 12, 'WT0 fixed belt exceeded 12 potions');
   const passed = !invReason && wavesCleared >= targetWaves;
   return {
     passed, failReason: invReason ?? (wavesCleared < targetWaves ? 'timeout' : 'none'),
