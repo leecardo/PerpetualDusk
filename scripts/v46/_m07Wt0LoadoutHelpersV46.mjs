@@ -328,7 +328,11 @@ export function runSingle15WaveTrialV46(m, pm, branch, seed, group, opts = {}) {
   const wpDef = m.getWaypointByIdV42(wpId);
   const activeNode = isExpBoss
     ? { nodeId: 'd15_boss', act: opts.bossAct ?? 5, depth: 15, lvl: opts.bossAreaLvl ?? level, type: 'boss', name: opts.bossName ?? '战役守关尾王' }
-    : { isDirectWaypoint: true, waypointId: wpId, type: 'waypoint', name: wpDef?.name || wpId, act: wpDef?.act || 3, lvl: level };
+    : opts.expeditionNode ?? { isDirectWaypoint: true, waypointId: wpId, type: 'waypoint', name: wpDef?.name || wpId, act: wpDef?.act || 3, lvl: level };
+  if (opts.expeditionNode) {
+    slot.battleTrackMode = 'expedition';
+    slot.currentNodeId = activeNode.nodeId;
+  }
   const chronicle = {
     initialized: true, hasActiveCharacter: () => true, getActiveSlot: () => slot, getCurrentDagNode: () => activeNode,
     syncDagToLegacyMapNodes: () => {}, syncLedgerScopesAndSave: () => {},

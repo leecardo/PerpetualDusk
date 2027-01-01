@@ -12,6 +12,7 @@ import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActive
 import type { SimBattleWorldV4 } from '../../core-sim/v4/runtime/battleWorld';
 import type { ItemEntity } from '../../core-sim/types';
 import { hasLiveRealmV42 } from '../../core-sim/v4/hostSession/realmLiveRuntimeV42';
+import { grantsEliteBeltBonusV4 } from '../../core-sim/v4/hostSession/shellBeltPotionsV4';
 import type { SpawnedUiEnemyV42 } from '../../core-sim/v4/hostSession/zoneEcologyTypesV42';
 import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44, resolveCarrierAttackIasPctV43 } from '../../core-sim/v4/runtime/actionTimingRouterV43';
 import { canDetonateMineV48, requiredKickOrbs6BV48, resolveAssassinConstructCapLimitV43 } from '../../core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B';
@@ -272,9 +273,11 @@ export function renderBattleDynamic(passive = false) {
   syncHudText('potCountMana', `${c.belt.mana}/4`);
   const fighting = beltInBattle();
   const full = c.belt.rejuv === 4 && c.belt.heal === 4 && c.belt.mana === 4;
+  const beltSlot = ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot?.() : null;
+  const eliteBonus = grantsEliteBeltBonusV4(beltSlot?.difficulty, beltSlot?.hellTormentTier);
   const supply = hasLiveRealmV42() ? '秘境胜利补满'
     : c.enemies?.some((e: any) => e?.isBoss) ? '击败首领补满'
-    : c.enemies?.some((e: any) => e?.isElite) ? '清波：红+2 蓝+2 紫+1' : '清波：红+1 蓝+2';
+    : eliteBonus && c.enemies?.some((e: any) => e?.isElite) ? '清波：红+2 蓝+2 紫+1' : '清波：红+1 蓝+2';
   for (const id of ['btnRefillBelt', 'btnDrawerRefill']) {
     const button = document.getElementById(id) as HTMLButtonElement | null;
     if (!button) continue;

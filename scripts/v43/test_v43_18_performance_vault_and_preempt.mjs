@@ -89,7 +89,7 @@ function makeSampleBuild(classId, masteryId) {
 }
 
 async function verifyDomainSharedVaultSplit(api) {
-  assert.equal(api.APP_VERSION_RAW, '4.8.8');
+  assert.equal(api.APP_VERSION_RAW, '4.8.9');
   const adapter = new api.MemoryV41StorageAdapter();
   const gateway = makeGatewayForAdapter(adapter);
   const stash500 = generate500RareStashItems(api);

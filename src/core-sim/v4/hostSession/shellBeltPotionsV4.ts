@@ -3,9 +3,13 @@ import { SoundFx } from '../../ports.js';
 
 type PotionKind = 'heal' | 'mana' | 'rejuv';
 
+export function grantsEliteBeltBonusV4(difficulty?: string, tormentTier = 0): boolean {
+  return difficulty !== 'hell' || tormentTier > 0;
+}
+
 export function supplyClearedWavesV4(
   belt: Record<PotionKind, number> | null | undefined,
-  waves: readonly { isBossWave: boolean; killedEliteCount: number }[],
+  waves: readonly { isBossWave: boolean; killedEliteCount: number; difficulty?: string; tormentTier?: number }[],
   count = 1, nextIndex = 0,
 ): void {
   if (!belt || waves.length === 0 || count <= 0) return;
@@ -18,7 +22,7 @@ export function supplyClearedWavesV4(
       belt.heal = belt.mana = belt.rejuv = 4;
       return;
     }
-    const elite = wave.killedEliteCount > 0;
+    const elite = wave.killedEliteCount > 0 && grantsEliteBeltBonusV4(wave.difficulty, wave.tormentTier);
     belt.heal = Math.min(4, belt.heal + (elite ? 2 : 1));
     belt.mana = Math.min(4, belt.mana + 2);
     if (elite) belt.rejuv = Math.min(4, belt.rejuv + 1);

@@ -369,7 +369,10 @@ function reconcileOfflinePlan(cr: any, v41: V41LiveSession) {
     void syncV41HeroProgressionFromHostSlotV4(slot);
   }
   if (wavesSettled && Game.combat?.belt) {
-    supplyClearedWavesV4(Game.combat.belt, [{ isBossWave: !!plan.pace?.boss, killedEliteCount: 0 }], wavesSettled);
+    supplyClearedWavesV4(Game.combat.belt, [{
+      isBossWave: !!plan.pace?.boss, killedEliteCount: 0,
+      difficulty: slot?.difficulty, tormentTier: slot?.hellTormentTier,
+    }], wavesSettled);
   }
   cr.unclaimedOfflineSeconds = Math.max(cr.getUnclaimedOfflineSeconds(), plan.seconds - from) - (to - from);
   cr.offlineAck = { ...cr.offlineAck, [key]: { firstClaimId: plan.firstClaimId, done: plan.done, elapsed: to, waves: plan.waves } };

@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -229,6 +230,7 @@ if (!isMainThread) {
 
   verifyPairedLoadoutPreflightV46(m);
   const stratified = runStratifiedAndBossSurvivalV46(m);
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/v48/beltMatrixV489.mjs'), '--smoke'], { cwd: ROOT, stdio: 'inherit' });
   const switchRows = verifyAntiAffixSwitchAndRulesV46(api, m);
   const edges = await verifyWave15AndCrossStoreEdgesV46(api);
   const econ = auditV46MaterialsAndW11EconomyV46(api, m);
