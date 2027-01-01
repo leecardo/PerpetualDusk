@@ -73,7 +73,7 @@ export function renderArchiveBoundaryAndFiveStatesHtmlV47(): string {
     </div>`;
   }).join('');
   return `<div data-v47-archive-boundary="1" class="p-2.5 rounded bg-[#15110D] border border-amber-700/55 space-y-2 text-xs">
-    <div class="font-bold text-amber-200">⚖ 双域隔离边界：${esc(ARCHIVE_DOMAIN_BOUNDARY_HEADLINE_ZH_V47)}</div>
+    <div class="font-bold text-amber-200">⚖ 普通与专家模式分别记录：${esc(ARCHIVE_DOMAIN_BOUNDARY_HEADLINE_ZH_V47)}</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">${stateItems}</div>
   </div>`;
 }

@@ -51,14 +51,14 @@ export function V4BuildTelemetryPanel() {
         <div id="v41LoadoutTelemetrySection" className="p-2.5 bg-[#17130F] border border-amber-700/40 space-y-1">
           <div className="text-[11px] font-semibold text-amber-200">全身十部位穿戴生效概览</div>
           <div id="v41LoadoutSummaryLine" className="text-[11px] mono-num text-[#CBB896]">
-            生效部位 0 / 10 · 属性不足失活 0 · 背包藏品 0 件 · 出征状态：就绪
+            装备生效 0/10 · 全部穿戴装备已满足属性要求 · 背包 0 件 · 出征：就绪
           </div>
         </div>
 
         <div id="v43OverflowWarningsBox" className="p-2.5 bg-[#19140E] border border-amber-700/45 space-y-1.5">
-          <div className="text-[11px] font-semibold text-amber-200">有效上限与溢出截断提示（转伤 / 帧底线 / Lv.40 / 硬上限）</div>
+          <div className="text-[11px] font-semibold text-amber-200">有效上限与溢出提示（伤害转化 / 速度上限 / 40 级上限 / 防御上限）</div>
           <div id="v43OverflowWarningsList" className="flex flex-wrap gap-1.5 text-[11px] mono-num text-[#B8AA93]">
-            ✓ 当前全身词缀均处于有效收益区间，无上限截断或帧底线溢出。
+            ✓ 当前全身词缀均处于有效收益区间，未超出属性或速度上限。
           </div>
         </div>
 

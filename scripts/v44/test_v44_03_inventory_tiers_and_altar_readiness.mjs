@@ -361,7 +361,10 @@ async function exerciseInventory500StashAndGemCombineDom(mod, doc) {
   assert.equal(inspBox.getAttribute('data-mob-sheet-open'), null);
 
   await doc.getElementById('btnShowMaterialsTab').click();
-  await doc.querySelector('[data-mat-subtab="jewels"]').click();
+  await doc.querySelector('[data-mat-subtab="gems"]').click();
+  assert.equal(doc.querySelector('[data-mat-subtab="gems"]').getAttribute('aria-selected'), 'true');
+  assert.equal(doc.getElementById('invMatGemsSection').classList.contains('hidden'), false);
+  assert.equal(doc.getElementById('invMatJewelsSection').classList.contains('hidden'), true);
   const revBeforeInvGem = globalThis.PerpetualDuskV41.session.getSession().rev;
   await doc.getElementById('btnInvBatchCombineGemsKeep2').click();
   assert.equal(globalThis.PerpetualDuskV41.session.getSession().rev, revBeforeInvGem + 1);

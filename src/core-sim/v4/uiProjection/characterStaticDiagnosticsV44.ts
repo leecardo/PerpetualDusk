@@ -176,28 +176,28 @@ function checkSpecialCarrierLagV44(
     const shPhys = sh?.effectivePhys ?? 0;
     const expectedFloor = 14 + lv * 1.1;
     if (!sh) {
-      return { id: 'special_carrier_lag', severity: 'critical', titleZh: '非武器主载体缺失：未佩圣盾 (B)', detailZh: '圣盾裁决所有技能均以副手盾牌底伤结算，当前未装备合法盾牌。', actionHintZh: '前往行囊装备高重击底伤盾牌' };
+      return { id: 'special_carrier_lag', severity: 'critical', titleZh: '未装备盾牌，盾击缺少基础伤害', detailZh: '圣盾裁决所有技能均按副手盾牌计算基础伤害，当前未装备盾牌。', actionHintZh: '前往行囊装备高基础伤害盾牌' };
     }
     if (shPhys < expectedFloor) {
-      return { id: 'special_carrier_lag', severity: 'warn', titleZh: '圣盾载体 (B) 落后于当前等级', detailZh: `当前盾击有效底伤 ${Math.round(shPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），武器物理底伤不会加成圣盾裁决。`, actionHintZh: '在祭坛升级盾牌底材阶位或更换高阶圣盾' };
+      return { id: 'special_carrier_lag', severity: 'warn', titleZh: '盾牌基础伤害偏低', detailZh: `当前盾击基础伤害 ${Math.round(shPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），主手武器物理伤害不会提高圣盾裁决。`, actionHintZh: '在祭坛升级盾牌底材阶位或更换高阶盾牌' };
     }
   }
   if (mId === '6B') {
     const kickPhys = snap.bootCarrier?.effectiveKickPhys ?? 0;
     const expectedFloor = 14 + lv * 1.15;
     if (!snap.bootCarrier || kickPhys < expectedFloor) {
-      return { id: 'special_carrier_lag', severity: !snap.bootCarrier ? 'critical' : 'warn', titleZh: '战靴踢击载体 (K) 底伤偏低', detailZh: `当前战靴有效踢击底伤 ${Math.round(kickPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），凤凰武学 [7] 主攻完全读取战靴载体。`, actionHintZh: '更换或升级高踢击底伤重靴' };
+      return { id: 'special_carrier_lag', severity: !snap.bootCarrier ? 'critical' : 'warn', titleZh: !snap.bootCarrier ? '未装备战靴，踢击缺少基础伤害' : '战靴踢击基础伤害偏低', detailZh: `当前战靴踢击基础伤害 ${Math.round(kickPhys)}（Lv.${lv} 建议 >= ${Math.round(expectedFloor)}），凤凰武学主攻 [7] 完全按战靴计算基础伤害。`, actionHintZh: '更换或升级高踢击伤害重靴' };
     }
   }
   if (mId === '8B' && lv >= 18) {
     const clawPhys = evaluateEffectiveClawBodyPhysV43(lv, snap.clawBodyScale, snap.clawBodyFlat[0]);
     const wepEd = snap.mainHandCarrier?.actionBaseKind === 'W' ? snap.mainHandCarrier.localEd : 0;
     if (wepEd >= 0.4 && snap.clawBodyScale <= 0.05 && snap.clawBodyFlat[0] <= 0) {
-      return { id: 'special_carrier_lag', severity: 'warn', titleZh: '变形兽爪载体 (C) 未获词缀强化', detailZh: `当前变形兽爪物理底伤 ${Math.round(clawPhys)}；主手武器局部物理增强 (+${Math.round(wepEd * 100)}%) 不会放大变身兽爪底伤。`, actionHintZh: '优先选择「变形兽爪底伤 / 全局元素点伤 / +技能」装备' };
+      return { id: 'special_carrier_lag', severity: 'warn', titleZh: '变形兽爪缺少对应伤害词缀', detailZh: `当前变形兽爪基础物理伤害 ${Math.round(clawPhys)}；主手武器的局部物理伤害加成 (+${Math.round(wepEd * 100)}%) 不会提高变身兽爪基础伤害。`, actionHintZh: '优先选择「变形兽爪伤害 / 全局元素附加伤害 / +技能等级」装备' };
     }
   }
   if ((mId === '2A' || mId === '8C') && lv >= 20 && snap.summonDamageInc <= 0.01 && snap.commandPerm <= 0) {
-    return { id: 'special_carrier_lag', severity: 'info', titleZh: '召唤统御载体词缀尚未堆叠', detailZh: '当前装备提供的召唤伤害加成 +0%、永久统御 +0（召唤流不吃主手武器白字直伤）。', actionHintZh: '优先佩戴「+统御 / +召唤物伤害与攻速 / +技能等级」词缀' };
+    return { id: 'special_carrier_lag', severity: 'info', titleZh: '尚未补充统御与召唤词缀', detailZh: '当前装备提供的召唤伤害加成 +0%、永久统御 +0（召唤伙伴不继承主手武器基础伤害）。', actionHintZh: '优先佩戴「+统御 / +召唤物伤害与攻击速度 / +技能等级」词缀' };
   }
   return null;
 }
@@ -261,28 +261,32 @@ export function evaluateStaticCharacterDiagnosticsV44(params: {
 
   const speed = evaluatePrimarySpeedTrackV44(build, params.snap);
   if (speed.mismatchedHighTrackWarningZh || (speed.deltaToNextPct !== null && speed.deltaToNextPct <= 15)) {
+    const curSec = Number((speed.currentFrames / 25).toFixed(2));
+    const nxtSec = Number((Math.max(1, speed.currentFrames - 1) / 25).toFixed(2));
     const detail = speed.mismatchedHighTrackWarningZh
-      ?? `${speed.trackLabelZh}当前 ${speed.currentSpeedPct}%（${speed.currentFrames}F），再堆 +${speed.deltaToNextPct}% 即可跨入 ${speed.currentFrames - 1}F 档位。`;
-    out.push({ id: 'speed_track_breakpoint', severity: speed.mismatchedHighTrackWarningZh ? 'warn' : 'info', titleZh: '三轨速度档位推进诊断', detailZh: detail, actionHintZh: `围绕「${speed.trackLabelZh}」补齐下一帧阈值` });
+      ?? `${speed.trackLabelZh}当前 +${Math.round(speed.currentSpeedPct)}%（单次耗时 ${curSec} 秒），再提升 +${Math.ceil(speed.deltaToNextPct ?? 0)}% 可缩短至 ${nxtSec} 秒。`;
+    out.push({ id: 'speed_track_breakpoint', severity: speed.mismatchedHighTrackWarningZh ? 'warn' : 'info', titleZh: '出手速度与下一档差值', detailZh: detail, actionHintZh: `补充与「${speed.trackLabelZh}」匹配的速度属性` });
   }
 
   const carrierLag = checkSpecialCarrierLagV44(build, params.snap);
   if (carrierLag) out.push(carrierLag);
 
+  const pm = V4_STATIC_REGISTRY_BUNDLE.primaryMasteries.find((m) => m.masteryId === build.primaryMasteryId);
+  const slotRoleZh: Readonly<Record<PrimarySlotIdV4, string>> = { P: '起手 [6]', Q: '主攻 [7]', T: '战术 [5]', U: '终极强化 [8]' };
   const clsSoft = softSkills?.classSkills?.[build.primaryClassId] ?? 0;
   const allSoft = softSkills?.allSkills ?? 0;
   const overflows: string[] = [];
   for (const s of ['P', 'Q', 'T', 'U'] as const) {
     if (!pools.slotUnlocked[s]) continue;
     const raw = 1 + build.primaryPoints[s] + allSoft + clsSoft + (softSkills?.primarySlotSoft?.[s] ?? 0);
-    if (raw > 40) overflows.push(`[${s}槽] 溢出 +${raw - 40} 级`);
+    if (raw > 40) overflows.push(`${slotRoleZh[s]}${pm ? `「${pm.slots[s].label}」` : ''}超出 +${raw - 40} 级`);
   }
   if (build.secondaryPoints.inh > 0) {
     const rawInh = build.secondaryPoints.inh + (softSkills?.inheritanceSpecificSoft ?? 0);
-    if (rawInh > 40) overflows.push(`[副系传承] 溢出 +${rawInh - 40} 级`);
+    if (rawInh > 40) overflows.push(`副专精传承超出 +${rawInh - 40} 级`);
   }
   if (overflows.length > 0) {
-    out.push({ id: 'skill_level_overflow', severity: 'warn', titleZh: '技能实际等级超 Lv.40 上限溢出', detailZh: `${overflows.join('、')}（有效等级封顶 Lv.40，超出投入与装备加成点数不再提升连续等级公式）。`, actionHintZh: '可将溢出槽位的手动点匀给未满协同或战术槽' });
+    out.push({ id: 'skill_level_overflow', severity: 'warn', titleZh: '技能有效等级已超出 40 级上限', detailZh: `${overflows.join('、')}（有效等级上限为 Lv.40，超出部分的已投入点数与装备额外等级不再提高技能等级数值）。`, actionHintZh: '可将超出上限技能的已投入点数改投其他技能' });
   }
 
   const budget = computeSkillPointBudgetsV4(build.level, build.normalMilestonesCleared);
@@ -290,11 +294,11 @@ export function evaluateStaticCharacterDiagnosticsV44(params: {
   const secSum = sp.r + sp.t + sp.inh + sp.k;
   if (pools.secondaryIdentityUnlocked) {
     if (sp.k > 0 && !cards.keystoneCard.deficit.active) {
-      out.push({ id: 'secondary_idle_or_keystone_gap', severity: 'warn', titleZh: '双职/本职基石已投点但条件未满足', detailZh: cards.keystoneCard.deficit.summaryZh, actionHintZh: '按基石联合缺口补足主/副专精手动点' });
+      out.push({ id: 'secondary_idle_or_keystone_gap', severity: 'warn', titleZh: '专精基石已投点但启用条件未满足', detailZh: cards.keystoneCard.deficit.summaryZh, actionHintZh: '按提示补足主专精与副专精的已投入点数' });
     } else if (sp.r > 0 && !cards.resonanceCard.selected) {
-      out.push({ id: 'secondary_idle_or_keystone_gap', severity: 'warn', titleZh: '共鸣栏已投入点数但未选定具体共鸣', detailZh: `共鸣栏已投 ${sp.r} 点，尚未选定激活条目。`, actionHintZh: '前往专精技能 → 副专精能力选定共鸣项' });
+      out.push({ id: 'secondary_idle_or_keystone_gap', severity: 'warn', titleZh: '共鸣栏已投点但尚未选择具体效果', detailZh: `共鸣栏已投入 ${sp.r} 点，尚未选定生效条目。`, actionHintZh: '前往专精技能 → 副专精能力选定共鸣项' });
     } else if (secSum < budget.maxSecondaryPoints && (sp.r === 0 || sp.t === 0 || sp.inh === 0)) {
-      out.push({ id: 'secondary_idle_or_keystone_gap', severity: 'info', titleZh: '副专精存在未投入闲置能力或剩余点数', detailZh: `副专精剩余 ${budget.maxSecondaryPoints - secSum} 点可分配；0 点预选条目不会产生战斗收益。`, actionHintZh: '前往副专精能力页签分配剩余点数' });
+      out.push({ id: 'secondary_idle_or_keystone_gap', severity: 'info', titleZh: '副专精还有未分配点数或未投点能力', detailZh: `副专精剩余 ${budget.maxSecondaryPoints - secSum} 点可分配；未投入点数的候选能力不会在战斗中生效。`, actionHintZh: '前往副专精能力页签分配剩余点数' });
     }
   }
 
@@ -302,7 +306,7 @@ export function evaluateStaticCharacterDiagnosticsV44(params: {
   const c2 = cards.transmutationCard.channel2;
   if ((c1.allocatedPoints > 0 && (c1.noSourceIntersection || c1.stage2Plus3OverflowPct > 0)) || (c2 && c2.allocatedPoints > 0 && (c2.noSourceIntersection || c2.stage2Plus3OverflowPct > 0))) {
     const bad = c1.noSourceIntersection || c1.stage2Plus3OverflowPct > 0 ? c1 : c2!;
-    out.push({ id: 'stage3_transmute_mismatch_or_overflow', severity: 'warn', titleZh: bad.noSourceIntersection ? '阶段3元素转化与当前主攻无交集' : '同源阶段2+阶段3转化率超出 100%', detailZh: bad.summaryLineZh, actionHintZh: '前往副专精转化卡更换匹配的转化通道或调整双通道配比' });
+    out.push({ id: 'stage3_transmute_mismatch_or_overflow', severity: 'warn', titleZh: bad.noSourceIntersection ? '副专精元素转化与当前主攻伤害类型不匹配' : '装备与副专精同源伤害转化合计超过 100%', detailZh: bad.summaryLineZh, actionHintZh: '前往副专精转化卡更换匹配的转化通道或调整比例' });
   }
   return out;
 }

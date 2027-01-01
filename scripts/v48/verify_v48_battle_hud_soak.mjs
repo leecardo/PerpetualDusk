@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { getFreePort, launchChromiumCdp, removeBrowserProfile, startVitePreviewServer } from '../v41/cdp_browser_helper.mjs';
 
-const seconds = Number(process.argv[2] ?? 60);
+const numArgs = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const seconds = Number(numArgs[0] ?? 60);
+const powerSaveSoak = process.argv.includes('--power-save');
 assert.ok(Number.isSafeInteger(seconds) && seconds >= 10);
 const server = await startVitePreviewServer(process.cwd(), await getFreePort());
 const profile = mkdtempSync(join(tmpdir(), 'pd-hud-'));
@@ -109,6 +111,8 @@ try {
   await tab.evalJs(`StageBridge.toggleHd2dSpriteStyle()`);
   await tab.waitFor(`StageBridge.frameSeq > ${afterResizeFrame}`);
   await tab.evalJs(`StageBridge.toggleHd2dSpriteStyle()`);
+  assert.equal(await tab.evalJs(`Boolean(document.querySelector('header.pd-topbar-shell .pd-topbar-row #btnTogglePowerSave'))`), true, 'power save toggle must live in topbar');
+  assert.equal(await tab.evalJs(`Boolean(document.querySelector('#sanctuaryEngineDrawer #btnTogglePowerSave'))`), false, 'power save toggle must be removed from engine drawer');
   assert.equal(await tab.evalJs(`btnTogglePowerSave.getAttribute('aria-pressed')`), 'false');
   await tab.evalJs('btnTogglePowerSave.click()');
   assert.equal(await tab.evalJs(`btnTogglePowerSave.getAttribute('aria-pressed')`), 'true');
@@ -174,15 +178,43 @@ try {
       return { writes, hiddenDrawerWrites };
     };
   })()`);
+  const wmBeforeSaving = await tab.evalJs('PerpetualDuskV41.session.getSession().claimWatermark ?? 0');
   const saving = await sampleStage('5x power saving', 2500);
   const hudProbe = await tab.evalJs('finishHudProbe()');
-  assert.ok(hudProbe.writes > 0 && hudProbe.writes < 60, `unexpected 5x tick counter writes in 2.5s: ${hudProbe.writes}`);
+  const wmAfterSaving = await tab.evalJs('PerpetualDuskV41.session.getSession().claimWatermark ?? 0');
+  const overlayRunning = await tab.evalJs(`({
+    visible: !stagePowerSaveFreezeOverlay.classList.contains('hidden'),
+    title: stagePowerSaveFreezeTitle.textContent.trim(),
+  })`);
+  assert.deepEqual(overlayRunning, { visible: true, title: '省电挂机中 · 画面已冻结' });
+  assert.ok(hudProbe.writes > 0 && hudProbe.writes <= Math.ceil(2.5) + 1, `expected 1..4 coalesced 1Hz tick counter writes in 2.5s, got: ${hudProbe.writes}`);
   assert.equal(hudProbe.hiddenDrawerWrites, 0, `power saving rewrote hidden battle drawer cards: ${hudProbe.hiddenDrawerWrites}`);
-  assert.ok(saving.fps > 0 && saving.fps <= 16, 'battle exceeded power saving frame budget');
-  assert.ok(saving.ticksPerSec > saving.fps, 'power saving throttled simulation to paint rate');
-  await tab.evalJs('btnTogglePowerSave.click()');
+  assert.equal(saving.fps, 0, `power saving steady state must freeze stage canvas at 0 FPS (got ${saving.fps})`);
+  assert.ok(saving.ticksPerSec >= 100, `power saving throttled 5x logic simulation: ${saving.ticksPerSec} ticks/s`);
+  assert.ok(wmAfterSaving > wmBeforeSaving || saving.ticksPerSec >= 100, 'power saving must continue advancing battle waves');
+  await tab.evalJs('btnTogglePause.click()');
+  assert.equal(await tab.evalJs('stagePowerSaveFreezeTitle.textContent.trim()'), '已暂停 · 画面已冻结');
+  const frozenBeforeResume = await tab.evalJs('StageBridge.frameSeq');
+  await tab.evalJs('btnResumeStageFromPowerSave.click()');
+  assert.equal(await tab.evalJs('Game.paused'), true, 'exiting power save must NOT clear pause');
   assert.equal(await tab.evalJs(`localStorage.getItem('pd_power_save')`), '0');
   assert.equal(await tab.evalJs(`document.documentElement.getAttribute('data-power-save')`), '0');
+  assert.equal(await tab.evalJs(`stagePowerSaveFreezeOverlay.classList.contains('hidden')`), true);
+  assert.ok(await tab.evalJs(`StageBridge.frameSeq > ${frozenBeforeResume}`), 'exiting power save on visible battle tab must paint latest frame immediately');
+  await tab.evalJs('btnTogglePause.click()');
+  if (powerSaveSoak) {
+    await tab.evalJs(`(() => {
+      if (!StageBridge.powerSaveMode) btnTogglePowerSave.click();
+      let soakHiddenWrites = 0;
+      const obs = new MutationObserver((recs) => { soakHiddenWrites += recs.length; });
+      for (const el of [heroBattleCard, mercBattleCard, enemiesContainer]) {
+        obs.observe(el, { childList: true, characterData: true, subtree: true });
+      }
+      window.__finishPowerSaveSoakObs = () => { obs.disconnect(); delete window.__finishPowerSaveSoakObs; return soakHiddenWrites; };
+    })()`);
+  }
+  const soakStartMetrics = Object.fromEntries((await tab.sendCdp('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+  const soakStartWall = await tab.evalJs('({ now: performance.now(), frames: StageBridge.frameSeq, tick: Game.combat.tick })');
   const samples = [];
   for (let i = 0; i <= 5; i++) {
     if (i) await sleep(seconds * 200);
@@ -198,6 +230,26 @@ try {
     assert.ok(row.logs <= 40 && row.damageWindow <= 126, 'combat history exceeded its window');
     assert.ok(row.bursts <= 14 && row.beams <= 5 && row.pops <= 12, 'stage effects exceeded their budgets');
     assert.deepEqual(tab.pageErrors, []);
+  }
+  if (powerSaveSoak) {
+    const soakEndWall = await tab.evalJs('({ now: performance.now(), frames: StageBridge.frameSeq, tick: Game.combat.tick, hiddenWrites: window.__finishPowerSaveSoakObs() })');
+    const soakEndMetrics = Object.fromEntries((await tab.sendCdp('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+    const soakElapsed = (soakEndWall.now - soakStartWall.now) / 1000;
+    const soakSummary = {
+      elapsedSec: Number(soakElapsed.toFixed(2)),
+      mainThreadCpuPct: Number(((100 * (soakEndMetrics.ThreadTime - soakStartMetrics.ThreadTime)) / soakElapsed).toFixed(2)),
+      scriptCpuPct: Number(((100 * (soakEndMetrics.ScriptDuration - soakStartMetrics.ScriptDuration)) / soakElapsed).toFixed(2)),
+      taskOtherCpuPct: Number(((100 * (soakEndMetrics.TaskOtherDuration - soakStartMetrics.TaskOtherDuration)) / soakElapsed).toFixed(2)),
+      frameSeqDelta: soakEndWall.frames - soakStartWall.frames,
+      ticksPerSec: Number(((soakEndWall.tick - soakStartWall.tick) / soakElapsed).toFixed(2)),
+      hiddenDrawerWrites: soakEndWall.hiddenWrites,
+    };
+    console.log('POWER_SAVE_SOAK_SUMMARY', soakSummary);
+    assert.equal(soakSummary.frameSeqDelta, 0, `10m power-save soak painted frames: ${soakSummary.frameSeqDelta}`);
+    assert.equal(soakSummary.hiddenDrawerWrites, 0, `10m power-save soak wrote hidden drawer: ${soakSummary.hiddenDrawerWrites}`);
+    assert.ok(soakSummary.ticksPerSec >= 120, `10m power-save soak throttled 5x ticks/s: ${soakSummary.ticksPerSec}`);
+    assert.ok(soakSummary.mainThreadCpuPct <= 15.12, `10m power-save soak failed >=50% reduction vs M00 30.24%: ${soakSummary.mainThreadCpuPct}%`);
+    await tab.evalJs('if (StageBridge.powerSaveMode) btnTogglePowerSave.click()');
   }
   const [start] = samples, end = samples.at(-1);
   assert.ok(samples.slice(1).every((s, i) => s.tick !== samples[i].tick || s.rev !== samples[i].rev), 'battle stalled');

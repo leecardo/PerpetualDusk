@@ -448,7 +448,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
         >
           <div className="w-full max-w-lg bg-[#0C0D10] border border-[#C6A46A]/60 p-4 text-xs space-y-3">
             <div className="flex items-center justify-between border-b border-[#24282A] pb-2">
-              <h3 className="gothic-title text-sm font-bold text-[#FFD18A]">存档管理 · 双库整档导入与导出</h3>
+              <h3 className="gothic-title text-sm font-bold text-[#FFD18A]">存档管理 · 完整存档备份导入与导出</h3>
               <button
                 id="btnCloseCampfireArchiveManage"
                 type="button"
@@ -459,7 +459,7 @@ export function CampfireLobbyModal(_props: CampfireLobbyModalProps) {
             </div>
             <div id="campfireArchiveManageBody" className="space-y-2.5 text-[#D8CEB6]/85 leading-relaxed">
               <p className="text-[11px] text-[#D8CEB6]/75">
-                双库整档包含全部角色进度、地图、装备、通货、仓库、圣杯、待领权益与离线水位。仅恢复到空档或完全相同的存档记录；本地记录冲突时拒绝覆盖。
+                完整存档备份包含全部角色进度、地图、装备、通货、共享仓库、圣杯、待领奖励与上次保存的离线进度。普通与专家模式分别记录（同模式共享仓库与圣杯，角色个人钱包不共享；专家死亡不可逆；删除同模式最后一位角色会清空该模式仓库与圣杯）。本地存在不同记录冲突时拒绝覆盖，原档不改动。
               </p>
               <textarea
                 id="txtCampfireArchiveCode"

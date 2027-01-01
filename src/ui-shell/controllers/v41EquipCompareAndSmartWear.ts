@@ -151,7 +151,7 @@ export function renderActiveSessionCapBadgesCardHtmlV43(v41Override?: V41LiveSes
   const warnings = evaluateLoadoutCapWarningsV43(snap, sess.build);
   if (warnings.length === 0) return '';
   return `<div id="charOverflowCapBadgesStrip" class="col-span-2 p-2.5 rounded-lg bg-[#19130c] border border-amber-500/65 space-y-1.5">
-    <div class="text-[11px] font-bold text-amber-200">⚠ 词缀上限与帧底线溢出预警（智能穿戴仅对未溢出有效边际增量计分）</div>
+    <div class="text-[11px] font-bold text-amber-200">⚠ 属性与速度上限提醒（智能穿戴仅对未超上限的有效提升计分）</div>
     <div class="flex flex-wrap gap-1.5">${renderCapOverflowBadgesHtmlV43(warnings)}</div>
   </div>`;
 }

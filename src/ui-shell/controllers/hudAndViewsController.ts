@@ -63,15 +63,29 @@ import {
   formatEnemyResistanceStatusBadgeV42,
   formatEnemyTimedStatusesHtmlV42,
 } from './waypointAndCodexUiV42';
+import {
+  isCriticalCombatLogV49,
+  markActiveUiInteractionV49,
+  notifyCriticalUiEventV49,
+  requestPassiveUiChannelV49,
+  syncStagePowerSaveFreezeOverlayV49,
+} from './powerSaveUiSchedulerV49';
 
 export function pushLog(msg: string, cls = 'text-stone-300') {
   const sec = (Game.combat.tick / 25).toFixed(1);
   Game.combat.logs.unshift({ sec, msg, cls });
   while (Game.combat.logs.length > GOTHIC_LOG_RING_CAP_V48) Game.combat.logs.pop();
-  if (Game.activeTab === 'battle') renderCombatLogs();
+  if (StageBridge.powerSaveMode) {
+    requestPassiveUiChannelV49('combatLogs', isCriticalCombatLogV49(msg, cls));
+    return;
+  }
+  if (Game.activeTab === 'battle') renderCombatLogs(true);
 }
 
 export function showToast(text: string, tone = 'info') {
+  if (StageBridge.powerSaveMode && (tone === 'error' || tone === 'warn' || tone === 'gold')) {
+    notifyCriticalUiEventV49();
+  }
   const box = document.getElementById('toastContainer');
   const el = document.createElement('div');
   const borderMap: Record<string, string> = {
@@ -130,7 +144,7 @@ function assassinStatusV48(w: SimBattleWorldV4, pools: ReturnType<typeof evaluat
   return `分身 ${clones && clones.endFrame > frame ? clones.count : 0} · 影散${fade ? '生效' : '未生效'}`;
 }
 
-export function renderHud() {
+export function renderHud(passive = false) {
   const v41Hud = getActiveV41LiveSession();
   const curBagLen = v41Hud ? v41Hud.getSession().inventory.length : Game.bag.length;
   const curBagCap = v41Hud ? BAG_CAPACITY_V41 : (typeof Stage6Runtime !== 'undefined' ? Stage6Runtime.getEffectiveBagCapacity() : BAG_CAPACITY_V41);
@@ -139,12 +153,8 @@ export function renderHud() {
   const bagMaxGlobal = document.getElementById('bagMaxCapLabel');
   if (bagMaxGlobal) bagMaxGlobal.textContent = String(curBagCap);
   const st = getHeroAggregatedStats();
-  const castBp = probeNextBp(st.faster_cast_rate, (v: number) => calcSorcCastFrames(v, false));
-  const lightBp = probeNextBp(st.faster_cast_rate, (v: number) => calcSorcCastFrames(v, true));
-  const fhrBp = probeNextBp(st.faster_hit_recovery, (v: number) => calcSorcFhrFrames(v));
-  const effMf = calcEffectiveUniqueMf(st.magic_find);
 
-  const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+  const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0] || { lvl: 1, depth: 0, act: 1, type: 'camp' };
   const tzUnlockedHud = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.isTerrorZoneUnlockedForSlot() : false;
   const hellOathHud = (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized) ? ChronicleRuntime.getActiveHellTormentSpec() : { tier: 0, short: '标准地狱', tzCap: 96 };
   const diffSpecHud = getActiveDifficultySpec();
@@ -192,20 +202,26 @@ export function renderHud() {
           : 'text-[11px] px-1.5 py-0.2 bg-[#1e1a16] border border-[#4a3e31] text-[#b8a58b] mono-num';
   }
 
-  const mKeyHud = getActiveMasteryKey();
-  const kitHud = getActiveMasteryKit();
-  const mDefHud = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mKeyHud]) ? MASTERY_DEFS[mKeyHud] : { short: '法师', name: '元素法师' };
-  const live = mKeyHud === 'shadow_assassin' && v41Hud ? ChronicleRuntime?.v4Session?.getLiveWorld?.() : null;
-  const assassinTiming = live && live.build.primaryMasteryId === v41Hud?.getSession().build.primaryMasteryId ? assassinTimingV48(live) : '';
-  const primaryBpPill = assassinTiming || (mKeyHud === 'storm_sorcery'
-    ? (kitHud.doctrine === 'B'
-      ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="凛冬陨火标准冰火FCR档位：9/20/37/63/105/200">冰火施法 ${castBp.curF}帧 (${st.faster_cast_rate}%${castBp.nextVal ? ` · 差${castBp.diff}%升档` : ' · 200满档'})</span>`
-      : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="雷暴闪电系独立FCR档位：7/15/23/35/52/78/117/194">闪电 ${lightBp.curF}帧 (${st.faster_cast_rate}%${lightBp.nextVal ? ` · 下档${lightBp.nextVal}%` : ' · 满档'})</span>`)
-    : (kitHud.isMartial
-        ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${calcMasteryActionFrames('chain_light', st)}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
-        : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${calcMasteryActionFrames('chain_light', st)}帧 (FCR ${st.faster_cast_rate || 0}%)</span>`));
+  const engineDrawerEl = document.getElementById('sanctuaryEngineDrawer');
+  const engineDrawerHidden = Boolean(engineDrawerEl?.classList.contains('hidden'));
   const bpEl = document.getElementById('hudBreakpoints');
-  if (bpEl) {
+  if (bpEl && (!passive || !engineDrawerHidden)) {
+    const castBp = probeNextBp(st.faster_cast_rate, (v: number) => calcSorcCastFrames(v, false));
+    const lightBp = probeNextBp(st.faster_cast_rate, (v: number) => calcSorcCastFrames(v, true));
+    const fhrBp = probeNextBp(st.faster_hit_recovery, (v: number) => calcSorcFhrFrames(v));
+    const effMf = calcEffectiveUniqueMf(st.magic_find);
+    const mKeyHud = getActiveMasteryKey();
+    const kitHud = getActiveMasteryKit();
+    const mDefHud = (typeof MASTERY_DEFS !== 'undefined' && MASTERY_DEFS[mKeyHud]) ? MASTERY_DEFS[mKeyHud] : { short: '法师', name: '元素法师' };
+    const live = mKeyHud === 'shadow_assassin' && v41Hud ? ChronicleRuntime?.v4Session?.getLiveWorld?.() : null;
+    const assassinTiming = live && live.build.primaryMasteryId === v41Hud?.getSession().build.primaryMasteryId ? assassinTimingV48(live) : '';
+    const primaryBpPill = assassinTiming || (mKeyHud === 'storm_sorcery'
+      ? (kitHud.doctrine === 'B'
+        ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="凛冬陨火标准冰火FCR档位：9/20/37/63/105/200">冰火施法 ${castBp.curF}帧 (${st.faster_cast_rate}%${castBp.nextVal ? ` · 差${castBp.diff}%升档` : ' · 200满档'})</span>`
+        : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="雷暴闪电系独立FCR档位：7/15/23/35/52/78/117/194">闪电 ${lightBp.curF}帧 (${st.faster_cast_rate}%${lightBp.nextVal ? ` · 下档${lightBp.nextVal}%` : ' · 满档'})</span>`)
+      : (kitHud.isMartial
+          ? `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}当前近战/弓标攻击帧数（受 IAS 攻速折算）">${kitHud.isShapeshift ? '狼熊攻速' : `${mDefHud.short}攻速`} ${calcMasteryActionFrames('chain_light', st)}帧 (IAS ${st.increased_attack_speed || 0}%)</span>`
+          : `<span class="px-2 py-1 rounded bg-stone-900 border border-stone-800 text-amber-200" title="${mDefHud.name}专属施法动作档位">${mDefHud.short}施法 ${calcMasteryActionFrames('chain_light', st)}帧 (FCR ${st.faster_cast_rate || 0}%)</span>`));
     patchInteractiveHtmlV43(bpEl, `
       ${primaryBpPill}
       <span class="flex flex-wrap gap-x-3 gap-y-1 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-sky-200">
@@ -219,6 +235,7 @@ export function renderHud() {
       </span>
     `);
   }
+  syncStagePowerSaveFreezeOverlayV49();
 
   const m = Game.drawer.materials;
   const stripEl = document.getElementById('hudCurrencyStrip');
@@ -246,7 +263,7 @@ export function renderBattleDynamic(passive = false) {
   const heroStats = getHeroAggregatedStats();
   const mercStats = getMercAggregatedStats();
 
-  syncHudText('tickCounterBadge', `Tick #${c.tick} (${(c.tick / 25).toFixed(1)}s)`);
+  syncHudText('tickCounterBadge', `战斗时间 ${(c.tick / 25).toFixed(1)} 秒`);
   const v41Bat = getActiveV41LiveSession();
   const liveBagItems = v41Bat ? v41Bat.getSession().inventory : Game.bag;
   syncHudText('expeditionBagCount', String(liveBagItems.length));
@@ -802,6 +819,7 @@ export function renderBattleDynamic(passive = false) {
   }).join(''));
   }
   renderBattleTelemetryAndDefeatUiV44();
+  syncStagePowerSaveFreezeOverlayV49();
 }
 
 export function renderRoguelikeMap() {
@@ -809,7 +827,7 @@ export function renderRoguelikeMap() {
     ChronicleRuntime.renderExpeditionAndSlotsUI();
     return;
   }
-  const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0];
+  const node = Game.mapNodes[Game.currentNodeIndex] || Game.mapNodes[0] || { lvl: 1, depth: 0, act: 1, type: 'camp' };
   if (!node) return;
   document.getElementById('currentZoneTitle').textContent = `当前区域：${node.name} (Lv.${node.lvl})`;
   document.getElementById('currentZoneMod').textContent = node.mod;
@@ -821,7 +839,11 @@ export function renderRoguelikeMap() {
 
 // Log entries are prepended and never edited. Reuse rows while the ring advances.
 const logRows = new WeakMap<object, HTMLElement>();
-export function renderCombatLogs() {
+export function renderCombatLogs(passive = false) {
+  if (passive && typeof document !== 'undefined') {
+    const drw = document.getElementById('battleDetailsDrawer');
+    if (drw && drw.classList.contains('hidden')) return;
+  }
   const box = document.getElementById('combatLogList');
   if (!box) return;
   const logs = Game.combat.logs;
@@ -1586,12 +1608,14 @@ function onViewScroll(ev: Event) {
   }, 160);
 }
 
-export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }) {
+export function renderAll(options?: { readonly passiveBackgroundTick?: boolean; readonly activeTabOnly?: boolean }) {
   ensureGlobalFocusGuardFlushBoundV43(() => {
     renderAll();
   });
   const passive = Boolean(options?.passiveBackgroundTick);
+  if (!passive) markActiveUiInteractionV49();
   const activeTab = String(Game.activeTab || 'battle');
+  const onlyActive = Boolean(options?.activeTabOnly) && ['battle', 'character', 'inventory', 'workshop', 'gambit', 'grail', 'codex'].includes(activeTab);
   const tabChanged = activeTab !== _lastSyncedActiveTabV43;
 
   if (!_lastSyncedActiveTabV43) document.addEventListener('scroll', onViewScroll, { passive: true, capture: true });
@@ -1601,14 +1625,14 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
   }
   pendingScrollRender = false;
   if (typeof ProgressiveUiRuntime !== 'undefined') ProgressiveUiRuntime.sync(passive && !tabChanged && activeTab === 'battle');
-  renderHud();
+  renderHud(passive && !tabChanged);
   if (activeTab !== 'battle' && typeof Stage9Runtime !== 'undefined') Stage9Runtime.updateDockVitals();
-  if (!passive || tabChanged || activeTab === 'battle') renderRoguelikeMap();
-  renderBattleDynamic(passive && !tabChanged);
-  if (!passive || tabChanged || activeTab === 'battle') renderCombatLogs();
+  if ((!passive && !onlyActive) || tabChanged && activeTab === 'battle' || activeTab === 'battle') renderRoguelikeMap();
+  if (!onlyActive || activeTab === 'battle') renderBattleDynamic(passive && !tabChanged);
+  if ((!passive && !onlyActive) || activeTab === 'battle') renderCombatLogs(passive && !tabChanged);
 
   const runTabView = (viewDomIds: readonly string[], allowedTabs: readonly string[], fn: () => void) => {
-    if (passive && !tabChanged && !allowedTabs.includes(activeTab)) return;
+    if ((onlyActive || (passive && !tabChanged)) && !allowedTabs.includes(activeTab)) return;
     if (passive && typeof document !== 'undefined') {
       for (const vid of viewDomIds) {
         if (isInteractiveControlFocusedInsideV43(document.getElementById(vid))) {
@@ -1632,7 +1656,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
     runTabView(['view-character'], ['character'], () => SanctuaryBuildAndCodex.renderCharacterSheetView({ deferTelemetry: true }));
     runTabView(['view-codex'], ['codex'], () => SanctuaryBuildAndCodex.renderCodexView());
   }
-  if (!passive || tabChanged || activeTab === 'character' || activeTab === 'codex' ||
+  if ((!passive && !onlyActive) || activeTab === 'character' || activeTab === 'codex' ||
       document.getElementById('v41CampfireAndArchivePanel')?.classList.contains('hidden') === false) {
     renderV4BuildTelemetryDom();
   }
@@ -1642,7 +1666,7 @@ export function renderAll(options?: { readonly passiveBackgroundTick?: boolean }
 
 export const pushLogUi = pushLog;
 export const showToastUi = showToast;
-export function renderAllUi(): void {
-  renderAll();
+export function renderAllUi(options?: { readonly passiveBackgroundTick?: boolean; readonly activeTabOnly?: boolean }): void {
+  renderAll(options);
   coreSimStore.notify();
 }

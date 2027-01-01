@@ -230,7 +230,8 @@ function verifyCodexWikiOverhaulAndSearch(doc, mod) {
   assert.doesNotMatch(bpTxt, /undefined|NaN/);
   for (const token of [
     '人物四维属性如何影响伤害与生存',
-    '五大动作伤害载体隔离',
+    '五种攻击方式的伤害来源',
+    '哪些攻击可以偷取生命？',
     '25 帧动作时间轴',
     '机关部署速度',
     '第0档:0%（省0帧） → 第1档:15%（省1帧）',
@@ -270,7 +271,7 @@ function verifyCodexWikiOverhaulAndSearch(doc, mod) {
   const guideTxt = box.textContent || '';
   assert.doesNotMatch(guideTxt, /undefined|NaN/);
   assert.equal(guideTxt.split('主属性：').length - 1, 21, 'All 21 primary mastery cards must render 主属性 badge');
-  assert.equal(guideTxt.split('载体：').length - 1, 21, 'All 21 primary mastery cards must render 载体 badge');
+  assert.equal(guideTxt.split('攻击方式：').length - 1, 21, 'All 21 primary mastery cards must render 攻击方式 badge');
   assert.equal(guideTxt.split('速度：').length - 1, 21, 'All 21 primary mastery cards must render 速度 badge');
   for (const token of ['每0.48秒造成一次秘法伤害', '左哨卫12帧/次', '右地雷第8帧首次触发，之后每13帧一次', '凝神持续 3 秒', '物理风伤', '火焰火山伤', '1.58+min(150,护甲×0.16)÷180']) {
     assert.ok(guideTxt.includes(token), `Missing calibrated formula in Build Master Guide: ${token}`);

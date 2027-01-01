@@ -81,9 +81,17 @@ export default defineConfig(({ command }): import('vite').UserConfig => {
                 'storage-adapter': ['./src/storage-adapter/index.ts'],
                 'ui-codex-reference': [
                   './src/ui-shell/controllers/v43CodexCombatAndMasteryWiki.ts',
+                  './src/ui-shell/controllers/v41MainCodexController.ts',
+                  './src/ui-shell/controllers/playerCatalog.ts',
+                  './src/ui-shell/controllers/masteryCopy.ts',
                   './src/ui-shell/controllers/masteryNumbers.ts',
                   './src/ui-shell/controllers/skillGuide.ts',
                   './src/ui-shell/controllers/skillPointBreakdownV43.ts',
+                ],
+                'ui-inventory-jewels': [
+                  './src/ui-shell/controllers/inventory/jewelFormatAndSearchV49.ts',
+                  './src/ui-shell/controllers/inventory/jewelBoxProjectionV49.ts',
+                  './src/ui-shell/controllers/inventory/listState.ts',
                 ],
               },
             },

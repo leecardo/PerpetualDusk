@@ -118,13 +118,13 @@ export const ARCHIVE_LIFECYCLE_STATES_V47: readonly ArchiveLifecycleDescriptorV4
   },
   {
     kind: 'lease_readonly',
-    badgeZh: '不可写 / 双标签接管',
-    ruleZh: '同一时刻仅单个活跃标签页持有写锁；非持锁页自动停表只读，点击接管会先完成原页正在保存的任务再移交写权。',
+    badgeZh: '多窗口只读保护',
+    ruleZh: '同一时间只能在一个窗口运行游戏；其他窗口自动暂停为只读，点击「在此窗口继续游戏」会先保存原窗口进度再切换。',
   },
   {
     kind: 'crash_recovery',
     badgeZh: '中断恢复',
-    ruleZh: '页面刷新或异常重进后，按已提交水位恢复当前秘境波次或剩余离线批次，不回满血、不重抽掉落、不重复扣票。',
+    ruleZh: '页面刷新或异常重进后，按上次保存的进度恢复当前秘境波次或剩余离线批次，不回满血、不重抽掉落、不重复扣票。',
   },
   {
     kind: 'slot_delete',
@@ -212,14 +212,14 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
   const qualDetail = params.pending
     ? '待结算批次沿用离开时已验证的来源，不按当前构筑重新判定。'
     : !liveWaypoint
-      ? `远征按难度、区域、掉落等级、首领与人数匹配实测样本，${qualUnlocked ? '已匹配' : '请先在线完成匹配的波次'}。`
+      ? `远征按难度、区域、掉落等级、首领与人数匹配战斗记录，${qualUnlocked ? '已匹配' : '请先在线完成匹配的波次'}。`
       : qualUnlocked
-        ? '当前路点已完成连续 3 轮（15 波）在线验证，离线按最近完整 5 波真实采样结算。'
+        ? '当前路点已完成连续 3 轮（15 波）在线验证，离线收益按最近完整 5 波的战斗记录结算。'
         : params.qualificationStatus === 'reverify_build_changed'
-          ? `构筑或装备已变更，需在当前路点在线复验 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）；仅解锁路点不等同离线资格。`
+          ? `构筑或装备已变更，需在当前路点重新完成 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）；仅解锁路点不等同离线收益资格。`
           : params.qualificationStatus === 'reverify_defeat'
-            ? `上次在该路点战败，需在线稳定复验 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）恢复资格。`
-            : `需在同一路点与难度下连续完成 3 轮共 15 波（当前 ${params.completedRounds}/3 轮），采样只取最近完整 5 波；解锁路点不等同离线资格。`;
+            ? `上次在该路点战败，需重新稳定完成 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）恢复离线收益资格。`
+            : `需在同一路点与难度下连续完成 3 轮共 15 波（当前 ${params.completedRounds}/3 轮），离线收益按最近完整 5 波的战斗记录计算；解锁路点不等同离线资格。`;
 
   const { nonProducingActive, nonProducingDetail } = resolveOfflineSourceMaterialTextV47(params);
   const count = params.lastRareOrUniqueDrops;
@@ -301,11 +301,11 @@ export function formatOfflineClaimOutcomeBannerV47(params: {
     };
   }
   const reasonZh = params.stopReason === 'lease_revoked'
-    ? '当前标签页写权已转移或未持锁'
+    ? '游戏正在另一窗口运行，当前窗口已暂停保存'
     : params.stopReason === 'qualification_required'
-      ? '当前路点缺少离开时的采样记录'
+      ? '当前路点缺少离开时最近完整 5 波的战斗记录'
       : params.errorCode === 'HOST_FLUSH_FAILED'
-        ? '角色进度保存失败，请重新加载核对已提交进度'
+        ? '角色进度保存失败，请核对上次保存的进度'
         : params.stopReason === 'batch_limit' || params.stopReason === 'completed'
           ? '仍有待结算时长'
           : params.sealed

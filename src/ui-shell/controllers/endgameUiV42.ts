@@ -126,18 +126,18 @@ export class EndgameUiV42 {
     const cards = ENDGAME_REALM_SPECS_V42.map(spec => {
       const quotes = view?.quotes.filter(q => q.realmKind === spec.realmKind && (q.paymentKind !== 'embers' || q.altPaymentAvailable)) ?? [];
       return `<section class="pd-ws-secondary-panel space-y-2"><h3 class="font-bold">${esc(spec.label)}</h3><p>${esc(spec.clearSummary)}</p>
-        ${quotes.length ? quotes.map(q => `<div class="space-y-2">${quoteHtml(q)}${button(`open:${view!.quotes.indexOf(q)}`, q.paymentKind === 'embers' ? (q.noEmberReturnNotice ? '选择余烬代付并核对' : '选择付费强召并核对') : '核对本场门票', locked || !q.eligible)}</div>`).join('') : '<p>秘境驱动尚未接线，未扣除门票；暂不可开门。</p>'}</section>`;
+        ${quotes.length ? quotes.map(q => `<div class="space-y-2">${quoteHtml(q)}${button(`open:${view!.quotes.indexOf(q)}`, q.paymentKind === 'embers' ? (q.noEmberReturnNotice ? '选择余烬代付并核对' : '选择付费强召并核对') : '核对本场门票', locked || !q.eligible)}</div>`).join('') : '<p>暂时无法查看费用，无法开启秘境；未扣除任何门票。</p>'}</section>`;
     }).join('');
     const encounter = view?.encounter;
-    const recovery = encounter ? `<section class="pd-ws-secondary-panel space-y-2"><h3>已支付场次：${esc(encounter.title)} · ${encounter.waveNumber}/${encounter.totalWaves} 波</h3>
-      <p>恢复已保存的当前波，不回血、不重抽、不重扣票。</p>${encounter.phase === 'settling' ? `<p>奖励已保存。请腾出随身背包或共享仓库空间，战斗运行时会自动续领，也可手动恢复；关闭窗口不会放弃。</p><ul>${encounter.pendingRewards.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${button('settle', '恢复结算 / 仓满续领', locked)}` : `${button('resume', '继续当前波', locked)}${button('abandon', '放弃本场…', locked)}`}</section>` : '';
+    const recovery = encounter ? `<section class="pd-ws-secondary-panel space-y-2"><h3>已支付场次：${esc(encounter.title)} · 第 ${encounter.waveNumber}/${encounter.totalWaves} 波</h3>
+      <p>可从上次保存的波次继续挑战，不回满生命、不重抽奖励、不重复扣除门票。</p>${encounter.phase === 'settling' ? `<p>本场奖励已保存。请先腾出随身背包或共享仓库空间，随后点击下方恢复结算领取；关闭页面不会丢失奖励。</p><ul>${encounter.pendingRewards.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${button('settle', '恢复结算 / 仓满续领', locked)}` : `${button('resume', '继续当前波', locked)}${button('abandon', '放弃本场（门票不退）…', locked)}`}</section>` : '';
     const entitlement = view?.entitlement;
-    const claim = entitlement ? `<section class="pd-ws-secondary-panel space-y-2"><h3>首通奖励待领取</h3><p>关闭后保留权益；按实时收集缺口选择，领取不再发余烬。</p>${entitlement.missingElements.length ? entitlement.missingElements.map(el => button(`sunder:${el}`, `选择${elemNames[el]}破免契石…`, locked)).join('') : button('sunder:skill', '六系已齐，领取职业技能圣板…', locked)}</section>` : '';
+    const claim = entitlement ? `<section class="pd-ws-secondary-panel space-y-2"><h3>首通奖励待领取</h3><p>关闭后保留领取资格；按当前未拥有的破免契石选择，领取后不再额外发放余烬。</p>${entitlement.missingElements.length ? entitlement.missingElements.map(el => button(`sunder:${el}`, `选择${elemNames[el]}破免契石…`, locked)).join('') : button('sunder:skill', '六系已齐，领取职业技能圣板…', locked)}</section>` : '';
     const offline = view?.offline;
-    const html = `<div data-endgame-owner="v42" class="space-y-3 text-xs text-[#D4CAB9] break-words"><p role="status" aria-live="polite">${esc(this.status || (!view ? '终局交互已就绪，等待 .15 绑定真实报价与回执。' : !view.hasActiveLease ? '单活租约已失效，禁止提交；请恢复租约后重新核对。' : '浏览与取消不扣费；每场单独确认。'))}</p>
+    const html = `<div data-endgame-owner="v42" class="space-y-3 text-xs text-[#D4CAB9] break-words"><p role="status" aria-live="polite">${esc(this.status || (!view ? '暂时无法查看费用，无法开启秘境；未扣除任何门票。' : !view.hasActiveLease ? '游戏正在另一窗口运行或当前处于只读保护状态，暂不可提交；请回到原窗口或切换至本窗口后再试。' : '浏览与取消不扣费；每场单独确认。'))}</p>
       ${recovery}${claim}<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${cards}</div>
-      <section class="pd-ws-secondary-panel space-y-2"><h3>指定单把补钥</h3>${view?.keyQuotes.map((q, i) => `<div>${keyHtml(q)}${button(`key:${i}`, `核对兑换${q.keyLabel}`, locked || !q.eligible)}</div>`).join('') || '<p>等待内核补钥报价，不能自动兑换。</p>'}</section>
-      <section class="pd-ws-secondary-panel space-y-2"><h3>离线资格与待领</h3><p>特殊遭遇不参与离线战斗、采样、自动扣票或保底；事件进度满后仅待上线遭遇。</p>${offline ? `<p>${esc(offline.qualificationText)}</p><p>历史来源：${esc(offline.sourceLabel)} · 已结算 ${offline.settledWaves} 波 · 未领 ${offline.pendingWaves} 波</p><p>${esc(offline.reason)}</p>${button('offline', '领取 / 继续领取离线收益', locked || !offline.canClaim)}` : '<p>当前没有可用的常规路点离线投影；需连续稳定完成 3 轮，失效后在线复验 1 轮。未接线不视为已解锁。</p>'}</section></div>`;
+      <section class="pd-ws-secondary-panel space-y-2"><h3>指定单把补钥</h3>${view?.keyQuotes.map((q, i) => `<div>${keyHtml(q)}${button(`key:${i}`, `核对兑换${q.keyLabel}`, locked || !q.eligible)}</div>`).join('') || '<p>暂时无法查看钥匙兑换费用，无法兑换钥匙，不会自动扣减粉尘。</p>'}</section>
+      <section class="pd-ws-secondary-panel space-y-2"><h3>离线收益与资格</h3><p>特殊秘境与世界事件不参与离线战斗、战斗记录统计、自动扣票或保底；事件进度满后仅在线触发。</p>${offline ? `<p>${esc(offline.qualificationText)}</p><p>记录来源：${esc(offline.sourceLabel)} · 已结算 ${offline.settledWaves} 波 · 待领取 ${offline.pendingWaves} 波</p><p>${esc(offline.reason)}</p>${button('offline', '领取 / 继续领取离线收益', locked || !offline.canClaim)}` : '<p>当前暂无可用的常规路点离线收益；需在同一路点同难度连续稳定完成 3 轮共 15 波（按最近完整 5 波的战斗记录计算），失效后重新完成 1 轮恢复。</p>'}</section></div>`;
     renderSanitizedMarkup(host, html);
     this.renderModal(view);
   }
@@ -203,7 +203,7 @@ export class EndgameUiV42 {
       : command.kind === 'claim_sunder' ? `<p>领取${command.chosenElement ? elemNames[command.chosenElement] + '破免契石' : '职业技能圣板'}。确认时重验实时缺口；仓满或失败保留权益。</p>`
       : command.kind === 'resume' ? '<p>继续已支付场次的当前波，不重扣门票、不重置生命。</p>'
       : command.kind === 'settle' ? '<p>仅交付已冻结的待领奖励，不重抽；仓满可清理后再试。</p>' : '<p>按历史来源记录续领，不以当前地图替换收益来源。</p>';
-    const html = `<section role="dialog" aria-modal="true" aria-labelledby="v42EndgameConfirmTitle" class="d2-card p-4 rounded-xl w-full max-w-lg max-h-[85dvh] overflow-y-auto space-y-3 text-sm break-words"><h2 id="v42EndgameConfirmTitle">终局操作确认</h2>${details}<p role="status" aria-live="polite">${this.busy ? '提交中，请勿重复操作。' : stale ? '余额、租约、场次或奖励缺口已变化；本次确认失效，请取消并重新核对。' : esc(this.status)}</p><div class="flex flex-wrap gap-2">${button('cancel', '取消 / 关闭')}${button('commit', '确认本次操作', this.busy || stale)}</div></section>`;
+    const html = `<section role="dialog" aria-modal="true" aria-labelledby="v42EndgameConfirmTitle" class="d2-card p-4 rounded-xl w-full max-w-lg max-h-[85dvh] overflow-y-auto space-y-3 text-sm break-words"><h2 id="v42EndgameConfirmTitle">终局操作确认</h2>${details}<p role="status" aria-live="polite">${this.busy ? '提交中，请勿重复操作。' : stale ? '门票余额、窗口状态、场次或待领奖励已变化；本次确认已失效，请关闭后重新核对。' : esc(this.status)}</p><div class="flex flex-wrap gap-2">${button('cancel', '取消 / 关闭')}${button('commit', '确认本次操作', this.busy || stale)}</div></section>`;
     if (renderedMarkup.get(this.modal) !== html) {
       const focusedAction = this.modal.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.egAction : null;
       renderSanitizedMarkup(this.modal, html);
@@ -233,7 +233,15 @@ export class EndgameUiV42 {
       this.status = result.message;
       if (result.ok) this.close();
     } catch {
-      if (this.port === port && port.read().scopeId === draft.scopeId) this.status = '提交结果待确认，请先恢复事务；重试复用同一操作编号，不重复扣费或发奖。';
+      if (this.port === port && port.read().scopeId === draft.scopeId) {
+        const latest = port.read();
+        const recoveryStep = latest.encounter
+          ? '请在上方「已支付场次」点击继续当前波或恢复结算。'
+          : latest.entitlement
+            ? '请在上方「首通奖励待领取」完成领取。'
+            : '请先关闭弹窗查看秘境场次与材料余额，确认后再操作。';
+        this.status = `上次操作的结果尚未确认，请勿重复支付。${recoveryStep}`;
+      }
     } finally {
       this.busy = false;
       this.render();

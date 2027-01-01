@@ -70,14 +70,14 @@ export const V48_TRIGGER_EFFECT_META_ZH: Readonly<Record<string, TriggerEffectMe
   proc_arc_bolt: {
     effectId: 'proc_arc_bolt', titleZh: '跳跃电弧', shortBadgeZh: '电弧', elementZh: '闪电',
     maxTargetsZh: '最多 3 名敌人（首跳 6.5 米，跳距 4.5 米，每跳递减 20%）',
-    riderEffectZh: '每次实扣命中 15% 概率施加 3 秒感电（受到伤害提高 10%）',
-    staticScalingHintZh: '随当前出手载体底伤的 35% 与闪电伤害加成（85% 继承）成长',
+    riderEffectZh: '实际造成伤害时有 15% 概率施加 3 秒感电（受到伤害提高 10%）',
+    staticScalingHintZh: '随当前攻击方式基础伤害的 35% 与闪电伤害加成（85% 继承）成长',
   },
   proc_frost_nova: {
     effectId: 'proc_frost_nova', titleZh: '寒霜新星', shortBadgeZh: '霜环', elementZh: '冰霜',
     maxTargetsZh: '命中点半径 4.5 米内最多 4 名敌人',
-    riderEffectZh: '实扣命中累积 45 点冰缓进度，满值施加冰缓减速',
-    staticScalingHintZh: '随当前出手载体底伤的 40% 与冰霜伤害加成（85% 继承）成长',
+    riderEffectZh: '实际造成伤害时累积 45 点冰缓进度，满值施加冰缓减速',
+    staticScalingHintZh: '随当前攻击方式基础伤害的 40% 与冰霜伤害加成（85% 继承）成长',
   },
   proc_holy_pulse: {
     effectId: 'proc_holy_pulse', titleZh: '圣光脉冲', shortBadgeZh: '圣光', elementZh: '秘法',
@@ -88,20 +88,20 @@ export const V48_TRIGGER_EFFECT_META_ZH: Readonly<Record<string, TriggerEffectMe
   rw_thunder_sky_arc: {
     effectId: 'rw_thunder_sky_arc', titleZh: '雷穹裂弧', shortBadgeZh: '雷穹', elementZh: '闪电',
     maxTargetsZh: '最多 4 名敌人（首目标 125%，后续跳跃依次为 80% / 64% / 51.2%）',
-    riderEffectZh: '实扣命中使目标闪电抗性降低 12 点，持续 3 秒',
-    staticScalingHintZh: '随兵刃载体底伤的 50% 与闪电伤害加成（90% 继承）成长',
+    riderEffectZh: '实际造成伤害时使目标闪电抗性降低 12 点，持续 3 秒',
+    staticScalingHintZh: '随主手武器基础伤害的 50% 与闪电伤害加成（90% 继承）成长',
   },
   uniq_c1_shield_frost: {
     effectId: 'uniq_c1_shield_frost', titleZh: '凛霜护盾新星', shortBadgeZh: '霜盾', elementZh: '冰霜',
     maxTargetsZh: '周身 8 米内最多 5 名敌人',
-    riderEffectZh: '实扣命中施加 2 秒冰缓，并授予 12% 最大生命的寒冰护盾（持续 5 秒，同源刷新不叠加）',
+    riderEffectZh: '实际造成伤害时施加 2 秒冰缓，并授予 12% 最大生命的寒冰护盾（持续 5 秒，同源刷新不叠加）',
     staticScalingHintZh: '随最大魔力的 30% 与冰霜伤害加成（85% 继承）成长',
     groupCooldownNoteZh: '双触发条件与同类霜盾共享 5 秒冷却',
   },
   proc_parry_riposte: {
     effectId: 'proc_parry_riposte', titleZh: '招架反击斩', shortBadgeZh: '反击斩', elementZh: '物理',
     maxTargetsZh: '前方 50° 扇形 3.6 米内最多 2 名敌人',
-    riderEffectZh: '实扣命中施加 1 层持续 4 秒的物理流血（总流血量为当次税前伤害的 50%）',
+    riderEffectZh: '实际造成伤害时施加 1 层持续 4 秒的物理流血（总流血量为当次目标减伤前预计伤害的 50%）',
     staticScalingHintZh: '随主手兵刃或变形兽爪物理均值的 65% 与物理伤害加成（85% 继承）成长',
     groupCooldownNoteZh: '同类招架反击共享 0.6 秒冷却',
   },
@@ -168,7 +168,7 @@ export interface GrantedTriggerPlayerCardModelV48 {
 }
 
 export function formatAllowedCarriersZhV48(bases: readonly BaseKindV4[]): string {
-  if (!bases || bases.length === 0 || bases.length >= 5) return '全战斗载体通用';
+  if (!bases || bases.length === 0 || bases.length >= 5) return '所有攻击方式通用';
   return `仅限${bases.map((b) => CARRIER_BASE_ZH[b] ?? b).join('、')}`;
 }
 
@@ -217,58 +217,58 @@ export function computeGrantedTriggerPreMitRangeZhV48(
   const D = Math.max(0, spec.damageScalar);
   const w = ctx?.liveWorld;
   if (!w) {
-    return `税前${elZh}基础伤害 ${fmtInt(D)}（${meta?.staticScalingHintZh ?? '随属性加成成长'}）`;
+    return `目标减伤前的预计${elZh}基础伤害 ${fmtInt(D)}（${meta?.staticScalingHintZh ?? '随属性加成成长'}）`;
   }
   const incOf = (el: ElementV4) => Math.max(0, w.hero.globalIncByElement?.[ELEMENT_INDEX_V4[el]] ?? 0);
   const B = computeLiveCarrierB(w, spec.allowedBases, ctx?.build);
   const eid = spec.effectId;
   if (eid === 'proc_arc_bolt') {
     const first = (D + 0.35 * B) * (1 + 0.85 * incOf('light'));
-    return `税前闪电伤害 ${fmtInt(first * 0.64)}～${fmtInt(first)}（首目标 ${fmtInt(first)}，第 3 跳 ${fmtInt(first * 0.64)}）`;
+    return `目标减伤前的预计闪电伤害 ${fmtInt(first * 0.64)}～${fmtInt(first)}（首目标 ${fmtInt(first)}，第 3 跳 ${fmtInt(first * 0.64)}）`;
   }
   if (eid === 'rw_thunder_sky_arc') {
     const base = (D + 0.50 * B) * (1 + 0.90 * incOf('light'));
-    return `税前闪电伤害 ${fmtInt(base * 0.512)}～${fmtInt(base * 1.25)}（首目标 ${fmtInt(base * 1.25)}，第 4 跳 ${fmtInt(base * 0.512)}）`;
+    return `目标减伤前的预计闪电伤害 ${fmtInt(base * 0.512)}～${fmtInt(base * 1.25)}（首目标 ${fmtInt(base * 1.25)}，第 4 跳 ${fmtInt(base * 0.512)}）`;
   }
   if (eid === 'proc_frost_nova') {
     const hit = (D + 0.40 * B) * (1 + 0.85 * incOf('cold'));
-    return `税前冰霜伤害 ${fmtInt(hit)} / 目标（基础 ${fmtInt(D)} + 载体加成）`;
+    return `目标减伤前的预计冰霜伤害 ${fmtInt(hit)} / 目标（基础 ${fmtInt(D)} + 攻击方式加成）`;
   }
   if (eid === 'proc_holy_pulse') {
     const armor = Math.min(50000, Math.max(0, ctx?.compiledLoadout?.liveArmor ?? w.hero.liveArmor));
     const hit = (D + 0.25 * Math.pow(armor, 0.65)) * (1 + 0.85 * incOf('magic'));
-    return `税前秘法伤害 ${fmtInt(hit)} / 目标（基础 ${fmtInt(D)} + 护甲折算）`;
+    return `目标减伤前的预计秘法伤害 ${fmtInt(hit)} / 目标（基础 ${fmtInt(D)} + 护甲折算）`;
   }
   if (eid === 'uniq_c1_shield_frost') {
     const maxMp = Math.min(20000, Math.max(0, w.hero.maxMana));
     const hit = (D + 0.30 * maxMp) * (1 + 0.85 * incOf('cold'));
-    return `税前冰霜伤害 ${fmtInt(hit)} / 目标（基础 ${fmtInt(D)} + 最大魔力折算）`;
+    return `目标减伤前的预计冰霜伤害 ${fmtInt(hit)} / 目标（基础 ${fmtInt(D)} + 最大魔力折算）`;
   }
   if (eid === 'proc_parry_riposte') {
     const physAvg = Math.min(1200, computeMainHandOrClawPhysAvgV48(w));
     const hit = (Math.min(200, D) + 0.65 * physAvg) * (1 + 0.85 * incOf('phys'));
-    return `税前物理伤害 ${fmtInt(hit)} / 目标（附带 4 秒税前流血 ${fmtInt(Math.min(2500, hit * 0.5))}）`;
+    return `目标减伤前的预计物理伤害 ${fmtInt(hit)} / 目标（附带 4 秒预计物理流血 ${fmtInt(Math.min(2500, hit * 0.5))}）`;
   }
   if (eid === 'proc_dodge_shadow_dart') {
     const cAvg = computeDodgeCarrierAvgV48(w);
     const hit = (Math.min(180, D) + 0.45 * cAvg) * (1 + 0.85 * incOf('poison'));
-    return `税前剧毒伤害 ${fmtInt(hit)} / 枚（双镖至多 2 名目标）`;
+    return `目标减伤前的预计剧毒伤害 ${fmtInt(hit)} / 枚（双镖至多 2 名目标）`;
   }
   if (eid === 'proc_kill_soul_feast') {
     const mInc = 1 + 0.80 * incOf('magic');
     const lo = (Math.min(220, D) + 0.04 * 4000) * mInc;
     const hi = (Math.min(220, D) + 0.04 * 20000) * mInc;
-    return `税前秘法伤害 ${fmtInt(lo)}～${fmtInt(hi)} / 目标（按普通至首领生命上限封顶折算）`;
+    return `目标减伤前的预计秘法伤害 ${fmtInt(lo)}～${fmtInt(hi)} / 目标（按普通至首领生命上限封顶折算）`;
   }
   if (eid === 'proc_catalysis_spore_bloom') {
     const iPois = incOf('poison');
     const iPhys = incOf('phys');
     const elemWord = iPhys > iPois ? '物理' : '剧毒';
     const hit = Math.min(260, D) * (1 + 0.85 * Math.max(iPois, iPhys));
-    return `税前${elemWord}伤害 ${fmtInt(hit)} / 目标（当前按较高增伤走${elemWord}系）`;
+    return `目标减伤前的预计${elemWord}伤害 ${fmtInt(hit)} / 目标（当前按较高增伤走${elemWord}系）`;
   }
   const generic = D * (1 + 0.85 * incOf(spec.element));
-  return `税前${elZh}伤害 ${fmtInt(generic)} / 目标`;
+  return `目标减伤前的预计${elZh}伤害 ${fmtInt(generic)} / 目标`;
 }
 
 export function diagnoseGrantedTriggerInvalidReasonsZhV48(
@@ -299,7 +299,7 @@ export function diagnoseGrantedTriggerInvalidReasonsZhV48(
   if (isOffenseHook && priBases.length > 0 && spec.allowedBases.length > 0 && spec.allowedBases.length < 5) {
     const anyMatch = priBases.some((b) => spec.allowedBases.includes(b));
     if (!anyMatch) {
-      reasons.push(`当前专精主攻技能动作载体不匹配（此特效${formatAllowedCarriersZhV48(spec.allowedBases)}）`);
+      reasons.push(`当前专精主攻技能的攻击方式不匹配（此特效${formatAllowedCarriersZhV48(spec.allowedBases)}）`);
     }
   }
   const snap = ctx.compiledLoadout;

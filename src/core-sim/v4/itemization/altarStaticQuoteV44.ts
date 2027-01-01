@@ -288,8 +288,20 @@ function quoteSocketsW04ToW06V44(
     };
   }
   if (craftMode === 'W05_JEWEL') {
+    if (!params.jewelUid) return fail('NO_JEWELS_SELECTED');
     const j = w.jewels.find((x) => x.jewelUid === params.jewelUid);
     if (!j) return fail('JEWEL_NOT_IN_WALLET');
+    if (j.uniqueJewelFamilyId) {
+      const ownerGear = found.location.container === 'hero'
+        ? Object.values(session.equippedBySlot)
+        : found.location.container === 'merc'
+          ? Object.values(session.mercEquippedBySlot)
+          : [item];
+      const conflict = ownerGear.some((it) =>
+        it?.sockets.some((s) => s.kind === 'jewel' && s.jewel.uniqueJewelFamilyId === j.uniqueJewelFamilyId),
+      );
+      if (conflict) return fail('DUPLICATE_UNIQUE_FACET_FAMILY');
+    }
     return {
       previewToken, craftMode, itemUid, riskTier, riskLabelZh, ok: true,
       costSummaryZh: `消耗 1×【${j.label}】`, rollBoundsZh: `确定性镶入第 ${emptyIdx + 1} 孔`,

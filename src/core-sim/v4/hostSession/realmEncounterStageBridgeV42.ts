@@ -16,7 +16,7 @@ export function bindRealmStageBridgeV42(next: RealmStageBridgeV42 | null): void 
 }
 
 export function quoteStage7RealmEntryV42(kind: EndgameRealmKindV42) {
-  return bridge?.quote(kind) ?? { ok: false, eligible: false, reason: '秘境驱动尚未接线，未扣除门票' };
+  return bridge?.quote(kind) ?? { ok: false, eligible: false, reason: '暂时无法查看费用，无法开启秘境；未扣除门票' };
 }
 
 export function requestStage7RealmEntryV42(kind: EndgameRealmKindV42, paymentKind?: RealmPaymentKindV42, forceSummon = false): Promise<boolean> {

@@ -55,19 +55,43 @@ export function readLiveOfflineV42() {
     ticks %= cycle;
     while (ticks >= snapshot.templates[index].ticks) { ticks -= snapshot.templates[index].ticks; pendingWaves++; index = (index + 1) % snapshot.templates.length; }
     const t = snapshot.templates[0];
-    return { qualificationText: '历史来源已冻结', sourceLabel: offlineSourceLabelV42(t),
-      settledWaves: p.waves ?? 0, pendingWaves, reason: snapshot.durationPending ? '正在核验离线时长' : '按离开时的来源逐波续领',
+    return { qualificationText: '已有待领取离线收益（沿用离开时地图记录）', sourceLabel: offlineSourceLabelV42(t),
+      settledWaves: p.waves ?? 0, pendingWaves, reason: snapshot.durationPending ? '正在核验本次离线时长，请稍候' : '按离开时最近完整 5 波的战斗记录逐波领取',
       canClaim: !snapshot.durationPending && !preparing && !away && !hasPendingOnlineWaveSettlementsV42() };
   }
   if (!s || !cr?.hasActiveCharacter?.()) return null;
   const eligibility = readLiveOfflineEligibilityV42();
   if (!eligibility) return null;
   const { input, q, unlocked } = eligibility;
-  if (input.sourceKind === 'expedition') return { qualificationText: unlocked ? '远征实测样本已匹配' : '远征尚无匹配的实测样本',
-    sourceLabel: '远征', settledWaves: 0, pendingWaves: 0, reason: '', canClaim: false };
-  return { qualificationText: unlocked ? '已解锁离线收益' : `首次需连续三轮；已完成 ${q?.completedRounds ?? 0}/3 轮；复验 ${q?.reverifyCompletedWaves ?? 0}/5 波`,
-    sourceLabel: offlineSourceLabelV42(input), settledWaves: 0, pendingWaves: 0,
-    reason: q?.status ?? '尚无完整在线样本', canClaim: false };
+  if (input.sourceKind === 'expedition') return {
+    qualificationText: unlocked ? '远征离线收益已就绪（已记录当前难度与层数战斗记录）' : '暂无当前难度与层数的远征战斗记录',
+    sourceLabel: '远征', settledWaves: p?.waves ?? 0, pendingWaves: 0,
+    reason: unlocked ? '当前无待领离线时长' : '请先在线完成匹配的远征波次以记录战斗数据', canClaim: false,
+  };
+  const rounds = q?.completedRounds ?? 0;
+  const revWaves = q?.reverifyCompletedWaves ?? 0;
+  const qualText = unlocked
+    ? '已解锁离线收益（按最近完整 5 波的战斗记录计算）'
+    : q?.status === 'reverify_build_changed'
+      ? `配装或专精已变更，需重新完成 1 轮（已完成 ${revWaves}/5 波）`
+      : q?.status === 'reverify_defeat'
+        ? `上次战斗失败，需重新完成 1 轮（已完成 ${revWaves}/5 波）`
+        : rounds > 0
+          ? `还差 ${3 - rounds} 轮解锁离线收益（已完成 ${rounds}/3 轮）`
+          : '暂无离线战斗记录（已完成 0/3 轮）';
+  const reasonText = unlocked
+    ? '当前无待领离线时长'
+    : q?.status === 'reverify_build_changed' || q?.status === 'reverify_defeat'
+      ? '在同一路点同难度重新稳定完成 1 轮（5 波）后恢复离线收益资格'
+      : '需在同一路点同难度连续完成 3 轮共 15 波，离线收益按最近完整 5 波的战斗记录计算';
+  return {
+    qualificationText: qualText,
+    sourceLabel: offlineSourceLabelV42(input),
+    settledWaves: p?.waves ?? 0,
+    pendingWaves: 0,
+    reason: reasonText,
+    canClaim: false,
+  };
 }
 function waveInputV42(slot: any, curr: any) {
   const { zoneLvl, dropLvl, isTz } = resolveEffectiveZoneAndDropLevelsV4(cr, slot, curr);

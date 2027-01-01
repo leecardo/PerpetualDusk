@@ -343,6 +343,46 @@ export const RealStageBridge: any = {
   tier: 'hd2d_diorama',
   lowFxMode: false,
   powerSaveMode: false,
+  _powerSaveFrameDirty: false,
+  _powerSaveResizeDirty: false,
+
+  setPowerSaveModeV49(enabled: boolean) {
+    const next = Boolean(enabled);
+    const wasEnabled = Boolean(this.powerSaveMode);
+    this.powerSaveMode = next;
+    if (next) {
+      this._powerSaveFrameDirty = true;
+      this.pops = [];
+      this.lootBeams = [];
+      this.breakFlashFrames = 0;
+      this.impactShakeFrames = 0;
+      this.dashGhostFrames = 0;
+      this.ascensionFlashFrames = 0;
+      this.manualCastFlashFrames = 0;
+      this.resetStageFeedbackOnBoundaryV47('stage_exit');
+      return;
+    }
+    if (!wasEnabled) return;
+    this._lastRafMs = 0;
+    this._lastSnapWallMs = 0;
+    this._pausedFramePainted = false;
+    const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
+    const campOpen = Boolean(campModal && !campModal.classList.contains('hidden'));
+    const canPaintNow =
+      this.tier !== 'text_gothic' &&
+      Game.activeTab === 'battle' &&
+      !this.pausedByTabLease &&
+      !campOpen &&
+      !(typeof document !== 'undefined' && document.hidden);
+    if (canPaintNow) {
+      this._powerSaveResizeDirty = false;
+      this._powerSaveFrameDirty = false;
+      this.resizeCanvas();
+      this.paintBattleCanvasNow(0);
+    } else {
+      this.invalidateBattleFrame();
+    }
+  },
   _lastBattlePaintMs: -Infinity,
   _pausedFramePainted: false,
   _lastMasteryKitTitle: '',
@@ -1706,6 +1746,7 @@ export const RealStageBridge: any = {
   },
 
   pushBurstFx(vfxKey, x, lane, opts: Record<string, any> = {}) {
+    if (this.powerSaveMode) return;
     if (!this.burstFx) this.burstFx = [];
     const snapped = opts.exactCoord ? { x, lane } : this.resolveLiveTargetCoord(x, lane);
     this.burstFx.push({
@@ -1998,6 +2039,10 @@ export const RealStageBridge: any = {
 
   resizeCanvas() {
     this.invalidateBattleFrame();
+    if (this.powerSaveMode) {
+      this._powerSaveResizeDirty = true;
+      return;
+    }
     const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs || cvs.clientWidth === 0) return;
     const dpr = this.getEffectiveStageDpr();
@@ -2023,29 +2068,33 @@ export const RealStageBridge: any = {
       ? { main: '#e879f9', core: '#fae8ff', glow: 'rgba(217,70,239,0.46)', badgeCls: 'border-[#a21caf] bg-[#210d26] text-[#f5d0fe]', icon: '★❖' }
       : { main: isT0 ? '#facc15' : '#d4af37', core: '#fef9c3', glow: isT0 ? 'rgba(250,204,21,0.48)' : 'rgba(212,175,55,0.35)', badgeCls: isT0 ? 'border-[#eab308] bg-[#29200e] text-[#fef08a] font-bold' : 'border-[#6e5829] bg-[#211b10] text-[#e3c678]', icon: isT0 ? '👑' : '★' };
     const startedAt = nowMonotonicMs();
-    this.lootBeams = this.lootBeams.filter(b => b.expiresAt > startedAt);
-    this.invalidateBattleFrame();
-    this.lootBeams.push({
-      id: uid('beam'),
-      tier,
-      isT0: Boolean(isT0),
-      label: label.length > 22 ? label.slice(0, 21) + '…' : label,
-      fullLabel: label,
-      subTag,
-      itemUid,
-      startedAt,
-      expiresAt: startedAt + (isT0 ? 4200 : 2600),
-      ...palette
-    });
-    // 两个固定落点，优先替换较早的非 T0 光柱，不影响下方掉落记录。
-    if (this.lootBeams.length > 2) {
-      const ordinary = this.lootBeams.findIndex(b => !b.isT0);
-      this.lootBeams.splice(Math.max(0, ordinary), 1);
-    }
-    const newest = this.lootBeams[this.lootBeams.length - 1];
-    if (newest.x == null) {
-      newest.x = this.lootBeams[0].x === 7 ? 9.5 : 7;
-      newest.lane = newest.x === 7 ? 1 : 2;
+    if (!this.powerSaveMode || isPreview) {
+      this.lootBeams = this.lootBeams.filter(b => b.expiresAt > startedAt);
+      this.invalidateBattleFrame();
+      this.lootBeams.push({
+        id: uid('beam'),
+        tier,
+        isT0: Boolean(isT0),
+        label: label.length > 22 ? label.slice(0, 21) + '…' : label,
+        fullLabel: label,
+        subTag,
+        itemUid,
+        startedAt,
+        expiresAt: startedAt + (isT0 ? 4200 : 2600),
+        ...palette
+      });
+      // 两个固定落点，优先替换较早的非 T0 光柱，不影响下方掉落记录。
+      if (this.lootBeams.length > 2) {
+        const ordinary = this.lootBeams.findIndex(b => !b.isT0);
+        this.lootBeams.splice(Math.max(0, ordinary), 1);
+      }
+      const newest = this.lootBeams[this.lootBeams.length - 1];
+      if (newest && newest.x == null) {
+        newest.x = this.lootBeams[0].x === 7 ? 9.5 : 7;
+        newest.lane = newest.x === 7 ? 1 : 2;
+      }
+    } else {
+      this._powerSaveFrameDirty = true;
     }
 
     if (!isPreview) {
@@ -2109,24 +2158,37 @@ export const RealStageBridge: any = {
         badgeEl.textContent = `专精武技: ${kit.kitTitle}`;
       }
     }
-    const heroSt = getHeroAggregatedStats();
-    const mercSt = getMercAggregatedStats();
-    for (const e of Game.combat.enemies) {
-      if (e.hp <= 0) continue;
-      const ri = calcEnemyEffectiveLightRes(e, heroSt, mercSt);
-      if ((ri.rawBase ?? e.rawLightRes) >= 100 && !ri.immune && !this.lastKnownBrokenIds.has(e.uid)) {
-        this.lastKnownBrokenIds.add(e.uid);
-        if (!this.lowFxMode) this.breakFlashFrames = 14;
-        const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.id ?? e.uid)) ?? this.resolveLiveTargetCoord(7.5, 1);
-        this.lastBrokenEnemyPos = bCoord;
-        SoundFx.breakShatter();
-        this.v48Stage.popAgg.ingestNonDamageAlert({
-          alertId: `sunder_${e.id ?? e.uid}`, kind: 'sunder_notice',
-          targetId: String(e.id ?? e.uid ?? ''), label: '✦ 破免 BREAK!',
-        }, this.lastTickTimeMs);
+    const hasUnbrokenImmune = Game.combat.enemies.some((e: any) =>
+      e.hp > 0 &&
+      !this.lastKnownBrokenIds.has(e.uid) &&
+      (Array.isArray(e.resistances)
+        ? e.resistances.some((v: number) => v >= 100)
+        : ((e.rawLightRes ?? 0) >= 100 || Object.values(e.resProfile || {}).some((v: any) => Number(v) >= 100))),
+    );
+    if (hasUnbrokenImmune) {
+      const heroSt = getHeroAggregatedStats();
+      const mercSt = getMercAggregatedStats();
+      for (const e of Game.combat.enemies) {
+        if (e.hp <= 0 || this.lastKnownBrokenIds.has(e.uid)) continue;
+        const ri = calcEnemyEffectiveLightRes(e, heroSt, mercSt);
+        if ((ri.rawBase ?? e.rawLightRes) >= 100 && !ri.immune) {
+          this.lastKnownBrokenIds.add(e.uid);
+          SoundFx.breakShatter();
+          if (this.powerSaveMode) {
+            getUiHooks().pushLog?.(`✦ 破免生效：【${e.name || '强敌'}】免疫已被破除！`, 'text-amber-300 font-semibold');
+          } else {
+            if (!this.lowFxMode) this.breakFlashFrames = 14;
+            const bCoord = this.liveEnemyPositions.find(p => p.uid === (e.id ?? e.uid)) ?? this.resolveLiveTargetCoord(7.5, 1);
+            this.lastBrokenEnemyPos = bCoord;
+            this.v48Stage.popAgg.ingestNonDamageAlert({
+              alertId: `sunder_${e.id ?? e.uid}`, kind: 'sunder_notice',
+              targetId: String(e.id ?? e.uid ?? ''), label: '✦ 破免 BREAK!',
+            }, this.lastTickTimeMs);
+          }
+        }
       }
     }
-    if (!this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.powerSaveMode || !this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle' || (typeof document !== 'undefined' && document.hidden)) return;
     const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
     const resolveTargetCoord = (tid: string) => this.resolveEnemyCoordV48(tid, Game.combat.enemies);
     this.v47Feedback.ingestWorldStep({
@@ -2409,15 +2471,22 @@ export const RealStageBridge: any = {
     this._pausedFramePainted = false;
   },
 
-  // rAF 和补偿时钟共用绘制预算；逻辑步进和显式重绘不受限。
+  // rAF 和补偿时钟共用绘制预算；省电态冻结战斗画布（0 FPS）。
   paintBattleFrameIfDue(alpha: number, nowMs = nowMonotonicMs()) {
+    if (this.powerSaveMode) {
+      this._powerSaveFrameDirty = true;
+      return;
+    }
     const staticIdle = this.isBattleStageStaticIdle();
     if (staticIdle && this._pausedFramePainted) return;
-    if (!staticIdle && this.powerSaveMode && nowMs - this._lastBattlePaintMs < 80) return;
     this.paintBattleCanvasNow(alpha, nowMs);
   },
 
   paintBattleCanvasNow(alpha = 0, paintNowMs?: number): void {
+    if (this.powerSaveMode) {
+      this._powerSaveFrameDirty = true;
+      return;
+    }
     if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
     if (typeof document !== 'undefined' && document.hidden) return;
     const campModal = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
@@ -3835,7 +3904,7 @@ export const RealStageBridge: any = {
   },
 
   triggerShockwave(sx, sy, w, h, strength = 0.85) {
-    if (!w || !h || this.lowFxMode || this.tier === 'text_gothic') return;
+    if (!w || !h || this.lowFxMode || this.powerSaveMode || this.tier === 'text_gothic') return;
     this.syncStageBudgetsV48();
     this.shockwaves.push({
       ux: Math.max(0.05, Math.min(0.95, sx / w)),
@@ -3848,7 +3917,7 @@ export const RealStageBridge: any = {
   },
 
   spawnHd2dParticle(opts) {
-    if (this.lowFxMode || this.tier === 'text_gothic') return;
+    if (this.lowFxMode || this.powerSaveMode || this.tier === 'text_gothic') return;
     const budget = resolveStageTierBudgetV48(this.getViewportWidthPxV48(), false, this.tier);
     const usedOther = (this.burstFx?.length || 0) + (this.shockwaves?.length || 0);
     const maxParticles = Math.max(0, budget.maxTotalVfx - usedOther);

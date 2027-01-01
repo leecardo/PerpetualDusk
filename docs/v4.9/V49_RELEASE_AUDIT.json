@@ -1,0 +1,19 @@
+{
+  "version": "4.9.0",
+  "displayVersion": "v4.9.0",
+  "generatedAt": "2027-01-01T20:51:51.611Z",
+  "gitHead": "e41b14e",
+  "workingTreeDirty": true,
+  "nodeVersion": "v26.15.1",
+  "platform": "linux-arm64",
+  "elapsedSec": 2021.85,
+  "distSha256": "6301c18653f19cfb0a34109b1f866f88b1203ba83accad0b3390647734f434e3",
+  "singlefileSha256": "a021b0c68b8c384ecf6aa126654256eef0e0df1257e638fbb6ce07303b1ee8d5",
+  "distZeroClobberVerified": true,
+  "deterministicPassed": 152,
+  "statisticalPassed": 5,
+  "browserPassed": 29,
+  "skippedRequiresHostChromium": [],
+  "hostL4Command": "npm run verify:release -- --write-reports",
+  "l4ReleaseReady": true
+}

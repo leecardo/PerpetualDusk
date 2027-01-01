@@ -47,7 +47,7 @@ export function MercEquipDiffCard({ diff }: { diff: MercEquipComparisonResult })
     return (
       <div className="mt-2 px-2.5 py-1.5 bg-[#121915] border border-emerald-800/55 text-[11px] text-[#9ec7b0] mono-num flex flex-wrap items-center justify-between gap-1 text-left">
         <span>
-          ▲ {diff.headerTitle}（{diff.mercShortTab} · {diff.slotCn}）：当前空置可直接穿戴，全部词缀与光环为纯正向净增益
+          ▲ {diff.headerTitle}（{diff.mercShortTab} · {diff.slotCn}）：当前部位为空，可直接穿戴并获得该装备词缀与光环
         </span>
         {renderEligibilityBadge(diff)}
       </div>
@@ -87,7 +87,7 @@ export function MercEquipDiffCard({ diff }: { diff: MercEquipComparisonResult })
             </span>
           ))
         ) : (
-          <span className="text-stone-400">核心攻防面板与帧率档位完全持平</span>
+          <span className="text-stone-400">攻防与出手速度不变</span>
         )}
       </div>
     </div>

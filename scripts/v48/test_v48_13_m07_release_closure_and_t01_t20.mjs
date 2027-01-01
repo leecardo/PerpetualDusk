@@ -62,15 +62,15 @@ function verifyFiveSource480AndPlannedDocs() {
   const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
   const vMeta = resolvePackageVersionMeta(root);
   const relApi = loadReleaseVersionApi();
-  assert.equal(pkg.version, '4.8.8');
-  assert.equal(lock.version, '4.8.8');
-  assert.equal(lock.packages?.['']?.version, '4.8.8');
-  assert.equal(tauri.version, '4.8.8');
-  assert.equal(vMeta.rawVersion, '4.8.8');
-  assert.equal(relApi.APP_VERSION_RAW, '4.8.8');
-  assert.equal(relApi.APP_RELEASE_VERSION, 'v4.8.8');
+  assert.equal(pkg.version, '4.9.0');
+  assert.equal(lock.version, '4.9.0');
+  assert.equal(lock.packages?.['']?.version, '4.9.0');
+  assert.equal(tauri.version, '4.9.0');
+  assert.equal(vMeta.rawVersion, '4.9.0');
+  assert.equal(relApi.APP_VERSION_RAW, '4.9.0');
+  assert.equal(relApi.APP_RELEASE_VERSION, 'v4.9.0');
   const cl = read('CHANGELOG.md');
-  assert.ok(cl.includes('## [v4.8.8]') && cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'));
+  assert.ok(cl.includes('## [v4.9.0]') && cl.includes('## [v4.8.8]') && cl.includes('## [v4.7.0]') && cl.includes('## [v4.6.0]'));
 
   for (const rel of [
     'docs/v4.8/v48_roadmap_and_technical_spec.md', 'docs/v4.8/M00_BASELINE.md',

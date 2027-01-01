@@ -339,11 +339,11 @@ export function renderFullItemTooltipHtmlV41(
     baseCarrierLines.push(`基础物理伤害：${base.basePhys} (${base.baseFrames} 帧动作基底${handNote})`);
   } else if (base && (base.category === 'staff' || base.category === 'wand')) {
     const offNote = base.twoHanded ? '双手握持 · 占用副手槽位' : '单手握持 · 可配副手法器或护盾';
-    baseCarrierLines.push(`施法主手载体：${formatBaseHandednessTagZhV43(base, true)} (${base.baseFrames} 帧施法基底 · ${offNote})`);
+    baseCarrierLines.push(`主手：${formatBaseHandednessTagZhV43(base, true)}（基础施法耗时 ${(base.baseFrames / 25).toFixed(2)} 秒 · ${offNote}）`);
   } else if (base && base.category === 'caster_focus') {
-    baseCarrierLines.push('施法副手载体：秘术法器（需搭配单手主手兵刃）');
+    baseCarrierLines.push('副手：秘术法器（需搭配单手主手武器）');
   } else if (base && base.category === 'quiver') {
-    baseCarrierLines.push('远程副手载体：战术箭袋（可搭配双手弓或双手重弩）');
+    baseCarrierLines.push('副手：战术箭袋（可搭配双手弓或双手重弩）');
   }
   if (base && base.baseArmor > 0) baseCarrierLines.push(`基础护甲：${base.baseArmor}`);
   if (base && base.baseBlockChance > 0) baseCarrierLines.push(`基础格挡率：${Math.round(base.baseBlockChance * 100)}%`);

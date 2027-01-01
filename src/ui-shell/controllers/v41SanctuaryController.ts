@@ -1115,9 +1115,9 @@ async function runBundleArchiveUiV42(raw?: string): Promise<string | boolean> {
   const adapter = getGlobalV41Storage();
   const hooks = getShellLeaseHooksV4();
   const lease = hooks?.captureWriteValidityCheck?.();
-  if (!adapter || !lease || !hooks?.isActiveForNewWork?.()) throw new Error('请在持有租约的活跃页面操作整档');
+  if (!adapter || !lease || !hooks?.isActiveForNewWork?.()) throw new Error('游戏正在另一窗口运行，请在活跃窗口操作完整存档备份');
   const op = hooks.beginOperation?.('bundle_archive');
-  if (!op) throw new Error('无法登记整档操作');
+  if (!op) throw new Error('当前正在保存其他进度，请稍后再试');
   let runtimeReady = true;
   const paused = Game.paused;
   Game.paused = true;
@@ -1143,10 +1143,10 @@ async function runBundleArchiveUiV42(raw?: string): Promise<string | boolean> {
       resetDomainVaultCacheV41();
       ChronicleRuntime.loadSlotIntoLiveGame(ChronicleRuntime.activeSlotId, true);
       const restored = await initOrRestoreV41BrowserSession();
-      if (!restored.ok) throw new Error('整档已提交，角色恢复失败，请重新加载');
+      if (!restored.ok) throw new Error('存档备份已写入，但当前角色未能即时加载，请重新打开页面查看');
       runtimeReady = true;
       ChronicleRuntime.renderExpeditionAndSlotsUI?.();
-      showToast('双库整档恢复成功', 'gold');
+      showToast('完整存档备份恢复成功', 'gold');
       return true;
     });
   } finally {
@@ -1659,8 +1659,8 @@ export function bindV41SanctuaryUiEvents(): void {
       const decoded = decodeArchiveCodeToEnvelopeV41(raw);
       if (!decoded.ok || !decoded.envelope) {
         const msg = decoded.isUnsupportedSchema
-          ? `[UNSUPPORTED_SAVE_SCHEMA] V4.1 全新开档：拒绝导入旧版本或非 V4.1 存档（原会话零改动）`
-          : `[${decoded.errorCode ?? 'ARCHIVE_REJECTED'}] 存档校验失败，已拒绝导入（原会话零改动）`;
+          ? `[UNSUPPORTED_SAVE_SCHEMA] 备份码格式不支持：无法导入旧版或非当前角色备份码（原存档未改动）`
+          : `[${decoded.errorCode ?? 'ARCHIVE_REJECTED'}] 备份码内容不完整或校验未通过，已拒绝导入（原存档未改动）`;
         if (banner) banner.textContent = msg;
         showToast(msg, 'warn');
         return;
@@ -1668,14 +1668,14 @@ export function bindV41SanctuaryUiEvents(): void {
       const adapter = getGlobalV41Storage();
       const hooks = getShellLeaseHooksV4();
       const lease = hooks?.captureWriteValidityCheck?.();
-      if (!adapter || !ChronicleRuntime.initialized || !lease || !hooks?.isActiveForNewWork?.()) throw new Error('请在持有租约的活跃页面恢复');
+      if (!adapter || !ChronicleRuntime.initialized || !lease || !hooks?.isActiveForNewWork?.()) throw new Error('游戏正在另一窗口运行，请回到原窗口或切换至当前窗口后再导入');
       const op = hooks.beginOperation?.('single_archive_import') ?? null;
       const env = decoded.envelope;
       try {
         await waitForV41SettlementDrainV4();
         await runExclusiveHostSaveV42(async () => {
           const valid = () => lease() && (!op || op.isScopeValid()) && getActiveV41LiveSession() === v41;
-          if (!valid()) throw new Error('租约失效或当前角色已切换');
+          if (!valid()) throw new Error('游戏正在另一窗口运行或当前角色已切换，导入已中止');
           ChronicleRuntime.captureLiveGameIntoActiveSlot();
           const writeCtx = op?.scope ? { scope: op.scope, drainTaskId: op.taskId } : undefined;
           const doImport = () => importSingleV42(ChronicleRuntime, adapter, env, MASTERY_TO_HOST[env.build.primaryMasteryId],
@@ -1693,7 +1693,16 @@ export function bindV41SanctuaryUiEvents(): void {
         op?.complete();
       }
     } catch (error) {
-      const msg = error instanceof Error ? error.message : '存档导入失败';
+      const rawErr = error instanceof Error ? error.message : String(error ?? '');
+      const msg = /取消/.test(rawErr)
+        ? '已取消导入，原存档未改动。'
+        : /QuotaExceeded|quota|空间|容量|ENOSPC/i.test(rawErr)
+          ? '设备可用存储空间不足，备份未能写入；请清理浏览器或磁盘空间后再试。'
+          : /不同记录|冲突|合并|CONFLICT|专家/i.test(rawErr)
+            ? '本地已有不同的存档记录，为保护现有进度与专家角色状态，已拒绝覆盖（原存档未改动）。'
+            : /另一窗口|切换/.test(rawErr)
+              ? rawErr
+              : '备份导入未完成（原存档未改动），请核对备份码格式与窗口状态后再试。';
       const banner = document.getElementById('v41ArchiveStatusBanner');
       if (banner) banner.textContent = msg;
       showToast(msg, 'warn');

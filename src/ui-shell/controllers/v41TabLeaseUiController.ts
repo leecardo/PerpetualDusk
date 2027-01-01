@@ -117,7 +117,7 @@ export function evaluateTakeoverPrecheckV41(): {
     return {
       ok: false,
       reason: 'STORAGE_UNRELIABLE',
-      message: '当前存储后端不可跨窗口持久化，无法安全移交。',
+      message: '当前浏览器环境无法跨窗口保存进度，请继续在原窗口游玩。',
     };
   }
   if (!ChronicleRuntime.hasActiveCharacter?.()) {
@@ -180,7 +180,7 @@ export async function runSafeHandoffDrainAndSaveV41(
     return {
       ok: false,
       reason: 'SAVE_FAILED',
-      message: `在途操作或存档写入失败（${existingErr}），原窗口已保留锁与现场。`,
+      message: '进度尚未保存，请勿关闭此窗口；请先点击「重试保存」完成存档。',
     };
   }
 
@@ -191,7 +191,7 @@ export async function runSafeHandoffDrainAndSaveV41(
       return {
         ok: false,
         reason: 'STORAGE_UNRELIABLE',
-        message: '持久化后端不可用（仅内存回退），拒绝宣布交接成功。',
+        message: '当前环境无法持久保存进度，已保留本窗口游戏状态，请勿关闭此窗口。',
       };
     }
     const hostSaved = await ChronicleRuntime.flushToIdb(true, { isFinalSave: true, writeContext: { scope: owner, isFinalSave: true } });
@@ -199,7 +199,7 @@ export async function runSafeHandoffDrainAndSaveV41(
       return {
         ok: false,
         reason: 'SAVE_FAILED',
-        message: `最终保存失败（${getLastHostFlushErrorV4() ?? 'RETURNED_FALSE'}），已保留本窗口锁与现场。`,
+        message: '进度尚未保存，请勿关闭此窗口；请点击「重试保存」或检查设备可用空间。',
       };
     }
 
@@ -213,7 +213,7 @@ export async function runSafeHandoffDrainAndSaveV41(
       return {
         ok: false,
         reason: 'SAVE_FAILED',
-        message: `最终保存阶段出现未解决错误（${tailErr}），已保留本窗口锁与现场。`,
+        message: '进度尚未保存，请勿关闭此窗口；请先点击「重试保存」。',
       };
     }
 
@@ -233,14 +233,14 @@ export async function runSafeHandoffDrainAndSaveV41(
             return {
               ok: false,
               reason: 'SAVE_FAILED',
-              message: 'V4.1 持久化回读校验未匹配当前已提交版本，已保留本窗口锁与现场。',
+              message: '进度尚未保存，请勿关闭此窗口；请点击「重试保存」确认存档写入。',
             };
           }
-        } catch (err) {
+        } catch {
           return {
             ok: false,
             reason: 'SAVE_FAILED',
-            message: `V4.1 回读验证失败（${err instanceof Error ? err.message : String(err)}）`,
+            message: '进度尚未保存，请勿关闭此窗口；请点击「重试保存」确认存档写入。',
           };
         }
       }
@@ -290,69 +290,78 @@ function renderTabLeaseOverlay(snap: TabLeaseUiSnapshotV41): void {
   const el = ensureOverlayElement();
   if (!el) return;
 
-  let title = '庇护所单窗口保护';
-  let body = snap.statusMessage || '另一窗口正在征战。为保护进度，同一时间只能在一个窗口游戏。';
+  let title = '多窗口进度保护';
+  let body = snap.statusMessage || '游戏正在另一窗口运行，请回到原窗口继续。';
   let actionsHtml = '';
 
   if (snap.subState === 'acquiring' || snap.subState === 'idle') {
-    title = '正在检测本地存档锁……';
+    title = '正在检查窗口状态……';
     body = '正在确认是否已有其他游戏窗口在运行。';
   } else if (snap.subState === 'standby') {
-    title = '另一窗口正在征战';
+    title = '游戏正在另一窗口运行';
+    body = snap.canRequestTakeover
+      ? '游戏正在另一窗口运行，请回到原窗口继续；若需切换至此窗口，可点击「在此窗口继续游戏」先保存原窗口进度。'
+      : '游戏正在另一窗口运行，请回到原窗口继续。';
     if (snap.canRequestTakeover) {
       actionsHtml = `
-        <button type="button" id="btnTabLeaseTakeover" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition">在此窗口继续游戏</button>
-        <button type="button" id="btnTabLeaseRetry" class="px-3 py-2 rounded-lg font-semibold bg-stone-900 hover:bg-stone-800 border border-stone-600 text-stone-200 transition">重试检测</button>
+        <button type="button" id="btnTabLeaseTakeover" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition pd-touch-target">在此窗口继续游戏</button>
+        <button type="button" id="btnTabLeaseRetry" class="px-3 py-2 rounded-lg font-semibold bg-stone-900 hover:bg-stone-800 border border-stone-600 text-stone-200 transition pd-touch-target">重新检查</button>
       `;
     } else {
       actionsHtml = `
-        <button type="button" id="btnTabLeaseRetry" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition">重试检测</button>
+        <button type="button" id="btnTabLeaseRetry" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition pd-touch-target">重新检查</button>
       `;
     }
   } else if (snap.subState === 'waiting_handoff' || snap.subState === 'waiting_slow') {
-    title = snap.subState === 'waiting_slow' ? '原窗口响应较慢' : '正在接管存档进度';
+    title = snap.subState === 'waiting_slow' ? '原窗口正在保存进度，响应较慢' : '正在保存原窗口进度并切换';
+    body = '正在等待原窗口完成进度保存，请稍候；切勿在保存完成前关闭原窗口。';
     actionsHtml = `
-      <button type="button" id="btnTabLeaseTakeover" disabled class="px-4 py-2 rounded-lg font-bold bg-stone-800 border border-stone-700 text-stone-400 cursor-not-allowed opacity-70">正在等待原窗口保存进度……</button>
-      ${snap.subState === 'waiting_slow' ? '<button type="button" id="btnTabLeaseRetry" class="px-3 py-2 rounded-lg font-semibold bg-amber-900/80 hover:bg-amber-800 border border-amber-500/70 text-amber-100 transition">重试检测</button>' : ''}
-      <button type="button" id="btnTabLeaseCancelWait" class="px-3 py-2 rounded-lg font-semibold bg-stone-900 hover:bg-stone-800 border border-stone-600 text-stone-200 transition">取消等待</button>
+      <button type="button" id="btnTabLeaseTakeover" disabled class="px-4 py-2 rounded-lg font-bold bg-stone-800 border border-stone-700 text-stone-400 cursor-not-allowed opacity-70 pd-touch-target">正在等待原窗口保存进度……</button>
+      ${snap.subState === 'waiting_slow' ? '<button type="button" id="btnTabLeaseRetry" class="px-3 py-2 rounded-lg font-semibold bg-amber-900/80 hover:bg-amber-800 border border-amber-500/70 text-amber-100 transition pd-touch-target">重新检查</button>' : ''}
+      <button type="button" id="btnTabLeaseCancelWait" class="px-3 py-2 rounded-lg font-semibold bg-stone-900 hover:bg-stone-800 border border-stone-600 text-stone-200 transition pd-touch-target">取消切换</button>
     `;
   } else if (snap.subState === 'save_error') {
-    title = '保存未完成（已保留本窗口锁与现场）';
-    body = snap.errorMessage || snap.statusMessage;
+    title = '进度尚未保存，请勿关闭此窗口';
+    body = '最近一次进度保存尚未完成，当前窗口仍保留未保存的游戏进度。请点击「重试保存」，在保存成功前请勿关闭此窗口。';
     actionsHtml = `
-      <button type="button" id="btnTabLeaseRetrySave" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition">重试保存</button>
-      <button type="button" id="btnTabLeaseResumeLocal" class="px-3 py-2 rounded-lg font-semibold bg-stone-900 hover:bg-stone-800 border border-stone-600 text-stone-200 transition">返回本窗口处理</button>
+      <button type="button" id="btnTabLeaseRetrySave" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition pd-touch-target">重试保存</button>
+      <button type="button" id="btnTabLeaseResumeLocal" class="px-3 py-2 rounded-lg font-semibold bg-stone-900 hover:bg-stone-800 border border-stone-600 text-stone-200 transition pd-touch-target">返回当前窗口查看</button>
     `;
   } else if (snap.subState === 'suspended') {
-    title = '此窗口已暂停';
-    body = '此窗口已暂停，可以关闭。如需在此窗口重新游玩，将完整重载并从本地存档恢复。';
+    title = '游戏已在另一窗口继续';
+    body = '此窗口已安全保存并暂停，可以直接关闭。如需切回此窗口，将重新读取最新存档。';
     actionsHtml = `
-      <button type="button" id="btnTabLeaseSwitchBack" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition">切回此窗口</button>
+      <button type="button" id="btnTabLeaseSwitchBack" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition pd-touch-target">在此窗口继续游戏</button>
     `;
   } else if (snap.subState === 'boot_error') {
-    title = '存档恢复异常（已暂停写入）';
-    body = snap.errorMessage || snap.statusMessage;
+    title = '读取本地存档失败（已暂停写入以保护原档）';
+    body = '暂时无法读取本地存档，已停止自动保存以保护原有进度。请点击下方按钮重试读取。';
     actionsHtml = `
-      <button type="button" id="btnTabLeaseRetry" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition">重新读取存档</button>
+      <button type="button" id="btnTabLeaseRetry" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition pd-touch-target">重新读取存档</button>
     `;
   } else if (snap.subState === 'unsupported') {
-    title = '当前环境不支持独占存档锁';
-    body = `${snap.errorMessage || snap.statusMessage} 请切换至支持 Web Locks 的标准浏览器窗口，或刷新后重试。`;
+    title = '当前浏览器环境缺少多窗口存档保护';
+    body = '当前浏览器窗口不支持多窗口存档保护接口，请使用标准浏览器窗口打开游戏后再试。';
     actionsHtml = `
-      <button type="button" id="btnTabLeaseRetry" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition">重试检测</button>
+      <button type="button" id="btnTabLeaseRetry" class="px-4 py-2 rounded-lg font-bold bg-amber-800 hover:bg-amber-700 border border-amber-400 text-amber-50 transition pd-touch-target">重新检查</button>
     `;
   }
 
-  const errDetail =
+  const cleanStandbyNotice =
     snap.errorMessage && snap.subState === 'standby'
-      ? `<div class="p-2.5 rounded bg-rose-950/60 border border-rose-700/70 text-xs text-rose-200">${escapeHtml(snap.errorMessage)}</div>`
+      ? (/专家模式/.test(snap.errorMessage) || /不可中断/.test(snap.errorMessage) || /跨窗口/.test(snap.errorMessage)
+          ? snap.errorMessage
+          : '原窗口当前无法安全保存切换，请先回到原窗口查看状态。')
       : '';
+  const errDetail = cleanStandbyNotice
+    ? `<div class="p-2.5 rounded bg-rose-950/60 border border-rose-700/70 text-xs text-rose-200">${escapeHtml(cleanStandbyNotice)}</div>`
+    : '';
 
   el.classList.remove('hidden');
   el.innerHTML = `
     <div class="max-w-md w-full rounded-xl border border-amber-700/60 bg-[#14110e] p-5 shadow-2xl space-y-4 text-stone-200">
       <div class="space-y-1.5">
-        <div class="text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-semibold">PerpetualDusk · 单活存档保护</div>
+        <div class="text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-semibold">PerpetualDusk · 多窗口进度保护</div>
         <h2 class="text-lg font-bold text-amber-100">${escapeHtml(title)}</h2>
         <p class="text-sm text-stone-300 leading-relaxed">${escapeHtml(body)}</p>
       </div>

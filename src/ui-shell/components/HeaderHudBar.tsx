@@ -69,6 +69,17 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
       <button id="btnCycleSpeed" type="button" className="ruin-btn pd-tb-btn px-1.5 py-1 mono-num" title="快捷键 S：切换 1x / 2x / 5x 挂机倍速">
         1x
       </button>
+      <button
+        id="btnTogglePowerSave"
+        type="button"
+        aria-pressed="false"
+        aria-label="省电挂机：已关闭（点击开启，冻结战斗画面降低功耗）"
+        className="ruin-btn pd-tb-btn px-2 py-1 font-medium text-sky-200"
+        title="开启省电挂机：冻结战斗画面（0 FPS）并合并常规状态刷新，不改变战斗倍速与收益"
+      >
+        <span data-power-save-full="1" className="hidden xl:inline">省电挂机: 关</span>
+        <span data-power-save-compact="1" className="xl:hidden">省电:关</span>
+      </button>
       <button id="btnCycleRenderTier" type="button" className="ruin-btn-ember pd-tb-btn px-2 py-1 font-semibold" title="快捷键 G：切换战斗画面（HD-2D、8-Bit、纯文字）">
         HD-2D
       </button>
@@ -125,9 +136,6 @@ export function HeaderHudBar(_props: HeaderHudBarProps) {
           </button>
           <button id="btnToggleLowFx" type="button" className="ruin-btn px-2.5 py-1 text-sky-200" title="低特效/减动态开关：关闭震屏、频闪与拖尾，保留清晰轮廓、数字与预警（绝不改变战斗结算）">
             特效: 标准
-          </button>
-          <button id="btnTogglePowerSave" type="button" aria-pressed="false" className="ruin-btn px-2.5 py-1 text-sky-200" title="降低战斗画面帧率和辉光效果，不改变战斗倍速和收益">
-            省电挂机: 关
           </button>
           <button id="btnToggleAudio" type="button" className="ruin-btn px-2.5 py-1">
             音效: 关

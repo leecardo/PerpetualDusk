@@ -319,7 +319,11 @@ async function testPostCasPublishAndVerticalSlice(mod, idbAdapter, coord) {
   globalThis.PerpetualDuskV41 = { session: liveReloaded };
   try {
     renderV41LoadoutSummaryDom();
-    assert.ok(fakeLine.textContent.includes('Rev #5') && fakeLine.textContent.includes('激活槽 3/10'));
+    assert.ok(
+      !fakeLine.textContent.includes('Rev #') &&
+      fakeLine.textContent.includes('装备生效 3/10') &&
+      (fakeLine.textContent.includes('已达最快速度上限') || fakeLine.textContent.includes('距下一速度档位还差')),
+    );
   } finally {
     delete globalThis.document;
     delete globalThis.PerpetualDuskV41;

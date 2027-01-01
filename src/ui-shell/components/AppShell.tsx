@@ -38,6 +38,7 @@ export function AppShell({ snapshot }: AppShellProps) {
         <HoradricCodexView snapshot={snapshot} />
       </main>
       <div id="v44ActionModalRoot" className="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3"></div>
+      <div id="v49JewelConfirmModal" className="hidden fixed inset-0 z-[96] bg-black/82 backdrop-blur-[2px] flex items-center justify-center p-3"></div>
       <MobileTacticalDock snapshot={snapshot} />
     </Fragment>
   );
