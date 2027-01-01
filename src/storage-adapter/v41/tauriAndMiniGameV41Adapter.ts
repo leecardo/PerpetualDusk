@@ -32,6 +32,33 @@ import {
   type V41SlotCoordinate,
 } from './typesV41.js';
 
+// Drivers without delete support need to distinguish rolled-back pages from corrupt data.
+const absentPage = 'PD_V41_ROLLED_BACK_PAGE';
+function readPage(raw: string | null) { return raw === absentPage ? null : raw; }
+
+type RecordChange = [string, DualBankSlotRecordV41, DualBankSlotRecordV41 | null];
+type PageKey = 'bankA' | 'bankB' | 'activeBank';
+async function persistPair(slot: RecordChange, vault: RecordChange,
+  write: (path: string, key: PageKey, value: string | null) => Promise<void>) {
+  const undo: Array<() => Promise<void>> = [];
+  async function update([path, prev, next]: RecordChange, key: PageKey) {
+    if (!next || next[key] === null || next[key] === prev[key]) return;
+    await write(path, key, next[key]);
+    undo.push(() => write(path, key, prev[key]));
+  }
+  try {
+    for (const change of [slot, vault]) {
+      await update(change, 'bankA');
+      await update(change, 'bankB');
+    }
+    const slotFirst = vault[1].activeBank === null && slot[1].activeBank !== null;
+    await update(slotFirst ? slot : vault, 'activeBank');
+    await update(slotFirst ? vault : slot, 'activeBank');
+  } catch (error) {
+    for (const rollback of undo.reverse()) await rollback();
+    throw error;
+  }
+}
 export interface DesktopFsDriverV41 {
   readText(relPath: string): Promise<string | null>;
   writeTempAndAtomicRename(tmpPath: string, targetPath: string, content: string): Promise<void>;
@@ -95,21 +122,37 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
         const p = JSON.parse(ptrRaw) as { activeBank?: string };
         if (p.activeBank === 'A' || p.activeBank === 'B') activeBank = p.activeBank;
       } catch {
-        activeBank = 'A';
+        activeBank = null;
       }
     }
-    return { activeBank, bankA, bankB };
+    return { activeBank, bankA: readPage(bankA), bankB: readPage(bankB) };
   }
 
-  private async persistDirRecord(dir: string, prev: DualBankSlotRecordV41, next: DualBankSlotRecordV41): Promise<void> {
-    if (next.bankA !== null && next.bankA !== prev.bankA) {
-      await this.fsDriver.writeTempAndAtomicRename(`${dir}/bank_A.tmp`, `${dir}/bank_A.json`, next.bankA);
-    }
-    if (next.bankB !== null && next.bankB !== prev.bankB) {
-      await this.fsDriver.writeTempAndAtomicRename(`${dir}/bank_B.tmp`, `${dir}/bank_B.json`, next.bankB);
-    }
-    if (next.activeBank !== null && next.activeBank !== prev.activeBank) {
-      await this.fsDriver.writeTempAndAtomicRename(`${dir}/pointer.tmp`, `${dir}/pointer.json`, JSON.stringify({ activeBank: next.activeBank }));
+  private async persistTwoPhaseDir(vDir: string, prevVault: DualBankSlotRecordV41, nextVault: DualBankSlotRecordV41 | null, sDir: string, prevSlot: DualBankSlotRecordV41, nextSlot: DualBankSlotRecordV41 | null): Promise<void> {
+    await persistPair([sDir, prevSlot, nextSlot], [vDir, prevVault, nextVault], (dir, key, value) => {
+      const name = key === 'activeBank' ? 'pointer' : key === 'bankA' ? 'bank_A' : 'bank_B';
+      const data = key === 'activeBank' ? JSON.stringify({ activeBank: value }) : value ?? absentPage;
+      return this.fsDriver.writeTempAndAtomicRename(`${dir}/${name}.tmp`, `${dir}/${name}.json`, data);
+    });
+  }
+
+  private async withVaultAndSlotLease<T>(coord: V41SlotCoordinate, onBusy: () => T, fn: (sDir: string, vDir: string) => Promise<T>): Promise<T> {
+    const sDir = this.slotDir(coord);
+    const vDir = this.vaultDir(coord);
+    const vLock = `${vDir}/.lease.lock`;
+    const sLock = `${sDir}/.lease.lock`;
+    if (!(await this.fsDriver.tryAcquireLease(vLock))) return onBusy();
+    let sAcquired = false;
+    try {
+      sAcquired = await this.fsDriver.tryAcquireLease(sLock);
+      if (!sAcquired) return onBusy();
+      return await fn(sDir, vDir);
+    } finally {
+      try {
+        if (sAcquired) await this.fsDriver.releaseLease(sLock);
+      } finally {
+        await this.fsDriver.releaseLease(vLock);
+      }
     }
   }
 
@@ -124,43 +167,27 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
     nextDraft: ChronicleEnvelopeDraftV41,
     options: V41CasCommitOptions,
   ): Promise<V41CasCommitResult> {
-    const sDir = this.slotDir(coord);
-    const vDir = this.vaultDir(coord);
-    const lockPath = `${sDir}/.lease.lock`;
-    if (!(await this.fsDriver.tryAcquireLease(lockPath))) {
-      return { status: 'LEASE_CONTENTION', errorCode: 'SINGLE_WRITER_LEASE_BUSY' };
-    }
-    try {
+    return this.withVaultAndSlotLease<V41CasCommitResult>(coord, () => ({ status: 'LEASE_CONTENTION', errorCode: 'SINGLE_WRITER_LEASE_BUSY' }), async (sDir, vDir) => {
       const prevSlot = await this.readDirRecord(sDir);
       const prevVault = await this.readDirRecord(vDir);
-      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(
-        prevSlot,
-        prevVault,
-        coord,
-        nextDraft,
-        options,
-      );
-      if (vaultChanged && nextVaultRecord) await this.persistDirRecord(vDir, prevVault, nextVaultRecord);
-      if (nextSlotRecord) await this.persistDirRecord(sDir, prevSlot, nextSlotRecord);
+      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(prevSlot, prevVault, coord, nextDraft, options);
+      await this.persistTwoPhaseDir(vDir, prevVault, vaultChanged ? nextVaultRecord : null, sDir, prevSlot, nextSlotRecord);
       return result;
-    } finally {
-      await this.fsDriver.releaseLease(lockPath);
-    }
+    });
   }
 
   public async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
-    const sDir = this.slotDir(coord);
-    const vDir = this.vaultDir(coord);
-    const prevSlot = await this.readDirRecord(sDir);
-    const prevVault = await this.readDirRecord(vDir);
-    const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(
-      prevSlot,
-      prevVault,
+    return this.withVaultAndSlotLease<V41LoadSlotResult>(
       coord,
+      () => ({ status: 'READONLY_RECOVERY', mode: 'readonly_recovery', envelope: null, recoverableBackupRev: null, errorCode: 'SINGLE_WRITER_LEASE_BUSY' }),
+      async (sDir, vDir) => {
+        const prevSlot = await this.readDirRecord(sDir);
+        const prevVault = await this.readDirRecord(vDir);
+        const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(prevSlot, prevVault, coord);
+        await this.persistTwoPhaseDir(vDir, prevVault, repairedVaultRecord, sDir, prevSlot, repairedSlotRecord);
+        return loadResult;
+      },
     );
-    if (repairedVaultRecord) await this.persistDirRecord(vDir, prevVault, repairedVaultRecord);
-    if (repairedSlotRecord) await this.persistDirRecord(sDir, prevSlot, repairedSlotRecord);
-    return loadResult;
   }
 
   public async freezeExpertPermadeath(coord: V41SlotCoordinate, expectedRev: number): Promise<V41CasCommitResult> {
@@ -193,6 +220,7 @@ export class TauriFsV41StorageAdapter implements IV41StorageAdapter {
 export interface MiniGameKvDriverV41 {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
+  removeItem?(key: string): Promise<void>;
 }
 
 export function createInMemoryMiniGameKvDriverV41(): MiniGameKvDriverV41 & { readonly kv: Map<string, string> } {
@@ -201,22 +229,24 @@ export function createInMemoryMiniGameKvDriverV41(): MiniGameKvDriverV41 & { rea
     kv,
     async getItem(key: string): Promise<string | null> { return kv.get(key) ?? null; },
     async setItem(key: string, value: string): Promise<void> { kv.set(key, value); },
+    async removeItem(key: string): Promise<void> { kv.delete(key); },
   };
 }
 
 export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
   public readonly adapterKind = 'minigame_kv' as const;
   private readonly kvDriver: MiniGameKvDriverV41;
-  private mutex: Promise<void> = Promise.resolve();
+  private static readonly locks = new WeakMap<MiniGameKvDriverV41, Promise<void>>();
 
   public constructor(kvDriver?: MiniGameKvDriverV41) {
     this.kvDriver = kvDriver ?? createInMemoryMiniGameKvDriverV41();
   }
 
   private async withMutex<T>(fn: () => Promise<T>): Promise<T> {
-    const prev = this.mutex;
+    const locks = MiniGameV41StorageAdapter.locks;
+    const prev = locks.get(this.kvDriver);
     let release!: () => void;
-    this.mutex = new Promise((r) => { release = r; });
+    locks.set(this.kvDriver, new Promise<void>(r => { release = r; }));
     await prev;
     try { return await fn(); } finally { release(); }
   }
@@ -225,13 +255,15 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
     const ptr = await this.kvDriver.getItem(`${prefix}:ptr`);
     const bankA = await this.kvDriver.getItem(`${prefix}:bankA`);
     const bankB = await this.kvDriver.getItem(`${prefix}:bankB`);
-    return { activeBank: ptr === 'A' || ptr === 'B' ? ptr : null, bankA, bankB };
+    return { activeBank: ptr === 'A' || ptr === 'B' ? ptr : null, bankA: readPage(bankA), bankB: readPage(bankB) };
   }
 
-  private async writePrefixRecord(prefix: string, prev: DualBankSlotRecordV41, next: DualBankSlotRecordV41): Promise<void> {
-    if (next.bankA !== null && next.bankA !== prev.bankA) await this.kvDriver.setItem(`${prefix}:bankA`, next.bankA);
-    if (next.bankB !== null && next.bankB !== prev.bankB) await this.kvDriver.setItem(`${prefix}:bankB`, next.bankB);
-    if (next.activeBank !== null && next.activeBank !== prev.activeBank) await this.kvDriver.setItem(`${prefix}:ptr`, next.activeBank);
+  private async persistTwoPhasePrefix(vPrefix: string, prevVault: DualBankSlotRecordV41, nextVault: DualBankSlotRecordV41 | null, sPrefix: string, prevSlot: DualBankSlotRecordV41, nextSlot: DualBankSlotRecordV41 | null): Promise<void> {
+    await persistPair([sPrefix, prevSlot, nextSlot], [vPrefix, prevVault, nextVault], (prefix, key, value) => {
+      const path = `${prefix}:${key === 'activeBank' ? 'ptr' : key}`;
+      if (value === null && this.kvDriver.removeItem) return this.kvDriver.removeItem(path);
+      return this.kvDriver.setItem(path, value ?? absentPage);
+    });
   }
 
   public async loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
@@ -252,15 +284,8 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
       const vPrefix = formatDomainVaultKeyV43(coord);
       const prevSlot = await this.readPrefixRecord(sPrefix);
       const prevVault = await this.readPrefixRecord(vPrefix);
-      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(
-        prevSlot,
-        prevVault,
-        coord,
-        nextDraft,
-        options,
-      );
-      if (vaultChanged && nextVaultRecord) await this.writePrefixRecord(vPrefix, prevVault, nextVaultRecord);
-      if (nextSlotRecord) await this.writePrefixRecord(sPrefix, prevSlot, nextSlotRecord);
+      const { result, nextSlotRecord, nextVaultRecord, vaultChanged } = evaluateVaultAwareCasCommitOnRecordsV43(prevSlot, prevVault, coord, nextDraft, options);
+      await this.persistTwoPhasePrefix(vPrefix, prevVault, vaultChanged ? nextVaultRecord : null, sPrefix, prevSlot, nextSlotRecord);
       return result;
     });
   }
@@ -271,13 +296,8 @@ export class MiniGameV41StorageAdapter implements IV41StorageAdapter {
       const vPrefix = formatDomainVaultKeyV43(coord);
       const prevSlot = await this.readPrefixRecord(sPrefix);
       const prevVault = await this.readPrefixRecord(vPrefix);
-      const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(
-        prevSlot,
-        prevVault,
-        coord,
-      );
-      if (repairedVaultRecord) await this.writePrefixRecord(vPrefix, prevVault, repairedVaultRecord);
-      if (repairedSlotRecord) await this.writePrefixRecord(sPrefix, prevSlot, repairedSlotRecord);
+      const { loadResult, repairedSlotRecord, repairedVaultRecord } = evaluateVaultAwareBackupRestoreV43(prevSlot, prevVault, coord);
+      await this.persistTwoPhasePrefix(vPrefix, prevVault, repairedVaultRecord, sPrefix, prevSlot, repairedSlotRecord);
       return loadResult;
     });
   }

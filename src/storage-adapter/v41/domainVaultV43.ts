@@ -369,11 +369,36 @@ export function evaluateVaultAwareCasCommitOnRecordsV43(
       ? { ...nextDraft, stash: existingForFresh.vault.stash }
       : nextDraft;
   let preSlimStashOverride: readonly EquipmentInstanceV41[] | undefined;
-  if (isPreSlimmedVaultPointerDraftV43(effectiveDraft)) {
-    const curV = evaluateDomainVaultLoadV43(vaultRecord, coord);
-    if (curV.status === 'OK' && curV.vault && curV.vault.itemsSha256 === effectiveDraft.vaultSha256) {
-      preSlimStashOverride = curV.vault.stash;
+  const hasVaultPointerWithoutStash = !hasNonEnumerableStashHintV43(effectiveDraft)
+    && effectiveDraft.stash === undefined
+    && effectiveDraft.vaultSha256 !== undefined;
+  if (isPreSlimmedVaultPointerDraftV43(effectiveDraft) || hasVaultPointerWithoutStash) {
+    if (!isPreSlimmedVaultPointerDraftV43(effectiveDraft)) {
+      return {
+        result: { status: 'INVALID_ENVELOPE', errorCode: 'VAULT_POINTER_MISMATCH' },
+        nextSlotRecord: null,
+        nextVaultRecord: null,
+        vaultChanged: false,
+      };
     }
+    const curV = evaluateDomainVaultLoadV43(vaultRecord, coord);
+    if (curV.status === 'READONLY_RECOVERY' && !options.forceRepairCorruptedVaultOnImport) {
+      return {
+        result: makeVaultRecoveryBlockedCommitResultV43(curV.errorCode),
+        nextSlotRecord: null,
+        nextVaultRecord: null,
+        vaultChanged: false,
+      };
+    }
+    if (curV.status !== 'OK' || !curV.vault || curV.vault.itemsSha256 !== effectiveDraft.vaultSha256) {
+      return {
+        result: { status: 'INVALID_ENVELOPE', errorCode: 'VAULT_POINTER_MISMATCH' },
+        nextSlotRecord: null,
+        nextVaultRecord: null,
+        vaultChanged: false,
+      };
+    }
+    preSlimStashOverride = curV.vault.stash;
   }
   const { slimDraft, targetStash, itemsSha256 } = stripInlineStashToSlimDraftV43(effectiveDraft, preSlimStashOverride);
   const vaultPlan = planDomainVaultDualBankUpdateV43(

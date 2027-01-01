@@ -9,6 +9,7 @@ import type { DifficultyTierV4, RngFourStreamsStateV4, Vec6 } from '../contracts
 import { rollChanceV4 } from '../foundation/rng.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { consumeHeroTimedShieldTrackersV48 } from '../runtime/frameAilmentAndDefenseV43.js';
 import { cleanseUniversalMostDangerousDotsV46, projectSummaryDotsFromStacksV46 } from './enemyStackedDotsAndAffixesV46.js';
 import {
   clearStatusStateOnWaveChangeV42,
@@ -173,12 +174,12 @@ export function buildHeroDefenseInputV46(st: any, branchDr = 0, w?: SimBattleWor
     genericDr: branchDr / 100,
     basePhysVuln: st?.v41PhysVuln ?? 0,
     dotMitigationPct: Number(st?.v46_dot_mitigation ?? hAny.dotMitigationPct ?? 0),
-    gearDotMitigationPct: Number(st?.v46_gear_dot_mitigation ?? 0),
-    masteryDotMitigationPct: Number(st?.v46_mastery_dot_mitigation ?? hAny.masteryDotMitigationPct ?? 0),
+    gearDotMitigationPct: Number(st?.v46_gear_dot_mitigation ?? w?.hero?.v46Stats?.gearDotMitigationRatio ?? 0),
+    masteryDotMitigationPct: Number(st?.v46_mastery_dot_mitigation ?? 0) + Number(hAny.masteryDotMitigationPct ?? 0) / 100,
     buffDotMitigationPct: Number(st?.v46_buff_dot_mitigation ?? hAny.buffDotMitigationPct ?? 0) + weakenExtraRed,
     dotDurationRedPct: Number(st?.v46_dot_duration_red ?? hAny.dotDurationRedPct ?? 0),
     dotDurationRedByKind: st?.v46_dot_duration_red_by_kind,
-    curseResistPct: Number(st?.v46_curse_resist ?? hAny.curseResistPct ?? 0),
+    curseResistPct: Number(st?.v46_curse_resist ?? w?.hero?.v46Stats?.curseResistRatio ?? 0) + Number(hAny.curseResistPct ?? 0) / 100,
     chillImmune: Boolean(st?.v46_chill_immune || hAny.chillImmune || tempChillImmune),
     frostbiteSlowRedPct: Number(st?.v46_frostbite_slow_red ?? hAny.frostbiteSlowRedPct ?? 0),
     frostbiteManaRedPct: Number(st?.v46_frostbite_mana_red ?? hAny.frostbiteManaRedPct ?? 0),
@@ -395,9 +396,11 @@ export function applyHeroHitLightningEnchantedBoltsV46(params: {
       else c.rng = res.streams;
     }
     if (res.triggered) {
+      const shieldBeforeLe = c.hero.absorbShield ?? 0;
       c.hero.hp = res.nextHeroHp;
       c.hero.absorbShield = res.nextHeroShield;
       c.hero.mana = c.hero.mp = res.nextHeroMana;
+      consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeLe - (c.hero.absorbShield ?? 0)));
       if (w) {
         w.hero.life = c.hero.hp;
         w.hero.shield = c.hero.absorbShield;
@@ -458,9 +461,11 @@ export function stepFramePendingDeathBurstsLiveV46(
     );
     runningHp = nextHp;
   }
+  const shieldBeforeBurst = c.hero.absorbShield ?? 0;
   c.hero.hp = stepped.heroHp;
   c.hero.absorbShield = stepped.heroShield;
   c.hero.mana = c.hero.mp = stepped.heroMana;
+  consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeBurst - (c.hero.absorbShield ?? 0)));
   if (w) {
     w.hero.life = c.hero.hp;
     w.hero.shield = c.hero.absorbShield;

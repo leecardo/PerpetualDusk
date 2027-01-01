@@ -258,6 +258,7 @@ export class V41LiveSession {
         maxLife: this.world.hero.maxLife,
         mana: this.world.hero.mana,
         maxMana: this.world.hero.maxMana,
+        reservedMana: this.world.hero.reservedMana,
       },
       equipmentCooldownEndFrames: mergedIcds,
     };

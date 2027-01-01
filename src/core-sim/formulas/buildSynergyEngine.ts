@@ -13,7 +13,7 @@ import { Game } from '../state';
 import { SoundFx, StageBridge, showToast, pushLog, renderAll, renderInventoryView, getUiHooks } from '../ports';
 import { ChronicleRuntime, Stage7Runtime } from '../v4/hostSession/shellRuntimeFacadeV4';
 import { SHIELD_BASE_BLOCK_MAP, calcRequiredDexForTargetBlock } from './animBreakpoints';
-import { getHeroAggregatedStats, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, isRealBlockShieldEquipped } from './statsAndPierce';
+import { getHeroAggregatedStats, invalidateAggregatedStatsCacheV48, getEquippedConversionElem, syncLiveVitalsToAggregatedCaps, getActiveMasteryKit, buildDefaultGambitsForMastery, calcHeroLevelDamageScale, calcMasteryActionFrames, isRealBlockShieldEquipped } from './statsAndPierce';
 import {
   activeOskillEffectsV2,
   createCombatStateV2,
@@ -1194,6 +1194,7 @@ export const BuildSynergyCore = {
       return;
     }
     b[attrKey] = (b[attrKey] || 0) + add;
+    invalidateAggregatedStatsCacheV48();
     const st = getHeroAggregatedStats();
     Game.combat.hero.maxHp = st.maxHp;
     Game.combat.hero.maxMana = st.maxMana;
@@ -1244,6 +1245,7 @@ export const BuildSynergyCore = {
       b.vit += rem;
       label = '力量';
     }
+    invalidateAggregatedStatsCacheV48();
     const stAfter = getHeroAggregatedStats();
     Game.combat.hero.maxHp = stAfter.maxHp;
     Game.combat.hero.hp = stAfter.maxHp;
@@ -1384,6 +1386,7 @@ export const BuildSynergyCore = {
     }
 
     const secSumAfter = (b.secSkills || []).reduce((s: number, v: number) => s + (v || 0), 0);
+    invalidateAggregatedStatsCacheV48();
     const stAfter = getHeroAggregatedStats();
     if (Game.combat && Game.combat.hero) {
       Game.combat.hero.maxHp = stAfter.maxHp;
@@ -1452,6 +1455,7 @@ export const BuildSynergyCore = {
       pushLog(`★ 主专精满 10 点！流派分支进阶已解锁：可在【${br.L.icon}${br.L.titleZh}】与【${br.R.icon}${br.R.titleZh}】之间择一定制形态！`, 'text-amber-300 font-bold');
       showToast(`已解锁流派分支进阶：【${br.L.titleZh} / ${br.R.titleZh}】可自由选择！`, 'gold');
     }
+    invalidateAggregatedStatsCacheV48();
     const stAfter = getHeroAggregatedStats();
     if (Game.combat && Game.combat.hero) {
       Game.combat.hero.maxHp = stAfter.maxHp;
@@ -1506,6 +1510,7 @@ export const BuildSynergyCore = {
       Game.combat.feralRageTicks = 0;
       Game.combat.arrowRainTicks = 0;
     }
+    invalidateAggregatedStatsCacheV48();
     const st = getHeroAggregatedStats();
     Game.combat.hero.maxHp = st.maxHp;
     Game.combat.hero.maxMana = st.maxMana;
@@ -1539,6 +1544,7 @@ export const BuildSynergyCore = {
     const {errors} = inspectHostAllocationV4({...sl,charBuildV2:{...sl.charBuildV2,priRanks:next}});
     if (sl.allocationReview || amount <= 0 || errors.length) return showToast(errors.join('；') || '请先确认历史分配差异','warn');
     sl.charBuildV2.priRanks = next;
+    invalidateAggregatedStatsCacheV48();
     const priSumAfter = computeHostSlotPrimaryHardSumV4(sl);
     if (priSumBefore < 10 && priSumAfter >= 10) {
       const br = getMasteryDualBranchSpecsV4(resolveMasteryCodeForHostSlotV4(sl));
@@ -1560,6 +1566,7 @@ export const BuildSynergyCore = {
     syncSlotCharBuildV2(sl);
     sl.charBuild.mountedOskillId = oskillId || null;
     sl.charBuildV2.mountedOskillId = oskillId || null;
+    invalidateAggregatedStatsCacheV48();
     const stAfter = getHeroAggregatedStats();
     const mounted = stAfter.mounted_oskill_v2;
     if (ChronicleRuntime.initialized) ChronicleRuntime.syncLedgerScopesAndSave();

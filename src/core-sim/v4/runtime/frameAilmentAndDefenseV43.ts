@@ -304,8 +304,8 @@ export function resolveDefenseReactionV4(
       Math.round((24 + secP.transmutedThornsBaseFlat + shieldPhys * 0.45 + resolveEffectiveHeroLiveArmorV44(w) * 0.06) * physInc * secP.resonanceThornsMult),
       'phys',
     );
-    const heal = Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1));
-    w.hero.life += heal;
+    const heal = w.hero.life > 0 ? Math.min(w.hero.maxLife - w.hero.life, Math.round(counter * 0.1)) : 0;
+    if (w.hero.life > 0) w.hero.life += heal;
     events.push({
       frame: w.frame, eventSeq: w.nextEventSeq++, rootId, parentEventId: null, kind: 'hit_resolved',
       actorId: 'hero', targetId: enemy.id, baseKind: 'B', damageByElement: [counter, 0, 0, 0, 0, 0], detail: `shield_counter_heal:${heal}`,
@@ -333,6 +333,27 @@ function isEnemyDebuffedForEnfeebleV46(frame: number, e: SimEnemyEntityV4, hexCo
   if (e.ailments.some((a) => a.remainingFrames > 0)) return true;
   if ((e.shockStacks ?? 0) > 0 || (e.chilledUntil ?? 0) > frame || (e.roarAttackDebuffEndFrame ?? 0) > frame) return true;
   return Boolean(e.sunderedArmor || (e.deathMarkEndFrame ?? 0) > frame || (e.mindVeilConfuseEndFrame ?? 0) > frame);
+}
+
+export function consumeHeroTimedShieldTrackersV48(w: SimBattleWorldV4 | undefined, absorbed: number): void {
+  if (!w || !(absorbed > 0)) return;
+  let rem = absorbed;
+  if (rem > 0 && (w.hero.tacticalShieldBonus ?? 0) > 0) {
+    const usedTac = Math.min(rem, w.hero.tacticalShieldBonus!);
+    w.hero.tacticalShieldBonus = Math.max(0, w.hero.tacticalShieldBonus! - usedTac);
+    rem -= usedTac;
+  }
+  if (rem > 0 && (w.hero.frostShieldAmountV48 ?? 0) > 0) {
+    const usedFrost = Math.min(rem, w.hero.frostShieldAmountV48!);
+    w.hero.frostShieldAmountV48 = Math.max(0, w.hero.frostShieldAmountV48! - usedFrost);
+    rem -= usedFrost;
+    if (usedFrost > 0 && w.hero.frostShieldSourceTriggerIdV48 && w.triggerContribWindowV48) {
+      recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, w.hero.frostShieldSourceTriggerIdV48, 'uniq_c1_shield_frost', { shieldAbsorbed: usedFrost });
+    }
+  }
+  if (rem > 0 && (w.hero.hymnHeroShieldBonusV46 ?? 0) > 0) {
+    w.hero.hymnHeroShieldBonusV46 = Math.max(0, w.hero.hymnHeroShieldBonusV46! - Math.min(rem, w.hero.hymnHeroShieldBonusV46!));
+  }
 }
 
 export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEventV4[]): void {
@@ -395,19 +416,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
       postResByElement: mit.postResByElement, totalMitigatedDamage: mit.totalMitigatedDamage,
       target: heroTarget,
     });
-    let remAbsorb = Math.max(0, prevShield - absorb.nextShield);
-    if (remAbsorb > 0 && (w.hero.tacticalShieldBonus ?? 0) > 0) {
-      const usedTac = Math.min(remAbsorb, w.hero.tacticalShieldBonus!);
-      w.hero.tacticalShieldBonus = Math.max(0, w.hero.tacticalShieldBonus! - usedTac);
-      remAbsorb -= usedTac;
-    }
-    if (remAbsorb > 0 && (w.hero.frostShieldAmountV48 ?? 0) > 0) {
-      const usedFrost = Math.min(remAbsorb, w.hero.frostShieldAmountV48!);
-      w.hero.frostShieldAmountV48 = Math.max(0, w.hero.frostShieldAmountV48! - usedFrost);
-      if (usedFrost > 0 && w.hero.frostShieldSourceTriggerIdV48) {
-        recordWindowTriggerCombatOutcomeV48(w.triggerContribWindowV48, w.frame, w.hero.frostShieldSourceTriggerIdV48, 'uniq_c1_shield_frost', { shieldAbsorbed: usedFrost });
-      }
-    }
+    consumeHeroTimedShieldTrackersV48(w, Math.max(0, prevShield - absorb.nextShield));
     w.hero.shield = absorb.nextShield;
     w.hero.mana = absorb.nextMana;
     if (absorb.manaShieldLedgerRecord) w.resourceLedger.push(absorb.manaShieldLedgerRecord);

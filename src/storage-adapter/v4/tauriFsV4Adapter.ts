@@ -86,7 +86,7 @@ export class TauriFsV4StorageAdapter implements IV4StorageAdapter {
         const p = JSON.parse(ptrRaw) as { activeBank?: string };
         if (p.activeBank === 'A' || p.activeBank === 'B') activeBank = p.activeBank;
       } catch {
-        activeBank = 'A';
+        activeBank = null;
       }
     }
     return { activeBank, bankA, bankB };
@@ -137,12 +137,27 @@ export class TauriFsV4StorageAdapter implements IV4StorageAdapter {
   }
 
   public async restoreVerifiedBackup(coord: V4SlotCoordinate): Promise<V4LoadSlotResult> {
-    const prev = await this.readRecord(coord);
-    const { loadResult, repairedRecord } = evaluateBackupRestoreV4(prev, coord);
-    if (repairedRecord) {
-      await this.persistRecord(coord, prev, repairedRecord);
+    const lockPath = `${this.slotDir(coord)}/.lease.lock`;
+    const acquired = await this.fsDriver.tryAcquireLease(lockPath);
+    if (!acquired) {
+      return {
+        status: 'READONLY_RECOVERY',
+        mode: 'readonly_recovery',
+        envelope: null,
+        recoverableBackupRev: null,
+        errorCode: 'SINGLE_WRITER_LEASE_BUSY',
+      };
     }
-    return loadResult;
+    try {
+      const prev = await this.readRecord(coord);
+      const { loadResult, repairedRecord } = evaluateBackupRestoreV4(prev, coord);
+      if (repairedRecord) {
+        await this.persistRecord(coord, prev, repairedRecord);
+      }
+      return loadResult;
+    } finally {
+      await this.fsDriver.releaseLease(lockPath);
+    }
   }
 
   public async freezeExpertPermadeath(coord: V4SlotCoordinate, expectedRev: number): Promise<V4CasCommitResult> {

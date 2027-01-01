@@ -202,15 +202,15 @@ for (const conflict of ['cancel', 'lease', 'confirm-host', 'confirm-v41', 'publi
   }
   if (conflict.startsWith('publish-')) {
     const apply = x.adapter.applyIntent.bind(x.adapter);
-    x.adapter.applyIntent = async (intent, publish, check) => {
-      if (publish && conflict === 'publish-v41') await x.adapter.commitSlotCas(envelopes[0], envelopes[0], { expectedRev: 0 });
+    x.adapter.applyIntent = async (intent, publish, check, ...rest) => {
+      if (publish && conflict === 'publish-v41') await x.adapter.commitSlotCas(envelopes[0], { ...envelopes[0], stash: sharedStashes[envelopes[0].domain] }, { expectedRev: 0 });
       if (publish && conflict === 'publish-lease') valid = false;
       if (publish && conflict === 'publish-abort') {
         const run = x.backend.runReadWrite;
         x.backend.runReadWrite = async (store, fn) => run(store, map => { const draft = new Map(map); fn(draft); throw Error('IDB abort'); });
-        try { return await apply(intent, publish, check); } finally { x.backend.runReadWrite = run; }
+        try { return await apply(intent, publish, check, ...rest); } finally { x.backend.runReadWrite = run; }
       }
-      return apply(intent, publish, check);
+      return apply(intent, publish, check, ...rest);
     };
   }
   await assert.rejects(x.run(code, () => valid, confirm));

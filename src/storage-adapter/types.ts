@@ -4,6 +4,8 @@
  * WeChat / Douyin Mini-Games (`wx.setStorage` / `tt.setStorage`), and Node.js headless memory.
  */
 
+import type { TabLeaseWriteContextV41 } from './v41/tabLeaseWriteGuardV41';
+
 export type StorageBackendKind = 'indexeddb' | 'tauri-fs-cloud' | 'minigame-kv' | 'memory';
 
 export interface RollingBufferBundle<TSlot = any> {
@@ -46,7 +48,8 @@ export interface IStorageAdapter {
   saveRollingBuffer(
     tag: 'A' | 'B',
     bundle: RollingBufferBundle,
-    partitions?: StoragePartitionMirror
+    partitions?: StoragePartitionMirror,
+    writeContext?: TabLeaseWriteContextV41,
   ): Promise<boolean>;
   wipeAll(): Promise<boolean>;
 }

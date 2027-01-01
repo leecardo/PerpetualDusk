@@ -53,6 +53,8 @@ export interface V4CasCommitResult {
   readonly errorCode?: string;
 }
 
+import type { TabLeaseWriteContextV41 } from '../v41/tabLeaseWriteGuardV41.js';
+
 export interface IV4StorageAdapter {
   readonly adapterKind: 'memory' | 'indexeddb' | 'tauri_fs' | 'minigame_kv';
   loadSlot(coord: V4SlotCoordinate): Promise<V4LoadSlotResult>;
@@ -66,7 +68,7 @@ export interface IV4StorageAdapter {
   exportWholeSaveJson(coord: V4SlotCoordinate): Promise<string | null>;
   importWholeSaveJson(coord: V4SlotCoordinate, rawJson: string): Promise<V4CasCommitResult>;
   readRollingBankV4?(accountId: string, tag: StorageBankIdV4): Promise<string | null>;
-  writeRollingBankV4?(accountId: string, tag: StorageBankIdV4, rawJson: string): Promise<boolean>;
+  writeRollingBankV4?(accountId: string, tag: StorageBankIdV4, rawJson: string, writeContext?: TabLeaseWriteContextV41): Promise<boolean>;
   wipeRollingBanksV4?(accountId: string): Promise<boolean>;
 }
 

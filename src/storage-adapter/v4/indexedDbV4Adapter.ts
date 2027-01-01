@@ -40,7 +40,8 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
 
   private openDb(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise((resolve, reject) => {
+    const p = new Promise<IDBDatabase>((resolve, reject) => {
+      let settled = false;
       const req = indexedDB.open(V4_IDB_DATABASE_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -48,16 +49,47 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
           db.createObjectStore(V4_IDB_STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (settled) { try { db.close(); } catch {} return; }
+        settled = true;
+        const clear = () => { if (this.dbPromise === p) this.dbPromise = null; };
+        db.onclose = clear;
+        db.onversionchange = () => { clear(); try { db.close(); } catch {} };
+        resolve(db);
+      };
+      req.onerror = () => {
+        if (settled) return;
+        settled = true;
+        if (this.dbPromise === p) this.dbPromise = null;
+        reject(req.error ?? new Error('IDB_OPEN_ERROR'));
+      };
+      req.onblocked = () => {
+        if (settled) return;
+        settled = true;
+        if (this.dbPromise === p) this.dbPromise = null;
+        reject(new Error('IDB_OPEN_BLOCKED'));
+      };
     });
-    return this.dbPromise;
+    this.dbPromise = p;
+    p.catch(() => { if (this.dbPromise === p) this.dbPromise = null; });
+    return p;
+  }
+
+  private beginTx(db: IDBDatabase, storeName: string, mode: IDBTransactionMode): IDBTransaction {
+    try {
+      return db.transaction(storeName, mode);
+    } catch (err) {
+      this.dbPromise = null;
+      throw err;
+    }
   }
 
   public async runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV4>) => T, onlyKey?: string): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readonly'); } catch (err) { reject(err); return; }
       const st = tx.objectStore(storeName);
       const map = new Map<string, DualBankSlotRecordV4>();
       const cursorReq = st.openCursor(onlyKey);
@@ -67,7 +99,7 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
           map.set(String(cur.key), cur.value as DualBankSlotRecordV4);
           if (onlyKey === undefined) return cur.continue();
         }
-        resolve(fn(map));
+        try { resolve(fn(map)); } catch (err) { reject(err); }
       };
       cursorReq.onerror = () => reject(cursorReq.error);
       tx.onerror = () => reject(tx.error ?? new Error('IDB_READ_TX_ERROR'));
@@ -78,7 +110,8 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
   public async runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV4>) => T, onlyKey?: string): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readwrite'); } catch (err) { reject(err); return; }
       const st = tx.objectStore(storeName);
       const map = new Map<string, DualBankSlotRecordV4>();
       const initialKeys = new Set<string>();
@@ -92,11 +125,16 @@ class BrowserNativeIdbBackendV4 implements MinimalIdbBackendV4 {
           map.set(k, cur.value as DualBankSlotRecordV4);
           if (onlyKey === undefined) return cur.continue();
         }
-        out = fn(map);
-        for (const oldKey of initialKeys) {
-          if (!map.has(oldKey)) st.delete(oldKey);
+        try {
+          out = fn(map);
+          for (const oldKey of initialKeys) {
+            if (!map.has(oldKey)) st.delete(oldKey);
+          }
+          for (const [k, v] of map.entries()) st.put(v, k);
+        } catch (err) {
+          try { tx.abort(); } catch {}
+          reject(err);
         }
-        for (const [k, v] of map.entries()) st.put(v, k);
       };
       cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB_RW_CURSOR_ERROR'));
       tx.oncomplete = () => resolve(out);

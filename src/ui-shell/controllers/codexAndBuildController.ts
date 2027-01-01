@@ -1,3 +1,4 @@
+import { isTabLeaseActiveForClocks } from './v41TabLeaseUiController';
 import { renderMobilityTimingsV48 } from './mobilityUiV48';
 import { renderCampfireStep1MasteriesSummaryHtmlV47 } from './v47AllPagesAndStageUi';
 import { syncLiveVitalsToAggregatedCaps } from '../../core-sim/formulas/statsAndPierce';
@@ -1468,13 +1469,33 @@ ${v3PriProf.twoLineStory[1]}`
       st4Card.firstElementChild!.textContent = `${nmVal.valid ? nmVal.normalizedName : '未命名'} · ${dualT}`;
     }
   },
+  stopCampfireLoop() {
+    if (this.campfireRaf) {
+      cancelAnimationFrame(this.campfireRaf);
+      this.campfireRaf = null;
+    }
+  },
   startCampfireLoop() {
+    (globalThis as any).__pdStopCampfireLoopV48 = () => this.stopCampfireLoop();
+    (globalThis as any).__pdResumeCampfireLoopV48 = () => {
+      const m = typeof document !== 'undefined' ? document.getElementById('campfireHallModal') : null;
+      if (m && !m.classList.contains('hidden') && !this.campfireRaf) this.startCampfireLoop();
+    };
     if (this.campfireRaf) cancelAnimationFrame(this.campfireRaf);
+    this.campfireRaf = null;
     let lastPaintMs = -Infinity;
     let lastStaticSig = '';
     const tickDraw = (nowMs = performance.now()) => {
+      const leasePhase = (globalThis as any).PerpetualDuskV41?.tabLeaseCoordinator?.getSnapshot?.()?.phase;
+      if ((typeof StageBridge !== 'undefined' && StageBridge.pausedByTabLease) || !isTabLeaseActiveForClocks() || leasePhase === 'STANDBY' || leasePhase === 'SUSPENDED' || leasePhase === 'SAVING' || leasePhase === 'WAITING' || leasePhase === 'ERROR') {
+        this.campfireRaf = null;
+        return;
+      }
       const modal = document.getElementById('campfireHallModal');
-      if (!modal || modal.classList.contains('hidden')) return;
+      if (!modal || modal.classList.contains('hidden')) {
+        this.campfireRaf = null;
+        return;
+      }
       this.campfireRaf = requestAnimationFrame(tickDraw);
       if (nowMs - lastPaintMs < 80) return;
       if ((typeof document !== 'undefined' && document.hidden) || offlineRuntimeBlockedV42() || hasPendingV41SettlementsV4()) return;
@@ -1494,11 +1515,20 @@ ${v3PriProf.twoLineStory[1]}`
       if (this.campfireReducedMotion) {
         const tierNow = typeof StageBridge !== 'undefined' ? StageBridge.tier : '';
         const powerSaveNow = typeof StageBridge !== 'undefined' ? Boolean(StageBridge.powerSaveMode) : false;
+        const isSpriteReady = (s: any): boolean => {
+          const im = s && typeof s === 'object' && 'img' in s ? s.img : s;
+          if (!im) return false;
+          if (typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) return im.width > 0;
+          if ('complete' in im && !im.complete) return false;
+          return ('naturalWidth' in im ? Number(im.naturalWidth || 0) : Number(im.width || 0)) > 0;
+        };
         const unitBank = typeof StageBridge !== 'undefined' ? (tierNow === 'fc_8bit' ? StageBridge.imgCache?.fc8_units : StageBridge.imgCache?.hd2d_units) : null;
+        const stageBank = typeof StageBridge !== 'undefined' ? (tierNow === 'fc_8bit' ? StageBridge.imgCache?.fc8_stages : StageBridge.imgCache?.hd2d_stages) : null;
         const readyUnits = unitBank
-          ? Object.values(unitBank).reduce((n: number, s: any) => n + (s?.img?.complete && s.img.naturalWidth > 0 ? 1 : 0), 0)
+          ? Object.values(unitBank).reduce((n: number, s: any) => n + (isSpriteReady(s) ? 1 : 0), 0)
           : 0;
-        const staticSig = `${this.campfirePri}|${this.campfireHoveredPri || ''}|${targetW}x${targetH}|${tierNow}|${powerSaveNow ? 1 : 0}|${readyUnits}`;
+        const stage1Ready = isSpriteReady(stageBank?.['1']) ? 1 : 0;
+        const staticSig = `${this.campfirePri}|${this.campfireHoveredPri || ''}|${targetW}x${targetH}|${tierNow}|${powerSaveNow ? 1 : 0}|${readyUnits}|${stage1Ready}`;
         if (!resized && staticSig === lastStaticSig) {
           lastPaintMs = nowMs;
           return;

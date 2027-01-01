@@ -17,7 +17,8 @@ try {
   await tab.sendCdp('Performance.enable', { timeDomain: 'threadTicks' });
   async function sampleStage(label, ms = 1500) {
     const cpu = async () => (await tab.sendCdp('Performance.getMetrics')).metrics.find(m => m.name === 'ThreadTime').value;
-    const state = () => tab.evalJs('({ now: performance.now(), tick: Game.combat?.tick ?? 0, frames: StageBridge.frameSeq })');
+    const frames = label === 'campfire' ? 'window.__campfirePaints' : 'StageBridge.frameSeq';
+    const state = () => tab.evalJs(`({ now: performance.now(), tick: Game.combat?.tick ?? 0, frames: ${frames} })`);
     const before = await state(), startCpu = await cpu();
     await sleep(ms);
     const after = await state(), elapsed = (after.now - before.now) / 1000;
@@ -26,7 +27,17 @@ try {
     console.log(sample);
     return sample;
   }
-  await tab.waitFor('StageBridge.frameSeq > 2');
+  // The lobby owns a separate canvas; the hidden battle stage must stay idle.
+  await tab.evalJs(`(() => {
+    window.__campfirePaints = 0;
+    const draw = SanctuaryBuildAndCodex.drawCampfireScene;
+    SanctuaryBuildAndCodex.drawCampfireScene = function (...args) {
+      const result = draw.apply(this, args);
+      window.__campfirePaints++;
+      return result;
+    };
+  })()`);
+  await tab.waitFor('window.__campfirePaints > 2');
   const lobby = await sampleStage('campfire');
   await tab.evalJs(`inpV41HeroName.value = '挂机测试'; btnV41CreateFreshHero.click()`);
   await tab.waitFor(`ChronicleRuntime.hasActiveCharacter()`);

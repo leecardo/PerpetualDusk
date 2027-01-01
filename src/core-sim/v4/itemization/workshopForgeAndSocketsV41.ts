@@ -210,7 +210,7 @@ export function applyCraftW02RerollValuesV41(
   }
 
   const idx = item.affixes.findIndex((a) =>
-    targetAffixId ? a.affixId === targetAffixId : a.affixId !== item.naturalT0AffixId,
+    targetAffixId ? a.affixId === targetAffixId : (a.affixId !== item.naturalT0AffixId && Boolean(getAffixFamilyByIdV41(a.affixId))),
   );
   if (idx < 0 || item.affixes[idx].affixId === item.naturalT0AffixId) return { errorCode: 'NO_REROLLABLE_VALUE' };
   const targetAff = item.affixes[idx];

@@ -18,6 +18,7 @@ import { projectRealmStateToStage7V42 } from './realmEncounterStageBridgeV42.js'
 import { Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
 import type { EndgameRealmKindV42 } from './waypointAndRealmCatalogV42.js';
+import { createEnemyStatusRuntimeStateV42 } from './enemyAffixAndCurseRuntimeV42.js';
 import { reaperMechanicsV42 } from './realmEncounterWavesV42.js';
 
 let cr: any;
@@ -25,6 +26,12 @@ let busy = false;
 const blockedScopes = new Set<string>();
 let restoredScope = '';
 export function bindRealmLiveRuntimeV42(chronicle: any): void { cr = chronicle; }
+export function clearRealmLiveCacheForDeletedSlotV48(hostSlotId?: string, v41SlotId?: string): void {
+  for (const sc of [...blockedScopes]) {
+    if ((hostSlotId && sc.includes(`:${hostSlotId}:`)) || (v41SlotId && sc.includes(`:${v41SlotId}:`))) blockedScopes.delete(sc);
+  }
+  if ((hostSlotId && restoredScope.includes(`:${hostSlotId}:`)) || (v41SlotId && restoredScope.includes(`:${v41SlotId}:`))) restoredScope = '';
+}
 export function realmRuntimeBusyV42(): boolean { return busy || blockedScopes.has(realmScopeV42()); }
 function rewardSpaceWarning(reward: FrozenRealmRewardV42): string {
   const s = getRegisteredV41SessionForHostV4()!.getSession();
@@ -83,7 +90,7 @@ export function liveRealmQuoteV42(realmKind: EndgameRealmKindV42, requestedPayme
     ledger: normalizePandemoniumLedgerV42(cr?.getActiveRealmObj?.()?.pandemonium),
     hasActiveLease: Boolean(realmScopeV42()) && (!getShellLeaseHooksV4() || Boolean(getShellLeaseHooksV4()?.isActiveForNewWork?.())),
     isHeroDead: Boolean(slot?.isFallenHardcore || Game.combat?.hero?.hp <= 0),
-    hasActiveSpecialEncounter: hasLiveRealmV42(), hasPendingSettlement: realmRuntimeBusyV42() || Boolean(pending) || hasPendingOnlineWaveSettlementsV42(),
+    hasActiveSpecialEncounter: hasLiveRealmV42() || Boolean(cr?.getActiveRealmObj?.()?.activeEncounterTxV42), hasPendingSettlement: realmRuntimeBusyV42() || Boolean(pending) || hasPendingOnlineWaveSettlementsV42(),
     atSafeWaveBoundary: (slot?.battleTrackMode !== 'waypoint' && cr?.getCurrentDagNode?.()?.depth === 0) ||
       Boolean(Game.combat?.enemies?.length && Game.combat.enemies.every((e: any) => e.hp <= 0)) });
 }
@@ -107,7 +114,27 @@ export function restoreLiveRealmV42(): boolean {
   restoredScope = `${realmScopeV42()}:${state.encounter.runId}`;
   return true;
 }
-async function publishRealmV42(state: RealmCharacterStateV42, valid: () => boolean): Promise<void> {
+function clearResidualRealmCombatStateV48(sl: any): void {
+  if (!Game.combat) return;
+  Object.assign(Game.combat, {
+    enemies: [], activeWaveV42: null, activeDisplayV42: null, activeSpawnedWaveV42: null,
+    realmElapsedFramesV42: 0,
+    enemyStatusV42: createEnemyStatusRuntimeStateV42(Game.combat.tick ?? 0),
+    heroStatusModifiersV42: null, _v46StatusSourceKey: null, _v46LastHalvedWaveId: null,
+  });
+  if (sl && !sl.isFallenHardcore && sl.currentNodeId === 'd0_camp' && sl.battleTrackMode !== 'waypoint') {
+    if (Game.combat.hero) {
+      if (Game.combat.hero.maxHp > 0) Game.combat.hero.hp = Game.combat.hero.maxHp;
+      if (Game.combat.hero.maxMana > 0) Game.combat.hero.mp = Game.combat.hero.mana = Game.combat.hero.maxMana;
+    }
+    const lw = cr?.v4Session?.getLiveWorld?.();
+    if (lw?.hero) {
+      if (lw.hero.maxLife > 0) lw.hero.life = lw.hero.maxLife;
+      if (lw.hero.maxMana > 0) lw.hero.mana = Math.max(0, lw.hero.maxMana - (lw.hero.reservedMana ?? 0));
+    }
+  }
+}
+async function publishRealmV42(state: RealmCharacterStateV42, valid: () => boolean, hadEncounterBefore = false): Promise<void> {
   const v41 = getRegisteredV41SessionForHostV4()!;
   const loaded = await v41.reloadFromGateway();
   if (!loaded.ok || !valid()) throw new Error(loaded.errorCode ?? 'LEASE_REVOKED_BEFORE_PUBLISH');
@@ -117,21 +144,30 @@ async function publishRealmV42(state: RealmCharacterStateV42, valid: () => boole
   projectV41LoadoutToHostGameV4(v41);
   projectRealmStateToStage7V42(Stage7Runtime, state);
   if (state.encounter) restoreLiveRealmV42();
-  else if (state.lastTerminal && restoredScope.endsWith(`:${state.lastTerminal.runId}`)) {
-    const sl = cr.getActiveSlot();
-    Object.assign(sl, state.lastTerminal.returnLocation);
-    sl.waveTicks = 0;
-    if (state.lastTerminal.outcome === 'victory' || (state.lastTerminal.outcome === 'defeat' && sl.realm !== 'hardcore')) {
-      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+  else {
+    const wasRestored = Boolean(state.lastTerminal && restoredScope.endsWith(`:${state.lastTerminal.runId}`));
+    const endedNow = Boolean(state.lastTerminal && (hadEncounterBefore || wasRestored));
+    const hasRealmWave = Game.combat?.activeWaveV42?.lootContextV42?.sourceKind === 'realm';
+    if (endedNow && state.lastTerminal) {
+      const sl = cr.getActiveSlot();
+      Object.assign(sl, state.lastTerminal.returnLocation, { waveTicks: 0, waveStatusV46: null, navEpochV48: Math.max(0, Math.floor(Number(sl?.navEpochV48 || 0))) + 1 });
+      if (Game.combat && (state.lastTerminal.outcome === 'victory' || (state.lastTerminal.outcome === 'defeat' && sl.realm !== 'hardcore') || sl.currentNodeId === 'd0_camp')) {
+        Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+      }
+      if (state.lastTerminal.outcome === 'defeat') {
+        sl.isFallenHardcore = sl.realm === 'hardcore';
+        if (sl.isFallenHardcore) { Game.paused = true; if (Game.combat?.hero) Game.combat.hero.hp = 0; }
+        else { sl.currentNodeId = 'd0_camp'; sl.battleTrackMode = 'expedition'; sl._manualCampHold = true; }
+      }
+      cr.syncDagToLegacyMapNodes();
+      clearResidualRealmCombatStateV48(sl);
+      restoredScope = '';
+    } else if (hasRealmWave || restoredScope) {
+      const sl = cr.getActiveSlot?.();
+      if (sl) sl.waveStatusV46 = null;
+      clearResidualRealmCombatStateV48(sl);
+      restoredScope = '';
     }
-    if (state.lastTerminal.outcome === 'defeat') {
-      sl.isFallenHardcore = sl.realm === 'hardcore';
-      if (sl.isFallenHardcore) { Game.paused = true; Game.combat.hero.hp = 0; }
-      else { sl.currentNodeId = 'd0_camp'; sl.battleTrackMode = 'expedition'; sl._manualCampHold = true; }
-    }
-    cr.syncDagToLegacyMapNodes();
-    Game.combat.enemies = [];
-    restoredScope = '';
   }
   renderAll();
 }
@@ -143,18 +179,19 @@ export async function runLiveRealmOperationV42(work: (ctx: EconomyTxBaseContextV
   busy = true;
   let success = false;
   try {
-    const completed = await enqueueTrackedSettlementV4('realm_live', async () => {
+    const completed = await enqueueTrackedSettlementV4('realm_live', async (writeContext) => {
+      const hadEncounter = Boolean(liveRealmStateV42().encounter);
       let result;
-      try { result = await work(ctx); }
+      try { result = await work({ ...ctx, writeContext }); }
       catch (error) {
         // Inventory can fill between the live preflight and the queued storage snapshot.
         if (!(error instanceof Error && error.message === 'STASH_CAPACITY_FULL') || !ctx.valid()) throw error;
-        await publishRealmV42(liveRealmStateV42(), ctx.valid);
+        await publishRealmV42(liveRealmStateV42(), ctx.valid, hadEncounter);
         showToast('装备空间不足，请清理后再试。已冻结的奖励不会丢失。', 'warn');
         return;
       }
       if (!ctx.valid()) throw new Error('LEASE_REVOKED_BEFORE_PUBLISH');
-      await publishRealmV42(result.state ?? liveRealmStateV42(), ctx.valid);
+      await publishRealmV42(result.state ?? liveRealmStateV42(), ctx.valid, hadEncounter);
       blockedScopes.delete(scope);
       success = true;
     });

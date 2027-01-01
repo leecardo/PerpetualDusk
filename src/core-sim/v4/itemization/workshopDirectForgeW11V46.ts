@@ -23,6 +23,7 @@ import { drawFloat01V4 } from '../foundation/rng.js';
 import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js';
 import { stripInlineStashToSlimDraftV43 } from '../../../storage-adapter/v41/domainVaultV43.js';
 import type { CrossIntentV42 } from '../../../storage-adapter/v41/crossStoreV42.js';
+import type { TabLeaseWriteContextV41 } from '../../../storage-adapter/v41/tabLeaseWriteGuardV41.js';
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
 import type { AffixFamilyDefinitionV41 } from './affixesLocalAndCoreV41.js';
 import { getAffixFamilyByIdV41 } from './affixesMasteryAndConvV41.js';
@@ -294,6 +295,7 @@ export interface CommitW11DirectForgeTxParamsV46 {
   readonly transactionId: string;
   readonly confirmDisableRisk?: boolean;
   readonly valid: () => boolean;
+  readonly writeContext?: TabLeaseWriteContextV41;
 }
 
 export interface CommitW11DirectForgeTxResultV46 {
@@ -316,6 +318,7 @@ async function applyPersistedW11CrossIntentV46(params: {
   readonly transactionId: string;
   readonly phaseTag: string;
   readonly valid: () => boolean;
+  readonly writeContext?: TabLeaseWriteContextV41;
 }): Promise<CommitW11DirectForgeTxResultV46> {
   const { v41, adapter, coord, curSess, slimNext, valid } = params;
   const baseReceipt: TransactionReceiptV42 = {
@@ -332,8 +335,8 @@ async function applyPersistedW11CrossIntentV46(params: {
     ...(params.stashChanged ? { vaultStash: params.targetStash } : {}),
   };
   try {
-    await adapter.applyIntent!(crossIntent, false, valid);
-    const committedReceipt = await adapter.applyIntent!(crossIntent, true, valid);
+    await adapter.applyIntent!(crossIntent, false, valid, params.writeContext);
+    const committedReceipt = await adapter.applyIntent!(crossIntent, true, valid, params.writeContext);
     await v41.reloadFromGateway();
     const reloaded = await adapter.loadSlot(coord);
     return { ok: true, idempotentReplay: false, receipt: committedReceipt, nextEnvelope: reloaded.envelope ?? slimNext };
@@ -386,7 +389,7 @@ export async function commitW11DirectForgeTxV46(
       v41, adapter, coord, curSess, expectedHash: loaded.envelope.payloadSha256,
       slimNext: sealEnvelopeV41(split.slimDraft), targetStash: split.targetStash,
       stashChanged: split.slimDraft.vaultSha256 !== loaded.envelope.vaultSha256,
-      transactionId: params.transactionId, phaseTag, valid,
+      transactionId: params.transactionId, phaseTag, valid, writeContext: params.writeContext,
     });
   }
 

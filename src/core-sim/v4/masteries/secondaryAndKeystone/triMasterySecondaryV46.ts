@@ -69,11 +69,14 @@ function addLightFlatVec6(vec: Vec6 | undefined, delta: number): Vec6 {
   return [base[0], base[1], base[2], Math.max(0, base[3] + delta), base[4], base[5]];
 }
 
-function applyIdempotent5CWrathInhFlatV46(w: SimBattleWorldV4, nextFlat: number): void {
+function applyIdempotent5CWrathInhFlatV46(w: SimBattleWorldV4, nextFlat: number, refreshGear = false): void {
   const h = w.hero;
-  const prev = APPLIED_WRATH_INH_FLAT_V46.get(h)?.lightFlat ?? 0;
+  const prev = refreshGear ? 0 : (APPLIED_WRATH_INH_FLAT_V46.get(h)?.lightFlat ?? 0);
   const diff = nextFlat - prev;
-  if (Math.abs(diff) <= 1e-6) return;
+  if (Math.abs(diff) <= 1e-6) {
+    if (refreshGear) APPLIED_WRATH_INH_FLAT_V46.set(h, { lightFlat: nextFlat });
+    return;
+  }
   h.spellAddedFlat = addLightFlatVec6(h.spellAddedFlat, diff);
   h.weaponMainLocalFlat = addLightFlatVec6(h.weaponMainLocalFlat, diff);
   if (h.weaponOffLocalFlat || h.dualWieldWeapons) h.weaponOffLocalFlat = addLightFlatVec6(h.weaponOffLocalFlat, diff);
@@ -89,9 +92,10 @@ function applyIdempotentPassiveInhDefensesV46(
   regenAdd: number,
   res4Add: number,
   dotMitPctAdd: number,
+  refreshGear = false,
 ): void {
   const h = w.hero;
-  const prev = APPLIED_PASSIVE_INH_DEF_V46.get(h) ?? { regenAdd: 0, res4Add: 0, dotMitPctAdd: 0 };
+  const prev = refreshGear ? { regenAdd: 0, res4Add: 0, dotMitPctAdd: 0 } : (APPLIED_PASSIVE_INH_DEF_V46.get(h) ?? { regenAdd: 0, res4Add: 0, dotMitPctAdd: 0 });
   h.lifeRegenPerSec = Math.max(0, h.lifeRegenPerSec - prev.regenAdd) + regenAdd;
   const dRes = res4Add - prev.res4Add;
   if (dRes !== 0) {
@@ -110,35 +114,44 @@ export function attachTriMasteryInheritanceOnInitV46(
   const inhId = pools.secondaryIdentityUnlocked ? (w.build.secondary.inheritanceChoiceId ?? '') : '';
   const tier = pools.inheritanceMilestoneTier;
   const effInhLv = pools.effectiveInheritanceLevel;
+  const syncShadowCloneMult = (active: boolean) => {
+    if (active) {
+      w.hero.shadowCloneSplashTakenMultV46 = Math.min(w.hero.shadowCloneSplashTakenMultV46 ?? 1.0, 0.85);
+    } else if (!w.hero.shadowClonesV46) {
+      w.hero.shadowCloneSplashTakenMultV46 = 1.0;
+    }
+  };
   if (!TRI_MASTERY_INHERITANCE_IDS_V46.has(inhId) || tier === 0 || effInhLv <= 0) {
-    applyIdempotent5CWrathInhFlatV46(w, 0);
-    applyIdempotentPassiveInhDefensesV46(w, 0, 0, 0);
+    applyIdempotent5CWrathInhFlatV46(w, 0, refreshGear);
+    applyIdempotentPassiveInhDefensesV46(w, 0, 0, 0, refreshGear);
+    syncShadowCloneMult(false);
     return false;
   }
 
   if (inhId === '5c_inh_wrath_aura') {
-    applyIdempotent5CWrathInhFlatV46(w, 8 + 1.8 * effInhLv);
-    applyIdempotentPassiveInhDefensesV46(w, 0, 0, 0);
+    applyIdempotent5CWrathInhFlatV46(w, 8 + 1.8 * effInhLv, refreshGear);
+    applyIdempotentPassiveInhDefensesV46(w, 0, 0, 0, refreshGear);
+    syncShadowCloneMult(false);
     recomputeHeroManaReservationV46(w, 0);
     return true;
   }
-  applyIdempotent5CWrathInhFlatV46(w, 0);
+  applyIdempotent5CWrathInhFlatV46(w, 0, refreshGear);
 
   if (inhId === '5c_inh_cleansing_aura') {
-    applyIdempotentPassiveInhDefensesV46(w, 8 + 1.4 * effInhLv, 0, 0);
+    applyIdempotentPassiveInhDefensesV46(w, 8 + 1.4 * effInhLv, 0, 0, refreshGear);
+    syncShadowCloneMult(false);
     return true;
   }
   if (inhId === '6c_inh_fade_ward') {
     const res4 = tier === 15 ? 20 : tier === 10 ? 14 : tier === 5 ? 10 : 6;
     const dotPct = tier === 15 ? 18 : tier === 10 ? 13 : tier === 5 ? 9 : 6;
-    applyIdempotentPassiveInhDefensesV46(w, 0, res4, dotPct);
+    applyIdempotentPassiveInhDefensesV46(w, 0, res4, dotPct, refreshGear);
+    syncShadowCloneMult(false);
     return true;
   }
-  applyIdempotentPassiveInhDefensesV46(w, 0, 0, 0);
+  applyIdempotentPassiveInhDefensesV46(w, 0, 0, 0, refreshGear);
 
-  if (inhId === '6c_inh_shadow_clone' && !refreshGear) {
-    w.hero.shadowCloneSplashTakenMultV46 = Math.min(w.hero.shadowCloneSplashTakenMultV46 ?? 1.0, 0.85);
-  }
+  syncShadowCloneMult(inhId === '6c_inh_shadow_clone');
   return true;
 }
 

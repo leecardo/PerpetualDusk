@@ -445,6 +445,9 @@ export class TabLeaseCoordinatorV41 {
       this.sendRejected(msg.requestId, msg.requesterId, owner.ownerId, pre.reason ?? 'BUSY', pre.message ?? '当前阶段不可移交');
       return;
     }
+    try {
+      this.hooks.onBeforeEnterSaving?.(owner);
+    } catch {}
     this.inFlightHandoffRequestId = msg.requestId;
     owner.setPhase('SAVING');
     this.phase = 'SAVING';
@@ -530,6 +533,7 @@ export class TabLeaseCoordinatorV41 {
     const owner = this.activeOwner;
     if (!owner || !owner.isValid()) return false;
     if (this.phase === 'ACTIVE') {
+      this.hooks.onBeforeEnterSaving?.(owner);
       owner.setPhase('SAVING');
       this.phase = 'SAVING';
       const outcome = await this.hooks.onBeginSafeHandoff(owner);

@@ -414,8 +414,8 @@ test('M03 level-up during buyback retains progression and one wave reward', asyn
   const { live, adapter } = await pairCombat(mod, tick.chronicle, source, async draft => { drafts.push(draft); await gate; });
   const published = [];
   const apply = adapter.applyIntent.bind(adapter);
-  adapter.applyIntent = async (intent, publish, valid) => {
-    const result = await apply(intent, publish, valid);
+  adapter.applyIntent = async (intent, publish, valid, ...rest) => {
+    const result = await apply(intent, publish, valid, ...rest);
     if (publish) published.push(intent.next.wallet.gold);
     return result;
   };

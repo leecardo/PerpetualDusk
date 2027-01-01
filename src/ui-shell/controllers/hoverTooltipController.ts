@@ -1042,7 +1042,14 @@ export const HoradricHoverTooltip = {
     }, { capture: true, passive: true });
 
     document.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Escape') this.closeTouchDetailModal();
+      if (e.key === 'Escape') {
+        const m = document.getElementById('mobileTouchTooltipModal');
+        if (m && !m.classList.contains('hidden')) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.closeTouchDetailModal();
+        }
+      }
       if (this._activeKey) this.hide();
     });
   },

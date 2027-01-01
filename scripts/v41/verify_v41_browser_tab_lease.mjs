@@ -317,12 +317,12 @@ async function testHardCrashRecovery(url) {
       const frozen = window.PerpetualDuskV41.session.getSession().offlinePlan;
       if (!frozen?.snapshotV42?.durationPending) throw new Error('FROZEN_SNAPSHOT_NOT_CREATED');
       const apply = ad.applyIntent.bind(ad);
-      ad.applyIntent = (intent, publish, valid) => {
+      ad.applyIntent = (intent, publish, valid, ...rest) => {
         if (String(intent.receipt?.phase ?? '').startsWith('offline_wave:') && intent.receipt?.sequence === 3 && publish) {
           window.__blocked = true;
           return new Promise(() => {});
         }
-        return apply(intent, publish, valid);
+        return apply(intent, publish, valid, ...rest);
       };
       void cr.accrueOfflineSecondsFromClockGap(depMs + seconds * 1000);
     })()`);

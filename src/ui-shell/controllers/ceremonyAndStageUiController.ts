@@ -1198,6 +1198,8 @@ export function attachStageAndChronicleUiExtensions(): void {
     }
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && wipeModalEl && !wipeModalEl.classList.contains('hidden')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         closeWipeFn();
       }
     });
@@ -2092,7 +2094,15 @@ export const Stage9Runtime: any = {
       }
 
       // 若二级功能模态框处于打开态，拦截后台战斗与切页热键防穿透误触
-      if (isOpenEl('clearStashConfirmModal') || isOpenEl('renameHeroModal') || isOpenEl('devInspectorModal') || isOpenEl('newSlotModal') || isOpenEl('archiveManagerModal') || isOpenEl('offlineModal')) {
+      const openDialogEl = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]:not(.hidden):not(#campfireHallModal)');
+      if (
+        isOpenEl('clearStashConfirmModal') || isOpenEl('renameHeroModal') || isOpenEl('devInspectorModal') ||
+        isOpenEl('newSlotModal') || isOpenEl('archiveManagerModal') || isOpenEl('offlineModal') ||
+        isOpenEl('v4TownRespecConfirmModal') || isOpenEl('v44ActionModalRoot') || isOpenEl('v44SecSwitchDiffModal') ||
+        isOpenEl('wipeAllChronicleModal') || isOpenEl('campfireArchiveManageModal') || isOpenEl('mobileTouchTooltipModal') ||
+        isOpenEl('invBatchPreviewModal') || isOpenEl('invContextActionModal') || isOpenEl('invRulesSheetModal') || isOpenEl('invHuntSheetModal') ||
+        Boolean(openDialogEl && openDialogEl.id !== 'campfireHallModal')
+      ) {
         return;
       }
 
@@ -2152,8 +2162,17 @@ export const Stage9Runtime: any = {
       }
 
       if (e.key === ' ') {
-        e.preventDefault();
-        document.getElementById('btnTogglePause').click();
+        const actEl = document.activeElement as HTMLElement | null;
+        const tgtEl = e.target as HTMLElement | null;
+        const onInteractive =
+          actEl?.tagName === 'BUTTON' || actEl?.tagName === 'A' ||
+          tgtEl?.tagName === 'BUTTON' || tgtEl?.tagName === 'A' ||
+          Boolean(actEl?.closest?.('button, a, [role="button"]')) ||
+          Boolean(tgtEl?.closest?.('button, a, [role="button"]'));
+        if (!onInteractive) {
+          e.preventDefault();
+          document.getElementById('btnTogglePause')?.click();
+        }
       } else if (e.key === 's' || e.key === 'S') {
         document.getElementById('btnCycleSpeed').click();
       } else if (e.key === 'g' || e.key === 'G') {

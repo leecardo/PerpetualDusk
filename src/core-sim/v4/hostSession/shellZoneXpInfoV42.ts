@@ -3,6 +3,7 @@ import { renderAll, showToast, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { isEquipmentStorageFullV41 } from '../itemization/index.js';
 import { flushCoalescedOnlineWavesNowV43 } from './onlineWaveCoalescerV43.js';
+import { bumpSlotNavEpochV48 } from './onlineWaveProgressV45.js';
 import { calcLevelXpEfficiencyV4, generate15LayerDagV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { extractBagToStash, spawnWaveForCurrentNode } from './shellLiveActionsV4.js';
 import { AutoCruiseCore } from './shellStage7And8FacadeV4.js';
@@ -36,6 +37,7 @@ function isCombatDepartureBlockedByFullStorageV43(): boolean {
 }
 
 function finalizeHostNavigationRefreshV43(cr: any, trackedNodeId?: string): void {
+  bumpSlotNavEpochV48(cr.getActiveSlot?.());
   AutoCruiseCore.wavesClearedInCurrentNode = 0;
   AutoCruiseCore.pauseBannerMsg = '';
   if (trackedNodeId) AutoCruiseCore.lastTrackedNodeId = trackedNodeId;
@@ -175,6 +177,7 @@ export function executeSwitchSlotDifficultyV43(cr: any, diff: string, extractFir
     extractBagToStash(true);
   }
   sl.difficulty = diff;
+  if (diff !== 'hell') sl.hellTormentTier = 0;
   sl.waypointWaveNumber = 1;
   sl.waypointCycleIndex = 1;
   sl.expeditionStreak = 0;

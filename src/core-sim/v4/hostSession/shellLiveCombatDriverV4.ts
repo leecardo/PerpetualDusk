@@ -1,35 +1,14 @@
-/** PerpetualDusk V4.4 / V4.6 · Pure Zero-DOM Live Combat, Wave, Loot & Telemetry Driver */
-
-import {
-  getActiveMasteryKit,
-  getHeroAggregatedStats,
-  getMercAggregatedStats,
-} from '../../formulas/statsAndPierce.js';
-
+/** V4.4/V4.6 Zero-DOM Live Combat Driver */
+import { getActiveMasteryKit, getHeroAggregatedStats, getMercAggregatedStats } from '../../formulas/statsAndPierce.js';
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { supplyClearedWavesV4 } from './shellBeltPotionsV4.js';
 import { drawUint32V4 } from '../foundation/rng.js';
 import { creditWaveXpV4 } from './waveProgressionV4.js';
-import {
-  applySkillHitResourceTransitionV4,
-  decayClassBuffTimersV4,
-} from './shellClassCombatLoopsV4.js';
+import { applySkillHitResourceTransitionV4, decayClassBuffTimersV4 } from './shellClassCombatLoopsV4.js';
 import { AutoCruiseCore, ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
-import {
-
-  getAlignedV41SessionV4,
-  getRegisteredV41SessionForHostV4,
-  isEquipmentStorageFullV41,
-  projectV41LoadoutToHostGameV4,
-  resolveEffectiveZoneAndDropLevelsV4,
-} from './v41SingleSourceBridgeV4.js';
-import {
-  applyBloodManaOnHeroSpendV42,
-  applyHeroMeleeElectricThornsV42,
-  stepEnemyCounterAndPotionsV4,
-  updateLiveDpsWindowV4,
-} from './shellLiveDefenseAndPotionsV4.js';
+import { getAlignedV41SessionV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, projectV41LoadoutToHostGameV4, resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
+import { applyBloodManaOnHeroSpendV42, applyHeroMeleeElectricThornsV42, stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
 import {
   applyHeroHitLightningEnchantedBoltsV46,
   ensureCombatStatusRuntimeModeV46,
@@ -324,7 +303,7 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     const isMeleeCast = MELEE_ACTION_BASES_V42.has(baseKind ?? '');
     if (isMeleeCast) {
       for (const tgt of targets) {
-        if (tgt.electricThorns) applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0);
+        if (tgt.electricThorns) applyHeroMeleeElectricThornsV42(c, heroSt, tgt, alive, brFeel?.drBonusPct ?? 0, cast.world);
       }
     }
     applyHeroHitLightningEnchantedBoltsV46({
@@ -429,7 +408,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   if (!activeV41 && getRegisteredV41SessionForHostV4()) return;
   if (!inRealm && activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
     if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
-      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true, waveStatusV46: null });
+      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true, waveStatusV46: null, navEpochV48: Math.max(0, Math.floor(Number(sl.navEpochV48 || 0))) + 1 });
       AutoCruiseCore.wavesClearedInCurrentNode = 0;
       chronicle.syncDagToLegacyMapNodes();
       chronicle.syncLedgerScopesAndSave?.();
@@ -475,11 +454,13 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const hpBeforeDef = c.hero.hp;
   const stopped = stepEnemyCounterAndPotionsV4(c, chronicle, sl, heroSt, mercSt, c.enemies.filter((e: any) => e && e.hp > 0), w);
   const hostEffectiveHeal = hostLeechHeal + Math.max(0, c.hero.hp - hpBeforeDef);
-  syncEnemyDamageAffixesAndDeathsV46(c, sl, w);
+  if (!stopped || inRealm) {
+    syncEnemyDamageAffixesAndDeathsV46(c, sl, w);
+    for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
+  }
   Stage7Runtime.heroAmplifyTicks = c.heroAmplifyTicks ?? 0;
   Stage7Runtime.arcaneWardTicks = c.arcaneWardTicks ?? 0;
   ItemProcRuntime.totalProcTriggers = exportTriggerTelemetryV4(w.triggerBook).reduce((s, x) => s + x.actualExecuted, 0);
-  for (const enemy of w.enemies) settleEnemyDeathV4(w, enemy);
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);
@@ -492,7 +473,6 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
     handleWaveClearedAndCruise(chronicle, sess, sl, curr);
     return;
   }
-  // 按倍速缩放，保持约 12.5/2.5 Hz DOM 刷新。
   if (c.tick % (2 * Game.speedMult) === 0) getUiHooks().renderBattleDynamic(true);
   if (c.tick % (10 * Game.speedMult) === 0) getUiHooks().renderHud();
 }

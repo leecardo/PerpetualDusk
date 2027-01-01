@@ -225,7 +225,8 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
 
   private openDb(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise((resolve, reject) => {
+    const p = new Promise<IDBDatabase>((resolve, reject) => {
+      let settled = false;
       const req = indexedDB.open(V41_IDB_DATABASE_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -233,16 +234,47 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
           db.createObjectStore(V41_IDB_STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (settled) { try { db.close(); } catch {} return; }
+        settled = true;
+        const clear = () => { if (this.dbPromise === p) this.dbPromise = null; };
+        db.onclose = clear;
+        db.onversionchange = () => { clear(); try { db.close(); } catch {} };
+        resolve(db);
+      };
+      req.onerror = () => {
+        if (settled) return;
+        settled = true;
+        if (this.dbPromise === p) this.dbPromise = null;
+        reject(req.error ?? new Error('IDB_OPEN_ERROR'));
+      };
+      req.onblocked = () => {
+        if (settled) return;
+        settled = true;
+        if (this.dbPromise === p) this.dbPromise = null;
+        reject(new Error('IDB_OPEN_BLOCKED'));
+      };
     });
-    return this.dbPromise;
+    this.dbPromise = p;
+    p.catch(() => { if (this.dbPromise === p) this.dbPromise = null; });
+    return p;
+  }
+
+  private beginTx(db: IDBDatabase, storeName: string, mode: IDBTransactionMode): IDBTransaction {
+    try {
+      return db.transaction(storeName, mode);
+    } catch (err) {
+      this.dbPromise = null;
+      throw err;
+    }
   }
 
   public async getOne<T>(storeName: string, key: string, fn: (row: DualBankSlotRecordV41 | undefined) => T): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readonly'); } catch (err) { reject(err); return; }
       const req = tx.objectStore(storeName).get(key);
       req.onsuccess = () => {
         try { resolve(fn(req.result as DualBankSlotRecordV41 | undefined)); } catch (error) { reject(error); }
@@ -257,7 +289,8 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
     const db = await this.openDb();
     const uniq = [...new Set(keys)];
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readonly'); } catch (err) { reject(err); return; }
       const st = tx.objectStore(storeName);
       const map = new Map<string, DualBankSlotRecordV41>();
       let pending = uniq.length;
@@ -285,18 +318,24 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
     const db = await this.openDb();
     const uniq = [...new Set(keys)];
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readwrite'); } catch (err) { reject(err); return; }
       const st = tx.objectStore(storeName);
       const seed = new Map<string, DualBankSlotRecordV41>();
       let out!: T;
       let pending = uniq.length;
       const runMutation = () => {
         const tracked = createTrackedWriteMap(seed);
-        try { out = fn(tracked.map); } catch (error) { tx.abort(); reject(error); return; }
-        for (const k of tracked.deleted) st.delete(k);
-        for (const k of tracked.dirty) {
-          const v = tracked.map.get(k);
-          if (v !== undefined) st.put(v, k);
+        try {
+          out = fn(tracked.map);
+          for (const k of tracked.deleted) st.delete(k);
+          for (const k of tracked.dirty) {
+            const v = tracked.map.get(k);
+            if (v !== undefined) st.put(v, k);
+          }
+        } catch (error) {
+          try { tx.abort(); } catch {}
+          reject(error);
         }
       };
       if (pending === 0) {
@@ -321,7 +360,8 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
   public async runRead<T>(storeName: string, fn: (map: ReadonlyMap<string, DualBankSlotRecordV41>) => T): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readonly'); } catch (err) { reject(err); return; }
       const map = new Map<string, DualBankSlotRecordV41>();
       const cursorReq = tx.objectStore(storeName).openCursor();
       cursorReq.onsuccess = () => {
@@ -342,7 +382,8 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
   public async runReadWrite<T>(storeName: string, fn: (map: Map<string, DualBankSlotRecordV41>) => T): Promise<T> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
+      let tx: IDBTransaction;
+      try { tx = this.beginTx(db, storeName, 'readwrite'); } catch (err) { reject(err); return; }
       const st = tx.objectStore(storeName);
       const seed = new Map<string, DualBankSlotRecordV41>();
       let out!: T;
@@ -354,11 +395,16 @@ class BrowserNativeIdbBackendV41 implements MinimalIdbBackendV41 {
           cur.continue();
         } else {
           const tracked = createTrackedWriteMap(seed);
-          try { out = fn(tracked.map); } catch (error) { tx.abort(); reject(error); return; }
-          for (const oldK of tracked.deleted) st.delete(oldK);
-          for (const k of tracked.dirty) {
-            const v = tracked.map.get(k);
-            if (v !== undefined) st.put(v, k);
+          try {
+            out = fn(tracked.map);
+            for (const oldK of tracked.deleted) st.delete(oldK);
+            for (const k of tracked.dirty) {
+              const v = tracked.map.get(k);
+              if (v !== undefined) st.put(v, k);
+            }
+          } catch (error) {
+            try { tx.abort(); } catch {}
+            reject(error);
           }
         }
       };

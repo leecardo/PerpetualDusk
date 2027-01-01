@@ -5,6 +5,7 @@ import { createRngStreamsV4, drawCombatUint32V4, rollChanceV4 } from '../foundat
 import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryAndKeystone/directedKeystoneRuntime.js';
 import { overlayLiveHostTacticalDefenseV44, resolveEffectiveHeroDodgeChanceV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
+import { consumeHeroTimedShieldTrackersV48 } from '../runtime/frameAilmentAndDefenseV43.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { pushLog } from '../../ports.js';
 import { stepTacticalEscapeV46, stepTacticalPotionsV46 } from './liveDefenseTacticalHelpersV46.js';
@@ -151,10 +152,10 @@ function stepEnemyRegenV42(c: any, w?: SimBattleWorldV4): void {
   }
 }
 
-export function applyHeroMeleeElectricThornsV42(c: any, heroSt: any, enemy: any, alive: any[], branchDr = 0) {
+export function applyHeroMeleeElectricThornsV42(c: any, heroSt: any, enemy: any, alive: any[], branchDr = 0, w?: SimBattleWorldV4) {
   const state = c.enemyStatusV42 ?? createEnemyStatusRuntimeStateV42(c.tick ?? 0);
   const res = resolveElectricThornsOnHeroMeleeHitV42({
-    state, isMeleeHit: true, heroHp: c.hero.hp, heroDefense: buildHeroDefenseInputV46(heroSt, branchDr),
+    state, isMeleeHit: true, heroHp: c.hero.hp, heroDefense: buildHeroDefenseInputV46(heroSt, branchDr, w),
     enemy: toLiveEnemyStatusUnitV46(enemy), aliveEnemies: alive.map(toLiveEnemyStatusUnitV46),
   });
   c.enemyStatusV42 = res.state;
@@ -213,7 +214,11 @@ function initCounterStatusCtxV42(c: any, sl: any, heroSt: any, mercSt: any, aliv
     isHeroAttacking: c.hero?.state === 'casting' || Boolean(w?.activeAction),
     heroDefense, aliveEnemies: liveUnits, antiAffixGambit: readAntiAffixGambitV42(),
   });
-  if (stepRes.heroShield !== undefined) c.hero.absorbShield = stepRes.heroShield;
+  const shieldBeforeStatus = c.hero.absorbShield ?? 0;
+  if (stepRes.heroShield !== undefined) {
+    c.hero.absorbShield = stepRes.heroShield;
+    consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeStatus - stepRes.heroShield));
+  }
   if (stepRes.heroMana !== undefined) c.hero.mana = c.hero.mp = stepRes.heroMana;
   if (stepRes.mercHp !== undefined && c.merc && c.merc.hp > 0) {
     c.merc.hp = stepRes.mercHp;
@@ -247,8 +252,8 @@ function applyEnemyHitToHeroV42(
     const affs = Array.isArray(e?.affixIds) ? e.affixIds : Array.isArray(e?.affixes) ? e.affixes : undefined;
     recordCombatHeroHitAndLethalHostV44(c, hpBeforeHit, c.hero.hp, el, options?.isSplash ? `${String(e?.name || '深渊敌群')}·穿排余波` : String(e?.name || '深渊敌群'), e, affs);
   }
-  if (w && hit.event) applyLiveReaction(c, w, e, hit.event, statusCtx);
-  else if (w && !hit.avoided && w.keystoneConfig?.template === 'DefenseReaction' && w.frame >= w.keystoneState.icdEndFrame && (drawCombatUint32V4(w) % 100) < 40) {
+  if (w && c.hero.hp > 0 && hit.event) applyLiveReaction(c, w, e, hit.event, statusCtx);
+  else if (w && c.hero.hp > 0 && !hit.avoided && w.keystoneConfig?.template === 'DefenseReaction' && w.frame >= w.keystoneState.icdEndFrame && (drawCombatUint32V4(w) % 100) < 40) {
     applyLiveReaction(c, w, e, 'on_block', statusCtx);
   }
   if (!statusCtx.enabled || hit.event === 'on_dodge') return;
@@ -376,6 +381,7 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
     syncStatusMirrorFieldsV42(c, cleanState, computeHeroStatusModifiersV42(cleanState, statusCtx.heroDefense, statusCtx.liveUnits), statusCtx.heroDefense);
     c.hero.hp = c.hero.maxHp; c.hero.mp = c.hero.mana = c.hero.maxMana; c.belt = { rejuv: 4, heal: 4, mana: 4 };
     pushLog('⚜ 先驱触发营地圣光庇护，重整旗鼓恢复全部生命与药水！', 'text-amber-300');
+    return true;
   }
   return false;
 }

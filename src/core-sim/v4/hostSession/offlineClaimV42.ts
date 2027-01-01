@@ -13,6 +13,7 @@ import type { OfflineSettlementReceiptV41 } from './v41OfflineClaimCoordinatorV4
 export interface ResumeOfflineClaimOptionsV43 {
   readonly adaptiveFullDrain?: boolean;
   readonly sealOnStashFull?: boolean;
+  readonly writeContext?: EconomyTxBaseContextV42['writeContext'];
 }
 
 const TRANSIENT_TX_CONFLICT_RE = /HOST_VERSION_MISMATCH|目标角色或版本已变化|宿主版本已变化|宿主存档版本不一致|EXPECTED_REV_MISMATCH|STALE_REV/;
@@ -85,6 +86,7 @@ export async function resumeOfflineClaimV42(
       cr, adapter,
       coord: { accountId: state.accountId, domain: state.domain, slotId: state.slotId },
       valid, runOrBatchId: plan.snapshotV42.batchId, sequence: plan.waves ?? 0,
+      writeContext: opts?.writeContext,
     };
     try {
       if (useChunk) await commitOfflineWaveBatchV42(txCtx, 256);

@@ -167,7 +167,7 @@ function quoteFpAndOrangeW01ToW03V44(
         requiresCrimsonConfirm: false, worstCaseDisclosureZh: null,
       };
     }
-    const targetAff = item.affixes.find((a) => a.affixId !== item.naturalT0AffixId && Boolean(getAffixFamilyByIdV41(a.affixId)));
+    const targetAff = item.affixes.find((a) => (params.affixId ? a.affixId === params.affixId : true) && a.affixId !== item.naturalT0AffixId && Boolean(getAffixFamilyByIdV41(a.affixId)));
     if (!targetAff) return fail('NO_REROLLABLE_VALUE');
     const fam = getAffixFamilyByIdV41(targetAff.affixId)!;
     const [lo, hi] = fam.tierRanges[targetAff.tier - 1];

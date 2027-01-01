@@ -128,7 +128,7 @@ export function queueManualHeroSkill(slotKey?: string): boolean {
 
 export function triggerTacticalManeuver(_kind?: string): boolean {
   const c: any = Game.combat;
-  if (!c?.hero) return false;
+  if (!c?.hero || !(c.hero.hp > 0) || _boundChronicle?.getActiveSlot?.()?.isFallenHardcore) return false;
   if ((c.tacticalManeuverCd || 0) > 0) {
     pushLog(`⏳ 战术机动冷却中（剩余 ${formatMobilityDurationV48(c.tacticalManeuverCd)}）。`, 'text-stone-400');
     return false;

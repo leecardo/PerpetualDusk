@@ -34,7 +34,7 @@ export function dispatchExpertPermadeathCrossStoreV45(cr: any, sl: any): boolean
   const valid = () =>
     Boolean(captured()) && v41 === getRegisteredV41SessionForHostV4() && adapter === getRegisteredV41StorageAdapterForHostV4();
 
-  void enqueueTrackedSettlementV4('expert_permadeath_freeze', () =>
+  void enqueueTrackedSettlementV4('expert_permadeath_freeze', (writeContext) =>
     runExclusiveHostSaveV42(async () => {
       await v41.waitForPendingWrites();
       if (!valid()) return;
@@ -85,7 +85,7 @@ export function dispatchExpertPermadeathCrossStoreV45(cr: any, sl: any): boolean
       await commitCrossStoreV42(
         host, adapter, hostBundle, nextEnvelope, env.payloadSha256,
         { transactionId, characterId, runOrBatchId, phase: phaseTag, sequence: env.rev, hostRevision: restored.bundle.savedAt },
-        valid,
+        valid, undefined, writeContext,
       );
       nextLogicalClockMsV4(hostBundle.savedAt);
       cr.lastCrc32 = hostBundle.checksumCrc32;

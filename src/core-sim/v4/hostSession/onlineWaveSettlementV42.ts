@@ -4,6 +4,7 @@ import { sealEnvelopeV41 } from '../../../storage-adapter/v41/casProtocolV41.js'
 import { attachNonEnumerableStashHintV43, stripInlineStashToSlimDraftV43 } from '../../../storage-adapter/v41/domainVaultV43.js';
 import { commitCrossStoreV42 } from '../../../storage-adapter/v41/crossStoreV42.js';
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
+import type { TabLeaseWriteContextV41 } from '../../../storage-adapter/v41/tabLeaseWriteGuardV41.js';
 import type { RollingBufferBundle } from '../../../storage-adapter/types.js';
 import { drawUint32V4 } from '../foundation/rng.js';
 import { buildSingleWaveLootIntentV42, isEquipmentStorageFullV41, planIntentV41, toEnvelopeDraftV41, waveRewardsForContextV42, type V41LiveSession, type WaveLootFilterSpecV41, type WaveRewardsResultV41 } from '../itemization/index.js';
@@ -163,6 +164,7 @@ export interface CommitOnlineWaveCrossStoreParamsV42 {
   readonly adapter: IV41StorageAdapter; readonly plan: SingleWaveSettlementPlanV42; readonly rollFromEnvelopeRng?: boolean;
   readonly sampleTicks?: number; readonly mercenary?: unknown; readonly lootFilter?: WaveLootFilterSpecV41;
   readonly runOrBatchId: string; readonly sequence: number; readonly valid: () => boolean;
+  readonly writeContext?: TabLeaseWriteContextV41;
 }
 export interface CommitOnlineWaveCrossStoreResultV42 {
   readonly ok: boolean; readonly idempotentReplay: boolean; readonly errorCode?: string; readonly receipt?: TransactionReceiptV42;
@@ -210,6 +212,7 @@ async function loadVerifiedWaveTxStoresV42(
 function buildWaveHostBundleV42(params: {
   readonly cr: EconomyHostHandleV42;
   readonly progress?: (slot: any) => void;
+  readonly capturedEpoch?: number;
   readonly loaded: LoadedWaveTxStateV42;
   readonly nextLedger: PandemoniumLedgerV42;
   readonly sample?: { ticks: number; input: SingleWaveSettlementInputV42; env: ChronicleSaveEnvelopeV41; mercenary: unknown };
@@ -222,7 +225,8 @@ function buildWaveHostBundleV42(params: {
   if (params.sample) {
     const sample = params.sample;
     const slot = cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
-    if (slot && Number.isSafeInteger(sample.ticks) && sample.ticks > 0) {
+    const sameNav = params.capturedEpoch === undefined || Number(slot?.navEpochV48 || 0) === params.capturedEpoch;
+    if (slot && sameNav && Number.isSafeInteger(sample.ticks) && sample.ticks > 0) {
       slot.waveTicks = sample.ticks;
       recordClearedWaveV4(slot, sample.input.zoneLevel, sample.input.dropLevel, sample.input.isBossWave, sample.input.playersCount);
       if (sample.input.sourceKind === 'waypoint') recordCommittedWaypointWaveV42(slot,
@@ -243,7 +247,7 @@ function buildWaveHostBundleV42(params: {
   };
 }
 
-function publishWaveHostLedgerV43(cr: EconomyHostHandleV42, loaded: LoadedWaveTxStateV42, hostBundle: RollingBufferBundle, sampleTicks?: number): void {
+function publishWaveHostLedgerV43(cr: EconomyHostHandleV42, loaded: LoadedWaveTxStateV42, hostBundle: RollingBufferBundle, sampleTicks?: number, capturedEpoch?: number): void {
   const realm = cr.realms[loaded.realmKey];
   realm.pandemonium = { ...realm.pandemonium, ...hostBundle.realms[loaded.realmKey].pandemonium };
   cr.lastCrc32 = hostBundle.checksumCrc32;
@@ -251,11 +255,14 @@ function publishWaveHostLedgerV43(cr: EconomyHostHandleV42, loaded: LoadedWaveTx
   const cs = hostBundle.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
   const ls = cr.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
   if (!cs || !ls || !sampleTicks) return;
-  const sameLoc = ls.battleTrackMode === cs.battleTrackMode && ls.currentNodeId === cs.currentNodeId
+  const sameEpoch = capturedEpoch === undefined || Number(ls.navEpochV48 || 0) === capturedEpoch;
+  const sameLoc = sameEpoch && Number(ls.navEpochV48 || 0) === Number(cs.navEpochV48 || 0)
+    && ls.battleTrackMode === cs.battleTrackMode && ls.currentNodeId === cs.currentNodeId
     && ls.activeWaypointId === cs.activeWaypointId && ls.difficulty === cs.difficulty && (ls.hellTormentTier ?? 0) === (cs.hellTormentTier ?? 0);
-  for (const k of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42', 'waveStatusV46']) ls[k] = cs[k];
-  if (sameLoc) ls.waveTicks = 0;
-  else invalidateOfflineQualificationV42(ls, 'navigation');
+  if (sameLoc) {
+    for (const k of ['waveSample', 'waypointOfflineQualByKey', 'offlineActiveKeyV42', 'offlineSampleWatermarkV42', 'waveSampleV42']) ls[k] = cs[k];
+    ls.waveStatusV46 = cs.waveStatusV46; ls.waveTicks = 0;
+  } else invalidateOfflineQualificationV42(ls, 'navigation');
 }
 
 async function executeOnlineWaveCrossStoreV42(
@@ -317,6 +324,7 @@ async function executeOnlineWaveCrossStoreV42(
   const nextEnvelope = split.targetStash.length > 0 ? { ...slimEnv, stash: split.targetStash } : slimEnv;
   const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
     progress: params.progress?.after,
+    capturedEpoch: params.progress?.capturedEpoch,
     sample: params.sampleTicks ? { ticks: params.sampleTicks, input: activePlan.input, env: slimEnv, mercenary: params.mercenary } : undefined });
   const receipt = await commitCrossStoreV42(
     cr.getStorageAdapter(), adapter, hostBundle, commitNext, loaded.env.payloadSha256,
@@ -324,12 +332,12 @@ async function executeOnlineWaveCrossStoreV42(
       transactionId: meta.transactionId, characterId: meta.characterId, runOrBatchId: params.runOrBatchId,
       phase: meta.phaseTag, sequence: params.sequence, hostRevision: loaded.bundle.savedAt,
     },
-    valid,
+    valid, undefined, params.writeContext,
   );
   if (!valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REVOKED_AFTER_COMMIT', prevWorldEventPct: prevPct };
   params.progress?.commit();
   nextLogicalClockMsV4(hostBundle.savedAt);
-  publishWaveHostLedgerV43(cr, loaded, hostBundle, params.sampleTicks);
+  publishWaveHostLedgerV43(cr, loaded, hostBundle, params.sampleTicks, params.progress?.capturedEpoch);
   await v41.reloadFromGateway();
   return {
     ok: true, idempotentReplay: false, receipt, effectivePlan: activePlan, hostMaterials,

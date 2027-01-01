@@ -297,6 +297,9 @@ export function ensureSlotDifficultyFields(sl: ProgressSlot | null) {
   if (!Array.isArray(sl.clearedDifficulties)) {
     sl.clearedDifficulties = sl.difficulty === 'hell' ? ['normal', 'nightmare'] : [];
   }
+  if (sl.difficulty !== 'hell' && (sl as any).hellTormentTier) {
+    (sl as any).hellTormentTier = 0;
+  }
   return DIFFICULTY_TIERS[sl.difficulty] || DIFFICULTY_TIERS.hell;
 }
 
@@ -1065,6 +1068,13 @@ let _heroAggCacheKeyV43 = '';
 let _heroAggCacheEqRefV43: unknown = null;
 let _heroAggCacheSnapRefV43: unknown = null;
 let _heroAggCacheValV43: Record<string, any> | null = null;
+let _statsManualInvalidationEpochV48 = 0;
+
+export function invalidateAggregatedStatsCacheV48(): void {
+  _statsManualInvalidationEpochV48 += 1;
+  _heroAggCacheValV43 = null;
+  _mercAggCacheValV43 = null;
+}
 
 function computeStatsCombatBuffKeyV43(): string {
   const c: any = typeof Game !== 'undefined' ? Game.combat : null;
@@ -1086,8 +1096,25 @@ function computeStatsCombatBuffKeyV43(): string {
     (!c || (c.merc?.hp ?? 1) > 0 ? 256 : 0) |
     (Game.sunderEnabled ? 512 : 0) |
     (s7Amp ? 1024 : 0) |
-    (s7Ward ? 2048 : 0);
-  return `${sl?.slotId ?? ''}:${sl?.level ?? 0}:${sl?.difficulty ?? ''}:${sl?.hellTormentTier ?? 0}:${sl?.primaryMastery ?? ''}:${sl?.secondaryMastery ?? ''}:${sl?.charBuild?.doctrine ?? ''}:${sl?.charBuild?.branchChoice ?? ''}:${sl?.charBuildV2?.mountedOskillId ?? ''}:${Game.mercType ?? ''}:${Game.mercAura ?? ''}:${boLvl}:${s7Conv}:${mask}`;
+    (s7Ward ? 2048 : 0) |
+    ((c?.mercChillingArmorTicks || 0) > 0 ? 4096 : 0);
+  const cb = sl?.charBuild;
+  const cbKey = cb
+    ? `${cb.str ?? 0},${cb.dex ?? 0},${cb.vit ?? 0},${cb.ene ?? 0},${cb.secMode ?? ''},${cb.secDoctrine ?? ''},${cb.secInhChoiceId ?? ''},${Array.isArray(cb.priSkills) ? cb.priSkills.join('.') : ''},${Array.isArray(cb.secSkills) ? cb.secSkills.join('.') : ''}`
+    : '';
+  const v2Ranks = sl?.charBuildV2?.priRanks
+    ? Object.entries(sl.charBuildV2.priRanks).map(([k, v]) => `${k}=${v}`).join(',')
+    : '';
+  const qr = sl?.questRewards;
+  const qrKey = qr ? `${qr.akaraAllStats ?? 0},${qr.bonusSkillPts ?? 0},${qr.bonusBaseLife ?? 0},${qr.anyaAllRes ?? 0},${qr.larzukVouchers ?? 0},${Array.isArray(qr.completed) ? qr.completed.length : 0}` : '';
+  const ig = sl?.ironGolem;
+  const igKey = ig ? `${ig.uid ?? ig.name ?? 1}:${ig.fanaticismLvl ?? 0}:${ig.convictionLvl ?? 0}` : '';
+  const gr: any = typeof Game !== 'undefined' ? Game.grail : null;
+  const grKey = gr ? `${gr.uniques?.size ?? 0}.${gr.sets?.size ?? 0}.${gr.runewords?.size ?? 0}.${gr.runes?.size ?? 0}` : '';
+  const charms = typeof Stage6Runtime !== 'undefined' && Array.isArray(Stage6Runtime.placedCharms)
+    ? Stage6Runtime.placedCharms.map((ch: any) => ch?.charm?.uid ?? ch?.charm?.id ?? ch?.id ?? ch?.uid ?? '').join(',')
+    : '';
+  return `${_statsManualInvalidationEpochV48}:${sl?.slotId ?? ''}:${sl?.level ?? 0}:${sl?.difficulty ?? ''}:${sl?.hellTormentTier ?? 0}:${sl?.primaryMastery ?? ''}:${sl?.secondaryMastery ?? ''}:${cb?.doctrine ?? ''}:${cb?.branchChoice ?? ''}:${sl?.charBuildV2?.priDoctrine ?? ''}:${sl?.charBuildV2?.mountedOskillId ?? ''}:${cbKey}:${v2Ranks}:${qrKey}:${igKey}:${grKey}:${charms}:${Game.mercType ?? ''}:${Game.mercAura ?? ''}:${boLvl}:${s7Conv}:${mask}`;
 }
 
 export function getHeroAggregatedStats() {
@@ -1706,9 +1733,6 @@ function computeMercAggregatedStatsUncachedV43() {
   if (mercBonusDefPct > 0) {
     st.defense = Math.round(st.defense * (1 + mercBonusDefPct / 100));
   }
-  if ((Game.combat && (Game.combat.mercChillingArmorTicks || 0) > 0)) {
-    st.defense = Math.round(st.defense * 1.18);
-  }
   if (mercHpPctBonus > 0) {
     st.maxHp = Math.round(st.maxHp * (1 + mercHpPctBonus / 100));
   }
@@ -1728,6 +1752,9 @@ function computeMercAggregatedStatsUncachedV43() {
   st.all_resistances = Math.round((st.fire_resist + st.lightning_resist + st.cold_resist + st.poison_resist) / 4);
   st.damage_reduced_pct = Math.min(50, st.damage_reduced_pct);
   overlayV41StatsOntoMercAggregatedV4(st);
+  if (Game.combat && (Game.combat.mercChillingArmorTicks || 0) > 0) {
+    st.defense = Math.round(Number(st.defense || 0) * 1.18);
+  }
   return st;
 }
 

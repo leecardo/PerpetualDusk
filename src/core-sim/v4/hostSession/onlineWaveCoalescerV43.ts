@@ -43,7 +43,7 @@ export function flushCoalescedOnlineWavesNowV43(): void {
   if (_queuedFlushes.length === 0) return;
   const batch = _queuedFlushes.splice(0, _queuedFlushes.length);
   for (const run of batch) {
-    run();
+    try { run(); } catch {}
   }
 }
 

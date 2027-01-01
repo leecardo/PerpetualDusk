@@ -1,4 +1,4 @@
-/** V4.1/V4.6 · Single-Source Host Paper Doll, Stats, Progression & Offline Bridge (Zero-DOM) */
+/** V4.1/V4.6 · Host Paper Doll, Stats & Progression Bridge */
 
 import { getUiHooks, pushLog, renderAll, SoundFx, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
@@ -312,7 +312,7 @@ async function syncProgression(v41: V41LiveSession, sl: any): Promise<void> {
   }
 
   const hostDiff: DifficultyTierV4 =
-    (sl.hellTormentTier || 0) >= 1 ? 'torment' :
+    sl.difficulty === 'hell' && (sl.hellTormentTier || 0) >= 1 ? 'torment' :
     sl.difficulty === 'hell' ? 'hell' :
     sl.difficulty === 'nightmare' ? 'nightmare' : 'normal';
   const hostName = String(sl.heroName || sess.heroMeta.heroName).trim() || sess.heroMeta.heroName;

@@ -557,10 +557,13 @@ export function renderBattleDynamic(passive = false) {
   }
   const detailsDrawerEl = document.getElementById('battleDetailsDrawer');
   const detailsDrawerHidden = Boolean(detailsDrawerEl?.classList.contains('hidden'));
+  const curDrawerWaveSig = `${c.activeWaveV42?.waveId ?? ''}:${c.enemies?.length ?? 0}:${c.enemies?.[0]?.id ?? ''}`;
+  const drawerWaveChanged = (c as any)._lastDrawerWaveSigV48 !== curDrawerWaveSig;
   const skipHiddenDrawerCards = passive
     && detailsDrawerHidden
-    && (Boolean(StageBridge.powerSaveMode) || (c.tick % (10 * Math.max(1, Game.speedMult || 1)) !== 0));
+    && (Boolean(StageBridge.powerSaveMode) || (!drawerWaveChanged && (c.tick % (10 * Math.max(1, Game.speedMult || 1)) !== 0)));
   if (!skipHiddenDrawerCards) {
+    (c as any)._lastDrawerWaveSigV48 = curDrawerWaveSig;
   const clampedHeroElapsed = Math.max(0, c.hero.elapsed || 0);
   const hFramePct = c.hero.totalF > 0 ? Math.max(0, Math.min(100, Math.round((clampedHeroElapsed / c.hero.totalF) * 100))) : 0;
   patchInteractiveHtmlV43(document.getElementById('heroBattleCard'), `

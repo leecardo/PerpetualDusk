@@ -276,7 +276,7 @@ export function renderAltarW11DualPoolSubBenchHtmlV46(params: {
     hostUnlockedActsByDiff: resolvedActsByDiff,
     hostWaypointOfflineQualByKey: sl?.waypointOfflineQualByKey,
     hostBuildFingerprint: q11.errorCode === 'INSUFFICIENT_WALLET' && sl?.waypointOfflineQualByKey ? liveOfflineFingerprintV42(sess) : undefined,
-    hostHellTormentTier: Number(sl?.hellTormentTier ?? 0),
+    hostHellTormentTier: sl?.difficulty === 'hell' ? Number(sl?.hellTormentTier ?? 0) : 0,
   });
 
   const defOn = activePool === 'defense';

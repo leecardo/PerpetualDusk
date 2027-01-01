@@ -1,4 +1,5 @@
-import { restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
+import { purgeDeletedHeroRealmStateV48 } from './realmEncounterStateV42.js';
+import { clearRealmLiveCacheForDeletedSlotV48, restoreLiveRealmV42 } from './realmLiveRuntimeV42.js';
 /**
  * PerpetualDusk V4 · Pure Zero-DOM Chronicle Live Game Hydrator, Capture & Roster Mutation Engine
  * Bridges active slot / realm / item ledger snapshots to and from the live Game state.
@@ -337,6 +338,8 @@ export function executeSafeDeleteSlotOnChronicleV4(cr: any, targetSlotId: string
     if (!rec?.uid) delete cr.itemsLedger[uid];
   }
   cr.slots.splice(targetIdx, 1);
+  purgeDeletedHeroRealmStateV48(cr.realms, target, cr.slots);
+  clearRealmLiveCacheForDeletedSlotV48(target.slotId, target._v41SlotId);
   cr.activeSlotId = cr.slots[0]?.slotId ?? '';
   cr.loadSlotIntoLiveGame(cr.activeSlotId, true);
   void cr.flushToIdb(true);

@@ -18,8 +18,7 @@ import {
   type V41SessionState,
 } from '../itemization/index.js';
 import { formatEquipmentDisplayNameV41 } from './v41SingleSourceBridgeV4.js';
-import { syncEquipmentEffectsV41, syncLoadoutAvoidanceV48 } from '../itemization/loadoutConservationV41.js';
-import { computeSkill1AManaShieldTargetV43 } from '../masteries/c1_elementalist/thunderArcana1A.js';
+import { syncEquipmentEffectsV41, syncNonDestructiveAvoidanceV43 } from '../itemization/loadoutConservationV41.js';
 import { inheritanceContinuousFactorV4, refreshInheritanceGearBonusesV4 } from '../masteries/secondaryAndKeystone/secondaryInheritanceRuntime.js';
 import {
   applyResonancePassivesToWorldHeroV44,
@@ -85,28 +84,6 @@ const _worldSyncMemoV43 = new WeakMap<SimBattleWorldV4, {
   companionsLen: number;
 }>();
 
-function syncNonDestructiveAvoidanceV43(world: SimBattleWorldV4, snap: CompiledLoadoutSnapshotV41): void {
-  const h = world.hero;
-  const pools = evaluateSkillPoolsV4(world.build, snap.softSkills);
-  h.dodgeChance = snap.dodgeChance;
-  syncLoadoutAvoidanceV48(world, snap, pools.effectiveSlotLevels);
-  const hadSkillMs = world.build.primaryMasteryId === '1A' && (h.skillManaFloor ?? 0) >= 8;
-  const hasInhMs =
-    world.build.secondary.kind !== 'none' &&
-    world.build.secondary.inheritanceChoiceId === '1a_inh_mana_shield' &&
-    pools.inheritanceMilestoneTier > 0;
-  h.gearManaShieldRatio = snap.manaShieldRatio;
-  if (hadSkillMs) {
-    h.manaShieldRatio = computeSkill1AManaShieldTargetV43(snap.manaShieldRatio, pools.effectiveSlotLevels.U);
-  } else if (hasInhMs) {
-    const factor = inheritanceContinuousFactorV4(pools.inheritanceMilestoneTier, pools.effectiveInheritanceLevel);
-    h.manaShieldRatio = Math.min(0.75, snap.manaShieldRatio + 0.22 * Math.min(1.5, factor));
-    h.skillManaFloor = Math.max(h.skillManaFloor ?? 0, 10);
-  } else {
-    h.manaShieldRatio = snap.manaShieldRatio;
-    if (world.build.primaryMasteryId !== '1A' && (h.skillManaFloor ?? 0) > 0) h.skillManaFloor = 0;
-  }
-}
 
 const HERO_SLOT_SHORT_ZH_V48: Readonly<Record<string, string>> = Object.freeze({
   helm: '头盔', amulet: '护符', mainHand: '主手', bodyArmor: '胸甲', offHand: '副手',
@@ -158,7 +135,7 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   const sameBuild = prev && (prev.buildRef === world.build || prev.buildSig === computeBuildSyncSigV43(world.build));
   if (!force && prev && sameBuild && prev.snap === snap && prev.compKey === compKey && prev.activeAuraId === curAura
     && prev.trinityActive === trinityActive && prev.difficulty === curDiff && prev.companionsLen === world.companions.length) {
-    if (h.reservedMana > 0) h.mana = Math.min(h.mana, Math.max(0, h.maxMana - h.reservedMana));
+    h.mana = Math.min(h.mana, Math.max(0, h.maxMana - (h.reservedMana ?? 0)));
     return;
   }
   const buildSig = computeBuildSyncSigV43(world.build);
@@ -208,11 +185,11 @@ export function syncWorldHeroFromV41Snapshot(world: SimBattleWorldV4, force = fa
   h.lifeOnHitFlat = Math.max(0, snap.lifeOnHit);
   h.v41DefenseWired = true;
   syncWorldHeroCarriersFromV41Snapshot(world, snap);
+  h.masteryDotMitigationPct = h.curseResistPct = h.debuffedEnemyDmgRedRatioV46 = 0;
+  h.combatEffects = snap.combatEffects;
   applyResonancePassivesToWorldHeroV44(world, true);
   (h as any).baseSyncedLeechPctV46 = Math.max(0, ((h.attackLeechRate ?? 0) / (0.35 * Math.max(0.05, leechMult))) * 100);
-  if (world.build.secondary.kind !== 'none') {
-    refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
-  }
+  refreshInheritanceGearBonusesV4(world, evaluateSkillPoolsV4(world.build, h.softSkills));
   recomputeHeroManaReservationV46(world);
   syncEquipmentEffectsV41(world, snap);
   snapshotSessionTriggerSourceLabelsV48(world, sess);

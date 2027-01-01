@@ -131,14 +131,14 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
       wakePreparingNow = finish;
       const tid = setTimeout(finish, 40);
     });
-    await enqueueTrackedSettlementV4('offline_departure', async () => {
+    await enqueueTrackedSettlementV4('offline_departure', async (writeContext) => {
       if (!ctx.valid()) return;
       const live = getRegisteredV41SessionForHostV4();
       if (!live) return;
       const old = live.getSession().offlinePlan;
       if (old && old.done < old.batches) return;
       try {
-        await commitOfflinePlanV42(ctx, input, { seconds: 0, departureAtMs: nowMs, mercenary, lootFilter });
+        await commitOfflinePlanV42({ ...ctx, writeContext }, input, { seconds: 0, departureAtMs: nowMs, mercenary, lootFilter });
         if (!ctx.valid()) return;
         await live.reloadFromGateway();
       } catch (error) {
@@ -176,8 +176,8 @@ async function resumeOfflineV42(nowMs: number): Promise<void> {
       : 1;
     durationSealAttemptSeqV43 += 1;
     const ctx = liveEconomyContextV42(p.snapshotV42.batchId, durationSealAttemptSeqV43);
-    await enqueueTrackedSettlementV4('offline_resume', async () => {
-      await sealOfflineDurationV42(ctx, seconds);
+    await enqueueTrackedSettlementV4('offline_resume', async (writeContext) => {
+      await sealOfflineDurationV42({ ...ctx, writeContext }, seconds);
       await live.reloadFromGateway();
     });
   }
@@ -201,9 +201,9 @@ async function sealStashFullOfflineSessionV43(live: NonNullable<ReturnType<typeo
     if (!pAfter?.snapshotV42 || pAfter.done >= pAfter.batches) return;
     const sealCtx = liveEconomyContextV42(pAfter.snapshotV42.batchId, (pAfter.waves ?? 0) + 3000000 + attempt);
     let sealed = false;
-    await enqueueTrackedSettlementV4('offline_stash_full_seal', async () => {
+    await enqueueTrackedSettlementV4('offline_stash_full_seal', async (writeContext) => {
       try {
-        await commitOfflineAbortSealV43(sealCtx, 'STASH_CAPACITY_FULL');
+        await commitOfflineAbortSealV43({ ...sealCtx, writeContext }, 'STASH_CAPACITY_FULL');
         await live.reloadFromGateway();
         sealed = true;
       } catch {

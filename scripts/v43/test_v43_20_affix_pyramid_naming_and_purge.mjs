@@ -47,7 +47,7 @@ function buildTestBundle() {
 }
 
 function verifyTierPyramidAndW03MasterPool(api) {
-  assert.equal(api.APP_VERSION_RAW, '4.8.7');
+  assert.equal(api.APP_VERSION_RAW, '4.8.8');
   let rng = api.createRngStreamsV4(20261220);
   const draw = () => {
     const d = api.drawFloat01V4(rng, 'lootAndForge');

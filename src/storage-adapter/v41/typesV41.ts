@@ -72,7 +72,7 @@ export interface IV41StorageAdapter {
   readonly adapterKind: 'memory' | 'indexeddb' | 'tauri_fs' | 'minigame_kv';
   readArchiveSnapshot?(): Promise<ArchiveSnapshotV42>;
   readReceipt?(id: string): Promise<TransactionReceiptV42 | null>;
-  applyIntent?(intent: CrossIntentV42, publish: boolean, valid: () => boolean): Promise<TransactionReceiptV42>;
+  applyIntent?(intent: CrossIntentV42, publish: boolean, valid: () => boolean, writeContext?: TabLeaseWriteContextV41): Promise<TransactionReceiptV42>;
   loadSlot(coord: V41SlotCoordinate): Promise<V41LoadSlotResult>;
   commitSlotCas(
     coord: V41SlotCoordinate,

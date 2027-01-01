@@ -1,22 +1,11 @@
-/**
- * PerpetualDusk V4.1 · Single-Active-Tab Lease UI, Handoff Orchestration & Page Lifecycle Controller
- * Coordinates Web Locks pre-boot gating, standby/waiting/suspended/error overlays,
- * synchronous clock-stop & dual-path drain/save, expert safety precheck, and BFCache handling.
- */
-
+/** PerpetualDusk V4.1 · Single-Active-Tab Lease UI, Handoff & Lifecycle Controller */
 import {
-  bindShellLeaseHooksV4,
-  ChronicleRuntime,
-  clearLastHostFlushErrorV4,
-  clearV41SettlementFailureV4,
-  Game,
-  getLastHostFlushErrorV4,
-  getRegisteredV41SessionForHostV4,
-  getV41SettlementFailureV4,
-  Stage8Runtime,
-  waitForPendingHostFlushesV4,
-  waitForV41SettlementDrainV4,
+  bindShellLeaseHooksV4, ChronicleRuntime, clearLastHostFlushErrorV4, clearV41SettlementFailureV4,
+  Game, getLastHostFlushErrorV4, getRegisteredV41SessionForHostV4, getV41SettlementFailureV4,
+  runPreDrainFlushHooksV43, Stage7Runtime, Stage8Runtime, waitForPendingHostFlushesV4, waitForV41SettlementDrainV4,
 } from '../../core-sim';
+import { hasPendingWaveDeathEventsV46 } from '../../core-sim/v4/hostSession/enemyThreatLiveRuntimeV46';
+import { hasLiveRealmV42, realmRuntimeBusyV42 } from '../../core-sim/v4/hostSession/realmLiveRuntimeV42';
 import { RealSoundFx } from '../../render-stage/audio/soundFx';
 import { RealStageBridge } from '../../render-stage/stageBridge';
 import { beginSessionWriteV42 } from '../../storage-adapter/v41/sessionWriteOperationV42';
@@ -89,6 +78,7 @@ export function stopAllGameClocksForLease(): void {
   if (typeof RealSoundFx !== 'undefined' && typeof RealSoundFx.suspendForTabLease === 'function') {
     RealSoundFx.suspendForTabLease();
   }
+  (globalThis as any).__pdStopCampfireLoopV48?.();
 }
 
 function resumeClocksAfterLocalRecovery(): void {
@@ -107,6 +97,7 @@ function resumeClocksAfterLocalRecovery(): void {
     }
   }
   if (_restartLoopTimerHook) _restartLoopTimerHook();
+  (globalThis as any).__pdResumeCampfireLoopV48?.();
 }
 
 export function evaluateTakeoverPrecheckV41(): {
@@ -138,13 +129,14 @@ export function evaluateTakeoverPrecheckV41(): {
       return { ok: true };
     }
     const curr = ChronicleRuntime.getCurrentDagNode?.();
-    const inCamp = Boolean(
-      curr && (curr.depth === 0 || curr.type === 'camp' || curr.rawType === 'camp' || sl.currentNodeId === 'd0_camp'),
-    );
+    const hasPendingRealmLock = Boolean(ChronicleRuntime.getActiveRealmObj?.()?.activeEncounterTxV42);
+    const inCamp = !hasLiveRealmV42() && !realmRuntimeBusyV42() && !hasPendingRealmLock && !Stage7Runtime?.activeSpecialEncounter
+      && sl.battleTrackMode !== 'waypoint' && !curr?.isDirectWaypoint
+      && Boolean(curr && (curr.depth === 0 || curr.type === 'camp' || curr.rawType === 'camp' || sl.currentNodeId === 'd0_camp'));
     const enemies = Array.isArray(Game.combat?.enemies) ? Game.combat.enemies : [];
     const liveEnemies = enemies.filter((e: any) => e && Number(e.hp || 0) > 0).length;
     const heroHp = Number(Game.combat?.hero?.hp ?? 0);
-    if (!inCamp || liveEnemies > 0 || heroHp <= 0) {
+    if (!inCamp || liveEnemies > 0 || hasPendingWaveDeathEventsV46(Game.combat) || heroHp <= 0) {
       return {
         ok: false,
         reason: 'EXPERT_COMBAT_UNSAFE',
@@ -202,8 +194,7 @@ export async function runSafeHandoffDrainAndSaveV41(
         message: '持久化后端不可用（仅内存回退），拒绝宣布交接成功。',
       };
     }
-    // Capture & verify host rolling save (must succeed with boolean true).
-    const hostSaved = await ChronicleRuntime.flushToIdb(true, { isFinalSave: true });
+    const hostSaved = await ChronicleRuntime.flushToIdb(true, { isFinalSave: true, writeContext: { scope: owner, isFinalSave: true } });
     if (!hostSaved) {
       return {
         ok: false,
@@ -393,7 +384,7 @@ function renderTabLeaseOverlay(snap: TabLeaseUiSnapshotV41): void {
     clearLastHostFlushErrorV4();
     clearV41SettlementFailureV4();
     getRegisteredV41SessionForHostV4()?.clearLastCommitError?.();
-    const ok = await owner.runWithinFinalSave(() => ChronicleRuntime.flushToIdb(true, { isFinalSave: true }));
+    const ok = await owner.runWithinFinalSave(() => ChronicleRuntime.flushToIdb(true, { isFinalSave: true, writeContext: { scope: owner, isFinalSave: true } }));
     if (ok && _activeCoordinator?.recoverFromSaveErrorToActive()) {
       resumeClocksAfterLocalRecovery();
     }
@@ -491,6 +482,7 @@ export async function bootPerpetualDuskWithTabLease(
 
   bindShellLeaseHooksV4({
     beginOperation: (label) => gate.getActiveOwnerScope()?.registerOperation(label) ?? null,
+    getActiveOwnerScope: () => gate.getActiveOwnerScope(),
     isActiveForNewWork: () => Boolean(gate.getActiveOwnerScope()?.isValid() && gate.getActiveOwnerScope()?.getPhase() === 'ACTIVE'),
     isFinalSaveActive: () => Boolean(gate.getActiveOwnerScope()?.canWrite({ isFinalSave: true })),
     runWithinInitialLoad: (fn) => {
@@ -528,6 +520,7 @@ export async function bootPerpetualDuskWithTabLease(
         return res;
       },
       onPrecheckTakeover: () => evaluateTakeoverPrecheckV41(),
+      onBeforeEnterSaving: () => runPreDrainFlushHooksV43(),
       onBeginSafeHandoff: (owner) => runSafeHandoffDrainAndSaveV41(owner),
       onAfterRevokeAndSuspend: () => {
         stopAllGameClocksForLease();
@@ -537,7 +530,11 @@ export async function bootPerpetualDuskWithTabLease(
         stopAllGameClocksForLease();
         Game.paused = true;
       },
-      onStateChange: (snap) => renderTabLeaseOverlay(snap),
+      onStateChange: (snap) => {
+        renderTabLeaseOverlay(snap);
+        // The lobby opens during LOADING, before its animation clock is permitted.
+        if (snap.phase === 'ACTIVE') (globalThis as any).__pdResumeCampfireLoopV48?.();
+      },
     },
   });
 

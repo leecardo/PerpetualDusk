@@ -265,7 +265,12 @@ export function applyResonancePassivesToWorldHeroV44(world: SimBattleWorldV4, re
   WORLD_PASSIVES_MEMO_V44.delete(world);
   const prevDeltas = APPLIED_RESONANCE_DELTAS_V44.get(h);
   if (!resetBaselineFromCurrent && prevDeltas) unapplyResonanceDeltasFromHeroV44(h, prevDeltas);
-  else if (resetBaselineFromCurrent && prevDeltas && prevDeltas.shield > 0) h.shield = Math.max(0, h.shield - prevDeltas.shield);
+  else if (resetBaselineFromCurrent && prevDeltas) {
+    if (prevDeltas.shield > 0) h.shield = Math.max(0, h.shield - prevDeltas.shield);
+    if (prevDeltas.dotMitPct !== 0) h.masteryDotMitigationPct = Math.max(0, (h.masteryDotMitigationPct ?? 0) - prevDeltas.dotMitPct);
+    if (prevDeltas.curseResistPct !== 0) h.curseResistPct = Math.max(0, (h.curseResistPct ?? 0) - prevDeltas.curseResistPct);
+    if (prevDeltas.debuffedDmgRed !== 0) h.debuffedEnemyDmgRedRatioV46 = Math.max(0, (h.debuffedEnemyDmgRedRatioV46 ?? 0) - prevDeltas.debuffedDmgRed);
+  }
   APPLIED_RESONANCE_DELTAS_V44.set(h, zeroDeltasV44());
 
   const passives = evaluateWorldSecondaryPassivesV43(world);

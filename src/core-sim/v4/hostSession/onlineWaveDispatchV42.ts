@@ -119,6 +119,7 @@ async function commitOnlineWaveWithSelfHealV43(params: {
   readonly sampleTicks: number;
   readonly mercenary: unknown;
   readonly leaseValid: () => boolean;
+  readonly writeContext?: any;
 }): Promise<{ readonly before: any; readonly res: CommitOnlineWaveCrossStoreResultV42 }> {
   const { chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid } = params;
   const attemptOnce = async () => {
@@ -137,6 +138,7 @@ async function commitOnlineWaveWithSelfHealV43(params: {
         runOrBatchId: nextOnlineWaveBatchIdV43(String(sl.slotId || 'slot_1')),
         sequence: before.claimWatermark + 1,
         valid: leaseValid,
+        writeContext: params.writeContext,
       });
       return { before, res };
     } catch (err) {
@@ -196,6 +198,7 @@ export function dispatchOnlineWaveSettlementV42(
     pushLog('无法安全结算本波，已暂停。请恢复存储和角色绑定后重新读档。', 'text-red-300');
     return;
   }
+  const navEpochAtQueue = Number(sl?.navEpochV48 || 0);
   const wave = queueWaveProgressV45(sl, beforeClear);
   const leaseValid = () => wave.current() && captured() && v41 === getRegisteredV41SessionForHostV4()
     && v41Adapter === getRegisteredV41StorageAdapterForHostV4() && (!chronicle.getActiveSlot || chronicle.getActiveSlot() === sl)
@@ -203,7 +206,9 @@ export function dispatchOnlineWaveSettlementV42(
   const abortWave = () => {
     wave.abort();
     if (Game.combat) Game.combat._awaitingWaveClearSettle = false;
-    if (chronicle.getActiveSlot?.() === sl) restoreCombatStatusFromSlotSnapshotV46(Game.combat, sl);
+    if (Number(sl?.navEpochV48 || 0) === navEpochAtQueue && chronicle.getActiveSlot?.() === sl) {
+      restoreCombatStatusFromSlotSnapshotV46(Game.combat, sl);
+    }
   };
   let published = false;
   _pendingOnlineWaves += 1;
@@ -214,11 +219,13 @@ export function dispatchOnlineWaveSettlementV42(
   const curSess = v41.getSession();
   const immediate = shouldFlushWaveImmediatelyV43(plan, curSess.stash?.length ?? 0, curSess.inventory.length);
 
+  const preOp = hooks?.beginOperation ? hooks.beginOperation('online_wave_xstore') : undefined;
+  if (preOp === null) { abortWave(); releasePending(); return; }
   scheduleOrFlushOnlineWaveTaskV43(immediate, () => {
-    void enqueueTrackedSettlementV4('online_wave_xstore', async () => {
+    void enqueueTrackedSettlementV4('online_wave_xstore', async (writeContext) => {
       if (!leaseValid()) return;
       const { before, res } = await commitOnlineWaveWithSelfHealV43({
-        chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid, progress: wave,
+        chronicle, v41, v41Adapter, sl, plan, rollFromEnvelopeRng, sampleTicks, mercenary, leaseValid, progress: wave, writeContext,
       });
       if (!res.ok) { abortWave(); handleFailedOnlineWaveCommitV42(res.errorCode, chronicle, sl, v41, releasePending); return; }
       published = true;
@@ -249,7 +256,7 @@ export function dispatchOnlineWaveSettlementV42(
       }
       getUiHooks().renderHud?.();
       getUiHooks().renderBattleDynamic?.(true);
-    }).then(ok => {
+    }, preOp).then(ok => {
       if (!published) abortWave();
       if (!ok && chronicle.getActiveSlot?.() === sl && v41 === getRegisteredV41SessionForHostV4()) Game.paused = true;
       releasePending();

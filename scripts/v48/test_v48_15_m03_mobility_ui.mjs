@@ -74,7 +74,7 @@ const strip = {
 const workspace = { hasBlockingModalOpen: () => false };
 const source = `function renderBattleDynamic() { const heroStats = getHeroAggregatedStats(); ${dash} }\n${keyboard}\n${mobile}`;
 runInNewContext(transformSync(source, { loader: 'ts' }).code, {
-  window: strip, document: { getElementById: id => id === 'tacticalActiveSkillStrip' ? strip : null },
+  window: strip, document: { querySelector: () => null, getElementById: id => id === 'tacticalActiveSkillStrip' ? strip : null },
   Game: m.Game, InventoryWorkspace: workspace, WorkshopWorkspace: workspace,
   isTabLeaseOverlayBlocking: () => false, isTabLeaseActiveForClocks: () => true,
   triggerTacticalManeuver: m.triggerTacticalManeuver, getHeroAggregatedStats: m.getHeroAggregatedStats,

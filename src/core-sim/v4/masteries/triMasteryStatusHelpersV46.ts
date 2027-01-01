@@ -279,6 +279,7 @@ export function recomputeHeroManaReservationV46(
     const keepExternal = maxMana > 0 && !auraId && m !== '5A' && m !== '5B' && m !== '5C';
     const conserved = keepExternal ? Math.max(0, Math.min(maxMana, w.hero.reservedMana ?? 0)) : 0;
     w.hero.reservedMana = conserved;
+    w.hero.mana = Math.min(w.hero.mana, Math.max(0, maxMana - conserved));
     return { reservedMana: conserved, usableMaxMana: Math.max(0, maxMana - conserved), nominalPrimary5CRatio: is5CUActive ? nom5C : 0 };
   }
   const is5CR = w.build.primaryMasteryId === '5C' && pools.activeBranch === 'R' && is5CUActive;

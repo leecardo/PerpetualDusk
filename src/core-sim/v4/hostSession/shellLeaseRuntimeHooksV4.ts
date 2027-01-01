@@ -4,6 +4,7 @@
  */
 
 import type { IStorageAdapter } from '../../../storage-adapter/types.js';
+import type { TabLeaseOwnerScopeV41, TabLeaseWriteContextV41 } from '../../../storage-adapter/v41/tabLeaseWriteGuardV41.js';
 import { getUiHooks, pushLog, renderAll, showToast } from '../../ports.js';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
@@ -13,6 +14,7 @@ import { committedSlotV45 } from './onlineWaveProgressV45.js';
 
 export interface ShellLeaseOpHandleV4 {
   readonly taskId: string;
+  readonly scope?: TabLeaseOwnerScopeV41;
   isScopeValid(): boolean;
   complete(): void;
   fail(err: unknown): void;
@@ -20,6 +22,7 @@ export interface ShellLeaseOpHandleV4 {
 
 export interface ShellLeaseHooksV4 {
   beginOperation?(label: string): ShellLeaseOpHandleV4 | null;
+  getActiveOwnerScope?(): TabLeaseOwnerScopeV41 | null;
   isActiveForNewWork?(): boolean;
   isFinalSaveActive?(): boolean;
   runWithinInitialLoad?<T>(fn: () => Promise<T>): Promise<T>;
@@ -35,6 +38,7 @@ export interface ChronicleInitResultV4 {
 }
 
 let _leaseHooks: ShellLeaseHooksV4 | null = null;
+let _lastObservedOwnerScope: TabLeaseOwnerScopeV41 | null = null;
 let _hostFlushQueue: Promise<void> = Promise.resolve();
 let _pendingHostFlushes = 0;
 let _lastHostFlushError: string | null = null;
@@ -72,6 +76,7 @@ export function runPreDrainFlushHooksV43(): void {
 
 export function bindShellLeaseHooksV4(hooks: ShellLeaseHooksV4 | null): void {
   _leaseHooks = hooks;
+  if (!hooks) _lastObservedOwnerScope = null;
 }
 
 export function getShellLeaseHooksV4(): ShellLeaseHooksV4 | null {
@@ -109,12 +114,19 @@ export async function waitForV41SettlementDrainV4(): Promise<void> {
   }
 }
 
-export function enqueueTrackedSettlementV4(label: string, work: () => Promise<void>): Promise<boolean> {
+export function enqueueTrackedSettlementV4(
+  label: string,
+  work: (writeContext?: TabLeaseWriteContextV41) => Promise<void>,
+  preOp?: ShellLeaseOpHandleV4 | null,
+): Promise<boolean> {
   const hooks = _leaseHooks;
-  const op = hooks?.beginOperation ? hooks.beginOperation(label) : undefined;
+  const op = preOp !== undefined ? preOp : (hooks?.beginOperation ? hooks.beginOperation(label) : undefined);
   if (op === null) {
     return Promise.resolve(false);
   }
+  if (op?.scope) _lastObservedOwnerScope = op.scope;
+  const opScope = op?.scope ?? hooks?.getActiveOwnerScope?.() ?? undefined;
+  const writeCtx: TabLeaseWriteContextV41 | undefined = op && opScope ? { scope: opScope, drainTaskId: op.taskId } : undefined;
   _pendingSettlements += 1;
   const runPromise = _settlementQueue.then(async () => {
     if (op && !op.isScopeValid()) {
@@ -122,7 +134,7 @@ export function enqueueTrackedSettlementV4(label: string, work: () => Promise<vo
       return false;
     }
     try {
-      const exec = () => work();
+      const exec = () => work(writeCtx);
       if (op && hooks?.runWithinDrainTask) {
         await hooks.runWithinDrainTask(op.taskId, exec);
       } else {
@@ -150,19 +162,23 @@ export function runExclusiveHostSaveV42<T>(work: () => Promise<T>): Promise<T> {
   _hostFlushQueue = result.then(() => undefined, () => undefined);
   return result;
 }
-export function runSerializedHostFlushV4(cr: any, silent = true, opts?: { readonly isFinalSave?: boolean }): Promise<boolean> {
+export function runSerializedHostFlushV4(cr: any, silent = true, opts?: { readonly isFinalSave?: boolean; readonly writeContext?: TabLeaseWriteContextV41 }): Promise<boolean> {
   const hooks = _leaseHooks;
-  const isFinal = Boolean(opts?.isFinalSave || hooks?.isFinalSaveActive?.());
+  const isFinal = Boolean(opts?.isFinalSave);
   const op = !isFinal && hooks?.beginOperation ? hooks.beginOperation('host_flush') : undefined;
   if (!isFinal && op === null) {
     return Promise.resolve(false);
   }
+  if (op?.scope) _lastObservedOwnerScope = op.scope;
+  const ownerScope = opts?.writeContext?.scope ?? op?.scope ?? hooks?.getActiveOwnerScope?.() ?? _lastObservedOwnerScope ?? undefined;
+  const writeCtx: TabLeaseWriteContextV41 | undefined = opts?.writeContext
+    ?? (isFinal && ownerScope ? { scope: ownerScope, isFinalSave: true } : (op && ownerScope ? { scope: ownerScope, drainTaskId: op.taskId } : undefined));
   return runExclusiveHostSaveV42(async () => {
     if (op && !op.isScopeValid()) {
       op.complete();
       return false;
     }
-    const exec = async () => executeSingleHostFlushV4(cr, silent);
+    const exec = async () => executeSingleHostFlushV4(cr, silent, writeCtx);
     try {
       const saved = op && hooks?.runWithinDrainTask
         ? await hooks.runWithinDrainTask(op.taskId, exec)
@@ -184,7 +200,7 @@ export function runSerializedHostFlushV4(cr: any, silent = true, opts?: { readon
   });
 }
 
-async function executeSingleHostFlushV4(cr: any, silent: boolean): Promise<boolean> {
+async function executeSingleHostFlushV4(cr: any, silent: boolean, writeCtx?: TabLeaseWriteContextV41): Promise<boolean> {
   if (cr.lastCrc32) {
     const saved = await tryRestoreRollingBuffersV4(cr.getStorageAdapter());
     if (!saved.restored || saved.bundle.checksumCrc32 !== cr.lastCrc32 || saved.bundle.bufferTag === cr.activeBufferTag) return false;
@@ -212,7 +228,7 @@ async function executeSingleHostFlushV4(cr: any, silent: boolean): Promise<boole
         slots: payloadObj.slots,
         realms: Object.values(cr.realms),
         items: Object.values(cr.itemsLedger),
-      }),
+      }, writeCtx),
     );
   } catch {
     saved = false;

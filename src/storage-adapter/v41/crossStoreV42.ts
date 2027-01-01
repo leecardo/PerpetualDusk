@@ -129,10 +129,12 @@ export async function resolveHostV42(staged: StagedHostV42, adapter?: IV41Storag
   return saved.status === 'committed' ? host : null;
 }
 
+import type { TabLeaseWriteContextV41 } from './tabLeaseWriteGuardV41.js';
+
 export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41StorageAdapter,
   bundle: RollingBufferBundle, next: ChronicleSaveEnvelopeV41 | null, expectedHash: string | null,
   operation: Pick<TransactionReceiptV42, 'transactionId' | 'characterId' | 'runOrBatchId' | 'phase' | 'sequence' | 'hostRevision'>,
-  valid: () => boolean, archive?: ArchiveReplacementV42) {
+  valid: () => boolean, archive?: ArchiveReplacementV42, writeContext?: TabLeaseWriteContextV41) {
   if (!host.loadRollingBufferDetailed || !adapter.applyIntent || !adapter.readReceipt || !valid()) throw new Error('无有效租约或存储不支持跨库提交');
   if (!next && !archive) throw new Error('缺少角色提交载荷');
   let slimNext = next;
@@ -174,11 +176,11 @@ export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41St
       (inactiveRes.status === 'OK' && inactiveRes.bundle.savedAt >= previousRes.bundle.savedAt)) {
     throw new Error('宿主版本已变化');
   }
-  const prepared = await adapter.applyIntent(intent, false, valid);
+  const prepared = await adapter.applyIntent(intent, false, valid, writeContext);
   if (prepared.status === 'committed') return prepared;
   const previous = previousRes.bundle;
   const staged: StagedHostV42 = { ...bundle, pendingV42: intent };
-  if (!valid() || !await host.saveRollingBuffer(bundle.bufferTag, staged)) throw new Error('宿主暂存失败');
+  if (!valid() || !await host.saveRollingBuffer(bundle.bufferTag, staged, undefined, writeContext)) throw new Error('宿主暂存失败');
   const saved = await host.loadRollingBufferDetailed(bundle.bufferTag);
   if (saved.status !== 'EMPTY' || saved.pendingHash !== intent.receipt.payloadHash) throw new Error('宿主暂存校验失败');
   const check = await host.loadRollingBuffer(previous.bufferTag);
@@ -186,7 +188,7 @@ export async function commitCrossStoreV42(host: IStorageAdapter, adapter: IV41St
     throw new Error('租约失效或宿主版本已变化');
   }
   try {
-    return await adapter.applyIntent(intent, true, valid);
+    return await adapter.applyIntent(intent, true, valid, writeContext);
   } catch (error) {
     const receipt = await adapter.readReceipt(operation.transactionId);
     if (receipt?.status === 'committed' && receipt.payloadHash === intent.receipt.payloadHash) return receipt;

@@ -24,6 +24,7 @@ export function readArchiveSnapshotV42(records: ReadonlyMap<string, DualBankSlot
   const slotRows = [...records].filter(([key]) => key.startsWith('pd:v41:')).sort(([a], [b]) => a.localeCompare(b));
   const vaultRows = [...records].filter(([key]) => key.startsWith('vault43:')).sort(([a], [b]) => a.localeCompare(b));
   const envelopes = slotRows.map(([key, record]) => {
+    if (record.activeBank !== 'A' && record.activeBank !== 'B') throw new Error('整档包含指针损坏的角色档');
     const raw = record.activeBank === 'A' ? record.bankA : record.bankB;
     const checked = parseAndVerifyBankJsonV41(raw);
     if (!checked.ok || !checked.envelope || formatSlotStorageKeyV41(checked.envelope) !== key) {
@@ -32,6 +33,7 @@ export function readArchiveSnapshotV42(records: ReadonlyMap<string, DualBankSlot
     return checked.envelope;
   });
   const vaults = vaultRows.map(([key, record]) => {
+    if (record.activeBank !== 'A' && record.activeBank !== 'B') throw new Error('整档包含指针损坏的共享仓库档');
     const raw = record.activeBank === 'A' ? record.bankA : record.bankB;
     const checked = parseAndVerifyDomainVaultJsonV43(raw);
     if (!checked.ok || !checked.vault || formatDomainVaultKeyV43(checked.vault) !== key) {

@@ -43,6 +43,7 @@ import {
   type SingleKeyCraftQuoteV42,
   type WalletDebitV42,
 } from './paymentQuotesAndEmbersV42.js';
+import type { TabLeaseWriteContextV41 } from '../../../storage-adapter/v41/tabLeaseWriteGuardV41.js';
 import type { EndgameRealmKindV42 } from './waypointAndRealmCatalogV42.js';
 
 export type EconomyHostHandleV42 = Pick<RollingBufferBundle, 'slots' | 'realms' | 'itemsLedger' | 'activeSlotId'> & {
@@ -93,6 +94,7 @@ export interface EconomyTxBaseContextV42 {
   readonly sequence: number;
   readonly valid: () => boolean;
   readonly config?: Partial<MaterialEconomyConfigV42>;
+  readonly writeContext?: TabLeaseWriteContextV41;
 }
 
 export interface VerifiedStoresSnapshotV42 {
@@ -311,7 +313,7 @@ export async function checkExistingReceiptV42(
 }
 
 export async function commitPreparedEconomyTxLockedV42(
-  ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid'>,
+  ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid' | 'writeContext'>,
   prepared: PreparedEconomyCrossStoreTxV42,
 ): Promise<CommittedEconomyTxResultV42> {
   if (!ctx.valid()) throw new Error('无有效写入租约');
@@ -325,6 +327,8 @@ export async function commitPreparedEconomyTxLockedV42(
     prepared.expectedHash,
     prepared.operation,
     ctx.valid,
+    undefined,
+    ctx.writeContext,
   );
   if (!ctx.valid()) throw new Error('提交后租约已转移，请重新加载');
   syncHostHandleFromBundleV42(ctx.cr, prepared.hostBundle);
@@ -338,7 +342,7 @@ export async function commitPreparedEconomyTxLockedV42(
 }
 
 export function commitPreparedEconomyTxV42(
-  ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid'>,
+  ctx: Pick<EconomyTxBaseContextV42, 'cr' | 'adapter' | 'valid' | 'writeContext'>,
   prepared: PreparedEconomyCrossStoreTxV42,
 ): Promise<CommittedEconomyTxResultV42> {
   return runExclusiveHostSaveV42(() => commitPreparedEconomyTxLockedV42(ctx, prepared));

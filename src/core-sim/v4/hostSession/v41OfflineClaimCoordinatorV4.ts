@@ -1,8 +1,4 @@
-/**
- * PerpetualDusk V4.1 · Unified Offline Settlement & Safe Claim Orchestrator (Zero-DOM)
- * Enforces single-flight mutual exclusion, lease-valid batch commits before deduction,
- * proportional partial-failure recovery without replay, and stash-full preservation.
- */
+/** PerpetualDusk V4.1 · Unified Offline Settlement & Claim Orchestrator */
 
 import { Game } from '../../state.js';
 import { supplyClearedWavesV4 } from './shellBeltPotionsV4.js';
@@ -250,11 +246,11 @@ export async function settleOfflineSecondsIntoV41DetailedV4(
         stopReason: 'storage_error', errorCode: 'OFFLINE_CROSS_STORE_REQUIRED' };
     }
     let receipt: OfflineSettlementReceiptV41 | undefined;
-    await enqueueTrackedSettlementV4('offline_v42', async () => {
+    await enqueueTrackedSettlementV4('offline_v42', async (writeContext) => {
       const hooks = getShellLeaseHooksV4();
       const captured = hooks?.captureWriteValidityCheck ? hooks.captureWriteValidityCheck() : () => true;
       const valid = () => Boolean(captured?.()) && v41 === getAlignedV41SessionV4();
-      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid, { adaptiveFullDrain: true, sealOnStashFull });
+      receipt = await resumeOfflineClaimV42(chronicle, v41, adapter, valid, { adaptiveFullDrain: true, sealOnStashFull, writeContext });
     });
     return receipt ?? { ok: false, requestedSec, settledSec: 0, settledBatches: 0, totalBatches: 0,
       stopReason: 'lease_revoked', errorCode: 'LEASE_NOT_ACTIVE' };
@@ -391,27 +387,27 @@ async function applySettledReceiptToHostV41(
     if (v41 !== getAlignedV41SessionV4()) return { remainingSec: cr?.getUnclaimedOfflineSeconds?.() ?? 0, hostSaved: false };
     const pNow = v41.getSession().offlinePlan!;
     const remainingSec = pNow.done >= pNow.batches ? 0 : Math.max(cr?.getUnclaimedOfflineSeconds?.() ?? 0, Math.max(0, pNow.seconds - (pNow.elapsed ?? 0)));
-    cr.v4Session?.advanceLiveLevel?.(cr.getActiveSlot?.()?.level);
-    cr.v4Session?.refreshShellBuild?.(cr.getActiveSlot?.());
-    const rng = v41.getSession().offlinePlan!.snapshotV42!.nextRng;
+    const sl = cr.getActiveSlot?.();
+    if (sl) {
+      cr.v4Session?.refreshShellBuild?.(sl);
+      cr.v4Session?.advanceLiveLevel?.(sl.level);
+      cr.v4Session?.syncLoadoutToLiveWorld?.();
+      if (pNow.done >= pNow.batches && receipt.stopReason !== 'lease_revoked' && receipt.stopReason !== 'storage_error' && v41.getSession().build.level !== sl.level) {
+        await syncV41HeroProgressionFromHostSlotV4(sl);
+      }
+    }
+    const rng = pNow.snapshotV42!.nextRng;
     if (cr.v4Session?.getLiveWorld) cr.v4Session.getLiveWorld().rng = { ...rng };
     cr.projectPandemoniumLedger?.(cr.getActiveRealmObj?.()?.pandemonium);
-    const cursor = cr.getActiveSlot?.()?.waypointOfflineCursorV42;
-    if (cursor && cr.getActiveSlot?.()?.activeWaypointId === cursor.waypointId) cr.getActiveSlot().waypointWaveNumber = cursor.nextWaveNumber;
+    const cursor = sl?.waypointOfflineCursorV42;
+    if (cursor && sl?.activeWaypointId === cursor.waypointId) sl.waypointWaveNumber = cursor.nextWaveNumber;
     if (stage8) {
-      const p = v41.getSession().offlinePlan!;
-      const source = p.snapshotV42!.templates[0];
+      const source = pNow.snapshotV42!.templates[0];
       const label = offlineSourceLabelV42(source).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const v42Banner = formatOfflineClaimOutcomeBannerV47({
-        stopReason: receipt.stopReason,
-        settledBatches: receipt.settledBatches,
-        totalBatches: receipt.totalBatches,
-        settledSec: receipt.settledSec,
-        remainingSec,
-        wavesSettled: receipt.settledBatches,
-        xpGained: p.snapshotV42?.xpGained ?? 0,
-        lootChecks: receipt.settledBatches,
-        errorCode: receipt.errorCode,
+        stopReason: receipt.stopReason, settledBatches: receipt.settledBatches, totalBatches: receipt.totalBatches,
+        settledSec: receipt.settledSec, remainingSec, wavesSettled: receipt.settledBatches,
+        xpGained: pNow.snapshotV42?.xpGained ?? 0, lootChecks: receipt.settledBatches, errorCode: receipt.errorCode,
         sealed: pNow.done >= pNow.batches && receipt.stopReason !== 'completed',
       });
       stage8.lastReportHtml = `${v42Banner.reportHtmlZh}<p class="text-[11px] text-stone-400 mt-1">离线来源：${label}</p>`;

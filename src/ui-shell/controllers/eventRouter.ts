@@ -231,9 +231,9 @@ export function restartLoopTimer() {
     }
   }, bgIntervalMs);
 }
-setTabLeaseRestartClockHook(restartLoopTimer);
 
 export function bindAllEvents() {
+  setTabLeaseRestartClockHook(restartLoopTimer);
   bindOnlineWaveFlushSchedulerV43((flushNow) => {
     let cancelled = false;
     queueMicrotask(() => {
@@ -862,6 +862,7 @@ export function bindAllEvents() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && getWaypointUiStateV42().confirmDraft) {
       e.preventDefault();
+      e.stopImmediatePropagation();
       const sel = cancelWaypointSwitchConfirmV42();
       if (typeof ChronicleRuntime !== 'undefined') ChronicleRuntime.renderExpeditionAndSlotsUI?.();
       restoreWaypointTriggerFocus(sel);
@@ -969,11 +970,13 @@ export function bindAllEvents() {
     inpRenVal.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        e.stopPropagation();
         if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.renamingSlotId) {
           ChronicleRuntime.renameCharacterSlot(ChronicleRuntime.renamingSlotId, inpRenVal.value);
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         closeRenFn();
       }
     });
@@ -1349,6 +1352,7 @@ export function bindAllEvents() {
       const cardEl = target.closest('[data-grail-card-open]') as HTMLElement | null;
       if (cardEl && target === cardEl) {
         e.preventDefault();
+        e.stopPropagation();
         const tk = cardEl.getAttribute('data-grail-card-open') || '';
         (Game as any)._grailPinnedTipKey = (Game as any)._grailPinnedTipKey === tk ? '' : tk;
         renderGrailView(true);
@@ -1356,18 +1360,24 @@ export function bindAllEvents() {
     } else if (e.key === 'Escape') {
       const phDrawer = document.getElementById('grailPhantomChallengeDrawer');
       if (phDrawer && !phDrawer.classList.contains('hidden')) {
+        e.preventDefault();
+        e.stopPropagation();
         phDrawer.classList.add('hidden');
         document.getElementById('btnTogglePhantomChallengeDrawer')?.setAttribute('aria-expanded', 'false');
         document.getElementById('btnTogglePhantomChallengeDrawer')?.focus();
         return;
       }
       if ((Game as any)._grailPinnedTipKey) {
+        e.preventDefault();
+        e.stopPropagation();
         (Game as any)._grailPinnedTipKey = '';
         renderGrailView(true);
         return;
       }
       const side = document.getElementById('grailSidebarPanel');
       if (side && typeof window !== 'undefined' && window.innerWidth < 1024 && !side.classList.contains('hidden')) {
+        e.preventDefault();
+        e.stopPropagation();
         side.classList.add('hidden');
         document.getElementById('btnToggleGrailVolumeDrawer')?.setAttribute('aria-expanded', 'false');
         document.getElementById('btnToggleGrailVolumeDrawer')?.focus();
@@ -1523,11 +1533,14 @@ export function bindAllEvents() {
       if (e.key !== 'Escape') return;
       const activeEl = document.activeElement as HTMLElement | null;
       if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         activeEl.blur();
         return;
       }
       // Layered top-down dismissal for all floating overlays/modals/drawers with focus restoration
       const layeredOverlays: Array<readonly [string, string | null, string | null]> = [
+        ['wipeAllChronicleModal', 'btnCancelWipeAllChronicle', null],
         ['mobileTouchTooltipModal', 'btnCloseMobileTouchTooltip', null],
         ['invBatchPreviewModal', 'btnCloseInvBatchPreview', 'btnV41MultiSalvagePreview'],
         ['invContextActionModal', 'btnCloseInvContextModal', null],
@@ -1542,6 +1555,7 @@ export function bindAllEvents() {
         const el = document.getElementById(modalId);
         if (!el || el.classList.contains('hidden')) continue;
         e.preventDefault();
+        e.stopImmediatePropagation();
         const closeBtn = closeBtnId ? document.getElementById(closeBtnId) : null;
         if (closeBtn) closeBtn.click();
         else el.classList.add('hidden');
@@ -1551,12 +1565,14 @@ export function bindAllEvents() {
       const mobInvClose = document.querySelector<HTMLElement>('[data-v44-close-mob-inspector]');
       if (mobInvClose && document.getElementById('mobInvSheetBackdrop')) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         mobInvClose.click();
         return;
       }
       const archModal = document.getElementById('campfireArchiveManageModal');
       if (archModal && !archModal.classList.contains('hidden')) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         archModal.classList.add('hidden');
         document.getElementById('btnCampfireOpenArchiveManage')?.focus();
         return;
@@ -1564,6 +1580,7 @@ export function bindAllEvents() {
       const campModal = document.getElementById('campfireHallModal');
       if (campModal && !campModal.classList.contains('hidden') && typeof SanctuaryBuildAndCodex !== 'undefined') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         const curHero = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
         const canEnterHero = Boolean(curHero && !curHero.isFallenHardcore);
         if (SanctuaryBuildAndCodex.campfireMode === 'first_sight' && SanctuaryBuildAndCodex.campfireWizardStep > 1) {
@@ -1584,12 +1601,16 @@ export function bindAllEvents() {
       }
       const charMore = document.getElementById('charHeaderMoreDropdown');
       if (charMore && !charMore.classList.contains('hidden')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         charMore.classList.add('hidden');
         document.getElementById('btnCharToggleMoreMenu')?.focus();
         return;
       }
       const charSmart = document.getElementById('charSmartAllocDropdown');
       if (charSmart && !charSmart.classList.contains('hidden')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         charSmart.classList.add('hidden');
         document.getElementById('btnToggleSmartAllocMenu')?.focus();
       }

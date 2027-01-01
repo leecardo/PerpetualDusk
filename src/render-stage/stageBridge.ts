@@ -514,7 +514,7 @@ export const RealStageBridge: any = {
 
   _scheduleSpriteRetry() {
     this._cancelSpriteRetry();
-    if (this.tier === 'text_gothic' || this._spriteRetryWorkers >= 6) return;
+    if (this.pausedByTabLease || this.tier === 'text_gothic' || this._spriteRetryWorkers >= 6) return;
     let due = Infinity;
     for (const task of this._failedAssetTasks.values()) due = Math.min(due, task.due);
     if (Number.isFinite(due)) {
@@ -564,7 +564,9 @@ export const RealStageBridge: any = {
   _isImgCacheEntryReady(entry: any): boolean {
     const img = entry && typeof entry === 'object' && 'img' in entry ? entry.img : entry;
     if (!img) return false;
-    return Number(img.naturalWidth || img.width || 0) > 0;
+    if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) return img.width > 0;
+    if ('complete' in img && !img.complete) return false;
+    return ('naturalWidth' in img ? Number(img.naturalWidth || 0) : Number(img.width || 0)) > 0;
   },
 
   preloadCampfireHallAssets(style?: 'hd2d' | 'fc8') {
@@ -2351,6 +2353,7 @@ export const RealStageBridge: any = {
   pausedByTabLease: false,
   stopLoopForTabLease() {
     this.pausedByTabLease = true;
+    this._cancelSpriteRetry?.();
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -2364,6 +2367,7 @@ export const RealStageBridge: any = {
     if (this.pausedByTabLease) return;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.resizeCanvas();
+    this._scheduleSpriteRetry?.();
     this.renderLoop();
   },
   paperDoll8BitAnimEnabled: true,
@@ -3716,19 +3720,52 @@ export const RealStageBridge: any = {
     };
   },
 
+  _glCvs: null as HTMLCanvasElement | null,
+  _glContextLost: false,
+
   initWebGLCompositor(w, h) {
     if (typeof document === 'undefined') return null;
+    if (this._glContextLost) return null;
     if (this._glState && this._glState.failed) return null;
+    if (this._glState?.gl && typeof this._glState.gl.isContextLost === 'function' && this._glState.gl.isContextLost()) {
+      this._glContextLost = true;
+      this._glState = null;
+      return null;
+    }
     if (!this._glState) {
+      let gl: WebGLRenderingContext | null = null;
       try {
-        const cvs = document.createElement('canvas');
+        let cvs = this._glCvs;
+        if (!cvs) {
+          cvs = document.createElement('canvas');
+          this._glCvs = cvs;
+          if (typeof cvs.addEventListener === 'function') {
+            cvs.addEventListener('webglcontextlost', (ev: Event) => {
+              ev.preventDefault?.();
+              if (this._glCvs === cvs) {
+                this._glContextLost = true;
+                this._glState = null;
+              }
+            });
+            cvs.addEventListener('webglcontextrestored', () => {
+              if (this._glCvs === cvs) {
+                this._glContextLost = false;
+                this._glState = null;
+              }
+            });
+          }
+        }
         cvs.width = w;
         cvs.height = h;
-        const gl = (typeof cvs.getContext === 'function'
+        gl = (typeof cvs.getContext === 'function'
           ? (cvs.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false }) || cvs.getContext('experimental-webgl'))
           : null) as WebGLRenderingContext | null;
         if (!gl || typeof gl.createShader !== 'function') {
           this._glState = { failed: true };
+          return null;
+        }
+        if (typeof gl.isContextLost === 'function' && gl.isContextLost()) {
+          this._glContextLost = true;
           return null;
         }
         const vsSrc = HD2D_QUAD_VERT_GLSL;
@@ -3781,7 +3818,12 @@ export const RealStageBridge: any = {
           uShock: gl.getUniformLocation(prog, 'uShock')
         };
       } catch {
-        this._glState = { failed: true };
+        if (gl && typeof gl.isContextLost === 'function' && gl.isContextLost()) {
+          this._glContextLost = true;
+          this._glState = null;
+        } else {
+          this._glState = { failed: true };
+        }
         return null;
       }
     }
@@ -4345,7 +4387,12 @@ export const RealStageBridge: any = {
     const ph = Math.max(1, Math.round(h * glDpr));
     const simple = this.lowFxMode || this.powerSaveMode;
     const glSt = simple ? null : this.initWebGLCompositor(pw, ph);
-    if (glSt && !glSt.failed) {
+    const glLost = Boolean(glSt && !glSt.failed && typeof glSt.gl?.isContextLost === 'function' && glSt.gl.isContextLost());
+    if (glLost) {
+      this._glContextLost = true;
+      this._glState = null;
+    }
+    if (glSt && !glSt.failed && !glLost) {
       const gl = glSt.gl;
       gl.viewport(0, 0, pw, ph);
       gl.useProgram(glSt.prog);

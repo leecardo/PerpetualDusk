@@ -50,10 +50,11 @@ export function nextLogicalClockMsV4(explicitMs?: number): number {
   return _logicalClockMs;
 }
 
-export function holdSlotAtCampV4(sl: { battleTrackMode?: string; currentNodeId?: string; _manualCampHold?: boolean }): void {
+export function holdSlotAtCampV4(sl: { battleTrackMode?: string; currentNodeId?: string; _manualCampHold?: boolean; navEpochV48?: number }): void {
   sl.battleTrackMode = 'expedition';
   sl.currentNodeId = 'd0_camp';
   sl._manualCampHold = true;
+  sl.navEpochV48 = Math.max(0, Math.floor(Number(sl.navEpochV48 || 0))) + 1;
 }
 
 export const HELL_TORMENT_OATHS_V4 = [

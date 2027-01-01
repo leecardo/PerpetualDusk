@@ -103,7 +103,7 @@ export function resolveLiveBattleTelemetryContextV44(
     ? `wp:${String(curr?.waypointId || sl?.activeWaypointId || 'wp_a1_crypt')}`
     : `dag:${String(curr?.nodeId || sl?.currentNodeId || 'd0_camp')}`;
   const difficulty = String(sl?.difficulty || v41?.getSession().difficulty || 'normal');
-  const tormentTier = Math.max(0, Math.floor(Number(sl?.hellTormentTier ?? 0)));
+  const tormentTier = difficulty === 'hell' ? Math.max(0, Math.floor(Number(sl?.hellTormentTier ?? 0))) : 0;
   let isTz = false;
   if (chronicle && sl && curr) {
     isTz = Boolean(resolveEffectiveZoneAndDropLevelsV4(chronicle, sl, curr).isTz);

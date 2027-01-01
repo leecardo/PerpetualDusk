@@ -287,7 +287,7 @@ export const ChronicleRuntime: any = {
     if (this.hasActiveCharacter()) ensureLiveV4Session().refreshShellBuild(this.getActiveSlot());
     void this.flushToIdb(true);
   },
-  async flushToIdb(silent = true, opts?: { readonly isFinalSave?: boolean }): Promise<boolean> {
+  async flushToIdb(silent = true, opts?: { readonly isFinalSave?: boolean; readonly writeContext?: any }): Promise<boolean> {
     return runSerializedHostFlushV4(this, silent, opts);
   },
   waitForPendingHostSaves(): Promise<void> {
@@ -370,6 +370,7 @@ export const ChronicleRuntime: any = {
     if (!prepareHostNavigationTurnV43(true)) return;
     invalidateLiveOfflineV42('navigation');
     sl.hellTormentTier = (Number(sl.hellTormentTier || 0) + 1) % HELL_TORMENT_OATHS_V4.length;
+    sl.navEpochV48 = Math.max(0, Math.floor(Number(sl.navEpochV48 || 0))) + 1;
     sl.waypointWaveNumber = 1; sl.waypointCycleIndex = 1; AutoCruiseCore.wavesClearedInCurrentNode = 0;
     void syncV41HeroProgressionFromHostSlotV4(sl);
     spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave(); renderAll();

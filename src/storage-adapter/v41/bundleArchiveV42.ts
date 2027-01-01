@@ -2,6 +2,7 @@ import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256.js'
 import { tryRestoreRollingBuffersV4 } from '../../core-sim/v4/hostSession/shellArchiveCodecV4.js';
 import type { IStorageAdapter, RollingBufferBundle } from '../types.js';
 import type { IV41StorageAdapter } from './typesV41.js';
+import type { TabLeaseWriteContextV41 } from './tabLeaseWriteGuardV41.js';
 import { commitCrossStoreV42 } from './crossStoreV42.js';
 import { archiveHostCrcV42, archiveHostV42, decodeBundleArchiveV42, encodeBundleArchiveV42,
   type ArchiveHostV42, type BundleArchiveV42 } from './bundleArchiveCodecV42.js';
@@ -30,7 +31,7 @@ function rejectUnsafeReplacementV42(local: BundleArchiveV42, incoming: BundleArc
 }
 
 export async function importBundleArchiveV42(host: IStorageAdapter, adapter: IV41StorageAdapter, code: string,
-  valid: () => boolean, confirm: (message: string) => boolean): Promise<RollingBufferBundle> {
+  valid: () => boolean, confirm: (message: string) => boolean, writeContext?: TabLeaseWriteContextV41): Promise<RollingBufferBundle> {
   const incoming = decodeBundleArchiveV42(code);
   const local = await readConsistentArchiveV42(host, adapter, valid);
   rejectUnsafeReplacementV42(decodeBundleArchiveV42(local.code), incoming);
@@ -52,7 +53,7 @@ export async function importBundleArchiveV42(host: IStorageAdapter, adapter: IV4
     expectedHash: local.snapshot.hash,
     envelopes: incoming.envelopes,
     ...(incoming.vaults ? { vaults: incoming.vaults } : {}),
-  });
+  }, writeContext);
   if (!valid()) throw new Error('整档已提交但租约已转移，请重新加载');
   return bundle;
 }

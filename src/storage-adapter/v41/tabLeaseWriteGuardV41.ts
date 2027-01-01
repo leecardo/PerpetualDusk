@@ -277,83 +277,49 @@ export function createGuardedV41StorageAdapter(
   inner: IV41StorageAdapter,
   gate: TabLeaseWriteGateV41,
 ): IV41StorageAdapter {
+  const canExplicitWrite = (ctx?: TabLeaseWriteContextV41): boolean => {
+    const scope = gate.getActiveOwnerScope();
+    return gate.isPermissiveTestMode() || !scope || scope.canCommitCas(ctx);
+  };
+  const guardedCas = async (op: string, fn: () => Promise<V41CasCommitResult>, ctx?: TabLeaseWriteContextV41): Promise<V41CasCommitResult> => {
+    if (!canExplicitWrite(ctx)) return { status: 'LEASE_CONTENTION', errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
+    const res = await gate.trackWrite(op, fn, ctx);
+    return res.allowed ? res.value : { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
+  };
   return {
-    get adapterKind() {
-      return inner.adapterKind;
-    },
+    get adapterKind() { return inner.adapterKind; },
     loadSlot: (coord: V41SlotCoordinate): Promise<V41LoadSlotResult> => inner.loadSlot(coord),
     readArchiveSnapshot: inner.readArchiveSnapshot?.bind(inner),
     readReceipt: inner.readReceipt?.bind(inner),
-    applyIntent: inner.applyIntent && (async (intent, publish, valid) => {
+    applyIntent: inner.applyIntent && (async (intent, publish, valid, writeContext) => {
       const owner = gate.getActiveOwnerScope();
+      if (!canExplicitWrite(writeContext)) throw new Error('LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED');
       const res = await gate.trackWrite('v41.crossStore', () => inner.applyIntent!(intent, publish,
-        () => owner === gate.getActiveOwnerScope() && gate.assertWriteAllowed('v41.crossStore').ok && valid()));
+        () => owner === gate.getActiveOwnerScope() && canExplicitWrite(writeContext) && gate.assertWriteAllowed('v41.crossStore', writeContext).ok && valid()), writeContext);
       if (!res.allowed) throw new Error(res.errorCode);
       return res.value;
     }),
     exportWholeSaveJson: (coord: V41SlotCoordinate) => inner.exportWholeSaveJson(coord),
     exportArchiveCode: (coord: V41SlotCoordinate) => inner.exportArchiveCode(coord),
-    async commitSlotCas(
-      coord: V41SlotCoordinate,
-      nextDraft: ChronicleEnvelopeDraftV41,
-      options: V41CasCommitOptions,
-    ): Promise<V41CasCommitResult> {
-      const scope = gate.getActiveOwnerScope();
-      if (scope && !scope.canCommitCas(options.writeContext)) {
-        return { status: 'LEASE_CONTENTION', errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
-      }
-      const res = await gate.trackWrite('v41.commitSlotCas', () => inner.commitSlotCas(coord, nextDraft, options), options.writeContext);
-      if (!res.allowed) {
-        return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
-      }
-      return res.value;
-    },
+    commitSlotCas: (coord, nextDraft, options) => guardedCas('v41.commitSlotCas', () => inner.commitSlotCas(coord, nextDraft, options), options.writeContext),
     async restoreVerifiedBackup(coord: V41SlotCoordinate): Promise<V41LoadSlotResult> {
+      if (!canExplicitWrite()) {
+        return { status: 'READONLY_RECOVERY', mode: 'readonly_recovery', envelope: null, recoverableBackupRev: null, errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
+      }
       const res = await gate.trackWrite('v41.restoreVerifiedBackup', () => inner.restoreVerifiedBackup(coord));
-      if (!res.allowed) {
-        return {
-          status: 'READONLY_RECOVERY',
-          mode: 'readonly_recovery',
-          envelope: null,
-          recoverableBackupRev: null,
-          errorCode: res.errorCode,
-        };
-      }
-      return res.value;
+      return res.allowed ? res.value : { status: 'READONLY_RECOVERY', mode: 'readonly_recovery', envelope: null, recoverableBackupRev: null, errorCode: res.errorCode };
     },
-    async freezeExpertPermadeath(coord: V41SlotCoordinate, expectedRev: number): Promise<V41CasCommitResult> {
-      const res = await gate.trackWrite('v41.freezeExpertPermadeath', () =>
-        inner.freezeExpertPermadeath(coord, expectedRev),
-      );
-      if (!res.allowed) {
-        return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
-      }
-      return res.value;
-    },
-    async importWholeSaveJson(coord: V41SlotCoordinate, rawJson: string): Promise<V41CasCommitResult> {
-      const res = await gate.trackWrite('v41.importWholeSaveJson', () => inner.importWholeSaveJson(coord, rawJson));
-      if (!res.allowed) {
-        return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
-      }
-      return res.value;
-    },
-    async importArchiveCode(coord: V41SlotCoordinate, rawCode: string): Promise<V41CasCommitResult> {
-      const res = await gate.trackWrite('v41.importArchiveCode', () => inner.importArchiveCode(coord, rawCode));
-      if (!res.allowed) {
-        return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
-      }
-      return res.value;
-    },
+    freezeExpertPermadeath: (coord, expectedRev) => guardedCas('v41.freezeExpertPermadeath', () => inner.freezeExpertPermadeath(coord, expectedRev)),
+    importWholeSaveJson: (coord, rawJson) => guardedCas('v41.importWholeSaveJson', () => inner.importWholeSaveJson(coord, rawJson)),
+    importArchiveCode: (coord, rawCode) => guardedCas('v41.importArchiveCode', () => inner.importArchiveCode(coord, rawCode)),
     async deleteSlot(coord: V41SlotCoordinate): Promise<void> {
-      const res = await gate.trackWrite('v41.deleteSlot', async () => {
-        if (inner.deleteSlot) await inner.deleteSlot(coord);
-      });
+      if (!canExplicitWrite()) throw new Error('LEASE_CONTENTION:LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED');
+      const res = await gate.trackWrite('v41.deleteSlot', async () => { if (inner.deleteSlot) await inner.deleteSlot(coord); });
       if (!res.allowed) throw new Error(`LEASE_CONTENTION:${res.errorCode}`);
     },
     async wipeAllSlots(domain?: 'normal' | 'expert'): Promise<void> {
-      const res = await gate.trackWrite('v41.wipeAllSlots', async () => {
-        if (inner.wipeAllSlots) await inner.wipeAllSlots(domain);
-      });
+      if (!canExplicitWrite()) throw new Error('LEASE_CONTENTION:LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED');
+      const res = await gate.trackWrite('v41.wipeAllSlots', async () => { if (inner.wipeAllSlots) await inner.wipeAllSlots(domain); });
       if (!res.allowed) throw new Error(`LEASE_CONTENTION:${res.errorCode}`);
     },
   };

@@ -1,17 +1,28 @@
 // Only the clear's progress is speculative. Keep later navigation, UI edits and prior committed samples live.
-const fields = ['level', 'xp', 'battleTrackMode', 'activeWaypointId', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak',
-  'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties', 'currentNodeId', 'waveStatusV46'];
+const progressOnlyFields = ['level', 'xp', 'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties'];
+const fields = [...progressOnlyFields, 'battleTrackMode', 'activeWaypointId', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak', 'currentNodeId', 'waveStatusV46'];
+
+export function bumpSlotNavEpochV48(slot: any): number {
+  if (!slot || typeof slot !== 'object') return 0;
+  slot.navEpochV48 = Math.max(0, Math.floor(Number(slot.navEpochV48 || 0))) + 1;
+  return slot.navEpochV48;
+}
 
 export function captureWaveProgressV45(slot: any) {
+  const capturedEpoch = Number(slot?.navEpochV48 || 0);
   const values = Object.fromEntries(fields.map(k => [k, slot[k]]));
   const snapshot = JSON.parse(JSON.stringify(values));
   const cleared = slot.dagNodes?.map((node: any) => node.cleared);
   return (target: any) => {
-    for (const k of fields) {
+    if (!target) return;
+    const sameNav = Number(target.navEpochV48 || 0) === capturedEpoch;
+    for (const k of (sameNav ? fields : progressOnlyFields)) {
       if (snapshot[k] !== undefined) target[k] = snapshot[k];
       else delete target[k];
     }
-    if (cleared && target.dagNodes) target.dagNodes = target.dagNodes.map((node: any, i: number) => ({ ...node, cleared: cleared[i] }));
+    if (sameNav && cleared && Array.isArray(target.dagNodes) && target.dagNodes.length === cleared.length) {
+      target.dagNodes = target.dagNodes.map((node: any, i: number) => ({ ...node, cleared: cleared[i] }));
+    }
   };
 }
 
@@ -22,10 +33,11 @@ export function queueWaveProgressV45(slot: Record<string, unknown>, before?: Wav
   const chain = pending.get(slot) ?? { count: 0, before };
   pending.set(slot, chain);
   chain.count++;
+  const capturedEpoch = Number((slot as any)?.navEpochV48 || 0);
   const after = captureWaveProgressV45(slot);
   const current = () => pending.get(slot) === chain;
   return {
-    current, after,
+    current, after, capturedEpoch,
     commit() {
       if (!current()) return;
       chain.before = after;

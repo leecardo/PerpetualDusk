@@ -11,7 +11,7 @@ import type {
   StoragePartitionMirror,
 } from './types';
 import { createPlatformV4StorageAdapter, type IV4StorageAdapter } from './v4';
-import type { TabLeaseWriteGateV41 } from './v41/tabLeaseWriteGuardV41';
+import type { TabLeaseWriteContextV41, TabLeaseWriteGateV41 } from './v41/tabLeaseWriteGuardV41';
 import { resolveHostV42, type StagedHostV42 } from './v41/crossStoreV42';
 import type { IV41StorageAdapter } from './v41/typesV41';
 
@@ -38,11 +38,25 @@ export function createGuardedV4StorageAdapter(
     exportWholeSaveJson: (coord) => inner.exportWholeSaveJson(coord),
     readRollingBankV4: inner.readRollingBankV4 ? (acct, tag) => inner.readRollingBankV4!(acct, tag) : undefined,
     async commitSlotCas(coord, nextDraft, options) {
+      const scope = gate.getActiveOwnerScope();
+      if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas()) {
+        return { status: 'LEASE_CONTENTION', errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
+      }
       const res = await gate.trackWrite('v4.commitSlotCas', () => inner.commitSlotCas(coord, nextDraft, options));
       if (!res.allowed) return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
       return res.value;
     },
     async restoreVerifiedBackup(coord) {
+      const scope = gate.getActiveOwnerScope();
+      if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas()) {
+        return {
+          status: 'READONLY_RECOVERY',
+          mode: 'readonly_recovery',
+          envelope: null,
+          recoverableBackupRev: null,
+          errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED',
+        };
+      }
       const res = await gate.trackWrite('v4.restoreVerifiedBackup', () => inner.restoreVerifiedBackup(coord));
       if (!res.allowed) {
         return {
@@ -56,6 +70,10 @@ export function createGuardedV4StorageAdapter(
       return res.value;
     },
     async freezeExpertPermadeath(coord, expectedRev) {
+      const scope = gate.getActiveOwnerScope();
+      if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas()) {
+        return { status: 'LEASE_CONTENTION', errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
+      }
       const res = await gate.trackWrite('v4.freezeExpertPermadeath', () =>
         inner.freezeExpertPermadeath(coord, expectedRev),
       );
@@ -63,18 +81,26 @@ export function createGuardedV4StorageAdapter(
       return res.value;
     },
     async importWholeSaveJson(coord, rawJson) {
+      const scope = gate.getActiveOwnerScope();
+      if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas()) {
+        return { status: 'LEASE_CONTENTION', errorCode: 'LEASE_EXPLICIT_CAS_CONTEXT_REQUIRED' };
+      }
       const res = await gate.trackWrite('v4.importWholeSaveJson', () => inner.importWholeSaveJson(coord, rawJson));
       if (!res.allowed) return { status: 'LEASE_CONTENTION', errorCode: res.errorCode };
       return res.value;
     },
-    async writeRollingBankV4(accountId, tag, rawJson) {
+    async writeRollingBankV4(accountId, tag, rawJson, writeContext) {
       if (typeof inner.writeRollingBankV4 !== 'function') return false;
-      const res = await gate.trackWrite('v4.writeRollingBankV4', () => inner.writeRollingBankV4!(accountId, tag, rawJson));
+      const scope = gate.getActiveOwnerScope();
+      if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas(writeContext)) return false;
+      const res = await gate.trackWrite('v4.writeRollingBankV4', () => inner.writeRollingBankV4!(accountId, tag, rawJson), writeContext);
       if (!res.allowed) return false;
       return Boolean(res.value);
     },
     async wipeRollingBanksV4(accountId) {
       if (typeof inner.wipeRollingBanksV4 !== 'function') return false;
+      const scope = gate.getActiveOwnerScope();
+      if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas()) return false;
       const res = await gate.trackWrite('v4.wipeRollingBanksV4', () => inner.wipeRollingBanksV4!(accountId));
       if (!res.allowed) return false;
       return Boolean(res.value);
@@ -95,6 +121,8 @@ export function createV4BackedPlatformStorageAdapter(
 
   const checkGate = (opName: string): boolean => {
     if (!gate) return true;
+    const scope = gate.getActiveOwnerScope();
+    if (!gate.isPermissiveTestMode() && scope && !scope.canCommitCas()) return false;
     return gate.assertWriteAllowed(opName).ok;
   };
 
@@ -178,14 +206,17 @@ export function createV4BackedPlatformStorageAdapter(
       tag: 'A' | 'B',
       bundle: RollingBufferBundle,
       partitions?: StoragePartitionMirror,
+      writeContext?: TabLeaseWriteContextV41,
     ): Promise<boolean> {
-      if (!checkGate('host.saveRollingBuffer')) return false;
+      const scope = gate?.getActiveOwnerScope();
+      if (gate && !gate.isPermissiveTestMode() && scope && !scope.canCommitCas(writeContext)) return false;
+      if (gate && !gate.assertWriteAllowed('host.saveRollingBuffer', writeContext).ok) return false;
       if (typeof v4Adapter.writeRollingBankV4 === 'function') {
-        const persistFn = () => v4Adapter.writeRollingBankV4!(acct, tag, JSON.stringify(bundle));
+        const persistFn = () => v4Adapter.writeRollingBankV4!(acct, tag, JSON.stringify(bundle), writeContext);
         let persisted = false;
         try {
           if (gate) {
-            const tracked = await gate.trackWrite('host.writeRollingBankV4', persistFn);
+            const tracked = await gate.trackWrite('host.writeRollingBankV4', persistFn, writeContext);
             persisted = tracked.allowed && Boolean(tracked.value);
           } else {
             persisted = Boolean(await persistFn());

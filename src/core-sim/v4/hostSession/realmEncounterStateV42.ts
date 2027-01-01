@@ -50,6 +50,39 @@ export function readRealmCharacterStateV42(realm: any, characterId: string): Rea
   return state ? cloneRealmDataV42(state) : { encounter: null, victories: {}, sunderEntitlement: null };
 }
 
+export function purgeDeletedHeroRealmStateV48(
+  realms: Record<string, any> | undefined,
+  deletedSlot: any,
+  remainingSlots: readonly any[],
+  explicitV41SlotId?: string,
+): void {
+  if (!realms || typeof realms !== 'object' || !deletedSlot) return;
+  const isHc = deletedSlot.realm === 'hardcore';
+  const realmPrefix = isHc ? 'hardcore:' : 'softcore:';
+  const v41Id = String(explicitV41SlotId || deletedSlot._v41SlotId || '');
+  const createdMs = deletedSlot._v41CreatedLogicalMs;
+  const exactId = v41Id && createdMs !== undefined ? `${v41Id}:${createdMs}` : '';
+  const sameDomainRem = remainingSlots.filter((s) => s && !s.isStandbyPreview && (s.realm === 'hardcore') === isHc);
+  const sharedV41 = Boolean(v41Id && sameDomainRem.some((s) => s._v41SlotId === v41Id));
+  const matchesDeleted = (cid: string | undefined): boolean => {
+    if (!cid) return false;
+    if (exactId && cid === exactId) return true;
+    if (v41Id && !sharedV41 && cid.startsWith(`${v41Id}:`)) return true;
+    return false;
+  };
+  for (const [rk, rObj] of Object.entries<any>(realms)) {
+    if (!rObj || !rk.startsWith(realmPrefix)) continue;
+    if (rObj.realmCharactersV42 && typeof rObj.realmCharactersV42 === 'object') {
+      for (const cid of Object.keys(rObj.realmCharactersV42)) {
+        if (matchesDeleted(cid)) delete rObj.realmCharactersV42[cid];
+      }
+    }
+    if (rObj.activeEncounterTxV42 && (sameDomainRem.length === 0 || matchesDeleted(rObj.activeEncounterTxV42.characterId))) {
+      rObj.activeEncounterTxV42 = null;
+    }
+  }
+}
+
 /** Snapshot the complete world/combat, not a recipe for respawning full-health enemies. */
 export function captureRealmCheckpointV42(world: SimBattleWorldV4, combat: any): RealmCombatCheckpointV42 {
   if (!world || !Number.isSafeInteger(world.frame) || world.frame < 0 ||

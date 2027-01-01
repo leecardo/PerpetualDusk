@@ -117,7 +117,10 @@ export function commitOfflineWaveV42(ctx: EconomyTxBaseContextV42) {
     slot.level ??= before.heroLevel;
     slot.xp ??= before.heroXp;
     creditOfflineXpV42(slot, gain);
-    return { envelope: next.envelope, slot, ledger: next.ledger, consumedSec: next.consumedSec };
+    const envOut = slot.level > next.envelope.build.level
+      ? { ...next.envelope, build: { ...next.envelope.build, level: slot.level } }
+      : next.envelope;
+    return { envelope: envOut, slot, ledger: next.ledger, consumedSec: next.consumedSec };
   });
 }
 
@@ -158,7 +161,10 @@ export function commitOfflineWaveBatchV42(ctx: EconomyTxBaseContextV42, maxWaves
       consumedSec += next.consumedSec;
       if (next.completed || next.envelope.offlinePlan!.done === next.envelope.offlinePlan!.batches) break;
     }
-    return { envelope: curEnv, slot, ledger: curLedger, consumedSec };
+    const envOut = slot.level > curEnv.build.level
+      ? { ...curEnv, build: { ...curEnv.build, level: slot.level } }
+      : curEnv;
+    return { envelope: envOut, slot, ledger: curLedger, consumedSec };
   });
 }
 

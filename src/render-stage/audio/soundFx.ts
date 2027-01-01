@@ -25,15 +25,23 @@ export const RealSoundFx: any = {
   userGestureUnlocked: false,
   maxActiveAudioNodesV48: 24,
   activeTransientSourcesV48: new Set<any>(),
+  activeTransientCleanupsV48: new Map<any, () => void>(),
   activeTransientNodeCountV48: 0,
   configureV48AudioBudget(maxNodes: number) {
     this.maxActiveAudioNodesV48 = Math.max(4, Math.trunc(Number(maxNodes) || 24));
   },
   drainTransientStageAudioV48() {
     for (const src of [...this.activeTransientSourcesV48]) {
-      try { src.stop?.(); src.disconnect?.(); } catch (_) {}
+      try { src.stop?.(); } catch (_) {}
+      const fn = this.activeTransientCleanupsV48.get(src);
+      if (fn) {
+        fn();
+      } else {
+        try { src.disconnect?.(); } catch (_) {}
+      }
     }
     this.activeTransientSourcesV48.clear();
+    this.activeTransientCleanupsV48.clear();
     this.activeTransientNodeCountV48 = 0;
   },
 
@@ -129,7 +137,7 @@ export const RealSoundFx: any = {
   playTone(freq: number, duration: number, type: OscillatorType = 'sine', gainVal = 0.09, slideFreq: number | null = null, delayMs = 0, filterSpec: any = null) {
     if (!this.enabled || this.masterVol <= 0.001) return;
     this.init();
-    if (!this.ctx || !this.masterBus) return;
+    if (!this.ctx || !this.masterBus || this.ctx.state !== 'running') return;
     const neededNodes = filterSpec ? 3 : 2;
     if (this.activeTransientNodeCountV48 + neededNodes > this.maxActiveAudioNodesV48) return;
     const start = this.ctx.currentTime + delayMs / 1000;
@@ -142,8 +150,9 @@ export const RealSoundFx: any = {
     gain.gain.linearRampToValueAtTime(gainVal, start + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0008, start + duration);
 
+    let flt: BiquadFilterNode | null = null;
     if (filterSpec) {
-      const flt = this.ctx.createBiquadFilter();
+      flt = this.ctx.createBiquadFilter();
       flt.type = filterSpec.kind || 'lowpass';
       flt.frequency.setValueAtTime(filterSpec.f0, start);
       if (filterSpec.f1) flt.frequency.exponentialRampToValueAtTime(filterSpec.f1, start + duration);
@@ -157,20 +166,26 @@ export const RealSoundFx: any = {
     this.activeTransientNodeCountV48 += neededNodes;
     this.activeTransientSourcesV48.add(osc);
     const cleanup = () => {
+      this.activeTransientCleanupsV48.delete(osc);
       if (!this.activeTransientSourcesV48.delete(osc)) return;
       this.activeTransientNodeCountV48 = Math.max(0, this.activeTransientNodeCountV48 - neededNodes);
-      try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+      try { osc.disconnect(); flt?.disconnect(); gain.disconnect(); } catch (_) {}
     };
+    this.activeTransientCleanupsV48.set(osc, cleanup);
     if (typeof osc.addEventListener === 'function') osc.addEventListener('ended', cleanup, { once: true });
     else setTimeout(cleanup, Math.ceil(delayMs + duration * 1000 + 40));
-    osc.start(start);
-    osc.stop(start + duration + 0.02);
+    try {
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    } catch (_) {
+      cleanup();
+    }
   },
 
   playNoiseBurst(duration = 0.24, gainVal = 0.16, f0 = 3400, f1 = 980) {
     if (!this.enabled || this.masterVol <= 0.001) return;
     this.init();
-    if (!this.ctx || !this.noiseBuffer || !this.masterBus) return;
+    if (!this.ctx || !this.noiseBuffer || !this.masterBus || this.ctx.state !== 'running') return;
     if (this.activeTransientNodeCountV48 + 3 > this.maxActiveAudioNodesV48) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
@@ -189,14 +204,20 @@ export const RealSoundFx: any = {
     this.activeTransientNodeCountV48 += 3;
     this.activeTransientSourcesV48.add(src);
     const cleanup = () => {
+      this.activeTransientCleanupsV48.delete(src);
       if (!this.activeTransientSourcesV48.delete(src)) return;
       this.activeTransientNodeCountV48 = Math.max(0, this.activeTransientNodeCountV48 - 3);
       try { src.disconnect(); flt.disconnect(); gain.disconnect(); } catch (_) {}
     };
+    this.activeTransientCleanupsV48.set(src, cleanup);
     if (typeof src.addEventListener === 'function') src.addEventListener('ended', cleanup, { once: true });
     else setTimeout(cleanup, Math.ceil(duration * 1000 + 40));
-    src.start(now);
-    src.stop(now + duration);
+    try {
+      src.start(now);
+      src.stop(now + duration);
+    } catch (_) {
+      cleanup();
+    }
   },
 
   /**

@@ -56,7 +56,7 @@ function resolveInheritanceElement(inhId: string): ElementV4 {
   return 'phys';
 }
 
-function applyIdempotentElementalEnchantV43(world: SimBattleWorldV4, inhId: string, factor: number): void {
+function applyIdempotentElementalEnchantV43(world: SimBattleWorldV4, inhId: string, factor: number, refreshGear = false): void {
   const h = world.hero;
   const prev = APPLIED_INH_GEAR_DELTAS_V43.get(h) ?? {
     mainFlatDelta: ZERO_VEC6, offFlatDelta: ZERO_VEC6, shieldFlatDelta: ZERO_VEC6, bootFlatDelta: ZERO_VEC6, bodyFlatDelta: ZERO_VEC6,
@@ -81,8 +81,10 @@ function applyIdempotentElementalEnchantV43(world: SimBattleWorldV4, inhId: stri
   if (nextOff) h.weaponOffLocalFlat = nextOff;
   h.shieldFlat = nextShield; h.bootFlat = nextBoot; h.bodyFlat = nextBody;
   h.spellAddedFlat = nextSpell; h.globalIncByElement = nextInc;
-  if (isLight) h.weaponMainLocalFlatLight = Math.max(0, h.weaponMainLocalFlatLight - prev.mainLightScalarDelta) + flatAdd;
-  else h.weaponOffLocalFlatFire = Math.max(0, h.weaponOffLocalFlatFire - prev.offFireScalarDelta) + split;
+  const prevLightScalar = refreshGear ? 0 : prev.mainLightScalarDelta;
+  const prevFireScalar = refreshGear ? 0 : prev.offFireScalarDelta;
+  if (isLight) h.weaponMainLocalFlatLight = Math.max(0, h.weaponMainLocalFlatLight - prevLightScalar) + flatAdd;
+  else h.weaponOffLocalFlatFire = Math.max(0, h.weaponOffLocalFlatFire - prevFireScalar) + split;
   APPLIED_INH_GEAR_DELTAS_V43.set(h, {
     mainFlatRef: nextMain, offFlatRef: nextOff, shieldFlatRef: nextShield, bootFlatRef: nextBoot, bodyFlatRef: nextBody,
     spellFlatRef: nextSpell, incRef: nextInc,
@@ -115,7 +117,7 @@ function attachReusablePrimitiveInheritancesV4(world: SimBattleWorldV4, inhId: s
     }
     return;
   }
-  if (inhId === '1a_inh_enchant' || inhId === '1b_inh_enchant') { applyIdempotentElementalEnchantV43(world, inhId, factor); return; }
+  if (inhId === '1a_inh_enchant' || inhId === '1b_inh_enchant') { applyIdempotentElementalEnchantV43(world, inhId, factor, refreshGear); return; }
   if (inhId === '6b_inh_boot_art' || inhId === '7a_inh_skirmish_step' || inhId === '8b_inh_feral_chase' || inhId === 'exp6_inh_evade') {
     world.hero.dodgeChance = Math.min(0.60, (world.hero.dodgeChance ?? 0) + 0.08 * Math.min(1.5, factor));
   }

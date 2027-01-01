@@ -115,6 +115,7 @@ export interface TabLeaseLifecycleHooksV41 {
   onPrecheckTakeover(
     owner: TabLeaseOwnerScopeV41,
   ): { readonly ok: boolean; readonly reason?: TabLeaseRejectReasonV41; readonly message?: string };
+  onBeforeEnterSaving?(owner: TabLeaseOwnerScopeV41): void;
   onBeginSafeHandoff(owner: TabLeaseOwnerScopeV41): Promise<TabLeaseHandoffOutcomeV41>;
   onAfterRevokeAndSuspend(owner: TabLeaseOwnerScopeV41): void;
   onCleanupFailedBoot?(owner: TabLeaseOwnerScopeV41): Promise<void> | void;

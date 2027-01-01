@@ -2,6 +2,7 @@ import type { ChronicleSaveEnvelopeV41 } from '../../core-sim/v4/contracts';
 import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from '../../core-sim/v4/hostSession/shellArchiveCodecV4';
 import { createMaterializedHeroSlotV4, buildPureZeroLegacyRealmV4, nextLogicalClockMsV4 } from '../../core-sim/v4/hostSession/shellDagAndSlotsV4';
+import type { TabLeaseWriteContextV41 } from '../../storage-adapter/v41/tabLeaseWriteGuardV41';
 import { commitCrossStoreV42 } from '../../storage-adapter/v41/crossStoreV42';
 import { sealEnvelopeV41 } from '../../storage-adapter/v41/casProtocolV41';
 import type { IV41StorageAdapter } from '../../storage-adapter/v41/typesV41';
@@ -23,7 +24,8 @@ function snapshot(cr: Host) {
 export async function importSingleV42(cr: Host, adapter: IV41StorageAdapter, env: ChronicleSaveEnvelopeV41,
   mastery: { classId: string; priKey: string; secKey: string; doc: string } | undefined,
   valid: () => boolean, confirm: (message: string) => boolean,
-  vault?: { sharedStash: ChronicleSaveEnvelopeV41['stash']; sharedGrail: ChronicleSaveEnvelopeV41['grail']; maxItemSequence: number }) {
+  vault?: { sharedStash: ChronicleSaveEnvelopeV41['stash']; sharedGrail: ChronicleSaveEnvelopeV41['grail']; maxItemSequence: number },
+  writeContext?: TabLeaseWriteContextV41) {
   const { accountId, domain, slotId, heroMeta, build } = env;
   const expert = domain === 'expert';
   const realm = expert ? 'hardcore' : 'softcore';
@@ -110,7 +112,7 @@ export async function importSingleV42(cr: Host, adapter: IV41StorageAdapter, env
   const transactionId = sha256CanonicalV4([accountId, characterId, env.payloadSha256, old.savedAt, before, next.rev]);
   await commitCrossStoreV42(host, adapter, bundle, next, current?.payloadSha256 ?? null, {
     transactionId, phase: 'single-import', characterId, runOrBatchId: env.payloadSha256, sequence: next.rev, hostRevision: old.savedAt,
-  }, unchanged);
+  }, unchanged, undefined, writeContext);
   if (!valid()) throw new Error('提交后租约已转移，请重新加载');
   nextLogicalClockMsV4(bundle.savedAt);
   Object.assign(cr, core, { lastCrc32: bundle.checksumCrc32, activeBufferTag: bundle.bufferTag === 'A' ? 'B' : 'A' });

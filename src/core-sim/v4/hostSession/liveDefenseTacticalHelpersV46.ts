@@ -14,6 +14,7 @@ import { baseCampFramesV48, equipmentMoveSpeedPctV48 } from './mobilityV48.js';
 import { computeCampDepartureFramesV48 } from '../foundation/breakpoints.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { createEnemyStatusRuntimeStateV42 } from './enemyStatusCheckpointV42.js';
+import { holdSlotAtCampV4 } from './shellDagAndSlotsV4.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { AutoCruiseCore } from './shellStage7And8FacadeV4.js';
 import type { V4LiveRuntimeSession } from './v4LiveSession.js';
@@ -55,7 +56,8 @@ export function stepTacticalEscapeV46(c: any, chronicle: any, sl: any): boolean 
     const eRatio = Math.max(10, Math.min(55, Number(evacRule.threshold || 25))) / 100;
     if (c.hero.hp <= c.hero.maxHp * eRatio) {
       chronicle.invalidateOfflineQualification?.('retreat');
-      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true, waveStatusV46: null });
+      holdSlotAtCampV4(sl);
+      sl.waveStatusV46 = null;
       c.enemies = [];
       c.hero.hp = c.hero.maxHp;
       c.hero.mp = c.hero.mana = c.hero.maxMana;
@@ -85,7 +87,15 @@ export function stepSafeCampTickHelperV46(params: {
   c.tick = (c.tick || 0) + 1;
   const isManualHold = Boolean(sl._manualCampHold || AutoCruiseCore.cruiseMode === 'manual');
   const beltFull = Boolean(c.belt && c.belt.rejuv === 4 && c.belt.heal === 4 && c.belt.mana === 4);
-  const alreadyRested = isManualHold
+  const hasResidualWaveOrStatus = Boolean(
+    c.activeWaveV42 || c.activeDisplayV42 || c.activeSpawnedWaveV42 || c.heroStatusModifiersV42
+    || (c.enemyStatusV42 && (Object.values(c.enemyStatusV42.curses || {}).some((v: any) => Number(v) > 0)
+      || Object.keys(c.enemyStatusV42.dots || {}).length > 0
+      || (c.enemyStatusV42.dotStacksV46?.length ?? 0) > 0
+      || (c.enemyStatusV42.mercDotStacksV46?.length ?? 0) > 0
+      || (c.enemyStatusV42.pendingDeathEventsV46?.length ?? 0) > 0)),
+  );
+  const alreadyRested = isManualHold && !hasResidualWaveOrStatus
     && (!Array.isArray(c.enemies) || c.enemies.length === 0)
     && beltFull
     && c.hero.maxHp > 0 && c.hero.hp >= c.hero.maxHp
@@ -98,6 +108,11 @@ export function stepSafeCampTickHelperV46(params: {
   params.syncHeroVitals(c, sess.getLiveWorld());
   if (!beltFull) c.belt = { rejuv: 4, heal: 4, mana: 4 };
   if (c.enemies.length > 0) c.enemies = [];
+  if (hasResidualWaveOrStatus) {
+    Object.assign(c, { activeWaveV42: null, activeDisplayV42: null, activeSpawnedWaveV42: null, heroStatusModifiersV42: null, _v46StatusSourceKey: null, _v46LastHalvedWaveId: null });
+    if (c.enemyStatusV42) c.enemyStatusV42 = createEnemyStatusRuntimeStateV42(c.tick ?? 0, { stackedModeV46: Boolean(c.enemyStatusV42.stackedModeV46) });
+    if (sl) sl.waveStatusV46 = null;
+  }
   if (c.recentDmgWindow.length > 0 || c.liveTotalDps !== 0 || c.liveHeroDps !== 0 || c.liveMercDps !== 0) {
     Object.assign(c, { recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0 });
   }
@@ -108,6 +123,7 @@ export function stepSafeCampTickHelperV46(params: {
   if (nextTicks >= musterReq && nextIds.length > 0) {
     sl.currentNodeId = nextIds[0];
     sl.waveStatusV46 = null;
+    sl.navEpochV48 = Math.max(0, Math.floor(Number(sl.navEpochV48 || 0))) + 1;
     AutoCruiseCore.wavesClearedInCurrentNode = 0;
     chronicle.syncDagToLegacyMapNodes();
     const dest = chronicle.getCurrentDagNode();
