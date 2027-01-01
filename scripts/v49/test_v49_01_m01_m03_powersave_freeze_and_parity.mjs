@@ -94,6 +94,7 @@ async function buildAppModule(tmpDir) {
     `import ${JSON.stringify(path.join(ROOT, 'src/main.ts'))};`,
     `export * as UiShell from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/index.ts'))};`,
     `export * as CoreSim from ${JSON.stringify(path.join(ROOT, 'src/core-sim/index.ts'))};`,
+    `export * as Sched from ${JSON.stringify(path.join(ROOT, 'src/ui-shell/controllers/powerSaveUiSchedulerV49.ts'))};`,
   ].join('\n'));
   execFileSync(path.join(ROOT, 'node_modules/.bin/esbuild'), [
     entry, '--bundle', '--format=esm', '--platform=browser', '--target=es2022',
@@ -271,12 +272,55 @@ async function verifySchedulerOverlayAndCriticalEvents(modUrl) {
   assert.equal(sb.lootBeams.length, 0, 'Live drop in power-save must not queue canvas lootBeams');
   assert.ok(doc.getElementById('stageRecentDropsBar').textContent.includes('风之力'), 'Recent relic drops bar must still update');
 
-  // Critical hero death flushes immediately without waiting for 1s timer
+  // V49-R06: Critical hero death arriving via pushLog FIRST must immediately flush HUD + battleDynamic + combatLogs DOM
+  await verifyCriticalDomChannelsAndPostCooldownImmediateV49(mod, doc);
+}
+
+async function verifyCriticalDomChannelsAndPostCooldownImmediateV49(mod, doc) {
+  const sb = globalThis.StageBridge;
+  const game = mod.CoreSim.Game;
+  doc.getElementById('battleDetailsDrawer')?.classList.remove('hidden');
+  game.combat.hero.maxHp = 200;
+  game.combat.hero.hp = 120;
+  mod.Sched.notifyCriticalUiEventV49();
+  assert.equal(doc.getElementById('dockHeroHpPct').textContent.trim(), '60%');
+
   const critBefore = mod.UiShell.getPowerSaveSchedulerTelemetryV49().criticalFlushCount;
-  globalThis.Game.combat.hero.hp = 0;
+  game.combat.hero.hp = 0;
   mod.UiShell.pushLog('先驱不幸力竭倒下！', 'text-red-400 font-bold');
   const critAfter = mod.UiShell.getPowerSaveSchedulerTelemetryV49().criticalFlushCount;
-  assert.ok(critAfter > critBefore, 'Critical combat event must bypass 1Hz delay and flush immediately');
+  assert.ok(critAfter > critBefore, 'Critical combat event must bypass 1Hz delay');
+  assert.equal(doc.getElementById('dockHeroHpPct').textContent.trim(), '0%', 'V49-R06: HUD HP% must flush immediately when log detects death');
+  assert.ok(doc.getElementById('compactHeroHpText').textContent.trim().startsWith('0'), 'V49-R06: battleDynamic hero HP must flush immediately');
+  assert.ok(doc.getElementById('combatLogList').textContent.includes('先驱不幸力竭倒下'), 'V49-R06: combat log DOM must flush immediately');
+
+  // V49-R07: Right after a 1 Hz passive flush (~950ms cooldown remaining), a danger/boss onset must NOT wait 1s
+  game.combat.hero.hp = 200;
+  mod.Sched.notifyCriticalUiEventV49();
+  mod.UiShell.resetPowerSaveSchedulerTelemetryV49();
+  game.combat.hero.hp = 180;
+  mod.Sched.requestPassiveUiChannelV49('hud');
+  assert.equal(mod.UiShell.getPowerSaveSchedulerTelemetryV49().passiveFlushCount, 0, 'Active 1Hz cooldown must coalesce normal passive request');
+  assert.equal(doc.getElementById('dockHeroHpPct').textContent.trim(), '100%', 'Non-critical passive request right after 1Hz flush must coalesce');
+
+  game.combat.enemyStatusV42 = { pendingDeathEventsV46: [{ kind: 'molten_explosion', labelZh: '熔火自爆预警', remainingFrames: 18 }] };
+  game.combat.enemies = [{ id: 'boss_r07', uid: 'boss_r07', name: '督瑞尔', isBoss: true, lvl: 70, hp: 5000, maxHp: 5000, rawLightRes: 50, resistances: [50, 50, 50, 50, 50, 50] }];
+  mod.Sched.requestPassiveUiChannelV49('combatLogs', false);
+  assert.equal(mod.UiShell.getPowerSaveSchedulerTelemetryV49().criticalFlushCount, 1, 'V49-R07: danger onset during 1Hz cooldown must flush immediately');
+  assert.equal(doc.getElementById('dockHeroHpPct').textContent.trim(), '90%', 'V49-R07: HUD must update synchronously on danger onset during 1Hz cooldown');
+  assert.ok(doc.getElementById('enemiesContainer').textContent.includes('督瑞尔'), 'V49-R07: battleDynamic must update synchronously on danger/boss onset');
+
+  // P3-08: Redundant _powerSaveFrameDirty removed & _powerSaveResizeDirty consumed even after off-battle power-save exit
+  assert.equal('_powerSaveFrameDirty' in sb, false, 'P3-08: unused _powerSaveFrameDirty must be removed');
+  assert.equal(sb._powerSaveResizeDirty, true, 'P3-08: deferred resize must set _powerSaveResizeDirty');
+  mod.UiShell.switchMainTab('inventory');
+  await doc.getElementById('btnTogglePowerSave').click();
+  assert.equal(sb.powerSaveMode, false);
+  assert.equal(sb._powerSaveResizeDirty, true, 'Exiting power-save off battle tab must preserve pending resize dirty flag');
+  mod.UiShell.switchMainTab('battle');
+  sb.paintBattleCanvasNow(0);
+  assert.equal(sb._powerSaveResizeDirty, false, 'First battle canvas paint must consume _powerSaveResizeDirty');
+  assert.equal(doc.getElementById('stageRenderCanvas').width, 800);
 }
 
 const subArm = process.argv.find((a) => a.startsWith('--sub-arm='))?.split('=')[1];

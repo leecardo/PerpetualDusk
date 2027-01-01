@@ -1413,6 +1413,12 @@ function clearJewelSelectionAndConfirmV49(exitBatchMode = false): void {
   closeJewelConfirmModalV49(false);
 }
 
+export function exitInventoryJewelManagementV49(): void {
+  clearJewelSelectionAndConfirmV49(true);
+  uiState.jewelExpandedGroups.clear();
+  uiState.jewelMemberPages = {};
+}
+
 function resetInventoryJewelFiltersV49(): void {
   uiState.jewelRarityFilter = 'all';
   uiState.jewelStatFilter = 'all';
@@ -2425,6 +2431,10 @@ export function bindV41MainInventoryEvents(): void {
         });
         if (uids.length === 0) return;
         const res = await v41.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: v41.getSession().rev, jewelUids: uids, locked });
+        if (res.ok) {
+          const done = new Set(uids);
+          uiState.jewelSelectedUids = uiState.jewelSelectedUids.filter((u) => !done.has(u));
+        }
         showToast(res.ok ? (locked ? `🔒 已锁定 ${uids.length} 枚所选宝珠` : `🔓 已解锁 ${uids.length} 枚所选宝珠`) : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
         finish();
         return;
@@ -2438,6 +2448,10 @@ export function bindV41MainInventoryEvents(): void {
         closeJewelConfirmModalV49(false);
         await drainWavesIfPending();
         const res = await v41.commitIntent({ kind: 'set_jewel_locks_v48', expectedRev: v41.getSession().rev, jewelUids: uids, locked });
+        if (res.ok) {
+          const done = new Set(uids);
+          uiState.jewelSelectedUids = uiState.jewelSelectedUids.filter((u) => !done.has(u));
+        }
         showToast(res.ok ? (locked ? `🔒 已锁定 ${uids.length} 枚宝珠` : `🔓 已解锁 ${uids.length} 枚宝珠`) : translateV41ErrorCodeZh(res.errorCode), res.ok ? 'gold' : 'warn');
         finish();
         return;
@@ -2456,8 +2470,9 @@ export function bindV41MainInventoryEvents(): void {
         reforgeOneBtn.closest('details')?.removeAttribute('open');
         const uid = reforgeOneBtn.getAttribute('data-v48-reforge-jewel-uid') || '';
         const sess = v41.getSession();
+        const proj = computeCurrentInvJewelProjectionV49(v41);
         const jewel = sess.wallet.jewels.find((j) => j.jewelUid === uid);
-        if (!jewel || jewel.locked || jewel.rarity !== 'rare') return;
+        if (!jewel || jewel.locked || jewel.rarity !== 'rare' || !proj.matchedUidSet.has(uid)) return;
         openJewelConfirmModalV49({
           snapshot: createJewelConfirmSnapshotV49({
             opKind: 'reroll_rare',
@@ -2481,8 +2496,9 @@ export function bindV41MainInventoryEvents(): void {
         salvageOneBtn.closest('details')?.removeAttribute('open');
         const uid = salvageOneBtn.getAttribute('data-v48-salvage-jewel-uid') || '';
         const sess = v41.getSession();
+        const proj = computeCurrentInvJewelProjectionV49(v41);
         const victim = sess.wallet.jewels.find((j) => j.jewelUid === uid);
-        if (!victim || victim.locked) return;
+        if (!victim || victim.locked || !proj.matchedUidSet.has(uid)) return;
         openJewelConfirmModalV49({
           snapshot: createJewelConfirmSnapshotV49({
             opKind: 'single_salvage',
@@ -2543,9 +2559,9 @@ export function bindV41MainInventoryEvents(): void {
                 renderMaterialsAndVendorPane(v41);
               }
             : undefined,
-          onCommitted: (committed, keptUid) => {
+          onCommitted: (committed) => {
             if (kindAttr === 'fuse_3_rare') {
-              uiState.jewelSelectedUids = keptUid ? [] : [];
+              uiState.jewelSelectedUids = [];
             } else {
               const drop = new Set(committed);
               uiState.jewelSelectedUids = uiState.jewelSelectedUids.filter((u) => !drop.has(u));

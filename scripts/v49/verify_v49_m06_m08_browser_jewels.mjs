@@ -73,7 +73,7 @@ async function auditLayoutAndA11yOnViewport(br, origin, vp, minStatWidthPx) {
     const firstStat = grid?.querySelector('[data-v49-jewel-stats]');
     const statWidthPx = firstStat ? Math.round(firstStat.getBoundingClientRect().width) : 0;
     const docOverflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    const hasLeakedUid = /m00_j_rare_|m00_j_u0/.test(strip?.textContent ?? '');
+    const hasLeakedUid = /m00_rare_230_|m00_facet_fire_0/.test(strip?.textContent ?? '');
     const inp = document.getElementById('inpInvJewelSearch');
     inp.focus();
     const pausedBeforeSpace = Game.paused;
@@ -133,6 +133,49 @@ async function auditLayoutAndA11yOnViewport(br, origin, vp, minStatWidthPx) {
   assert.equal(res.modalClosedOnEsc, true);
   assert.equal(res.restoredToTrigger, true, `Escape must restore focus to triggering button, got ${res.activeAfterEsc}`);
   return res;
+}
+
+async function auditBrowserSafetyRegressionsV49(br, origin) {
+  const p = await br.openPage(`${origin}/`, { width: 1280, height: 800, dpr: 1 });
+  const res = await p.evalJs(`(async () => {
+    const end = Date.now() + 10000;
+    while (Date.now() < end && (PerpetualDuskV41.session?.getSession?.()?.wallet?.jewels?.length ?? 0) !== 230) {
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    SanctuaryBuildAndCodex?.closeCampfireHall?.(true);
+    document.getElementById('campfireHallModal')?.classList.add('hidden');
+    document.querySelector('[data-tab="inventory"]').click();
+    document.getElementById('btnShowMaterialsTab').click();
+    document.querySelector('[data-mat-subtab="jewels"]').click();
+    const strip = document.getElementById('jewelDrawerStrip');
+    document.getElementById('btnToggleJewelBatchMode').click();
+    strip.querySelector('[data-v49-toggle-select-jewel="m00_facet_fire_0"]').click();
+    const r01BatchSalvageDisabled = strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').disabled;
+    strip.querySelector('[data-v49-jewel-clear-selection]').click();
+    strip.querySelector('[data-v49-toggle-select-jewel="m00_rare_230_003"]').click();
+    strip.querySelector('[data-v49-batch-lock-selected="1"]').click();
+    await new Promise((r) => setTimeout(r, 60));
+    const chkLocked = document.getElementById('chkInvJewelOnlyLocked');
+    chkLocked.checked = true;
+    chkLocked.dispatchEvent(new Event('change', { bubbles: true }));
+    strip.querySelector('[data-v49-jewel-select-page="1"]').click();
+    strip.querySelector('[data-v49-batch-lock-selected="0"]').click();
+    await new Promise((r) => setTimeout(r, 60));
+    const r03PanelTxt = strip.querySelector('[data-v49-jewel-batch-panel]')?.textContent ?? '';
+    const r03SalvageDisabled = strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').disabled;
+    chkLocked.checked = false;
+    chkLocked.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector('[data-tab="battle"]').click();
+    document.querySelector('[data-tab="inventory"]').click();
+    const r05BatchExited = document.getElementById('btnToggleJewelBatchMode').getAttribute('aria-pressed') === 'false';
+    return { r01BatchSalvageDisabled, r03PanelTxt, r03SalvageDisabled, r05BatchExited };
+  })()`);
+  assert.deepEqual(p.pageErrors, []);
+  await p.closeTab();
+  assert.equal(res.r01BatchSalvageDisabled, true, 'V49-R01 browser: 1-item batch salvage of last facet must be disabled');
+  assert.match(res.r03PanelTxt, /已明确选择\s*0\s*枚/, 'V49-R03 browser: unlock under onlyLocked must clear selection to 0');
+  assert.equal(res.r03SalvageDisabled, true, 'V49-R03 browser: salvage must disable when selection drops out of filter');
+  assert.equal(res.r05BatchExited, true, 'V49-R05 browser: leaving inventory main tab must exit batch mode');
 }
 
 async function audit1000SameGroupAndAltarPagination(br, origin) {
@@ -196,6 +239,7 @@ try {
   const desktop = await auditLayoutAndA11yOnViewport(br, origin, { width: 1280, height: 800, dpr: 1 }, 240);
   const mobile390 = await auditLayoutAndA11yOnViewport(br, origin, { width: 390, height: 844, dpr: 3, mobile: true }, 240);
   const narrow320 = await auditLayoutAndA11yOnViewport(br, origin, { width: 320, height: 640, dpr: 2, mobile: true }, 190);
+  await auditBrowserSafetyRegressionsV49(br, origin);
   const stress = await audit1000SameGroupAndAltarPagination(br, origin);
   console.log('[V4.9 M06-M08 Browser Gate GREEN]', {
     desktopStatW: desktop.statWidthPx,

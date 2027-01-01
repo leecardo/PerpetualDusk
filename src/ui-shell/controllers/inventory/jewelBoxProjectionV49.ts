@@ -323,7 +323,7 @@ export function evaluateJewelSelectionStateV49(
     if (!uid || seen.has(uid)) continue;
     seen.add(uid);
     const j = byUid.get(uid);
-    if (j) selectedJewels.push(j);
+    if (j && proj.matchedUidSet.has(uid)) selectedJewels.push(j);
     else missingDroppedCount += 1;
   }
   const validUids = selectedJewels.map((j) => j.jewelUid);
@@ -341,13 +341,15 @@ export function evaluateJewelSelectionStateV49(
   }
   const excessAll = selectExcessDuplicateUniqueJewelUidsV48(walletJewels);
   const matchedExcessFacetUids = excessAll.filter((uid) => proj.matchedUidSet.has(uid));
-  const emptiedFamiliesZh = selectedJewels.length > 1 ? findEmptiedWalletFacetFamiliesV49(walletJewels, validSet) : [];
+  const emptiedFamiliesZh = selectedJewels.length > 0 ? findEmptiedWalletFacetFamiliesV49(walletJewels, validSet) : [];
 
   let batchSalvageDisabledReasonZh = '';
   if (selectedJewels.length === 0) batchSalvageDisabledReasonZh = '请先选择待回收宝珠';
   else if (lockedSelectedCount > 0) batchSalvageDisabledReasonZh = `已选中含 ${lockedSelectedCount} 枚已锁定宝珠，请先取消选择或解锁`;
   else if (emptiedFamiliesZh.length > 0) {
-    batchSalvageDisabledReasonZh = `批量回收不可清空刻面家族（${emptiedFamiliesZh.slice(0, 2).join('、')}），请改用「选择多余刻面」或取消保留枚`;
+    batchSalvageDisabledReasonZh = selectedJewels.length === 1
+      ? `批量管理不可回收匣内最后 1 枚【${emptiedFamiliesZh[0]}】刻面；确需回收请退出批量管理，在该卡「更多 ▾」中单独回收`
+      : `批量回收不可清空刻面家族（${emptiedFamiliesZh.slice(0, 2).join('、')}），请改用「选择多余刻面」、取消保留枚，或退出批量管理后单独回收`;
   }
 
   let singleRerollDisabledReasonZh = '';
@@ -480,9 +482,9 @@ export function validateJewelConfirmSnapshotV49(params: {
       return { ok: false, reasonZh: '所选宝珠已不在匣内、已上锁或属性已变更，请重新选择。' };
     }
   }
-  if (snapshot.opKind === 'batch_salvage' && snapshot.orderedEntries.length > 1) {
+  if (snapshot.opKind === 'batch_salvage') {
     const emptied = findEmptiedWalletFacetFamiliesV49(currentWallet.jewels, new Set(snapshot.orderedEntries.map((e) => e.jewelUid)));
-    if (emptied.length > 0) return { ok: false, reasonZh: `批量回收不可清空刻面家族（${emptied[0]}）。` };
+    if (emptied.length > 0) return { ok: false, reasonZh: `批量管理不可清空刻面家族（${emptied[0]}），确需回收最后一枚请改用单卡「更多 ▾」回收。` };
   }
   if (currentWallet.gold < snapshot.costGold || currentWallet.arcaneDust < snapshot.costDust) {
     return { ok: false, reasonZh: `通货余额不足（需 ${snapshot.costGold} 金币 + ${snapshot.costDust} 奥术粉尘）。` };

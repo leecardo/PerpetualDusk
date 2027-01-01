@@ -34,7 +34,11 @@ import {
 import { SanctuaryBuildAndCodex } from './codexAndBuildController';
 import { HoradricHoverTooltip } from './hoverTooltipController';
 import { autoEquipBestFromV41BagSmart } from './v41EquipCompareAndSmartWear';
-import { focusV41MercenaryInventoryPane, renderV41MainInventoryWorkspace } from './v41MainInventoryController';
+import {
+  exitInventoryJewelManagementV49,
+  focusV41MercenaryInventoryPane,
+  renderV41MainInventoryWorkspace,
+} from './v41MainInventoryController';
 import { closeJewelConfirmModalV49 } from './v49JewelConfirmModalUi';
 import { renderV41GrailAndCodexDom } from './v41SanctuaryDomRender';
 import {
@@ -112,6 +116,7 @@ export function switchMainTab(tabId: string) {
   }
   const noActiveHero = typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.initialized && !ChronicleRuntime.hasActiveCharacter();
   if (noActiveHero && resolvedTab !== 'codex') {
+    exitInventoryJewelManagementV49();
     Game.activeTab = 'battle';
     for (const sec of ALL_MAIN_SECTIONS) {
       const el = document.getElementById('view-' + sec);
@@ -124,7 +129,7 @@ export function switchMainTab(tabId: string) {
   if (Game.activeTab === 'inventory' && resolvedTab !== 'inventory') {
     InventoryWorkspace.saveCurrentGridScroll();
     InventoryWorkspace.closeAllInventoryOverlays(false);
-    closeJewelConfirmModalV49(false);
+    exitInventoryJewelManagementV49();
   }
   const wasWorkshop = Game.activeTab === 'workshop';
   if (wasWorkshop && resolvedTab !== 'workshop') {

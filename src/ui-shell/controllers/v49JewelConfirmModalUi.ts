@@ -136,7 +136,7 @@ function renderActiveConfirmModalDom(): void {
           : `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-600 text-stone-300 text-[10px]">第 ${absOrder} 枚 · 融合消耗</span>`)
       : `<span class="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-300 text-[10px] mono-num">#${absOrder}</span>`;
     const removeBtn = snap.opKind === 'fuse_3_rare' && active.onRemoveFuseUid
-      ? `<button type="button" data-v49-confirm-remove-fuse-uid="${escHtmlV41(entry.jewelUid)}" class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200 shrink-0 pd-touch-target">撤换</button>`
+      ? `<button type="button" data-v49-confirm-remove-fuse-uid="${escHtmlV41(entry.jewelUid)}" ${_commitInFlight ? 'disabled' : ''} class="px-2 py-0.5 ruin-btn text-[11px] text-amber-200 shrink-0 disabled:opacity-35 pd-touch-target">撤换</button>`
       : '';
     return `<div data-v49-confirm-entry-row="${absOrder}" class="p-2 rounded bg-[#120e0b] border border-[#3a2f22] space-y-1 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -154,9 +154,9 @@ function renderActiveConfirmModalDom(): void {
 
   const previewPagerHtml = paged.pageCount > 1
     ? `<div class="flex items-center justify-center gap-2 pt-1 text-[11px] mono-num">
-        <button type="button" data-v49-confirm-page="${paged.page - 1}" ${paged.page <= 0 ? 'disabled' : ''} class="px-2.5 py-1 ruin-btn disabled:opacity-35 pd-touch-target">上一页</button>
+        <button type="button" data-v49-confirm-page="${paged.page - 1}" ${_commitInFlight || paged.page <= 0 ? 'disabled' : ''} class="px-2.5 py-1 ruin-btn disabled:opacity-35 pd-touch-target">上一页</button>
         <span class="text-[#cbb894]">明细 ${paged.page + 1} / ${paged.pageCount}</span>
-        <button type="button" data-v49-confirm-page="${paged.page + 1}" ${paged.page >= paged.pageCount - 1 ? 'disabled' : ''} class="px-2.5 py-1 ruin-btn disabled:opacity-35 pd-touch-target">下一页</button>
+        <button type="button" data-v49-confirm-page="${paged.page + 1}" ${_commitInFlight || paged.page >= paged.pageCount - 1 ? 'disabled' : ''} class="px-2.5 py-1 ruin-btn disabled:opacity-35 pd-touch-target">下一页</button>
       </div>`
     : '';
 
@@ -173,7 +173,7 @@ function renderActiveConfirmModalDom(): void {
         ${previewPagerHtml}
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#3a2f22] shrink-0">
-        <button id="btnV49JewelConfirmCancel" type="button" data-v49-confirm-act="cancel" class="px-3.5 py-1.5 ruin-btn text-xs font-semibold pd-touch-target">取消</button>
+        <button id="btnV49JewelConfirmCancel" type="button" data-v49-confirm-act="cancel" ${_commitInFlight ? 'disabled' : ''} class="px-3.5 py-1.5 ruin-btn text-xs font-semibold disabled:opacity-35 pd-touch-target">取消</button>
         <button id="btnV49JewelConfirmSubmit" type="button" data-v49-confirm-act="submit" ${_commitInFlight ? 'disabled' : ''} class="px-4 py-1.5 ${isSalvage ? 'bg-rose-900 hover:bg-rose-800 border border-rose-400 text-rose-50 rounded' : 'ruin-btn-ember'} text-xs font-bold disabled:opacity-40 pd-touch-target">${escHtmlV41(_commitInFlight ? '处理中…' : submitLabelZh)}</button>
       </div>
     </div>
@@ -184,8 +184,7 @@ async function executeConfirmedJewelCommit(): Promise<void> {
   const active = _activeModal;
   if (!active || _commitInFlight) return;
   _commitInFlight = true;
-  const submitBtn = typeof document !== 'undefined' ? (document.getElementById('btnV49JewelConfirmSubmit') as HTMLButtonElement | null) : null;
-  if (submitBtn) submitBtn.disabled = true;
+  renderActiveConfirmModalDom();
 
   try {
     if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
@@ -199,7 +198,7 @@ async function executeConfirmedJewelCommit(): Promise<void> {
       if (hasPendingV41SettlementsV4()) await waitForV41SettlementDrainV4();
       if (v41.hasPendingWrites()) await v41.waitForPendingWrites();
     }
-    if (_activeModal !== active) return;
+    if (_activeModal !== active || getActiveV41LiveSession() !== v41) return;
 
     const curSess = v41.getSession();
     const check = validateJewelConfirmSnapshotV49({
@@ -224,13 +223,18 @@ async function executeConfirmedJewelCommit(): Promise<void> {
         expectedRev: curSess.rev,
         jewelUids: orderedUids,
       });
+      const liveAfter = getActiveV41LiveSession();
+      if (_activeModal !== active || liveAfter !== v41 || buildV41HeroSessionKeyV49(liveAfter) !== snap.heroKey) {
+        if (_activeModal === active) closeJewelConfirmModalV49(false);
+        return;
+      }
       if (!res.ok) {
-        if (submitBtn) submitBtn.disabled = false;
+        _commitInFlight = false;
+        renderActiveConfirmModalDom();
         active.onInvalidated();
         showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
         return;
       }
-      if (_activeModal !== active) return;
       closeJewelConfirmModalV49(false);
       projectV41LoadoutToHostGameV4(v41);
       active.onCommitted(orderedUids);
@@ -248,13 +252,18 @@ async function executeConfirmedJewelCommit(): Promise<void> {
       mode,
       jewelUids: orderedUids,
     });
+    const liveAfter = getActiveV41LiveSession();
+    if (_activeModal !== active || liveAfter !== v41 || buildV41HeroSessionKeyV49(liveAfter) !== snap.heroKey) {
+      if (_activeModal === active) closeJewelConfirmModalV49(false);
+      return;
+    }
     if (!res.ok) {
-      if (submitBtn) submitBtn.disabled = false;
+      _commitInFlight = false;
+      renderActiveConfirmModalDom();
       active.onInvalidated();
       showToast(translateV41ErrorCodeZh(res.errorCode), 'warn');
       return;
     }
-    if (_activeModal !== active) return;
     const keepUid = orderedUids[0];
     const updated = v41.getSession().wallet.jewels.find((j) => j.jewelUid === keepUid);
     const summary = updated ? formatJewelPayloadLinesZhV49(updated.payload).join(' · ') : '';
@@ -298,6 +307,7 @@ function bindModalRootClickOnce(root: HTMLElement): void {
     if (pageBtn) {
       ev.stopImmediatePropagation?.();
       ev.stopPropagation?.();
+      if (_commitInFlight) return;
       _previewPage = Math.max(0, Number(pageBtn.getAttribute('data-v49-confirm-page')) || 0);
       renderActiveConfirmModalDom();
       return;
@@ -306,6 +316,7 @@ function bindModalRootClickOnce(root: HTMLElement): void {
     if (rmFuseBtn && _activeModal?.onRemoveFuseUid) {
       ev.stopImmediatePropagation?.();
       ev.stopPropagation?.();
+      if (_commitInFlight) return;
       const uid = rmFuseBtn.getAttribute('data-v49-confirm-remove-fuse-uid') || '';
       const cb = _activeModal.onRemoveFuseUid;
       closeJewelConfirmModalV49(true);

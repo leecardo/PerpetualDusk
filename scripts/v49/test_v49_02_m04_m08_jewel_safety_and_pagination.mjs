@@ -334,6 +334,144 @@ async function testCounterexamples4And5(mod, doc) {
   assert.ok(returned && returned.locked === true, 'Unsocket + reload must preserve exact jewel instance and lock state');
 }
 
+async function testRegressionsR01ToR03AndR05(mod, doc) {
+  const cur = globalThis.PerpetualDuskV41.session.getSession();
+  const lastFire = mod.CoreSim.instantiateUniqueFacetJewelV41('v41_facet_prism_fire', 'r01_fire_only');
+  const lockedRare = { jewelUid: 'r03_locked', rarity: 'rare', label: '已锁亮金', reqLevel: 40, locked: true, payload: { commandPerm: 11 } };
+  const rA = { jewelUid: 'r_a', rarity: 'rare', label: '亮金A', reqLevel: 38, payload: { commandPerm: 12 } };
+  const rB = { jewelUid: 'r_b', rarity: 'rare', label: '亮金B', reqLevel: 39, payload: { commandPerm: 13 } };
+  const rC = { jewelUid: 'r_c', rarity: 'rare', label: '亮金C', reqLevel: 41, payload: { commandPerm: 14 } };
+  const { live } = mountMemoryLiveSession(mod, cur, {
+    build: { ...cur.build, level: 75 }, wallet: { ...cur.wallet, gold: 2000, arcaneDust: 200, jewels: [lastFire, lockedRare, rA, rB, rC] },
+  });
+  mod.UiShell.switchMainTab('inventory');
+  await doc.getElementById('btnShowMaterialsTab').click();
+  await doc.querySelector('[data-mat-subtab="jewels"]').click();
+  const strip = doc.getElementById('jewelDrawerStrip');
+
+  // V49-R01: Batch mode selecting ONLY the last copy of a facet family MUST block batch_salvage in UI and validator
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
+  await strip.querySelector('[data-v49-toggle-select-jewel="r01_fire_only"]').click();
+  assert.equal(strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').hasAttribute('disabled'), true, 'V49-R01: 1-item batch salvage of last facet must be disabled');
+  assert.match(strip.querySelector('[data-v49-batch-reason="1"]')?.textContent ?? '', /最后 1 枚.*单独回收/);
+  const forgedSnap = mod.JProj.createJewelConfirmSnapshotV49({
+    opKind: 'batch_salvage', origin: 'inventory', heroKey: 'normal:s1', heroNameZh: '测试',
+    filterOnlyKey: 'all|all|0|', walletJewels: live.getSession().wallet.jewels, orderedTargets: [lastFire],
+  });
+  assert.equal(mod.JProj.validateJewelConfirmSnapshotV49({
+    snapshot: forgedSnap, currentHeroKey: 'normal:s1', currentFilterOnlyKey: 'all|all|0|', currentWallet: live.getSession().wallet, isLeaseActive: true,
+  }).ok, false, 'V49-R01: commit validator must reject 1-item batch_salvage emptying facet family');
+
+  // V49-R02: Single-card salvage entry on that last facet shows explicit warning and allows confirmed salvage
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
+  await strip.querySelector('[data-v48-salvage-jewel-uid="r01_fire_only"]').click();
+  assert.match(doc.getElementById('v49JewelConfirmModal').querySelector('[data-v49-last-facet-warning="1"]')?.textContent ?? '', /最后 1 枚/);
+  await doc.getElementById('btnV49JewelConfirmSubmit').click();
+  assert.equal(live.getSession().wallet.jewels.some((j) => j.jewelUid === 'r01_fire_only'), false, 'V49-R02: single-card salvage must succeed after warning');
+
+  // V49-R03: Only-locked -> select all -> unlock -> selection clears to 0 and all consume buttons disable
+  const chkLocked = doc.getElementById('chkInvJewelOnlyLocked');
+  chkLocked.checked = true; await chkLocked.triggerAsync('change');
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
+  await strip.querySelector('[data-v49-jewel-select-page="1"]').click();
+  await strip.querySelector('[data-v49-batch-lock-selected="0"]').click();
+  assert.match(strip.querySelector('[data-v49-jewel-match-readout]').textContent, /匹配 0 枚/);
+  assert.match(strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').textContent, /回收已选 \(0\)/);
+  for (const op of ['reroll_rare', 'fuse_3_rare', 'batch_salvage']) {
+    assert.equal(strip.querySelector(`[data-v49-open-jewel-confirm="${op}"]`).hasAttribute('disabled'), true, `V49-R03: ${op} must be disabled`);
+  }
+  chkLocked.checked = false; await chkLocked.triggerAsync('change');
+  await strip.querySelector('[data-v49-toggle-select-jewel="r_a"]').click();
+  await strip.querySelector('[data-v48-jewel-rarity="unique"]').click();
+  assert.match(strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').textContent, /回收已选 \(0\)/, 'V49-R03: filtering out selected jewel must prune selection');
+  await strip.querySelector('[data-v48-jewel-rarity="all"]').click();
+  assert.match(strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').textContent, /回收已选 \(0\)/, 'V49-R03: pruned out-of-filter selection must not resurrect');
+
+  // V49-R05: Leaving inventory main tab and returning must exit batch management and clear selection
+  await strip.querySelector('[data-v49-toggle-select-jewel="r_a"]').click();
+  assert.equal(strip.querySelector('#btnToggleJewelBatchMode').getAttribute('aria-pressed'), 'true');
+  mod.UiShell.switchMainTab('battle');
+  mod.UiShell.switchMainTab('inventory');
+  assert.equal(strip.querySelector('#btnToggleJewelBatchMode').getAttribute('aria-pressed'), 'false', 'V49-R05: leaving inventory must exit batch mode');
+  assert.equal(strip.querySelector('[data-v49-jewel-batch-panel]'), null);
+}
+
+async function testRegressionsR04AndR08SlowAsyncCommits(mod, doc) {
+  const cur = globalThis.PerpetualDuskV41.session.getSession();
+  const r1 = { jewelUid: 'r04_1', rarity: 'rare', label: '融合1', reqLevel: 40, payload: { commandPerm: 10 } };
+  const r2 = { jewelUid: 'r04_2', rarity: 'rare', label: '融合2', reqLevel: 40, payload: { commandPerm: 11 } };
+  const r3 = { jewelUid: 'r04_3', rarity: 'rare', label: '融合3', reqLevel: 40, payload: { commandPerm: 12 } };
+  let rev = cur.rev, casCalls = 0, releaseGate = null, markInFlight = null;
+  const gateway = {
+    adapterKind: 'slow_cas', loadEnvelope: async () => ({ status: 'EMPTY', envelope: null }),
+    commitEnvelopeCas: async (_draft, expectedRev) => {
+      casCalls += 1; markInFlight?.();
+      if (releaseGate) await releaseGate;
+      if (expectedRev !== rev) return { status: 'CONFLICT', currentRev: rev };
+      rev += 1; return { status: 'COMMITTED', committedRev: rev };
+    },
+  };
+  const heroALive = new mod.CoreSim.V41LiveSession({
+    initialSession: { ...cur, wallet: { ...cur.wallet, gold: 1000, arcaneDust: 100, jewels: [r1, r2, r3] } },
+    catalog: mod.CoreSim.FORMAL_CATALOG_V41, gateway,
+  });
+  globalThis.PerpetualDuskV41.session = heroALive;
+  mod.CoreSim.registerActiveV41SessionForHostV4(heroALive);
+  mod.UiShell.switchMainTab('inventory');
+  await doc.getElementById('btnShowMaterialsTab').click();
+  await doc.querySelector('[data-mat-subtab="jewels"]').click();
+  const strip = doc.getElementById('jewelDrawerStrip');
+
+  // V49-R04: Clicking "撤换" while fuse_3_rare commit is in-flight must be blocked & keep toast/refresh intact
+  await strip.querySelector('#btnToggleJewelBatchMode').click();
+  for (const u of ['r04_1', 'r04_2', 'r04_3']) await strip.querySelector(`[data-v49-toggle-select-jewel="${u}"]`).click();
+  await strip.querySelector('[data-v49-open-jewel-confirm="fuse_3_rare"]').click();
+  let release1;
+  releaseGate = new Promise((r) => { release1 = r; });
+  const entered1 = new Promise((r) => { markInFlight = r; });
+  const fuseTask = doc.getElementById('btnV49JewelConfirmSubmit').click();
+  await entered1;
+  const rmBtn = doc.getElementById('v49JewelConfirmModal').querySelector('[data-v49-confirm-remove-fuse-uid="r04_2"]');
+  assert.equal(rmBtn.hasAttribute('disabled'), true, 'V49-R04: remove button must be disabled during in-flight commit');
+  assert.equal(doc.getElementById('btnV49JewelConfirmCancel').hasAttribute('disabled'), true);
+  await rmBtn.click();
+  assert.equal(doc.getElementById('v49JewelConfirmModal').classList.contains('hidden'), false, 'V49-R04: in-flight remove click must not close modal');
+  release1();
+  await fuseTask;
+  assert.equal(doc.getElementById('v49JewelConfirmModal').classList.contains('hidden'), true);
+  assert.equal(heroALive.getSession().wallet.jewels.length, 1);
+  assert.match(strip.querySelector('[data-v49-open-jewel-confirm="batch_salvage"]').textContent, /回收已选 \(0\)/);
+
+  // V49-R08: Slow write + rapid double confirm + mid-write character switch => single debit on Hero A, zero overwrite on Hero B
+  casCalls = 0;
+  let release2;
+  releaseGate = new Promise((r) => { release2 = r; });
+  const entered2 = new Promise((r) => { markInFlight = r; });
+  await strip.querySelector('[data-v48-reforge-jewel-uid="r04_1"]').click();
+  const submit2 = doc.getElementById('btnV49JewelConfirmSubmit');
+  const pA1 = submit2.click();
+  const pA2 = submit2.click();
+  await entered2;
+  const heroBLive = new mod.CoreSim.V41LiveSession({
+    initialSession: {
+      ...cur, slotId: 'slot_hero_b_r08', heroMeta: { ...cur.heroMeta, heroName: '新角色B' },
+      wallet: { ...cur.wallet, gold: 8888, arcaneDust: 88, jewels: [{ jewelUid: 'hb_j1', rarity: 'rare', label: 'B的宝珠', reqLevel: 30, payload: { commandPerm: 15 } }] },
+    },
+    catalog: mod.CoreSim.FORMAL_CATALOG_V41,
+  });
+  globalThis.PerpetualDuskV41.session = heroBLive;
+  mod.CoreSim.setExpectedHostV41CoordinateV4({ domain: heroBLive.getSession().domain, slotId: 'slot_hero_b_r08' });
+  mod.CoreSim.registerActiveV41SessionForHostV4(heroBLive);
+  mod.CoreSim.projectV41LoadoutToHostGameV4(heroBLive);
+  release2();
+  await Promise.all([pA1, pA2]);
+  assert.equal(casCalls, 1, 'V49-R08: double confirm during slow write must execute CAS strictly once');
+  assert.equal(heroALive.getSession().wallet.gold, 860, 'V49-R08: Hero A charged 60 (fuse) + 80 (reroll) = 140 total');
+  assert.equal(globalThis.PerpetualDuskV41.session, heroBLive);
+  assert.equal(heroBLive.getSession().wallet.gold, 8888, 'V49-R08: Hero B wallet must not be touched');
+  assert.deepEqual(heroBLive.getSession().wallet.jewels.map((j) => j.jewelUid), ['hb_j1']);
+}
+
 const { tmpDir, out } = buildFullDomBundle();
 try {
   const doc = mountMiniDom(1280, 800);
@@ -342,8 +480,10 @@ try {
   await createIsolatedLiveHero(mod, doc);
   await testPassiveCacheAndCounterexamples1To3(mod, doc);
   await testCounterexamples4And5(mod, doc);
+  await testRegressionsR01ToR03AndR05(mod, doc);
+  await testRegressionsR04AndR08SlowAsyncCommits(mod, doc);
   mod.UiShell.stopAllGameClocksForLease?.();
-  console.log('[V4.9 M04-M08 Gate GREEN] Pagination, cache, 2-decimal precision, aliases, sorting & all 5 jewel safety counterexamples verified.');
+  console.log('[V4.9 M04-M08 Gate GREEN] Pagination, cache, 2-decimal precision, aliases, sorting, 5 counterexamples & R01-R05/R08 regressions verified.');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

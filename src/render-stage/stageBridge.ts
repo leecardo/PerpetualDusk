@@ -343,7 +343,6 @@ export const RealStageBridge: any = {
   tier: 'hd2d_diorama',
   lowFxMode: false,
   powerSaveMode: false,
-  _powerSaveFrameDirty: false,
   _powerSaveResizeDirty: false,
 
   setPowerSaveModeV49(enabled: boolean) {
@@ -351,7 +350,7 @@ export const RealStageBridge: any = {
     const wasEnabled = Boolean(this.powerSaveMode);
     this.powerSaveMode = next;
     if (next) {
-      this._powerSaveFrameDirty = true;
+      this.invalidateBattleFrame();
       this.pops = [];
       this.lootBeams = [];
       this.breakFlashFrames = 0;
@@ -375,9 +374,7 @@ export const RealStageBridge: any = {
       !campOpen &&
       !(typeof document !== 'undefined' && document.hidden);
     if (canPaintNow) {
-      this._powerSaveResizeDirty = false;
-      this._powerSaveFrameDirty = false;
-      this.resizeCanvas();
+      if (this._powerSaveResizeDirty) this.resizeCanvas();
       this.paintBattleCanvasNow(0);
     } else {
       this.invalidateBattleFrame();
@@ -2045,6 +2042,7 @@ export const RealStageBridge: any = {
     }
     const cvs = document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null;
     if (!cvs || cvs.clientWidth === 0) return;
+    this._powerSaveResizeDirty = false;
     const dpr = this.getEffectiveStageDpr();
     const cssW = Math.max(300, Math.round(cvs.clientWidth));
     const minH = (typeof window !== 'undefined' && (window.innerWidth < 768 || window.innerHeight < 580)) ? 148 : 220;
@@ -2093,8 +2091,6 @@ export const RealStageBridge: any = {
         newest.x = this.lootBeams[0].x === 7 ? 9.5 : 7;
         newest.lane = newest.x === 7 ? 1 : 2;
       }
-    } else {
-      this._powerSaveFrameDirty = true;
     }
 
     if (!isPreview) {
@@ -2474,7 +2470,7 @@ export const RealStageBridge: any = {
   // rAF 和补偿时钟共用绘制预算；省电态冻结战斗画布（0 FPS）。
   paintBattleFrameIfDue(alpha: number, nowMs = nowMonotonicMs()) {
     if (this.powerSaveMode) {
-      this._powerSaveFrameDirty = true;
+      this.invalidateBattleFrame();
       return;
     }
     const staticIdle = this.isBattleStageStaticIdle();
@@ -2484,7 +2480,7 @@ export const RealStageBridge: any = {
 
   paintBattleCanvasNow(alpha = 0, paintNowMs?: number): void {
     if (this.powerSaveMode) {
-      this._powerSaveFrameDirty = true;
+      this.invalidateBattleFrame();
       return;
     }
     if (this.tier === 'text_gothic' || Game.activeTab !== 'battle') return;
@@ -2494,7 +2490,7 @@ export const RealStageBridge: any = {
     const cvs = typeof document !== 'undefined' ? (document.getElementById('stageRenderCanvas') as HTMLCanvasElement | null) : null;
     if (!cvs) return;
     const curDpr = this.getEffectiveStageDpr();
-    if (cvs.clientWidth > 0 && (cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
+    if (cvs.clientWidth > 0 && (this._powerSaveResizeDirty || cvs.width !== Math.round(cvs.clientWidth * curDpr) || this.dpr !== curDpr)) {
       this.resizeCanvas();
     }
     const ctx = cvs.getContext('2d');

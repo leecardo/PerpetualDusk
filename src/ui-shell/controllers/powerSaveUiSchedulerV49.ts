@@ -190,6 +190,12 @@ export function requestPassiveUiChannelV49(channel: PassiveUiChannelV49, isCriti
   _dirty[channel] = true;
   const crit = computeCriticalStateSignature();
   if (isCriticalHint || crit.urgentTransition) {
+    _dirty.hud = true;
+    _dirty.battleDynamic = true;
+    if (Game.activeTab === 'battle') {
+      _dirty.combatLogs = true;
+      _dirty.expeditionSlots = true;
+    }
     flushDirtyNow('critical');
     return;
   }
@@ -214,7 +220,10 @@ export function notifyCriticalUiEventV49(): void {
   if (!StageBridge.powerSaveMode || !_targets) return;
   _dirty.hud = true;
   _dirty.battleDynamic = true;
-  if (Game.activeTab === 'battle') _dirty.combatLogs = true;
+  if (Game.activeTab === 'battle') {
+    _dirty.combatLogs = true;
+    _dirty.expeditionSlots = true;
+  }
   flushDirtyNow('critical');
 }
 

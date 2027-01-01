@@ -270,16 +270,18 @@ function hashDirectoryTree(dirAbs) {
   return h.digest('hex');
 }
 
-function computeWorkspaceTrackedDigest() {
+function computeSourceCodeDigest() {
   const h = crypto.createHash('sha256');
-  for (const rel of ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json', 'src-tauri/tauri.conf.json']) {
+  for (const rel of ['package.json', 'package-lock.json', 'index.html', 'vite.config.ts', 'tsconfig.json', 'tsconfig.strict-storage.json', 'tsconfig.strict-core.json', 'src-tauri/tauri.conf.json']) {
     const p = path.join(ROOT, rel);
     if (fs.existsSync(p)) { h.update(rel); h.update(fs.readFileSync(p)); }
   }
-  for (const dir of ['src', 'scripts', 'docs']) {
-    h.update(`${dir}:${hashDirectoryTree(path.join(ROOT, dir))}`);
-  }
+  for (const dir of ['src', 'scripts']) h.update(`${dir}:${hashDirectoryTree(path.join(ROOT, dir))}`);
   return h.digest('hex');
+}
+
+function computeWorkspaceTrackedDigest() {
+  return crypto.createHash('sha256').update(`${computeSourceCodeDigest()}|docs:${hashDirectoryTree(path.join(ROOT, 'docs'))}`).digest('hex');
 }
 
 function runHygieneSync() {
@@ -415,10 +417,9 @@ async function executeReleasePipeline(opts, workers) {
   assert.equal(sfAfter, sfBefore, 'Stage E FAILED: dist-singlefile/index.html hash was mutated!');
   verifyFiveSourcesAndHeavyReceiptsV48('E', vMeta, gitHead);
   const auditPayload = {
-    version: vMeta.rawVersion,
-    displayVersion: vMeta.displayVersion,
+    version: vMeta.rawVersion, displayVersion: vMeta.displayVersion,
     generatedAt: new Date().toISOString(),
-    gitHead,
+    gitHead, sourceCodeSha256: computeSourceCodeDigest(),
     workingTreeDirty: getSafeWorkingTreeDirty(ROOT),
     nodeVersion: process.version,
     platform: `${process.platform}-${process.arch}`,
