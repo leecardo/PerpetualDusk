@@ -279,6 +279,18 @@ function trialBeltV46(fixed) {
   }) : belt;
 }
 
+function trialNode(m, slot, wpId, level, opts) {
+  if (opts.isExpeditionBoss || opts.expeditionNode) {
+    slot.battleTrackMode = 'expedition';
+    slot.currentNodeId = opts.isExpeditionBoss ? 'd15_boss' : opts.expeditionNode.nodeId;
+    return opts.isExpeditionBoss
+      ? { nodeId: 'd15_boss', act: opts.bossAct ?? 5, depth: 15, lvl: opts.bossAreaLvl ?? level, type: 'boss', name: opts.bossName ?? '战役守关尾王' }
+      : opts.expeditionNode;
+  }
+  const wpDef = m.getWaypointByIdV42(wpId);
+  return { isDirectWaypoint: true, waypointId: wpId, type: 'waypoint', name: wpDef?.name || wpId, act: wpDef?.act || 3, lvl: level };
+}
+
 export function runSingle15WaveTrialV46(m, pm, branch, seed, group, opts = {}) {
   const level = opts.level ?? 80;
   const difficulty = opts.difficulty ?? 'hell';
@@ -324,15 +336,7 @@ export function runSingle15WaveTrialV46(m, pm, branch, seed, group, opts = {}) {
   };
   let invReason = null;
   const isExpBoss = Boolean(opts.isExpeditionBoss);
-  if (isExpBoss) { slot.battleTrackMode = 'expedition'; slot.currentNodeId = 'd15_boss'; }
-  const wpDef = m.getWaypointByIdV42(wpId);
-  const activeNode = isExpBoss
-    ? { nodeId: 'd15_boss', act: opts.bossAct ?? 5, depth: 15, lvl: opts.bossAreaLvl ?? level, type: 'boss', name: opts.bossName ?? '战役守关尾王' }
-    : opts.expeditionNode ?? { isDirectWaypoint: true, waypointId: wpId, type: 'waypoint', name: wpDef?.name || wpId, act: wpDef?.act || 3, lvl: level };
-  if (opts.expeditionNode) {
-    slot.battleTrackMode = 'expedition';
-    slot.currentNodeId = activeNode.nodeId;
-  }
+  const activeNode = trialNode(m, slot, wpId, level, opts);
   const chronicle = {
     initialized: true, hasActiveCharacter: () => true, getActiveSlot: () => slot, getCurrentDagNode: () => activeNode,
     syncDagToLegacyMapNodes: () => {}, syncLedgerScopesAndSave: () => {},
