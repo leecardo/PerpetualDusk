@@ -158,22 +158,39 @@ function verifyWaypointLockedQualAndConfirmGuards(ui, unlockedSlot) {
 }
 
 function verifyWaypointQualAndSwitchConfirmGuards(ui, unlockedSlot) {
-  // 3. Offline qualification read-only states (never resets unlocked to 0/3 on reverify!)
-  const qualCases = [
+  // 3a. Normal/NM preserves 3-round (15-wave) initial & 1-round (5-wave) build-change reverify
+  const nmCases = [
     [{}, 'locked', '尚未解锁 0/3', false],
-    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'verifying', completedRounds: 2 } } }, 'verifying', '验证中 2/3：再稳定完成 1 轮', false],
-    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'unlocked', completedRounds: 3 } } }, 'unlocked', '已解锁，离线收益正常', true],
-    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'reverify_build_changed', completedRounds: 3, reverifyCompletedWaves: 4 } } }, 'reverify_build_changed', '构筑已变更', false],
-    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'reverify_defeat', completedRounds: 3, reverifyCompletedWaves: 0 } } }, 'reverify_defeat', '最近战斗失败', false],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:nightmare:wt0': { status: 'verifying', completedRounds: 2 } } }, 'verifying', '验证中 2/3：再稳定完成 1 轮', false],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:nightmare:wt0': { status: 'unlocked', completedRounds: 3 } } }, 'unlocked', '已解锁，离线收益正常', true],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:nightmare:wt0': { status: 'reverify_build_changed', completedRounds: 3, reverifyCompletedWaves: 4 } } }, 'reverify_build_changed', '构筑已变更', false],
+  ];
+  for (const [slotPatch, expStatus, expSub, expCan] of nmCases) {
+    const q = ui.resolveWaypointOfflineQualificationViewV42(slotPatch, 'wp_a2_tunnels', 'nightmare', 0);
+    assert.equal(q.status, expStatus);
+    assert.equal(q.canSettleOffline, expCan);
+    assert.ok(q.detailText.includes(expSub), q.detailText);
+  }
+  // 3b. Hell v4.9.1 tiered view: 9 rounds (45w) initial & defeat reverify, 3 rounds (15w) build-change reverify
+  const qualCases = [
+    [{}, 'locked', '尚未解锁 0/9', false],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'verifying', completedRounds: 2 } } }, 'verifying', '验证中 2/9：再稳定完成 7 轮', false],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'unlocked', completedRounds: 9 } } }, 'unlocked', '已解锁，离线收益正常', true],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'reverify_build_changed', completedRounds: 9, reverifyCompletedWaves: 14 } } }, 'reverify_build_changed', '构筑已变更', false],
+    [{ waypointOfflineQualByKey: { 'wp_a2_tunnels:hell:wt0': { status: 'reverify_defeat', completedRounds: 9, reverifyCompletedWaves: 0 } } }, 'reverify_defeat', '最近战斗失败', false],
   ];
   for (const [slotPatch, expStatus, expSub, expCan] of qualCases) {
     const q = ui.resolveWaypointOfflineQualificationViewV42(slotPatch, 'wp_a2_tunnels', 'hell', 0);
     assert.equal(q.status, expStatus);
     assert.equal(q.canSettleOffline, expCan);
     assert.ok(q.detailText.includes(expSub), q.detailText);
-    if (expStatus.startsWith('reverify_')) {
-      assert.equal(q.completedRounds, 3, 'Reverify must not reset unlocked rounds back to 0/3');
-      assert.ok(q.detailText.includes('在线稳定完成 1 轮后恢复'));
+    if (expStatus === 'reverify_build_changed') {
+      assert.equal(q.completedRounds, 9);
+      assert.ok(q.detailText.includes('在线稳定完成 3 轮后恢复（14/15 波）'), q.detailText);
+    }
+    if (expStatus === 'reverify_defeat') {
+      assert.equal(q.completedRounds, 9);
+      assert.ok(q.detailText.includes('在线稳定完成 9 轮后恢复（0/45 波）'), q.detailText);
     }
   }
 

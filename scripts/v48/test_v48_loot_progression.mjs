@@ -73,4 +73,11 @@ try {
   const bosses = bossSeeds.filter(rngStreams => m.rollExpeditionLootV41({ rngStreams, difficulty: 'normal', areaLevel: 34,
     nextItemSequence: 1, lootProgress, grail, isBossEncounter: true, lootContextV42: { sourceKind: 'expedition' } }).item.rarity === 'unique').length;
   assert.ok(bosses > ordinary && bosses < ordinary * 1.3);
+  // v4.9.1 M06: explicit Hell WT0 waypoint/expedition applies 0.0029/0.0034 while unscoped/Torment stay unchanged
+  const bandRng = Array.from({ length: 40000 }, (_, i) => m.createRngStreamsV4(200000 + i))
+    .find((r) => { const q = m.drawFloat01V4(r, 'lootAndForge').value; return q > 0.0030 && q < 0.0037; });
+  assert.ok(bandRng);
+  assert.equal(m.rollExpeditionLootV41({ rngStreams: bandRng, difficulty: 'hell', areaLevel: 85, nextItemSequence: 1, lootProgress, grail }).item.rarity, 'unique');
+  assert.notEqual(m.rollExpeditionLootV41({ rngStreams: bandRng, difficulty: 'hell', areaLevel: 85, nextItemSequence: 1, lootProgress, grail, lootContextV42: { sourceKind: 'waypoint', tormentTier: 0 } }).item.rarity, 'unique');
+  assert.equal(m.rollExpeditionLootV41({ rngStreams: bandRng, difficulty: 'torment', areaLevel: 85, nextItemSequence: 1, lootProgress, grail, lootContextV42: { sourceKind: 'waypoint', tormentTier: 1 } }).item.rarity, 'unique');
 } finally { cleanup(); }

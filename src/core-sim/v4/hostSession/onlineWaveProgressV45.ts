@@ -1,5 +1,5 @@
 // Only the clear's progress is speculative. Keep later navigation, UI edits and prior committed samples live.
-const progressOnlyFields = ['level', 'xp', 'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties'];
+const progressOnlyFields = ['level', 'xp', 'unlockedActsByDiff', 'unlockedWaypointActs', 'clearedDifficulties', 'unlockedDifficulties', 'pendingHellD15FinaleReturnV491'];
 const fields = [...progressOnlyFields, 'battleTrackMode', 'activeWaypointId', 'waypointWaveNumber', 'waypointCycleIndex', 'expeditionStreak', 'currentNodeId', 'waveStatusV46'];
 
 export function bumpSlotNavEpochV48(slot: any): number {

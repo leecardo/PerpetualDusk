@@ -19,6 +19,7 @@ import { Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
 import type { EndgameRealmKindV42 } from './waypointAndRealmCatalogV42.js';
 import { createEnemyStatusRuntimeStateV42 } from './enemyAffixAndCurseRuntimeV42.js';
+import { isAtD0CampMusterV491, musterSlotBeltAtCampV491, projectSlotBeltToCombatV491 } from './beltPersistenceV491.js';
 import { reaperMechanicsV42 } from './realmEncounterWavesV42.js';
 
 let cr: any;
@@ -151,14 +152,13 @@ async function publishRealmV42(state: RealmCharacterStateV42, valid: () => boole
     if (endedNow && state.lastTerminal) {
       const sl = cr.getActiveSlot();
       Object.assign(sl, state.lastTerminal.returnLocation, { waveTicks: 0, waveStatusV46: null, navEpochV48: Math.max(0, Math.floor(Number(sl?.navEpochV48 || 0))) + 1 });
-      if (Game.combat && (state.lastTerminal.outcome === 'victory' || (state.lastTerminal.outcome === 'defeat' && sl.realm !== 'hardcore') || sl.currentNodeId === 'd0_camp')) {
-        Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
-      }
       if (state.lastTerminal.outcome === 'defeat') {
         sl.isFallenHardcore = sl.realm === 'hardcore';
         if (sl.isFallenHardcore) { Game.paused = true; if (Game.combat?.hero) Game.combat.hero.hp = 0; }
         else { sl.currentNodeId = 'd0_camp'; sl.battleTrackMode = 'expedition'; sl._manualCampHold = true; }
       }
+      if (!sl.isFallenHardcore && isAtD0CampMusterV491(sl)) musterSlotBeltAtCampV491(sl, Game.combat);
+      else projectSlotBeltToCombatV491(sl, Game.combat);
       cr.syncDagToLegacyMapNodes();
       clearResidualRealmCombatStateV48(sl);
       restoredScope = '';

@@ -434,6 +434,8 @@ export function createMaterializedHeroSlotV4(
     dagNodes: generate15LayerDagV4(params.restore?.seed ?? (nextDetUint32V4() & 0x7fffffff), diff),
     currentNodeId: 'd0_camp',
     battleTrackMode: 'expedition',
+    expeditionRunIdV491: `exp491:${alloc.slotId}:${(params.restore ? (params.restore.seed >>> 0) : nextDetUint32V4()).toString(16)}:init`,
+    expeditionBossClearsInRunV491: {},
   };
   syncSlotCharBuildV2(slot);
   if (!isPioneer && doc === 'C') {

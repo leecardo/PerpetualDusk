@@ -129,6 +129,7 @@ export interface EmberSettlementInputV42 {
   readonly areaLevel: number;
   readonly isBossWave: boolean;
   readonly isFinalClear?: boolean;
+  readonly isRepeatExpeditionBoss?: boolean;
   readonly wsBonusMult?: number;
   readonly randomEmberRoll?: number;
 }
@@ -524,7 +525,7 @@ export function resolveEmberSettlementV42(input: EmberSettlementInputV42): Ember
     };
   }
 
-  const baseEmber = input.isBossWave && alvl >= 45 ? 1 : 0;
+  const baseEmber = input.isBossWave && alvl >= 45 && !(input.sourceKind === 'expedition' && input.isRepeatExpeditionBoss) ? 1 : 0;
   const wsMult = Math.max(1, Number(input.wsBonusMult) || 1);
   const randomRaw = Math.max(0, Number(input.randomEmberRoll) || 0);
   const randomEmber = randomRaw > 0 ? Math.floor(randomRaw * wsMult) : 0;

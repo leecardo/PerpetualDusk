@@ -5,10 +5,16 @@ import { getAlignedV41SessionV4, getRegisteredV41SessionForHostV4, isEquipmentSt
   resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
 import { liveEconomyContextV42, realmRuntimeBusyV42, realmScopeV42, hasLiveRealmV42 } from './realmLiveRuntimeV42.js';
 import { commitOfflineAbortSealV43, commitOfflinePlanV42, sealOfflineDurationV42 } from './offlineTransactionV42.js';
-import { getOfflineQualificationV42, offlineBuildFingerprintV42, invalidateOfflineQualificationV42 } from './offlineQualificationV42.js';
+import {
+  getOfflineQualificationV42,
+  offlineBuildFingerprintV42,
+  invalidateOfflineQualificationV42,
+  resolveWaypointOfflineQualRuleV491,
+} from './offlineQualificationV42.js';
+import { isHellExpeditionD15SourceV491 } from './expeditionBossAndRepeatV491.js';
 import { hasMatchingExpeditionSampleV42 } from './offlinePlanV42.js';
 import { buildOnlineWaveInputFromCombatV42 } from './onlineWaveSettlementV42.js';
-import { hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
+import { flushCoalescedOnlineWavesNowV43, hasPendingOnlineWaveSettlementsV42 } from './onlineWaveDispatchV42.js';
 import { enqueueTrackedSettlementV4, getShellLeaseHooksV4 } from './shellLeaseRuntimeHooksV4.js';
 import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4, offlineSourceLabelV42 } from './v41OfflineClaimCoordinatorV4.js';
 
@@ -63,27 +69,38 @@ export function readLiveOfflineV42() {
   const eligibility = readLiveOfflineEligibilityV42();
   if (!eligibility) return null;
   const { input, q, unlocked } = eligibility;
-  if (input.sourceKind === 'expedition') return {
-    qualificationText: unlocked ? '远征离线收益已就绪（已记录当前难度与层数战斗记录）' : '暂无当前难度与层数的远征战斗记录',
-    sourceLabel: '远征', settledWaves: p?.waves ?? 0, pendingWaves: 0,
-    reason: unlocked ? '当前无待领离线时长' : '请先在线完成匹配的远征波次以记录战斗数据', canClaim: false,
-  };
+  if (input.sourceKind === 'expedition') {
+    if (isHellExpeditionD15SourceV491(cr.getActiveSlot?.(), input)) {
+      return {
+        qualificationText: '地狱远征终章（D15）通关后自动返营重开，不支持单波离线冻结',
+        sourceLabel: '远征 · 地狱 D15', settledWaves: p?.waves ?? 0, pendingWaves: 0,
+        reason: '如需定点离线挑战巴尔，请切换至已解锁五波古路点【毁灭王座 (wp_a5_baal)】', canClaim: false,
+      };
+    }
+    return {
+      qualificationText: unlocked ? '远征离线收益已就绪（已记录当前难度与层数战斗记录）' : '暂无当前难度与层数的远征战斗记录',
+      sourceLabel: '远征', settledWaves: p?.waves ?? 0, pendingWaves: 0,
+      reason: unlocked ? '当前无待领离线时长' : '请先在线完成匹配的远征波次以记录战斗数据', canClaim: false,
+    };
+  }
+  const rule = resolveWaypointOfflineQualRuleV491(input.difficulty, q?.status, q?.reverifyReason);
   const rounds = q?.completedRounds ?? 0;
   const revWaves = q?.reverifyCompletedWaves ?? 0;
+  const defeatLabel = q?.reverifyReason === 'retreat' ? '上次濒危撤离' : '上次战斗失败';
   const qualText = unlocked
     ? '已解锁离线收益（按最近完整 5 波的战斗记录计算）'
     : q?.status === 'reverify_build_changed'
-      ? `配装或专精已变更，需重新完成 1 轮（已完成 ${revWaves}/5 波）`
+      ? `配装或专精已变更，需重新完成 ${rule.requiredRounds} 轮（已完成 ${revWaves}/${rule.requiredWaves} 波）`
       : q?.status === 'reverify_defeat'
-        ? `上次战斗失败，需重新完成 1 轮（已完成 ${revWaves}/5 波）`
+        ? `${defeatLabel}，需重新完成 ${rule.requiredRounds} 轮（已完成 ${revWaves}/${rule.requiredWaves} 波）`
         : rounds > 0
-          ? `还差 ${3 - rounds} 轮解锁离线收益（已完成 ${rounds}/3 轮）`
-          : '暂无离线战斗记录（已完成 0/3 轮）';
+          ? `还差 ${Math.max(1, rule.initialRounds - rounds)} 轮解锁离线收益（已完成 ${rounds}/${rule.initialRounds} 轮）`
+          : `暂无离线战斗记录（已完成 0/${rule.initialRounds} 轮）`;
   const reasonText = unlocked
     ? '当前无待领离线时长'
     : q?.status === 'reverify_build_changed' || q?.status === 'reverify_defeat'
-      ? '在同一路点同难度重新稳定完成 1 轮（5 波）后恢复离线收益资格'
-      : '需在同一路点同难度连续完成 3 轮共 15 波，离线收益按最近完整 5 波的战斗记录计算';
+      ? `在同一路点同难度重新稳定完成 ${rule.requiredRounds} 轮（${rule.requiredWaves} 波）后恢复离线收益资格`
+      : `需在同一路点同难度连续完成 ${rule.initialRounds} 轮共 ${rule.initialWaves} 波，离线收益按最近完整 5 波的战斗记录计算`;
   return {
     qualificationText: qualText,
     sourceLabel: offlineSourceLabelV42(input),
@@ -130,13 +147,16 @@ function currentInputV42() {
 }
 export function beginLiveOfflineV42(nowMs: number): Promise<void> {
   if (away || preparing) return preparing ?? Promise.resolve();
+  flushCoalescedOnlineWavesNowV43();
   if (!Number.isSafeInteger(nowMs) || Game.paused || !realmScopeV42() || hasLiveRealmV42() || realmRuntimeBusyV42() ||
-      hasPendingOnlineWaveSettlementsV42() || cr.getActiveSlot()?._manualCampHold || Game.combat?.hero?.hp <= 0) return Promise.resolve();
+      hasPendingOnlineWaveSettlementsV42() || Game.combat?._awaitingWaveClearSettle ||
+      cr.getActiveSlot()?._manualCampHold || Game.combat?.hero?.hp <= 0) return Promise.resolve();
+  const input = currentInputV42();
+  if (isHellExpeditionD15SourceV491(cr.getActiveSlot?.(), input)) return Promise.resolve();
   away = true;
   const scope = realmScopeV42();
   const batchId = `departure:${scope}:${nowMs}`;
   const ctx = liveEconomyContextV42(batchId);
-  const input = currentInputV42();
   const mercenary = liveMercenaryIdentityV42();
   const lootFilter = readActiveLootFilterV41();
   preparing = (async () => {
@@ -166,7 +186,7 @@ export function beginLiveOfflineV42(nowMs: number): Promise<void> {
         if (!ctx.valid()) return;
         await live.reloadFromGateway();
       } catch (error) {
-        if (error instanceof Error && /OFFLINE_QUALIFICATION_REQUIRED|OFFLINE_SAMPLE_REQUIRED|OFFLINE_SOURCE_UNAVAILABLE/.test(error.message)) return;
+        if (error instanceof Error && /OFFLINE_QUALIFICATION_REQUIRED|OFFLINE_SAMPLE_REQUIRED|OFFLINE_SOURCE_UNAVAILABLE|OFFLINE_HELL_EXPEDITION_D15_FORBIDDEN/.test(error.message)) return;
         throw error;
       }
     });

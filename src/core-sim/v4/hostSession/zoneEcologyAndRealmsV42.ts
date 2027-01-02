@@ -41,6 +41,12 @@ import {
 } from './enemyAffixAndCurseRuntimeV42.js';
 import { applyWaveSpawnStatusTransitionV46 } from './enemyThreatLiveRuntimeV46.js';
 import {
+  expeditionBossHasEliteEscortV491,
+  getExpeditionActBossTemplateV491,
+  resolveExpeditionBossDamageScaleV491,
+  resolveExpeditionBossHpScaleV491,
+} from './expeditionBossAndRepeatV491.js';
+import {
   ACT_BOSS_SPEC_V42,
   advanceWaypointWaveCycleV42,
   BOSS_RES_OVERRIDES_V42,
@@ -218,13 +224,20 @@ function buildSingleWaveUnitV42(params: {
     affixSpeedMult *= def.speed;
   }
 
-  const waypointHpScale = params.sourceKind === 'waypoint' ? tpl.hpM * (params.difficulty === 'hell' ? 1.56 : 1) : 1;
+  const isExpBoss = params.sourceKind === 'expedition' && bp.isBoss;
+  const waypointHpScale = params.sourceKind === 'waypoint'
+    ? tpl.hpM * (params.difficulty === 'hell' ? 1.56 : 1)
+    : isExpBoss ? resolveExpeditionBossHpScaleV491(tpl.hpM, params.difficulty) : 1;
   const hp = Math.max(1, Math.round(params.baseHp * waypointHpScale * (bp.isBoss ? 3.2 : bp.isElite ? 1.75 : 1.0)));
   const baseFrames = bp.isBoss ? Math.min(tpl.baseF, 20) : tpl.baseF;
   const legacyFrames = bp.isBoss ? 24 : bp.isElite ? 26 : 29 + (i % 3) * 2;
   const heroTargetChance = tpl.snipeProb ? 1 - 0.72 * (1 - tpl.snipeProb) : 0.28;
-  // Normalize campaign cadence/targeting; reserve 20% of the legacy hit budget for new affixes and DoTs.
-  const campaignDamageScale = params.sourceKind === 'expedition' ? baseFrames / legacyFrames * 0.28 / heroTargetChance * 0.8 : 1;
+  // Normalize campaign cadence/targeting; expedition Act Bosses use explicit per-difficulty sniper budget.
+  const campaignDamageScale = params.sourceKind === 'expedition'
+    ? (isExpBoss
+      ? resolveExpeditionBossDamageScaleV491(baseFrames, legacyFrames, params.difficulty)
+      : baseFrames / legacyFrames * 0.28 / heroTargetChance * 0.8)
+    : 1;
   const atk = Math.max(1, Math.round(params.baseAtk * tpl.dmgM * (bp.isBoss ? 1.65 : bp.isElite ? 1.25 : 1.0) * affixPhysMult * campaignDamageScale));
   const totalF = calcMonsterAttackFramesV42(baseFrames, params.oath.speedBonus, affixSpeedMult);
   const uid = `mob_w${params.waveSeq}_${i}`;
@@ -358,11 +371,12 @@ export function spawnExpeditionWaveV42(input: SpawnExpeditionWaveInputV42): Spaw
   const blueprints: UnitBlueprintV42[] = [];
 
   if (input.isBossNode) {
-    blueprints.push(makeBossBlueprintV42(ACT_BOSS_SPEC_V42[act], pool[0]));
+    blueprints.push(makeBossBlueprintV42(ACT_BOSS_SPEC_V42[act], getExpeditionActBossTemplateV491(act)));
+    const hasEliteEscort = expeditionBossHasEliteEscortV491(difficulty);
     for (let i = 0; i < 2; i++) {
       const picked = drawFromPoolV42(pool, nextStreams);
       nextStreams = picked.streams;
-      blueprints.push(makeNormalBlueprintV42(picked.item));
+      blueprints.push(i === 0 && hasEliteEscort ? makeEliteBlueprintV42(picked.item) : makeNormalBlueprintV42(picked.item));
     }
   } else {
     const totalCount = 4;

@@ -239,7 +239,7 @@ async function verifyOfflineStashFullSealsWithoutRefillLoop(api) {
   api.Game.paused = false;
 
   const fp = api.offlineBuildFingerprintV42((await f.cold()).envelope, api.liveMercenaryIdentityV42());
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 45; i++) {
     const spawned = api.spawnWaypointWaveV42({
       waypointId: 'wp_a1_crypt', difficulty: 'hell', tormentTier: 1, heroLevel: 70,
       waveNumber: (i % 5) + 1, cycleIndex: 1, playersCount: 1, streams: api.createRngStreamsV4(4316),
@@ -250,7 +250,7 @@ async function verifyOfflineStashFullSealsWithoutRefillLoop(api) {
       combat, zoneLevel: spawned.waveMeta.areaLevel, dropLevel: spawned.waveMeta.areaLevel, isTz: false, playersCount: 1, rollByte: 0,
     });
     assert.ok(api.recordCommittedWaypointWaveV42(slot, { ticks: 50, input }, fp, i + 1));
-    if (i === 12) Object.assign(api.Game.combat, structuredClone(combat));
+    if (i === 42) Object.assign(api.Game.combat, structuredClone(combat));
   }
   api.Game.combat.enemies.forEach((e) => { e.hp = 0; });
   assert.ok(await cr.flushToIdb(true));

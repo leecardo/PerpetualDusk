@@ -8,6 +8,7 @@ import type { CharacterBuildSpecV4, MasteryIdV4 } from '../contracts/index.js';
 import { LOGIC_FPS_V4 } from '../foundation/breakpoints.js';
 import { V4_STATIC_REGISTRY_BUNDLE } from '../masteries/registry.js';
 import { getWaypointByIdV42 } from '../hostSession/waypointAndRealmCatalogV42.js';
+import { resolveWaypointOfflineQualRuleV491, type OfflineReverifyReasonV491 } from '../hostSession/offlineQualificationV42.js';
 import {
   V47_TRIAL_CANDIDATES,
 } from '../math/dotAndPersistentContractsV47.js';
@@ -184,6 +185,7 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
   readonly qualificationStatus: 'locked' | 'verifying' | 'unlocked' | 'reverify_build_changed' | 'reverify_defeat';
   readonly completedRounds: number;
   readonly reverifyCompletedWaves: number;
+  readonly reverifyReason?: OfflineReverifyReasonV491;
   readonly difficulty: string;
   readonly isWaypointTrack: boolean;
   readonly isHeroFallenExpert: boolean;
@@ -209,17 +211,19 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
   const isFrozen = freezeReasons.length > 0;
 
   const liveWaypoint = params.liveWaypointTrack ?? params.isWaypointTrack;
+  const rule = resolveWaypointOfflineQualRuleV491(params.difficulty, params.qualificationStatus, params.reverifyReason);
+  const defeatVerb = params.reverifyReason === 'retreat' ? '濒危撤离' : '战败';
   const qualDetail = params.pending
     ? '待结算批次沿用离开时已验证的来源，不按当前构筑重新判定。'
     : !liveWaypoint
       ? `远征按难度、区域、掉落等级、首领与人数匹配战斗记录，${qualUnlocked ? '已匹配' : '请先在线完成匹配的波次'}。`
       : qualUnlocked
-        ? '当前路点已完成连续 3 轮（15 波）在线验证，离线收益按最近完整 5 波的战斗记录结算。'
+        ? `当前路点已完成连续 ${rule.initialRounds} 轮（${rule.initialWaves} 波）在线验证，离线收益按最近完整 5 波的战斗记录结算。`
         : params.qualificationStatus === 'reverify_build_changed'
-          ? `构筑或装备已变更，需在当前路点重新完成 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）；仅解锁路点不等同离线收益资格。`
+          ? `构筑或装备已变更，需在当前路点重新完成 ${rule.requiredRounds} 轮（已完成 ${params.reverifyCompletedWaves}/${rule.requiredWaves} 波）；仅解锁路点不等同离线收益资格。`
           : params.qualificationStatus === 'reverify_defeat'
-            ? `上次在该路点战败，需重新稳定完成 1 轮（已完成 ${params.reverifyCompletedWaves}/5 波）恢复离线收益资格。`
-            : `需在同一路点与难度下连续完成 3 轮共 15 波（当前 ${params.completedRounds}/3 轮），离线收益按最近完整 5 波的战斗记录计算；解锁路点不等同离线资格。`;
+            ? `上次在该路点${defeatVerb}，需重新稳定完成 ${rule.requiredRounds} 轮（已完成 ${params.reverifyCompletedWaves}/${rule.requiredWaves} 波）恢复离线收益资格。`
+            : `需在同一路点与难度下连续完成 ${rule.initialRounds} 轮共 ${rule.initialWaves} 波（当前 ${params.completedRounds}/${rule.initialRounds} 轮），离线收益按最近完整 5 波的战斗记录计算；解锁路点不等同离线资格。`;
 
   const { nonProducingActive, nonProducingDetail } = resolveOfflineSourceMaterialTextV47(params);
   const count = params.lastRareOrUniqueDrops;
@@ -236,7 +240,7 @@ export function evaluateOfflineFourReasonDiagnosisV47(params: {
     cards: [
       {
         category: 'unqualified', titleZh: '① 未取得资格', active: !qualUnlocked,
-        statusTagZh: params.pending ? '历史来源已验证' : qualUnlocked ? (liveWaypoint ? '已达标（15波已验）' : '远征样本匹配') : '待在线验证',
+        statusTagZh: params.pending ? '历史来源已验证' : qualUnlocked ? (liveWaypoint ? `已达标（${rule.initialWaves}波已验）` : '远征样本匹配') : '待在线验证',
         detailZh: qualDetail,
       },
       {

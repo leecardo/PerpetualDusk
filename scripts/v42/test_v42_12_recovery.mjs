@@ -23,9 +23,10 @@ for (const phase of ['origin', 'duration', 'wave', 'sample', 'invalidate']) {
     // Give the sample fixture a new committed watermark that has not yet been sampled.
     if (phase === 'sample') {
       const env = (await f.cold()).envelope;
-      assert.equal((await f.adapter.commitSlotCas(f.coord, api.sealEnvelopeV41({ ...env, rev: env.rev + 1, claimWatermark: 16 }),
+      const nextWm = env.claimWatermark + 1;
+      assert.equal((await f.adapter.commitSlotCas(f.coord, api.sealEnvelopeV41({ ...env, rev: env.rev + 1, claimWatermark: nextWm }),
         { expectedRev: env.rev })).status, 'COMMITTED');
-      operation = () => api.commitOfflineQualificationSampleV42(ctx('sample'), { ticks: 25, input: sampleInput(api) }, 16);
+      operation = () => api.commitOfflineQualificationSampleV42(ctx('sample'), { ticks: 25, input: sampleInput(api) }, nextWm);
     }
     const before = await f.cold();
     const apply = f.adapter.applyIntent.bind(f.adapter);

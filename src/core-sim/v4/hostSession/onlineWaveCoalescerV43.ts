@@ -55,8 +55,9 @@ export function shouldFlushWaveImmediatelyV43(
   plan: SingleWaveSettlementPlanV42,
   currentStashLen: number,
   currentBagLen: number,
+  forceSupplyFlush = false,
 ): boolean {
-  if (!_scheduler) return true;
+  if (!_scheduler || forceSupplyFlush) return true;
   if (plan.input.isBossWave || plan.input.isFinalWave || plan.completedWaypointCycle) return true;
   if (currentStashLen >= STASH_CAPACITY_V41 - 4 || currentBagLen >= 28) return true;
   const r = plan.v41Rewards;

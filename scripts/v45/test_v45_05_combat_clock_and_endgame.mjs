@@ -176,7 +176,7 @@ async function testOnlineOfflineNonOverlapPauseAndIdempotentResume() {
   api.registerActiveV41SessionForHostV4(live);
   api.registerActiveV41StorageAdapterForHostV4(f.adapter);
   const liveFp = api.offlineBuildFingerprintV42(envSeed, api.liveMercenaryIdentityV42());
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 45; i++) {
     api.recordCommittedWaypointWaveV42(
       cr.slots[0],
       { ticks: (i % 5 + 1) * 25, input: sampleInput(api, wpId, i % 5 + 1, { zoneLevel: zoneLvl, dropLevel: dropLvl, isTz }) },

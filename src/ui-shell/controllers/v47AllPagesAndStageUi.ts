@@ -92,6 +92,7 @@ export function renderOfflineFourReasonSplitHtmlV47(): string {
     qualificationStatus: pending || live?.unlocked ? 'unlocked' : live?.q?.status === 'unlocked' ? 'locked' : live?.q?.status ?? 'locked',
     completedRounds: live?.q?.completedRounds ?? 0,
     reverifyCompletedWaves: live?.q?.reverifyCompletedWaves ?? 0,
+    reverifyReason: live?.q?.reverifyReason,
     difficulty: source?.difficulty ?? sl?.difficulty ?? 'normal',
     isWaypointTrack: source?.sourceKind === 'waypoint',
     liveWaypointTrack: live?.input.sourceKind === 'waypoint',

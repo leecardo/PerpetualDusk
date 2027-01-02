@@ -40,11 +40,13 @@ export function compileOfflineApi() {
 }
 
 export function sampleInput(api, waypointId = api.WAYPOINT_HUNT_ZONES_V42[0].waypointId, waveNumber = 1, extra = {}) {
-  const spawned = api.spawnWaypointWaveV42({ waypointId, waveNumber, difficulty: 'hell', tormentTier: 3,
+  const diff = extra.difficulty ?? 'hell';
+  const tier = diff === 'hell' ? (extra.tormentTier ?? 3) : 0;
+  const spawned = api.spawnWaypointWaveV42({ waypointId, waveNumber, difficulty: diff, tormentTier: tier,
     heroLevel: 90, tzUnlocked: true, activeTerrorAct: api.getWaypointByIdV42(waypointId).act,
     playersCount: 1, streams: api.createRngStreamsV4(4212) });
   const enemies = spawned.uiEnemies;
-  return { sourceKind: 'waypoint', waypointId, difficulty: 'hell', tormentTier: 3, heroLevel: 90,
+  return { sourceKind: 'waypoint', waypointId, difficulty: diff, tormentTier: tier, heroLevel: 90,
     zoneLevel: spawned.waveMeta.areaLevel, dropLevel: spawned.waveMeta.areaLevel, isTz: true,
     waveNumber, cycleIndex: 1, isFinalWave: waveNumber === 5, isBossWave: enemies.some(e => e.isBoss),
     playersCount: 1, killedEliteCount: enemies.filter(e => e.isElite && !e.isBoss).length,
@@ -58,12 +60,13 @@ export async function qualifiedFixture(api, opts = {}) {
   const slot = f.cr.slots[0];
   Object.assign(slot, { level: 90, xp: 0, battleTrackMode: 'waypoint' });
   const fingerprint = api.offlineBuildFingerprintV42(env);
-  for (let i = 0; i < 15; i++) {
+  const reqWaves = (opts.input?.difficulty ?? 'hell') === 'hell' ? 45 : 15;
+  for (let i = 0; i < reqWaves; i++) {
     api.recordCommittedWaypointWaveV42(slot, { ticks: (i % 5 + 1) * 25,
       input: sampleInput(api, opts.waypointId, i % 5 + 1, opts.input) }, fingerprint, i + 1);
   }
   // Fixture setup is not a production sample write: start from an already qualified persisted character.
-  env = api.sealEnvelopeV41({ ...env, rev: 2, claimWatermark: 15 });
+  env = api.sealEnvelopeV41({ ...env, rev: 2, claimWatermark: reqWaves });
   assert.equal((await f.adapter.commitSlotCas(f.coord, env, { expectedRev: 1 })).status, 'COMMITTED');
   const core = { slots: f.cr.slots, realms: f.cr.realms, itemsLedger: f.cr.itemsLedger, activeSlotId: f.cr.activeSlotId };
   const hash = api.crc32HexV4(JSON.stringify(core));

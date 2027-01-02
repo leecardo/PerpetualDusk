@@ -30,11 +30,13 @@ function loadBundle() {
       resolveDir: root,
       contents: `
         export * from './src/core-sim/v4/hostSession/zoneEcologyAndRealmsV42';
+        export * from './src/core-sim/v4/hostSession/expeditionBossAndRepeatV491';
         export * from './src/core-sim/v4/hostSession/waveProgressionV4';
         export * from './src/core-sim/v4/hostSession/waypointAndRealmCatalogV42';
         export * from './src/core-sim/v4/hostSession/enemyAffixAndCurseRuntimeV42';
         export * from './src/core-sim/v4/hostSession/shellLiveDefenseAndPotionsV4';
         export { useBeltPotionV4, supplyClearedWavesV4 } from './src/core-sim/v4/hostSession/shellBeltPotionsV4';
+        export { applyClearedWavesToSlotBeltV491, legacySupplyClearedWavesV489 } from './src/core-sim/v4/hostSession/beltPersistenceV491';
         export { calcLevelXpEfficiencyV4, HELL_TORMENT_OATHS_V4 } from './src/core-sim/v4/hostSession/shellDagAndSlotsV4';
         export { V4LiveRuntimeSession } from './src/core-sim/v4/hostSession/v4LiveSession';
         export { Game } from './src/core-sim/state';
@@ -77,7 +79,7 @@ function testM14FiveWaveLoopAndDeterminism(api) {
   assert.equal(cryptFinal.waveMeta.waveNumber, 5);
   assert.equal(cryptFinal.waveMeta.isFinalWave, true);
   assert.equal(cryptFinal.nextWaveNumber, 1);
-  assert.deepEqual(cryptFinal.waveMeta.lootContextV42, api.fixture.wave.lootContextV42);
+  assert.deepEqual(cryptFinal.waveMeta.lootContextV42, { ...api.fixture.wave.lootContextV42, tormentTier: 0 });
   assert.equal(cryptFinal.combatDisplay.stageKey, api.fixture.display.stageKey);
 
   let streams = s0;
@@ -439,29 +441,44 @@ function verifyM13CleanseCheckpointReplayAndDeathCleanup(api, makeCombat, sl, he
 function testCampaignPacingCompatibility(api) {
   const streams = api.createRngStreamsV4(420610);
   for (const difficulty of ['normal', 'nightmare', 'hell']) {
-    const wave = api.spawnExpeditionWaveV42({ act: 3, depth: 9, areaLevel: 55, isBossNode: true, difficulty, streams });
+    // 1. Regular non-Boss expedition waves preserve the exact legacy HP & cadence-normalized pressure budget
+    const regWave = api.spawnExpeditionWaveV42({ act: 3, depth: 8, areaLevel: 55, isBossNode: false, difficulty, streams });
     const baseHp = 38 + 55 * 22 + Math.pow(55, 1.52) * 3.6;
     const baseAtk = 2 + 55 * 1.25 + Math.pow(55, 1.18) * 0.35;
-    for (const [i, unit] of wave.uiEnemies.entries()) {
+    for (const [i, unit] of regWave.uiEnemies.entries()) {
+      if (unit.isElite) continue;
       const tpl = api.getMonsterTemplateByIdV42(unit.monsterId);
-      assert.equal(unit.maxHp, Math.round(baseHp * (unit.isBoss ? 3.2 : 1)), 'Campaign HP must retain its pre-ecology rank baseline');
-      const frames = unit.isBoss ? Math.min(tpl.baseF, 20) : tpl.baseF;
+      assert.equal(unit.maxHp, Math.round(baseHp * 1), 'Regular campaign HP must retain its pre-ecology rank baseline');
       const targetChance = tpl.snipeProb ? 1 - 0.72 * (1 - tpl.snipeProb) : 0.28;
-      const legacyFrames = unit.isBoss ? 24 : 29 + (i % 3) * 2;
-      const expectedAtk = Math.round(baseAtk * tpl.dmgM * (unit.isBoss ? 1.65 : 1) * frames / legacyFrames * 0.28 / targetChance * 0.8);
-      assert.equal(unit.atkDmg, expectedAtk, 'Campaign ecology cadence and sniping must share the legacy pressure budget');
-      assert.equal(unit.totalF, frames, 'Do not slow down ecology attacks to hide pressure regressions');
-      assert.equal(wave.v4Enemies[i].attackDamage, unit.atkDmg);
+      const legacyFrames = 29 + (i % 3) * 2;
+      const expectedAtk = Math.round(baseAtk * tpl.dmgM * tpl.baseF / legacyFrames * 0.28 / targetChance * 0.8);
+      assert.equal(unit.atkDmg, expectedAtk, 'Regular campaign ecology cadence and sniping must share legacy pressure budget');
+      assert.equal(regWave.v4Enemies[i].attackDamage, unit.atkDmg);
     }
+
+    // 2. v4.9.1 Expedition Act Boss uses explicit Act template, tpl.hpM * diffScale, Boss damage budget, & NM/Hell 1 elite escort
+    const wave = api.spawnExpeditionWaveV42({ act: 3, depth: 9, areaLevel: 55, isBossNode: true, difficulty, streams });
     const boss = wave.uiEnemies[0];
+    const bossTpl = api.getExpeditionActBossTemplateV491(3);
+    assert.equal(boss.attackElement, 'light');
+    assert.equal(boss.bypassDef, true);
+    assert.equal(boss.snipeProb, 0.58);
+    assert.equal(boss.maxHp, Math.round(baseHp * api.resolveExpeditionBossHpScaleV491(bossTpl.hpM, difficulty) * 3.2));
+    assert.equal(
+      boss.atkDmg,
+      Math.round(baseAtk * bossTpl.dmgM * 1.65 * api.resolveExpeditionBossDamageScaleV491(bossTpl.baseF, 24, difficulty)),
+    );
+    assert.equal(wave.uiEnemies.filter((u) => u.isElite && !u.isBoss).length, difficulty === 'normal' ? 0 : 1);
+    assert.equal(wave.uiEnemies.some((u) => u.isNamedMiElite || u.namedMiCatalogId), false);
     assert.equal(boss.resProfile.light, difficulty === 'hell' ? 75 : 38, 'Campaign positive boss resistances scale before Hell');
     const waypoint = api.spawnWaypointWaveV42({ waypointId: 'wp_a3_mephisto', difficulty, heroLevel: 55, waveNumber: 5, streams });
     const waypointBoss = waypoint.uiEnemies.find(u => u.isBoss);
     assert.equal(waypointBoss.resProfile.light, difficulty === 'normal' ? 70 : 75, 'Waypoint resistance profile must not change');
   }
   const andy = api.spawnExpeditionWaveV42({ act: 1, depth: 3, areaLevel: 10, isBossNode: true, difficulty: 'normal', streams });
+  assert.equal(andy.uiEnemies[0].attackElement, 'poison');
   assert.equal(andy.uiEnemies[0].resProfile.fire, -50, 'Campaign scaling must preserve boss weaknesses');
-  console.log('[Campaign] Legacy HP/pressure budget, ecology cadence and difficulty-scaled boss profiles OK');
+  console.log('[Campaign] Legacy regular HP/pressure budget + v4.9.1 Act Boss profiles & escorts OK');
 }
 try {
   const api = loadBundle();

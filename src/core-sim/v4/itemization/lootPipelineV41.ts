@@ -25,11 +25,16 @@ import {
   computeCatalogSelectionBaseWeightV44,
   computeDroppedItemSalvageDustV44,
   createVendorBaseItemV41,
+  HELL_WT0_SET_OR_MI_BASE_RATE_V491,
+  HELL_WT0_UNIQUE_BASE_RATE_V491,
   isEndgameUniquePityActiveV44,
+  isHellWt0ScopedLootContextV491,
   makeEmptySocketsV41,
   maybePromoteSingleTormentNaturalT0V44,
   quantizeAffixScalarV41,
   resolveDynamicAffixSpawnWeightV44,
+  resolveNonCatalogRarityV41,
+  rollOpenSocketCountV41,
 } from './lootBalancePolicyV44.js';
 import { ALL_90_ITEM_BASES_V41, getFormalBaseByIdV41 } from './basesArmorJewelryV41.js';
 import {
@@ -249,14 +254,15 @@ function pickGrailWeightedCatalogEntry(
   discoveredSet: ReadonlySet<string>,
   sample01: number,
   preferCategories: readonly string[] | undefined,
-  opts: { readonly rank: number; readonly preferChaseUniques?: boolean; readonly heroClassId?: ClassIdV4; readonly heroPrimaryMasteryId?: string },
+  opts: { readonly rank: number; readonly preferChaseUniques?: boolean; readonly heroClassId?: ClassIdV4; readonly heroPrimaryMasteryId?: string; readonly isHellWt0V491?: boolean },
 ): UnifiedEndgameCatalogEntryV41 | undefined {
   if (pool.length === 0) return undefined;
   const entryW = (c: UnifiedEndgameCatalogEntryV41): number => {
     const bDef = getFormalBaseByIdV41(c.baseId);
     const baseW = computeCatalogSelectionBaseWeightV44({
       entry: c, baseDef: bDef, isDiscovered: discoveredSet.has(c.catalogId),
-      preferChaseUniques: opts?.preferChaseUniques, heroClassId: opts?.heroClassId, heroPrimaryMasteryId: opts?.heroPrimaryMasteryId,
+      preferChaseUniques: opts?.preferChaseUniques, heroClassId: opts?.heroClassId,
+      heroPrimaryMasteryId: opts?.heroPrimaryMasteryId, isHellWt0V491: opts?.isHellWt0V491,
     });
     if (!preferCategories || preferCategories.length === 0) return baseW;
     return matchesPreferredCategoryV42(bDef, preferCategories) ? baseW * 2.65 : baseW;
@@ -299,35 +305,6 @@ function isCatalogEntryEligibleAtAreaLevel(
   return true;
 }
 
-function rollOpenSocketCountV41(
-  allowedSockets: number,
-  rarity: ItemRarityV41,
-  catalogEntry: UnifiedEndgameCatalogEntryV41 | undefined,
-  pull: () => number,
-  socketBiasMult?: number,
-): number {
-  if (rarity === 'unique' || rarity === 'set') {
-    return Math.min(allowedSockets, catalogEntry?.initialSockets ?? 0);
-  }
-  const u = pull();
-  if (rarity !== 'normal' || !socketBiasMult || socketBiasMult <= 1 || allowedSockets < 2) {
-    return Math.floor(u * (allowedSockets + 1));
-  }
-  const weights: number[] = [];
-  let totalW = 0;
-  for (let s = 0; s <= allowedSockets; s++) {
-    const w = s >= 2 ? socketBiasMult : 1;
-    weights.push(w);
-    totalW += w;
-  }
-  let cur = u * totalW;
-  for (let s = 0; s <= allowedSockets; s++) {
-    cur -= weights[s];
-    if (cur <= 0) return s;
-  }
-  return allowedSockets;
-}
-
 export function instantiateEquipmentDropV41(params: {
   readonly difficulty: DifficultyTierV4;
   readonly alvl: number;
@@ -345,7 +322,7 @@ export function instantiateEquipmentDropV41(params: {
 }): EquipmentInstanceV41 {
   const { difficulty, alvl, seq, rarity, base, catalogEntry, pull, socketBiasMult, isBossEncounter, isEliteTierBias, tormentTier, miDropMult, heroClassId } = params;
   const allowedSockets = computeAllowedMaxSocketsV41(base, rarity);
-  const openSocketCount = rollOpenSocketCountV41(allowedSockets, rarity, catalogEntry, pull, socketBiasMult);
+  const openSocketCount = rollOpenSocketCountV41(allowedSockets, rarity, catalogEntry?.initialSockets, pull, socketBiasMult);
   const tierBias = Boolean(isBossEncounter || isEliteTierBias);
 
   let rawAffixes: RolledAffixInstanceV41[] = [];
@@ -403,27 +380,6 @@ export function instantiateEquipmentDropV41(params: {
   });
 }
 
-function resolveNonCatalogRarityV41(
-  alvl: number,
-  qSample: number,
-  bias?: WaveLootContextV42['specialtyBias'],
-): ItemRarityV41 {
-  let rareCutoff = alvl < 8 ? 0.14 : 0.22;
-  let magicCutoff = alvl < 8 ? 0.58 : 0.68;
-  if (bias?.suppressMagicRareToBase) {
-    rareCutoff *= 0.35;
-    magicCutoff = rareCutoff + (magicCutoff - rareCutoff) * 0.35;
-  } else if (bias?.baseSocketedWeightMult && bias.baseSocketedWeightMult > 1) {
-    const rareW = rareCutoff;
-    const magicW = magicCutoff - rareCutoff;
-    const normalW = (1 - magicCutoff) * bias.baseSocketedWeightMult;
-    const totalW = rareW + magicW + normalW;
-    rareCutoff = rareW / totalW;
-    magicCutoff = (rareW + magicW) / totalW;
-  }
-  return qSample < rareCutoff ? 'rare' : qSample < magicCutoff ? 'magic' : 'normal';
-}
-
 export function rollExpeditionLootV41(params: {
   readonly rngStreams: RngFourStreamsStateV4;
   readonly difficulty: DifficultyTierV4;
@@ -457,14 +413,17 @@ export function rollExpeditionLootV41(params: {
   const earlyScale = alvl < 9 ? 0 : rank === 1 ? (alvl < 16 ? 0.35 : alvl < 26 ? 0.65 : 0.9) : 1.0;
   const rawUMult = bias?.uniqueSetMult && bias.uniqueSetMult > 0 ? bias.uniqueSetMult : 1;
   const srcKind = params.lootContextV42?.sourceKind;
+  const isHellWt0 = isHellWt0ScopedLootContextV491(params.difficulty, params.lootContextV42);
   const isWpTrash = srcKind === 'waypoint' && !isBoss;
   const expBossScale = isBoss && srcKind === 'expedition' ? (rank >= 2 ? 0.85 : 0.60) : 1.0;
   const effUniqueZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.15 : rawUMult;
   const effSetZoneMult = isWpTrash && rawUMult > 1 ? 1 + (rawUMult - 1) * 0.18 : rawUMult;
   const uBossZoneMult = Math.min(3.2, (isBoss ? 1.85 : 1.0) * effUniqueZoneMult) * expBossScale;
   const sBossZoneMult = Math.min(3.2, (isBoss ? 1.70 : 1.0) * effSetZoneMult) * expBossScale;
-  const rawUniqueChance = (rank === 4 ? 0.0055 : rank === 3 ? 0.0038 : rank === 2 ? 0.0025 : 0.0016) * earlyScale * uBossZoneMult;
-  const rawSetOrMiSpan = (rank === 4 ? 0.0055 : rank === 3 ? 0.0042 : rank === 2 ? 0.0028 : 0.0015) * earlyScale * sBossZoneMult;
+  const hellUniqueBase = isHellWt0 ? HELL_WT0_UNIQUE_BASE_RATE_V491 : 0.0038;
+  const hellSetBase = isHellWt0 ? HELL_WT0_SET_OR_MI_BASE_RATE_V491 : 0.0042;
+  const rawUniqueChance = (rank === 4 ? 0.0055 : rank === 3 ? hellUniqueBase : rank === 2 ? 0.0025 : 0.0016) * earlyScale * uBossZoneMult;
+  const rawSetOrMiSpan = (rank === 4 ? 0.0055 : rank === 3 ? hellSetBase : rank === 2 ? 0.0028 : 0.0015) * earlyScale * sBossZoneMult;
   const capScale = rawUniqueChance + rawSetOrMiSpan > 0.85 ? 0.85 / (rawUniqueChance + rawSetOrMiSpan) : 1;
   const baseUniqueChance = rawUniqueChance * capScale;
   const setOrMiSpan = rawSetOrMiSpan * capScale;
@@ -493,7 +452,7 @@ export function rollExpeditionLootV41(params: {
     const pool = eligibleUniques.length ? eligibleUniques : eligibleSetsOrMis;
     const preferChaseUniques = Boolean(bias?.preferChaseUniques || params.lootContextV42?.waypointId === 'wp_a5_baal');
     catalogEntry = pickGrailWeightedCatalogEntry(pool, new Set(params.grail.discoveredCatalogIds), pull(), bias?.preferCategories,
-      { rank, preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId })!;
+      { rank, preferChaseUniques, heroClassId: params.heroClassId, heroPrimaryMasteryId: params.heroPrimaryMasteryId, isHellWt0V491: isHellWt0 })!;
     rarity = catalogEntry.rarity;
     base = getFormalBaseByIdV41(catalogEntry.baseId)!;
   } else {

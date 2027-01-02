@@ -88,12 +88,12 @@ export async function verifyWave15AndCrossStoreEdgesV46(api) {
   const fp0 = api.offlineBuildFingerprintV42(live.getSession());
   const inpRef = sampleInput(api, 'wp_a3_travincal', 1, { difficulty: 'hell', tormentTier: 0 });
 
-  for (let w = 1; w <= 14; w++) {
+  for (let w = 1; w <= 44; w++) {
     const wn = ((w - 1) % 5) + 1;
     const inp = sampleInput(api, 'wp_a3_travincal', wn, { difficulty: 'hell', tormentTier: 0, rollByte: 20 + w });
     assert.equal(api.recordCommittedWaypointWaveV42(sl, { ticks: 60 + w, input: inp }, fp0, w, true), true);
   }
-  assert.notEqual(api.getOfflineQualificationV42(sl, inpRef, fp0)?.status, 'unlocked', '14 waves must not yet unlock offline');
+  assert.notEqual(api.getOfflineQualificationV42(sl, inpRef, fp0)?.status, 'unlocked', '44 Hell waves must not yet unlock offline');
 
   const cSim = {
     tick: 100, hero: { hp: 0, maxHp: 2400 }, enemies: [{ id: 'e_last', hp: 0, maxHp: 5000 }],
@@ -118,13 +118,13 @@ export async function verifyWave15AndCrossStoreEdgesV46(api) {
   assert.equal(cFe.hero.hp, 0, 'F125 delayed FE burst must lethally kill unresisted low-HP hero');
   assert.equal(!cFe.enemies.some((e) => e.hp > 0) && !api.hasPendingWaveDeathEventsV46(cFe) && cFe.hero.hp > 0, false);
 
-  const inp15 = sampleInput(api, 'wp_a3_travincal', 5, { difficulty: 'hell', tormentTier: 0, rollByte: 45 });
-  assert.equal(api.recordCommittedWaypointWaveV42(sl, { ticks: 75, input: inp15 }, fp0, 15, true), true);
+  const inp45 = sampleInput(api, 'wp_a3_travincal', 5, { difficulty: 'hell', tormentTier: 0, rollByte: 45 });
+  assert.equal(api.recordCommittedWaypointWaveV42(sl, { ticks: 105, input: inp45 }, fp0, 45, true), true);
   const q15 = api.getOfflineQualificationV42(sl, inpRef, fp0);
-  assert.equal(q15?.status, 'unlocked', '15 clean waves must unlock offline qualification');
+  assert.equal(q15?.status, 'unlocked', '45 clean Hell waves must unlock offline qualification');
   assert.equal(q15?.effectiveSamples?.length, 5, 'Offline template window must retain ONLY last 5 waves');
-  assert.equal(q15?.effectiveSamples?.reduce((s, x) => s + x.ticks, 0), 71 + 72 + 73 + 74 + 75);
-  assert.equal(sl.waveSampleV42?.samples?.reduce((s, x) => s + x.ticks, 0), 71 + 72 + 73 + 74 + 75);
+  assert.equal(q15?.effectiveSamples?.reduce((s, x) => s + x.ticks, 0), 101 + 102 + 103 + 104 + 105);
+  assert.equal(sl.waveSampleV42?.samples?.reduce((s, x) => s + x.ticks, 0), 101 + 102 + 103 + 104 + 105);
   assert.equal(api.getOfflineQualificationV42(sl, inpRef, fp0 + '_swapped')?.status, 'reverify_build_changed');
 
   // Verify Uber Tristram realm clear credits exact +1 stygianSigil atomically

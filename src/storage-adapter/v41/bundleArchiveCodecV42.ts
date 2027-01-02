@@ -1,5 +1,6 @@
 import type { ChronicleSaveEnvelopeV41, SaveDomainV4 } from '../../core-sim/v4/contracts/index.js';
 import { sha256CanonicalV4 } from '../../core-sim/v4/foundation/cryptoSha256.js';
+import { isValidSlotBeltFieldsV491 } from '../../core-sim/v4/hostSession/beltPersistenceV491.js';
 import { crc32HexV4, decodeBase64Utf8V4, encodeBase64Utf8V4 } from '../../core-sim/v4/hostSession/shellArchiveCodecV4.js';
 import type { RollingBufferBundle } from '../types.js';
 import { parseAndVerifyBankJsonV41 } from './casProtocolV41.js';
@@ -66,6 +67,7 @@ export function validateBundleArchiveV42(value: unknown): asserts value is Bundl
   for (const slot of h.slots) {
     if (!record(slot) || typeof slot.slotId !== 'string' || !slot.slotId || ids.has(slot.slotId) ||
         !['softcore', 'hardcore'].includes(slot.realm) || slot.isStandbyPreview) throw new Error('角色槽重复或模式无效');
+    if (!isValidSlotBeltFieldsV491(slot)) throw new Error('角色槽腰带存档字段无效');
     ids.add(slot.slotId);
     const realmKey = `${slot.realm}:${slot.seasonId || 'standard'}`;
     if (!record(h.realms[realmKey])) throw new Error('缺少角色对应领域');

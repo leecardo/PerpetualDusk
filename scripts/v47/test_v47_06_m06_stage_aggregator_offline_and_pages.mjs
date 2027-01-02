@@ -73,7 +73,9 @@ function testOfflineFourReasonSplit(api) {
   const unqual = api.evaluateOfflineFourReasonDiagnosisV47(base);
   assert.equal(unqual.primaryCategory, 'unqualified');
   assert.equal(unqual.cards.length, 4);
-  assert.ok(unqual.cards[0].detailZh.includes('15 波') && unqual.cards[0].detailZh.includes('最近完整 5 波'));
+  assert.ok(unqual.cards[0].detailZh.includes('45 波') && unqual.cards[0].detailZh.includes('最近完整 5 波'));
+  const unqualNm = api.evaluateOfflineFourReasonDiagnosisV47({ ...base, difficulty: 'nightmare' });
+  assert.ok(unqualNm.cards[0].detailZh.includes('15 波') && unqualNm.cards[0].detailZh.includes('最近完整 5 波'));
 
   const frozen = api.evaluateOfflineFourReasonDiagnosisV47({
     ...base, qualificationStatus: 'unlocked', completedRounds: 3, isStorageFull: true, lastSettledWaves: 10,

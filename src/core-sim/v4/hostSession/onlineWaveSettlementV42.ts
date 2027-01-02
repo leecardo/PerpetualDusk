@@ -9,6 +9,15 @@ import type { RollingBufferBundle } from '../../../storage-adapter/types.js';
 import { drawUint32V4 } from '../foundation/rng.js';
 import { buildSingleWaveLootIntentV42, isEquipmentStorageFullV41, planIntentV41, toEnvelopeDraftV41, waveRewardsForContextV42, type V41LiveSession, type WaveLootFilterSpecV41, type WaveRewardsResultV41 } from '../itemization/index.js';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
+import { applyOnlineWaveSlotBeltCommitV491, publishOnlineWaveSlotBeltV491, type BeltWaveSupplyDeltaV491 } from './beltPersistenceV491.js';
+import {
+  buildOnlineWaveInputFromCombatV42,
+  EXPEDITION_BOSS_REPEAT_REWARD_MULT_V491,
+  hasClearedExpeditionBossInRunV491,
+  markExpeditionBossClearedInRunV491,
+} from './expeditionBossAndRepeatV491.js';
+export { buildOnlineWaveInputFromCombatV42 };
+import { Game } from '../../state.js';
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
 import { buildEconomyTransactionIdV42, type EconomyHostHandleV42 } from './materialCrossStoreTxV42.js';
@@ -18,7 +27,7 @@ export { applyHostMaterialsToStage7AndRealmV42, type HostMaterialAnnouncementV42
 import { resolveEmberSettlementV42, type EmberSettlementResultV42 } from './paymentQuotesAndEmbersV42.js';
 import { invalidateOfflineQualificationV42, offlineBuildFingerprintV42, recordCommittedWaypointWaveV42 } from './offlineQualificationV42.js';
 import { calcEffectiveWaveXpV4, recordClearedWaveV4 } from './waveProgressionV4.js';
-import { buildWaveV46MaterialDropCtxV46, buildWaypointLootContextBaseV42, getEligibleNamedMiIdsForWaypointV42, getWaypointByIdV42, hasDotOrElemEnchantedEliteInWaveV46, normalizeTormentTierV42, normalizeWaypointDifficultyV42, WAYPOINT_WAVE_COUNT_V42 } from './waypointAndRealmCatalogV42.js';
+import { buildWaveV46MaterialDropCtxV46, buildWaypointLootContextBaseV42, getEligibleNamedMiIdsForWaypointV42, getWaypointByIdV42, normalizeTormentTierV42, normalizeWaypointDifficultyV42 } from './waypointAndRealmCatalogV42.js';
 import { advanceWaypointWaveCycleV42, getActiveHellTormentOathV42, normalizeWaypointWaveNumberV42 } from './zoneEcologyTypesV42.js';
 
 export interface SingleWaveSettlementInputV42 {
@@ -29,6 +38,7 @@ export interface SingleWaveSettlementInputV42 {
   readonly killedBossCount: number; readonly killedBossId: string | null; readonly killedNamedMiCatalogIds?: readonly string[];
   readonly waypointXpMult?: number; readonly tormentXpMult?: number; readonly miDropMult?: number;
   readonly wsBonusMult?: number; readonly isOnline?: boolean; readonly hasDotOrElemEnchantedElitePack?: boolean;
+  readonly expeditionNodeIdV491?: string; readonly expeditionDepthV491?: number; readonly isRepeatExpeditionBossV491?: boolean;
   readonly rollByte: number;
 }
 
@@ -59,7 +69,12 @@ export function buildVerifiedWaveLootContextV42(input: SingleWaveSettlementInput
     return verified.length > 0 ? { ...withM, namedMiCatalogIds: verified } : withM;
   }
   const mExp = buildWaveV46MaterialDropCtxV46(input);
-  return { sourceKind: 'expedition', ...(oath.tier > 0 ? { tormentTier: oath.tier } : {}), miDropMult, wsBonusMult, ...(mExp ? { v46MaterialDropCtx: mExp } : {}) };
+  const repeatMult = input.isBossWave && input.isRepeatExpeditionBossV491 ? EXPEDITION_BOSS_REPEAT_REWARD_MULT_V491 : undefined;
+  return {
+    sourceKind: 'expedition', ...(diff === 'hell' ? { tormentTier: oath.tier } : {}), miDropMult, wsBonusMult,
+    ...(repeatMult ? { repeatExpeditionBossMultV491: repeatMult } : {}),
+    ...(mExp ? { v46MaterialDropCtx: mExp } : {}),
+  };
 }
 
 export function planSingleWaveSettlementV42(input: SingleWaveSettlementInputV42): SingleWaveSettlementPlanV42 {
@@ -76,10 +91,11 @@ export function planSingleWaveSettlementV42(input: SingleWaveSettlementInputV42)
   const lootContextV42 = buildVerifiedWaveLootContextV42(input);
   const emberSettlement = resolveEmberSettlementV42({
     sourceKind: input.sourceKind, waypointId: input.waypointId, areaLevel: input.dropLevel,
-    isBossWave: input.isBossWave, isFinalClear: input.isFinalWave, wsBonusMult: lootContextV42.wsBonusMult,
+    isBossWave: input.isBossWave, isFinalClear: input.isFinalWave,
+    isRepeatExpeditionBoss: Boolean(input.isRepeatExpeditionBossV491), wsBonusMult: lootContextV42.wsBonusMult,
   });
   const v41Rewards = waveRewardsForContextV42({
-    areaLevel: input.dropLevel, isBoss: input.isBossWave, playersCount: input.playersCount,
+    difficulty: diff, areaLevel: input.dropLevel, isBoss: input.isBossWave, playersCount: input.playersCount,
     rollByte: input.rollByte, lootContextV42, guaranteedFixedEmbers: emberSettlement.guaranteedEmber,
   });
   const cycle = input.sourceKind === 'waypoint'
@@ -116,53 +132,12 @@ export function buildSingleWaveSettlementWithMaterialsV42(
   return { plan, hostMaterials };
 }
 
-export function buildOnlineWaveInputFromCombatV42(params: {
-  readonly sl: any;
-  readonly curr: any;
-  readonly combat: any;
-  readonly zoneLevel: number;
-  readonly dropLevel: number;
-  readonly isTz: boolean;
-  readonly playersCount: number;
-  readonly rollByte: number;
-}): SingleWaveSettlementInputV42 {
-  const { sl, curr, combat } = params;
-  const isWaypoint = Boolean(sl?.battleTrackMode === 'waypoint' || curr?.isDirectWaypoint);
-  const activeWave = combat?.activeWaveV42;
-  const spawned = combat?.activeSpawnedWaveV42;
-  const enemies: readonly any[] = Array.isArray(combat?.enemies) ? combat.enemies : [];
-  const waypointId = isWaypoint ? String(activeWave?.nodeId || curr?.waypointId || sl?.activeWaypointId || '') : undefined;
-  const waveNumber = isWaypoint
-    ? normalizeWaypointWaveNumberV42(activeWave?.waveNumber ?? combat?.waypointWaveNumber ?? sl?.waypointWaveNumber ?? 1)
-    : 1;
-  const cycleIndex = isWaypoint ? Math.max(1, Math.floor(Number(combat?.waypointCycleIndex ?? sl?.waypointCycleIndex ?? 1) || 1)) : 1;
-  const killedEliteCount = enemies.filter((e) => e && e.isElite && !e.isBoss).length;
-  const bossUnit = enemies.find((e) => e && e.isBoss);
-  const killedBossCount = enemies.filter((e) => e && e.isBoss).length;
-  const isFinalWave = isWaypoint ? waveNumber === WAYPOINT_WAVE_COUNT_V42 : curr?.type === 'boss';
-  const isBossWave = isWaypoint ? killedBossCount > 0 : curr?.type === 'boss' || killedBossCount > 0;
-  const killedNamedMiCatalogIds = isFinalWave
-    ? enemies.map((e) => (e && typeof e.namedMiCatalogId === 'string' ? e.namedMiCatalogId : null)).filter((id): id is string => Boolean(id))
-    : undefined;
-  const oath = spawned?.oath ?? getActiveHellTormentOathV42(sl?.difficulty || 'normal', sl?.hellTormentTier ?? 0);
-  return {
-    sourceKind: isWaypoint ? 'waypoint' : 'expedition', ...(waypointId ? { waypointId } : {}),
-    difficulty: sl?.difficulty || 'normal', tormentTier: oath.tier, heroLevel: Math.max(1, Math.floor(Number(sl?.level || 1))),
-    zoneLevel: Math.max(1, Math.floor(params.zoneLevel)), dropLevel: Math.max(1, Math.floor(params.dropLevel)),
-    isTz: params.isTz, waveNumber, cycleIndex, isFinalWave, isBossWave,
-    playersCount: Math.max(1, Math.floor(params.playersCount || 1)), killedEliteCount, killedBossCount,
-    killedBossId: bossUnit?.bossId ?? null, ...(killedNamedMiCatalogIds?.length ? { killedNamedMiCatalogIds } : {}),
-    waypointXpMult: spawned?.waypointXpMult ?? curr?.xpMult, tormentXpMult: spawned?.tormentXpMult ?? oath.xpBonusMult,
-    miDropMult: oath.miBonusMult, wsBonusMult: oath.wsBonusMult, isOnline: true,
-    hasDotOrElemEnchantedElitePack: hasDotOrElemEnchantedEliteInWaveV46(enemies), rollByte: params.rollByte,
-  };
-}
-
 
 export interface CommitOnlineWaveCrossStoreParamsV42 {
   readonly cr: EconomyHostHandleV42; readonly progress?: QueuedWaveV45; readonly v41: V41LiveSession;
   readonly adapter: IV41StorageAdapter; readonly plan: SingleWaveSettlementPlanV42; readonly rollFromEnvelopeRng?: boolean;
   readonly sampleTicks?: number; readonly mercenary?: unknown; readonly lootFilter?: WaveLootFilterSpecV41;
+  readonly capturedMusterEpoch?: number;
   readonly runOrBatchId: string; readonly sequence: number; readonly valid: () => boolean;
   readonly writeContext?: TabLeaseWriteContextV41;
 }
@@ -210,21 +185,25 @@ async function loadVerifiedWaveTxStoresV42(
 }
 
 function buildWaveHostBundleV42(params: {
-  readonly cr: EconomyHostHandleV42;
-  readonly progress?: (slot: any) => void;
-  readonly capturedEpoch?: number;
-  readonly loaded: LoadedWaveTxStateV42;
+  readonly cr: EconomyHostHandleV42; readonly progress?: (slot: any) => void;
+  readonly capturedEpoch?: number; readonly capturedMusterEpoch?: number;
+  readonly waveInput: SingleWaveSettlementInputV42; readonly loaded: LoadedWaveTxStateV42;
   readonly nextLedger: PandemoniumLedgerV42;
   readonly sample?: { ticks: number; input: SingleWaveSettlementInputV42; env: ChronicleSaveEnvelopeV41; mercenary: unknown };
-}): RollingBufferBundle {
+}): { readonly hostBundle: RollingBufferBundle; readonly beltDelta: BeltWaveSupplyDeltaV491 | null } {
   const { cr, loaded, nextLedger } = params;
-  const cloned = JSON.parse(JSON.stringify({
-    slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId,
-  }));
-  params.progress?.(cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId));
+  const cloned = JSON.parse(JSON.stringify({ slots: cr.slots, realms: cr.realms, itemsLedger: cr.itemsLedger, activeSlotId: cr.activeSlotId }));
+  const slot = cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
+  params.progress?.(slot);
+  const beltDelta = applyOnlineWaveSlotBeltCommitV491(slot, loaded.hostSlot, params.waveInput, params.capturedMusterEpoch);
+  if (slot && params.waveInput.sourceKind === 'expedition' && params.waveInput.isBossWave) {
+    markExpeditionBossClearedInRunV491(slot, {
+      difficulty: params.waveInput.difficulty, tormentTier: params.waveInput.tormentTier,
+      killedBossId: params.waveInput.killedBossId, nodeId: params.waveInput.expeditionNodeIdV491 ?? slot.currentNodeId,
+    });
+  }
   if (params.sample) {
     const sample = params.sample;
-    const slot = cloned.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
     const sameNav = params.capturedEpoch === undefined || Number(slot?.navEpochV48 || 0) === params.capturedEpoch;
     if (slot && sameNav && Number.isSafeInteger(sample.ticks) && sample.ticks > 0) {
       slot.waveTicks = sample.ticks;
@@ -241,20 +220,32 @@ function buildWaveHostBundleV42(params: {
   };
   const targetTag: 'A' | 'B' = loaded.bundle.bufferTag === 'A' ? 'B' : 'A';
   return {
-    ...loaded.bundle, ...cloned, bufferTag: targetTag, savedAt: loaded.bundle.savedAt + 1,
-    checksumCrc32: crc32HexV4(JSON.stringify(cloned)),
-    offlineAck: cr.offlineAck, unclaimedOfflineSeconds: cr.unclaimedOfflineSeconds,
+    hostBundle: {
+      ...loaded.bundle, ...cloned, bufferTag: targetTag, savedAt: loaded.bundle.savedAt + 1,
+      checksumCrc32: crc32HexV4(JSON.stringify(cloned)),
+      offlineAck: cr.offlineAck, unclaimedOfflineSeconds: cr.unclaimedOfflineSeconds,
+    },
+    beltDelta,
   };
 }
 
-function publishWaveHostLedgerV43(cr: EconomyHostHandleV42, loaded: LoadedWaveTxStateV42, hostBundle: RollingBufferBundle, sampleTicks?: number, capturedEpoch?: number): void {
+function publishWaveHostLedgerV43(
+  cr: EconomyHostHandleV42, loaded: LoadedWaveTxStateV42, hostBundle: RollingBufferBundle,
+  beltDelta: BeltWaveSupplyDeltaV491 | null, sampleTicks?: number, capturedEpoch?: number, capturedMusterEpoch?: number,
+): void {
   const realm = cr.realms[loaded.realmKey];
   realm.pandemonium = { ...realm.pandemonium, ...hostBundle.realms[loaded.realmKey].pandemonium };
   cr.lastCrc32 = hostBundle.checksumCrc32;
   cr.activeBufferTag = hostBundle.bufferTag === 'A' ? 'B' : 'A';
   const cs = hostBundle.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
   const ls = cr.slots.find((s: any) => s.slotId === loaded.hostSlot.slotId);
-  if (!cs || !ls || !sampleTicks) return;
+  if (!cs || !ls || ls._v41CreatedLogicalMs !== loaded.hostSlot._v41CreatedLogicalMs) return;
+  if (cs.expeditionBossClearsInRunV491 && cs.expeditionRunIdV491 === (ls.expeditionRunIdV491 || cs.expeditionRunIdV491)) {
+    ls.expeditionRunIdV491 = cs.expeditionRunIdV491;
+    ls.expeditionBossClearsInRunV491 = JSON.parse(JSON.stringify(cs.expeditionBossClearsInRunV491));
+  }
+  publishOnlineWaveSlotBeltV491(cr.activeSlotId, ls, beltDelta, Game.combat, capturedMusterEpoch);
+  if (!sampleTicks) return;
   const sameEpoch = capturedEpoch === undefined || Number(ls.navEpochV48 || 0) === capturedEpoch;
   const sameLoc = sameEpoch && Number(ls.navEpochV48 || 0) === Number(cs.navEpochV48 || 0)
     && ls.battleTrackMode === cs.battleTrackMode && ls.currentNodeId === cs.currentNodeId
@@ -295,11 +286,16 @@ async function executeOnlineWaveCrossStoreV42(
     return { ok: false, idempotentReplay: false, errorCode: 'STASH_CAPACITY_FULL', prevWorldEventPct: prevPct };
   }
   const rollDraw = drawUint32V4(liveSess.runtime.rng, 'lootAndForge');
+  const verifiedRepeat = plan.input.sourceKind === 'expedition' && plan.input.isBossWave
+    ? hasClearedExpeditionBossInRunV491(loaded.hostSlot, plan.input)
+    : false;
   const activePlan = planSingleWaveSettlementV42({
     ...plan.input, isOnline: plan.input.isOnline ?? true,
+    isRepeatExpeditionBossV491: verifiedRepeat,
     rollByte: params.rollFromEnvelopeRng ? rollDraw.value % 100 : plan.input.rollByte,
   });
   const intent = buildSingleWaveLootIntentV42({
+    difficulty: activePlan.difficulty,
     areaLevel: activePlan.input.dropLevel, isBoss: activePlan.input.isBossWave,
     playersCount: activePlan.input.playersCount, rollByte: activePlan.input.rollByte,
     lootContextV42: activePlan.lootContextV42, guaranteedFixedEmbers: activePlan.emberSettlement.guaranteedEmber,
@@ -322,9 +318,11 @@ async function executeOnlineWaveCrossStoreV42(
     ? attachNonEnumerableStashHintV43(slimEnv, split.targetStash)
     : slimEnv;
   const nextEnvelope = split.targetStash.length > 0 ? { ...slimEnv, stash: split.targetStash } : slimEnv;
-  const hostBundle = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
+  const { hostBundle, beltDelta } = buildWaveHostBundleV42({ cr, loaded, nextLedger: hostMaterials.nextLedger,
     progress: params.progress?.after,
     capturedEpoch: params.progress?.capturedEpoch,
+    capturedMusterEpoch: params.capturedMusterEpoch,
+    waveInput: activePlan.input,
     sample: params.sampleTicks ? { ticks: params.sampleTicks, input: activePlan.input, env: slimEnv, mercenary: params.mercenary } : undefined });
   const receipt = await commitCrossStoreV42(
     cr.getStorageAdapter(), adapter, hostBundle, commitNext, loaded.env.payloadSha256,
@@ -337,7 +335,7 @@ async function executeOnlineWaveCrossStoreV42(
   if (!valid()) return { ok: false, idempotentReplay: false, errorCode: 'LEASE_REVOKED_AFTER_COMMIT', prevWorldEventPct: prevPct };
   params.progress?.commit();
   nextLogicalClockMsV4(hostBundle.savedAt);
-  publishWaveHostLedgerV43(cr, loaded, hostBundle, params.sampleTicks, params.progress?.capturedEpoch);
+  publishWaveHostLedgerV43(cr, loaded, hostBundle, beltDelta, params.sampleTicks, params.progress?.capturedEpoch, params.capturedMusterEpoch);
   await v41.reloadFromGateway();
   return {
     ok: true, idempotentReplay: false, receipt, effectivePlan: activePlan, hostMaterials,

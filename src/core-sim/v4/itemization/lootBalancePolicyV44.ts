@@ -38,6 +38,128 @@ export const SET_SAME_CLASS_WEIGHT_V44 = 1.5 as const;
 export const SET_OFF_CLASS_WEIGHT_V44 = 1.0 as const;
 export const SET_MAX_COMBINED_BASE_WEIGHT_V44 = 7.5 as const;
 
+export const HELL_WT0_WAYPOINT_BOSS_EQUIP_PCT_V491 = 38 as const;
+export const HELL_WT0_UNIQUE_BASE_RATE_V491 = 0.0029 as const;
+export const HELL_WT0_SET_OR_MI_BASE_RATE_V491 = 0.0034 as const;
+export const HELL_WT0_MEPHISTO_UNIQUE_SET_MULT_V491 = 1.6 as const;
+export const HELL_WT0_NAMED_MI_BASE_CHANCE_V491 = 0.0115 as const;
+export const HELL_WT0_OFF_CLASS_MI_PITY_CAP_V491 = 1.6 as const;
+export const HELL_WT0_GRAIL_WEIGHTS_V491 = Object.freeze({
+  ownUnique: 1.75,
+  ownSet: 2.8,
+  sameClassUnique: 1.35,
+  sameClassSet: 1.6,
+  offClassUnique: 0.76,
+  offClassSet: 0.8,
+} as const);
+
+export const NAMED_MI_BASE_POOL_CHANCE_V42 = 0.015 as const;
+export const MI_SOFT_PITY_MAX_MULT_V42 = 2.8 as const;
+export const MI_DISCOVERED_REPEAT_DAMPENER_V42 = 0.65 as const;
+
+export function updateMiMissCountsAfterWaveV42(
+  prevMissCounts: Readonly<Record<string, number>> | undefined,
+  eligibleTargetIds: readonly string[],
+  obtainedMiIds: ReadonlySet<string>,
+): Readonly<Record<string, number>> | undefined {
+  if (!prevMissCounts && eligibleTargetIds.length === 0 && obtainedMiIds.size === 0) return undefined;
+  const next: Record<string, number> = { ...(prevMissCounts ?? {}) };
+  let changed = false;
+  for (const id of obtainedMiIds) {
+    if (next[id] !== 0) {
+      next[id] = 0;
+      changed = true;
+    }
+  }
+  for (const id of eligibleTargetIds) {
+    if (!obtainedMiIds.has(id)) {
+      next[id] = (prevMissCounts?.[id] ?? 0) + 1;
+      changed = true;
+    }
+  }
+  if (!changed && !prevMissCounts) return undefined;
+  return Object.freeze(next);
+}
+
+export function computeMiSoftPityMultV42(missCount: number): number {
+  const n = Math.max(0, Math.floor(Number.isFinite(missCount) ? missCount : 0));
+  if (n === 0) return 1;
+  const raw = 1 + n * 0.035 + Math.max(0, n - 10) * 0.075;
+  return Math.min(MI_SOFT_PITY_MAX_MULT_V42, Math.round(raw * 10000) / 10000);
+}
+
+export function computeMiPoolEntryChanceV42(
+  missCount: number,
+  miDropMult = 1,
+  baseChance: number = NAMED_MI_BASE_POOL_CHANCE_V42,
+  alreadyDiscovered = false,
+  pityCapOverride?: number,
+): number {
+  const mult = typeof miDropMult === 'number' && Number.isFinite(miDropMult) && miDropMult > 0 ? miDropMult : 1;
+  const rawPity = computeMiSoftPityMultV42(missCount);
+  const cappedPity = typeof pityCapOverride === 'number' && pityCapOverride > 0 ? Math.min(pityCapOverride, rawPity) : rawPity;
+  const pityOrRepeatMult = alreadyDiscovered ? MI_DISCOVERED_REPEAT_DAMPENER_V42 : cappedPity;
+  return Math.min(1, baseChance * mult * pityOrRepeatMult);
+}
+
+export function resolveNonCatalogRarityV41(
+  alvl: number,
+  qSample: number,
+  bias?: WaveLootContextV42['specialtyBias'],
+): ItemRarityV41 {
+  let rareCutoff = alvl < 8 ? 0.14 : 0.22;
+  let magicCutoff = alvl < 8 ? 0.58 : 0.68;
+  if (bias?.suppressMagicRareToBase) {
+    rareCutoff *= 0.35;
+    magicCutoff = rareCutoff + (magicCutoff - rareCutoff) * 0.35;
+  } else if (bias?.baseSocketedWeightMult && bias.baseSocketedWeightMult > 1) {
+    const rareW = rareCutoff;
+    const magicW = magicCutoff - rareCutoff;
+    const normalW = (1 - magicCutoff) * bias.baseSocketedWeightMult;
+    const totalW = rareW + magicW + normalW;
+    rareCutoff = rareW / totalW;
+    magicCutoff = (rareW + magicW) / totalW;
+  }
+  return qSample < rareCutoff ? 'rare' : qSample < magicCutoff ? 'magic' : 'normal';
+}
+
+export function rollOpenSocketCountV41(
+  allowedSockets: number,
+  rarity: ItemRarityV41,
+  catalogInitialSockets: number | undefined,
+  pull: () => number,
+  socketBiasMult?: number,
+): number {
+  if (rarity === 'unique' || rarity === 'set') {
+    return Math.min(allowedSockets, catalogInitialSockets ?? 0);
+  }
+  const u = pull();
+  if (rarity !== 'normal' || !socketBiasMult || socketBiasMult <= 1 || allowedSockets < 2) {
+    return Math.floor(u * (allowedSockets + 1));
+  }
+  let totalW = 0;
+  const weights: number[] = [];
+  for (let s = 0; s <= allowedSockets; s++) {
+    const w = s >= 2 ? socketBiasMult : 1;
+    weights.push(w);
+    totalW += w;
+  }
+  let cur = u * totalW;
+  for (let s = 0; s <= allowedSockets; s++) {
+    cur -= weights[s];
+    if (cur <= 0) return s;
+  }
+  return allowedSockets;
+}
+
+export function isHellWt0ScopedLootContextV491(
+  difficulty?: DifficultyTierV4 | string,
+  lootContextV42?: Pick<WaveLootContextV42, 'sourceKind' | 'tormentTier'> | null,
+): boolean {
+  if (difficulty !== 'hell' || !lootContextV42 || lootContextV42.tormentTier !== 0) return false;
+  return lootContextV42.sourceKind === 'waypoint' || lootContextV42.sourceKind === 'expedition';
+}
+
 export const HELL_BASIC_ATTR_WEIGHT_MULT_V44 = 0.85 as const;
 
 const ENDGAME_DAMPENED_BASIC_AFFIX_IDS_V44: ReadonlySet<string> = new Set<string>([
@@ -192,16 +314,25 @@ export function computeCatalogSelectionBaseWeightV44(params: {
   readonly preferChaseUniques?: boolean;
   readonly heroClassId?: ClassIdV4;
   readonly heroPrimaryMasteryId?: string;
+  readonly isHellWt0V491?: boolean;
 }): number {
-  const { entry, baseDef, isDiscovered, preferChaseUniques, heroClassId, heroPrimaryMasteryId } = params;
-  const grailW = isDiscovered ? 1.0 : entry.rarity === 'unique' ? 1.75 : 3.0;
+  const { entry, baseDef, isDiscovered, preferChaseUniques, heroClassId, heroPrimaryMasteryId, isHellWt0V491 } = params;
+  const isOwnMastery = Boolean(heroPrimaryMasteryId && entry.targetMasteries.includes(heroPrimaryMasteryId));
+  const isSameClass = !isOwnMastery && Boolean(heroClassId && entry.classId === heroClassId);
+  const useHellWt0Tiered = Boolean(
+    isHellWt0V491 && !isDiscovered && entry.rarity !== 'monster_infrequent' && (heroPrimaryMasteryId || heroClassId),
+  );
+  const grailW = !useHellWt0Tiered
+    ? (isDiscovered ? 1.0 : entry.rarity === 'unique' ? 1.75 : 3.0)
+    : entry.rarity === 'unique'
+      ? (isOwnMastery ? HELL_WT0_GRAIL_WEIGHTS_V491.ownUnique : isSameClass ? HELL_WT0_GRAIL_WEIGHTS_V491.sameClassUnique : HELL_WT0_GRAIL_WEIGHTS_V491.offClassUnique)
+      : (isOwnMastery ? HELL_WT0_GRAIL_WEIGHTS_V491.ownSet : isSameClass ? HELL_WT0_GRAIL_WEIGHTS_V491.sameClassSet : HELL_WT0_GRAIL_WEIGHTS_V491.offClassSet);
   if (entry.rarity === 'set') {
-    const affinityW =
-      heroPrimaryMasteryId && entry.targetMasteries.includes(heroPrimaryMasteryId)
-        ? SET_ACTIVE_MASTERY_WEIGHT_V44
-        : heroClassId && entry.classId === heroClassId
-          ? SET_SAME_CLASS_WEIGHT_V44
-          : SET_OFF_CLASS_WEIGHT_V44;
+    const affinityW = isOwnMastery
+      ? SET_ACTIVE_MASTERY_WEIGHT_V44
+      : isSameClass
+        ? SET_SAME_CLASS_WEIGHT_V44
+        : SET_OFF_CLASS_WEIGHT_V44;
     return Math.min(SET_MAX_COMBINED_BASE_WEIGHT_V44, grailW * affinityW);
   }
   const isChaseUnique =

@@ -5,6 +5,7 @@
  */
 
 import type { IStorageAdapter, RollingBufferBundle } from '../../../storage-adapter/types.js';
+import { isValidSlotBeltFieldsV491 } from './beltPersistenceV491.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 
 const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -183,6 +184,9 @@ export function decodeAndValidateChronicleArchiveV4(
     if (!isPlainRecord(s) || typeof s.slotId !== 'string' || !s.slotId.trim() || typeof s.realm !== 'string' || !s.realm.trim()) {
       return { ok: false, reason: `角色槽 #${i + 1} 结构不合法` };
     }
+    if (!isValidSlotBeltFieldsV491(s)) {
+      return { ok: false, reason: `角色槽 #${i + 1} 腰带存档字段损坏` };
+    }
   }
   for (const [rk, rv] of Object.entries(parsed.realms)) {
     if (!rk || !isPlainRecord(rv)) return { ok: false, reason: `领域档案异常: ${rk}` };
@@ -254,6 +258,7 @@ export async function tryRestoreRollingBuffersV4(
     if (res.status !== 'OK') return null;
     const b = res.bundle;
     if (!b || b.schemaVersion !== 4 || !Array.isArray(b.slots) || !isPlainRecord(b.realms) || !isPlainRecord(b.itemsLedger)) return null;
+    if (!b.slots.every(isValidSlotBeltFieldsV491)) return null;
     const raw = JSON.stringify({
       slots: b.slots,
       realms: b.realms,

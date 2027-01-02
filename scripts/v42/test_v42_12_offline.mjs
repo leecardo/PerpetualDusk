@@ -29,41 +29,43 @@ const api = compileOfflineApi();
 // M10: only committed, distinct, consecutive online waves qualify; progress belongs to source+build.
 {
   const f = await qualifiedFixture(api);
-  const env = (await f.cold()).envelope;
-  const fp = api.offlineBuildFingerprintV42(env);
+  const envNorm = { ...(await f.cold()).envelope, difficulty: 'normal' };
+  const fp = api.offlineBuildFingerprintV42(envNorm);
   const slot = {};
+  const normSample = (w = 1, extra = {}) => sampleInput(api, undefined, w, { difficulty: 'normal', tormentTier: 0, ...extra });
   const record = (i, extra = {}, online = true) => api.recordCommittedWaypointWaveV42(slot,
-    { ticks: (i % 5 + 1) * 25, input: sampleInput(api, undefined, i % 5 + 1, extra) }, fp, i + 1, online);
+    { ticks: (i % 5 + 1) * 25, input: normSample(i % 5 + 1, extra) }, fp, i + 1, online);
   for (let i = 0; i < 14; i++) assert.ok(record(i));
-  const key = api.offlineQualificationKeyV42(sampleInput(api));
+  const key = api.offlineQualificationKeyV42(normSample());
   assert.equal(slot.waypointOfflineQualByKey[key].completedRounds, 2);
-  assert.throws(() => api.freezeOfflinePlanV42(env, slot, sampleInput(api), { batchId: 'x', seconds: 15 }), /QUALIFICATION/);
+  assert.throws(() => api.freezeOfflinePlanV42(envNorm, slot, normSample(), { batchId: 'x', seconds: 15 }), /QUALIFICATION/);
   assert.equal(record(13), false);
   assert.equal(record(14, {}, false), false);
   assert.ok(record(14));
   assert.equal(slot.waypointOfflineQualByKey[key].status, 'unlocked');
-  const upgraded = { ...env, build: { ...env.build, level: 91 }, inventory: [{ fake: true }] };
+  const upgraded = { ...envNorm, build: { ...envNorm.build, level: 91 }, inventory: [{ fake: true }] };
   assert.equal(api.offlineBuildFingerprintV42(upgraded), fp);
-  const changed = { ...env, build: { ...env.build, branchChoice: 'L' } };
+  const changed = { ...envNorm, build: { ...envNorm.build, branchChoice: 'L' } };
   const changedFp = api.offlineBuildFingerprintV42(changed);
   assert.notEqual(changedFp, fp);
-  assert.equal(api.getOfflineQualificationV42(slot, sampleInput(api), changedFp).status, 'reverify_build_changed');
+  assert.equal(api.getOfflineQualificationV42(slot, normSample(), changedFp).status, 'reverify_build_changed');
   for (let i = 0; i < 4; i++) api.recordCommittedWaypointWaveV42(slot,
-    { ticks: 25, input: sampleInput(api, undefined, i + 1) }, changedFp, 16 + i);
+    { ticks: 25, input: normSample(i + 1) }, changedFp, 16 + i);
   assert.equal(slot.waypointOfflineQualByKey[key].status, 'reverify_build_changed');
   assert.equal(slot.waypointOfflineQualByKey[key].reverifyCompletedWaves, 4);
-  api.recordCommittedWaypointWaveV42(slot, { ticks: 25, input: sampleInput(api, undefined, 5) }, changedFp, 20);
+  api.recordCommittedWaypointWaveV42(slot, { ticks: 25, input: normSample(5) }, changedFp, 20);
   assert.equal(slot.waypointOfflineQualByKey[key].status, 'unlocked');
   api.invalidateOfflineQualificationV42(slot, 'defeat');
   assert.equal(slot.waypointOfflineQualByKey[key].status, 'reverify_defeat');
   assert.equal(slot.waypointOfflineQualByKey[key].completedRounds, 3);
   const fresh = {};
   for (let i = 0; i < 10; i++) api.recordCommittedWaypointWaveV42(fresh,
-    { ticks: 25, input: sampleInput(api, undefined, i % 5 + 1) }, fp, i + 1);
+    { ticks: 25, input: normSample(i % 5 + 1) }, fp, i + 1);
   api.invalidateOfflineQualificationV42(fresh, 'retreat');
   assert.equal(fresh.waypointOfflineQualByKey[key].completedRounds, 0);
   assert.equal(api.recordCommittedWaypointWaveV42(fresh,
-    { ticks: 25, input: { ...sampleInput(api), sourceKind: 'realm' } }, fp, 11), false);
+    { ticks: 25, input: { ...normSample(), sourceKind: 'realm' } }, fp, 11), false);
+  const env = (await f.cold()).envelope;
   assert.throws(() => api.freezeOfflinePlanV42(env, f.cr.slots[0], sampleInput(api),
     { batchId: 'special', seconds: 15, specialEncounterActive: true }), /SOURCE_UNAVAILABLE/);
   console.log('M10 14/15 waves, duplicates/offline/realm exclusion, normal upgrade, changed-build 4/5 reverify and defeat OK');

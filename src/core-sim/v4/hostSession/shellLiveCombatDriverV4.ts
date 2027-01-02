@@ -19,7 +19,9 @@ import {
 import { createEnemyStatusRuntimeStateV42 } from './enemyAffixAndCurseRuntimeV42.js';
 import {
   advanceExpeditionNodeIfClearedV46,
+  applySafeCampSpawnResetV491,
   handleWaveDrainedAfterSettleV46,
+  holdAtCampOnFullStorageV491,
   stepSafeCampTickHelperV46,
 } from './liveDefenseTacticalHelpersV46.js';
 import {
@@ -35,6 +37,7 @@ import {
   planSingleWaveSettlementV42,
 } from './onlineWaveSettlementV42.js';
 import {
+  canCrossStoreOnlineWaveV491,
   dispatchOnlineWaveSettlementV42,
   recordActUnlockOnBossClearV42,
 } from './onlineWaveDispatchV42.js';
@@ -115,15 +118,7 @@ export function spawnZoneWaveV4(chronicle: any, sess: V4LiveRuntimeSession): voi
   if (isSafeCampNode(sl, curr)) {
     syncVitalsCapsFromGear(c, heroSt, mercSt, true);
     syncHeroVitals(c, sess.getLiveWorld());
-    Object.assign(c, {
-      belt: { rejuv: 4, heal: 4, mana: 4 }, enemies: [], waypointWaveNumber: 1,
-      activeWaveV42: null, activeDisplayV42: null, activeSpawnedWaveV42: null,
-      enemyStatusV42: createEnemyStatusRuntimeStateV42(c.tick ?? 0),
-      _v46StatusSourceKey: null, _v46LastHalvedWaveId: null,
-      recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0,
-    });
-    if (sl) sl.waveStatusV46 = null;
-    Object.assign(c.hero, { state: 'idle', skillName: '营地整备', elapsed: 0 });
+    applySafeCampSpawnResetV491(c, sl);
     _campMusterTicks = 0;
     return;
   }
@@ -186,14 +181,16 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
   if (leveledUp) {
     sess.advanceLiveLevel(sl.level);
     syncVitalsCapsFromGear(Game.combat, getHeroAggregatedStats(), getMercAggregatedStats(), true);
-    Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+    syncHeroVitals(Game.combat, sess.getLiveWorld());
     SoundFx.levelUpChime();
     pushLog(`★ 等级提升！${sl.heroName} 晋升至 Lv.${sl.level}（+5 属性点 / +1 技能点，生命法力全满）！`, 'q-unique font-bold');
-  } else supplyClearedWavesV4(Game.combat.belt, [waveInput]);
+  }
+  if (!canCrossStoreOnlineWaveV491(chronicle, sl)) supplyClearedWavesV4(Game.combat.belt, [waveInput], 1, 0, sl);
   recordActUnlockOnBossClearV42(sl, curr, waveInput.isBossWave);
 
   const originDiff = sl.difficulty || 'normal';
   let autoPromoteTo: 'nightmare' | 'hell' | null = null;
+  let hellFinaleRunIdV491: string | null | undefined = null;
   if (waveInput.sourceKind === 'waypoint') {
     sl.waypointWaveNumber = plan.nextWaypointWaveNumber;
     sl.waypointCycleIndex = plan.nextWaypointCycleIndex;
@@ -203,17 +200,21 @@ function handleWaveClearedAndCruise(chronicle: any, sess: V4LiveRuntimeSession, 
     AutoCruiseCore.wavesClearedInCurrentNode = (AutoCruiseCore.wavesClearedInCurrentNode || 0) + 1;
     const minWaves = AutoCruiseCore.getCurrentNodeMinWaves(curr);
     pushLog(`⚔ 清剿【${curr?.name || '荒野'}】第 ${AutoCruiseCore.wavesClearedInCurrentNode}/${minWaves} 波敌群，经验 +${plan.xpGain}。`, 'text-emerald-300');
-    autoPromoteTo = advanceExpeditionNodeIfClearedV46(chronicle, sl, curr, minWaves).autoPromoteTo;
+    const adv = advanceExpeditionNodeIfClearedV46(chronicle, sl, curr, minWaves);
+    autoPromoteTo = adv.autoPromoteTo;
+    hellFinaleRunIdV491 = adv.hellFinaleRunIdV491;
   }
 
-  if (autoPromoteTo && Game.combat) Game.combat._awaitingWaveClearSettle = true;
+  const holdUntilDrain = Boolean(autoPromoteTo || (hellFinaleRunIdV491 && canCrossStoreOnlineWaveV491(chronicle, sl)));
+  if (holdUntilDrain && Game.combat) Game.combat._awaitingWaveClearSettle = true;
   dispatchOnlineWaveSettlementV42(chronicle, sess, sl, plan, () => {
     handleWaveDrainedAfterSettleV46({
-      chronicle, sess, sl, curr, originDiff, autoPromoteTo, inRealm: hasLiveRealmV42(), spawnZoneWave: spawnZoneWaveV4,
+      chronicle, sess, sl, curr, originDiff, autoPromoteTo, hellFinaleRunIdV491,
+      inRealm: hasLiveRealmV42(), spawnZoneWave: spawnZoneWaveV4,
     });
   }, true, before);
   const activeV41 = getRegisteredV41SessionForHostV4();
-  if (!autoPromoteTo && !Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
+  if (!holdUntilDrain && !Game.paused && activeV41 && !isEquipmentStorageFullV41(activeV41.getSession())) {
     spawnZoneWaveV4(chronicle, sess);
   }
   if (leveledUp || curr?.depth === 15) renderAll();
@@ -407,15 +408,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const activeV41 = getAlignedV41SessionV4();
   if (!activeV41 && getRegisteredV41SessionForHostV4()) return;
   if (!inRealm && activeV41 && isEquipmentStorageFullV41(activeV41.getSession())) {
-    if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
-      Object.assign(sl, { currentNodeId: 'd0_camp', battleTrackMode: 'expedition', _manualCampHold: true, waveStatusV46: null, navEpochV48: Math.max(0, Math.floor(Number(sl.navEpochV48 || 0))) + 1 });
-      AutoCruiseCore.wavesClearedInCurrentNode = 0;
-      chronicle.syncDagToLegacyMapNodes();
-      chronicle.syncLedgerScopesAndSave?.();
-      pushLog('共享仓库已满（500件），已安全返营暂停挂机；清理仓库后可继续征战。', 'text-amber-200');
-      renderAll();
-    }
-    c.enemies = [];
+    holdAtCampOnFullStorageV491(c, chronicle, sl);
     return;
   }
   const curr = chronicle.getCurrentDagNode();

@@ -51,6 +51,9 @@ export interface OfflineSnapshotV42 {
   readonly xpGained: number;
   readonly consumedTicks: number;
   readonly nextIndex: number;
+  readonly expeditionRunIdV491?: string;
+  readonly expeditionBossNodeKeyV491?: string;
+  readonly expeditionBossClearedBeforeV491?: boolean;
 }
 function validOfflineRngV42(rng: RngFourStreamsStateV4): boolean {
   return Boolean(rng) && ['combatHitAndCrit', 'triggerAndProc', 'lootAndForge', 'encounterSpawn']
@@ -89,5 +92,8 @@ export function validateOfflineSnapshotV42(raw: unknown): raw is OfflineSnapshot
       t.sourceKind === s.templates[0].sourceKind && t.waypointId === s.templates[0].waypointId &&
       t.difficulty === s.templates[0].difficulty && t.tormentTier === s.templates[0].tormentTier) &&
     Boolean(s.build && s.equippedBySlot && s.mercEquippedBySlot && s.relicSatchel) &&
+    (s.expeditionRunIdV491 === undefined || (typeof s.expeditionRunIdV491 === 'string' && s.expeditionRunIdV491.length > 0)) &&
+    (s.expeditionBossNodeKeyV491 === undefined || (typeof s.expeditionBossNodeKeyV491 === 'string' && s.expeditionBossNodeKeyV491.length > 0)) &&
+    (s.expeditionBossClearedBeforeV491 === undefined || typeof s.expeditionBossClearedBeforeV491 === 'boolean') &&
     validOfflineRngV42(s.startRng) && validOfflineRngV42(s.nextRng);
 }

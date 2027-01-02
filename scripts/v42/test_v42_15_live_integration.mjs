@@ -142,14 +142,14 @@ try {
   Object.assign(slot, { _manualCampHold: false, battleTrackMode: 'waypoint', activeWaypointId: 'wp_a1_crypt', waypointWaveNumber: 4,
     waypointCycleIndex: 4, level: 90, xp: 0 });
   const fp = api.offlineBuildFingerprintV42((await f.cold()).envelope, api.liveMercenaryIdentityV42());
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 45; i++) {
     const spawned = api.spawnWaypointWaveV42({ waypointId: slot.activeWaypointId, difficulty: 'hell', tormentTier: 3,
       heroLevel: 90, waveNumber: i % 5 + 1, cycleIndex: 1, playersCount: 1, streams: api.createRngStreamsV4(4215) });
     const combat = { enemies: spawned.uiEnemies, activeWaveV42: spawned.waveMeta, activeSpawnedWaveV42: spawned };
     const input = api.buildOnlineWaveInputFromCombatV42({ sl: slot, curr: { isDirectWaypoint: true, waypointId: slot.activeWaypointId },
       combat, zoneLevel: spawned.waveMeta.areaLevel, dropLevel: spawned.waveMeta.areaLevel, isTz: false, playersCount: 1, rollByte: 0 });
     assert.ok(api.recordCommittedWaypointWaveV42(slot, { ticks: (i % 5 + 1) * 25, input }, fp, i + 1));
-    if (i === 12) Object.assign(api.Game.combat, structuredClone(combat));
+    if (i === 42) Object.assign(api.Game.combat, structuredClone(combat));
   }
   api.Game.combat.enemies.forEach(e => { e.hp = 0; });
   assert.ok(await cr.flushToIdb(true));

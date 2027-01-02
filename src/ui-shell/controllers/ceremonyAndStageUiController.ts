@@ -7,7 +7,9 @@ import { closeGrailHuntConfirmModalV44, hasPendingCodexContextReturnV44, restore
 import { closeHarvestTriageModalV44 } from './v44InventoryDecisionUi';
 import { renderBattleTelemetryAndDefeatUiV44, setBattleAdjustExpeditionDrawerOpenV44 } from './v44BattleTelemetryAndDefeatUi';
 import { exportWholeArchiveV42, importWholeArchiveV42 } from './bundleArchiveUiV42';
-import { claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
+import { AutoCruiseCore, claimRealOfflineRewardsUnifiedV4, isOfflineClaimInFlightV4 } from '../../core-sim';
+import { hasClearedExpeditionBossInRunV491 } from '../../core-sim/v4/hostSession/expeditionBossAndRepeatV491';
+import { ACT_BOSS_SPEC_V42 } from '../../core-sim/v4/hostSession/zoneEcologyTypesV42';
 import { focusAndInspectV41ItemByUid } from './v41MainInventoryController';
 import { syncSelectOptionsPreservingOpenV43 } from './selectDomPreserverV43';
 import {
@@ -99,7 +101,7 @@ import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
   showToastUi as showToast, renderAllUi as renderAll,
   renderBattleDynamic, renderInventoryView,
-  qualityCssClass, beltInBattle
+  qualityCssClass, beltInBattle, tryFreeRefillBeltAtCampUi
 } from './hudAndViewsController';
 import { switchMainTabUi as switchMainTab, closeTopHeaderDrawersUi as closeTopHeaderDrawers } from './eventRouter';
 import { RuinsUxRuntime } from './ruinsUxController';
@@ -650,12 +652,42 @@ export function attachStageAndChronicleUiExtensions(): void {
       }
     }
     const wpWaveCur = Math.max(1, Math.min(WAYPOINT_WAVE_COUNT_V42, Number((Game.combat as any)?.waypointWaveNumber || sl.waypointWaveNumber || 1)));
+    const expDiffHud = ensureSlotDifficultyFields(sl).id;
+    const expWtHud = this.getActiveHellTormentSpec(sl)?.tier ?? 0;
+    const isExpBossNodeHud = !activeSpecialEnc && !isWpHudMode && curr?.type === 'boss' && Number(curr.depth || 0) > 0;
+    const isHellD15BossHud = isExpBossNodeHud && expDiffHud === 'hell' && Number(curr.depth) === 15;
+    const autoCruiseOnHud = typeof AutoCruiseCore !== 'undefined' && Boolean(AutoCruiseCore.enabled);
+    const d15DestModeHud = autoCruiseOnHud ? 'camp_restart_d1' : 'camp_standby_wp_baal';
+    const d15DestZhHud = autoCruiseOnHud
+      ? '终章结算后返营重开 D1'
+      : '终章结算后返营待命（刷巴尔请走古路点·毁灭王座）';
+    const actNumHud = Math.max(1, Math.min(5, Number(curr.act || Math.ceil((Number(curr.depth || 3)) / 3)))) as 1 | 2 | 3 | 4 | 5;
+    const liveBossIdHud = Array.isArray((Game.combat as any)?.enemies)
+      ? ((Game.combat as any).enemies.find((e: any) => e && e.isBoss)?.bossId ?? null)
+      : null;
+    const bossAlreadyClearedHud = isExpBossNodeHud && !isHellD15BossHud && hasClearedExpeditionBossInRunV491(sl, {
+      sourceKind: 'expedition',
+      isBossWave: true,
+      difficulty: expDiffHud,
+      tormentTier: expWtHud,
+      killedBossId: liveBossIdHud ?? ACT_BOSS_SPEC_V42[actNumHud]?.bossId ?? null,
+      expeditionNodeIdV491: curr.nodeId,
+    });
+    const bossRewardModeHud = bossAlreadyClearedHud ? 'repeat_50' : 'first_100';
+    const bossRewardZhHud = bossAlreadyClearedHud
+      ? '↺ 驻留重复：掉装率 50%（无保底余烬）'
+      : '★ 本轮首杀：100% 完整奖励';
+    const expBossSuffixHud = isHellD15BossHud
+      ? ` · ${d15DestZhHud}`
+      : isExpBossNodeHud
+        ? ` · ${bossRewardZhHud}`
+        : '';
     const hudScopePrefix = activeSpecialEnc
       ? `终局秘境 第${Math.max(1, Number(activeSpecialEnc.waveNumber || 1))}/${Math.max(1, Number(activeSpecialEnc.totalWaves || 1))}波`
       : isWpHudMode
         ? `古路点循环 第${wpWaveCur}/${WAYPOINT_WAVE_COUNT_V42}波`
         : `深渊 D${curr.depth}/15`;
-    document.getElementById('deliriumMetricsHud').textContent = `${hudScopePrefix} · 全抗剥离 -${dm.abyssalStrip}% · 未掉落概率 ${dm.emptyDropPct}%${this.corpsesOnStage > 0 ? ` · 地面骸骨 ×${this.corpsesOnStage}` : ''}`;
+    document.getElementById('deliriumMetricsHud').textContent = `${hudScopePrefix} · 全抗剥离 -${dm.abyssalStrip}% · 未掉落概率 ${dm.emptyDropPct}%${this.corpsesOnStage > 0 ? ` · 地面骸骨 ×${this.corpsesOnStage}` : ''}${expBossSuffixHud}`;
 
     const extBtn = document.getElementById('btnExtractToStash');
     if (extBtn) {
@@ -744,6 +776,14 @@ export function attachStageAndChronicleUiExtensions(): void {
           for (const sh of sl.activeShrines) {
             pills.push(`<span class="px-2 py-0.5 rounded bg-indigo-950 border border-indigo-500 text-indigo-200 font-semibold">${sh.name}</span>`);
           }
+        }
+        if (isHellD15BossHud) {
+          pills.push(`<span data-v491-d15-dest="${d15DestModeHud}" class="px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/70 text-rose-200 font-semibold">${d15DestZhHud}</span>`);
+        } else if (isExpBossNodeHud) {
+          const rewardCls = bossAlreadyClearedHud
+            ? 'bg-stone-900/90 border-stone-500/70 text-stone-300'
+            : 'bg-emerald-950/90 border-emerald-500/70 text-emerald-200';
+          pills.push(`<span data-v491-boss-reward="${bossRewardModeHud}" class="px-2 py-0.5 rounded border font-semibold ${rewardCls}">${bossRewardZhHud}</span>`);
         }
         patchInteractiveHtmlV43(stepper, pills.join(''));
       }
@@ -1067,6 +1107,9 @@ export function attachStageAndChronicleUiExtensions(): void {
       sl.dagNodes = this.generate15LayerDag((Date.now() & 0x7fffffff) ^ (Math.random() * 999999 | 0), sl.difficulty);
       sl.currentNodeId = 'd0_camp';
       sl.expeditionStreak = 0;
+      sl.expeditionRunIdV491 = `exp491:${String(sl.slotId || 'slot')}:${Date.now().toString(36)}`;
+      sl.expeditionBossClearsInRunV491 = {};
+      sl.pendingHellD15FinaleReturnV491 = null;
     rechargeTeleportItemsAtCamp();
       sl.tpScrolls = 3;
       sl.activeShrines = [];
@@ -1905,11 +1948,10 @@ export const Stage9Runtime: any = {
         return;
       }
       if ((e.target as HTMLElement).closest('#btnDrawerRefill')) {
-        if (beltInBattle()) {
-          showToast('交战中无法免费补药，请清波整备或回城补给', 'warn');
+        if (beltInBattle() || !tryFreeRefillBeltAtCampUi()) {
+          showToast('交战或野外探索中无法免费补药，请返回营地（D0）整备补给', 'warn');
           return;
         }
-        Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
         SoundFx.potionGulp();
         showToast('腰带药水已补满', 'info');
         renderBattleDynamic();

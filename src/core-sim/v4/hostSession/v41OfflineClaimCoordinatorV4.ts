@@ -1,7 +1,7 @@
 /** PerpetualDusk V4.1 · Unified Offline Settlement & Claim Orchestrator */
 
 import { Game } from '../../state.js';
-import { supplyClearedWavesV4 } from './shellBeltPotionsV4.js';
+import { applyClearedWavesToSlotBeltV491, projectSlotBeltToCombatV491 } from './beltPersistenceV491.js';
 import { creditWaveXpV4, waveXpV4 } from './waveProgressionV4.js';
 import type { ChronicleSaveEnvelopeV41 } from '../contracts/itemizationV41.js';
 type Plan = NonNullable<ChronicleSaveEnvelopeV41['offlinePlan']>;
@@ -364,15 +364,15 @@ function reconcileOfflinePlan(cr: any, v41: V41LiveSession) {
   const xpGained = wavesSettled * (plan.pace?.xp ?? 0);
   const slot = cr.getActiveSlot?.();
   if (slot && xpGained && creditWaveXpV4(slot, xpGained)) {
-    Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     cr.v4Session?.advanceLiveLevel?.(slot.level);
     void syncV41HeroProgressionFromHostSlotV4(slot);
   }
-  if (wavesSettled && Game.combat?.belt) {
-    supplyClearedWavesV4(Game.combat.belt, [{
+  if (wavesSettled && slot) {
+    applyClearedWavesToSlotBeltV491(slot, [{
       isBossWave: !!plan.pace?.boss, killedEliteCount: 0,
       difficulty: slot?.difficulty, tormentTier: slot?.hellTormentTier,
     }], wavesSettled);
+    projectSlotBeltToCombatV491(slot, Game.combat);
   }
   cr.unclaimedOfflineSeconds = Math.max(cr.getUnclaimedOfflineSeconds(), plan.seconds - from) - (to - from);
   cr.offlineAck = { ...cr.offlineAck, [key]: { firstClaimId: plan.firstClaimId, done: plan.done, elapsed: to, waves: plan.waves } };
@@ -496,13 +496,8 @@ async function runUnifiedOfflineClaimV41(opts?: UnifiedOfflineClaimOptionsV41): 
       settledBatches: receipt.settledBatches, totalBatches: receipt.totalBatches,
       stopReason: 'lease_revoked', hostSaved: false, errorCode: 'LEASE_OR_CHARACTER_CHANGED_BEFORE_PROJECTION' };
   }
-  const snapshot = v41?.getSession().offlinePlan?.snapshotV42;
-  if (livePlan?.snapshotV42 && resuming && snapshot && receipt.settledBatches > 0 && v41 === getAlignedV41SessionV4()) {
-    if (snapshot.heroLevel > livePlan.snapshotV42.heroLevel) {
-      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
-    } else {
-      supplyClearedWavesV4(Game.combat.belt, snapshot.templates, receipt.settledBatches, snapshot.nextIndex);
-    }
+  if (livePlan?.snapshotV42 && resuming && receipt.settledBatches > 0 && v41 === getAlignedV41SessionV4()) {
+    projectSlotBeltToCombatV491(cr?.getActiveSlot?.(), Game.combat);
   }
   const { remainingSec, hostSaved } = await applySettledReceiptToHostV41(cr, stage8, v41, receipt, resuming);
   const hostFlushFailed = receipt.settledSec > 0 && receipt.stopReason !== 'lease_revoked' && !hostSaved;

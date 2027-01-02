@@ -8,7 +8,7 @@ import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { consumeHeroTimedShieldTrackersV48 } from '../runtime/frameAilmentAndDefenseV43.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { pushLog } from '../../ports.js';
-import { stepTacticalEscapeV46, stepTacticalPotionsV46 } from './liveDefenseTacticalHelpersV46.js';
+import { applySoftcoreShelterResetV491, stepTacticalEscapeV46, stepTacticalPotionsV46 } from './liveDefenseTacticalHelpersV46.js';
 import { Game } from '../../state.js';
 import { applyV41HeroIncomingHitDefenseV4 } from './v41SingleSourceBridgeV4.js';
 import { getActiveSlotBranchProfileV4 } from './v4BranchIdentityV4.js';
@@ -375,12 +375,7 @@ export function stepEnemyCounterAndPotionsV4(c: any, chronicle: any, sl: any, he
     chronicle.invalidateOfflineQualification?.('defeat');
     const killer = c._v44Killer ?? alive[0] ?? { name: hasPendingWaveDeathEventsV46(c) ? '熔火余烬爆炸' : '深渊敌群' };
     if (sl.realm === 'hardcore') { chronicle.settleDefeat(killer?.name || '深渊敌群', killer); return true; }
-    captureOnlineDefeatPostMortemHostV44(chronicle, killer?.name || '深渊敌群', killer);
-    const cleanState = createEnemyStatusRuntimeStateV42(c.tick ?? 0, { stackedModeV46: getActiveThreatPressureV46(c, sl).enableStackedDots });
-    if (sl) sl.waveStatusV46 = null;
-    syncStatusMirrorFieldsV42(c, cleanState, computeHeroStatusModifiersV42(cleanState, statusCtx.heroDefense, statusCtx.liveUnits), statusCtx.heroDefense);
-    c.hero.hp = c.hero.maxHp; c.hero.mp = c.hero.mana = c.hero.maxMana; c.belt = { rejuv: 4, heal: 4, mana: 4 };
-    pushLog('⚜ 先驱触发营地圣光庇护，重整旗鼓恢复全部生命与药水！', 'text-amber-300');
+    applySoftcoreShelterResetV491(c, chronicle, sl, killer, getActiveThreatPressureV46(c, sl).enableStackedDots, statusCtx.heroDefense, statusCtx.liveUnits);
     return true;
   }
   return false;

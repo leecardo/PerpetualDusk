@@ -6,6 +6,7 @@
 import {
   GEM_COLORS_V41,
   RUNE_IDS_V41,
+  V4_CLASS_IDS,
   type ClassIdV4,
   type DifficultyTierV4,
   type EquipmentInstanceV41,
@@ -34,6 +35,26 @@ import {
 } from './gemsAndJewelsV41.js';
 import { instantiateEquipmentDropV41, updateGrailForDropV41 } from './lootPipelineV41.js';
 import {
+  computeMiPoolEntryChanceV42,
+  computeMiSoftPityMultV42,
+  HELL_WT0_NAMED_MI_BASE_CHANCE_V491,
+  HELL_WT0_OFF_CLASS_MI_PITY_CAP_V491,
+  isHellWt0ScopedLootContextV491,
+  MI_DISCOVERED_REPEAT_DAMPENER_V42,
+  MI_SOFT_PITY_MAX_MULT_V42,
+  NAMED_MI_BASE_POOL_CHANCE_V42,
+  updateMiMissCountsAfterWaveV42,
+} from './lootBalancePolicyV44.js';
+
+export {
+  computeMiPoolEntryChanceV42,
+  computeMiSoftPityMultV42,
+  MI_DISCOVERED_REPEAT_DAMPENER_V42,
+  MI_SOFT_PITY_MAX_MULT_V42,
+  NAMED_MI_BASE_POOL_CHANCE_V42,
+  updateMiMissCountsAfterWaveV42,
+};
+import {
   collectOwnedUniqueFacetFamiliesV42,
   recordCollectedSunderElementV42,
   resolveGuaranteedRealmRewardsV42,
@@ -47,10 +68,7 @@ import { ALL_24_RUNES_V41 } from './runesV41.js';
 
 export * from './realmRewardsV42.js';
 
-export const NAMED_MI_BASE_POOL_CHANCE_V42 = 0.015 as const;
 export const MI_TARGET_LOCK_BRANCH_THRESHOLD_V42 = 0.85 as const;
-export const MI_SOFT_PITY_MAX_MULT_V42 = 2.8 as const;
-export const MI_DISCOVERED_REPEAT_DAMPENER_V42 = 0.65 as const;
 export const NATURAL_SUNDER_RELIC_WEIGHT_V42 = 0.05 as const;
 
 const DIFF_RANK_V42: Readonly<Record<DifficultyTierV4, number>> = Object.freeze({
@@ -69,23 +87,6 @@ function clampNonNegInt(v?: number): number {
 
 function posMult(v?: number): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 1;
-}
-
-export function computeMiSoftPityMultV42(missCount: number): number {
-  const n = Math.max(0, Math.floor(Number.isFinite(missCount) ? missCount : 0));
-  if (n === 0) return 1;
-  const raw = 1 + n * 0.035 + Math.max(0, n - 10) * 0.075;
-  return Math.min(MI_SOFT_PITY_MAX_MULT_V42, Math.round(raw * 10000) / 10000);
-}
-
-export function computeMiPoolEntryChanceV42(
-  missCount: number,
-  miDropMult = 1,
-  baseChance: number = NAMED_MI_BASE_POOL_CHANCE_V42,
-  alreadyDiscovered = false,
-): number {
-  const pityOrRepeatMult = alreadyDiscovered ? MI_DISCOVERED_REPEAT_DAMPENER_V42 : computeMiSoftPityMultV42(missCount);
-  return Math.min(1, baseChance * posMult(miDropMult) * pityOrRepeatMult);
 }
 
 export function isMiCatalogEntryEligibleV42(
@@ -116,30 +117,6 @@ export function selectTargetedMiCatalogEntryV42(
   return { entry: picked, branch: 'fallback_pool', fellBackToSameTarget: picked.catalogId === targetEntry.catalogId };
 }
 
-export function updateMiMissCountsAfterWaveV42(
-  prevMissCounts: Readonly<Record<string, number>> | undefined,
-  eligibleTargetIds: readonly string[],
-  obtainedMiIds: ReadonlySet<string>,
-): Readonly<Record<string, number>> | undefined {
-  if (!prevMissCounts && eligibleTargetIds.length === 0 && obtainedMiIds.size === 0) return undefined;
-  const next: Record<string, number> = { ...(prevMissCounts ?? {}) };
-  let changed = false;
-  for (const id of obtainedMiIds) {
-    if (next[id] !== 0) {
-      next[id] = 0;
-      changed = true;
-    }
-  }
-  for (const id of eligibleTargetIds) {
-    if (!obtainedMiIds.has(id)) {
-      next[id] = (prevMissCounts?.[id] ?? 0) + 1;
-      changed = true;
-    }
-  }
-  if (!changed && !prevMissCounts) return undefined;
-  return Object.freeze(next);
-}
-
 export function rollTargetedNamedMiDropsV42(params: {
   readonly rngStreams: RngFourStreamsStateV4;
   readonly difficulty: DifficultyTierV4;
@@ -151,6 +128,8 @@ export function rollTargetedNamedMiDropsV42(params: {
   readonly miDropMult?: number;
   readonly tormentTier?: 0 | 1 | 2 | 3;
   readonly baseChance?: number;
+  readonly heroClassId?: ClassIdV4;
+  readonly sourceKind?: WaveLootContextV42['sourceKind'];
   readonly otherObtainedMiIds?: readonly string[];
 }): {
   readonly items: readonly EquipmentInstanceV41[];
@@ -193,10 +172,22 @@ export function rollTargetedNamedMiDropsV42(params: {
   let seq = params.nextItemSequence;
   let grail = params.grail;
 
+  const isHellWt0 = isHellWt0ScopedLootContextV491(
+    params.difficulty,
+    params.sourceKind ? { sourceKind: params.sourceKind, tormentTier: params.tormentTier } : null,
+  );
+  const effBaseChance = params.baseChance ?? (isHellWt0 ? HELL_WT0_NAMED_MI_BASE_CHANCE_V491 : NAMED_MI_BASE_POOL_CHANCE_V42);
+
+  const hasKnownHeroClass = Boolean(params.heroClassId && (V4_CLASS_IDS as readonly string[]).includes(params.heroClassId));
   for (const target of eligibleTargets) {
     const isDiscovered = grail.discoveredCatalogIds.includes(target.catalogId) || obtainedMiIds.has(target.catalogId);
+    const isOffClassHellWt0 = Boolean(isHellWt0 && hasKnownHeroClass && target.classId && target.classId !== params.heroClassId);
     const entryChance = computeMiPoolEntryChanceV42(
-      prevMissCounts?.[target.catalogId] ?? 0, params.miDropMult, params.baseChance, isDiscovered,
+      prevMissCounts?.[target.catalogId] ?? 0,
+      params.miDropMult,
+      effBaseChance,
+      isDiscovered,
+      isOffClassHellWt0 ? HELL_WT0_OFF_CLASS_MI_PITY_CAP_V491 : undefined,
     );
     if (pull() >= entryChance) continue;
     const branchRoll = pull();
@@ -500,7 +491,8 @@ export function applySettleWaveLootV42Tail(params: {
     rngStreams: params.rngStreams, difficulty: params.difficulty, areaLevel: params.areaLevel,
     nextItemSequence: params.nextItemSequence, lootProgress: params.lootProgress, grail: params.grail,
     baseChance: ctx.specialtyBias?.namedMiBaseChance,
-    namedMiCatalogIds: ctx.namedMiCatalogIds, miDropMult: ctx.miDropMult, tormentTier: ctx.tormentTier, otherObtainedMiIds: params.otherObtainedMiIds,
+    namedMiCatalogIds: ctx.namedMiCatalogIds, miDropMult: ctx.miDropMult, tormentTier: ctx.tormentTier,
+    heroClassId: params.classId, sourceKind: ctx.sourceKind, otherObtainedMiIds: params.otherObtainedMiIds,
   });
   let rng = miRes.nextRng;
   let seq = miRes.nextItemSequence;

@@ -18,10 +18,17 @@ import { getUiHooks, renderAll, showToast, SoundFx } from '../../ports.js';
 import { Game } from '../../state.js';
 import { decodeAndValidateChronicleArchiveV4 } from './shellArchiveCodecV4.js';
 import { repairDuplicateHostSlotsV43 } from './slotIdentityRepairV43.js';
-import { setExpectedHostV41CoordinateV4 } from './v41SingleSourceBridgeV4.js';
+import {
+  bindLiveActiveBeltSlotV491,
+  captureLiveBeltToSlotIfBoundV491,
+  musterSlotBeltAtCampV491,
+  projectSlotBeltToCombatV491,
+} from './beltPersistenceV491.js';
+import { ensureSlotExpeditionRunV491, startNewExpeditionDagRunV491 } from './expeditionBossAndRepeatV491.js';
+import { getRegisteredV41SessionForHostV4, setExpectedHostV41CoordinateV4 } from './v41SingleSourceBridgeV4.js';
+import { applyV491OfflineQualificationMigrationOnce } from './offlineQualificationV42.js';
 import { syncSlotCharBuildV2 } from './shellMasteryProjectionV4.js';
 import { ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
-
 import { resetBeltPotionUseV4 } from './shellBeltPotionsV4.js';
 import { resetMercRescueV4 } from './shellMercRescueV4.js';
 export const EMPTY_EQUIPPED_TEMPLATE_V4 = Object.freeze({
@@ -61,6 +68,7 @@ export function applyEmptyLiveGameResetV4(): void {
   Game.combat.merc.reviveTicks = 0;
   resetBeltPotionUseV4(Game.combat);
   resetMercRescueV4(Game.combat);
+  bindLiveActiveBeltSlotV491(null, Game.combat);
   Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
   Game.combat.enemies = [];
 }
@@ -131,6 +139,7 @@ export function captureLiveGameIntoSlotAndRealmV4(
   sl.sunderEnabled = Boolean(Game.sunderEnabled);
   sl.mercType = Game.mercType;
   sl.mercAura = Game.mercAura;
+  captureLiveBeltToSlotIfBoundV491(sl, Game.combat);
   sl.charmState = {
     carriesCubeInBag: Boolean(Stage6Runtime.carriesCubeInBag),
     placedCharms: JSON.parse(JSON.stringify(Stage6Runtime.placedCharms || [])),
@@ -195,6 +204,19 @@ export function loadActiveSlotIntoLiveStateV4(
   Game.paused = Boolean(sl.isFallenHardcore);
   getUiHooks().syncPauseButtonUI(Game.paused, false);
   ensureSlotDifficultyFields(sl);
+  if (sl && !sl.isStandbyPreview) {
+    ensureSlotExpeditionRunV491(sl);
+    if (!sl.isFallenHardcore && sl.pendingHellD15FinaleReturnV491) {
+      sl.pendingHellD15FinaleReturnV491 = null;
+      sl.battleTrackMode = 'expedition';
+      sl._manualCampHold = true;
+      startNewExpeditionDagRunV491(sl, sl.difficulty || 'hell');
+      musterSlotBeltAtCampV491(sl, Game.combat, true);
+    }
+    const v41Live = getRegisteredV41SessionForHostV4();
+    const matchedSess = v41Live && v41Live.getSession().slotId === sl._v41SlotId ? v41Live.getSession() : null;
+    applyV491OfflineQualificationMigrationOnce(sl, matchedSess as any);
+  }
   Game.playersCount = sl.playersCount || 1;
   Game.activeWeaponSet = sl.activeWeaponSet || 1;
   Game.sunderEnabled = Boolean(sl.sunderEnabled);
@@ -220,7 +242,8 @@ export function loadActiveSlotIntoLiveStateV4(
   Game.combat.merc.hp = mSt.maxHp;
   resetBeltPotionUseV4(Game.combat);
   resetMercRescueV4(Game.combat);
-  Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+  bindLiveActiveBeltSlotV491(sl, Game.combat);
+  projectSlotBeltToCombatV491(sl, Game.combat);
 }
 
 export function resetTransientStageAndGambleOnWipeV4(): void {

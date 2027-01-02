@@ -149,21 +149,21 @@ async function verifyFix01ReadOnlyModalQualification(api) {
   // Repeated modal renders MUST NOT mutate slot qualification or reset verifying/2 -> locked/0
   for (let k = 0; k < 4; k++) {
     const html = api.renderOfflineFourReasonSplitHtmlV47();
-    assert.ok(html.includes('2/3 轮'), `10-wave render #${k + 1} must display 2/3 rounds`);
+    assert.ok(html.includes('2/9 轮'), `10-wave Hell render #${k + 1} must display 2/9 rounds`);
   }
   assert.equal(JSON.stringify(ctx10.slot.waypointOfflineQualByKey), before10, '10-wave qualification mutated by modal render');
 
-  // Case B: 15 waves -> `unlocked`, `completedRounds === 3` with full mercenary identity
-  const ctx15 = await setupLiveSlotFixture(api, 'wp_a3_mephisto', 15);
+  // Case B: 45 Hell waves -> `unlocked`, `completedRounds === 9` with full mercenary identity
+  const ctx15 = await setupLiveSlotFixture(api, 'wp_a3_mephisto', 45);
   const before15 = JSON.stringify(ctx15.slot.waypointOfflineQualByKey);
   const q15Init = Object.values(ctx15.slot.waypointOfflineQualByKey)[0];
   assert.equal(q15Init.status, 'unlocked');
-  assert.equal(q15Init.completedRounds, 3);
+  assert.equal(q15Init.completedRounds, 9);
 
   for (let k = 0; k < 4; k++) {
     const html = api.renderOfflineFourReasonSplitHtmlV47();
-    assert.ok(html.includes('已达标（15波已验）'), `15-wave render #${k + 1} must keep unlocked badge`);
-    assert.ok(!html.includes('构筑或装备已变更'), '15-wave render must NOT false-trigger build-changed reverify');
+    assert.ok(html.includes('已达标（45波已验）'), `45-wave Hell render #${k + 1} must keep unlocked badge`);
+    assert.ok(!html.includes('构筑或装备已变更'), '45-wave render must NOT false-trigger build-changed reverify');
   }
   assert.equal(JSON.stringify(ctx15.slot.waypointOfflineQualByKey), before15, '15-wave qualification mutated by modal render');
 
@@ -201,7 +201,7 @@ async function verifyFix02StashFullSealAndPendingBanner(api) {
   assert.ok(pendingBanner.reportHtmlZh.includes('1800 秒'));
 
   // End-to-end full-stash seal -> clear stash -> cold reload -> re-claim yields nothing_to_claim
-  const ctx = await setupLiveSlotFixture(api, 'wp_a1_crypt', 15);
+  const ctx = await setupLiveSlotFixture(api, 'wp_a1_crypt', 45);
   const baseItem = api.createVendorBaseItemV41({ itemUid: 'seed_f02', baseId: 'v41_base_01_broadsword_norm', itemLevel: 70 });
   const preBag = Array.from({ length: api.BAG_CAPACITY_V41 }, (_, i) => ({ ...baseItem, itemUid: `b02_${i}`, locked: true }));
   const preStash = Array.from({ length: 496 }, (_, i) => ({ ...baseItem, itemUid: `s02_${i}` }));
@@ -252,7 +252,7 @@ async function verifyFix03ClaimFailureStatesAndSlotSwitch(api) {
   assert.ok(sealedInvalid.reportHtmlZh.includes('异常离线计划已封存'));
 
   // 2. Invalid snapshotV42 plan sealed via resumeOfflineClaimV42 MUST return stopReason === 'storage_error' (NOT 'completed')
-  const ctxBad = await setupLiveSlotFixture(api, 'wp_a1_crypt', 15);
+  const ctxBad = await setupLiveSlotFixture(api, 'wp_a1_crypt', 45);
   await api.beginLiveOfflineV42(3_000_000);
   const coldDep = await ctxBad.f.cold();
   // Corrupt characterId inside snapshotV42 while sealing durationPending=false to trigger INVALID_OFFLINE_PLAN seal
@@ -450,7 +450,7 @@ async function verifyFix05LiveEvidenceAndExpeditionSample(api) {
   assert.ok(expHtml.includes('待在线验证'));
 
   // Hell Andariel (`wp_a1_andariel`) guarantees 1-2 miasmaEssence on final boss wave 5
-  const ctxAndy = await setupLiveSlotFixture(api, 'wp_a1_andariel', 15);
+  const ctxAndy = await setupLiveSlotFixture(api, 'wp_a1_andariel', 45);
   await api.beginLiveOfflineV42(5_000_000);
   await api.resumeLiveOfflineV42(5_000_000 + 30_000);
   const drops = api.readOfflineClaimDropsV47(ctxAndy.live.getSession().offlinePlan);

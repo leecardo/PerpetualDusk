@@ -86,6 +86,7 @@ export interface WaveLootContextV42 {
   readonly miDropMult?: number;
   readonly wsBonusMult?: number;
   readonly paymentKind?: 'gold' | 'keys' | 'organs' | 'sigils' | 'embers';
+  readonly repeatExpeditionBossMultV491?: number;
   readonly v46MaterialDropCtx?: V46MaterialDropContext;
   readonly specialtyBias?: {
     readonly namedMiBaseChance?: number;

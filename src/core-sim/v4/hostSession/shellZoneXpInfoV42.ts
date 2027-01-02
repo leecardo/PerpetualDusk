@@ -3,6 +3,13 @@ import { renderAll, showToast, StageBridge } from '../../ports.js';
 import { Game } from '../../state.js';
 import { isEquipmentStorageFullV41 } from '../itemization/index.js';
 import { flushCoalescedOnlineWavesNowV43 } from './onlineWaveCoalescerV43.js';
+import {
+  convertSlotBeltDifficultyRemainderV491,
+  isAtD0CampMusterV491,
+  musterSlotBeltAtCampV491,
+  projectSlotBeltToCombatV491,
+} from './beltPersistenceV491.js';
+import { startNewExpeditionDagRunV491 } from './expeditionBossAndRepeatV491.js';
 import { bumpSlotNavEpochV48 } from './onlineWaveProgressV45.js';
 import { calcLevelXpEfficiencyV4, generate15LayerDagV4, nextDetUint32V4 } from './shellDagAndSlotsV4.js';
 import { extractBagToStash, spawnWaveForCurrentNode } from './shellLiveActionsV4.js';
@@ -171,6 +178,11 @@ export function executeSwitchSlotDifficultyV43(cr: any, diff: string, extractFir
     showToast('需先击败前一难度 D15【毁灭之王·巴尔】方可解锁该难度！', 'warn');
     return false;
   }
+  const prevDiff = sl.difficulty || 'normal';
+  if (prevDiff === diff && !extractFirst) {
+    renderAll();
+    return true;
+  }
   invalidateLiveOfflineV42('navigation');
   if (extractFirst) {
     void depositAllUnlockedToV41StashFromHostV4();
@@ -178,6 +190,7 @@ export function executeSwitchSlotDifficultyV43(cr: any, diff: string, extractFir
   }
   sl.difficulty = diff;
   if (diff !== 'hell') sl.hellTormentTier = 0;
+  convertSlotBeltDifficultyRemainderV491(sl, prevDiff, diff);
   sl.waypointWaveNumber = 1;
   sl.waypointCycleIndex = 1;
   sl.expeditionStreak = 0;
@@ -188,10 +201,9 @@ export function executeSwitchSlotDifficultyV43(cr: any, diff: string, extractFir
     sl.battleTrackMode = 'expedition';
   }
   void syncV41HeroProgressionFromHostSlotV4(sl);
-  sl.dagNodes = generate15LayerDagV4(nextDetUint32V4() & 0x7fffffff, diff);
-  sl.currentNodeId = 'd0_camp';
-  sl.waveTicks = 0;
-  if (Game.combat) Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+  startNewExpeditionDagRunV491(sl, diff);
+  if (isAtD0CampMusterV491(sl)) musterSlotBeltAtCampV491(sl, Game.combat);
+  else projectSlotBeltToCombatV491(sl, Game.combat);
   finalizeHostNavigationRefreshV43(cr, 'd0_camp');
   return true;
 }

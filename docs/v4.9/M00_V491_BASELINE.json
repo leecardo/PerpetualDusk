@@ -1,0 +1,2084 @@
+{
+  "schema": "v4.9.1-m00-baseline",
+  "commit": "1c2d9c8",
+  "node": "v26.15.1",
+  "generatedAt": "2027-01-02T04:45:00Z",
+  "commands": [
+    "node scripts/v49/collect_v491_loot.mjs --preset=m00_baseline --seeds=30",
+    "node scripts/v49/collect_v491_combat.mjs --ids=\"1A-L|2A-L|2A-R|4B-R|7B-L\" --seeds=10 --waves=15/45",
+    "node scripts/v49/collect_v491_combat.mjs --shard=0..3 --seeds=10 --waves=15 --tiers=0,1,2 --policies=production",
+    "node scripts/v49/collect_v491_combat.mjs --shard=0..3 --seeds=10 --waves=45 --policies=interval_345 --merc=P2",
+    "node scripts/v49/collect_v491_combat.mjs --ids=\"1A-L|2A-L|2A-R|4B-R|7B-L\" --seeds=10 --waves=15 --boss-act=5"
+  ],
+  "loot": {
+    "commit": "1c2d9c8",
+    "node": "v26.15.1",
+    "reachability": {
+      "catalogTotal": 187,
+      "normal34Boss": {
+        "total": 25,
+        "unique": 20,
+        "set": 2,
+        "mi": 3
+      },
+      "nightmare59Boss": {
+        "total": 103,
+        "unique": 55,
+        "set": 32,
+        "mi": 16
+      },
+      "hell84MephBoss": {
+        "total": 186,
+        "unique": 102,
+        "set": 63,
+        "mi": 21
+      },
+      "hell85BaalBoss": {
+        "total": 186,
+        "unique": 102,
+        "set": 63,
+        "mi": 21
+      },
+      "torment95Boss": {
+        "total": 187,
+        "unique": 103,
+        "set": 63,
+        "mi": 21
+      },
+      "boundNamedMiCount": 21,
+      "unboundMiIds": []
+    },
+    "mephistoFourGroups": {
+      "L0": {
+        "model": "H",
+        "wpId": "wp_a3_mephisto",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 21.7,
+        "setAvg": 18.23,
+        "miAvg": 6.3,
+        "addedAvg": 46.23,
+        "completionPctAvg": 24.72,
+        "p10": 38,
+        "p50": 46,
+        "p90": 55,
+        "equipPer1kW": 243.44,
+        "dustPer1kW": 1505.01,
+        "dustPerHour": 1935,
+        "dupRatePct": 30.57,
+        "mainMiDropsAvg": 3.1,
+        "targetedMiDropsAvg": 20.7,
+        "pityHitsAvg": 0
+      },
+      "LW": {
+        "model": "H",
+        "wpId": "wp_a3_mephisto",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 21.4,
+        "setAvg": 15.4,
+        "miAvg": 8.03,
+        "addedAvg": 44.83,
+        "completionPctAvg": 23.98,
+        "p10": 36,
+        "p50": 44,
+        "p90": 51,
+        "equipPer1kW": 243.32,
+        "dustPer1kW": 1504.97,
+        "dustPerHour": 1935,
+        "dupRatePct": 33.01,
+        "mainMiDropsAvg": 4.97,
+        "targetedMiDropsAvg": 20.83,
+        "pityHitsAvg": 0
+      },
+      "LR": {
+        "model": "H",
+        "wpId": "wp_a3_mephisto",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 16.8,
+        "setAvg": 14.3,
+        "miAvg": 5.37,
+        "addedAvg": 36.47,
+        "completionPctAvg": 19.5,
+        "p10": 31,
+        "p50": 35,
+        "p90": 43,
+        "equipPer1kW": 235.2,
+        "dustPer1kW": 1494.71,
+        "dustPerHour": 1922,
+        "dupRatePct": 27.55,
+        "mainMiDropsAvg": 2.3,
+        "targetedMiDropsAvg": 15.57,
+        "pityHitsAvg": 0
+      },
+      "LR_LW": {
+        "model": "H",
+        "wpId": "wp_a3_mephisto",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 16.07,
+        "setAvg": 12.6,
+        "miAvg": 6.37,
+        "addedAvg": 35.03,
+        "completionPctAvg": 18.73,
+        "p10": 29,
+        "p50": 35,
+        "p90": 40,
+        "equipPer1kW": 235.22,
+        "dustPer1kW": 1494.47,
+        "dustPerHour": 1921,
+        "dupRatePct": 30.11,
+        "mainMiDropsAvg": 3.6,
+        "targetedMiDropsAvg": 15.27,
+        "pityHitsAvg": 0
+      }
+    },
+    "modelHExtra": {
+      "baal10k": {
+        "model": "H",
+        "wpId": "wp_a5_baal",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 19.4,
+        "setAvg": 16.73,
+        "miAvg": 2.73,
+        "addedAvg": 38.87,
+        "completionPctAvg": 20.78,
+        "p10": 32,
+        "p50": 39,
+        "p90": 45,
+        "equipPer1kW": 243.42,
+        "dustPer1kW": 1506.87,
+        "dustPerHour": 1937,
+        "dupRatePct": 5.74,
+        "mainMiDropsAvg": 2.9,
+        "targetedMiDropsAvg": 0,
+        "pityHitsAvg": 0
+      },
+      "travincal10k": {
+        "model": "H",
+        "wpId": "wp_a3_travincal",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 14.53,
+        "setAvg": 12.77,
+        "miAvg": 5.23,
+        "addedAvg": 32.53,
+        "completionPctAvg": 17.4,
+        "p10": 24,
+        "p50": 32,
+        "p90": 40,
+        "equipPer1kW": 242.63,
+        "dustPer1kW": 1509.34,
+        "dustPerHour": 1941,
+        "dupRatePct": 34.05,
+        "mainMiDropsAvg": 1.7,
+        "targetedMiDropsAvg": 19.63,
+        "pityHitsAvg": 0.1
+      },
+      "expedition10k": {
+        "model": "H",
+        "wpId": "expedition_route",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 13.37,
+        "setAvg": 11.93,
+        "miAvg": 1.9,
+        "addedAvg": 27.2,
+        "completionPctAvg": 14.55,
+        "p10": 21,
+        "p50": 27,
+        "p90": 33,
+        "equipPer1kW": 232.51,
+        "dustPer1kW": 1145.85,
+        "dustPerHour": 1473,
+        "dupRatePct": 4.66,
+        "mainMiDropsAvg": 1.9,
+        "targetedMiDropsAvg": 0,
+        "pityHitsAvg": 0.1
+      },
+      "meph25k": {
+        "model": "H",
+        "wpId": "wp_a3_mephisto",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 25000,
+        "preDiscovered": 0,
+        "n": 30,
+        "uniqueAvg": 48.03,
+        "setAvg": 41.1,
+        "miAvg": 12.23,
+        "addedAvg": 101.37,
+        "completionPctAvg": 54.21,
+        "p10": 91,
+        "p50": 101,
+        "p90": 112,
+        "equipPer1kW": 243.91,
+        "dustPer1kW": 1504.64,
+        "dustPerHour": 1935,
+        "dupRatePct": 39.31,
+        "mainMiDropsAvg": 8.67,
+        "targetedMiDropsAvg": 50.2,
+        "pityHitsAvg": 0.03
+      },
+      "mephPartial30": {
+        "model": "H",
+        "wpId": "wp_a3_mephisto",
+        "masteryId": "2A",
+        "mf": 95,
+        "waves": 10000,
+        "preDiscovered": 30,
+        "n": 30,
+        "uniqueAvg": 18.47,
+        "setAvg": 18.33,
+        "miAvg": 6.43,
+        "addedAvg": 43.23,
+        "completionPctAvg": 23.12,
+        "p10": 35,
+        "p50": 42,
+        "p90": 52,
+        "equipPer1kW": 243.52,
+        "dustPer1kW": 1505.09,
+        "dustPerHour": 1935,
+        "dupRatePct": 35.3,
+        "mainMiDropsAvg": 3.17,
+        "targetedMiDropsAvg": 20.8,
+        "pityHitsAvg": 0
+      }
+    },
+    "modelF": {
+      "direct_push": {
+        "wavesTotal": 1430,
+        "normalP50": 0,
+        "nightmareP50": 2,
+        "hellP50": 8,
+        "hellP90": 11,
+        "hellPctP50": 4.28,
+        "ge38Ratio": 0,
+        "ge40Ratio": 0
+      },
+      "blocked_gear_up": {
+        "wavesTotal": 3912,
+        "normalP50": 0,
+        "nightmareP50": 4,
+        "hellP50": 16,
+        "hellP90": 23,
+        "hellPctP50": 8.56,
+        "ge38Ratio": 0,
+        "ge40Ratio": 0
+      },
+      "waypoint_grind": {
+        "wavesTotal": 6141,
+        "normalP50": 0,
+        "nightmareP50": 7,
+        "hellP50": 25,
+        "hellP90": 30,
+        "hellPctP50": 13.37,
+        "ge38Ratio": 0,
+        "ge40Ratio": 0
+      }
+    },
+    "modelL100": {
+      "rotating_all_waypoints": {
+        "masteryId": "2A",
+        "n": 30,
+        "p10": 177,
+        "p50": 181,
+        "p90": 183,
+        "p50Pct": 96.79,
+        "inTarget80To85Ratio": 0,
+        "curveP50": [
+          16,
+          112,
+          158,
+          173,
+          181
+        ]
+      },
+      "fixed_mephisto": {
+        "masteryId": "2A",
+        "n": 30,
+        "p10": 180,
+        "p50": 182,
+        "p90": 184,
+        "p50Pct": 97.33,
+        "inTarget80To85Ratio": 0,
+        "curveP50": [
+          16,
+          118,
+          164,
+          177,
+          182
+        ]
+      }
+    },
+    "modelT": {
+      "model": "T",
+      "seedsPerMastery": 10,
+      "maxHours": 72,
+      "overallP50": 17.03,
+      "overallP90": 28.29,
+      "focus": {
+        "4B": {
+          "p50": 24.77,
+          "p90": 27.2,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "4C": {
+          "p50": 31.79,
+          "p90": 33.6,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "6B": {
+          "p50": 32.15,
+          "p90": 33.79,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "7B": {
+          "p50": 14.95,
+          "p90": 23.59,
+          "done48h": 10,
+          "done72h": 10
+        }
+      },
+      "byMastery": {
+        "1A": {
+          "p50": 14.49,
+          "p90": 17.26,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "1B": {
+          "p50": 24,
+          "p90": 25.77,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "2A": {
+          "p50": 14.43,
+          "p90": 19.6,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "2B": {
+          "p50": 15.72,
+          "p90": 19.56,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "2C": {
+          "p50": 14.13,
+          "p90": 16.32,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "3A": {
+          "p50": 16.09,
+          "p90": 20.34,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "3B": {
+          "p50": 22.07,
+          "p90": 27.37,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "4A": {
+          "p50": 14.25,
+          "p90": 17.66,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "4B": {
+          "p50": 24.77,
+          "p90": 27.2,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "4C": {
+          "p50": 31.79,
+          "p90": 33.6,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "5A": {
+          "p50": 22.68,
+          "p90": 26.46,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "5B": {
+          "p50": 21.36,
+          "p90": 23.23,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "5C": {
+          "p50": 15.94,
+          "p90": 20.37,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "6A": {
+          "p50": 16.01,
+          "p90": 17.01,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "6B": {
+          "p50": 32.15,
+          "p90": 33.79,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "6C": {
+          "p50": 13.08,
+          "p90": 18.17,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "7A": {
+          "p50": 14.69,
+          "p90": 20.02,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "7B": {
+          "p50": 14.95,
+          "p90": 23.59,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "8A": {
+          "p50": 14.4,
+          "p90": 20.32,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "8B": {
+          "p50": 12.77,
+          "p90": 16.78,
+          "done48h": 10,
+          "done72h": 10
+        },
+        "8C": {
+          "p50": 16.94,
+          "p90": 18.78,
+          "done48h": 10,
+          "done72h": 10
+        }
+      }
+    }
+  },
+  "combat": {
+    "fiveBranch15w": {
+      "production|P0|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 49,
+        "defeat": 1,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 252,
+        "mercPots": 1349,
+        "mercDowns": 120,
+        "dry": 23,
+        "blueDry": 12,
+        "failedLowBranches": [
+          {
+            "id": "7B-L",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "production|P0|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 11,
+        "defeat": 39,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 523,
+        "mercPots": 377,
+        "mercDowns": 10,
+        "dry": 25,
+        "blueDry": 6,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 5,
+            "defeat": 5,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 6,
+            "defeat": 4,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "production|P0|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 88,
+        "mercPots": 422,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 1,
+        "failedLowBranches": []
+      },
+      "production|P2|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 319,
+        "mercPots": 855,
+        "mercDowns": 289,
+        "dry": 0,
+        "blueDry": 15,
+        "failedLowBranches": []
+      },
+      "production|P2|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 19,
+        "defeat": 31,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 740,
+        "mercPots": 175,
+        "mercDowns": 109,
+        "dry": 16,
+        "blueDry": 7,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "production|P2|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 89,
+        "mercPots": 418,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 1,
+        "failedLowBranches": []
+      },
+      "production|P3|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 319,
+        "mercPots": 768,
+        "mercDowns": 309,
+        "dry": 0,
+        "blueDry": 15,
+        "failedLowBranches": []
+      },
+      "production|P3|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 18,
+        "defeat": 32,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 748,
+        "mercPots": 152,
+        "mercDowns": 113,
+        "dry": 19,
+        "blueDry": 7,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "production|P3|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 88,
+        "mercPots": 417,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 1,
+        "failedLowBranches": []
+      },
+      "interval_4|P0|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 47,
+        "defeat": 3,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 179,
+        "mercPots": 542,
+        "mercDowns": 366,
+        "dry": 50,
+        "blueDry": 18,
+        "failedLowBranches": [
+          {
+            "id": "7B-L",
+            "win": 7,
+            "defeat": 3,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_4|P0|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 0,
+        "defeat": 50,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 274,
+        "mercPots": 178,
+        "mercDowns": 19,
+        "dry": 24,
+        "blueDry": 6,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_4|P0|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 79,
+        "mercPots": 395,
+        "mercDowns": 4,
+        "dry": 10,
+        "blueDry": 8,
+        "failedLowBranches": []
+      },
+      "interval_4|P2|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 227,
+        "mercPots": 274,
+        "mercDowns": 482,
+        "dry": 0,
+        "blueDry": 19,
+        "failedLowBranches": []
+      },
+      "interval_4|P2|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 0,
+        "defeat": 50,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 385,
+        "mercPots": 75,
+        "mercDowns": 73,
+        "dry": 21,
+        "blueDry": 7,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_4|P2|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 78,
+        "mercPots": 287,
+        "mercDowns": 41,
+        "dry": 0,
+        "blueDry": 9,
+        "failedLowBranches": []
+      },
+      "interval_4|P3|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 232,
+        "mercPots": 276,
+        "mercDowns": 489,
+        "dry": 0,
+        "blueDry": 19,
+        "failedLowBranches": []
+      },
+      "interval_4|P3|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 0,
+        "defeat": 50,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 397,
+        "mercPots": 63,
+        "mercDowns": 74,
+        "dry": 19,
+        "blueDry": 8,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_4|P3|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 79,
+        "mercPots": 287,
+        "mercDowns": 40,
+        "dry": 0,
+        "blueDry": 9,
+        "failedLowBranches": []
+      },
+      "interval_345|P0|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 38,
+        "defeat": 12,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 154,
+        "mercPots": 492,
+        "mercDowns": 337,
+        "dry": 50,
+        "blueDry": 21,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 4,
+            "defeat": 6,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 7,
+            "defeat": 3,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 7,
+            "defeat": 3,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_345|P0|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 0,
+        "defeat": 50,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 267,
+        "mercPots": 178,
+        "mercDowns": 15,
+        "dry": 24,
+        "blueDry": 6,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_345|P0|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 70,
+        "mercPots": 386,
+        "mercDowns": 8,
+        "dry": 14,
+        "blueDry": 9,
+        "failedLowBranches": []
+      },
+      "interval_345|P2|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 230,
+        "mercPots": 224,
+        "mercDowns": 497,
+        "dry": 0,
+        "blueDry": 24,
+        "failedLowBranches": []
+      },
+      "interval_345|P2|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 0,
+        "defeat": 50,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 378,
+        "mercPots": 75,
+        "mercDowns": 72,
+        "dry": 21,
+        "blueDry": 7,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_345|P2|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 74,
+        "mercPots": 250,
+        "mercDowns": 50,
+        "dry": 0,
+        "blueDry": 10,
+        "failedLowBranches": []
+      },
+      "interval_345|P3|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 230,
+        "mercPots": 227,
+        "mercDowns": 500,
+        "dry": 0,
+        "blueDry": 23,
+        "failedLowBranches": []
+      },
+      "interval_345|P3|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 0,
+        "defeat": 50,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 390,
+        "mercPots": 63,
+        "mercDowns": 72,
+        "dry": 19,
+        "blueDry": 8,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "2A-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_345|P3|WT0|15w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 74,
+        "mercPots": 250,
+        "mercDowns": 50,
+        "dry": 0,
+        "blueDry": 10,
+        "failedLowBranches": []
+      }
+    },
+    "fiveBranch45w": {
+      "production|P0|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 49,
+        "defeat": 1,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 774,
+        "mercPots": 4009,
+        "mercDowns": 305,
+        "dry": 29,
+        "blueDry": 18,
+        "failedLowBranches": [
+          {
+            "id": "7B-L",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "production|P0|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 265,
+        "mercPots": 1326,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 5,
+        "failedLowBranches": []
+      },
+      "production|P2|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 969,
+        "mercPots": 2591,
+        "mercDowns": 808,
+        "dry": 0,
+        "blueDry": 19,
+        "failedLowBranches": []
+      },
+      "production|P2|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 266,
+        "mercPots": 1310,
+        "mercDowns": 2,
+        "dry": 0,
+        "blueDry": 5,
+        "failedLowBranches": []
+      },
+      "production|P3|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 983,
+        "mercPots": 2273,
+        "mercDowns": 887,
+        "dry": 0,
+        "blueDry": 19,
+        "failedLowBranches": []
+      },
+      "production|P3|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 266,
+        "mercPots": 1315,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 5,
+        "failedLowBranches": []
+      },
+      "interval_4|P0|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 30,
+        "defeat": 20,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 355,
+        "mercPots": 809,
+        "mercDowns": 884,
+        "dry": 50,
+        "blueDry": 24,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 1,
+            "defeat": 9,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 8,
+            "defeat": 2,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 1,
+            "defeat": 9,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_4|P0|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 185,
+        "mercPots": 907,
+        "mercDowns": 127,
+        "dry": 36,
+        "blueDry": 12,
+        "failedLowBranches": []
+      },
+      "interval_4|P2|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 652,
+        "mercPots": 568,
+        "mercDowns": 1512,
+        "dry": 4,
+        "blueDry": 26,
+        "failedLowBranches": []
+      },
+      "interval_4|P2|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 191,
+        "mercPots": 679,
+        "mercDowns": 219,
+        "dry": 0,
+        "blueDry": 12,
+        "failedLowBranches": []
+      },
+      "interval_4|P3|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 654,
+        "mercPots": 570,
+        "mercDowns": 1526,
+        "dry": 4,
+        "blueDry": 25,
+        "failedLowBranches": []
+      },
+      "interval_4|P3|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 191,
+        "mercPots": 680,
+        "mercDowns": 219,
+        "dry": 0,
+        "blueDry": 12,
+        "failedLowBranches": []
+      },
+      "interval_345|P0|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 27,
+        "defeat": 23,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 296,
+        "mercPots": 685,
+        "mercDowns": 818,
+        "dry": 50,
+        "blueDry": 24,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "4B-R",
+            "win": 5,
+            "defeat": 5,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 2,
+            "defeat": 8,
+            "retreat": 0,
+            "timeout": 0
+          }
+        ]
+      },
+      "interval_345|P0|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 165,
+        "mercPots": 799,
+        "mercDowns": 171,
+        "dry": 49,
+        "blueDry": 11,
+        "failedLowBranches": []
+      },
+      "interval_345|P2|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 618,
+        "mercPots": 428,
+        "mercDowns": 1569,
+        "dry": 9,
+        "blueDry": 28,
+        "failedLowBranches": []
+      },
+      "interval_345|P2|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 166,
+        "mercPots": 549,
+        "mercDowns": 269,
+        "dry": 0,
+        "blueDry": 12,
+        "failedLowBranches": []
+      },
+      "interval_345|P3|WT0|45w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 607,
+        "mercPots": 435,
+        "mercDowns": 1573,
+        "dry": 7,
+        "blueDry": 26,
+        "failedLowBranches": []
+      },
+      "interval_345|P3|WT0|45w|new_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 165,
+        "mercPots": 549,
+        "mercDowns": 269,
+        "dry": 0,
+        "blueDry": 12,
+        "failedLowBranches": []
+      }
+    },
+    "all42BranchWt012Production15w": {
+      "production|P0|WT0|15w|legacy_compliant": {
+        "n": 420,
+        "win": 409,
+        "defeat": 2,
+        "retreat": 0,
+        "timeout": 9,
+        "oneShot": 0,
+        "heroPots": 1390,
+        "mercPots": 12702,
+        "mercDowns": 1178,
+        "dry": 290,
+        "blueDry": 48,
+        "failedLowBranches": [
+          {
+            "id": "4C-L",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "7B-L",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "6A-R",
+            "win": 1,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 9
+          }
+        ]
+      },
+      "production|P0|WT0|15w|new_compliant": {
+        "n": 420,
+        "win": 413,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 7,
+        "oneShot": 0,
+        "heroPots": 414,
+        "mercPots": 4570,
+        "mercDowns": 46,
+        "dry": 10,
+        "blueDry": 9,
+        "failedLowBranches": [
+          {
+            "id": "6A-R",
+            "win": 3,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 7
+          }
+        ]
+      },
+      "production|P0|WT0|15w|graduate": {
+        "n": 420,
+        "win": 418,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 2,
+        "oneShot": 0,
+        "heroPots": 347,
+        "mercPots": 2263,
+        "mercDowns": 4,
+        "dry": 8,
+        "blueDry": 6,
+        "failedLowBranches": [
+          {
+            "id": "6A-R",
+            "win": 8,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 2
+          }
+        ]
+      },
+      "production|P0|WT1|15w|legacy_compliant": {
+        "n": 420,
+        "win": 411,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 9,
+        "oneShot": 0,
+        "heroPots": 1145,
+        "mercPots": 10905,
+        "mercDowns": 338,
+        "dry": 65,
+        "blueDry": 16,
+        "failedLowBranches": [
+          {
+            "id": "6A-R",
+            "win": 1,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 9
+          }
+        ]
+      },
+      "production|P0|WT1|15w|new_compliant": {
+        "n": 420,
+        "win": 409,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 11,
+        "oneShot": 0,
+        "heroPots": 738,
+        "mercPots": 6140,
+        "mercDowns": 79,
+        "dry": 26,
+        "blueDry": 34,
+        "failedLowBranches": [
+          {
+            "id": "8C-L",
+            "win": 8,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 2
+          },
+          {
+            "id": "6A-R",
+            "win": 1,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 9
+          }
+        ]
+      },
+      "production|P0|WT1|15w|graduate": {
+        "n": 420,
+        "win": 411,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 9,
+        "oneShot": 0,
+        "heroPots": 700,
+        "mercPots": 4288,
+        "mercDowns": 62,
+        "dry": 6,
+        "blueDry": 22,
+        "failedLowBranches": [
+          {
+            "id": "6A-R",
+            "win": 1,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 9
+          }
+        ]
+      },
+      "production|P0|WT2|15w|legacy_compliant": {
+        "n": 420,
+        "win": 395,
+        "defeat": 2,
+        "retreat": 0,
+        "timeout": 23,
+        "oneShot": 0,
+        "heroPots": 2685,
+        "mercPots": 16333,
+        "mercDowns": 2223,
+        "dry": 211,
+        "blueDry": 140,
+        "failedLowBranches": [
+          {
+            "id": "5C-L",
+            "win": 8,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 2
+          },
+          {
+            "id": "8C-L",
+            "win": 2,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 8
+          },
+          {
+            "id": "5C-R",
+            "win": 7,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 3
+          },
+          {
+            "id": "1B-L",
+            "win": 8,
+            "defeat": 2,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "6A-R",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          }
+        ]
+      },
+      "production|P0|WT2|15w|new_compliant": {
+        "n": 420,
+        "win": 318,
+        "defeat": 2,
+        "retreat": 0,
+        "timeout": 100,
+        "oneShot": 0,
+        "heroPots": 1571,
+        "mercPots": 10178,
+        "mercDowns": 1072,
+        "dry": 131,
+        "blueDry": 112,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "5C-L",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "8C-L",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "1A-R",
+            "win": 8,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 2
+          },
+          {
+            "id": "5C-R",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "8C-R",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "1B-L",
+            "win": 4,
+            "defeat": 2,
+            "retreat": 0,
+            "timeout": 4
+          },
+          {
+            "id": "4C-L",
+            "win": 6,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 4
+          },
+          {
+            "id": "6A-L",
+            "win": 9,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 1
+          },
+          {
+            "id": "7B-L",
+            "win": 2,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 8
+          },
+          {
+            "id": "8B-L",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "4A-R",
+            "win": 2,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 8
+          },
+          {
+            "id": "6A-R",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          },
+          {
+            "id": "8B-R",
+            "win": 7,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 3
+          }
+        ]
+      },
+      "production|P0|WT2|15w|graduate": {
+        "n": 420,
+        "win": 403,
+        "defeat": 3,
+        "retreat": 0,
+        "timeout": 14,
+        "oneShot": 0,
+        "heroPots": 1596,
+        "mercPots": 8635,
+        "mercDowns": 340,
+        "dry": 69,
+        "blueDry": 71,
+        "failedLowBranches": [
+          {
+            "id": "1A-L",
+            "win": 8,
+            "defeat": 2,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "5C-L",
+            "win": 8,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 2
+          },
+          {
+            "id": "1A-R",
+            "win": 9,
+            "defeat": 1,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "5C-R",
+            "win": 8,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 2
+          },
+          {
+            "id": "6A-R",
+            "win": 0,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 10
+          }
+        ]
+      }
+    },
+    "all42BranchWt0Interval345P2_45w": {
+      "interval_345|P2|WT0|45w|legacy_compliant": {
+        "n": 420,
+        "win": 397,
+        "defeat": 15,
+        "retreat": 0,
+        "timeout": 8,
+        "oneShot": 0,
+        "heroPots": 4373,
+        "mercPots": 4084,
+        "mercDowns": 13313,
+        "dry": 27,
+        "blueDry": 261,
+        "failedLowBranches": [
+          {
+            "id": "1B-L",
+            "win": 5,
+            "defeat": 5,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "1B-R",
+            "win": 0,
+            "defeat": 10,
+            "retreat": 0,
+            "timeout": 0
+          },
+          {
+            "id": "6A-R",
+            "win": 2,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 8
+          }
+        ]
+      },
+      "interval_345|P2|WT0|45w|new_compliant": {
+        "n": 420,
+        "win": 415,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 5,
+        "oneShot": 0,
+        "heroPots": 1321,
+        "mercPots": 4600,
+        "mercDowns": 3235,
+        "dry": 0,
+        "blueDry": 68,
+        "failedLowBranches": [
+          {
+            "id": "6A-R",
+            "win": 5,
+            "defeat": 0,
+            "retreat": 0,
+            "timeout": 5
+          }
+        ]
+      }
+    },
+    "hellD15Baal15w": {
+      "production|P0|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 0,
+        "mercPots": 257,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "production|P0|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 53,
+        "mercPots": 265,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "production|P2|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 0,
+        "mercPots": 257,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "production|P2|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 53,
+        "mercPots": 265,
+        "mercDowns": 0,
+        "dry": 0,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "interval_345|P0|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 0,
+        "mercPots": 223,
+        "mercDowns": 8,
+        "dry": 10,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "interval_345|P0|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 53,
+        "mercPots": 231,
+        "mercDowns": 10,
+        "dry": 10,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "interval_345|P2|WT0|15w|legacy_compliant": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 0,
+        "mercPots": 170,
+        "mercDowns": 29,
+        "dry": 0,
+        "blueDry": 0,
+        "failedLowBranches": []
+      },
+      "interval_345|P2|WT0|15w|legacy_deficit": {
+        "n": 50,
+        "win": 50,
+        "defeat": 0,
+        "retreat": 0,
+        "timeout": 0,
+        "oneShot": 0,
+        "heroPots": 62,
+        "mercPots": 167,
+        "mercDowns": 30,
+        "dry": 0,
+        "blueDry": 0,
+        "failedLowBranches": []
+      }
+    }
+  }
+}

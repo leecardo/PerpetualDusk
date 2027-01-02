@@ -18,6 +18,7 @@ import { commitCrossStoreV42 } from '../../../storage-adapter/v41/crossStoreV42.
 import type { IV41StorageAdapter, V41SlotCoordinate } from '../../../storage-adapter/v41/typesV41.js';
 import type { IStorageAdapter, RollingBufferBundle } from '../../../storage-adapter/types.js';
 import { crc32HexV4, tryRestoreRollingBuffersV4 } from './shellArchiveCodecV4.js';
+import { rebindBeltSlotFromBundleV491 } from './beltPersistenceV491.js';
 import { nextLogicalClockMsV4 } from './shellDagAndSlotsV4.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
 import {
@@ -288,6 +289,7 @@ function syncHostHandleFromBundleV42(cr: EconomyHostHandleV42, bundle: RollingBu
   cr.activeSlotId = bundle.activeSlotId;
   cr.lastCrc32 = bundle.checksumCrc32;
   cr.activeBufferTag = bundle.bufferTag === 'A' ? 'B' : 'A';
+  rebindBeltSlotFromBundleV491(cr, bundle);
 }
 
 export async function checkExistingReceiptV42(

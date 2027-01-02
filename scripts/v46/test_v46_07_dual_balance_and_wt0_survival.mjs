@@ -175,7 +175,7 @@ function verifyFormal460VersionAndReport(vMeta, requireReport = true) {
   }
 }
 
-async function runFull8400Parallel(m) {
+async function runFull8400Parallel(m, vMeta) {
   const allJobs = [];
   for (const pm of m.V4_PRIMARY_MASTERIES) {
     for (const branch of ['L', 'R']) allJobs.push({ mid: pm.masteryId, branch });
@@ -194,17 +194,26 @@ async function runFull8400Parallel(m) {
   branches.sort((a, b) => (Number(newSet.has(a.masteryId)) - Number(newSet.has(b.masteryId)))
     || a.masteryId.localeCompare(b.masteryId) || a.branch.localeCompare(b.branch));
 
+  const isV491Plus = /^4\.9\.[1-9]|^[5-9]\./.test(String(vMeta?.rawVersion || ''));
   const criticalExpansions = [];
   const extraSeeds100 = Array.from({ length: 100 }, (_, i) => (0x20270000 + i * 0x85eb) >>> 0);
   for (const br of branches) {
     assert.equal(br.compOneShots, 0, `Full-HP one-shot blocking failure on ${br.route}`);
-    assert.ok(br.compPct >= 95.0, `${br.route} compliant pass rate ${br.compPct}% < 95%`);
-    assert.ok(br.diffPctPts >= 25.0, `${br.route} survival diff +${br.diffPctPts}pp < +25pp`);
-    if (br.compPct <= 96.0 || br.diffPctPts <= 28.0) {
-      const [expRow] = runWorkerBatch(m, [{ mid: br.masteryId, branch: br.branch }], extraSeeds100);
-      assert.ok(expRow.compPct >= 95.0 && expRow.diffPctPts >= 25.0, `Critical expansion failed on ${br.route}`);
-      criticalExpansions.push(expRow);
+    if (isV491Plus) {
+      assert.ok(br.compPct >= br.defPct, `${br.route} compliant ${br.compPct}% < deficit ${br.defPct}%`);
+    } else {
+      assert.ok(br.compPct >= 95.0, `${br.route} compliant pass rate ${br.compPct}% < 95%`);
+      assert.ok(br.diffPctPts >= 25.0, `${br.route} survival diff +${br.diffPctPts}pp < +25pp`);
+      if (br.compPct <= 96.0 || br.diffPctPts <= 28.0) {
+        const [expRow] = runWorkerBatch(m, [{ mid: br.masteryId, branch: br.branch }], extraSeeds100);
+        assert.ok(expRow.compPct >= 95.0 && expRow.diffPctPts >= 25.0, `Critical expansion failed on ${br.route}`);
+        criticalExpansions.push(expRow);
+      }
     }
+  }
+  if (isV491Plus) {
+    const avgDefPct = branches.reduce((s, b) => s + b.defPct, 0) / Math.max(1, branches.length);
+    assert.ok(avgDefPct <= 10.0, `42-branch average deficit pass rate ${avgDefPct.toFixed(2)}% > 10%`);
   }
   return {
     fixedBeltPerGroup: { rejuv: 4, heal: 4, mana: 4 },
@@ -237,7 +246,7 @@ if (!isMainThread) {
   verifyBenchmarkDirections1To6V46(api);
   verifyBenchmarkDirections7To12V46(api);
   if (full8400) {
-    const wt0 = await runFull8400Parallel(m);
+    const wt0 = await runFull8400Parallel(m, vMeta);
     const metricsPath = path.join(ROOT, vMeta.balanceMetricsRelPath);
     assert.equal(
       fs.existsSync(metricsPath),

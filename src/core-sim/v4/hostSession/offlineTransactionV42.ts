@@ -10,10 +10,22 @@ import { buildEconomyTransactionIdV42, buildPreparedTxV42, checkExistingReceiptV
 import type { PandemoniumLedgerV42 } from './materialLedgerAndDropsV42.js';
 import { runExclusiveHostSaveV42 } from './shellLeaseRuntimeHooksV4.js';
 import { crc32HexV4 } from './shellArchiveCodecV4.js';
+import {
+  applyClearedWavesToSlotBeltV491,
+  cloneBeltStateV491,
+  ensureSlotBeltStateV491,
+  isValidBeltCountsV491,
+} from './beltPersistenceV491.js';
 import { freezeOfflinePlanV42 } from './offlinePlanV42.js';
 import { planOfflineWaveV42 } from './offlineWaveSettlementV42.js';
-import { offlineBuildFingerprintV42, recordCommittedWaypointWaveV42, invalidateOfflineQualificationV42,
-  type WaypointWaveSampleV42 } from './offlineQualificationV42.js';
+import {
+  applyV491OfflineQualificationMigrationOnce,
+  offlineBuildFingerprintV42,
+  recordCommittedWaypointWaveV42,
+  invalidateOfflineQualificationV42,
+  type WaypointWaveSampleV42,
+} from './offlineQualificationV42.js';
+import { markExpeditionBossClearedInRunV491 } from './expeditionBossAndRepeatV491.js';
 import type { SingleWaveSettlementInputV42 } from './onlineWaveSettlementV42.js';
 import { creditWaveXpV4 as creditOfflineXpV42 } from './waveProgressionV4.js';
 
@@ -79,6 +91,12 @@ export function commitOfflineInvalidationV42(ctx: EconomyTxBaseContextV42,
 export function commitOfflinePlanV42(ctx: EconomyTxBaseContextV42, input: SingleWaveSettlementInputV42,
   options: Omit<Parameters<typeof freezeOfflinePlanV42>[3], 'batchId'> & { departureAtMs?: number }) {
   return mutateOfflineV42(ctx, 'offline_freeze', { input, options }, (snap, slot) => {
+    const liveSlot = ctx.cr.slots?.find((s: any) => s && s.slotId === slot.slotId && s._v41CreatedLogicalMs === slot._v41CreatedLogicalMs);
+    if (liveSlot && isValidBeltCountsV491(liveSlot.beltState)
+        && Number(liveSlot.beltMusterEpochV491 || 0) >= Number(slot.beltMusterEpochV491 || 0)) {
+      ensureSlotBeltStateV491(slot);
+      slot.beltState = cloneBeltStateV491(liveSlot.beltState);
+    }
     const active = snap.oldBundle.realms[snap.realmKey]?.activeEncounterTxV42;
     const plan = freezeOfflinePlanV42(snap.envelope, slot, input, { ...options,
       batchId: ctx.runOrBatchId, specialEncounterActive: Boolean(active) || options.specialEncounterActive });
@@ -117,9 +135,22 @@ export function commitOfflineWaveV42(ctx: EconomyTxBaseContextV42) {
     slot.level ??= before.heroLevel;
     slot.xp ??= before.heroXp;
     creditOfflineXpV42(slot, gain);
+    if (next.wave) {
+      applyClearedWavesToSlotBeltV491(slot, [next.wave.input], 1);
+      if (before.expeditionBossNodeKeyV491 && next.wave.input.sourceKind === 'expedition' && next.wave.input.isBossWave) {
+        markExpeditionBossClearedInRunV491(slot, {
+          runId: before.expeditionRunIdV491, difficulty: next.wave.input.difficulty,
+          tormentTier: next.wave.input.tormentTier, killedBossId: next.wave.input.killedBossId,
+          nodeId: next.wave.input.expeditionNodeIdV491 ?? slot.currentNodeId,
+        });
+      }
+    }
     const envOut = slot.level > next.envelope.build.level
       ? { ...next.envelope, build: { ...next.envelope.build, level: slot.level } }
       : next.envelope;
+    if ((envOut.offlinePlan?.done ?? 0) >= (envOut.offlinePlan?.batches ?? 1)) {
+      applyV491OfflineQualificationMigrationOnce(slot, envOut);
+    }
     return { envelope: envOut, slot, ledger: next.ledger, consumedSec: next.consumedSec };
   });
 }
@@ -156,6 +187,16 @@ export function commitOfflineWaveBatchV42(ctx: EconomyTxBaseContextV42, maxWaves
       slot.level ??= before.heroLevel;
       slot.xp ??= before.heroXp;
       creditOfflineXpV42(slot, gain);
+      if (next.wave) {
+        applyClearedWavesToSlotBeltV491(slot, [next.wave.input], 1);
+        if (before.expeditionBossNodeKeyV491 && next.wave.input.sourceKind === 'expedition' && next.wave.input.isBossWave) {
+          markExpeditionBossClearedInRunV491(slot, {
+            runId: before.expeditionRunIdV491, difficulty: next.wave.input.difficulty,
+            tormentTier: next.wave.input.tormentTier, killedBossId: next.wave.input.killedBossId,
+            nodeId: next.wave.input.expeditionNodeIdV491 ?? slot.currentNodeId,
+          });
+        }
+      }
       curEnv = next.envelope;
       curLedger = next.ledger;
       consumedSec += next.consumedSec;
@@ -164,6 +205,9 @@ export function commitOfflineWaveBatchV42(ctx: EconomyTxBaseContextV42, maxWaves
     const envOut = slot.level > curEnv.build.level
       ? { ...curEnv, build: { ...curEnv.build, level: slot.level } }
       : curEnv;
+    if ((envOut.offlinePlan?.done ?? 0) >= (envOut.offlinePlan?.batches ?? 1)) {
+      applyV491OfflineQualificationMigrationOnce(slot, envOut);
+    }
     return { envelope: envOut, slot, ledger: curLedger, consumedSec };
   });
 }

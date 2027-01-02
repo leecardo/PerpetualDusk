@@ -163,11 +163,14 @@ function verifySixElementSunderAndWaypointEcology(m) {
   assert.equal(cold1BKill.bossKilled, true, '1B with Cold Sunder must kill 105% Cold-Immune Hell boss');
   assert.equal(cold1BKill.heroDeaths, 0);
 
-  // Verify Campaign Expedition HP invariance vs Hell Waypoint 1.56x V4.3 pacing alignment
+  // Verify Campaign Expedition regular monster HP invariance + V4.9.1 Act 3 Boss scaling vs Hell Waypoint 1.56x V4.3 pacing
   const s0 = m.createRngStreamsV4(431101);
+  const expTrashHell = m.spawnExpeditionWaveV42({ act: 3, depth: 8, areaLevel: 55, isBossNode: false, difficulty: 'hell', streams: s0 });
+  const expTrashNorm = m.spawnExpeditionWaveV42({ act: 3, depth: 8, areaLevel: 55, isBossNode: false, difficulty: 'normal', streams: s0 });
+  assert.equal(expTrashHell.uiEnemies[0].maxHp, expTrashNorm.uiEnemies[0].maxHp, 'Regular campaign expedition monster HP must remain invariant across difficulty');
   const expHell = m.spawnExpeditionWaveV42({ act: 3, depth: 9, areaLevel: 55, isBossNode: true, difficulty: 'hell', streams: s0 });
   const baseHp55 = 38 + 55 * 22 + Math.pow(55, 1.52) * 3.6;
-  assert.equal(expHell.uiEnemies[0].maxHp, Math.round(baseHp55 * 3.2), 'Campaign expedition boss HP must remain invariant');
+  assert.equal(expHell.uiEnemies[0].maxHp, Math.round(baseHp55 * 1.12 * 1.45 * 3.2), 'Hell Act 3 expedition boss HP must reflect V4.9.1 1.12 * 1.45 scale');
 
   const wpNm = m.spawnWaypointWaveV42({ waypointId: 'wp_a1_countess', difficulty: 'nightmare', heroLevel: 75, waveNumber: 5, streams: s0 });
   const wpHell = m.spawnWaypointWaveV42({ waypointId: 'wp_a1_countess', difficulty: 'hell', heroLevel: 75, waveNumber: 5, streams: s0 });

@@ -19,12 +19,17 @@ import {
   normalizeWaypointDifficultyV42,
   resolveUnlockedActsForSlotV42,
   resolveWaypointLevelsV42,
+  resolveWaypointSpecialtySummaryV42,
   type ElementV4,
   type WaypointActV42,
   type WaypointCatalogEntryV42,
   type WaypointDifficultyV42,
 } from '../../core-sim';
 import { escHtmlV41 } from './v41ItemFormatterZh';
+import {
+  resolveWaypointOfflineQualRuleV491,
+  type OfflineReverifyReasonV491,
+} from '../../core-sim/v4/hostSession/offlineQualificationV42';
 
 export type OfflineQualificationStatusV42 =
   | 'locked'
@@ -36,7 +41,7 @@ export type OfflineQualificationStatusV42 =
 export interface WaypointOfflineQualificationViewV42 {
   readonly status: OfflineQualificationStatusV42;
   readonly completedRounds: number;
-  readonly requiredRounds: 3;
+  readonly requiredRounds: 1 | 3 | 9;
   readonly reverifyCompletedWaves: number;
   readonly shortBadge: string;
   readonly detailText: string;
@@ -236,15 +241,17 @@ export function resolveWaypointOfflineQualificationViewV42(
   const raw = sl?.waypointOfflineQualByKey?.[key] ?? sl?.offlineWaypointQualification?.[key] ?? null;
 
   const statusRaw = raw?.status as OfflineQualificationStatusV42 | undefined;
-  const rounds = Math.max(0, Math.min(3, Math.floor(Number(raw?.completedRounds ?? raw?.streakRounds ?? 0) || 0)));
-  const reverifyWaves = Math.max(0, Math.min(5, Math.floor(Number(raw?.reverifyCompletedWaves ?? 0) || 0)));
+  const revReason = raw?.reverifyReason as OfflineReverifyReasonV491 | undefined;
+  const rule = resolveWaypointOfflineQualRuleV491(diff, statusRaw, revReason);
+  const rounds = Math.max(0, Math.min(rule.initialRounds, Math.floor(Number(raw?.completedRounds ?? raw?.streakRounds ?? 0) || 0)));
+  const reverifyWaves = Math.max(0, Math.min(rule.requiredWaves, Math.floor(Number(raw?.reverifyCompletedWaves ?? 0) || 0)));
 
-  if (statusRaw === 'unlocked' || (!statusRaw && rounds >= 3)) {
+  if (statusRaw === 'unlocked' || (!statusRaw && rounds >= rule.initialRounds)) {
     return {
       status: 'unlocked',
-      completedRounds: 3,
-      requiredRounds: 3,
-      reverifyCompletedWaves: 5,
+      completedRounds: rule.initialRounds,
+      requiredRounds: rule.initialRounds,
+      reverifyCompletedWaves: rule.initialWaves,
       shortBadge: '离线：已解锁',
       detailText: '已解锁，离线收益正常',
       canSettleOffline: true,
@@ -253,44 +260,46 @@ export function resolveWaypointOfflineQualificationViewV42(
   if (statusRaw === 'reverify_build_changed') {
     return {
       status: 'reverify_build_changed',
-      completedRounds: 3,
-      requiredRounds: 3,
+      completedRounds: rule.initialRounds,
+      requiredRounds: rule.requiredRounds,
       reverifyCompletedWaves: reverifyWaves,
-      shortBadge: `离线：待复验(${reverifyWaves}/5波)`,
-      detailText: `已解锁（构筑已变更）：在线稳定完成 1 轮后恢复（${reverifyWaves}/5 波），恢复前暂不可按本图结算离线收益`,
+      shortBadge: `离线：待复验(${reverifyWaves}/${rule.requiredWaves}波)`,
+      detailText: `已解锁（构筑已变更）：在线稳定完成 ${rule.requiredRounds} 轮后恢复（${reverifyWaves}/${rule.requiredWaves} 波），恢复前暂不可按本图结算离线收益`,
       canSettleOffline: false,
     };
   }
   if (statusRaw === 'reverify_defeat') {
+    const reasonZh = revReason === 'retreat' ? '濒危撤离' : '最近战斗失败';
     return {
       status: 'reverify_defeat',
-      completedRounds: 3,
-      requiredRounds: 3,
+      completedRounds: rule.initialRounds,
+      requiredRounds: rule.requiredRounds,
       reverifyCompletedWaves: reverifyWaves,
-      shortBadge: `离线：待复验(${reverifyWaves}/5波)`,
-      detailText: `已解锁（最近战斗失败）：在线稳定完成 1 轮后恢复（${reverifyWaves}/5 波），恢复前暂不可按本图结算离线收益`,
+      shortBadge: `离线：待复验(${reverifyWaves}/${rule.requiredWaves}波)`,
+      detailText: `已解锁（${reasonZh}）：在线稳定完成 ${rule.requiredRounds} 轮后恢复（${reverifyWaves}/${rule.requiredWaves} 波），恢复前暂不可按本图结算离线收益`,
       canSettleOffline: false,
     };
   }
   if (statusRaw === 'verifying' || rounds > 0) {
-    const r = Math.max(1, Math.min(2, rounds));
+    const r = Math.max(1, Math.min(rule.initialRounds - 1, rounds));
+    const rem = rule.initialRounds - r;
     return {
       status: 'verifying',
       completedRounds: r,
-      requiredRounds: 3,
+      requiredRounds: rule.initialRounds,
       reverifyCompletedWaves: 0,
-      shortBadge: `离线 ${r}/3：差${3 - r}轮`,
-      detailText: `验证中 ${r}/3：再稳定完成 ${3 - r} 轮（未达标暂不可按本图结算离线收益）`,
+      shortBadge: `离线 ${r}/${rule.initialRounds}：差${rem}轮`,
+      detailText: `验证中 ${r}/${rule.initialRounds}：再稳定完成 ${rem} 轮（未达标暂不可按本图结算离线收益）`,
       canSettleOffline: false,
     };
   }
   return {
     status: 'locked',
     completedRounds: 0,
-    requiredRounds: 3,
+    requiredRounds: rule.initialRounds,
     reverifyCompletedWaves: 0,
-    shortBadge: '离线 0/3',
-    detailText: '尚未解锁 0/3：需在线连续稳定完成 3 轮（15 波），未达标不可按本图结算离线收益',
+    shortBadge: `离线 0/${rule.initialRounds}`,
+    detailText: `尚未解锁 0/${rule.initialRounds}：需在线连续稳定完成 ${rule.initialRounds} 轮（${rule.initialWaves} 波），未达标不可按本图结算离线收益`,
     canSettleOffline: false,
   };
 }
@@ -343,7 +352,7 @@ export function renderWaypointDirectPanelHtmlV42(params: {
   });
   const previewUnlock = isWaypointUnlockedForSlotV42(sl, previewWp.waypointId, diff);
   const previewQual = resolveWaypointOfflineQualificationViewV42(sl, previewWp.waypointId, diff, wt);
-  const breakdown = getWaypointRewardBreakdownV42(previewWp.waypointId, diff, previewLvl.dropLevel);
+  const breakdown = getWaypointRewardBreakdownV42(previewWp.waypointId, diff, previewLvl.dropLevel, wt);
 
   const actTabsHtml = ([1, 2, 3, 4, 5] as const).map((act) => {
     const meta = ACT_META_V42[act];
@@ -389,7 +398,7 @@ export function renderWaypointDirectPanelHtmlV42(params: {
         ${isFarmingHere ? '<span class="px-1 py-0.5 rounded bg-sky-900/80 text-sky-100 font-bold">挂机中</span>' : ''}
       </div>
       ${renderWaypointCardThreatBadgesHtmlV46(w, diff, wt)}
-      <div class="text-[10px] text-[#cbb894] truncate">${escHtmlV41(w.specialtySummary)}</div>
+      <div class="text-[10px] text-[#cbb894] truncate">${escHtmlV41(resolveWaypointSpecialtySummaryV42(w, diff, wt))}</div>
       <div class="flex items-center justify-between gap-1 text-[10px] mono-num text-stone-400">
         <span>${escHtmlV41(qual.shortBadge)}</span>
         <span>${unl ? (isBrowsingHere ? '查看详情中' : '点击查看') : `需D${ACT_META_V42[w.act].bossDepth}`}</span>
@@ -517,7 +526,7 @@ function renderWaypointDetailCardHtml(params: {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-[#d6c5a9]">
       <div><strong class="text-[#e5d4b7]">驻场生态怪：</strong>${escHtmlV41(formatMonsterNamesZhV42(wp.monsterIds))}${wp.wavePackSize ? `（每波 ${wp.wavePackSize} 只高频群）` : ''}</div>
       <div><strong class="text-[#e5d4b7]">第 5 波关底：</strong>${escHtmlV41(finaleLabel)}</div>
-      <div><strong class="text-[#e5d4b7]">全图掉落偏置：</strong>${escHtmlV41(wp.specialtySummary)}${wp.xpMult > 1 ? `（基础经验 ×${wp.xpMult}）` : ''}</div>
+      <div><strong class="text-[#e5d4b7]">全图掉落偏置：</strong>${escHtmlV41(breakdown?.zoneSpecialty.summary ?? wp.specialtySummary)}${wp.xpMult > 1 ? `（基础经验 ×${wp.xpMult}）` : ''}</div>
       <div><strong class="text-[#e5d4b7]">离线资格（${escHtmlV41(diffWtZh)}）：</strong><span class="${qual.canSettleOffline ? 'text-emerald-300 font-semibold' : 'text-amber-200'}">${escHtmlV41(qual.detailText)}</span></div>
     </div>
     ${renderWaypointDetailThreatRowHtmlV46(wp, diff, params.wt)}

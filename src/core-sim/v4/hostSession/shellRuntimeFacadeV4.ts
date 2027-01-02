@@ -90,6 +90,7 @@ import {
   prepareHostNavigationTurnV43,
 } from './shellZoneXpInfoV42.js';
 import { bindRealmLiveRuntimeV42 } from './realmLiveRuntimeV42.js';
+import { bindBeltPersistenceHostV491, musterSlotBeltAtCampV491 } from './beltPersistenceV491.js';
 import { bindOfflineLiveRuntimeV42, beginLiveOfflineV42, resumeLiveOfflineV42, invalidateLiveOfflineV42 } from './offlineLiveRuntimeV42.js';
 
 export {
@@ -435,7 +436,7 @@ export const ChronicleRuntime: any = {
     const sl = this.getActiveSlot();
     if (sl && !sl.isStandbyPreview) {
       depositAllUnlockedToV41StashFromHostV4(); extractBagToStash(true); holdSlotAtCampV4(sl);
-      Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
+      musterSlotBeltAtCampV491(sl, Game.combat);
       AutoCruiseCore.wavesClearedInCurrentNode = 0; this.syncDagToLegacyMapNodes();
       spawnWaveForCurrentNode(); this.syncLedgerScopesAndSave();
     }
@@ -462,7 +463,7 @@ export const ChronicleRuntime: any = {
       }
       renderAll();
       return;
-    } else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 }; }
+    } else { holdSlotAtCampV4(sl); this.syncDagToLegacyMapNodes(); Game.combat.hero.hp = Game.combat.hero.maxHp; Game.combat.hero.mana = Game.combat.hero.maxMana; musterSlotBeltAtCampV491(sl, Game.combat); }
     this.syncLedgerScopesAndSave(); renderAll();
   },
   openWipeAllChronicleModal() {},
@@ -475,6 +476,7 @@ export const ChronicleRuntime: any = {
 
 bindRealmLiveRuntimeV42(ChronicleRuntime);
 bindOfflineLiveRuntimeV42(ChronicleRuntime);
+bindBeltPersistenceHostV491(ChronicleRuntime, () => Game.combat);
 bindShellLiveActionHostV4(ChronicleRuntime, () => ensureLiveV4Session());
 bindStageFacadeHostBridgeV4({
   getChronicle: () => ChronicleRuntime,

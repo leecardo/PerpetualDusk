@@ -5,6 +5,7 @@
 
 import type { DifficultyTierV4, V46MaterialDropContext, WaveLootContextV42, WaypointV42 } from '../contracts/index.js';
 import { getEndgameCatalogEntryByIdV41 } from '../itemization/catalogUniquesAndSetsV41.js';
+import { HELL_WT0_MEPHISTO_UNIQUE_SET_MULT_V491 } from '../itemization/lootBalancePolicyV44.js';
 import {
   ACT_META_V42,
   ENDGAME_REALM_SPECS_V42,
@@ -356,16 +357,33 @@ export function findWaypointSourcesByMaterialV42(materialId: string): readonly W
 export function resolveWaypointSpecialtyBiasV42(
   wp: WaypointCatalogEntryV42,
   difficulty: string,
+  tormentTier?: number,
 ): WaypointSpecialtyBiasV42 {
   const diff = normalizeWaypointDifficultyV42(difficulty);
-  if (wp.allowG4GemInHell && diff === 'hell') return { ...wp.specialtyBias, allowG4Gem: true };
-  return wp.specialtyBias;
+  let bias = wp.specialtyBias;
+  if (wp.waypointId === 'wp_a3_mephisto' && difficulty === 'hell' && tormentTier === 0) {
+    bias = { ...bias, uniqueSetMult: HELL_WT0_MEPHISTO_UNIQUE_SET_MULT_V491 };
+  }
+  if (wp.allowG4GemInHell && diff === 'hell') return { ...bias, allowG4Gem: true };
+  return bias;
+}
+
+export function resolveWaypointSpecialtySummaryV42(
+  wp: WaypointCatalogEntryV42,
+  difficulty: string,
+  tormentTier?: number,
+): string {
+  if (wp.waypointId === 'wp_a3_mephisto' && difficulty === 'hell' && tormentTier === 0) {
+    return `日用暗金与 21 套职业绿装 ×${HELL_WT0_MEPHISTO_UNIQUE_SET_MULT_V491.toFixed(1)}`;
+  }
+  return wp.specialtySummary;
 }
 
 export function getWaypointRewardBreakdownV42(
   waypointId: string,
   difficulty: string,
   effectiveAreaLevel: number,
+  tormentTier?: number,
 ): WaypointRewardBreakdownV42 | null {
   const wp = WAYPOINT_BY_ID_V42.get(waypointId);
   if (!wp) return null;
@@ -391,7 +409,11 @@ export function getWaypointRewardBreakdownV42(
     : [];
   return {
     waypointId: wp.waypointId, difficulty: diff, effectiveAreaLevel,
-    zoneSpecialty: { summary: wp.specialtySummary, specialtyBias: resolveWaypointSpecialtyBiasV42(wp, diff), xpMult: wp.xpMult },
+    zoneSpecialty: {
+      summary: resolveWaypointSpecialtySummaryV42(wp, difficulty, tormentTier),
+      specialtyBias: resolveWaypointSpecialtyBiasV42(wp, difficulty, tormentTier),
+      xpMult: wp.xpMult,
+    },
     namedMiTargets, bossMaterialDrop, guaranteedClearDrops,
   };
 }
@@ -407,15 +429,16 @@ export function buildWaypointLootContextBaseV42(params: {
 }): WaveLootContextV42 {
   const wp = WAYPOINT_BY_ID_V42.get(params.waypointId) ?? WAYPOINT_HUNT_ZONES_V42[0];
   const diff = normalizeWaypointDifficultyV42(params.difficulty);
-  const specialtyBias = resolveWaypointSpecialtyBiasV42(wp, diff);
+  const specialtyBias = resolveWaypointSpecialtyBiasV42(wp, params.difficulty, params.tormentTier);
   const namedMiCatalogIds = params.isFinalWave
     ? getEligibleNamedMiIdsForWaypointV42(wp.waypointId, diff, params.effectiveAreaLevel)
     : undefined;
+  const includeTormentTier = params.tormentTier !== undefined && (params.tormentTier > 0 || params.difficulty === 'hell');
   return {
     sourceKind: 'waypoint',
     waypointId: wp.waypointId,
     ...(namedMiCatalogIds && namedMiCatalogIds.length > 0 ? { namedMiCatalogIds } : {}),
-    ...(params.tormentTier && params.tormentTier > 0 ? { tormentTier: params.tormentTier } : {}),
+    ...(includeTormentTier ? { tormentTier: params.tormentTier } : {}),
     ...(params.miDropMult !== undefined ? { miDropMult: params.miDropMult } : {}),
     ...(params.wsBonusMult !== undefined ? { wsBonusMult: params.wsBonusMult } : {}),
     ...(Object.keys(specialtyBias).length > 0 ? { specialtyBias } : {}),
@@ -449,7 +472,7 @@ export function buildWaveV46MaterialDropCtxV46(params: {
   } else if (params.sourceKind === 'expedition' && isOnline && params.killedBossId) {
     actBossId = params.killedBossId;
   }
-  const hasPack = Boolean(isOnline && params.hasDotOrElemEnchantedElitePack);
+  const hasPack = Boolean(isOnline && params.hasDotOrElemEnchantedElitePack && !actBossId);
   const isTzOnline = Boolean(isOnline && params.sourceKind === 'waypoint' && params.isTz);
   if (!actBossId && !hasPack && !isTzOnline) return undefined;
   return {

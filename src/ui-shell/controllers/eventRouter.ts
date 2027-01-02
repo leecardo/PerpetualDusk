@@ -26,7 +26,7 @@ import { RealSoundFx as SoundFx } from '../../render-stage/audio/soundFx';
 import {
   showToastUi as showToast, pushLogUi as pushLog, renderAllUi as renderAll,
   renderHud, renderBattleDynamic, renderCombatLogs, renderInventoryView,
-  renderGambitAndAtlasView, renderGrailView, beltInBattle
+  renderGambitAndAtlasView, renderGrailView, beltInBattle, tryFreeRefillBeltAtCampUi
 } from './hudAndViewsController';
 import {
   ProgressiveUiRuntime, Stage9Runtime, syncLootFilterControlsUI
@@ -498,11 +498,10 @@ export function bindAllEvents() {
     btnQuickBuyMercEl.addEventListener('click', () => { reviveMercenaryWithGold(); });
   }
   document.getElementById('btnRefillBelt').addEventListener('click', () => {
-    if (beltInBattle()) {
-      showToast('交战中无法免费补药，请清波整备或回城补给', 'warn');
+    if (beltInBattle() || !tryFreeRefillBeltAtCampUi()) {
+      showToast('交战或野外探索中无法免费补药，请返回营地（D0）整备补给', 'warn');
       return;
     }
-    Game.combat.belt = { rejuv: 4, heal: 4, mana: 4 };
     showToast('腰带药水已补满', 'info');
     renderBattleDynamic();
   });

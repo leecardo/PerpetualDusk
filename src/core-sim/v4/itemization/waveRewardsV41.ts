@@ -1,7 +1,8 @@
-import type { WaveLootContextV42 } from '../contracts/index.js';
+import type { DifficultyTierV4, WaveLootContextV42 } from '../contracts/index.js';
 import type { V41SessionState } from './intentPlannerV41.js';
 import type { StashAndCombatIntentV41, WaveLootFilterSpecV41 } from './stashAndCombatIntentsV41.js';
 import { drawFloat01V4 } from '../foundation/rng.js';
+import { HELL_WT0_WAYPOINT_BOSS_EQUIP_PCT_V491, isHellWt0ScopedLootContextV491 } from './lootBalancePolicyV44.js';
 
 type Wave = Extract<StashAndCombatIntentV41, { kind: 'settle_wave_loot_v41' }>;
 type Result = { next?: V41SessionState; errorCode?: string };
@@ -16,6 +17,7 @@ export interface WaveRewardsResultV41 {
 }
 
 export interface SingleWaveRewardParamsV42 {
+  readonly difficulty?: DifficultyTierV4;
   readonly areaLevel: number;
   readonly isBoss: boolean;
   readonly playersCount: number;
@@ -48,12 +50,26 @@ export function waveRewardsForContextV42(params: SingleWaveRewardParamsV42): Wav
   const emberGain = fixedGuarantee > 0 ? Math.max(base.emberGain, fixedGuarantee) : base.emberGain;
   if (ctx.sourceKind === 'expedition' && params.isBoss) {
     const hi = level >= 40;
+    const repeatMult = typeof ctx.repeatExpeditionBossMultV491 === 'number'
+      && ctx.repeatExpeditionBossMultV491 > 0 && ctx.repeatExpeditionBossMultV491 < 1
+      ? ctx.repeatExpeditionBossMultV491
+      : 1;
+    const isRepeat = repeatMult < 1;
+    const baseEquipThreshold = hi ? 30 : 22;
+    const effEquipThreshold = isRepeat ? Math.max(1, Math.round(baseEquipThreshold * repeatMult)) : baseEquipThreshold;
     return {
       ...base,
       dustGain: (hi ? 1 : 0) + (params.rollByte % 2 === 0 ? 1 : 0),
       shardGain: params.rollByte % (hi ? 3 : 5) === 0 ? 1 : 0,
+      emberGain: isRepeat ? 0 : emberGain,
+      rollEquipmentDrop: params.rollByte % 100 < effEquipThreshold,
+    };
+  }
+  if (ctx.sourceKind === 'waypoint' && params.isBoss && isHellWt0ScopedLootContextV491(params.difficulty, ctx)) {
+    return {
+      ...base,
       emberGain,
-      rollEquipmentDrop: params.rollByte % 100 < (hi ? 30 : 22),
+      rollEquipmentDrop: params.rollByte % 100 < HELL_WT0_WAYPOINT_BOSS_EQUIP_PCT_V491,
     };
   }
   return { ...base, emberGain };

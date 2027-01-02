@@ -12,7 +12,12 @@ import { ACTIVE_SACRIFICE_REPLACEMENT_ID_2A, evaluateSkillPoolsV4, resolveActive
 import type { SimBattleWorldV4 } from '../../core-sim/v4/runtime/battleWorld';
 import type { ItemEntity } from '../../core-sim/types';
 import { hasLiveRealmV42 } from '../../core-sim/v4/hostSession/realmLiveRuntimeV42';
-import { grantsEliteBeltBonusV4 } from '../../core-sim/v4/hostSession/shellBeltPotionsV4';
+import {
+  beltSupplyIntervalForDifficultyV491,
+  isAtD0CampMusterV491,
+  isValidBeltSupplyProgressV491,
+  musterSlotBeltAtCampV491,
+} from '../../core-sim/v4/hostSession/beltPersistenceV491';
 import type { SpawnedUiEnemyV42 } from '../../core-sim/v4/hostSession/zoneEcologyTypesV42';
 import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44, resolveCarrierAttackIasPctV43 } from '../../core-sim/v4/runtime/actionTimingRouterV43';
 import { canDetonateMineV48, requiredKickOrbs6BV48, resolveAssassinConstructCapLimitV43 } from '../../core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B';
@@ -256,6 +261,21 @@ export function beltInBattle(): boolean {
   return Boolean((!c.inRestPhase && c.enemies?.some((e: any) => e?.hp > 0)) || hasLiveRealmV42());
 }
 
+export function canFreeRefillBeltAtCampUi(): boolean {
+  if (beltInBattle()) return false;
+  if (!ChronicleRuntime.initialized || !ChronicleRuntime.hasActiveCharacter?.()) return false;
+  const sl = ChronicleRuntime.getActiveSlot?.();
+  return isAtD0CampMusterV491(sl, ChronicleRuntime.getCurrentDagNode?.());
+}
+
+export function tryFreeRefillBeltAtCampUi(): boolean {
+  if (!canFreeRefillBeltAtCampUi()) return false;
+  const sl = ChronicleRuntime.getActiveSlot?.();
+  musterSlotBeltAtCampV491(sl, Game.combat);
+  ChronicleRuntime.syncLedgerScopesAndSave?.();
+  return true;
+}
+
 export function renderBattleDynamic(passive = false) {
   if (Game.activeTab !== 'battle') return;
   if (StageBridge.isBattleStageStaticIdle?.() ?? Game.paused) StageBridge.invalidateBattleFrame();
@@ -289,17 +309,30 @@ export function renderBattleDynamic(passive = false) {
   syncHudText('potCountHeal', `${c.belt.heal}/4`);
   syncHudText('potCountMana', `${c.belt.mana}/4`);
   const fighting = beltInBattle();
+  const atCampMuster = canFreeRefillBeltAtCampUi();
   const full = c.belt.rejuv === 4 && c.belt.heal === 4 && c.belt.mana === 4;
   const beltSlot = ChronicleRuntime.initialized ? ChronicleRuntime.getActiveSlot?.() : null;
-  const eliteBonus = grantsEliteBeltBonusV4(beltSlot?.difficulty, beltSlot?.hellTormentTier);
-  const supply = hasLiveRealmV42() ? '秘境胜利补满'
-    : c.enemies?.some((e: any) => e?.isBoss) ? '击败首领补满'
-    : eliteBonus && c.enemies?.some((e: any) => e?.isElite) ? '清波：红+2 蓝+2 紫+1' : '清波：红+1 蓝+2';
+  const diffIdHud = typeof beltSlot?.difficulty === 'string' ? beltSlot.difficulty : getActiveDifficultySpec()?.id;
+  const supplyInterval = beltSupplyIntervalForDifficultyV491(diffIdHud);
+  const rawProg = beltSlot?.beltSupplyWaveProgress;
+  const supplyRem = isValidBeltSupplyProgressV491(rawProg)
+    ? (rawProg.interval === supplyInterval
+      ? rawProg.remainder
+      : Math.min(supplyInterval - 1, Math.max(0, Math.floor((rawProg.remainder * supplyInterval) / rawProg.interval))))
+    : 0;
+  const wavesToSupply = Math.max(1, supplyInterval - supplyRem);
+  const supplyCountdownZh = `再清 ${wavesToSupply} 波：红+1 蓝+1`;
+  const supply = hasLiveRealmV42() ? '秘境按返回地整备' : supplyCountdownZh;
   for (const id of ['btnRefillBelt', 'btnDrawerRefill']) {
     const button = document.getElementById(id) as HTMLButtonElement | null;
     if (!button) continue;
-    if (button.disabled !== (fighting || full)) button.disabled = fighting || full;
-    syncHudText(id, fighting ? supply : full ? '已补满' : '免费补满');
+    const disabled = fighting || !atCampMuster || full;
+    if (button.disabled !== disabled) button.disabled = disabled;
+    const remAttr = String(wavesToSupply);
+    if (button.getAttribute?.('data-belt-supply-rem') !== remAttr) {
+      button.setAttribute?.('data-belt-supply-rem', remAttr);
+    }
+    syncHudText(id, fighting ? supply : !atCampMuster ? `${supplyCountdownZh}（回营补满）` : full ? '已补满' : '免费补满');
   }
 
   const buyCostHud = getMercBuybackCost(heroStats.heroLevel || 1);

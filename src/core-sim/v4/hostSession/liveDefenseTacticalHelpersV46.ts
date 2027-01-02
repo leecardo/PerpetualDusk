@@ -14,6 +14,11 @@ import { baseCampFramesV48, equipmentMoveSpeedPctV48 } from './mobilityV48.js';
 import { computeCampDepartureFramesV48 } from '../foundation/breakpoints.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { createEnemyStatusRuntimeStateV42 } from './enemyStatusCheckpointV42.js';
+import { computeHeroStatusModifiersV42 } from './enemyAffixAndCurseRuntimeV42.js';
+import { syncStatusMirrorFieldsV42 } from './enemyThreatLiveRuntimeV46.js';
+import { captureOnlineDefeatPostMortemHostV44 } from './liveSessionTelemetryHostV44.js';
+import { musterSlotBeltAtCampV491 } from './beltPersistenceV491.js';
+import { ensureSlotExpeditionRunV491, startNewExpeditionDagRunV491 } from './expeditionBossAndRepeatV491.js';
 import { holdSlotAtCampV4 } from './shellDagAndSlotsV4.js';
 import { POTION_FAILURE_TEXT_V4, useBeltPotionV4 } from './shellBeltPotionsV4.js';
 import { AutoCruiseCore } from './shellStage7And8FacadeV4.js';
@@ -61,7 +66,7 @@ export function stepTacticalEscapeV46(c: any, chronicle: any, sl: any): boolean 
       c.enemies = [];
       c.hero.hp = c.hero.maxHp;
       c.hero.mp = c.hero.mana = c.hero.maxMana;
-      c.belt = { rejuv: 4, heal: 4, mana: 4 };
+      musterSlotBeltAtCampV491(sl, c);
       c.enemyStatusV42 = createEnemyStatusRuntimeStateV42(c.tick ?? 0);
       chronicle.syncDagToLegacyMapNodes?.();
       pushLog('🚪 触发濒危自动回城：生命跌破安全线且腰带告罄，已安全撤回营地！', 'text-amber-300 font-bold');
@@ -106,7 +111,7 @@ export function stepSafeCampTickHelperV46(params: {
   const heroStCamp = params.syncLiveHeroStats(sess, sl);
   params.syncVitalsCaps(c, heroStCamp, getMercAggregatedStats(), true);
   params.syncHeroVitals(c, sess.getLiveWorld());
-  if (!beltFull) c.belt = { rejuv: 4, heal: 4, mana: 4 };
+  if (!beltFull) musterSlotBeltAtCampV491(sl, c, false);
   if (c.enemies.length > 0) c.enemies = [];
   if (hasResidualWaveOrStatus) {
     Object.assign(c, { activeWaveV42: null, activeDisplayV42: null, activeSpawnedWaveV42: null, heroStatusModifiersV42: null, _v46StatusSourceKey: null, _v46LastHalvedWaveId: null });
@@ -137,6 +142,7 @@ export function stepSafeCampTickHelperV46(params: {
 
 export interface AdvanceExpeditionNodeResultV46 {
   readonly autoPromoteTo: 'nightmare' | 'hell' | null;
+  readonly hellFinaleRunIdV491?: string | null;
 }
 
 export function advanceExpeditionNodeIfClearedV46(
@@ -158,6 +164,11 @@ export function advanceExpeditionNodeIfClearedV46(
       sl.unlockedDifficulties.push(nextDiff);
     }
     pushLog(`🏆 击败终章守关魔神【${curr.name}】！已解锁下一难度与圣物匣扩容！`, 'q-unique font-bold');
+    if (!nextDiff && curDiff === 'hell') {
+      const { runId } = ensureSlotExpeditionRunV491(sl);
+      sl.pendingHellD15FinaleReturnV491 = runId;
+      return { autoPromoteTo: null, hellFinaleRunIdV491: runId };
+    }
     // 结算保护：D15 通关时不提前切难度或重建 DAG，待跨仓波次结算提交成功后再触发自动晋升。
     const autoPromoteTo = nextDiff && AutoCruiseCore.cruiseMode !== 'manual' && !sl._manualCampHold ? nextDiff : null;
     return { autoPromoteTo };
@@ -208,6 +219,62 @@ export function tryAutoPromoteDifficultyAfterClearV46(params: {
   return true;
 }
 
+export function completeHellExpeditionD15FinaleV491(params: {
+  readonly chronicle: any;
+  readonly sess: V4LiveRuntimeSession;
+  readonly sl: any;
+  readonly expectedRunId: string;
+  readonly isStorageFull: boolean;
+  readonly inRealm: boolean;
+  readonly spawnZoneWave: (chronicle: any, sess: V4LiveRuntimeSession) => void;
+}): boolean {
+  const { chronicle, sess, sl, expectedRunId, isStorageFull, inRealm, spawnZoneWave } = params;
+  if (
+    !sl || sl.isFallenHardcore || inRealm ||
+    chronicle?.getActiveSlot?.() !== sl ||
+    sl.battleTrackMode === 'waypoint' ||
+    (sl.difficulty || 'normal') !== 'hell' ||
+    sl.pendingHellD15FinaleReturnV491 !== expectedRunId
+  ) {
+    return false;
+  }
+  sl.pendingHellD15FinaleReturnV491 = null;
+  const wasManualHold = Boolean(sl._manualCampHold);
+  startNewExpeditionDagRunV491(sl, 'hell');
+  sl.battleTrackMode = 'expedition';
+  sl.navEpochV48 = Math.max(0, Math.floor(Number(sl.navEpochV48 || 0))) + 1;
+  musterSlotBeltAtCampV491(sl, Game.combat, true);
+  AutoCruiseCore.wavesClearedInCurrentNode = 0;
+
+  if (AutoCruiseCore.cruiseMode === 'manual') {
+    sl._manualCampHold = true;
+    chronicle.syncDagToLegacyMapNodes?.();
+    spawnZoneWave(chronicle, sess);
+    chronicle.syncLedgerScopesAndSave?.();
+    pushLog('🏛 地狱远征终章结算完成，已返营整备（4/4/4）！定点刷巴尔请前往已解锁五波古路点【毁灭王座 (wp_a5_baal)】。', 'q-unique font-bold');
+    renderAll();
+    return true;
+  }
+  if (Game.paused || isStorageFull || wasManualHold) {
+    sl._manualCampHold = wasManualHold || isStorageFull;
+    chronicle.syncDagToLegacyMapNodes?.();
+    spawnZoneWave(chronicle, sess);
+    chronicle.syncLedgerScopesAndSave?.();
+    pushLog('🏛 地狱远征终章结算完成，已返营整备（4/4/4），解除暂停或清理仓库后将开启新一轮远征！', 'text-amber-200 font-semibold');
+    renderAll();
+    return true;
+  }
+  sl._manualCampHold = false;
+  const d1 = Array.isArray(sl.dagNodes) ? sl.dagNodes.find((n: any) => n && n.depth === 1) : null;
+  if (d1) sl.currentNodeId = d1.nodeId;
+  chronicle.syncDagToLegacyMapNodes?.();
+  spawnZoneWave(chronicle, sess);
+  chronicle.syncLedgerScopesAndSave?.();
+  pushLog(`🚀 地狱远征终章结算完成：已返营整备（4/4/4）并开启新一轮 15 层远征，踏入 D1【${d1?.name || '冰冷之原'}】出征！`, 'q-unique font-bold');
+  renderAll();
+  return true;
+}
+
 export function handleWaveDrainedAfterSettleV46(params: {
   readonly chronicle: any;
   readonly sess: V4LiveRuntimeSession;
@@ -215,13 +282,19 @@ export function handleWaveDrainedAfterSettleV46(params: {
   readonly curr: any;
   readonly originDiff: string;
   readonly autoPromoteTo: 'nightmare' | 'hell' | null;
+  readonly hellFinaleRunIdV491?: string | null;
   readonly inRealm: boolean;
   readonly spawnZoneWave: (chronicle: any, sess: V4LiveRuntimeSession) => void;
 }): void {
-  const { chronicle, sess, sl, curr, originDiff, autoPromoteTo, inRealm, spawnZoneWave } = params;
+  const { chronicle, sess, sl, curr, originDiff, autoPromoteTo, hellFinaleRunIdV491, inRealm, spawnZoneWave } = params;
   if (Game.combat) Game.combat._awaitingWaveClearSettle = false;
   const activeNow = getRegisteredV41SessionForHostV4();
   const storageFull = Boolean(activeNow && isEquipmentStorageFullV41(activeNow.getSession()));
+  if (hellFinaleRunIdV491 && completeHellExpeditionD15FinaleV491({
+    chronicle, sess, sl, expectedRunId: hellFinaleRunIdV491, isStorageFull: storageFull, inRealm, spawnZoneWave,
+  })) {
+    return;
+  }
   if (autoPromoteTo && tryAutoPromoteDifficultyAfterClearV46({
     chronicle, sl, originDiff, targetDiff: autoPromoteTo, isStorageFull: storageFull, inRealm,
   })) {
@@ -235,4 +308,44 @@ export function handleWaveDrainedAfterSettleV46(params: {
     spawnZoneWave(chronicle, sess);
     StageBridge.paintBattleFrameIfDue?.(0);
   }
+}
+
+export function applySafeCampSpawnResetV491(c: any, sl: any): void {
+  musterSlotBeltAtCampV491(sl, c, false);
+  Object.assign(c, {
+    enemies: [], waypointWaveNumber: 1,
+    activeWaveV42: null, activeDisplayV42: null, activeSpawnedWaveV42: null,
+    enemyStatusV42: createEnemyStatusRuntimeStateV42(c.tick ?? 0),
+    _v46StatusSourceKey: null, _v46LastHalvedWaveId: null,
+    recentDmgWindow: [], liveTotalDps: 0, liveHeroDps: 0, liveMercDps: 0,
+  });
+  if (sl) sl.waveStatusV46 = null;
+  Object.assign(c.hero, { state: 'idle', skillName: '营地整备', elapsed: 0 });
+}
+
+export function holdAtCampOnFullStorageV491(c: any, chronicle: any, sl: any): void {
+  if (sl.currentNodeId !== 'd0_camp' || sl.battleTrackMode === 'waypoint' || !sl._manualCampHold) {
+    holdSlotAtCampV4(sl);
+    sl.waveStatusV46 = null;
+    musterSlotBeltAtCampV491(sl, c);
+    AutoCruiseCore.wavesClearedInCurrentNode = 0;
+    chronicle.syncDagToLegacyMapNodes();
+    chronicle.syncLedgerScopesAndSave?.();
+    pushLog('共享仓库已满（500件），已安全返营暂停挂机；清理仓库后可继续征战。', 'text-amber-200');
+    renderAll();
+  }
+  c.enemies = [];
+}
+
+export function applySoftcoreShelterResetV491(
+  c: any, chronicle: any, sl: any, killer: any, stackedMode: boolean, heroDefense: any, liveUnits: any,
+): void {
+  captureOnlineDefeatPostMortemHostV44(chronicle, killer?.name || '深渊敌群', killer);
+  const cleanState = createEnemyStatusRuntimeStateV42(c.tick ?? 0, { stackedModeV46: stackedMode });
+  if (sl) sl.waveStatusV46 = null;
+  syncStatusMirrorFieldsV42(c, cleanState, computeHeroStatusModifiersV42(cleanState, heroDefense, liveUnits), heroDefense);
+  c.hero.hp = c.hero.maxHp;
+  c.hero.mp = c.hero.mana = c.hero.maxMana;
+  musterSlotBeltAtCampV491(sl, c);
+  pushLog('⚜ 先驱触发营地圣光庇护，重整旗鼓恢复全部生命与药水！', 'text-amber-300');
 }

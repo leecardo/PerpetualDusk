@@ -392,8 +392,9 @@ function verifyDomains4To6GearAltarAndOffline(mod) {
     assert.equal(/\bW0\d\b|\bW1[01]\b/.test(ErrUi.translateV41ErrorCodeZh(code)), false);
   }
 
+  // Preserved Nightmare 15/5 scope + v4.9.1 Hell 45/15 tiered scope
   const slotOff = {};
-  const wpBase = { sourceKind: 'waypoint', waypointId: 'wp_a1_andariel', difficulty: 'hell', tormentTier: 0 };
+  const wpBase = { sourceKind: 'waypoint', waypointId: 'wp_a1_andariel', difficulty: 'nightmare', tormentTier: 0 };
   let wm = 0;
   for (let r = 0; r < 2; r++) {
     for (let w = 1; w <= 5; w++) OfflineQual.recordCommittedWaypointWaveV42(slotOff, { ticks: 50 + r, input: { ...wpBase, waveNumber: w } }, 'fp_1', ++wm);

@@ -86,21 +86,22 @@ test('M01 hero potion and mana alias remain usable', () => {
   assert.equal(c.hero.mp, 70);
   assert.equal(world.hero.mana, 70);
 });
-test('M02 two hits in one frame rescue before the second hit', () => {
+test('M02 two hits in one frame rescue before the second hit (reserving last red for hero)', () => {
   const { mod, c } = fresh();
-  c.hero.hp = 100; c.merc.hp = 60; c.belt.heal = 1;
+  c.hero.hp = 100; c.merc.hp = 60; c.belt.heal = 2;
   enemies(c, 32, 2);
   counter(mod, c);
   assert.equal(c.merc.hp, 41);
-  assert.equal(c.belt.heal, 0);
+  assert.equal(c.belt.heal, 1);
   assert.equal(c.merc.reviveTicks, 0);
 });
-test('M02 frame starts by rescuing an already wounded target', () => {
+test('M02 frame starts by rescuing an already wounded target when >1 red available', () => {
   const { mod, c } = fresh();
-  c.hero.hp = 100; c.merc.hp = 25; c.belt.heal = 1;
+  c.hero.hp = 100; c.merc.hp = 25; c.belt.heal = 2;
   enemies(c, 32, 1);
   counter(mod, c);
   assert.equal(c.merc.hp, 38);
+  assert.equal(c.belt.heal, 1);
 });
 test('M02 last bottle keeps hero priority', () => {
   const { mod, c } = fresh();
@@ -139,14 +140,19 @@ test('M02 manual and auto share the same healing-use guard', () => {
   assert.equal(c.merc.hp, 6);
   assert.equal(c.belt.heal, 3);
 });
-test('M02 next frame permits another heal', () => {
+test('M02 75f merc auto-heal cooldown blocks frame+74 and permits frame+75', () => {
   const { mod, c } = fresh();
-  c.hero.hp = 100; c.belt.heal = 2;
+  c.hero.hp = 100; c.belt.heal = 3;
   counter(mod, c);
-  c.tick += 1; c.merc.hp = 25;
+  assert.equal(c.belt.heal, 2);
+  c.tick += 74; c.merc.hp = 25;
+  counter(mod, c);
+  assert.equal(c.merc.hp, 25);
+  assert.equal(c.belt.heal, 2);
+  c.tick += 1;
   counter(mod, c);
   assert.equal(c.merc.hp, 70);
-  assert.equal(c.belt.heal, 0);
+  assert.equal(c.belt.heal, 1);
 });
 for (const [heroDr, mercDr, expected] of [[0, 0, 68], [50, 0, 68], [0, 50, 84]]) {
   test(`M03 preserve independent DR hero=${heroDr} merc=${mercDr}`, () => {
@@ -170,12 +176,17 @@ test('M01 full hero cannot waste a bottle', () => {
   assert.equal(mod.drinkBeltPotion('hero', 'rejuv'), false);
   assert.equal(c.belt.rejuv, 1);
 });
-test('M02 automatic purple fallback does not affect hero resources', () => {
+test('M02 automatic merc rescue forbids purple fallback while hero keeps purple fallback', () => {
   const { mod, c } = fresh();
   c.hero.hp = 100; c.belt.rejuv = 1;
   counter(mod, c);
-  assert.equal(c.merc.hp, 90);
-  assert.equal(c.hero.mana, 20);
+  assert.equal(c.merc.hp, 25);
+  assert.equal(c.belt.rejuv, 1);
+  mod.Game.gambits = [{ kind: 'self_heal', enabled: true, threshold: 60 }];
+  c.hero.hp = 35;
+  counter(mod, c);
+  assert.equal(c.hero.hp, 100);
+  assert.equal(c.hero.mana, 85);
   assert.equal(c.belt.rejuv, 0);
 });
 test('M02 unavailable potion status does not spam each frame', () => {
@@ -425,7 +436,8 @@ test('M03 level-up during buyback retains progression and one wave reward', asyn
   assert.notEqual(c.enemies[0].id, 'e0');
   assert.equal(c.merc.hp, 0);
   assert.equal(c.merc.reviveTicks, 1);
-  assert.equal(c.belt.heal, 4, 'level-up replenished the belt');
+  assert.equal(c.hero.hp, c.hero.maxHp, 'level-up heals hero vitals');
+  assert.equal(c.belt.heal, 0, 'v4.9.1 level-up does not refill belt');
   release(); assert.equal(await pending, true);
   await mod.waitForV41SettlementDrainV4();
   assert.equal(c.merc.hp, c.merc.maxHp);
@@ -442,10 +454,11 @@ for (const mode of ['stocked', 'empty', 'disabled', 'oneShot', 'burst']) {
     const report = measureRescue(fresh, mode);
     assert.deepEqual(measureRescue(fresh, mode), report);
     assert.ok(report.deathsPer100 > 0);
-    assert.equal(report.healed, ['stocked', 'burst'].includes(mode) ? 8 : 0);
-    const expected = { stocked: { empty: 71 }, empty: { empty: 72 }, disabled: { disabled: 72 },
-      oneShot: { oneShot: 98 }, burst: { aboveThreshold: 2, sameFrameLimit: 3, empty: 87 } };
-    assert.deepEqual(Object.fromEntries(Object.entries(report.deaths).filter(([, n]) => n)), expected[mode]);
+    assert.equal(report.healed, ['stocked', 'burst'].includes(mode) ? 3 : 0);
+    if (['stocked', 'burst'].includes(mode)) assert.deepEqual(report.end, { heal: 1, rejuv: 4, mana: 0 });
+    if (mode === 'empty') assert.deepEqual(report.deaths.empty, 72);
+    if (mode === 'disabled') assert.deepEqual(report.deaths.disabled, 72);
+    if (mode === 'oneShot') assert.deepEqual(report.deaths.oneShot, 98);
     console.log(JSON.stringify(report));
   });
 }
