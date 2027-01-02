@@ -197,7 +197,7 @@ export function rollTargetedNamedMiDropsV42(params: {
     seq += 1;
     const item = instantiateEquipmentDropV41({
       difficulty: params.difficulty, alvl, seq, rarity: 'monster_infrequent', base, catalogEntry: sel.entry, pull,
-      tormentTier: params.tormentTier, miDropMult: params.miDropMult,
+      tormentTier: params.tormentTier, miDropMult: params.miDropMult, heroClassId: params.heroClassId,
     });
     items.push(item);
     obtainedMiIds.add(sel.entry.catalogId);

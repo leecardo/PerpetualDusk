@@ -135,6 +135,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                   <p id="stagePowerSaveFreezeSub" className="text-xs text-[#BFB09A] max-w-md">
                     在线战斗与波次结算正常推进中，危险预警与重要掉落即时提示
                   </p>
+                  <div
+                    id="stagePowerSaveShieldStatus"
+                    className="hidden px-2.5 py-0.5 text-[11px] mono-num bg-[#141A21] border border-[#3B5B75] text-[#BAE6FD]"
+                  ></div>
                   <button
                     id="btnResumeStageFromPowerSave"
                     type="button"
@@ -183,6 +187,10 @@ export function BattleExpeditionView(_props: BattleExpeditionViewProps) {
                         100%
                       </span>
                     </div>
+                    <span
+                      id="compactHeroShieldBadge"
+                      className="hidden px-1.5 py-0.5 text-[11px] bg-[#141A21] border border-[#3B5B75] text-[#BAE6FD]"
+                    ></span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">

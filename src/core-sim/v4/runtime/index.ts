@@ -13,3 +13,4 @@ export * from './offlineRunner.js';
 export * from './dotTacticsAndCatalysisV47.js';
 export * from './triggerEffectsV48.js';
 export * from './triggerContributionWindowV48.js';
+export * from './shieldVisualFactsV492.js';

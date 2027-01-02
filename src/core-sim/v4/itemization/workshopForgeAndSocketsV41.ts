@@ -25,7 +25,7 @@ import { ALL_64_AFFIX_FAMILIES_V41, areAffixFamiliesMutexConflictingV46, getAffi
 import { rollW03MasterAffixTierV43 } from './equipmentNamingAndTierWeightsV43.js';
 import { getFormalGemByIdV41 } from './gemsAndJewelsV41.js';
 import type { V41SessionState } from './intentPlannerV41.js';
-import { isDruidBeastHelmBaseV48 } from './lootBalancePolicyV44.js';
+import { resolveW03AffixPoolWeightV492 } from './lootBalancePolicyV44.js';
 import { computeAllowedMaxSocketsV41, quantizeAffixScalarV41 } from './lootPipelineV41.js';
 import type { ItemCatalogLookupV41 } from './m0FixturesV41.js';
 import { getFormalRuneByIdV41 } from './runesV41.js';
@@ -241,6 +241,24 @@ const W03_FIXED_PAYLOAD_BY_COLOR: Readonly<Record<GemColorV41, EquipmentStatPayl
   bonestone: { fieldAndConstructInc: 0.16, commandPerm: 14 },
 };
 
+function pickWeightedW03AffixV492(
+  cands: readonly (typeof ALL_64_AFFIX_FAMILIES_V41)[number][],
+  base: ItemBaseDefinitionV41,
+  heroClassId: V41SessionState['build']['primaryClassId'] | undefined,
+  sample01: number,
+): (typeof ALL_64_AFFIX_FAMILIES_V41)[number] | null {
+  let totalW = 0;
+  for (const a of cands) totalW += resolveW03AffixPoolWeightV492(a.affixId, base, heroClassId);
+  if (totalW <= 0) return null;
+  const target = sample01 * totalW;
+  let acc = 0;
+  for (const a of cands) {
+    acc += resolveW03AffixPoolWeightV492(a.affixId, base, heroClassId);
+    if (target < acc) return a;
+  }
+  return cands[cands.length - 1] ?? null;
+}
+
 export function applyCraftW03OrangeV41(
   cur: V41SessionState,
   itemUid: string,
@@ -283,14 +301,16 @@ export function applyCraftW03OrangeV41(
       payload: W03_FIXED_PAYLOAD_BY_COLOR[gemColor],
     },
   ];
+  const heroClassId = cur.build?.primaryClassId;
   const eligiblePool = ALL_64_AFFIX_FAMILIES_V41.filter(
     (a) => a.allowedCategories.includes(base.category) && a.tierReqLevels[0] <= Math.max(18, item.itemLevel)
-      && !(a.affixId === 'v41_aff_soft_caster_triad' && isDruidBeastHelmBaseV48(base)),
+      && resolveW03AffixPoolWeightV492(a.affixId, base, heroClassId) > 0,
   );
   for (let i = 0; i < extraCount; i++) {
     const cands = eligiblePool.filter((a) => !chosenW03Fams.some((ex) => areAffixFamiliesMutexConflictingV46(ex, a)));
     if (cands.length === 0) break;
-    const fam = cands[Math.floor(pull() * cands.length)];
+    const fam = pickWeightedW03AffixV492(cands, base, heroClassId, pull());
+    if (!fam) break;
     chosenW03Fams.push(fam);
     const maxT = ([5, 4, 3, 2, 1] as const).find((t) => fam.tierReqLevels[t - 1] <= Math.max(18, item.itemLevel)) ?? 1;
     const tier = rollW03MasterAffixTierV43(maxT, pull());

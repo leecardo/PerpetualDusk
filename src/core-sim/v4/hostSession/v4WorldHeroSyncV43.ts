@@ -27,6 +27,7 @@ import {
 import { recomputeHeroManaReservationV46 } from '../masteries/triMasteryStatusHelpersV46.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
+import { recordWorldShieldFactV492 } from '../runtime/shieldVisualFactsV492.js';
 import { registerTriggerSourceLabelSnapshotV48 } from '../runtime/triggerContributionWindowV48.js';
 import { syncActiveCompanionStatsOnLoadoutChangeV43 } from '../runtime/summonSyncV43.js';
 
@@ -222,8 +223,14 @@ export function computeWaveEntryPassiveShieldFloorV44(world: SimBattleWorldV4): 
 export function refreshWaveStartWardShieldV44(world: SimBattleWorldV4, c: any): void {
   const wardFloor = computeWaveEntryPassiveShieldFloorV44(world);
   if (wardFloor <= 0) return;
+  const prevShield = c?.hero?.absorbShield ?? world.hero.shield ?? 0;
   const nextShield = Math.max(c?.hero?.absorbShield ?? 0, wardFloor);
   world.hero.shield = nextShield;
+  if (nextShield > prevShield + 0.5) {
+    recordWorldShieldFactV492(world, {
+      frame: world.frame, unitId: 'hero', kind: 'grant', layer: 'numeric', amount: nextShield - prevShield,
+    });
+  }
   if (c?.hero) {
     c.hero.absorbShield = nextShield;
     c.absorbShieldTicks = Math.max(c.absorbShieldTicks || 0, 180);

@@ -141,7 +141,11 @@ export function switchMainTab(tabId: string) {
   if (resolvedTab === 'workshop') {
     Game.workshopTab = normalizeWorkshopTab(Game.workshopTab);
   }
+  const wasBattleTab = Game.activeTab === 'battle';
   Game.activeTab = resolvedTab;
+  if (wasBattleTab !== (resolvedTab === 'battle')) {
+    StageBridge.v492Shields?.onBoundaryReset?.('stage_exit');
+  }
   if (typeof ChronicleRuntime !== 'undefined' && ChronicleRuntime.v3Session) {
     const sess = ChronicleRuntime.v3Session;
     const validPages = new Set(['battle', 'inventory', 'workshop', 'character', 'grail', 'codex']);

@@ -15,6 +15,7 @@ import type { AilmentInstanceV4 } from '../math/ailments.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from './battleWorld.js';
 import type { IndependentEffectsV4 } from './frameAilmentAndDefenseV43.js';
 import { recordWindowTriggerCombatOutcomeV48 } from './triggerContributionWindowV48.js';
+import { recordWorldShieldFactV492 } from './shieldVisualFactsV492.js';
 import type { ExecutedTriggerFireV4, TriggerEventCandidateV4 } from './triggerEngine.js';
 import {
   CKILL_CAP_BOSS_V48,
@@ -147,6 +148,7 @@ export function grantOrRefreshFrostShieldV48(w: SimBattleWorldV4, grantRaw: numb
   w.hero.frostShieldEndFrameV48 = w.frame + durationFrames;
   if (sourceTriggerId) w.hero.frostShieldSourceTriggerIdV48 = sourceTriggerId;
   w.hero.shield = otherShield + nextFrost;
+  recordWorldShieldFactV492(w, { frame: w.frame, unitId: 'hero', kind: 'grant', layer: 'numeric', amount: grant });
   return nextFrost;
 }
 

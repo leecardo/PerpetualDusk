@@ -34,6 +34,29 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
   assert.equal(wild.spawnWeight, 55);
   const amulet = new Map([caster, martial, wild].map((a) => [a.affixId, 0]));
   assert.ok(martial.allowedCategories.includes('gloves') && martial.allowedCategories.includes('light_shield'));
+  assert.ok(wild.allowedCategories.includes('gloves') && caster.allowedCategories.includes('gloves'));
+
+  // Old vs New contrast (V4.4/V4.8 -> V4.9.2 M03):
+  // Old rule: omitted heroClassId on v41_base_25_spirit_crown_norm fell back to 2.2x wild-only (0 / 50.82 / 0, W=50.82),
+  //   while exceptional/elite spirit_crown had neutral 2-group (0 / 23.1 / 23.1, W=46.2).
+  // New M03 rule: normal spirit_crown ID fallback no longer assigns wild tendency (neutral 1:1:1), while strictly conserving
+  //   exact per-base legacy W (normCrown W=50.82 -> 16.94 each; excCrown W=46.2 -> 15.4 each),
+  //   and non-skill claw_body_special retains legacy 2.2x weight via isDruidBeastHelmBaseV48.
+  const normCrown = api.FORMAL_CATALOG_V41.getBaseById('v41_base_25_spirit_crown_norm');
+  const excCrown = api.FORMAL_CATALOG_V41.getBaseById('v41_base_25_spirit_crown_exc');
+  const legacyNormCrownWildOnlyW = 55 * 0.42 * 2.2;
+  assert.equal(Number(legacyNormCrownWildOnlyW.toFixed(2)), 50.82);
+  const m03NormCrownW = [martial, wild, caster].map((f) =>
+    Number(api.resolveDynamicAffixSpawnWeightV44(f.affixId, f.spawnWeight, 'hell', normCrown, undefined).toFixed(6)),
+  );
+  assert.deepEqual(m03NormCrownW, [16.94, 16.94, 16.94]);
+  assert.equal(Number((m03NormCrownW[0] + m03NormCrownW[1] + m03NormCrownW[2]).toFixed(6)), 50.82);
+  const m03ExcCrownW = [martial, wild, caster].map((f) =>
+    Number(api.resolveDynamicAffixSpawnWeightV44(f.affixId, f.spawnWeight, 'hell', excCrown, undefined).toFixed(6)),
+  );
+  assert.deepEqual(m03ExcCrownW, [15.4, 15.4, 15.4]);
+  assert.equal(Number((m03ExcCrownW[0] + m03ExcCrownW[1] + m03ExcCrownW[2]).toFixed(6)), 46.2);
+  assert.equal(api.resolveDynamicAffixSpawnWeightV44('v41_aff_body_claw_scale', 80, 'hell', normCrown, undefined), 80 * 2.2);
 
   const counts = {
     c1_elementalist: 0, c2_necromancer: 0, c3_astromancer: 0, c4_bloodsworn: 0,
@@ -54,8 +77,9 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
     lootProgress = out.nextLootProgress;
     grail = out.nextGrail;
     if (out.item.catalogRefId) continue;
+    let itemTriads = 0;
     for (const aff of out.item.affixes) {
-      if (out.item.baseId === 'v41_base_25_spirit_crown_norm') assert.notEqual(aff.affixId, caster.affixId);
+      if (amulet.has(aff.affixId)) itemTriads += 1;
       if (out.item.baseId.includes('_amulet_') && amulet.has(aff.affixId)) {
         amulet.set(aff.affixId, amulet.get(aff.affixId) + 1);
       }
@@ -65,6 +89,7 @@ function verifyEqualizedEightClassSkillAffixDrops(api) {
         if (val > 0 && cid in counts) counts[cid] += 1;
       }
     }
+    assert.ok(itemTriads <= 1, 'mtx_soft_class_pri must remain strictly mutually exclusive');
   }
 
   const vals = Object.values(counts);

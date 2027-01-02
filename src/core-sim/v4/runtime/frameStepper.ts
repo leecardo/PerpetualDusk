@@ -79,6 +79,11 @@ import { decideHeroDefaultTacticsV4 } from './tacticsEngine.js';
 import { captureEnemyOpeningLifeV48, settleFrameAllyContribV48 } from './triggerContributionWindowV48.js';
 import { exportTriggerTelemetryV4, releaseCompletedTriggerRootsV48, type TriggerEventCandidateV4 } from './triggerEngine.js';
 import { spawnBattlefieldCorpseV4 } from './unitsAndCorpses.js';
+import {
+  capturePreStepShieldBaselineV492,
+  recordPostStepShieldGrantsV492,
+  type PreStepShieldBaselineV492,
+} from './shieldVisualFactsV492.js';
 
 export * from './battleWorld.js';
 export {
@@ -98,8 +103,9 @@ function runPhase3And4ActionsAndProjectiles(
   triggerQueue: TriggerEventCandidateV4[],
   events: CombatEventV4[],
   effects?: IndependentEffectsV4,
-): void {
+): PreStepShieldBaselineV492 {
   if (!effects) stepEnemyPressureAttacksV4(w, events);
+  const preGrantShieldBaseline = capturePreStepShieldBaselineV492(w);
   const act = w.activeAction;
   if (act) {
     interruptActionIfControlledV4(act, w.hero.isHardControlled);
@@ -151,6 +157,7 @@ function runPhase3And4ActionsAndProjectiles(
       resolveProjectileHitsV4(w, projStep.hits, triggerQueue, events, effects);
     }
   }
+  return preGrantShieldBaseline;
 }
 
 export function resolveHeroSlotCostV48(
@@ -343,7 +350,7 @@ export function stepFrameV4(
   const openLife = captureEnemyOpeningLifeV48(world.enemies);
   const openingLife = effects && new Map(world.enemies.map((e) => [e.id, e.life]));
   runPhase1And2ContinuousAndExpiry(world, events, effects);
-  runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
+  const preGrantShieldBaseline = runPhase3And4ActionsAndProjectiles(world, triggerQueue, events, options.shellEffects);
   if (triggerQueue.length > 0) drainTriggerQueueV4(world, triggerQueue, options.shellEffects);
 
   if (!options.shellEffects) {
@@ -379,6 +386,7 @@ export function stepFrameV4(
   }
 
   stepCompanionAttacksPhase8V44(world, options.shellEffects);
+  recordPostStepShieldGrantsV492(world, preGrantShieldBaseline);
   settleFrameAllyContribV48(world.triggerContribWindowV48, world.frame, openLife, world.enemies);
   for (const log of lockTable.contentionLogs) world.contentionHistory.push(log.message);
 

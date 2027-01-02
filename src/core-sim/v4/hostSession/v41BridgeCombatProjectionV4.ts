@@ -25,6 +25,7 @@ import type { HotbarSkillSlotKey } from './shellClassCombatLoopsV4.js';
 import { createRngStreamsV4, drawCombatUint32V4 } from '../foundation/rng.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { consumeHeroTimedShieldTrackersV48 } from '../runtime/frameAilmentAndDefenseV43.js';
+import { recordHostManaShieldAbsorbV492 } from '../runtime/shieldVisualFactsV492.js';
 import { computeSyncedV4BuildFromHostSlotV4 } from './v41BuildSyncHelperV4.js';
 import {
   buildIsolatedCarrierVectorV41,
@@ -335,12 +336,12 @@ export function applyV41HeroIncomingHitDefenseV4(
   let remDmg = Math.max(1, Math.round(rawHitAfterDr));
   let manaAbsorbed = 0;
   const shieldBefore = c.hero.absorbShield ?? 0;
+  const wRef = (rngState as unknown as SimBattleWorldV4)?.hero ? (rngState as unknown as SimBattleWorldV4) : undefined;
   if ((c.hero.absorbShield || 0) > 0) {
     const shAbs = Math.min(c.hero.absorbShield, remDmg);
     c.hero.absorbShield -= shAbs;
     remDmg -= shAbs;
-    const wRef = (rngState as unknown as SimBattleWorldV4)?.hero ? (rngState as unknown as SimBattleWorldV4) : undefined;
-    consumeHeroTimedShieldTrackersV48(wRef, shAbs);
+    consumeHeroTimedShieldTrackersV48(wRef, shAbs, c.hero.absorbShield);
   }
   const msRatio = Math.min(0.75, Math.max(0, Number(heroSt.v41_mana_shield_ratio ?? heroSt.meditation_es_ratio ?? 0)));
   if (remDmg > 0 && msRatio > 0 && (c.hero.mana || 0) > 0) {
@@ -348,6 +349,7 @@ export function applyV41HeroIncomingHitDefenseV4(
     c.hero.mana = Math.max(0, c.hero.mana - manaAbsorbed);
     c.hero.mp = c.hero.mana;
     remDmg = Math.max(0, remDmg - manaAbsorbed);
+    recordHostManaShieldAbsorbV492(wRef, manaAbsorbed, c.hero.mana, manaFloor);
   }
   if (remDmg > 0) {
     c.hero.hp = Math.max(0, c.hero.hp - remDmg);

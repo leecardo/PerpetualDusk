@@ -14,6 +14,7 @@ import type { EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import { resolveSubEntityDamageAgainstEnemyV4 } from '../../runtime/frameCombatResolution.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/frameStepper.js';
+import { recordWorldShieldFactV492 } from '../../runtime/shieldVisualFactsV492.js';
 import type { MasteryTacticsHintV4, PrimaryMasteryRuntimeHandlerV4 } from '../runtimeHandlerTypes.js';
 import { applyConvertedSecondaryDamageV43 } from '../secondaryAndKeystone/casterSecondaryEnhancementsV43.js';
 import {
@@ -86,6 +87,9 @@ export const THUNDER_ARCANA_1A_HANDLER: PrimaryMasteryRuntimeHandlerV4 = {
       world.hero.manaShieldRatio = computeMerged1AManaShieldRatioV43(world, effU);
       world.hero.skillManaFloor = Math.max(world.hero.skillManaFloor ?? 0, pools.awakeningUnlocked ? 12 : 8);
       world.hero.manaTacticalFloor = Math.max(world.hero.manaTacticalFloor, world.hero.skillManaFloor);
+      if (world.hero.mana > world.hero.manaTacticalFloor) {
+        recordWorldShieldFactV492(world, { frame: world.frame, unitId: 'hero', kind: 'grant', layer: 'mana' });
+      }
       return 'handled_instant';
     }
     if (slot === 'T') {

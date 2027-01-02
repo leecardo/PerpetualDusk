@@ -5,7 +5,12 @@ import { Game } from '../../state.js';
 import { supplyClearedWavesV4 } from './shellBeltPotionsV4.js';
 import { drawUint32V4 } from '../foundation/rng.js';
 import { creditWaveXpV4 } from './waveProgressionV4.js';
-import { applySkillHitResourceTransitionV4, decayClassBuffTimersV4 } from './shellClassCombatLoopsV4.js';
+import {
+  applyHostClassLoopWithShieldFactV492,
+  buildLiveTickNotifyPayloadV492,
+  projectHostClassResourcesV4,
+  stepHostBuffDecayWithShieldFactV492,
+} from './liveCombatProjectionHelpersV492.js';
 import { AutoCruiseCore, ItemProcRuntime, Stage7Runtime } from './shellStage7And8FacadeV4.js';
 import { getAlignedV41SessionV4, getRegisteredV41SessionForHostV4, isEquipmentStorageFullV41, projectV41LoadoutToHostGameV4, resolveEffectiveZoneAndDropLevelsV4 } from './v41SingleSourceBridgeV4.js';
 import { applyBloodManaOnHeroSpendV42, applyHeroMeleeElectricThornsV42, stepEnemyCounterAndPotionsV4, updateLiveDpsWindowV4 } from './shellLiveDefenseAndPotionsV4.js';
@@ -318,7 +323,9 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
     const group = cast.rootId && groups?.get(cast.rootId);
     const damage = group ? group.damage : 0;
     const hitTargets = group ? group.targets : [primary, ...alive.filter(e => e !== primary)].slice(0, Math.max(1, decision.targetCount));
-    const loggedByClassLoop = applySkillHitResourceTransitionV4(c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, damage);
+    const loggedByClassLoop = applyHostClassLoopWithShieldFactV492({
+      c, chronicle, sl, heroSt, doctrine, skKey, hitTargets, damage, world: cast.world,
+    });
     const v4Cue =
       sl?.primaryMastery === 'holy_crusader' && doctrine === 'B' ? 'shield_bash_B'
       : sl?.primaryMastery === 'holy_crusader' ? 'blessed_hammer_array'
@@ -356,24 +363,6 @@ function stepHeroAndMercOffense(c: any, chronicle: any, sl: any, heroSt: any, me
   stepMercRevivalV4(c);
   updateLiveDpsWindowV4(c, independentDamage, mercDmgSum);
   return mercDmgSum > 0 && mercHitTargetId ? { targetId: mercHitTargetId, damage: mercDmgSum } : null;
-}
-
-function projectClassResources(c: any, chronicle: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
-  const value = w.hero.secondaryResource;
-  switch (w.build.primaryMasteryId) {
-    case '2A': chronicle.boneSupply = value; break;
-    case '2B': {
-      chronicle.corpsesOnStage = w.corpses.filter(o => o.consumedByEventSeq === null && o.expireFrame > w.frame).length;
-      c.poisonLayers = w.enemies.find(e => e.life > 0)?.ailments.filter(a => a.element === 'poison').length ?? 0;
-      break;
-    }
-    case '3A': case '3B': chronicle.arcaneHeat = value; break;
-    case '5A': chronicle.orbitingHammers = (StageBridge as any).orbitingHammers = w.persistentObjects.filter(o => o.kind === 'hammer' && !o.terminationReason).length; break;
-    case '5B': chronicle.smiteCounter = value; break;
-    case '6A': chronicle.activeSentries = (StageBridge as any).activeSentries = w.persistentObjects.filter(o => (o.kind === 'sentry' || o.kind === 'mine') && !o.terminationReason).length; break;
-    case '6B': chronicle.martialCharges = (StageBridge as any).martialCharges = value; break;
-    case '7A': case '7B': c.rangerPoiseStacks = value; break;
-  }
 }
 
 function syncHeroVitals(c: any, w: ReturnType<V4LiveRuntimeSession['getLiveWorld']>): void {
@@ -428,7 +417,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   const mercSt = getMercAggregatedStats();
   syncVitalsCapsFromGear(c, heroSt, mercSt, false);
   if (c.hero.maxHp > prevMax && c.hero.hp >= prevMax - 0.5) c.hero.hp = c.hero.maxHp;
-  decayClassBuffTimersV4(c);
+  stepHostBuffDecayWithShieldFactV492(c, sess.getLiveWorld());
   const kit = getActiveMasteryKit();
   const manaBeforeCast = c.hero.mana;
   const cast = stepCommittedActionV4(sess, c, chronicle, sl, heroSt, kit);
@@ -436,7 +425,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
   if (c.heroStatusModifiersV42?.bloodManaActive && manaBeforeCast - c.hero.mana > 0.01) {
     applyBloodManaOnHeroSpendV42(c, manaBeforeCast - c.hero.mana);
   }
-  projectClassResources(c, chronicle, w);
+  projectHostClassResourcesV4(c, chronicle, w);
   c.tick = Math.max((c.tick || 0) + 1, w.frame);
   const { total: independentDamage, hostLeechHeal } = projectHeroHits(c, sl, heroSt, cast.brFeel, w, cast.stepped.effects);
   const alive = c.enemies.filter((e: any) => e && e.hp > 0);
@@ -457,7 +446,7 @@ export function stepLiveCombatTickV4(chronicle: any, sess: V4LiveRuntimeSession)
 
   c.hero.mana = Math.min(cast.cap, c.hero.mana);
   syncHeroVitals(c, w);
-  const notifyPayload = { ...cast.stepped, hostMercHit, hostEffectiveHeal };
+  const notifyPayload = buildLiveTickNotifyPayloadV492(cast, c, w, hostMercHit, hostEffectiveHeal);
   if (inRealm) { commitLiveRealmTickV42(); StageBridge.notifyTick(notifyPayload); return; }
   if (stopped) return;
 

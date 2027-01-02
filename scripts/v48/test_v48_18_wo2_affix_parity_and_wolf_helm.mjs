@@ -10,7 +10,10 @@ const bundle = await build({
   stdin: {
     resolveDir: fileURLToPath(new URL('../..', import.meta.url)),
     contents: `export * from './src/core-sim/index.ts';
-      export { isDruidBeastHelmBaseV48, DRUID_PELT_AFFINITY_MULT_V48 } from './src/core-sim/v4/itemization/lootBalancePolicyV44.ts';
+      export {
+        isDruidBeastHelmBaseV48, DRUID_PELT_AFFINITY_MULT_V48, CASTER_CROWN_AFFINITY_MULT_V48,
+        resolveDynamicAffixSpawnWeightV44, resolveSpiritCrownSkillTendencyV492,
+      } from './src/core-sim/v4/itemization/lootBalancePolicyV44.ts';
       export { applyStashOrCombatIntentV41 } from './src/core-sim/v4/itemization/stashAndCombatIntentsV41.ts';`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -47,16 +50,23 @@ const amuVals = Object.values(amuCounts);
 assert.ok(amuVals.every(n => n >= 150 && n <= 280), `Expected 1.5–2.8% per triad on Hell amulets: ${JSON.stringify(amuCounts)}`);
 assert.ok(Math.max(...amuVals) / Math.min(...amuVals) <= 1.18, `Amulet triad skew > 1.18: ${JSON.stringify(amuCounts)}`);
 
-// 2. 10,000 Monte Carlo rolls across Druid beast/wolf spirit_crown bases: 0% caster triad & 2.2x wild/claw affinity
+// 2. 10,000 Monte Carlo rolls across spirit_crown bases:
+// Old V4.8 WO-2 vs New V4.9.2 M03 contrast:
+// - Non-skill claw_body_special stays 100% isolated (Druid 2.2x with d.claw >= 3500; Caster 0 with e.claw === 0).
+// - Druid/Wild spirit_crown conserves total skill W = 55 * 0.42 * 2.2 = 50.82:
+//   Old V4.8 = (0 / 50.82 / 0, caster=0); New M03 = 1:2:1 (12.705 / 25.41 / 12.705).
+// - Caster spirit_crown conserves total skill W = 55 * 0.42 * 1.8 = 41.58:
+//   Old V4.8 = (0 / 0 / 41.58, wild=0); New M03 = 1:1:2 (10.395 / 10.395 / 20.79).
 const helmBases = ['v41_base_25_spirit_crown_norm', 'v41_base_25_spirit_crown_exc', 'v41_base_25_spirit_crown_eli']
   .map((id) => api.FORMAL_CATALOG_V41.getBaseById(id));
 function sample(base, heroClassId) {
-  const hits = { caster: 0, wild: 0, claw: 0, primary: 0 };
+  const hits = { martial: 0, wild: 0, caster: 0, claw: 0, primary: 0 };
   for (let i = 0; i < 10000; i++) {
     const affs = api.rollScopedAffixesV41({
       base, heroClassId, alvl: 82, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, difficulty: 'hell', pull,
     });
     for (const a of affs) {
+      if (a.affixId === martial.affixId) hits.martial++;
       if (a.affixId === caster.affixId) hits.caster++;
       if (a.affixId === wild.affixId) hits.wild++;
       if (a.scope === 'claw_body_special') hits.claw++;
@@ -66,15 +76,34 @@ function sample(base, heroClassId) {
   return hits;
 }
 assert.equal(api.DRUID_PELT_AFFINITY_MULT_V48, 2.2);
+assert.equal(api.CASTER_CROWN_AFFINITY_MULT_V48, 1.8);
 for (const base of helmBases) {
   assert.equal(api.isDruidBeastHelmBaseV48(base, 'c8_druid'), true);
+  assert.equal(api.resolveSpiritCrownSkillTendencyV492(base, 'c8_druid'), 'wild');
+  const dW = [martial, wild, caster].map((f) => api.resolveDynamicAffixSpawnWeightV44(f.affixId, f.spawnWeight, 'hell', base, 'c8_druid'));
+  const legacyDruidW = 55 * 0.42 * api.DRUID_PELT_AFFINITY_MULT_V48;
+  assert.ok(Math.abs(dW[0] + dW[1] + dW[2] - legacyDruidW) < 1e-9, `Druid W mismatch: ${JSON.stringify(dW)}`);
   const d = sample(base, 'c8_druid');
-  assert.equal(d.caster, 0);
-  assert.ok(d.wild > d.primary * 2 && d.claw >= 3500, JSON.stringify(d));
+  const dTot = d.martial + d.wild + d.caster;
+  assert.ok(d.claw >= 3500 && dTot > d.primary * 2, JSON.stringify(d));
+  assert.ok(
+    Math.abs(d.wild / dTot - 0.5) <= 0.05 && Math.abs(d.martial / dTot - 0.25) <= 0.05 && Math.abs(d.caster / dTot - 0.25) <= 0.05,
+    `Druid spirit_crown expected 1:2:1 (25%/50%/25%): ${JSON.stringify(d)}`,
+  );
+
   assert.equal(api.isDruidBeastHelmBaseV48(base, 'c1_elementalist'), false);
+  assert.equal(api.resolveSpiritCrownSkillTendencyV492(base, 'c1_elementalist'), 'caster');
+  const eW = [martial, wild, caster].map((f) => api.resolveDynamicAffixSpawnWeightV44(f.affixId, f.spawnWeight, 'hell', base, 'c1_elementalist'));
+  const legacyCasterW = 55 * 0.42 * api.CASTER_CROWN_AFFINITY_MULT_V48;
+  assert.ok(Math.abs(eW[0] + eW[1] + eW[2] - legacyCasterW) < 1e-9, `Caster W mismatch: ${JSON.stringify(eW)}`);
   const e = sample(base, 'c1_elementalist');
-  assert.equal(e.wild + e.claw, 0);
-  assert.ok(e.caster > e.primary * 1.4, JSON.stringify(e));
+  const eTot = e.martial + e.wild + e.caster;
+  assert.equal(e.claw, 0, 'Caster spirit_crown must still roll 0 claw_body_special non-skill affixes');
+  assert.ok(eTot > e.primary * 1.8, JSON.stringify(e));
+  assert.ok(
+    Math.abs(e.caster / eTot - 0.5) <= 0.05 && Math.abs(e.martial / eTot - 0.25) <= 0.05 && Math.abs(e.wild / eTot - 0.25) <= 0.05,
+    `Caster spirit_crown expected 1:1:2 (25%/25%/50%): ${JSON.stringify(e)}`,
+  );
 }
 const wand = api.FORMAL_CATALOG_V41.getBaseById('v41_base_16_wand_eli');
 assert.equal(sample(wand, 'c1_elementalist').wild, 0);

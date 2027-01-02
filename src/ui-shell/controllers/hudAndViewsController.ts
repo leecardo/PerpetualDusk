@@ -23,6 +23,10 @@ import { resolveActionFramesByDomainV43, resolveHeroEffectiveSpeedsV44, resolveC
 import { canDetonateMineV48, requiredKickOrbs6BV48, resolveAssassinConstructCapLimitV43 } from '../../core-sim/v4/masteries/c6_assassin/assassinHandlers6A6B';
 import { evaluate6CFadeStateV46 } from '../../core-sim/v4/masteries/triMasteryStatusHelpersV46';
 import { HOTBAR_TO_V4_SLOT } from '../../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
+import {
+  extractAuthoritativeShieldSnapshotsV492,
+  formatStaticShieldStatusLabelV492,
+} from '../../core-sim/v4/runtime/shieldVisualFactsV492';
 import { renderBattleTelemetryAndDefeatUiV44, renderTacticsDecisionTelemetryPanelV44 } from './v44BattleTelemetryAndDefeatUi';
 import {
   ensureGlobalFocusGuardFlushBoundV43,
@@ -505,6 +509,15 @@ export function renderBattleDynamic(passive = false) {
   if (chpTxt) chpTxt.textContent = `${Math.max(0, Math.round(c.hero.hp))}`;
   if (cmpBar) cmpBar.style.width = `${hMpPct}%`;
   if (cmpTxt) cmpTxt.textContent = `${Math.max(0, Math.round(c.hero.mana))}`;
+  const shieldHudLbl = formatStaticShieldStatusLabelV492(
+    extractAuthoritativeShieldSnapshotsV492({ world, combat: c, heroStats }),
+  );
+  for (const shElId of ['compactHeroShieldBadge', 'stagePowerSaveShieldStatus']) {
+    const shEl = document.getElementById(shElId);
+    if (!shEl) continue;
+    shEl.classList.toggle('hidden', !shieldHudLbl);
+    if (shieldHudLbl && shEl.textContent !== shieldHudLbl) shEl.textContent = shieldHudLbl;
+  }
   syncBattleThreatHudStripDomV46();
   const xpSnapBat = getHeroXpProgressSnapshot();
   const cLvlEl = document.getElementById('compactHeroLvlLabel');

@@ -11,6 +11,7 @@ import { getV48BalanceSwitches } from '../../foundation/v48BalanceSwitches.js';
 import { evaluateSkillPoolsV4, type EvaluatedSkillPoolsV4 } from '../../progression/skillPools.js';
 import type { ActiveActionInstanceV4, CreateActionParamsV4 } from '../../runtime/actionLifecycle.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../../runtime/battleWorld.js';
+import { expire5CHymnShieldsV492, recordWorldShieldFactV492 } from '../../runtime/shieldVisualFactsV492.js';
 import {
   type IndependentEffectsV4,
   resolveSubEntityDamageAgainstEnemyV4,
@@ -117,16 +118,7 @@ export function step5CTrinityAurasFrameV46(
   w: SimBattleWorldV4,
   effects?: IndependentEffectsV4,
 ): void {
-  if ((w.hero.hymnHeroShieldExpireFrameV46 ?? 0) > 0 && w.frame >= w.hero.hymnHeroShieldExpireFrameV46!) {
-    const rem = Math.max(0, w.hero.hymnHeroShieldBonusV46 ?? 0);
-    if (rem > 0) w.hero.shield = Math.max(0, w.hero.shield - rem);
-    w.hero.hymnHeroShieldBonusV46 = 0;
-    w.hero.hymnHeroShieldExpireFrameV46 = 0;
-  }
-  if ((w.hero.mercShieldExpireFrameV46 ?? 0) > 0 && w.frame >= w.hero.mercShieldExpireFrameV46!) {
-    w.hero.mercShieldV46 = 0;
-    w.hero.mercShieldExpireFrameV46 = 0;
-  }
+  expire5CHymnShieldsV492(w);
   if (w.build.primaryMasteryId !== '5C') {
     w.hero.allyFortitudeAuraV46 = null;
     return;
@@ -207,11 +199,17 @@ function refreshHymnCrescendoShieldsV46(w: SimBattleWorldV4, k: number): void {
   w.hero.hymnHeroShieldBonusV46 = Math.max(0, nextShield - w.hero.shield);
   w.hero.shield = nextShield;
   w.hero.hymnHeroShieldExpireFrameV46 = w.frame + 75;
+  if (heroGain > 0) {
+    recordWorldShieldFactV492(w, { frame: w.frame, unitId: 'hero', kind: 'grant', layer: 'numeric', amount: heroGain });
+  }
 
   const merc = w.companions.find((u) => u.category === 'Mercenary' && u.state === 'ACTIVE' && u.life > 0);
   if (merc) {
     w.hero.mercShieldV46 = Math.round(merc.maxLife * ratio);
     w.hero.mercShieldExpireFrameV46 = w.frame + 75;
+    if (w.hero.mercShieldV46 > 0) {
+      recordWorldShieldFactV492(w, { frame: w.frame, unitId: 'merc', kind: 'grant', layer: 'numeric', amount: w.hero.mercShieldV46 });
+    }
   }
 }
 

@@ -40,6 +40,14 @@ import {
   drawVfxWithProceduralFallbackV48,
 } from './v48StageVfxAndOverlays';
 import { HOTBAR_TO_V4_SLOT } from '../core-sim/v4/hostSession/v41BridgeCombatProjectionV4';
+import { hasLiveRealmV42 } from '../core-sim/v4/hostSession/realmLiveRuntimeV42';
+import { extractAuthoritativeShieldSnapshotsV492 } from '../core-sim/v4/runtime/shieldVisualFactsV492';
+import {
+  drawOverheadPlateShieldMarkV492,
+  drawStageUnitShieldsV492,
+  hasActiveDedicatedSelfShieldCastVfxV492,
+  StageShieldVisualControllerV492,
+} from './v492StageShieldVisuals';
 import { createRuntimeNanoBananaBank } from './assets/assetProvider';
 import { HD2D_QUAD_VERT_GLSL, HD2D_COMPOSITE_FRAG_GLSL } from './webgl/hd2dShaders';
 import { RealSoundFx as SoundFx } from './audio/soundFx';
@@ -386,6 +394,20 @@ export const RealStageBridge: any = {
   _deferTopDangerOverlaysV47: false,
   v47Feedback: new StageFeedbackAggregatorV47(),
   v48Stage: new StageRuntimeControllerV48(),
+  v492Shields: new StageShieldVisualControllerV492(),
+  resolveHeroTintHexV492(mKey: string, doc: string): string {
+    return mKey === 'necrotic_artifice' ? '#a3e635'
+      : mKey === 'horadric_arcanist' ? (doc === 'B' ? '#fb923c' : '#38bdf8')
+      : mKey === 'zealot_penitent' ? '#fb923c'
+      : mKey === 'holy_crusader' ? '#fde047'
+      : mKey === 'shadow_assassin' ? '#2dd4bf'
+      : mKey === 'valkyrie_ranger' ? '#fbbf24'
+      : mKey === 'primal_druid' ? '#4ade80' : '#7dd3fc';
+  },
+  resolveShieldSceneKeyV492(): string {
+    const sl = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+    return `${sl?.slotId || 'none'}:${Boolean(sl?.isStandbyPreview)}:${sl?.battleTrackMode || 'expedition'}:${sl?.currentNodeId || ''}:${sl?.activeWaypointId || ''}:${hasLiveRealmV42() ? 'realm' : 'zone'}`;
+  },
   getViewportWidthPxV48() {
     return typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : (this.logicalW || 1280);
   },
@@ -457,6 +479,7 @@ export const RealStageBridge: any = {
   resetStageFeedbackOnBoundaryV47(reason: 'wave_change' | 'hero_death' | 'hero_switch' | 'stage_exit' | 'hard_control' = 'stage_exit') {
     this.v47Feedback.resetOnBoundary(reason);
     this.v48Stage.onBoundaryReset(reason);
+    this.v492Shields.onBoundaryReset(reason);
     if (reason !== 'hard_control') {
       this.pops = [...this.v48Stage.popAgg.getVisiblePops()];
       this.burstFx = [];
@@ -2184,7 +2207,10 @@ export const RealStageBridge: any = {
         }
       }
     }
-    if (this.powerSaveMode || !this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.powerSaveMode || !this.v48Stage.feedbackEnabled || this.tier === 'text_gothic' || Game.activeTab !== 'battle' || (typeof document !== 'undefined' && document.hidden)) {
+      this.v492Shields.onBoundaryReset('stage_exit');
+      return;
+    }
     const world = ChronicleRuntime.v4Session?.getLiveWorld?.();
     const resolveTargetCoord = (tid: string) => this.resolveEnemyCoordV48(tid, Game.combat.enemies);
     this.v47Feedback.ingestWorldStep({
@@ -2197,6 +2223,26 @@ export const RealStageBridge: any = {
     const mKey = getActiveMasteryKey();
     const doc = kit.doctrine || 'A';
     const curSk = Game.combat.hero.skillKind || 'light_bolt';
+    const slShield = typeof ChronicleRuntime !== 'undefined' ? ChronicleRuntime.getActiveSlot?.() : null;
+    const slotShield = world?.activeAction?.slot ?? HOTBAR_TO_V4_SLOT[curSk];
+    const visShield = inheritedTactics[world?.activeAction?.skillId]
+      ?? skillVisual(mKey, doc, slotShield, resolveEffectiveBranchChoiceV4(slShield), world?.activeAction?.nativeElement, world?.build.primaryPoints);
+    this.v492Shields.ingestTick({
+      snapshots: extractAuthoritativeShieldSnapshotsV492({
+        world, combat: Game.combat, heroStats: getHeroAggregatedStats(),
+        heroTint: this.resolveHeroTintHexV492(mKey, doc), mercTint: getActiveMercSpec()?.tint,
+      }),
+      facts: steppedInfo?.shieldFactsV492,
+      events: steppedInfo?.stage?.events,
+      nowMs: this.lastTickTimeMs,
+      sceneKey: this.resolveShieldSceneKeyV492(),
+      suppressHeroDedicatedOpenVfx: hasActiveDedicatedSelfShieldCastVfxV492({
+        visualKey: visShield?.key, placement: visShield?.placement,
+        heroPhase: Game.combat.hero.state === 'casting' ? 'active' : 'idle',
+        heroProg: Game.combat.hero.totalF > 0 ? Game.combat.hero.elapsed / Game.combat.hero.totalF : 0,
+        hasLivingEnemies: Game.combat.enemies.some((e: any) => e && e.hp > 0),
+      }),
+    });
     const routeKey = `${world?.build?.primaryMasteryId ?? (doc ? `1${doc}` : '1A')}`;
     const mercAlive = Boolean(Game.combat.merc && Game.combat.merc.hp > 0);
     const mercIsMelee = Game.mercType !== 'act1_rogue' && Game.mercType !== 'act3_ironwolf';
@@ -2250,7 +2296,7 @@ export const RealStageBridge: any = {
     if (mKey === 'necrotic_artifice' || mKey === 'horadric_arcanist') return doc === 'B' ? 2.30 : 2.15;
     return 2.05; // 雷暴/冰火女巫后排法系阵位
   },
-  buildSnapshot(alpha) {
+  buildSnapshot(alpha, snapNowMs?: number) {
     const c = Game.combat;
     const mKey = getActiveMasteryKey();
     const kit = getActiveMasteryKit();
@@ -2298,7 +2344,7 @@ export const RealStageBridge: any = {
     const prelimHeroLane = hasEnemy && isVanguard ? leadEnemy.lane : 1;
     const rawMercLane = Game.mercType === 'act1_rogue' ? 0 : (Game.mercType === 'act3_ironwolf' ? 2 : (isVanguard ? (prelimHeroLane === 0 ? 1 : 0) : 1));
     const baseMercX = (isVanguard && mercIsMelee) ? 5.35 : mercSpec.stageX;
-    const nowSnapMs = nowMonotonicMs();
+    const nowSnapMs = typeof snapNowMs === 'number' && Number.isFinite(snapNowMs) ? snapNowMs : nowMonotonicMs();
     const dtSnapMs = this._lastSnapWallMs && nowSnapMs >= this._lastSnapWallMs ? Math.min(250, nowSnapMs - this._lastSnapWallMs) : Math.round((this.frameDtSec || 0.0167) * 1000);
     this._lastSnapWallMs = nowSnapMs;
     const routeKey = world?.build?.primaryMasteryId ?? (
@@ -2379,11 +2425,27 @@ export const RealStageBridge: any = {
     }
     const heroHasCurse = Boolean(c.heroCurses && (c.heroCurses.amplify > 0 || c.heroCurses.decrepify > 0 || c.heroCurses.lower_resist > 0 || c.heroCurses.blood_mana > 0)) || (typeof Stage7Runtime !== 'undefined' && Stage7Runtime.heroAmplifyTicks > 0);
     const heroDotColor = c.heroDots ? (c.heroDots.poisonTicks > 0 ? '#84cc16' : (c.heroDots.burnTicks > 0 ? '#f97316' : (c.heroDots.bleedTicks > 0 ? '#ef4444' : null))) : null;
+    this.v492Shields.syncFromSnapshotOnly({
+      snapshots: extractAuthoritativeShieldSnapshotsV492({
+        world, combat: c, heroStats: getHeroAggregatedStats(),
+        heroTint, mercTint: mercSpec.tint,
+      }),
+      nowMs: nowSnapMs,
+      sceneKey: this.resolveShieldSceneKeyV492(),
+    });
+    const heroShieldSnap = this.v492Shields.getUnitRenderState('hero', nowSnapMs);
+    const mercShieldSnap = this.v492Shields.getUnitRenderState('merc', nowSnapMs);
     units[0].isCursed = heroHasCurse;
     units[0].dotColor = heroDotColor;
+    units[0].numericShield = heroShieldSnap.numericActive ? heroShieldSnap.numericAmount : 0;
+    units[0].manaShieldActive = heroShieldSnap.manaActive;
+    units[0].shieldSustainStyleV492 = heroShieldSnap.sustainStyle;
     if (units[1]) {
       units[1].isCursed = Boolean(c.mercCurses && (c.mercCurses.amplify > 0 || c.mercCurses.decrepify > 0 || c.mercCurses.lower_resist > 0));
       units[1].dotColor = c.mercDots ? (c.mercDots.poisonTicks > 0 ? '#84cc16' : (c.mercDots.burnTicks > 0 ? '#f97316' : (c.mercDots.bleedTicks > 0 ? '#ef4444' : null))) : null;
+      units[1].numericShield = mercShieldSnap.numericActive ? mercShieldSnap.numericAmount : 0;
+      units[1].manaShieldActive = false;
+      units[1].shieldSustainStyleV492 = mercShieldSnap.sustainStyle;
     }
     computedEnemies.forEach(({ e, x, lane }) => {
       const eEnergy = e.elapsed < 0 ? 0.12 : Math.max(0.14, Math.min(1, (e.elapsed + alpha) / Math.max(1, e.totalF)));
@@ -2506,7 +2568,7 @@ export const RealStageBridge: any = {
       if (telEl) telEl.textContent = `Stage 12×3 · Tick #${Game.combat.tick} · α=${alpha.toFixed(2)}`;
     }
     this.syncStageBudgetsV48();
-    const units = this.buildSnapshot(alpha);
+    const units = this.buildSnapshot(alpha, this._lastBattlePaintMs);
     if (this.tier === 'fc_8bit') this.drawFc8Bit(ctx, w, h, units);
     else this.drawHd2dDiorama(ctx, w, h, units);
     this._pausedFramePainted = this.isBattleStageStaticIdle();
@@ -2725,6 +2787,14 @@ export const RealStageBridge: any = {
         }
         plates.push({ u, cx: sx + lunge, top: sy - 8 * sc + bob });
       }
+    });
+    drawStageUnitShieldsV492({
+      sCtx: ctx, eCtx: null, controller: this.v492Shields, units,
+      getUnitAnchors: (u, p, b) => this.getUnitAnchors(u, p, b),
+      projPt: fcProj, is8Bit: true, lowFxMode: Boolean(this.lowFxMode),
+      powerSaveMode: Boolean(this.powerSaveMode),
+      nowMs: Number.isFinite(this._lastBattlePaintMs) && this._lastBattlePaintMs >= 0 ? this._lastBattlePaintMs : nowMonotonicMs(),
+      frameSeq: this.frameSeq,
     });
     // Defer overhead HP plates to draw above VFX and floating numbers (Spec §6.4)
     const sorc = units.find(u => u.id === 'sorc');
@@ -3431,6 +3501,7 @@ export const RealStageBridge: any = {
       ctx.fillRect(bx, by + 5, bw, 3);
       ctx.fillStyle = '#345c85';
       if (mpW > 0) ctx.fillRect(bx, by + 5, mpW, 3);
+      drawOverheadPlateShieldMarkV492({ ctx, unit: u, bx, by, bw, is8Bit: true });
       // FC 8-Bit 复古 8×8 点阵碑刻等级字样 + 四向 1px 深黑铁描边（风化古铜/骨灰低亮度配色）
       const lx = Math.round(cx), ly = by - 5;
       ctx.font = '400 8px "Press Start 2P", "Fusion Pixel 12px Monospaced SC", "SimSun", monospace';
@@ -3473,6 +3544,7 @@ export const RealStageBridge: any = {
         ctx.fillStyle = 'rgba(152, 178, 206, 0.22)';
         ctx.fillRect(bx, by + 5, mpW, 1);
       }
+      drawOverheadPlateShieldMarkV492({ ctx, unit: u, bx, by, bw, is8Bit: false });
       // 头顶古典罗马碑刻等级铭文（Cinzel / Garamond 衬线体 + 低饱和风化古铜骨色）
       const lx = Math.round(cx), ly = by - 4;
       ctx.save();
@@ -4600,6 +4672,14 @@ export const RealStageBridge: any = {
       const p = projPt(u.x, u.lane);
       const plate = this.drawHd2dLitUnit(sCtx, eCtx, u, p);
       if (plate && !u.hideOverheadBars) uiPlates.push(plate);
+    });
+    drawStageUnitShieldsV492({
+      sCtx, eCtx, controller: this.v492Shields, units,
+      getUnitAnchors: (u, p, b) => this.getUnitAnchors(u, p, b),
+      projPt, is8Bit: false, lowFxMode: Boolean(this.lowFxMode),
+      powerSaveMode: Boolean(this.powerSaveMode),
+      nowMs: Number.isFinite(this._lastBattlePaintMs) && this._lastBattlePaintMs >= 0 ? this._lastBattlePaintMs : nowMonotonicMs(),
+      frameSeq: this.frameSeq,
     });
 
     // 5. 叠加精准对齐武器口/胸口/脚底的法术贴图、随从远程弹道与敌方弹道（严格单次推进 age 帧计时！）

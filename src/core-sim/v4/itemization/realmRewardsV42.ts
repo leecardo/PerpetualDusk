@@ -99,6 +99,8 @@ export function rollGuaranteedNaturalT0EquipmentV42(params: {
   readonly areaLevel: number;
   readonly nextItemSequence: number;
   readonly grail: GrailDomainLedgerV41;
+  readonly difficulty?: DifficultyTierV4;
+  readonly heroClassId?: ClassIdV4;
 }): {
   readonly item: EquipmentInstanceV41;
   readonly nextRng: RngFourStreamsStateV4;
@@ -121,7 +123,8 @@ export function rollGuaranteedNaturalT0EquipmentV42(params: {
   );
   const seedFam = t0Fams[Math.min(t0Fams.length - 1, Math.floor(pull() * t0Fams.length))];
   const rawAffixes = rollScopedAffixesV41({
-    base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, seededAffixIds: [seedFam.affixId], isBossTierBias: true, pull,
+    base, alvl, maxPrefixes: 2, maxSuffixes: 2, targetTotal: 4, seededAffixIds: [seedFam.affixId],
+    isBossTierBias: true, difficulty: params.difficulty, heroClassId: params.heroClassId, pull,
   });
   const eligibleIdx = rawAffixes
     .map((inst, idx) => ({ idx, fam: getAffixFamilyByIdV41(inst.affixId) }))
@@ -339,7 +342,7 @@ export function resolveGuaranteedRealmRewardsV42(params: {
 
   if (rew.guaranteedNaturalT0) {
     const rolled = rollGuaranteedNaturalT0EquipmentV42({
-      rngStreams: rng, areaLevel: params.areaLevel, nextItemSequence: seq + 1, grail,
+      rngStreams: rng, areaLevel: params.areaLevel, nextItemSequence: seq + 1, grail, heroClassId: params.classId,
     });
     rng = rolled.nextRng;
     seq = rolled.nextItemSequence;

@@ -10,6 +10,7 @@ import { rollChanceV4 } from '../foundation/rng.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4 } from '../runtime/battleWorld.js';
 import { consumeHeroTimedShieldTrackersV48 } from '../runtime/frameAilmentAndDefenseV43.js';
+import { recordHostManaShieldAbsorbV492 } from '../runtime/shieldVisualFactsV492.js';
 import { cleanseUniversalMostDangerousDotsV46, projectSummaryDotsFromStacksV46 } from './enemyStackedDotsAndAffixesV46.js';
 import {
   clearStatusStateOnWaveChangeV42,
@@ -397,10 +398,14 @@ export function applyHeroHitLightningEnchantedBoltsV46(params: {
     }
     if (res.triggered) {
       const shieldBeforeLe = c.hero.absorbShield ?? 0;
+      const manaBeforeLe = c.hero.mana ?? 0;
       c.hero.hp = res.nextHeroHp;
       c.hero.absorbShield = res.nextHeroShield;
       c.hero.mana = c.hero.mp = res.nextHeroMana;
-      consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeLe - (c.hero.absorbShield ?? 0)));
+      consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeLe - (c.hero.absorbShield ?? 0)), c.hero.absorbShield ?? 0);
+      if ((heroDefense.manaShieldRatio ?? 0) > 0 && manaBeforeLe - res.nextHeroMana > 1e-6) {
+        recordHostManaShieldAbsorbV492(w, manaBeforeLe - res.nextHeroMana, res.nextHeroMana, w?.hero.manaTacticalFloor ?? 0);
+      }
       if (w) {
         w.hero.life = c.hero.hp;
         w.hero.shield = c.hero.absorbShield;
@@ -462,10 +467,14 @@ export function stepFramePendingDeathBurstsLiveV46(
     runningHp = nextHp;
   }
   const shieldBeforeBurst = c.hero.absorbShield ?? 0;
+  const manaBeforeBurst = c.hero.mana ?? 0;
   c.hero.hp = stepped.heroHp;
   c.hero.absorbShield = stepped.heroShield;
   c.hero.mana = c.hero.mp = stepped.heroMana;
-  consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeBurst - (c.hero.absorbShield ?? 0)));
+  consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeBurst - (c.hero.absorbShield ?? 0)), c.hero.absorbShield ?? 0);
+  if ((heroDefense.manaShieldRatio ?? 0) > 0 && manaBeforeBurst - stepped.heroMana > 1e-6) {
+    recordHostManaShieldAbsorbV492(w, manaBeforeBurst - stepped.heroMana, stepped.heroMana, w?.hero.manaTacticalFloor ?? 0);
+  }
   if (w) {
     w.hero.life = c.hero.hp;
     w.hero.shield = c.hero.absorbShield;

@@ -48,6 +48,7 @@ import {
   hasValidCarrierForBaseKindV48,
 } from './triggerEffectsV48.js';
 import { recordWindowTriggerCombatOutcomeV48 } from './triggerContributionWindowV48.js';
+import { recordKernelAbsorptionShieldFactsV492, recordWorldShieldFactV492 } from './shieldVisualFactsV492.js';
 import { evaluateTriggerQueueStepV4, orderedTriggersV48, type TriggerEventCandidateV4 } from './triggerEngine.js';
 import { recheckGearTargetV48 } from './triggerSpatialAndCarrierV48.js';
 import { applyDamageToCompanionV4 } from './unitsAndCorpses.js';
@@ -335,8 +336,16 @@ function isEnemyDebuffedForEnfeebleV46(frame: number, e: SimEnemyEntityV4, hexCo
   return Boolean(e.sunderedArmor || (e.deathMarkEndFrame ?? 0) > frame || (e.mindVeilConfuseEndFrame ?? 0) > frame);
 }
 
-export function consumeHeroTimedShieldTrackersV48(w: SimBattleWorldV4 | undefined, absorbed: number): void {
+export function consumeHeroTimedShieldTrackersV48(
+  w: SimBattleWorldV4 | undefined,
+  absorbed: number,
+  remainingShieldAfter?: number,
+): void {
   if (!w || !(absorbed > 0)) return;
+  recordWorldShieldFactV492(w, { frame: w.frame, unitId: 'hero', kind: 'absorb', layer: 'numeric', amount: absorbed });
+  if (remainingShieldAfter !== undefined && remainingShieldAfter <= 0) {
+    recordWorldShieldFactV492(w, { frame: w.frame, unitId: 'hero', kind: 'break', layer: 'numeric' });
+  }
   let rem = absorbed;
   if (rem > 0 && (w.hero.tacticalShieldBonus ?? 0) > 0) {
     const usedTac = Math.min(rem, w.hero.tacticalShieldBonus!);
@@ -417,6 +426,7 @@ export function stepEnemyPressureAttacksV4(w: SimBattleWorldV4, events: CombatEv
       target: heroTarget,
     });
     consumeHeroTimedShieldTrackersV48(w, Math.max(0, prevShield - absorb.nextShield));
+    recordKernelAbsorptionShieldFactsV492(w, prevShield, heroTarget.currentMana, absorb);
     w.hero.shield = absorb.nextShield;
     w.hero.mana = absorb.nextMana;
     if (absorb.manaShieldLedgerRecord) w.resourceLedger.push(absorb.manaShieldLedgerRecord);

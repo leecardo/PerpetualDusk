@@ -66,7 +66,10 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
   mkAdvAffix({
     affixId: 'v41_aff_soft_caster_triad', label: '奥术秘传之（元素/死灵/星界主专精技能）', slotType: 'prefix',
     mutexGroup: 'mtx_soft_class_pri', scope: 'soft_skill_bonus',
-    allowedCategories: [...CATS_CASTER_S, 'dagger', 'spirit_crown', 'amulet'],
+    allowedCategories: [
+      ...CATS_CASTER_S, 'dagger',
+      ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'spirit_crown', 'gloves', 'amulet',
+    ],
     tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
     buildPayload: (v) => {
@@ -80,7 +83,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
     allowedCategories: [
       'one_hand_sword', 'one_hand_axe', 'scepter', 'claw', 'dagger',
       'two_hand_sword', 'two_hand_mace', 'polearm', 'hand_crossbow',
-      ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'gloves', 'amulet',
+      ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'spirit_crown', 'gloves', 'amulet',
     ],
     tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,
@@ -96,7 +99,7 @@ export const V41_AFFIXES_MASTERY_AND_CONV_32: readonly AffixFamilyDefinitionV41[
       'bow', 'heavy_crossbow', 'hand_crossbow',
       'javelin', 'throwing_knife', 'throwing_axe',
       'two_hand_mace', 'polearm', 'staff', 'wand',
-      'spirit_crown', 'quiver', 'amulet',
+      ...CATS_SHIELD_B, ...CATS_BOOT_K, 'heavy_helm', 'spirit_crown', 'gloves', 'quiver', 'amulet',
     ],
     tierReqLevels: [14, 28, 44, 58, 72], spawnWeight: 55, tierRanges: SKILL_1_TO_3_V43,
     unitKind: 'int', precisionDecimals: 0, isCoreNaturalT0Eligible: false,

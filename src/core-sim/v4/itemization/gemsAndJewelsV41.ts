@@ -349,10 +349,83 @@ export function instantiateUniqueFacetJewelV41(
   });
 }
 
-type RareJewelPoolKey = 'inc_all' | 'speed_all' | 'single_res' | 'cmd_perm' | 'claw_scale' | 'req_red';
-const RARE_JEWEL_POOLS: readonly RareJewelPoolKey[] = [
-  'inc_all', 'speed_all', 'single_res', 'cmd_perm', 'claw_scale', 'req_red',
-];
+export type RareJewelPoolKeyV41 =
+  | 'inc_all'
+  | 'speed_all'
+  | 'single_res'
+  | 'cmd_perm'
+  | 'claw_scale'
+  | 'req_red'
+  | 'survival';
+
+export const RARE_JEWEL_POOLS_V41: readonly RareJewelPoolKeyV41[] = Object.freeze([
+  'inc_all', 'speed_all', 'single_res', 'cmd_perm', 'claw_scale', 'req_red', 'survival',
+]);
+
+export type RareJewelSurvivalTierIdV492 = 'low' | 'mid' | 'high';
+
+export interface RareJewelSurvivalBandSpecV492 {
+  readonly tierId: RareJewelSurvivalTierIdV492;
+  readonly minItemLevel: number;
+  readonly maxItemLevel: number;
+  readonly flatMaxLifeRange: readonly [number, number];
+  readonly flatArmorRange: readonly [number, number];
+  readonly lifeRegenPerSecRange: readonly [number, number];
+}
+
+export const RARE_JEWEL_SURVIVAL_BANDS_V492: Readonly<
+  Record<RareJewelSurvivalTierIdV492, RareJewelSurvivalBandSpecV492>
+> = Object.freeze({
+  low: Object.freeze({
+    tierId: 'low',
+    minItemLevel: 24,
+    maxItemLevel: 51,
+    flatMaxLifeRange: Object.freeze([20, 32] as const),
+    flatArmorRange: Object.freeze([24, 36] as const),
+    lifeRegenPerSecRange: Object.freeze([2.5, 4.5] as const),
+  }),
+  mid: Object.freeze({
+    tierId: 'mid',
+    minItemLevel: 52,
+    maxItemLevel: 79,
+    flatMaxLifeRange: Object.freeze([30, 44] as const),
+    flatArmorRange: Object.freeze([35, 50] as const),
+    lifeRegenPerSecRange: Object.freeze([4.0, 6.5] as const),
+  }),
+  high: Object.freeze({
+    tierId: 'high',
+    minItemLevel: 80,
+    maxItemLevel: 99,
+    flatMaxLifeRange: Object.freeze([40, 56] as const),
+    flatArmorRange: Object.freeze([45, 65] as const),
+    lifeRegenPerSecRange: Object.freeze([5.0, 8.0] as const),
+  }),
+});
+
+export function resolveRareJewelSurvivalBandV492(itemLevel: number): RareJewelSurvivalBandSpecV492 {
+  const ilvl = Number.isFinite(itemLevel) ? Math.floor(itemLevel) : 24;
+  if (ilvl >= 80) return RARE_JEWEL_SURVIVAL_BANDS_V492.high;
+  if (ilvl >= 52) return RARE_JEWEL_SURVIVAL_BANDS_V492.mid;
+  return RARE_JEWEL_SURVIVAL_BANDS_V492.low;
+}
+
+function rollRareJewelSurvivalPayloadV492(
+  itemLevel: number,
+  pull: () => number,
+): EquipmentStatPayloadV41 {
+  const band = resolveRareJewelSurvivalBandV492(itemLevel);
+  const subPick = Math.floor(pull() * 3);
+  if (subPick === 0) {
+    const [lo, hi] = band.flatMaxLifeRange;
+    return { flatMaxLife: lo + Math.floor(pull() * (hi - lo + 1)) };
+  }
+  if (subPick === 1) {
+    const [lo, hi] = band.flatArmorRange;
+    return { flatArmor: lo + Math.floor(pull() * (hi - lo + 1)) };
+  }
+  const [lo, hi] = band.lifeRegenPerSecRange;
+  return { lifeRegenPerSec: Math.round((lo + pull() * (hi - lo)) * 100) / 100 };
+}
 
 export function rollRareJewelV41(params: {
   readonly rngStreams: RngFourStreamsStateV4;
@@ -367,7 +440,7 @@ export function rollRareJewelV41(params: {
     return d.value;
   };
   const affixCount = params.minAffixes === 3 ? 3 : 2 + Math.floor(pull() * 2);
-  const available = [...RARE_JEWEL_POOLS];
+  const available = [...RARE_JEWEL_POOLS_V41];
   let payload: EquipmentStatPayloadV41 = {};
 
   for (let i = 0; i < affixCount && available.length > 0; i++) {
@@ -388,6 +461,8 @@ export function rollRareJewelV41(params: {
     } else if (key === 'claw_scale') {
       const cs = Math.round((0.12 + pull() * 0.10) * 10000) / 10000;
       payload = { ...payload, clawBodyScale: cs };
+    } else if (key === 'survival') {
+      payload = { ...payload, ...rollRareJewelSurvivalPayloadV492(params.itemLevel, pull) };
     } else {
       payload = { ...payload, hostReqReductionPct: 0.15 };
     }

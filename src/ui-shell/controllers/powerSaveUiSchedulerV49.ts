@@ -8,8 +8,13 @@ import {
   AutoCruiseCore,
   BAG_CAPACITY_V41,
   ChronicleRuntime,
+  getHeroAggregatedStats,
   isEquipmentStorageFullV41,
 } from '../../core-sim';
+import {
+  extractAuthoritativeShieldSnapshotsV492,
+  formatStaticShieldStatusLabelV492,
+} from '../../core-sim/v4/runtime/shieldVisualFactsV492';
 import { hasLiveRealmV42 } from '../../core-sim/v4/hostSession/realmLiveRuntimeV42';
 import {
   getLastHostFlushErrorV4,
@@ -303,4 +308,14 @@ export function syncStagePowerSaveFreezeOverlayV49(): void {
     : '在线战斗与波次结算正常推进中，危险预警与重要掉落即时提示';
   if (titleEl && titleEl.textContent !== titleTxt) titleEl.textContent = titleTxt;
   if (subEl && subEl.textContent !== subTxt) subEl.textContent = subTxt;
+  const shStatusEl = document.getElementById('stagePowerSaveShieldStatus');
+  if (shStatusEl) {
+    const shLbl = formatStaticShieldStatusLabelV492(extractAuthoritativeShieldSnapshotsV492({
+      world: ChronicleRuntime?.v4Session?.getLiveWorld?.(),
+      combat: Game.combat,
+      heroStats: getHeroAggregatedStats(),
+    }));
+    shStatusEl.classList.toggle('hidden', !shLbl);
+    if (shLbl && shStatusEl.textContent !== shLbl) shStatusEl.textContent = shLbl;
+  }
 }

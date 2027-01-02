@@ -6,6 +6,7 @@ import { triggerDirectedKeystoneOnDefenseEventV4 } from '../masteries/secondaryA
 import { overlayLiveHostTacticalDefenseV44, resolveEffectiveHeroDodgeChanceV44 } from '../masteries/tacticalSlotMilestonesV44.js';
 import { resolveResistancesAndArmorV4 } from '../math/defenseMitigation.js';
 import { consumeHeroTimedShieldTrackersV48 } from '../runtime/frameAilmentAndDefenseV43.js';
+import { recordHostManaShieldAbsorbV492 } from '../runtime/shieldVisualFactsV492.js';
 import { evaluateSkillPoolsV4 } from '../progression/skillPools.js';
 import { pushLog } from '../../ports.js';
 import { applySoftcoreShelterResetV491, stepTacticalEscapeV46, stepTacticalPotionsV46 } from './liveDefenseTacticalHelpersV46.js';
@@ -215,11 +216,17 @@ function initCounterStatusCtxV42(c: any, sl: any, heroSt: any, mercSt: any, aliv
     heroDefense, aliveEnemies: liveUnits, antiAffixGambit: readAntiAffixGambitV42(),
   });
   const shieldBeforeStatus = c.hero.absorbShield ?? 0;
+  const manaBeforeStatus = c.hero.mana ?? 0;
   if (stepRes.heroShield !== undefined) {
     c.hero.absorbShield = stepRes.heroShield;
-    consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeStatus - stepRes.heroShield));
+    consumeHeroTimedShieldTrackersV48(w, Math.max(0, shieldBeforeStatus - stepRes.heroShield), stepRes.heroShield);
   }
-  if (stepRes.heroMana !== undefined) c.hero.mana = c.hero.mp = stepRes.heroMana;
+  if (stepRes.heroMana !== undefined) {
+    c.hero.mana = c.hero.mp = stepRes.heroMana;
+    if ((heroDefense.manaShieldRatio ?? 0) > 0 && manaBeforeStatus - stepRes.heroMana > 1e-6) {
+      recordHostManaShieldAbsorbV492(w, manaBeforeStatus - stepRes.heroMana, stepRes.heroMana, w?.hero.manaTacticalFloor ?? 0);
+    }
+  }
   if (stepRes.mercHp !== undefined && c.merc && c.merc.hp > 0) {
     c.merc.hp = stepRes.mercHp;
     if (c.merc.hp <= 0) c.merc.reviveTicks = 125;

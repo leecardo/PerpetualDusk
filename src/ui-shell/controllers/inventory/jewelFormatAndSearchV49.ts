@@ -1,7 +1,7 @@
 /**
  * PerpetualDusk V4.9.0 (M04, M07) · Pure Zero-DOM Jewel Attribute Formatter, Search Alias Indexer & Sort Comparators
  * Enforces <= 2 decimal trimmed percentages, 6-element / 3-speed exact equality merge rules,
- * zero-UID search indexing with Chinese/abbreviation aliases, and formal 6-pool rare affix counting.
+ * zero-UID search indexing with Chinese/abbreviation aliases, and formal 7-pool rare affix counting.
  */
 
 import {
@@ -249,6 +249,7 @@ export function formatJewelPayloadLinesZhV49(p?: EquipmentStatPayloadV41 | null)
 const HANDLED_POOL_KEYS = new Set([
   'globalIncByElement', 'globalIasPct', 'globalFcrPct', 'deploySpeedPct',
   'resistances', 'commandPerm', 'clawBodyScale', 'hostReqReductionPct',
+  'flatMaxLife', 'flatArmor', 'lifeRegenPerSec',
 ]);
 
 export function countRareJewelAffixPoolsV49(p: EquipmentStatPayloadV41): number {
@@ -264,6 +265,7 @@ export function countRareJewelAffixPoolsV49(p: EquipmentStatPayloadV41): number 
   if ((p.commandPerm ?? 0) !== 0) count += 1;
   if ((p.clawBodyScale ?? 0) !== 0) count += 1;
   if ((p.hostReqReductionPct ?? 0) !== 0) count += 1;
+  if ((p.flatMaxLife ?? 0) !== 0 || (p.flatArmor ?? 0) !== 0 || (p.lifeRegenPerSec ?? 0) !== 0) count += 1;
   for (const [k, v] of Object.entries(p)) {
     if (HANDLED_POOL_KEYS.has(k) || v === undefined || v === null || v === false || v === 0) continue;
     if (Array.isArray(v) && v.every((x) => x === 0)) continue;
@@ -304,6 +306,9 @@ function buildJewelSearchTextV49(j: JewelInstanceV41, statLines: readonly string
   if ((p.commandPerm ?? 0) > 0) parts.push('统御 统御上限 永久统御上限 召唤');
   if ((p.clawBodyScale ?? 0) > 0 || (p.clawBodyFlat?.some((v) => v > 0) ?? false)) parts.push('兽爪 野性变形 变形');
   if ((p.hostReqReductionPct ?? 0) > 0) parts.push('需求降低 减需求 属性需求');
+  if ((p.flatMaxLife ?? 0) > 0) parts.push('生命 血量 生命上限 最大生命');
+  if ((p.flatArmor ?? 0) > 0) parts.push('护甲 护甲值 防御');
+  if ((p.lifeRegenPerSec ?? 0) > 0) parts.push('秒回 回血 生命恢复 每秒生命恢复 生命回复');
   return parts.join(' ').toLowerCase();
 }
 

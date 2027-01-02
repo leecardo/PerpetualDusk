@@ -24,6 +24,7 @@ import {
 } from './frameCombatResolution.js';
 import { cleanupExpiredPersistentObjectsV4 } from './persistentObjects.js';
 import { spawnProjectileBatchV4 } from './projectiles.js';
+import { expireHeroTimedShieldsV492 } from './shieldVisualFactsV492.js';
 import type { TriggerEventCandidateV4 } from './triggerEngine.js';
 import { stepDownedRevivalsAndCorpsesV4 } from './unitsAndCorpses.js';
 
@@ -72,19 +73,7 @@ function runPhase1And2ContinuousAndExpiry(w: SimBattleWorldV4, events: CombatEve
     w.hero.blightCatalystMult = 0;
     w.hero.blightCatalystEndFrame = 0;
   }
-  if ((w.hero.tacticalShieldExpireFrame ?? 0) > 0 && w.frame >= w.hero.tacticalShieldExpireFrame!) {
-    const remBonus = Math.max(0, w.hero.tacticalShieldBonus ?? 0);
-    if (remBonus > 0) w.hero.shield = Math.max(0, w.hero.shield - remBonus);
-    w.hero.tacticalShieldBonus = 0;
-    w.hero.tacticalShieldExpireFrame = 0;
-  }
-  if ((w.hero.frostShieldEndFrameV48 ?? 0) > 0 && w.frame >= w.hero.frostShieldEndFrameV48!) {
-    const remFrost = Math.max(0, w.hero.frostShieldAmountV48 ?? 0);
-    if (remFrost > 0) w.hero.shield = Math.max(0, w.hero.shield - remFrost);
-    w.hero.frostShieldAmountV48 = 0;
-    w.hero.frostShieldEndFrameV48 = 0;
-    w.hero.frostShieldSourceTriggerIdV48 = undefined;
-  }
+  expireHeroTimedShieldsV492(w);
   if (w.hero.shadowClonesV46 && w.frame >= w.hero.shadowClonesV46.endFrame) {
     w.hero.shadowClonesV46 = null;
     const hasInhClone = w.build.secondary.kind === 'dual_class' && w.build.secondary.inheritanceChoiceId === '6c_inh_shadow_clone' && w.build.secondaryPoints.inh >= 1;

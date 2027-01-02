@@ -14,6 +14,7 @@ import {
   type EvaluatedSkillPoolsV4,
 } from '../progression/skillPools.js';
 import type { SimBattleWorldV4, SimEnemyEntityV4 } from '../runtime/battleWorld.js';
+import { recordWorldShieldFactV492 } from '../runtime/shieldVisualFactsV492.js';
 export const ACTIVE_SACRIFICE_REPLACEMENT_ID_2A = 'rep_2a_active_sacrifice';
 import { resolveEffectiveHeroDodgeChanceV44 } from './tacticalSlotMartialRangedV44.js';
 import { evaluate6CFadeStateV46 } from './triMasteryStatusHelpersV46.js';
@@ -194,6 +195,7 @@ export function grantTimedTacticalShieldV44(
   w.hero.shield = nextShield;
   w.hero.tacticalShieldBonus = (w.hero.tacticalShieldBonus ?? 0) + added;
   w.hero.tacticalShieldExpireFrame = w.frame + Math.max(1, Math.round(durationFrames));
+  recordWorldShieldFactV492(w, { frame: w.frame, unitId: 'hero', kind: 'grant', layer: 'numeric', amount: cleanGain });
   return added;
 }
 
